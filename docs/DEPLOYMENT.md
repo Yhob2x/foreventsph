@@ -6,6 +6,8 @@
 | Status | **Local setup: verified in part (see §2.8). Staging/production: PLANNED, not provisioned** |
 | Governed by | [`MASTER_BLUEPRINT.md`](../MASTER_BLUEPRINT.md) §16, §17, §21 · [`architecture.md`](./architecture.md) |
 
+> **Draft, not maintained (2026-12-19).** Only the local setup (§2) is kept current. §3 onwards stays a draft until OD-01 (domain) and OD-09 (hosting) are approved; rewrite it then against the chosen host instead of updating it now.
+>
 > **Approval gate.** Everything in §3 onwards (servers, domains, TLS, CI deploys, backups, monitoring) is **PLANNED** and **requires explicit owner approval** before anyone acts on it. This includes choosing the VPS/storage provider (OD-09), the domain (OD-01), the mail provider (OD-16), monitoring (OD-12) and the GitHub owner (OD-17). Never deploy, push, create credentials, run destructive database commands or enable paid/external services without that approval.
 > `{domain}` is a placeholder. No production domain exists.
 > Tags: **[C]** confirmed, **[R]** recommended, **[TBD]** open decision (OD id from blueprint §21).

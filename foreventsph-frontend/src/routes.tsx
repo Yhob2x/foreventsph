@@ -1,17 +1,9 @@
+import type { ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { RequireAdmin } from '@/components/auth/require-admin'
 import { RequireSupplier } from '@/components/auth/require-supplier'
-import { AdminLayout } from '@/layouts/admin-layout'
-import { SupplierLayout } from '@/layouts/supplier-layout'
 import { PublicLayout } from '@/layouts/public-layout'
-import { AdminCategoriesPage } from '@/pages/admin/categories'
-import { AdminEventTypesPage } from '@/pages/admin/event-types'
-import { AdminLocationsPage } from '@/pages/admin/locations'
 import { AdminLoginPage } from '@/pages/admin/login'
-import { AdminOverviewPage } from '@/pages/admin/overview'
-import { AdminVerificationQueuePage } from '@/pages/admin/verification-queue'
-import { AdminPublicationQueuePage } from '@/pages/admin/publication-queue'
-import { AdminAuditLogsPage } from '@/pages/admin/audit-logs'
 import { ForgotPasswordPage } from '@/pages/auth/forgot-password'
 import { ResetPasswordPage } from '@/pages/auth/reset-password'
 import { VerifyEmailPage } from '@/pages/auth/verify-email'
@@ -19,10 +11,12 @@ import { HomePage } from '@/pages/home'
 import { LegalPendingPage } from '@/pages/legal-pending'
 import { NotFoundPage } from '@/pages/not-found'
 import { SupplierLoginPage } from '@/pages/supplier/login'
-import { SupplierOverviewPage } from '@/pages/supplier/overview'
-import { SupplierProfilePage } from '@/pages/supplier/profile'
 import { SupplierRegisterPage } from '@/pages/supplier/register'
-import { SupplierVerificationPage } from '@/pages/supplier/verification'
+
+// Supplier and admin screens load on demand so public visitors never download them (KI-004).
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): Pick<RouteObject, 'lazy' | 'HydrateFallback'> {
+  return { HydrateFallback: () => <p role="status" className="px-4 py-8 text-muted-foreground">Loading…</p>, lazy: async () => ({ Component: (await load())[name] }) }
+}
 
 export const routes: RouteObject[] = [
   { element: <PublicLayout />, children: [
@@ -41,18 +35,22 @@ export const routes: RouteObject[] = [
     { path: 'privacy', element: <LegalPendingPage title="Privacy Notice" /> },
     { path: '*', element: <NotFoundPage /> },
   ] },
-  { path: 'supplier', element: <RequireSupplier />, children: [{ element: <SupplierLayout />, children: [
-    { index: true, element: <SupplierOverviewPage /> }, { path: 'profile', element: <SupplierProfilePage /> },
-    { path: 'inquiries', HydrateFallback: () => <p role="status" className="px-4 py-8 text-muted-foreground">Loading inquiries…</p>, lazy: async () => { const m = await import('@/pages/supplier/inquiries'); return { Component: m.SupplierInquiriesPage } } },
-    { path: 'services-packages', HydrateFallback: () => <p role="status" className="px-4 py-8 text-muted-foreground">Loading services and packages…</p>, lazy: async () => { const m = await import('@/pages/supplier/services-packages'); return { Component: m.SupplierServicesPackagesPage } } },
-    { path: 'portfolio', HydrateFallback: () => <p role="status" className="px-4 py-8 text-muted-foreground">Loading portfolio…</p>, lazy: async () => { const m = await import('@/pages/supplier/portfolio'); return { Component: m.SupplierPortfolioPage } } },
-    { path: 'verification', element: <SupplierVerificationPage /> },
+  { path: 'supplier', element: <RequireSupplier />, children: [{ ...page(() => import('@/layouts/supplier-layout'), 'SupplierLayout'), children: [
+    { index: true, ...page(() => import('@/pages/supplier/overview'), 'SupplierOverviewPage') },
+    { path: 'profile', ...page(() => import('@/pages/supplier/profile'), 'SupplierProfilePage') },
+    { path: 'inquiries', ...page(() => import('@/pages/supplier/inquiries'), 'SupplierInquiriesPage') },
+    { path: 'services-packages', ...page(() => import('@/pages/supplier/services-packages'), 'SupplierServicesPackagesPage') },
+    { path: 'portfolio', ...page(() => import('@/pages/supplier/portfolio'), 'SupplierPortfolioPage') },
+    { path: 'verification', ...page(() => import('@/pages/supplier/verification'), 'SupplierVerificationPage') },
   ] }] },
-  { path: 'admin', element: <RequireAdmin />, children: [{ element: <AdminLayout />, children: [
-    { index: true, element: <AdminOverviewPage /> }, { path: 'taxonomy/categories', element: <AdminCategoriesPage /> },
-    { path: 'taxonomy/event-types', element: <AdminEventTypesPage /> }, { path: 'taxonomy/locations', element: <AdminLocationsPage /> },
-    { path: 'verifications', element: <AdminVerificationQueuePage /> }, { path: 'publication-review', element: <AdminPublicationQueuePage /> },
-    { path: 'audit-logs', element: <AdminAuditLogsPage /> },
+  { path: 'admin', element: <RequireAdmin />, children: [{ ...page(() => import('@/layouts/admin-layout'), 'AdminLayout'), children: [
+    { index: true, ...page(() => import('@/pages/admin/overview'), 'AdminOverviewPage') },
+    { path: 'taxonomy/categories', ...page(() => import('@/pages/admin/categories'), 'AdminCategoriesPage') },
+    { path: 'taxonomy/event-types', ...page(() => import('@/pages/admin/event-types'), 'AdminEventTypesPage') },
+    { path: 'taxonomy/locations', ...page(() => import('@/pages/admin/locations'), 'AdminLocationsPage') },
+    { path: 'verifications', ...page(() => import('@/pages/admin/verification-queue'), 'AdminVerificationQueuePage') },
+    { path: 'publication-review', ...page(() => import('@/pages/admin/publication-queue'), 'AdminPublicationQueuePage') },
+    { path: 'audit-logs', ...page(() => import('@/pages/admin/audit-logs'), 'AdminAuditLogsPage') },
   ] }] },
 ]
 export const router = createBrowserRouter(routes)

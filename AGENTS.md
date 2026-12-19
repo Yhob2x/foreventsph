@@ -1,5 +1,7 @@
 # Agent instructions (Codex, OpenCode and others) — foreventsPh
 
+**Resuming work?** Start with `progress/HANDOFF.md` (current state, next work package, local environment, open owner decisions).
+
 You are working in **foreventsPh**, a Philippine event supplier discovery and lead-generation marketplace. Market: **Kabankalan City first, then Negros-wide. No expansion beyond Negros** (owner decision, MASTER_BLUEPRINT §1.3).
 
 **Read before planning or coding:**
@@ -36,7 +38,7 @@ foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (
 - Exact brand spelling **foreventsPh** in every user-facing string, title, email and manifest.
 - White-dominant, portfolio-first design with restrained Bright Olive `#829B27` accent and charcoal `#20231D` text, per `UI_UX_GUIDELINES.md`. Final fonts/logo pending approval.
 - Never fabricate supplier data, reviews, ratings, statistics or testimonials. Paid promotion must be labeled and must not change organic ranking.
-- Do not collect PhilSys/government ID data for supplier verification (pending owner confirmation in MASTER_BLUEPRINT §21).
+- Supplier verification is based on flexible evidence that the business is real; an admin manually reviews and decides. Do not request or collect PhilSys, passport, driver's license or other government-ID data (OD-02 approved 2026-12-19).
 - Customer contact details and event details are private; share with suppliers only per customer consent and platform rules (Philippine Data Privacy Act).
 
 ## Working rules
@@ -47,6 +49,10 @@ foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (
 4. Run tests and report exact commands and results. Never claim unrun checks passed or untested features are complete.
 5. Update the relevant docs, `docs/CHANGELOG.md` and ADRs when an approved decision changes. Mark unresolved items `TBD`.
 6. Run `git status` at the workspace root before editing to avoid overwriting another agent's work. The repository is **public**: never commit `.env` files, credentials, personal data or machine-specific paths. Pushing to `origin` still needs owner approval per change set unless the owner says otherwise.
+7. **Commit messages:** every commit gets a real subject naming the work package, e.g. `WP-1.10: guest inquiry and Messenger handoff`, plus a short body. Never commit with an empty message. Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c` and `66b1a5b` have empty messages; they are not rewritten (that needs a force-push) — `progress/HANDOFF.md` maps them to work packages.
+8. **Build only for the current work package.** Add a table, model, enum, column or route only in the work package that first reads or writes it. Phase 1 schema that exists but is unused (`content_reports` + `ContentReport` and its 3 enums, `platform_settings` + `PlatformSetting`, `user_profiles` + `UserProfile`, the `users.two_factor_*` columns) is **frozen**: do not extend it and do not drop it until the owning work package uses or removes it.
+9. **Docs follow code, not the other way round.** Per work package, update only `progress/HANDOFF.md`, `docs/CHANGELOG.md`, `docs/API_DOCUMENTATION.md` (if endpoints changed) and the roadmap status row. Touch MASTER_BLUEPRINT, business rules, requirements or UI guidelines only when the owner changes a decision. The Phase 2–5 parts of `docs/DATABASE_DESIGN.md` and all of `docs/DEPLOYMENT.md` beyond local setup are **drafts**: do not maintain them until their phase/hosting decision is approved.
+10. **Prove the loop with real data before adding features.** Synthetic fixtures are for automated tests only. Each phase must be shown working end to end with real (owner-approved) data before the next feature work package starts.
 
 ## Commands
 

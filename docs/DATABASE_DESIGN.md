@@ -15,6 +15,8 @@
 
 ## 1. Status (read first)
 
+> **Draft beyond Phase 1 (2026-12-19).** Only the tables that exist in `foreventsph-api/database/migrations/` are authoritative. Every Phase 2–5 section below is a draft and is **not maintained** until that phase's work package is approved; the migration, not this file, is then the source of truth. Unused Phase 1 tables (`content_reports`, `platform_settings`, `user_profiles`, `users.two_factor_*`) are frozen — see CLAUDE.md rule 8.
+
 - **Framework base tables** come from the four migration files below; Phase 1 tables are implemented as listed in the migration history and §11.1. These base migrations are in `foreventsph-api/database/migrations/`:
 
   | Migration file | Tables |
@@ -24,7 +26,7 @@
   | `0001_01_01_000002_create_jobs_table.php` | `jobs`, `job_batches`, `failed_jobs` |
   | `2026_12_19_044817_create_personal_access_tokens_table.php` | `personal_access_tokens` (Laravel Sanctum) |
 
-- **Phase 1 base tables were implemented (WP-1.1, 2026-12-19)** as migrations `2026_12_19_100001` … `100029` in the order of §11.1, verified on SQLite and XAMPP MariaDB. WP-1.7 adds migration `2026_12_19_150000` to add a public ULID to verification evidence; SQLite migration/rollback is tested, but the XAMPP MariaDB database still has the original 29 migrations applied because the new additive migration has not been run there. The MySQL-only parts (CHECK constraints, generated `default_lock`, FULLTEXT) still need a run on Oracle MySQL 8 if that becomes the deployment target (KI-001). Tables for Phases 2–5 remain a proposed design.
+- **Phase 1 base tables were implemented (WP-1.1, 2026-12-19)** as migrations `2026_12_19_100001` … `100029` in the order of §11.1, verified on SQLite and XAMPP MariaDB. WP-1.7 adds migration `2026_12_19_150000` to add a public ULID to verification evidence; SQLite migration/rollback is tested, and it has been applied to XAMPP MariaDB (all 30 migrations Ran). The MySQL-only parts (CHECK constraints, generated `default_lock`, FULLTEXT) still need a run on Oracle MySQL 8 if that becomes the deployment target (KI-001). Tables for Phases 2–5 remain a proposed design.
 - **Migrations are written per phase** (blueprint §18), and only inside an approved work package. A table's "Phase" says when its migration is first written. No phase's tables are created ahead of time. The one deliberate split is the plan **catalogue** (`subscription_plans`, `subscription_features`, `subscription_limits`): per blueprint v2.0.2 it is created in Phase 1 with only the Free plan seeded, while subscriptions, payments and paid plans stay in Phase 4 (§11.2).
 - Column lists are complete enough to write migrations from, but they will be reviewed again in each phase's implementation plan. Any change to this document follows blueprint §22: update this document, add an ADR when the decision is architectural, and add a changelog entry.
 - **Market scope [C] (owner decision, 2026-12-19):** Kabankalan City first, then Negros-wide (Negros Occidental and Negros Oriental) only. There is no planned expansion beyond Negros. The `locations` schema stays generic (region / province / city-municipality), but **seed data covers Negros Island provinces only** (§9).

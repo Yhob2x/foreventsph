@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-19 after WP-1.10 synthetic Edge browser verification._
+_Last updated 2026-12-19 after the scope audit (lazy private routes, frozen unused schema, doc-scope rules)._
 
 Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/UI_UX_GUIDELINES.md, docs/adr/ and docs/DEVELOPMENT_ROADMAP.md.
 
@@ -18,7 +18,9 @@ Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/
 | WP-1.7 verification and publication review | Code/tests committed; additive migration applied; API/SPA route smoke checks passed. Full account-level supplier/admin workflow still needs real test accounts. | 308109b |
 | WP-1.8 public supplier discovery API | Implemented, tested and committed. | 9100c45 |
 | WP-1.9 public SPA pages | Done: SPA, API-driven build-time prerender and synthetic-fixture browser verification. KI-017 resolved. | 810d27b + 026a50c |
-| WP-1.10 | Implementation and synthetic browser QA passed; OD-11 legal approval and provisional rate-limit review remain open | working tree |
+| WP-1.10 | Implementation and synthetic browser QA passed; OD-11 legal approval and provisional rate-limit review remain open | c12239c (code) + 66b1a5b (browser check) |
+
+Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b` have empty messages; this table is their map. New commits must name the WP (CLAUDE.md rule 7).
 
 ### Latest verification
 - API full suite after public inquiry implementation: **139 passed (877 assertions)**; Pint --test passed (208 files).
@@ -88,6 +90,8 @@ Important known limitation: PSGC locations are not imported (KI-008), and there 
 Obtain explicit approval before deployment, destructive DB operations, account/credential creation or changes, paid/external services, handling real customer personal/identity data, or pushing work beyond an approved scope. Never run migrate:fresh, reset or rollback the local database. WP-1.8 is committed as `9100c45`. WP-1.9 is committed across `810d27b` (SPA pages) and `026a50c` (build-time prerender and documentation). No push or deployment has been made.
 
 ## 7. Next steps
+
+0. **Scope audit (2026-12-19) — read CLAUDE.md rules 7–10.** Supplier/admin SPA routes are now lazy-loaded: main JS 728.19 → 613.53 kB (224.36 → 193.30 kB gzip); the rest is shared libraries, KI-004 stays open. Unused Phase 1 schema is frozen. Phase 2–5 DB design and deployment beyond local setup are drafts. **The next step is a real-data end-to-end run of the Phase 1 loop (roadmap 'Next recommended task' item 6), not WP-1.11.** It needs the owner: official PSGC file, admin account, one approved test supplier.
 
 1. Review WP-1.8 code/docs and run the final verification commands after any edits.
 2. If the owner provides/approves existing test accounts, finish authenticated WP-1.7 supplier submission and admin decision/download/publication smoke tests.

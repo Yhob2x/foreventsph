@@ -182,13 +182,15 @@ Always separately approved, in any phase: deploys, git remotes/pushes, destructi
 3. The seeded consent text is still draft. Obtain DPO/legal review and approval under OD-11 before real customer submissions or production launch. Do not treat automated consent capture as legal sign-off.
 4. Review and approve the provisional inquiry limiter thresholds (5/hour per IP and 3/day per contact per supplier) before launch; these are active implementation defaults, not yet owner-approved policy.
 5. OD-16 remains relevant to supplier authentication and other transactional mail, but it is not a dependency for customer inquiry submission or Messenger handoff.
-6. Then proceed to WP-1.11 (About, Contact, Terms and Privacy pages; OD-11 legal/privacy approval) and WP-1.12 (Phase 1 end-to-end, accessibility, responsive and leakage QA).
-7. Existing launch gates remain: official PSGC data (KI-008), approved legal/privacy text and DPO contact (OD-11), production domain/infrastructure (OD-01/OD-09), monitoring (OD-12), and separate deployment approval. No fabricated suppliers or user accounts.
+6. **Before WP-1.11: prove the Phase 1 loop with real data** (CLAUDE.md rule 10). Owner imports the official PSGC file (KI-008), creates the admin with `php artisan app:create-admin`, and approves one real test supplier. Then run once by hand: supplier registers → builds profile and portfolio → submits evidence → admin verifies and publishes → guest finds the supplier by category and location → guest sends an inquiry → supplier sees it in the inbox. Record defects as KI entries. Per-WP browser scripts (`wp-1-10-browser-check.mjs`) are not added for future WPs; E2E goes into WP-1.12 Playwright.
+7. Then proceed to WP-1.11 (About, Contact, Terms and Privacy pages; OD-11 legal/privacy approval) and WP-1.12 (Phase 1 end-to-end, accessibility, responsive and leakage QA).
+8. Existing launch gates remain: official PSGC data (KI-008), approved legal/privacy text and DPO contact (OD-11), production domain/infrastructure (OD-01/OD-09), monitoring (OD-12), and separate deployment approval. No fabricated suppliers or user accounts.
 ---
 
 ## Change log
 | Date | Change |
 |---|---|
 | 2026-12-19 | First roadmap from blueprint v2.0.2: Phase 0 status recorded (re-verified test counts); Phases 1–5 planned; Free plan tables in WP-1.1; named rate limiters scheduled with their endpoints; contact reveal only after a customer action; expansion limited to Negros. Owner selected XAMPP MariaDB 10.11.20 for local development; Laravel connection and all 29 migrations verified. MySQL 8 remains optional compatibility validation if required by the deployment target. |
+| 2026-12-19 | Scope audit: no new features; supplier/admin SPA routes lazy-loaded (KI-004); unused Phase 1 schema frozen; Phase 2–5 DB design and deployment docs marked draft; real-data end-to-end run added before WP-1.11. |
 | 2026-12-19 | WP-1.5 completed: supplier service/package CRUD, ownership and suspension enforcement, price rules, minimum package price recalculation, audit events, completeness weights, supplier SPA catalogue, tests and API documentation. Verified: API 101 passed (634 assertions), Pint passed; frontend 60 passed, typecheck/lint/build passed. |
 | 2026-12-19 | WP-1.6 completed: private originals, 10 MB / 24 MP validation, MIME checks, queued GD WebP variants, JPEG EXIF orientation and metadata stripping, transactional Free photo cap, supplier portfolio management UI, audit events, upload limiter and tests. Local `public/storage` junction created. |

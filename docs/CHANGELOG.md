@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-19 - Scope audit: lean-down and process rules
+
+### Changed
+- Lazy-loaded all supplier and admin SPA routes and their layouts (`foreventsph-frontend/src/routes.tsx`), so public visitors no longer download dashboard code. Main JS 728.19 kB → 613.53 kB (224.36 → 193.30 kB gzip). KI-004 stays open for the shared-library remainder.
+- Added CLAUDE.md/AGENTS.md working rules 7–10: real commit messages naming the WP; build only for the current WP (unused `content_reports`, `platform_settings`, `user_profiles`, `users.two_factor_*` are frozen, not dropped); docs follow code (per-WP doc set limited); prove each phase with real owner-approved data before the next feature WP.
+- Marked Phase 2–5 parts of `docs/DATABASE_DESIGN.md` and `docs/DEPLOYMENT.md` §3 onward as unmaintained drafts. Fixed the stale "29 migrations on MariaDB" line (30 are applied).
+- Synced AGENTS.md with CLAUDE.md (OD-02 approved wording, HANDOFF pointer).
+- Roadmap/HANDOFF: a real-data end-to-end run of the Phase 1 loop now comes before WP-1.11.
+
+### Verification
+- Frontend: `npm run lint` 0 warnings/errors; `npm run typecheck` passed; `npm test` 72 passed (14 files); `npm run build` + prerender passed (2 routes; local data still empty, KI-008).
+- No API, schema, database, product-scope or blueprint change.
+
 ## 2026-12-19 - Phase 1 WP-1.10 guest inquiry and Messenger handoff (browser-verified; legal gate open)
 
 ### Added
