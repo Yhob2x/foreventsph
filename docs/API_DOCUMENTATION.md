@@ -371,7 +371,9 @@ All under `/api/v1/supplier/businesses`, `auth:sanctum` + `active` + role `suppl
 
 **Business** = the fields above plus `id` (ULID), `status`, `verification_status`, `role` (caller's membership), `categories [{ slug, name, is_primary, is_active }]`, `service_areas [{ slug, name, type, province, is_active }]`, `event_types [{ slug, name }]`, `completeness { score, missing: [{ key, label }] }`, `updated_at`. Never included: `status_reason`, `created_by_user_id`, view counts.
 
-Not in WP-1.4: logo and cover upload (not part of the WP-1.6 portfolio-item endpoint), external video links (M11), staff invitations (OD-10).
+Not in WP-1.4: external video links (M11), staff invitations (OD-10). Logo and cover upload are implemented (KI-015), see below.
+
+**Logo and cover — implemented (KI-015, 2026-12-19).** `POST /supplier/businesses/{supplier}/logo` and `POST /supplier/businesses/{supplier}/cover`, multipart `image` + `rights_attested` (accepted), throttle `uploads`, member with `update` permission (non-members 404, suspended business 409). Same validation, private-original storage (`suppliers/{supplier_ulid}/{logo|cover}/{asset_ulid}/original.{ext}`) and queued WebP processing as portfolio uploads. Each upload replaces the previous image; the old media row is soft-deleted and its files are removed after commit. Returns `200 { data: SupplierBusiness }`. The business resource now includes `logo` and `cover`: `null` or `{ processing_status, url }` (`url` is the `card` WebP once `ready`). Public resources keep exposing `logo_url` / `cover_url` only when the image is ready and public. Audit actions: `supplier.logo.replaced`, `supplier.cover.replaced`. Tests: `tests/Feature/Api/SupplierBusinessImageApiTest.php`.
 
 ---
 
@@ -561,7 +563,7 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | DELETE | `/supplier/businesses/{supplier}` | Soft-delete business — **implemented, §5.7** | supplier-owner | M09 | 1 |
 | PUT | `/supplier/businesses/{supplier}/categories` | Replace categories (≥ 1 active) — **implemented, §5.7** | supplier-member | M09 | 1 |
 | PUT | `/supplier/businesses/{supplier}/service-areas` | Replace service areas (limit `service_areas.max` from Phase 4) — **implemented, §5.7** | supplier-member | M09 | 1 |
-| POST | `/supplier/businesses/{supplier}/logo`, `/cover` | Upload logo / cover image (multipart, throttle `uploads`) | supplier-member | M09 | 1 |
+| POST | `/supplier/businesses/{supplier}/logo`, `/cover` | Upload logo / cover image (multipart, throttle `uploads`) — **implemented** | supplier-member | M09 | 1 |
 | GET / POST | `/supplier/businesses/{supplier}/services` | List / create services — **implemented, §5.8** | supplier-member | M10 | 1 |
 | PATCH / DELETE | `/supplier/businesses/{supplier}/services/{service}` | Edit / soft-delete service — **implemented, §5.8** | supplier-member | M10 | 1 |
 | GET / POST | `/supplier/businesses/{supplier}/packages` | List / create packages — **implemented, §5.8** | supplier-member | M10 | 1 |

@@ -12,6 +12,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
+/** Builds public WebP variants for any supplier image collection (portfolio, logo, cover). */
 class ProcessPortfolioImage implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -45,7 +46,7 @@ class ProcessPortfolioImage implements ShouldQueue
             $image = $this->orient($image, $source, $asset->mime_type);
             $width = imagesx($image);
             $height = imagesy($image);
-            $base = "suppliers/{$asset->supplier->ulid}/portfolio/{$asset->ulid}";
+            $base = "suppliers/{$asset->supplier->ulid}/{$asset->collection->value}/{$asset->ulid}";
             $variants = [];
 
             foreach (['thumb' => 400, 'card' => 800, 'large' => 1600] as $name => $maxWidth) {

@@ -18,6 +18,7 @@ Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/
 | WP-1.7 verification and publication review | Code/tests committed; additive migration applied; API/SPA route smoke checks passed. Full account-level supplier/admin workflow still needs real test accounts. | 308109b |
 | WP-1.8 public supplier discovery API | Implemented, tested and committed. | 9100c45 |
 | WP-1.9 public SPA pages | Done: SPA, API-driven build-time prerender and synthetic-fixture browser verification. KI-017 resolved. | 810d27b + 026a50c |
+| KI-015 | Done: supplier logo/cover upload API + profile section (see CHANGELOG) | see CHANGELOG |
 | WP-1.11 | Partial: /about and /contact done (owner copy review pending); Terms/Privacy wait for OD-11; Contact address waits for OD-11 DPO contact | see CHANGELOG |
 | WP-1.10 | Implementation and synthetic browser QA passed; OD-11 legal approval and provisional rate-limit review remain open | c12239c (code) + 66b1a5b (browser check) |
 

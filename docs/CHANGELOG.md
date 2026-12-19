@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-19 - Supplier logo and cover upload (KI-015)
+
+### Added
+- `POST /supplier/businesses/{supplier}/logo` and `/cover` (multipart, `uploads` limiter, rights attestation). They reuse the portfolio pipeline: same image validation (now shared through `StoreSupplierImageRequest::imageRules()`), private originals, queued WebP variants, supplier row lock, suspension check and audit. Each upload replaces the previous image and deletes its files after commit.
+- Supplier business resource now returns `logo` / `cover` (`null` or `{ processing_status, url }`).
+- Supplier profile page: "Logo and cover photo" section; file inputs stay disabled until the supplier confirms image rights.
+- `ProcessPortfolioImage` writes variants under the asset's collection folder (portfolio paths unchanged).
+- Marked KI-012 resolved (inquiries shipped in WP-1.10).
+
+### Verification
+- API: `php artisan test` 143 passed (909 assertions); `vendor/bin/pint --test` passed. Live: new routes listed; unauthenticated `POST .../logo` returns 401.
+- Frontend: lint 0 warnings; typecheck passed; `npm test` 75 passed (14 files); build + prerender passed.
+- Not run: a real upload through the browser with a signed-in supplier (no approved test account) and a live queue worker.
+
 ## 2026-12-19 - Phase 1 WP-1.11 About and Contact pages (partial)
 
 ### Added

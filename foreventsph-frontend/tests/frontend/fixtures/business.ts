@@ -18,6 +18,8 @@ export function createBusiness(overrides: Partial<Business> = {}): Business {
     tiktok_url: null,
     website_url: null,
     years_in_business: null,
+    logo: null,
+    cover: null,
     status: 'draft',
     verification_status: 'not_submitted',
     role: 'owner',

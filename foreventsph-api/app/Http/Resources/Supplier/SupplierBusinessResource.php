@@ -2,10 +2,12 @@
 
 namespace App\Http\Resources\Supplier;
 
+use App\Models\MediaAsset;
 use App\Models\Supplier;
 use App\Services\Suppliers\ProfileCompleteness;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * The full business profile for its own members. Internal fields (status_reason, internal
@@ -27,7 +29,7 @@ class SupplierBusinessResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        $this->resource->loadMissing(['baseLocation', 'categories', 'serviceAreas.parent', 'eventTypes']);
+        $this->resource->loadMissing(['logo', 'cover', 'baseLocation', 'categories', 'serviceAreas.parent', 'eventTypes']);
 
         return [
             'id' => $this->ulid,
@@ -48,6 +50,8 @@ class SupplierBusinessResource extends JsonResource
             'tiktok_url' => $this->tiktok_url,
             'website_url' => $this->website_url,
             'years_in_business' => $this->years_in_business,
+            'logo' => $this->image($this->logo),
+            'cover' => $this->image($this->cover),
             'status' => $this->status->value,
             'verification_status' => $this->verification_status->value,
             'role' => $this->memberRole,
@@ -73,6 +77,20 @@ class SupplierBusinessResource extends JsonResource
             ]),
             'completeness' => app(ProfileCompleteness::class)->evaluate($this->resource),
             'updated_at' => $this->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /** @return array{processing_status: string, url: ?string}|null */
+    private function image(?MediaAsset $asset): ?array
+    {
+        if ($asset === null) {
+            return null;
+        }
+        $variant = $asset->variants['card'] ?? null;
+
+        return [
+            'processing_status' => $asset->processing_status->value,
+            'url' => is_array($variant) ? Storage::disk($variant['disk'] ?? 'public')->url($variant['path']) : null,
         ];
     }
 }

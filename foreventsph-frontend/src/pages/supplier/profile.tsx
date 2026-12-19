@@ -4,6 +4,7 @@ import { BusinessSwitcher } from '@/components/supplier/business-switcher'
 import { CompletenessPanel } from '@/components/supplier/completeness-panel'
 import { ContactSection } from '@/components/supplier/contact-section'
 import { DetailsSection } from '@/components/supplier/details-section'
+import { ImagesSection } from '@/components/supplier/images-section'
 import { SelectionSection } from '@/components/supplier/selection-section'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
@@ -13,7 +14,7 @@ import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } fro
 
 const MAX_CATEGORIES = 5
 
-/** Business profile editor (M09): details, location and contact, categories, service areas, event types. */
+/** Business profile editor (M09): details, logo and cover, location and contact, categories, service areas, event types. */
 export function SupplierProfilePage() {
   usePageTitle('Business profile')
   const { active } = useActiveBusiness()
@@ -66,6 +67,7 @@ export function SupplierProfilePage() {
       <div className="mt-8 grid gap-6">
         <CompletenessPanel completeness={data.completeness} />
         <DetailsSection business={data} />
+        <ImagesSection business={data} />
         <ContactSection business={data} places={placeList} />
         <SelectionSection
           businessId={data.id}

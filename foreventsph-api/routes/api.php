@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
+use App\Http\Controllers\Api\Supplier\BusinessImageController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
 use App\Http\Controllers\Api\Supplier\EntitlementController;
 use App\Http\Controllers\Api\Supplier\InquiryController;
@@ -104,6 +105,8 @@ Route::prefix('v1')
                 Route::post('/{supplier:ulid}/packages', [PackageController::class, 'store'])->name('packages.store');
                 Route::patch('/{supplier:ulid}/packages/{package}', [PackageController::class, 'update'])->name('packages.update');
                 Route::delete('/{supplier:ulid}/packages/{package}', [PackageController::class, 'destroy'])->name('packages.destroy');
+                Route::post('/{supplier:ulid}/logo', BusinessImageController::class)->defaults('collection', 'logo')->middleware('throttle:uploads')->name('logo');
+                Route::post('/{supplier:ulid}/cover', BusinessImageController::class)->defaults('collection', 'cover')->middleware('throttle:uploads')->name('cover');
                 Route::get('/{supplier:ulid}/portfolio', [PortfolioController::class, 'index'])->name('portfolio.index');
                 Route::post('/{supplier:ulid}/portfolio', [PortfolioController::class, 'store'])->middleware('throttle:uploads')->name('portfolio.store');
                 Route::patch('/{supplier:ulid}/portfolio/reorder', [PortfolioController::class, 'reorder'])->name('portfolio.reorder');

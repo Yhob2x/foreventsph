@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
 
+const imageSchema = z.object({ processing_status: z.enum(['pending', 'processing', 'ready', 'failed']), url: z.string().nullable() }).nullable()
+
 const businessSchema = z.object({
   id: z.string().length(26),
   slug: z.string(),
@@ -17,6 +19,8 @@ const businessSchema = z.object({
   tiktok_url: z.string().nullable(),
   website_url: z.string().nullable(),
   years_in_business: z.number().int().nullable(),
+  logo: imageSchema,
+  cover: imageSchema,
   status: z.string(),
   verification_status: z.string(),
   role: z.string().nullable(),
@@ -231,4 +235,11 @@ export async function deletePackage(id: string, packageId: string) {
   } catch (error) {
     throw toApiError(error)
   }
+}
+
+export async function uploadBusinessImage(id: string, kind: 'logo' | 'cover', file: File, rightsAttested: boolean) {
+  const body = new FormData()
+  body.append('image', file)
+  body.append('rights_attested', rightsAttested ? '1' : '0')
+  return call(() => api.post(`${base(id)}/${kind}`, body, { timeout: 60_000 }), businessSchema)
 }

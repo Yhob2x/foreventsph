@@ -15,7 +15,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
-  return { ...actual, getBusiness: vi.fn(), updateBusiness: vi.fn(), replaceSelection: vi.fn(), getEntitlements: vi.fn() }
+  return { ...actual, getBusiness: vi.fn(), updateBusiness: vi.fn(), uploadBusinessImage: vi.fn(), replaceSelection: vi.fn(), getEntitlements: vi.fn() }
 })
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
@@ -53,6 +53,21 @@ beforeEach(() => {
 })
 
 describe('supplier business profile', () => {
+  it('uploads a logo only after the rights confirmation and shows processing', async () => {
+    const user = userEvent.setup()
+    supplier.uploadBusinessImage.mockResolvedValue(createBusiness({ logo: { processing_status: 'pending', url: null } }))
+    renderRoute('/supplier/profile')
+
+    const input = await screen.findByLabelText('Logo')
+    expect(input).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: /own these images/ }))
+    const file = new File(['x'], 'logo.png', { type: 'image/png' })
+    await user.upload(input, file)
+
+    await waitFor(() => expect(supplier.uploadBusinessImage).toHaveBeenCalledWith('01jfake0000000000000000001', 'logo', file, true))
+    expect(await screen.findByText(/Processing\. It appears here/)).toBeInTheDocument()
+  })
+
   it('shows completeness and what is missing', async () => {
     renderRoute('/supplier/profile')
 

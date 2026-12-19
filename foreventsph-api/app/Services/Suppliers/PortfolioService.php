@@ -44,27 +44,7 @@ final class PortfolioService
                 throw ValidationException::withMessages(['image' => "Your plan allows {$limit} photos."]);
             }
 
-            $assetUlid = (string) Str::ulid();
-            $directory = "suppliers/{$locked->ulid}/portfolio/{$assetUlid}";
-            $path = $file->storeAs($directory, 'original.'.$file->extension(), 'local');
-            if (! $path) {
-                throw new \RuntimeException('Unable to store the original image.');
-            }
-
-            $asset = new MediaAsset;
-            $asset->forceFill([
-                'ulid' => $assetUlid,
-                'supplier_id' => $locked->id,
-                'uploaded_by_user_id' => $user->id,
-                'collection' => MediaCollection::Portfolio,
-                'disk' => 'local',
-                'path' => $path,
-                'visibility' => MediaVisibility::Private,
-                'mime_type' => $file->getMimeType(),
-                'size_bytes' => $file->getSize(),
-                'checksum_sha256' => hash_file('sha256', $file->getRealPath()),
-                'processing_status' => MediaProcessingStatus::Pending,
-            ])->save();
+            $asset = $this->storeOriginal($locked, $user, $file, MediaCollection::Portfolio);
 
             $item = new PortfolioItem;
             $item->forceFill([
@@ -87,6 +67,36 @@ final class PortfolioService
             $this->completeness->refresh($locked);
 
             return $item->load('mediaAsset');
+        });
+    }
+
+    /** Replaces the logo or cover; the previous image's files are removed after commit. */
+    public function replaceBusinessImage(Supplier $supplier, User $user, UploadedFile $file, MediaCollection $collection): Supplier
+    {
+        $column = match ($collection) {
+            MediaCollection::Logo => 'logo_media_asset_id',
+            MediaCollection::Cover => 'cover_media_asset_id',
+            default => throw new \InvalidArgumentException('Only logo and cover images can be replaced.'),
+        };
+
+        return DB::transaction(function () use ($supplier, $user, $file, $collection, $column) {
+            $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status === SupplierStatus::Suspended) {
+                throw ApiException::supplierSuspended();
+            }
+
+            $previous = $locked->{$column} ? MediaAsset::query()->find($locked->{$column}) : null;
+            $asset = $this->storeOriginal($locked, $user, $file, $collection);
+            $locked->forceFill([$column => $asset->id])->save();
+
+            ProcessPortfolioImage::dispatch($asset->id)->afterCommit();
+            $this->audit->record("supplier.{$collection->value}.replaced", $user, $locked, changes: ['fields' => [$column]]);
+            if ($previous !== null) {
+                $previous->delete();
+                $this->deleteFilesAfterCommit($previous);
+            }
+
+            return $locked;
         });
     }
 
@@ -156,12 +166,43 @@ final class PortfolioService
             $this->completeness->refresh($locked);
 
             if ($asset !== null) {
-                DB::afterCommit(function () use ($asset): void {
-                    Storage::disk($asset->disk)->delete($asset->path);
-                    foreach (($asset->variants ?? []) as $variant) {
-                        Storage::disk($variant['disk'] ?? 'public')->delete($variant['path']);
-                    }
-                });
+                $this->deleteFilesAfterCommit($asset);
+            }
+        });
+    }
+
+    private function storeOriginal(Supplier $supplier, User $user, UploadedFile $file, MediaCollection $collection): MediaAsset
+    {
+        $assetUlid = (string) Str::ulid();
+        $path = $file->storeAs("suppliers/{$supplier->ulid}/{$collection->value}/{$assetUlid}", 'original.'.$file->extension(), 'local');
+        if (! $path) {
+            throw new \RuntimeException('Unable to store the original image.');
+        }
+
+        $asset = new MediaAsset;
+        $asset->forceFill([
+            'ulid' => $assetUlid,
+            'supplier_id' => $supplier->id,
+            'uploaded_by_user_id' => $user->id,
+            'collection' => $collection,
+            'disk' => 'local',
+            'path' => $path,
+            'visibility' => MediaVisibility::Private,
+            'mime_type' => $file->getMimeType(),
+            'size_bytes' => $file->getSize(),
+            'checksum_sha256' => hash_file('sha256', $file->getRealPath()),
+            'processing_status' => MediaProcessingStatus::Pending,
+        ])->save();
+
+        return $asset;
+    }
+
+    private function deleteFilesAfterCommit(MediaAsset $asset): void
+    {
+        DB::afterCommit(function () use ($asset): void {
+            Storage::disk($asset->disk)->delete($asset->path);
+            foreach (($asset->variants ?? []) as $variant) {
+                Storage::disk($variant['disk'] ?? 'public')->delete($variant['path']);
             }
         });
     }

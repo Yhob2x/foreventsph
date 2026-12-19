@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api\Supplier;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Supplier\StoreSupplierImageRequest;
 use App\Http\Resources\Supplier\PortfolioItemResource;
 use App\Models\Supplier;
 use App\Services\Suppliers\PortfolioService;
-use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -29,21 +29,7 @@ class PortfolioController extends Controller
     {
         Gate::authorize('update', $supplier);
         $data = $request->validate([
-            'image' => [
-                'required',
-                'file',
-                'image',
-                'mimes:jpeg,jpg,png,webp',
-                'mimetypes:image/jpeg,image/png,image/webp',
-                'max:10240',
-                'dimensions:max_width=8000,max_height=8000',
-                function (string $attribute, mixed $value, Closure $fail): void {
-                    $dimensions = @getimagesize($value->getRealPath());
-                    if ($dimensions === false || ($dimensions[0] * $dimensions[1]) > 24_000_000) {
-                        $fail('The image must not exceed 24 megapixels.');
-                    }
-                },
-            ],
+            'image' => StoreSupplierImageRequest::imageRules(),
             'caption' => ['nullable', 'string', 'max:300'],
             'alt_text' => ['nullable', 'string', 'max:300'],
             'rights_attested' => ['required', 'accepted'],
