@@ -9,6 +9,9 @@ import { AdminEventTypesPage } from '@/pages/admin/event-types'
 import { AdminLocationsPage } from '@/pages/admin/locations'
 import { AdminLoginPage } from '@/pages/admin/login'
 import { AdminOverviewPage } from '@/pages/admin/overview'
+import { AdminVerificationQueuePage } from '@/pages/admin/verification-queue'
+import { AdminPublicationQueuePage } from '@/pages/admin/publication-queue'
+import { AdminAuditLogsPage } from '@/pages/admin/audit-logs'
 import { ForgotPasswordPage } from '@/pages/auth/forgot-password'
 import { ResetPasswordPage } from '@/pages/auth/reset-password'
 import { VerifyEmailPage } from '@/pages/auth/verify-email'
@@ -19,6 +22,7 @@ import { SupplierLoginPage } from '@/pages/supplier/login'
 import { SupplierOverviewPage } from '@/pages/supplier/overview'
 import { SupplierProfilePage } from '@/pages/supplier/profile'
 import { SupplierRegisterPage } from '@/pages/supplier/register'
+import { SupplierVerificationPage } from '@/pages/supplier/verification'
 
 export const routes: RouteObject[] = [
   {
@@ -60,6 +64,7 @@ export const routes: RouteObject[] = [
             return { Component: module.SupplierPortfolioPage }
           },
         },
+        { path: 'verification', element: <SupplierVerificationPage /> },
       ],
     }],
   },
@@ -73,6 +78,9 @@ export const routes: RouteObject[] = [
         { path: 'taxonomy/categories', element: <AdminCategoriesPage /> },
         { path: 'taxonomy/event-types', element: <AdminEventTypesPage /> },
         { path: 'taxonomy/locations', element: <AdminLocationsPage /> },
+        { path: 'verifications', element: <AdminVerificationQueuePage /> },
+        { path: 'publication-review', element: <AdminPublicationQueuePage /> },
+        { path: 'audit-logs', element: <AdminAuditLogsPage /> },
       ],
     }],
   },

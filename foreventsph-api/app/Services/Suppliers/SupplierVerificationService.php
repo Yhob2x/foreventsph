@@ -1,0 +1,292 @@
+<?php
+
+namespace App\Services\Suppliers;
+
+use App\Enums\MediaCollection;
+use App\Enums\MediaVisibility;
+use App\Enums\SupplierStatus;
+use App\Enums\VerificationStatus;
+use App\Exceptions\ApiException;
+use App\Models\MediaAsset;
+use App\Models\Supplier;
+use App\Models\SupplierVerification;
+use App\Models\SupplierVerificationEvidence;
+use App\Models\User;
+use App\Policies\SupplierPolicy;
+use App\Support\Audit\AuditLogger;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+final class SupplierVerificationService
+{
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly SupplierPolicy $policy,
+    ) {}
+
+    public function submit(Supplier $supplier, User $user, array $data): SupplierVerification
+    {
+        if ($this->policy->role($user, $supplier)?->value !== 'owner') {
+            abort(404);
+        }
+
+        if ($supplier->status === SupplierStatus::Suspended) {
+            throw ApiException::supplierSuspended();
+        }
+
+        return DB::transaction(function () use ($supplier, $user, $data) {
+            $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+            $latest = $locked->verifications()->latest('id')->first();
+
+            if ($latest?->status === VerificationStatus::Pending) {
+                throw ValidationException::withMessages([
+                    'verification' => 'Your evidence is already waiting for administrator review.',
+                ]);
+            }
+            if ($latest?->status === VerificationStatus::Verified) {
+                throw ValidationException::withMessages([
+                    'verification' => 'This business is already verified.',
+                ]);
+            }
+
+            $verification = new SupplierVerification;
+            $verification->forceFill([
+                'ulid' => (string) Str::ulid(),
+                'supplier_id' => $locked->id,
+                'status' => VerificationStatus::Pending,
+                'submitted_by_user_id' => $user->id,
+                'submitted_at' => now(),
+                'supplier_note' => $data['supplier_note'] ?? null,
+            ])->save();
+
+            $count = 0;
+            foreach ($data['evidence'] as $entry) {
+                $asset = null;
+                /** @var UploadedFile|null $file */
+                $file = $entry['file'] ?? null;
+
+                if ($file instanceof UploadedFile) {
+                    $assetUlid = (string) Str::ulid();
+                    $extension = strtolower($file->guessExtension() ?: 'bin');
+                    $path = $file->storeAs(
+                        "suppliers/{$locked->ulid}/verification/{$verification->ulid}/{$assetUlid}",
+                        "evidence.{$extension}",
+                        'local',
+                    );
+                    if (! $path) {
+                        throw new \RuntimeException('Unable to store verification evidence.');
+                    }
+
+                    $asset = new MediaAsset;
+                    $asset->forceFill([
+                        'ulid' => $assetUlid,
+                        'supplier_id' => $locked->id,
+                        'uploaded_by_user_id' => $user->id,
+                        'collection' => MediaCollection::VerificationEvidence,
+                        'disk' => 'local',
+                        'path' => $path,
+                        'visibility' => MediaVisibility::Private,
+                        'mime_type' => $file->getMimeType(),
+                        'size_bytes' => $file->getSize(),
+                        'checksum_sha256' => hash_file('sha256', $file->getRealPath()),
+                        'processing_status' => 'ready',
+                    ])->save();
+                }
+
+                $evidence = new SupplierVerificationEvidence;
+                $evidence->forceFill([
+                    'supplier_verification_id' => $verification->id,
+                    'evidence_type' => $entry['type'],
+                    'url' => $entry['url'] ?? null,
+                    'media_asset_id' => $asset?->id,
+                    'note' => $entry['note'] ?? null,
+                ])->save();
+                $count++;
+            }
+
+            $locked->forceFill([
+                'verification_status' => VerificationStatus::Pending,
+            ])->save();
+
+            $this->audit->record('supplier.verification.submitted', $user, $verification, changes: [
+                'evidence_count' => $count,
+                'file_count' => collect($data['evidence'])->filter(fn ($item) => ($item['file'] ?? null) instanceof UploadedFile)->count(),
+                'link_count' => collect($data['evidence'])->filter(fn ($item) => filled($item['url'] ?? null))->count(),
+            ]);
+
+            return $verification->load('evidence.mediaAsset');
+        });
+    }
+
+    public function decide(
+        SupplierVerification $verification,
+        User $admin,
+        VerificationStatus $status,
+        ?string $reason = null,
+    ): SupplierVerification {
+        if (! in_array($status, [VerificationStatus::Verified, VerificationStatus::NeedsInfo, VerificationStatus::Rejected], true)) {
+            throw new \InvalidArgumentException('Unsupported verification decision.');
+        }
+
+        $verificationId = $verification->getKey();
+
+        return DB::transaction(function () use ($verificationId, $admin, $status, $reason) {
+            $initial = SupplierVerification::query()->findOrFail($verificationId);
+            $supplier = Supplier::query()->whereKey($initial->supplier_id)->lockForUpdate()->firstOrFail();
+            $record = SupplierVerification::query()->whereKey($verificationId)->lockForUpdate()->firstOrFail();
+            $latestId = $supplier->verifications()->latest('id')->value('id');
+
+            if ($latestId !== $record->id) {
+                throw ValidationException::withMessages(['status' => 'Only the latest verification submission can be reviewed.']);
+            }
+            if (! in_array($record->status, [VerificationStatus::Pending, VerificationStatus::NeedsInfo], true)) {
+                throw ValidationException::withMessages(['status' => 'This verification is no longer awaiting review.']);
+            }
+
+            $previousStatus = $record->status->value;
+            $record->forceFill([
+                'status' => $status,
+                'reviewed_by_user_id' => $admin->id,
+                'reviewed_at' => now(),
+                'decision_reason' => $reason,
+                'evidence_purge_after' => now()->addDays(90)->toDateString(),
+            ])->save();
+
+            $supplier->forceFill([
+                'verification_status' => $status,
+                'verified_at' => $status === VerificationStatus::Verified ? now() : null,
+            ])->save();
+
+            $this->audit->record('supplier.verification.'.$status->value, $admin, $record, reason: $reason, changes: [
+                'status' => ['before' => $previousStatus, 'after' => $status->value],
+                'evidence_count' => $record->evidence()->count(),
+            ]);
+
+            return $record->load('evidence.mediaAsset', 'supplier');
+        });
+    }
+
+    public function revoke(SupplierVerification $verification, User $admin, string $reason): SupplierVerification
+    {
+        $verificationId = $verification->getKey();
+
+        return DB::transaction(function () use ($verificationId, $admin, $reason) {
+            $initial = SupplierVerification::query()->findOrFail($verificationId);
+            $supplier = Supplier::query()->whereKey($initial->supplier_id)->lockForUpdate()->firstOrFail();
+            $record = SupplierVerification::query()->whereKey($verificationId)->lockForUpdate()->firstOrFail();
+            $latestId = $supplier->verifications()->latest('id')->value('id');
+
+            if ($latestId !== $record->id || $record->status !== VerificationStatus::Verified) {
+                throw ValidationException::withMessages(['verification' => 'Only the latest verified record can be revoked.']);
+            }
+
+            $record->forceFill([
+                'status' => VerificationStatus::Revoked,
+                'reviewed_by_user_id' => $admin->id,
+                'reviewed_at' => now(),
+                'decision_reason' => $reason,
+                'evidence_purge_after' => now()->addDays(90)->toDateString(),
+            ])->save();
+
+            $supplier->forceFill([
+                'verification_status' => VerificationStatus::Revoked,
+                'verified_at' => null,
+            ])->save();
+
+            $this->audit->record('supplier.verification.revoked', $admin, $record, reason: $reason, changes: [
+                'status' => ['before' => VerificationStatus::Verified->value, 'after' => VerificationStatus::Revoked->value],
+            ]);
+
+            return $record->load('supplier');
+        });
+    }
+
+    public function submitForPublication(Supplier $supplier, User $user): Supplier
+    {
+        if ($this->policy->role($user, $supplier)?->value !== 'owner') {
+            abort(404);
+        }
+
+        return DB::transaction(function () use ($supplier, $user) {
+            $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status === SupplierStatus::Suspended) {
+                throw ApiException::supplierSuspended();
+            }
+            if (! in_array($locked->status, [SupplierStatus::Draft, SupplierStatus::Rejected], true)) {
+                throw ValidationException::withMessages(['status' => 'This business cannot be submitted for publication review in its current status.']);
+            }
+            if (! $user->hasVerifiedEmail()) {
+                throw ValidationException::withMessages(['email' => 'Verify your email before submitting your business for review.']);
+            }
+            if (! $locked->categories()->where('supplier_categories.is_active', true)->exists()) {
+                throw ValidationException::withMessages(['categories' => 'Add at least one active category before submitting.']);
+            }
+            if (! $locked->serviceAreas()->exists()) {
+                throw ValidationException::withMessages(['service_areas' => 'Add at least one service area before submitting.']);
+            }
+
+            $before = $locked->status->value;
+            $locked->forceFill([
+                'status' => SupplierStatus::PendingReview,
+                'submitted_at' => now(),
+                'status_reason' => null,
+            ])->save();
+
+            $this->audit->record('supplier.publication.submitted', $user, $locked, changes: [
+                'status' => ['before' => $before, 'after' => SupplierStatus::PendingReview->value],
+            ]);
+
+            return $locked;
+        });
+    }
+
+    public function publicationDecision(Supplier $supplier, User $admin, string $action, ?string $reason = null): Supplier
+    {
+        return DB::transaction(function () use ($supplier, $admin, $action, $reason) {
+            $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+            $before = $locked->status->value;
+
+            [$status, $auditAction] = match ($action) {
+                'publish' => [SupplierStatus::Published, 'supplier.published'],
+                'unpublish' => [SupplierStatus::Unpublished, 'supplier.unpublished'],
+                'reject' => [SupplierStatus::Rejected, 'supplier.rejected'],
+                'suspend' => [SupplierStatus::Suspended, 'supplier.suspended'],
+                'reinstate' => [SupplierStatus::Unpublished, 'supplier.reinstated'],
+                default => throw new \InvalidArgumentException('Unsupported publication action.'),
+            };
+
+            $allowed = match ($action) {
+                'publish' => [SupplierStatus::PendingReview, SupplierStatus::Unpublished],
+                'unpublish' => [SupplierStatus::Published],
+                'reject' => [SupplierStatus::PendingReview],
+                'suspend' => [SupplierStatus::Published, SupplierStatus::Unpublished, SupplierStatus::PendingReview],
+                'reinstate' => [SupplierStatus::Suspended],
+                default => [],
+            };
+            if (! in_array($locked->status, $allowed, true)) {
+                throw ValidationException::withMessages(['status' => 'This business cannot take that publication action in its current status.']);
+            }
+
+            if ($action === 'publish') {
+                if (! $locked->categories()->where('supplier_categories.is_active', true)->exists() || ! $locked->serviceAreas()->exists()) {
+                    throw ValidationException::withMessages(['supplier' => 'The business needs at least one active category and service area before publication.']);
+                }
+            }
+
+            $locked->forceFill([
+                'status' => $status,
+                'status_reason' => $reason,
+                'published_at' => $status === SupplierStatus::Published ? now() : $locked->published_at,
+                'suspended_at' => $status === SupplierStatus::Suspended ? now() : null,
+            ])->save();
+
+            $this->audit->record($auditAction, $admin, $locked, reason: $reason, changes: [
+                'status' => ['before' => $before, 'after' => $status->value],
+            ]);
+
+            return $locked;
+        });
+    }
+}

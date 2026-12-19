@@ -38,13 +38,13 @@
 |---|---|---|---|---|
 | BR-020 | Verification proves **legitimate supplier activity only**. It is not a quality guarantee or an identity check. | [R] (§14.3, OD-02) | Process, UI (badge explanation) | 1 |
 | BR-021 | The Verified badge appears only when the supplier's **latest** verification has `status = verified`. | [R] (§4.4) | Service (API Resource), UI | 1 |
-| BR-022 | **No PhilSys or government-ID data** (numbers, scans or photos) is requested or stored. Evidence forms never ask for it; if a supplier uploads one anyway, the admin rejects that evidence and it is deleted. | [R] pending OD-02 | UI, Validation, Process | 1 |
-| BR-023 | Accepted evidence types (e.g. business-page links, event photos with dates, permits that carry no personal ID data) are decided by the owner. | [TBD] OD-02 | Process | 1 |
+| BR-022 | **No government-ID data** (numbers, scans or photos) is requested or required for supplier verification. The submission flow must not ask for PhilSys, passport, driver's license or other personal identity documents. | [C] owner decision OD-02 (2026-12-19) | UI, Validation, Process | 1 |
+| BR-023 | Suppliers may upload or provide evidence that demonstrates their business is real and actively operating. Evidence format is flexible; the administrator reviews the submission and decides whether the evidence is sufficient to accept or reject verification. | [C] owner decision OD-02 (2026-12-19) | UI, Service, Admin review | 1 |
 | BR-024 | Verification statuses are `not_submitted`, `pending`, `needs_info`, `verified`, `rejected`, `revoked`. Every decision is audited; `needs_info`, `rejected` and `revoked` require a written reason that the supplier can see. (§4.3, §4.4, FR-11) | [R] | Validation, Service, DB (audit row in same transaction) | 1 |
 | BR-025 | Verification and publication are **independent** decisions: a supplier may be published but unverified, or verified but unpublished. | [R] (§4.4) | Service | 1 |
 | BR-026 | The Verified badge is **never sold** and does not depend on the subscription plan. | [R] (§2.2) | Service, Process | 1 |
 | BR-027 | Unverified suppliers are excluded from lead matching by default (`platform_settings`, configurable). | [R] (§8.3) | Service | 3 |
-| BR-028 | Verification evidence is stored on a private disk, never at a public URL, and is visible only to admins (audited). | [R] (§11.3, §15) | Policy, Service | 1 |
+| BR-028 | Verification evidence files are stored on a private disk, never at a public URL. Submitting supplier members can view their own submission metadata, external links and admin feedback; file contents are downloadable only by authorized admins through a protected endpoint. Admin review and file access are audited. | [R] (§11.3, §15) | Policy, Service | 1 |
 
 ## 3. Categories, event types, locations and service areas
 

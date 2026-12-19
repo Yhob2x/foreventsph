@@ -5,6 +5,9 @@ const NAV = [
   { to: '/admin/taxonomy/categories', label: 'Categories' },
   { to: '/admin/taxonomy/event-types', label: 'Event types' },
   { to: '/admin/taxonomy/locations', label: 'Locations' },
+  { to: '/admin/verifications', label: 'Verification queue' },
+  { to: '/admin/publication-review', label: 'Publication review' },
+  { to: '/admin/audit-logs', label: 'Audit logs' },
 ]
 
 export function AdminLayout() {

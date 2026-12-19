@@ -29,7 +29,7 @@
 | No tokens in browser storage; Axios uses cookies + `X-XSRF-TOKEN` | `foreventsph-frontend/src/lib/api.ts` | Code comment and implementation |
 | Root URL returns JSON service identity only; no Blade UI | `routes/web.php` | `ConventionsApiTest` |
 
-**Not implemented yet:** authentication endpoints, login throttling, email verification, password reset, 2FA, roles, Policies/Gates, Form Requests, uploads, audit logs, security headers, CSP, backups, monitoring, dependency-audit CI, production hardening. These are planned below.
+**Implemented after Phase 0:** supplier authentication, login throttling, email verification, password reset, roles/Policies, supplier profile and portfolio uploads, private verification evidence, admin verification/publication queues, audit logs and evidence-retention scheduler. **Still planned:** production TOTP 2FA enforcement, security headers/CSP, backups, monitoring, dependency-audit CI and full production hardening.
 
 ---
 
@@ -111,7 +111,7 @@ Implemented: `api` (60/min per user or IP), `login` (5/min per email+IP), `regis
 7. Uploads are rate-limited by the named `uploads` limiter (10/min per authenticated user, IP fallback). Supplier authorization uses `SupplierPolicy` / `Gate` on the parent business, and item IDs are resolved through that supplier relationship; non-members and cross-business IDs receive 404.
 8. Supplier attestation is required at upload: the supplier confirms image rights and relevant attendee consent. The action is audited with field names only; no binary, image caption or private original path is copied into audit changes.
 9. Video uploads are prohibited [C]; external video links are a separate future feature and must be allowlisted (YouTube, Vimeo, Facebook) [R].
-10. Verification evidence files remain private and are outside this portfolio upload endpoint; apply the separate retention and signed-access rules in §4.1.
+10. Verification evidence files are stored privately outside the public portfolio pipeline. Admin downloads use an authenticated, permission-checked endpoint; access and removal are audited. A scheduled job purges evidence 90 days after a decision unless disputed.
 
 ### 3.10 Session protection
 
@@ -197,7 +197,7 @@ plus HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. No
 | Customer name, email, mobile | Account, inquiries, notifications | Account lifetime + 30 days after deletion request | MySQL; customer, admins (audited); suppliers only per consent |
 | Event details | Matching, proposals | 12 months after event date, then anonymized | MySQL; customer, matched suppliers (limited, §8.5), admins |
 | Supplier owner contact | Account, verification, billing | Account lifetime; billing records per BIR requirements | MySQL; supplier owner, admins |
-| Verification evidence (business-activity proof) | Verification | Deleted 90 days after decision unless disputed | Private disk; owner, admins (signed URLs) |
+| Verification evidence (business-activity proof) | Verification | Deleted 90 days after decision unless disputed; manual removal available for inappropriate evidence | Private disk; suppliers see submission metadata/links and feedback; only authorized admins can download files |
 | IP addresses (raw) | Security, rate limiting | ≤ 30 days in logs; analytics store hashed/truncated values only | Logs, cache |
 | Analytics events | Aggregate supplier stats | Raw events 90 days, then rollups only | MySQL |
 
@@ -234,7 +234,7 @@ Procedure: log every request in `privacy_requests` (requester, type, received_at
 ### 4.5 Other privacy rules
 
 - Customer contact details and event details are **never public** [C].
-- **No PhilSys or government-ID collection** for supplier verification [R] (carried forward; confirmation pending OD-02). Verification uses evidence of legitimate supplier activity only (e.g. public business page, portfolio with event history, business-activity documents); the upload form must not request or accept ID images.
+- Supplier verification uses evidence that a business is real and actively operating. Suppliers may upload files or provide business-evidence links; an administrator manually reviews and decides. **Do not request or require PhilSys, passport, driver's license or other government-ID data** (OD-02 approved 2026-12-19). If an identity document is submitted unintentionally, do not use it as verification evidence; reject/remove it and follow the incident/data-handling procedure.
 - Privacy notice and terms published before collecting any real personal data [R].
 - Data Protection Officer / privacy contact must be designated [TBD OD-11]; whether NPC registration is required depends on the organisation's size and data volumes — confirm in legal review.
 - Data stays within approved processors; any external processor (email OD-16, storage OD-09, monitoring OD-12, payments OD-06) needs owner approval and a data-processing agreement where applicable.

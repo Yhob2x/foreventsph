@@ -8,7 +8,7 @@
 | Governed by | `MASTER_BLUEPRINT.md` §3 (roles), §4.4 (lifecycle), §8.5 (lead visibility), §11.3 (data ownership), §13 (authorization), §14 (privacy) |
 | Related | `API_DOCUMENTATION.md` (endpoints and auth per route), `SECURITY_GUIDELINES.md` (controls) |
 
-> **Status — read first.** Nothing in this document is implemented yet beyond the default Laravel `User` model (`name`, `email`, `password` fillable; `password` and `remember_token` hidden; `password` cast `hashed`) with Sanctum's `HasApiTokens` trait. There are **no** role columns, role packages, `supplier_users` table, Policies or Gates in the code. Everything below is the **planned** design, tagged [C] confirmed / [R] recommended / [TBD] open (with blueprint `OD-xx` ids). Implementation happens per phase work package.
+> **Status — read first.** Implementation status is tracked in `progress/IMPLEMENTATION_STATUS.md`; this document describes the role and permission contract, with each capability implemented per phase work package. Supplier verification policy OD-02 was approved 2026-12-19: flexible business-activity evidence, manual administrator review, and no government-ID requirement.
 
 ---
 
@@ -115,7 +115,7 @@ Legend: ✓ allowed · **own** = only records they own or belong to · **party**
 | Upload/edit/reorder/delete portfolio items, within plan limit (M11) | — | — | own | own | hide/restore (moderation), audited | audited | 1 |
 | Manage external video links (M11) | — | — | own | own | hide, audited | audited | 1 |
 | Manage unavailable dates | — | — | own | own | — | — | 1 |
-| Submit verification evidence (no government ID, OD-02) (M12) | — | — | own | — | — | — | 1 |
+| Submit business-activity evidence (file upload or evidence link; no government ID, OD-02) (M12) | — | — | own | — | — | — | 1 |
 | Submit for review; self-unpublish/re-publish after approval (M12) | — | — | own | — | — | — | 1 |
 | Approve / request info / reject verification; revoke badge (M12) | — | — | — | — | ✓ reason required, audited | ✓ | 1 |
 | Publish / unpublish / suspend / reject / reinstate a supplier (M12) | — | — | — | — | ✓ reason required, audited | ✓ | 1 |
@@ -220,7 +220,7 @@ Enforcement: separate API Resources per stage (e.g. `LeadPreviewResource` vs `Le
 |---|---|
 | Published supplier profile, services, packages, visible portfolio | Everyone |
 | Draft/unpublished/suspended supplier data, hidden portfolio items | Supplier members; admins (audited) |
-| Verification evidence and admin notes | Supplier owner; admins (audited); files via short-lived signed URLs only |
+| Verification submission metadata, evidence links and admin notes | Supplier members of the submitting business; private file downloads/removal are admin-only and audited |
 | Supplier analytics | Supplier members (detail per plan); admins |
 | Customer profile, favorites | The customer; admins (audited) |
 | Event request full details and contact | The customer; admins (audited); matched suppliers per §3.1 |

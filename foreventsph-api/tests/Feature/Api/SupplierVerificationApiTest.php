@@ -1,0 +1,261 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\LocationType;
+use App\Enums\SupplierMemberRole;
+use App\Enums\SupplierStatus;
+use App\Enums\VerificationStatus;
+use App\Models\Location;
+use App\Models\Supplier;
+use App\Models\SupplierCategory;
+use App\Models\SupplierVerification;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\SupplierCategorySeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class SupplierVerificationApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    private Supplier $supplier;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed([RoleSeeder::class, SupplierCategorySeeder::class]);
+        $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
+        Storage::fake('local');
+
+        $this->owner = User::factory()->create();
+        $this->owner->assignRole('supplier');
+        $this->supplier = Supplier::factory()->create();
+        $this->supplier->members()->attach($this->owner->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+
+        $this->admin = User::factory()->create();
+        $this->admin->assignRole('admin');
+    }
+
+    private function supplierUrl(string $suffix = ''): string
+    {
+        return '/api/v1/supplier/businesses/'.$this->supplier->ulid.$suffix;
+    }
+
+    private function adminUrl(string $suffix = ''): string
+    {
+        return '/api/v1/admin'.$suffix;
+    }
+
+    private function verification(array $overrides = []): SupplierVerification
+    {
+        $record = new SupplierVerification;
+        $record->forceFill([
+            'ulid' => (string) Str::ulid(),
+            'supplier_id' => $this->supplier->id,
+            'status' => VerificationStatus::Pending,
+            'submitted_by_user_id' => $this->owner->id,
+            'submitted_at' => now(),
+            ...$overrides,
+        ])->save();
+
+        return $record;
+    }
+
+    public function test_supplier_can_submit_private_business_evidence_file_and_https_link(): void
+    {
+        $response = $this->actingAs($this->owner)->post($this->supplierUrl('/verification'), [
+            'supplier_note' => 'This is our active event business.',
+            'evidence' => [
+                ['type' => 'business_document', 'file' => UploadedFile::fake()->create('permit.pdf', 300, 'application/pdf'), 'note' => 'Business permit'],
+                ['type' => 'business_page', 'url' => 'https://example.com/business-page', 'note' => 'Official business page'],
+            ],
+        ])->assertCreated()->assertJsonPath('data.status', 'pending');
+
+        $record = SupplierVerification::where('ulid', $response->json('data.id'))->firstOrFail();
+        $this->assertCount(2, $record->evidence);
+        $this->assertMatchesRegularExpression('/^[0-9A-HJKMNP-TV-Z]{26}$/i', $response->json('data.evidence.0.id'));
+        $asset = $record->evidence()->firstOrFail()->mediaAsset;
+        $this->assertSame('verification_evidence', $asset->collection->value);
+        $this->assertSame('private', $asset->visibility->value);
+        Storage::disk('local')->assertExists($asset->path);
+        $this->assertDatabaseHas('supplier_verifications', ['id' => $record->id, 'status' => 'pending']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.submitted']);
+    }
+
+    public function test_verification_submission_rejects_http_links_invalid_types_and_missing_evidence(): void
+    {
+        $this->actingAs($this->owner)->postJson($this->supplierUrl('/verification'), [
+            'evidence' => [['type' => 'business_page', 'url' => 'http://example.com']],
+        ])->assertUnprocessable();
+
+        $this->postJson($this->supplierUrl('/verification'), [
+            'evidence' => [['type' => 'passport', 'url' => 'https://example.com/id']],
+        ])->assertUnprocessable();
+
+        $this->postJson($this->supplierUrl('/verification'), ['evidence' => []])->assertUnprocessable();
+        $this->assertDatabaseCount('supplier_verifications', 0);
+        $this->assertDatabaseCount('media_assets', 0);
+    }
+
+    public function test_only_supplier_owner_can_submit_verification(): void
+    {
+        $staff = User::factory()->create();
+        $staff->assignRole('supplier');
+        $this->supplier->members()->attach($staff->id, ['role' => SupplierMemberRole::Staff->value, 'accepted_at' => now()]);
+
+        $this->actingAs($staff)->post($this->supplierUrl('/verification'), [
+            'evidence' => [['type' => 'business_page', 'url' => 'https://example.com']],
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('supplier_verifications', 0);
+    }
+
+    public function test_admin_can_review_approve_and_revoke_verification_with_audit_trail(): void
+    {
+        $record = $this->verification();
+        $this->actingAs($this->admin)->getJson($this->adminUrl('/verifications'))
+            ->assertOk()->assertJsonPath('data.0.id', $record->ulid);
+        $this->getJson($this->adminUrl('/verifications/'.$record->ulid))
+            ->assertOk()->assertJsonPath('data.status', 'pending');
+
+        $this->postJson($this->adminUrl('/verifications/'.$record->ulid.'/approve'), ['reason' => 'Evidence demonstrates active business operations.'])
+            ->assertOk()->assertJsonPath('data.status', 'verified');
+
+        $this->assertSame(VerificationStatus::Verified, $this->supplier->fresh()->verification_status);
+        $this->assertNotNull($this->supplier->fresh()->verified_at);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.verified']);
+
+        $this->postJson($this->adminUrl('/verifications/'.$record->ulid.'/revoke'), ['reason' => 'The submitted evidence was later found to be invalid.'])
+            ->assertOk()->assertJsonPath('data.status', 'revoked');
+        $this->assertSame(VerificationStatus::Revoked, $this->supplier->fresh()->verification_status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.revoked']);
+    }
+
+    public function test_request_info_and_rejection_require_reasons_and_supplier_can_resubmit(): void
+    {
+        $record = $this->verification();
+        $this->actingAs($this->admin)->postJson($this->adminUrl('/verifications/'.$record->ulid.'/request-info'), [])
+            ->assertUnprocessable();
+        $this->postJson($this->adminUrl('/verifications/'.$record->ulid.'/request-info'), ['reason' => 'Please provide a clearer business record.'])
+            ->assertOk()->assertJsonPath('data.status', 'needs_info');
+
+        $this->assertSame(VerificationStatus::NeedsInfo, $this->supplier->fresh()->verification_status);
+        $this->actingAs($this->owner)->post($this->supplierUrl('/verification'), [
+            'evidence' => [['type' => 'business_page', 'url' => 'https://example.com/business']],
+        ])->assertCreated();
+        $this->assertSame(2, SupplierVerification::where('supplier_id', $this->supplier->id)->count());
+    }
+
+    public function test_only_latest_verification_submission_can_be_decided(): void
+    {
+        $older = $this->verification(['status' => VerificationStatus::NeedsInfo]);
+        $this->supplier->forceFill(['verification_status' => VerificationStatus::NeedsInfo])->save();
+
+        $response = $this->actingAs($this->owner)->post($this->supplierUrl('/verification'), [
+            'evidence' => [['type' => 'business_page', 'url' => 'https://example.com/new-business-page']],
+        ])->assertCreated();
+        $latest = SupplierVerification::where('ulid', $response->json('data.id'))->firstOrFail();
+
+        $this->actingAs($this->admin)->getJson($this->adminUrl('/verifications?status=needs_info'))
+            ->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson($this->adminUrl('/verifications/'.$older->ulid.'/approve'))
+            ->assertUnprocessable();
+        $this->assertSame(VerificationStatus::Pending, $latest->fresh()->status);
+        $this->assertSame(VerificationStatus::Pending, $this->supplier->fresh()->verification_status);
+    }
+
+    public function test_admin_can_download_evidence_only_through_protected_endpoint(): void
+    {
+        $file = UploadedFile::fake()->create('record.pdf', 100, 'application/pdf');
+        $response = $this->actingAs($this->owner)->post($this->supplierUrl('/verification'), [
+            'evidence' => [['type' => 'business_document', 'file' => $file]],
+        ])->assertCreated();
+        $recordId = $response->json('data.id');
+        $record = SupplierVerification::where('ulid', $recordId)->firstOrFail();
+        $evidence = $record->evidence()->firstOrFail();
+
+        $this->actingAs($this->owner)->get($this->adminUrl('/verifications/'.$record->ulid.'/evidence/'.$evidence->ulid.'/download'))
+            ->assertForbidden();
+        $this->actingAs($this->admin)->get($this->adminUrl('/verifications/'.$record->ulid.'/evidence/'.$evidence->ulid.'/download'))
+            ->assertOk();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.evidence_downloaded']);
+    }
+
+    public function test_admin_can_remove_an_evidence_item_with_a_reason(): void
+    {
+        $response = $this->actingAs($this->owner)->post($this->supplierUrl('/verification'), [
+            'evidence' => [['type' => 'business_document', 'file' => UploadedFile::fake()->create('record.pdf', 100, 'application/pdf')]],
+        ])->assertCreated();
+
+        $record = SupplierVerification::where('ulid', $response->json('data.id'))->firstOrFail();
+        $item = $record->evidence()->with('mediaAsset')->firstOrFail();
+        $asset = $item->mediaAsset;
+        Storage::disk('local')->assertExists($asset->path);
+
+        $this->actingAs($this->admin)->deleteJson($this->adminUrl('/verifications/'.$record->ulid.'/evidence/'.$item->ulid), [
+            'reason' => 'This file is unrelated and must be removed.',
+        ])->assertNoContent();
+
+        $this->assertDatabaseMissing('supplier_verification_evidence', ['id' => $item->id]);
+        $this->assertDatabaseMissing('media_assets', ['id' => $asset->id]);
+        Storage::disk('local')->assertMissing($asset->path);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.evidence_removed']);
+    }
+
+    public function test_verification_evidence_is_purged_after_retention_period_unless_disputed(): void
+    {
+        $response = $this->actingAs($this->owner)->post($this->supplierUrl('/verification'), [
+            'evidence' => [['type' => 'business_document', 'file' => UploadedFile::fake()->create('record.pdf', 100, 'application/pdf')]],
+        ])->assertCreated();
+
+        $record = SupplierVerification::where('ulid', $response->json('data.id'))->firstOrFail();
+        $asset = $record->evidence()->firstOrFail()->mediaAsset;
+        $record->forceFill(['status' => VerificationStatus::Verified, 'evidence_purge_after' => today()->subDay()])->save();
+        $record->refresh();
+        Storage::disk('local')->assertExists($asset->path);
+
+        $this->artisan('verification:evidence-purge')->assertSuccessful();
+
+        $this->assertDatabaseMissing('supplier_verification_evidence', ['supplier_verification_id' => $record->id]);
+        $this->assertDatabaseMissing('media_assets', ['id' => $asset->id]);
+        Storage::disk('local')->assertMissing($asset->path);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.evidence_purged']);
+    }
+
+    public function test_publication_is_independent_of_verification_and_admin_must_approve(): void
+    {
+        $category = SupplierCategory::where('is_active', true)->firstOrFail();
+        $location = new Location;
+        $location->forceFill([
+            'name' => 'Kabankalan City', 'slug' => 'kabankalan-city', 'type' => LocationType::City,
+            'is_active' => true, 'psgc_code' => '9900000001',
+        ])->save();
+        $this->supplier->categories()->attach($category->id, ['is_primary' => true, 'sort_order' => 0]);
+        $this->supplier->serviceAreas()->attach($location->id);
+
+        $this->actingAs($this->owner)->postJson($this->supplierUrl('/submit-for-review'))
+            ->assertOk()->assertJsonPath('data.status', 'pending_review');
+
+        $this->assertSame(VerificationStatus::NotSubmitted, $this->supplier->fresh()->verification_status);
+        $this->actingAs($this->admin)->postJson($this->adminUrl('/suppliers/'.$this->supplier->ulid.'/publish'))
+            ->assertOk()->assertJsonPath('data.status', 'published');
+        $this->assertSame(SupplierStatus::Published, $this->supplier->fresh()->status);
+        $this->assertSame(VerificationStatus::NotSubmitted, $this->supplier->fresh()->verification_status);
+    }
+
+    public function test_admin_permissions_are_enforced_and_audit_log_viewer_is_restricted(): void
+    {
+        $this->actingAs($this->owner)->getJson($this->adminUrl('/verifications'))->assertForbidden();
+        $this->actingAs($this->owner)->getJson($this->adminUrl('/audit-logs'))->assertForbidden();
+        $this->actingAs($this->admin)->getJson($this->adminUrl('/audit-logs'))->assertOk();
+    }
+}

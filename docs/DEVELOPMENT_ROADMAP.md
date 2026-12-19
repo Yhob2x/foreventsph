@@ -57,7 +57,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-0.8 | Git repositories for both apps | **Partial** | Initialized locally on `main` with files staged; **no commits** because git user name/email are not configured (KI-003); no remotes | Owner sets git identity |
 | WP-0.9 | Push to GitHub and add CI workflows (lint, typecheck, tests, build per app) | **Partly done** | Pushed to `github.com/Yhob2x/foreventsph` (ADR-0003, 2026-12-19). CI workflows not added yet | OD-17 (resolved), WP-0.8 |
 | WP-0.10 | Foundation documentation set: blueprint, `UI_UX_GUIDELINES.md`, project overview, PRD, business rules, roadmap, schema/ERD, API docs, architecture, roles/permissions, security, testing, deployment, changelog | **Awaiting review** | Drafts in `docs/` | WP-0.2 |
-| WP-0.11 | Owner answers foundation decisions (see "Next recommended task") | **Awaiting review** | OD-01, OD-02, OD-03, OD-08, OD-13, OD-16, OD-17 | WP-0.10 |
+| WP-0.11 | Owner answers foundation decisions (see "Next recommended task") | **Partly resolved** | OD-01, OD-03, OD-08, OD-13, OD-16; OD-02 approved 2026-12-19; OD-17 resolved | WP-0.10 |
 
 **Exit gate:** WP-0.6 (XAMPP MariaDB connection) and WP-0.7 resolved (`php -m` lists `gd` and `intl`), WP-0.10 approved, and the Phase 1 decisions in WP-0.11 answered or their defaults explicitly accepted.
 
@@ -75,7 +75,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-1.4 | Supplier business profile, categories, service areas (Free limit via `EntitlementService`) | M09 | **Done** (2026-12-19; profile logo/cover upload endpoints remain outside WP-1.6) | WP-1.2, WP-1.3 |
 | WP-1.5 | Services and packages | M10 | **Done (2026-12-19)** | WP-1.4 |
 | WP-1.6 | Portfolio upload pipeline (validation, private originals, queued WebP variants, EXIF/GPS removal and JPEG auto-orientation, Free limit with row lock, reorder/captions/visibility); named `uploads` limiter and supplier portfolio UI | M11 | **Done (2026-12-19)** | WP-1.4, WP-0.7 (`gd`) |
-| WP-1.7 | Verification and publication review queue, reasons, audit-log viewer | M12, M33 | Not started | WP-1.4, OD-02 |
+| WP-1.7 | Supplier business-evidence submission, admin verification review/decision, publication review queue, reasons and audit-log viewer | M12, M33 | **Done in code/tests; additive evidence-ULID migration pending on XAMPP** | WP-1.4; OD-02 approved 2026-12-19 |
 | WP-1.8 | Public discovery API: search (FULLTEXT), filters, sorting, pagination; category and location listings | M02–M04 | Not started | WP-1.5, WP-1.6, WP-1.7 |
 | WP-1.9 | Public SPA pages: homepage, directory, category, location, supplier profile, gallery; SEO rendering approach | M01–M06 | Not started | WP-1.8, OD-08, OD-13 (provisional font/wordmark allowed) |
 | WP-1.10 | Direct inquiry (form, consent, named `inquiries` limiter, spam heuristic, supplier notification) + minimal supplier inquiry list | M07 | Not started | WP-1.8, OD-03, OD-16 |
@@ -165,7 +165,7 @@ Blueprint §17 requires "the twelve workflows in master prompt §15", but that l
 | Phase | Decisions (blueprint §21) and approvals |
 |---|---|
 | 0 | Approve foundation documents; set git identity (KI-003); OD-17 (GitHub owner and visibility, before any push); OD-18 (Laravel Boost, optional) |
-| 1 | OD-02 (verification evidence, no government ID), OD-03 (guest inquiries), OD-08 (SEO rendering), OD-13 (fonts/logo; provisional allowed), OD-16 (email provider); before any real users or deploy: OD-01 (domain), OD-09 (VPS and object storage), OD-11 (DPO, legal review of terms and privacy), OD-12 (monitoring) |
+| 1 | OD-02 approved 2026-12-19 (flexible business-activity evidence, admin review, no government ID); OD-03 (guest inquiries), OD-08 (SEO rendering), OD-13 (fonts/logo; provisional allowed), OD-16 (email provider); before any real users or deploy: OD-01 (domain), OD-09 (VPS and object storage), OD-11 (DPO, legal review of terms and privacy), OD-12 (monitoring) |
 | 2 | OD-10 (supplier staff accounts), OD-11 privacy review sign-off |
 | 3 | OD-15 (lead caps, suppliers per category) |
 | 4 | §20.4 validation gate; OD-04 (prices), OD-05 (feature matrix), OD-06 (payment gateway or manual), OD-07 (featured placements); approval to build lead credits, if ever |
@@ -184,7 +184,7 @@ Always separately approved, in any phase: deploys, git remotes/pushes, destructi
 5. WP-1.2 done 2026-12-19: supplier registration, email verification, login/logout, password reset, `/me`, named limiters, `app:create-admin`, and the SPA screens. Emails go to the log mailer until OD-16.
 6. WP-1.3 done 2026-12-19: public taxonomy endpoints, admin management of categories, event types and location activation, admin sign-in and admin shell in the SPA.
 7. WP-1.4 done 2026-12-19: business profile API and editor, categories (max 5, primary first), service areas with the Free-plan limit, event types, completeness, entitlements endpoint, supplier dashboard shell.
-8. Next: **WP-1.7 — Verification and publication review queue** (subject to OD-02 evidence-type decision). WP-1.6 portfolio upload and management is implemented and tested.
+8. Next: **WP-1.7 — Verification and publication review queue**. OD-02 is approved: suppliers provide flexible business-activity evidence, admins manually decide acceptance/rejection, and no government ID is required. WP-1.6 portfolio upload and management is implemented and tested.
 
 ---
 

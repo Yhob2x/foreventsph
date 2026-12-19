@@ -576,7 +576,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 | ID | Decision | Needed for | Default until decided |
 |---|---|---|---|
 | OD-01 | Production domain(s) (e.g. app/api subdomains) | Sanctum cookies, CORS, SEO, email | Local only |
-| OD-02 | Confirm "no government ID collection" for supplier verification; approve accepted evidence types | Phase 1 verification | No ID data; activity evidence only |
+| OD-02 | **Approved 2026-12-19:** supplier submits flexible evidence that demonstrates the business is real and actively operating; an administrator manually reviews and accepts or rejects it. No government ID or personal identity document is required or collected. | Phase 1 verification | Flexible business-activity evidence; manual admin review |
 | OD-03 | Guests may send direct inquiries without an account (Phase 1)? | Phase 1 | Yes, with consent, rate limits and contact verification |
 | OD-04 | Final plan prices, annual pricing, discounts | Phase 4 | Seeds ₱0 / ₱199 / ₱399 (monthly) |
 | OD-05 | Final plan feature matrix (§10.2) | Phase 4 | Seeds as listed |

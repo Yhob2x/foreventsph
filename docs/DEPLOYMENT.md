@@ -467,7 +467,7 @@ sudo systemctl enable --now foreventsph-queue
 * * * * * www-data cd /var/www/foreventsph-api/current && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-No scheduled tasks exist yet (Phase 0). The entry is harmless until they do.
+The Laravel scheduler runs `verification:evidence-purge` daily. This task deletes private verification evidence 90 days after a decision unless the record is marked disputed. Configure the cron entry above in each deployed environment; verify it with `php artisan schedule:list`.
 
 ### 4.10 TLS (Let's Encrypt)
 

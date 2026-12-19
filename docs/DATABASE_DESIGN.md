@@ -5,7 +5,7 @@
 | Document | `DATABASE_DESIGN.md` |
 | Version | 0.1.0 (draft) |
 | Date | 2026-12-19 |
-| Status | **Proposed design — awaiting owner approval** |
+| Status | **Phase 1 implemented; Phases 2–5 remain proposed** |
 | Governed by | `MASTER_BLUEPRINT.md` v2.0.2 (§3, §4.4, §7–§11, §14, §15, §18, §21) |
 | Database | MySQL 8 (InnoDB, `utf8mb4_unicode_ci`) |
 
@@ -15,7 +15,7 @@
 
 ## 1. Status (read first)
 
-- **Phase 0. Only these tables exist today.** They come from the four migration files in `foreventsph-api/database/migrations/`:
+- **Framework base tables** come from the four migration files below; Phase 1 tables are implemented as listed in the migration history and §11.1. These base migrations are in `foreventsph-api/database/migrations/`:
 
   | Migration file | Tables |
   |---|---|
@@ -24,7 +24,7 @@
   | `0001_01_01_000002_create_jobs_table.php` | `jobs`, `job_batches`, `failed_jobs` |
   | `2026_12_19_044817_create_personal_access_tokens_table.php` | `personal_access_tokens` (Laravel Sanctum) |
 
-- **Phase 1 tables are implemented (WP-1.1, 2026-12-19)** as migrations `2026_12_19_100001` … `100029` in the order of §11.1, verified on SQLite (up, down, re-apply). The MySQL-only parts (CHECK constraints, generated `default_lock`, FULLTEXT) still need a run on MySQL 8 (KNOWN_ISSUES KI-001). Tables for Phases 2–5 remain a proposed design. The owner approved this design with Phase 0 on 2026-12-19.
+- **Phase 1 base tables were implemented (WP-1.1, 2026-12-19)** as migrations `2026_12_19_100001` … `100029` in the order of §11.1, verified on SQLite and XAMPP MariaDB. WP-1.7 adds migration `2026_12_19_150000` to add a public ULID to verification evidence; SQLite migration/rollback is tested, but the XAMPP MariaDB database still has the original 29 migrations applied because the new additive migration has not been run there. The MySQL-only parts (CHECK constraints, generated `default_lock`, FULLTEXT) still need a run on Oracle MySQL 8 if that becomes the deployment target (KI-001). Tables for Phases 2–5 remain a proposed design.
 - **Migrations are written per phase** (blueprint §18), and only inside an approved work package. A table's "Phase" says when its migration is first written. No phase's tables are created ahead of time. The one deliberate split is the plan **catalogue** (`subscription_plans`, `subscription_features`, `subscription_limits`): per blueprint v2.0.2 it is created in Phase 1 with only the Free plan seeded, while subscriptions, payments and paid plans stay in Phase 4 (§11.2).
 - Column lists are complete enough to write migrations from, but they will be reviewed again in each phase's implementation plan. Any change to this document follows blueprint §22: update this document, add an ADR when the decision is architectural, and add a changelog entry.
 - **Market scope [C] (owner decision, 2026-12-19):** Kabankalan City first, then Negros-wide (Negros Occidental and Negros Oriental) only. There is no planned expansion beyond Negros. The `locations` schema stays generic (region / province / city-municipality), but **seed data covers Negros Island provinces only** (§9).
@@ -37,7 +37,7 @@
 |---|---|
 | Engine and charset | MySQL 8 InnoDB, `utf8mb4`, collation `utf8mb4_unicode_ci` (already the `mysql` connection default in `config/database.php`). Minimum server version **8.0.16** so `CHECK` constraints are enforced. [R] MySQL 8.4 LTS for new installs. |
 | Primary keys | `id BIGINT UNSIGNED AUTO_INCREMENT` (`$table->id()`). Exceptions: Laravel framework tables with string keys (`sessions`, `cache`, `password_reset_tokens`, `job_batches`) and `notifications` (UUID). |
-| Public identifiers | `ulid CHAR(26) NOT NULL UNIQUE` (`$table->ulid('ulid')->unique()`, model `HasUlids` with `uniqueIds(): ['ulid']`) on **every** entity exposed in URLs or API payloads (blueprint v2.0.2 §11.1: users, suppliers, portfolio albums and items, media, services, packages, inquiries, messages, event requests, lead distributions, proposals, subscriptions, payments, reports, reviews). **Sequential `id` values are never serialized** by API Resources. Public supplier pages use `slug`. Taxonomy rows (categories, event types, locations) are exposed by `slug`, and plans by `code`. `notifications` keeps Laravel's standard non-sequential UUID primary key as its public identifier (§6.11). |
+| Public identifiers | `ulid CHAR(26) NOT NULL UNIQUE` (`$table->ulid('ulid')->unique()`, model `HasUlids` with `uniqueIds(): ['ulid']`) on **every** entity exposed in URLs or API payloads (blueprint v2.0.2 §11.1: users, suppliers, verification requests and evidence, portfolio albums and items, media, services, packages, inquiries, messages, event requests, lead distributions, proposals, subscriptions, payments, reports, reviews). **Sequential `id` values are never serialized** by API Resources. Public supplier pages use `slug`. Taxonomy rows (categories, event types, locations) are exposed by `slug`, and plans by `code`. `notifications` keeps Laravel's standard non-sequential UUID primary key as its public identifier (§6.11). |
 | Timestamps | Laravel `timestamps()` (`created_at`, `updated_at` as `TIMESTAMP NULL`), always stored in **UTC** (`APP_TIMEZONE=UTC`). The UI converts to `Asia/Manila`. Calendar facts (event date, availability date, proposal validity) use `DATE`, with no timezone. Note: `TIMESTAMP` ends in 2038, which is acceptable for the operational horizon here. |
 | Money | `DECIMAL(12,2)`. Currency is implicitly **PHP**, so there is no currency column. Floats are never used. Lead *credits* are integer units (`INT`), not money. |
 | Enumerations | `VARCHAR(32)` backed by a PHP string-backed enum (`app/Enums`). Valid values are validated in Form Requests and cast on the model. No MySQL `ENUM` type. |
@@ -248,6 +248,7 @@ erDiagram
     }
     supplier_verification_evidence {
         bigint id PK
+        char ulid UK
         bigint supplier_verification_id FK
         varchar evidence_type
         bigint media_asset_id FK
@@ -655,7 +656,7 @@ erDiagram
 | 24 | `supplier_services` | Suppliers | 1 | yes | Proposed |
 | 25 | `supplier_packages` | Suppliers | 1 | yes | Proposed |
 | 26 | `supplier_verifications` | Suppliers | 1 | no | Proposed |
-| 27 | `supplier_verification_evidence` | Suppliers | 1 | no (purged) | Proposed [R] |
+| 27 | `supplier_verification_evidence` | Suppliers | 1 | no (purged) | Implemented; public ULID added by WP-1.7 migration |
 | 28 | `media_assets` | Portfolio | 1 | yes | Proposed |
 | 29 | `portfolio_albums` | Portfolio | 1 | yes | Proposed |
 | 30 | `portfolio_items` | Portfolio | 1 | yes | Proposed |
@@ -1000,9 +1001,9 @@ Columns: std, `supplier_id` FK→suppliers **CASCADE**, `location_id` FK→locat
 **Constraints (app).** At most one open (`pending` / `needs_info`) verification per supplier, enforced under a supplier row lock. Each decision updates `suppliers.verification_status` and `verified_at` in the same transaction and writes `audit_logs`. **Soft delete: no.** This is an audit-relevant history, kept for the supplier's lifetime. The evidence itself is purged.
 
 #### `supplier_verification_evidence`: Phase 1 [R]
-**Purpose.** Proof of **legitimate supplier activity** only (OD-02 [TBD]: accepted evidence types need owner approval). Examples: a link to an active business social page, photos of the work setup, or a business permit (subject to OD-02). **Never PhilSys or any personal government ID** [R] (§14.3).
-Columns: std, `supplier_verification_id` FK→supplier_verifications **CASCADE**, `evidence_type VARCHAR(32)` (PHP enum; values per OD-02), `url VARCHAR(500) N`, `media_asset_id` FK→media_assets **SET NULL** N (private disk, `collection = verification_evidence`), `note VARCHAR(500) N`.
-**Constraints (app).** Exactly one of `url` or `media_asset_id` is set (a MySQL CHECK is avoided because `media_asset_id` has a SET NULL action, §7). `evidence_type` must be in the approved list, and upload UI copy warns against uploading personal IDs. **Soft delete: no.** These rows and their media are **hard-deleted** by the purge job on `evidence_purge_after`.
+**Purpose.** Proof that the supplier's business is real and actively operating (OD-02 approved 2026-12-19). Suppliers may upload a private file or provide an HTTPS link; an administrator manually reviews and accepts or rejects the verification. Government IDs are not required or accepted.
+Columns: std, `ulid CHAR(26)` UK (public evidence reference), `supplier_verification_id` FK→supplier_verifications **CASCADE**, `evidence_type VARCHAR(32)` (application classification: `business_document`, `business_page`, `portfolio`, `other`), `url VARCHAR(500) N`, `media_asset_id` FK→media_assets **SET NULL** N (private disk, `collection = verification_evidence`), `note VARCHAR(500) N`.
+**Constraints (app).** Exactly one of `url` or `media_asset_id` is set. `evidence_type` is one of the four classification values above; the content itself is flexible business-activity proof. The UI warns against uploading personal identity documents, and an admin can remove inappropriate evidence with a reason. **Soft delete: no.** Evidence rows and private files are hard-deleted by the purge job on `evidence_purge_after`.
 
 #### `supplier_unavailable_dates`: Phase 3 [R]
 **Purpose.** Explicit unavailability, used by matching (§8.3 #3) and the availability filter (§7.3). "No row" means available-unknown, never "available".
@@ -1556,7 +1557,7 @@ FK dependencies dictate order. Circular references (supplier ↔ media asset, al
 | Phase | Migrations, in order |
 |---|---|
 | **0** (done) | `create_users_table`, `create_cache_table`, `create_jobs_table`, `create_personal_access_tokens_table` |
-| **1** | 1 `alter_users_add_ulid_status_2fa_softdeletes` · 2 `create_permission_tables` (Spatie, if approved) · 3 `create_locations_table` · 4 `create_supplier_categories_table` · 5 `create_event_types_table` · 6 `create_consent_texts_table` · 7 `create_platform_settings_table` · 8 `create_subscription_catalogue_tables` (plans, features, limits; Free plan seeded) · 9 `create_suppliers_table` (without media FKs) · 10 `create_supplier_slug_redirects_table` · 11 `create_supplier_users_table` · 12 `create_supplier_category_assignments_table` · 13 `create_supplier_event_types_table` · 14 `create_supplier_service_areas_table` · 15 `create_supplier_services_table` · 16 `create_supplier_packages_table` · 17 `create_media_assets_table` · 18 `create_user_profiles_table` · 19 `add_media_fks_to_suppliers_table` · 20 `create_supplier_verifications_table` · 21 `create_supplier_verification_evidence_table` · 22 `create_portfolio_albums_table` · 23 `create_portfolio_items_table` · 24 `add_cover_item_fk_to_portfolio_albums_table` · 25 `create_supplier_inquiries_table` · 26 `create_notifications_table` · 27 `create_audit_logs_table` · 28 `create_content_reports_table` · 29 `add_fulltext_indexes` (MySQL only) |
+| **1** | 1 `alter_users_add_ulid_status_2fa_softdeletes` · 2 `create_permission_tables` (Spatie, if approved) · 3 `create_locations_table` · 4 `create_supplier_categories_table` · 5 `create_event_types_table` · 6 `create_consent_texts_table` · 7 `create_platform_settings_table` · 8 `create_subscription_catalogue_tables` (plans, features, limits; Free plan seeded) · 9 `create_suppliers_table` (without media FKs) · 10 `create_supplier_slug_redirects_table` · 11 `create_supplier_users_table` · 12 `create_supplier_category_assignments_table` · 13 `create_supplier_event_types_table` · 14 `create_supplier_service_areas_table` · 15 `create_supplier_services_table` · 16 `create_supplier_packages_table` · 17 `create_media_assets_table` · 18 `create_user_profiles_table` · 19 `add_media_fks_to_suppliers_table` · 20 `create_supplier_verifications_table` · 21 `create_supplier_verification_evidence_table` · 22 `create_portfolio_albums_table` · 23 `create_portfolio_items_table` · 24 `add_cover_item_fk_to_portfolio_albums_table` · 25 `create_supplier_inquiries_table` · 26 `create_notifications_table` · 27 `create_audit_logs_table` · 28 `create_content_reports_table` · 29 `add_fulltext_indexes` (MySQL only); 30 `add_ulid_to_supplier_verification_evidence` (WP-1.7 additive migration) |
 | **2** | `create_customer_profiles_table` · `create_favorites_table` · `create_event_requests_table` · `create_event_request_services_table` · `add_customer_user_id_to_supplier_inquiries_table` · `create_inquiry_messages_table` · `add_inquiry_message_id_to_content_reports_table` |
 | **3** | `create_supplier_unavailable_dates_table` · `create_lead_distributions_table` · `create_lead_matches_table` · `create_supplier_proposals_table` · `create_proposal_items_table` · `create_supplier_impressions_table` · `create_supplier_contact_clicks_table` · `create_supplier_stats_daily_table` |
 | **4** | seed paid plans (data, not schema) · `create_supplier_subscriptions_table` · `create_subscription_payments_table` · `create_payment_transactions_table` · `create_featured_placements_table` · *only if validated:* `create_lead_credit_wallets_table`, `create_lead_credit_transactions_table` |
@@ -1579,7 +1580,7 @@ FR-04 (Phase 1) requires the portfolio limit to be enforced, and §10.1 forbids 
 
 | Ref | Question | Blocks |
 |---|---|---|
-| OD-02 | Approved verification evidence types (business activity only; no government ID) | `supplier_verification_evidence.evidence_type` values |
+| OD-02 | Approved 2026-12-19: flexible evidence that demonstrates a real, active business; admin manually reviews; no government ID | Implemented in WP-1.7 |
 | OD-03 | Guest inquiries with contact verification? | `supplier_inquiries.contact_verified_at` usage |
 | OD-04 / OD-05 | Final prices and feature matrix | Plan seeds |
 | OD-06 | Payment gateway | `payment_transactions.provider` values, webhook payloads |

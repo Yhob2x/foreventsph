@@ -142,7 +142,7 @@ Total: **16 tests, 63 assertions**. None of the Phase 0 tests touch application 
 
 | File | What it proves |
 |---|---|
-| `SchemaTest` | Every Phase 1 table exists; Phase 2–5 tables do not; the users extension columns exist; inquiries have no customer link before Phase 2; all 29 Phase 1 migrations roll back and re-apply |
+| `SchemaTest` | Every Phase 1 table exists; Phase 2–5 tables do not; the users extension columns exist; inquiries have no customer link before Phase 2; all 30 Phase 1 migrations roll back and re-apply |
 | `ReferenceSeedTest` | Seeding twice is idempotent; 4 roles, 18 permissions, 10 categories, 7 event types, 3 consent texts, 6 settings; **no users or suppliers**; only the Free plan with the blueprint §10.2 limits; admin lacks `settings.manage`/`admins.manage`; reseeding keeps admin edits; consent hashes match the wording |
 | `LocationImportTest` | With a **fake-code** fixture: only the Negros region, provinces, cities and municipalities are imported (no barangays, Siquijor or other regions); parent and province links, including an independent city; only Kabankalan City is active; an admin's activation survives reseeding; the importer requires `--release` and rejects unmapped independent cities; the seeder skips when the file is missing |
 | `EntitlementServiceTest` | Default Free plan; typed limits read from MySQL tables; `unlimited` → null; per-request caching and `flush()`; scoped instance; fails closed (no default plan, unknown feature, wrong type, corrupt value) |
@@ -150,7 +150,7 @@ Total: **16 tests, 63 assertions**. None of the Phase 0 tests touch application 
 
 MySQL-only DDL (CHECK constraints, generated `default_lock`, FULLTEXT) is skipped on SQLite and must be verified on MySQL 8 (KI-001).
 
-### 4.1b API feature tests (WP-1.2–WP-1.6): `tests/Feature/Api/`
+### 4.1b API feature tests (WP-1.2–WP-1.7): `tests/Feature/Api/`
 
 | File | What it proves |
 |---|---|
@@ -159,6 +159,7 @@ MySQL-only DDL (CHECK constraints, generated `default_lock`, FULLTEXT) is skippe
 | `SupplierProfileApiTest` | Membership scoping, profile validation, slug redirects, category/service-area/event-type selections, Free limits, completeness and entitlements |
 | `SupplierOfferingsApiTest` | Service/package CRUD, category and service links, exact decimal validation, minimum package price recalculation, suspension, audit and cross-business scoping |
 | `SupplierPortfolioApiTest` (9 tests) | Private original storage, after-commit job dispatch, WebP variants, JPEG EXIF orientation and stripping, MIME and 10 MB rejection, rights attestation, Free six-photo cap, visibility, reorder, soft delete, hidden-by-plan guard, 10/min upload throttle and tenant isolation |
+| `SupplierVerificationApiTest` (11 tests) | Private business evidence uploads/HTTPS links, no government-ID field/type, owner-only submission, public ULID evidence references, admin-only download/removal, review decisions and reasons, latest-submission guard, 90-day retention purge, independent publication, audit access control |
 
 ### 4.2 Frontend: `tests/frontend/**/*.test.ts(x)`
 
@@ -199,9 +200,11 @@ MySQL-only DDL (CHECK constraints, generated `default_lock`, FULLTEXT) is skippe
 
 **`tests/frontend/behavior/supplier-portfolio.test.tsx`** tests portfolio gallery/usage rendering, required rights attestation, and upload submission with the selected image, caption and alt text.
 
+**`tests/frontend/behavior/supplier-verification.test.tsx`** tests the no-government-ID guidance, business evidence submission, independent publication submission, and the admin verification review/approval flow.
+
 Shared helpers: `tests/frontend/support/setup.ts` (jest-dom, cleanup), `tests/frontend/support/render-with-providers.tsx`, and `tests/frontend/fixtures/health.ts` (`createHealth`).
 
-Total: **63 tests in 10 files**.
+Total: **66 tests in 11 files**.
 
 ### 4.3 Not covered yet
 
@@ -218,15 +221,15 @@ Add them when Phase 1 first relies on them.
 
 | Command | Result |
 |---|---|
-| `php artisan test` | **110 passed, 710 assertions** (SQLite in memory; includes 9 portfolio API tests) |
-| `vendor/bin/pint` | **passed** |
+| `php artisan test` | **121 passed, 781 assertions** (SQLite in memory; includes 9 portfolio and 11 verification/publication API tests; new evidence-ULID migration tested) |
+| `vendor/bin/pint --test` | **passed** |
 | `npm run typecheck` | **passed** |
 | `npm run lint` | **clean; 0 warnings, 0 errors** |
-| `npm test` | **63 passed, 10 files** (includes 3 portfolio UI tests and 3 services/packages UI tests) |
-| `npm run build` | **succeeded**; portfolio chunk 8.31 kB (3.16 kB gzip), services/packages chunk 16.16 kB (3.94 kB gzip), main JS 687.50 kB (215.78 kB gzip). Existing main-chunk warning KI-004 remains. |
+| `npm test` | **66 passed, 11 files** (includes 3 verification UI tests, 3 portfolio UI tests and 3 services/packages UI tests) |
+| `npm run build` | **succeeded**; portfolio chunk 8.31 kB (3.16 kB gzip), services/packages chunk 16.16 kB (3.94 kB gzip), main JS 719.28 kB (222.38 kB gzip). Existing main-chunk warning KI-004 remains. |
 | `git diff --check` | **passed** (after final documentation update) |
 | Local storage setup | `php artisan storage:link` succeeded; `public/storage` is a junction to `storage/app/public`. `.env` has `QUEUE_CONNECTION=database`; queue worker was not left running. |
-| Live API/SPA smoke test | **Not rerun for WP-1.6.** API feature tests use SQLite in memory; the real local DB remains XAMPP MariaDB 10.11.20 on 3306. |
+| Live API/SPA smoke test | **Not run for WP-1.7.** API feature tests use SQLite in memory; the real local DB remains XAMPP MariaDB 10.11.20 on 3306 with 29 migrations Ran and the additive evidence-ULID migration Pending owner approval. |
 | MySQL concurrency/locking, E2E, a11y automation, performance | **Not run.** SQLite does not prove real MySQL row-lock concurrency; Playwright and automated accessibility suites remain pending.
 
 Update this table each time a work package is handed off, with the date and the exact commands.
@@ -303,7 +306,7 @@ The twelve workflows come from the master prompt (blueprint §17 [C]). Each is a
 | 1 | Register as a supplier | 1 | M08 | Sign-up, email verification (log mailer / mail catcher), login, logout; throttle after repeated failures |
 | 2 | Create supplier profile | 1 | M09, M10 | Draft profile, categories, service areas, services and packages saved; submit for review |
 | 3 | Upload portfolio | 1 | M11 | JPEG/PNG/WebP accepted; wrong type or size rejected with a message; plan photo limit enforced (Free: 6); reorder and captions persist; variants appear after the queue job |
-| 4 | Admin verifies supplier | 1 | M12, M33 | Review queue → approve / needs info / reject with a required reason; audit entry; Verified badge only when `verified`; publish makes the profile public |
+| 4 | Admin verifies and publishes supplier | 1 | M12, M33 | Supplier submits business-activity evidence (no government ID); admin reviews and approves / requests information / rejects / revokes with required reasons where applicable; protected evidence access and audit entry; publication is a separate admin decision and may be approved while unverified |
 | 5 | Browse suppliers | 1 | M01–M06 | Guest searches by keyword, category, location and event type; filters reflected in the URL and survive back/forward; only published suppliers appear; profile at `/suppliers/{slug}` |
 | 6 | Submit an inquiry | 1 | M07 | Guest (per OD-03) fills the form with the consent checkbox required; confirmation copy "…will contact you directly"; supplier sees it in the inbox; rate limit enforced |
 | 7 | Register as a customer | 2 | M15 | Sign-up, verification, login; account settings; delete-account request |

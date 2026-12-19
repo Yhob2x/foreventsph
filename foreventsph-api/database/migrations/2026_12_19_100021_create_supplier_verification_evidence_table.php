@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Proof of business activity only. Never PhilSys or any personal government ID (§14.3, OD-02).
+        // Proof of business activity only; no government ID is required or accepted (approved OD-02).
         Schema::create('supplier_verification_evidence', function (Blueprint $table) {
             $table->id();
             $table->foreignId('supplier_verification_id')->constrained()->cascadeOnDelete();

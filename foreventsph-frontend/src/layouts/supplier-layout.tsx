@@ -5,6 +5,7 @@ const NAV = [
   { to: '/supplier/profile', label: 'Business profile' },
   { to: '/supplier/services-packages', label: 'Services and packages' },
   { to: '/supplier/portfolio', label: 'Portfolio' },
+  { to: '/supplier/verification', label: 'Verification' },
 ]
 
 export function SupplierLayout() {

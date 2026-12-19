@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AuditLogController as AdminAuditLogController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
+use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
+use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\PasswordResetController;
 use App\Http\Controllers\Api\Auth\RegisterController;
@@ -15,6 +18,7 @@ use App\Http\Controllers\Api\Supplier\EntitlementController;
 use App\Http\Controllers\Api\Supplier\PackageController;
 use App\Http\Controllers\Api\Supplier\PortfolioController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
+use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\EventTypeController;
 use App\Http\Controllers\Api\Taxonomy\LocationController;
@@ -91,6 +95,9 @@ Route::prefix('v1')
                 Route::patch('/{supplier:ulid}/portfolio/reorder', [PortfolioController::class, 'reorder'])->name('portfolio.reorder');
                 Route::patch('/{supplier:ulid}/portfolio/{item}', [PortfolioController::class, 'update'])->name('portfolio.update');
                 Route::delete('/{supplier:ulid}/portfolio/{item}', [PortfolioController::class, 'destroy'])->name('portfolio.destroy');
+                Route::get('/{supplier:ulid}/verification', [SupplierVerificationController::class, 'show'])->name('verification.show');
+                Route::post('/{supplier:ulid}/verification', [SupplierVerificationController::class, 'store'])->middleware('throttle:uploads')->name('verification.store');
+                Route::post('/{supplier:ulid}/submit-for-review', [SupplierVerificationController::class, 'submitForReview'])->name('publication.submit');
             });
 
         // Admin taxonomy (M13): admin and super_admin via the `taxonomy.manage` permission.
@@ -109,5 +116,36 @@ Route::prefix('v1')
 
                 Route::get('/locations', [AdminLocationController::class, 'index'])->name('locations.index');
                 Route::patch('/locations/{location:slug}', [AdminLocationController::class, 'update'])->name('locations.update');
+            });
+
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:suppliers.verify'])
+            ->group(function () {
+                Route::get('/verifications', [AdminVerificationController::class, 'index'])->name('verifications.index');
+                Route::get('/verifications/{verification}', [AdminVerificationController::class, 'show'])->name('verifications.show');
+                Route::get('/verifications/{verification}/evidence/{evidence}/download', [AdminVerificationController::class, 'downloadEvidence'])->name('verifications.evidence.download');
+                Route::delete('/verifications/{verification}/evidence/{evidence}', [AdminVerificationController::class, 'deleteEvidence'])->name('verifications.evidence.delete');
+                Route::post('/verifications/{verification}/approve', [AdminVerificationController::class, 'approve'])->name('verifications.approve');
+                Route::post('/verifications/{verification}/request-info', [AdminVerificationController::class, 'requestInfo'])->name('verifications.request-info');
+                Route::post('/verifications/{verification}/reject', [AdminVerificationController::class, 'reject'])->name('verifications.reject');
+                Route::post('/verifications/{verification}/revoke', [AdminVerificationController::class, 'revoke'])->name('verifications.revoke');
+            });
+
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:suppliers.moderate'])
+            ->group(function () {
+                Route::get('/suppliers', [AdminSupplierReviewController::class, 'index'])->name('suppliers.index');
+                Route::get('/suppliers/{supplier}', [AdminSupplierReviewController::class, 'show'])->name('suppliers.show');
+                Route::post('/suppliers/{supplier}/publish', [AdminSupplierReviewController::class, 'publish'])->name('suppliers.publish');
+                Route::post('/suppliers/{supplier}/unpublish', [AdminSupplierReviewController::class, 'unpublish'])->name('suppliers.unpublish');
+                Route::post('/suppliers/{supplier}/reject', [AdminSupplierReviewController::class, 'reject'])->name('suppliers.reject');
+                Route::post('/suppliers/{supplier}/suspend', [AdminSupplierReviewController::class, 'suspend'])->name('suppliers.suspend');
+                Route::post('/suppliers/{supplier}/reinstate', [AdminSupplierReviewController::class, 'reinstate'])->name('suppliers.reinstate');
+            });
+
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:audit-logs.view'])
+            ->group(function () {
+                Route::get('/audit-logs', [AdminAuditLogController::class, 'index'])->name('audit-logs.index');
             });
     });

@@ -528,10 +528,9 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | GET / POST / DELETE | `/supplier/businesses/{supplier}/video-links[/{videoLink}]` | External YouTube/Vimeo/Facebook links (allowlist) | supplier-member | M11 | 1 |
 | PUT | `/supplier/businesses/{supplier}/event-types` | Replace events served — **implemented, §5.7** [R] | supplier-member | M09 | 1 |
 | GET / PUT | `/supplier/businesses/{supplier}/unavailable-dates` | Explicit unavailable dates (search & matching) [R] | supplier-member | M09 / M21 | 1 |
-| GET | `/supplier/businesses/{supplier}/verification` | Current verification status and admin notes | supplier-member | M12 | 1 |
-| POST | `/supplier/businesses/{supplier}/verification` | Submit evidence of supplier activity (links, business-activity documents — **no government ID**, OD-02) | supplier-owner | M12 | 1 |
-| POST | `/supplier/businesses/{supplier}/submit-for-review` | `draft` → `pending_review` | supplier-owner | M12 | 1 |
-| POST | `/supplier/businesses/{supplier}/unpublish`, `/publish` | Self-unpublish / re-publish a previously approved profile | supplier-owner | M12 | 1 |
+| GET | `/supplier/businesses/{supplier}/verification` | Latest verification status, evidence metadata and admin feedback — **implemented** | supplier-member | M12 | 1 |
+| POST | `/supplier/businesses/{supplier}/verification` | Submit up to 10 business-evidence items (PDF/JPEG/PNG/WebP upload or HTTPS link; no government ID; private storage; upload throttle) — **implemented** | supplier-owner | M12 | 1 |
+| POST | `/supplier/businesses/{supplier}/submit-for-review` | Submit a complete draft/rejected business for publication review (`draft` / `rejected` → `pending_review`); independent of verification — **implemented** | supplier-owner | M12 | 1 |
 | GET | `/supplier/businesses/{supplier}/inquiries` | Inquiry inbox (`?status=`) | supplier-member | M07 / M18 | 1 |
 | GET | `/supplier/businesses/{supplier}/inquiries/{inquiry}` | Inquiry detail incl. contact the customer chose to send (marks `viewed`) | supplier-member | M07 / M18 | 1 |
 | PATCH | `/supplier/businesses/{supplier}/inquiries/{inquiry}` | Status (`responded`, `closed`) + outcome | supplier-member | M18 | 1 |
@@ -560,13 +559,14 @@ All admin endpoints require `admin` (or `super_admin`), verified email and, in p
 
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
-| GET | `/admin/suppliers` | All suppliers with status/verification filters | admin | M12 | 1 |
-| GET | `/admin/suppliers/{supplier}` | Supplier detail (audited read of private fields) | admin | M12 | 1 |
-| POST | `/admin/suppliers/{supplier}/publish`, `/unpublish`, `/suspend`, `/reinstate`, `/reject` | Lifecycle decisions; `reason` required | admin | M12 | 1 |
-| GET | `/admin/verifications` | Review queue (`?status=pending`) | admin | M12 | 1 |
-| GET | `/admin/verifications/{verification}` | Evidence (short-lived signed URLs for private files) | admin | M12 | 1 |
-| POST | `/admin/verifications/{verification}/approve`, `/request-info`, `/reject` | Decision with written reason | admin | M12 | 1 |
-| POST | `/admin/suppliers/{supplier}/verification/revoke` | Revoke badge with reason | admin | M12 | 1 |
+| GET | `/admin/suppliers` | Publication queue and supplier status filter — **implemented** | `suppliers.moderate` | M12 | 1 |
+| GET | `/admin/suppliers/{supplier}` | Supplier profile detail; access audited — **implemented** | `suppliers.moderate` | M12 | 1 |
+| POST | `/admin/suppliers/{supplier}/publish`, `/unpublish`, `/suspend`, `/reinstate`, `/reject` | Publication lifecycle decisions; reasons required for reject/unpublish/suspend/reinstate — **implemented** | `suppliers.moderate` | M12 | 1 |
+| GET | `/admin/verifications` | Verification queue (`?status=`) — **implemented** | `suppliers.verify` | M12 | 1 |
+| GET | `/admin/verifications/{verification}` | Evidence metadata and decision history; access audited — **implemented** | `suppliers.verify` | M12 | 1 |
+| GET | `/admin/verifications/{verification}/evidence/{evidence}/download` | Protected private evidence download; access audited — **implemented** | `suppliers.verify` | M12 | 1 |
+| DELETE | `/admin/verifications/{verification}/evidence/{evidence}` | Remove inappropriate evidence with a reason; deletes private file; `{evidence}` is a public ULID — **implemented** | `suppliers.verify` | M12 | 1 |
+| POST | `/admin/verifications/{verification}/approve`, `/request-info`, `/reject`, `/revoke` | Verification decision; written reason required except optional approval note — **implemented** | `suppliers.verify` | M12 | 1 |
 | GET / POST | `/admin/categories` | List / create category — **implemented, §5.6** | admin | M13 | 1 |
 | PATCH / DELETE | `/admin/categories/{category}` | Edit / deactivate (no hard delete when in use) — **implemented, §5.6** | admin | M13 | 1 |
 | GET / POST / PATCH / DELETE | `/admin/event-types[/{eventType}]` | Event type CRUD — **implemented, §5.6** | admin | M13 | 1 |
@@ -581,7 +581,7 @@ All admin endpoints require `admin` (or `super_admin`), verified email and, in p
 | POST | `/admin/users/{user}/suspend`, `/reinstate` | Account suspension with reason | admin | M33 | 1 |
 | GET / POST | `/admin/privacy-requests` | Data-subject requests (access, correction, deletion) log [R] | admin | M33 | 1 |
 | POST | `/admin/privacy-requests/{privacyRequest}/complete` | Close request with evidence | admin | M33 | 1 |
-| GET | `/admin/audit-logs` | Audit log search (cursor-paginated) | admin | M33 | 1 |
+| GET | `/admin/audit-logs` | Filterable audit log viewer (`action`, `from`, `to`; page-paginated) — **implemented** | `audit-logs.view` | M33 | 1 |
 | GET / POST / PATCH / DELETE | `/admin/admins[/{user}]` | Create / disable admin accounts (never through public signup) | super_admin | M33 | 1 |
 | GET / PATCH | `/admin/settings` | Platform settings (e.g. `lead_max_suppliers_per_category`) | super_admin | M33 | 1–4 |
 | GET | `/admin/event-requests` | Monitor requests, incl. unmatched ones | admin | M17 | 2 |

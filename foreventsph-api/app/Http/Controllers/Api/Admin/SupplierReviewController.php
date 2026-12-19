@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers\Api\Admin;
+
+use App\Enums\SupplierStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Supplier;
+use App\Services\Suppliers\SupplierVerificationService;
+use App\Support\Audit\AuditLogger;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+class SupplierReviewController extends Controller
+{
+    public function __construct(
+        private readonly SupplierVerificationService $reviews,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(array_column(SupplierStatus::cases(), 'value'))],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $query = Supplier::query()->with(['baseLocation:id,name', 'categories'])
+            ->withCount(['services', 'packages', 'portfolioItems'])->latest('submitted_at');
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        } else {
+            $query->whereIn('status', [SupplierStatus::PendingReview, SupplierStatus::Published, SupplierStatus::Unpublished, SupplierStatus::Rejected, SupplierStatus::Suspended]);
+        }
+
+        $page = $query->paginate(20)->through(fn (Supplier $supplier) => $this->summary($supplier));
+
+        return response()->json(['data' => $page->items(), 'meta' => [
+            'current_page' => $page->currentPage(),
+            'last_page' => $page->lastPage(),
+            'per_page' => $page->perPage(),
+            'total' => $page->total(),
+        ]]);
+    }
+
+    public function show(Request $request, string $supplier): JsonResponse
+    {
+        $record = Supplier::query()->with(['baseLocation:id,name', 'categories', 'serviceAreas', 'eventTypes', 'services', 'packages', 'portfolioItems.mediaAsset', 'members'])
+            ->where('ulid', $supplier)->firstOrFail();
+        $this->audit->record('supplier.publication.review_viewed', $request->user(), $record, changes: [
+            'status' => $record->status->value,
+        ]);
+
+        return response()->json(['data' => [
+            ...$this->summary($record),
+            'description' => $record->description,
+            'tagline' => $record->tagline,
+            'address_line' => $record->address_line,
+            'public_email' => $record->public_email,
+            'public_phone' => $record->public_phone,
+            'website_url' => $record->website_url,
+            'facebook_url' => $record->facebook_url,
+            'instagram_url' => $record->instagram_url,
+            'tiktok_url' => $record->tiktok_url,
+            'event_types' => $record->eventTypes->pluck('name'),
+            'services' => $record->services->map(fn ($item) => ['name' => $item->name, 'description' => $item->description, 'is_active' => $item->is_active]),
+            'packages' => $record->packages->map(fn ($item) => ['name' => $item->name, 'description' => $item->description, 'price_type' => $item->price_type->value, 'price_from' => $item->price_from, 'price_to' => $item->price_to]),
+            'portfolio' => $record->portfolioItems->map(fn ($item) => [
+                'caption' => $item->caption,
+                'alt_text' => $item->alt_text,
+                'visibility' => $item->visibility->value,
+                'processing_status' => $item->mediaAsset?->processing_status?->value,
+                'variants' => $item->mediaAsset?->variants ?? [],
+            ]),
+        ]]);
+    }
+
+    public function publish(Request $request, string $supplier): JsonResponse
+    {
+        return $this->decide($request, $supplier, 'publish', false);
+    }
+
+    public function unpublish(Request $request, string $supplier): JsonResponse
+    {
+        return $this->decide($request, $supplier, 'unpublish', true);
+    }
+
+    public function reject(Request $request, string $supplier): JsonResponse
+    {
+        return $this->decide($request, $supplier, 'reject', true);
+    }
+
+    public function suspend(Request $request, string $supplier): JsonResponse
+    {
+        return $this->decide($request, $supplier, 'suspend', true);
+    }
+
+    public function reinstate(Request $request, string $supplier): JsonResponse
+    {
+        return $this->decide($request, $supplier, 'reinstate', true);
+    }
+
+    private function decide(Request $request, string $ulid, string $action, bool $requiresReason): JsonResponse
+    {
+        $data = $request->validate([
+            'reason' => [$requiresReason ? 'required' : 'nullable', 'string', 'min:5', 'max:2000'],
+        ]);
+        $record = Supplier::where('ulid', $ulid)->firstOrFail();
+        $updated = $this->reviews->publicationDecision($record, $request->user(), $action, $data['reason'] ?? null);
+
+        return response()->json(['data' => $this->summary($updated)]);
+    }
+
+    private function summary(Supplier $supplier): array
+    {
+        return [
+            'id' => $supplier->ulid,
+            'name' => $supplier->name,
+            'slug' => $supplier->slug,
+            'status' => $supplier->status->value,
+            'status_reason' => $supplier->status_reason,
+            'verification_status' => $supplier->verification_status->value,
+            'completeness_score' => $supplier->completeness_score,
+            'base_location' => $supplier->baseLocation?->name,
+            'categories' => $supplier->categories->pluck('name'),
+            'service_count' => $supplier->services_count ?? $supplier->services->count(),
+            'package_count' => $supplier->packages_count ?? $supplier->packages->count(),
+            'portfolio_count' => $supplier->portfolio_items_count ?? $supplier->portfolioItems->count(),
+            'submitted_at' => $supplier->submitted_at?->toIso8601String(),
+            'published_at' => $supplier->published_at?->toIso8601String(),
+        ];
+    }
+}
