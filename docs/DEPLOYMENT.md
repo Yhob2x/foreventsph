@@ -320,7 +320,8 @@ server {
         add_header Cache-Control "no-cache" always;
     }
 
-    # History-API fallback for client-side routes
+    # Prerendered route directories resolve through index.html before SPA fallback.
+    # History-API fallback for routes without a generated static page.
     location / {
         try_files $uri $uri/ /index.html;
     }
@@ -514,14 +515,16 @@ The SPA has no server `.env`. Its `VITE_*` values are set at build time in CI (`
 
 ### 5.1 Frontend (static)
 
-1. CI builds once per tagged commit: `npm ci && npm run build`, with production `VITE_*` values (§4.11).
-2. Upload `dist/` to `/var/www/foreventsph-frontend/releases/<timestamp>/` (rsync/scp over SSH as `deploy`).
-3. Switch atomically:
+1. CI builds once per tagged commit with npm ci && npm run build and production VITE_* values (§4.11). The build runs scripts/prerender.mjs after Vite and generates route-specific HTML for the homepage, /explore, and only currently eligible published supplier, non-empty category and non-empty location routes returned by the public API.
+2. The build runner must reach the public API. Set PRERENDER_API_BASE_URL if prerender needs a different API URL from VITE_API_BASE_URL. Set VITE_PUBLIC_SITE_URL to the approved public SPA origin to emit canonical and Open Graph URL tags; leave it unset until OD-01 is decided. If the API is unavailable, the script logs a warning and emits only generic homepage and directory shells; do not treat that as a complete SEO release.
+3. Prerendered pages are route directories containing index.html (for example, dist/suppliers/example/index.html). Nginx's $uri/ check and index index.html serve these before SPA fallback. Keep noindex, nofollow until launch approval.
+4. Upload `dist/` to `/var/www/foreventsph-frontend/releases/<timestamp>/` (rsync/scp over SSH as `deploy`).
+5. Switch atomically:
    ```bash
    ln -sfn releases/<timestamp> current.tmp && mv -T current.tmp current
    ```
-4. Smoke test: `https://app.{domain}/` loads, the network tab shows API calls to `api.{domain}` succeeding, and a deep link (e.g. `/no-such-page`) returns the SPA 404 page.
-5. Keep the last 5 releases.
+6. Smoke test: `https://app.{domain}/` loads, the network tab shows API calls to `api.{domain}` succeeding, and a deep link (e.g. `/no-such-page`) returns the SPA 404 page.
+7. Keep the last 5 releases.
 
 ### 5.2 API
 

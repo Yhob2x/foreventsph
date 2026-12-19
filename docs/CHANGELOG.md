@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-19 - Phase 1 WP-1.9 completion: SEO prerender and browser QA
+
+### Added
+- Added foreventsph-frontend/scripts/prerender.mjs and wired it into the production build. It fetches only public WP-1.8 API data and writes static HTML for the homepage, directory, categories with published suppliers, locations with public supplier results, and published supplier profiles.
+- Static pages include route-specific title, description, Open Graph metadata and semantic page content. Canonical and og:url tags are emitted only when VITE_PUBLIC_SITE_URL is set after the public origin is approved. The existing noindex, nofollow remains in place.
+- Documented API reachability/build environment and prerendered route-directory behavior in docs/DEPLOYMENT.md.
+
+### Verification
+- Populated synthetic API fixture generated 5 prerendered routes; raw HTML checks and Chrome headless with JavaScript disabled passed for category, location and supplier pages.
+- Chrome headless browser checks passed for home, explore, category, location and supplier SPA routes against the synthetic fixture API.
+- Final production build was regenerated against the actual local API. It correctly emitted only homepage and directory because the local database has no published suppliers or imported locations (KI-008); no fake supplier rows/accounts were inserted.
+- Existing frontend tests: 67 passed (12 files); typecheck passed; oxlint passed with 0 warnings/errors; production build + prerender passed. KI-017 resolved. KI-004 bundle warning remains. No database changes, commit, push or deployment.
+
+
 ## 2026-12-19 — Phase 1 WP-1.7: verification and publication review
 
 ### Owner decision — OD-02 approved
@@ -177,9 +191,9 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Local MariaDB directory, FULLTEXT search, sorting and category-listing requests returned 200. No public supplier data or PSGC location data exists locally; directory results are empty and location lookup requires KI-008 to be resolved.
 - WP-1.8 committed as `9100c45`; no deployment.
 
-## 2026-12-19 � Phase 1 WP-1.9: public SPA discovery pages
+## 2026-12-19 — Phase 1 WP-1.9: public SPA discovery pages
 
-### Added � foreventsPh frontend
+### Added — foreventsPh frontend
 - Replaced the Phase 0 home placeholder with the portfolio-first public homepage, live category links with nonzero published-supplier counts, and a recently published section that renders only when real API results exist.
 - Added lazy-loaded `/explore`, `/categories/{slug}`, `/locations/{slug}` and `/suppliers/{slug}` pages using the existing WP-1.8 supplier discovery endpoints and public taxonomy endpoints. No backend routes, API response contracts, database schema or supplier eligibility rules were changed.
 - Added URL-backed keyword, category, location, event type, max-price, verified-only and sort filters; paginated supplier cards; supplier profile tabs for portfolio, packages and about; and a keyboard-operable portfolio image viewer.
