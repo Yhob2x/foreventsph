@@ -33,7 +33,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | Phase | Goal | Status | Exit gate |
 |---|---|---|---|
 | **0 Foundation** | Two working apps, environment, documentation, design system, schema/ERD | **Approved 2026-12-19** (local XAMPP MariaDB connection verified; Oracle MySQL 8 compatibility is separate if required by deployment) | Owner approves foundation and documents; local database connected; `gd`/`intl` available |
-| **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | **In progress** (WP-1.1–WP-1.6 implemented; QA and remaining work packages open) | E2E: supplier onboarding → publish → guest finds → inquiry received |
+| **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | **In progress** (WP-1.1-WP-1.9 implemented/partially complete; QA and remaining work packages open) | E2E: supplier onboarding → publish → guest finds → inquiry received |
 | **2 Customer and supplier workflows** | Customer accounts, favorites, event-request capture, inquiry management, notifications, supplier dashboard | Not started | E2E customer flows; privacy review |
 | **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | Not started | Matching correctness and fairness tests; lead-quality metrics reviewed |
 | **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | Not started | §20.4 validation gate met; pricing and terms approved; payment idempotency tests |
@@ -75,9 +75,9 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-1.4 | Supplier business profile, categories, service areas (Free limit via `EntitlementService`) | M09 | **Done** (2026-12-19; profile logo/cover upload endpoints remain outside WP-1.6) | WP-1.2, WP-1.3 |
 | WP-1.5 | Services and packages | M10 | **Done (2026-12-19)** | WP-1.4 |
 | WP-1.6 | Portfolio upload pipeline (validation, private originals, queued WebP variants, EXIF/GPS removal and JPEG auto-orientation, Free limit with row lock, reorder/captions/visibility); named `uploads` limiter and supplier portfolio UI | M11 | **Done (2026-12-19)** | WP-1.4, WP-0.7 (`gd`) |
-| WP-1.7 | Supplier business-evidence submission, admin verification review/decision, publication review queue, reasons and audit-log viewer | M12, M33 | **Done in code/tests; additive evidence-ULID migration pending on XAMPP** | WP-1.4; OD-02 approved 2026-12-19 |
-| WP-1.8 | Public discovery API: search (FULLTEXT), filters, sorting, pagination; category and location listings | M02–M04 | Not started | WP-1.5, WP-1.6, WP-1.7 |
-| WP-1.9 | Public SPA pages: homepage, directory, category, location, supplier profile, gallery; SEO rendering approach | M01–M06 | Not started | WP-1.8, OD-08, OD-13 (provisional font/wordmark allowed) |
+| WP-1.7 | Supplier business-evidence submission, admin verification review/decision, publication review queue, reasons and audit-log viewer | M12, M33 | **Done (2026-12-19); migration applied to XAMPP MariaDB** | WP-1.4; OD-02 approved 2026-12-19 |
+| WP-1.8 | Public discovery API: search (FULLTEXT), filters, sorting, pagination; category and location listings | M02-M04 | **Done (2026-12-19; commit 9100c45)** | WP-1.5, WP-1.6, WP-1.7 |
+| WP-1.9 | Public SPA pages: homepage, directory, category, location, supplier profile, gallery; SEO rendering approach | M01-M06 | **SPA implemented and tested; build-time prerender remains open (KI-017)** | WP-1.8, OD-08, OD-13 (provisional font/wordmark allowed) |
 | WP-1.10 | Direct inquiry (form, consent, named `inquiries` limiter, spam heuristic, supplier notification) + minimal supplier inquiry list | M07 | Not started | WP-1.8, OD-03, OD-16 |
 | WP-1.11 | About, Contact, Terms, Privacy pages (owner-approved text; legal review before real users) | M14 | Not started | OD-11 |
 | WP-1.12 | Phase 1 QA: Playwright E2E (E2E-01…E2E-05), accessibility and responsive checks, API leakage tests, docs and changelog | — | Not started | WP-1.1…WP-1.11 |

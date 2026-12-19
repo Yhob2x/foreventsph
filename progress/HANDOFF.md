@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-19 after WP-1.7 live smoke checks and WP-1.8 API implementation._
+_Last updated 2026-12-19 after WP-1.9 public SPA implementation and frontend verification._
 
 Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/UI_UX_GUIDELINES.md, docs/adr/ and docs/DEVELOPMENT_ROADMAP.md.
 
@@ -16,16 +16,17 @@ Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/
 | WP-1.5 services and packages | Done | included in daa1d4c |
 | WP-1.6 portfolio upload pipeline | Done | included in daa1d4c |
 | WP-1.7 verification and publication review | Code/tests committed; additive migration applied; API/SPA route smoke checks passed. Full account-level supplier/admin workflow still needs real test accounts. | 308109b |
-| WP-1.8 public supplier discovery API | Implemented; automated tests and local MariaDB HTTP smoke checks passed. Not yet committed. | working tree |
-| WP-1.9–WP-1.12 | Not started | docs/DEVELOPMENT_ROADMAP.md |
+| WP-1.8 public supplier discovery API | Implemented, tested and committed. | 9100c45 |
+| WP-1.9 public SPA pages | Implemented; client-side SEO metadata and direct SPA route smoke checks pass. Build-time prerender still pending (KI-017). | working tree |
+| WP-1.10-WP-1.12 | Not started | docs/DEVELOPMENT_ROADMAP.md |
 
 ### Latest verification
 - API full suite: **126 passed (827 assertions)**; Pint --test passed.
-- Frontend: typecheck passed; oxlint clean; **66 passed (11 files)**; production build passed. Main JS 719.28 kB (KI-004 warning remains).
+- Frontend after WP-1.9: typecheck passed; oxlint clean; **67 passed (12 files)**; production build passed. Main JS 725.90 kB (KI-004 warning remains); public pages are lazy-loaded into separate chunks.
 - Local API GET /api/v1/health: 200, database ok.
 - Local taxonomy public routes: categories/event-types 200; locations returns an empty list because KI-008 remains open.
 - WP-1.7 protected supplier/admin routes return 401 when unauthenticated, as expected.
-- Vite returns 200 for /, /supplier/verification, /admin/verifications, /admin/publication-review, /admin/audit-logs.
+- Vite returns 200 for /, /explore, /categories/photography, /locations/kabankalan-city, /suppliers/sample-supplier and prior supplier/admin SPA routes.
 - WP-1.8 local MariaDB requests return 200 for /suppliers, /suppliers?q=photography, /suppliers?sort=price_low&per_page=12, and /categories/photography/suppliers. No public supplier/location records exist locally; the location slug route returns 404 until the PSGC data is imported.
 - MySQL FULLTEXT query path was exercised against MariaDB with an empty result set and returned 200.
 - No browser-authenticated workflow test was run: the handoff confirms no local admin account; no admin or supplier account was created for this task.
@@ -83,11 +84,11 @@ Important known limitation: PSGC locations are not imported (KI-008), and there 
 
 ## 6. Owner approval boundaries
 
-Obtain explicit approval before deployment, destructive DB operations, account/credential creation or changes, paid/external services, handling real customer personal/identity data, or pushing work beyond an approved scope. Never run migrate:fresh, reset or rollback the local database. No WP-1.8 commit or push has been made; keep changes uncommitted until the owner approves the Git action.
+Obtain explicit approval before deployment, destructive DB operations, account/credential creation or changes, paid/external services, handling real customer personal/identity data, or pushing work beyond an approved scope. Never run migrate:fresh, reset or rollback the local database. WP-1.8 is committed as `9100c45`. WP-1.9 frontend changes are uncommitted. No push or deployment has been made.
 
 ## 7. Next steps
 
 1. Review WP-1.8 code/docs and run the final verification commands after any edits.
 2. If the owner provides/approves existing test accounts, finish authenticated WP-1.7 supplier submission and admin decision/download/publication smoke tests.
-3. Continue WP-1.9 public SPA pages (homepage, directory, category, location, supplier profile and gallery) after checking OD-08 SEO rendering and OD-13 branding constraints.
+3. WP-1.9 public SPA pages are implemented; finish build-time prerender per OD-08 (KI-017) after the production origin and published supplier dataset are available. OD-13 provisional font/text wordmark remains in use.
 4. WP-1.10 direct inquiries remains dependent on OD-03 and OD-16.

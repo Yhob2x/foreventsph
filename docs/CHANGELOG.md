@@ -175,4 +175,19 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Discovery feature tests: 5 passed. Full API suite: 126 passed (827 assertions); Pint passed.
 - Frontend typecheck/lint passed; 66 tests passed (11 files); production build passed (KI-004 bundle warning remains).
 - Local MariaDB directory, FULLTEXT search, sorting and category-listing requests returned 200. No public supplier data or PSGC location data exists locally; directory results are empty and location lookup requires KI-008 to be resolved.
-- No WP-1.8 commit, push or deployment.
+- WP-1.8 committed as `9100c45`; no deployment.
+
+## 2026-12-19 — Phase 1 WP-1.9: public SPA discovery pages
+
+### Added — foreventsPh frontend
+- Replaced the Phase 0 home placeholder with the portfolio-first public homepage, live category links with nonzero published-supplier counts, and a recently published section that renders only when real API results exist.
+- Added lazy-loaded `/explore`, `/categories/{slug}`, `/locations/{slug}` and `/suppliers/{slug}` pages using the existing WP-1.8 supplier discovery endpoints and public taxonomy endpoints. No backend routes, API response contracts, database schema or supplier eligibility rules were changed.
+- Added URL-backed keyword, category, location, event type, max-price, verified-only and sort filters; paginated supplier cards; supplier profile tabs for portfolio, packages and about; and a keyboard-operable portfolio image viewer.
+- Added client-side title, description and Open Graph metadata. The provisional text wordmark and Geist font remain in place per OD-13. `index.html` remains `noindex, nofollow` until launch gates are approved.
+- Direct inquiry/booking CTAs are intentionally omitted; inquiry workflow remains WP-1.10.
+
+### Verification
+- Frontend typecheck passed; oxlint: 0 warnings / 0 errors; 67 tests passed (12 files); production build passed.
+- Direct Vite SPA navigation returned HTTP 200 for `/`, `/explore`, `/categories/photography`, `/locations/kabankalan-city` and `/suppliers/sample-supplier`. API health, supplier directory, categories and locations endpoints returned HTTP 200.
+- Local database has no public supplier records and no imported locations (KI-008); therefore real populated category/location/profile browser flows could not be verified with local data. No fabricated suppliers or accounts were added.
+- Build-time prerendering required by OD-08 remains open (KI-017). No API changes, database migrations, commit, push or deployment.

@@ -1,6 +1,6 @@
 # Implementation status
 
-_Last updated 2026-12-19 (WP-1.7 migration applied; WP-1.8 API implemented and tested)._
+_Last updated 2026-12-19 (WP-1.7 migration applied; WP-1.8 API committed and tested; WP-1.9 public SPA implemented (prerender pending))._
 
 Legend: **Done** (implemented and tested) · **Partial** · **Blocked** · **Awaiting review** · **Not started**.
 
@@ -43,8 +43,9 @@ Legend: **Done** (implemented and tested) · **Partial** · **Blocked** · **Awa
 | WP-1.6 SPA: lazy-loaded `/supplier/portfolio` page with image upload, captions/alt text, status, visibility, reorder and deletion | **Done** | `supplier-portfolio.test.tsx` (3); frontend 63 passed (10 files), typecheck/lint/build passed |
 | WP-1.7 API: supplier business-evidence submission (private PDF/JPEG/PNG/WebP or HTTPS link), status lifecycle, protected admin evidence download/removal using public evidence ULIDs, manual approve/request-info/reject/revoke, independent publication workflow, audit events, 90-day evidence purge scheduler | **Done; migration applied** | `SupplierVerificationApiTest` (11 tests); migration applied to XAMPP MariaDB, all 30 migrations Ran; live health/public/protected-route smoke checks passed. Account-level supplier/admin actions remain pending an existing local admin and supplier test login. |
 | WP-1.7 SPA: supplier verification evidence form and publication submission; admin verification queue/detail, publication queue/profile review, audit-log viewer | **Done** | `supplier-verification.test.tsx` (3); full frontend suite 66 passed (11 files), typecheck/lint/build passed |
-| WP-1.8 API: public supplier search/profile, category and location listings, filters, sorting, pagination and public resource allowlist | **Done** | `PublicSupplierDiscoveryApiTest` (5 tests); full API suite 126 passed (827 assertions); local MariaDB FULLTEXT/query smoke tests return 200. No real public suppliers or locations exist locally (KI-008). |
-| WP-1.9 … WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
+| WP-1.8 API: public supplier search/profile, category and location listings, filters, sorting, pagination and public resource allowlist | **Done** | `PublicSupplierDiscoveryApiTest` (5 tests); full API suite 126 passed (827 assertions); local MariaDB FULLTEXT/query smoke tests return 200. Commit `9100c45`. No real public suppliers or locations exist locally (KI-008). |
+| WP-1.9 SPA: homepage, directory, category/location listings, supplier profile, portfolio lightbox, filterable search, responsive public navigation and client-side SEO metadata | **Partial - prerender pending** | Frontend 67 tests (12 files), typecheck/lint/build passed; direct Vite route smoke checks 200. OD-08 build-time prerender remains open (KI-017); no real public suppliers/locations in local DB (KI-008). |
+| WP-1.10-WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
 
 ## Phases 2–5
 Not started. Work packages and gates are in `../docs/DEVELOPMENT_ROADMAP.md`.

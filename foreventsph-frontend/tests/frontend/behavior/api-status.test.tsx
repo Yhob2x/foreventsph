@@ -1,45 +1,38 @@
 import { screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '@/lib/api'
-import { createHealth } from '../fixtures/health'
+import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { renderRoute } from '../support/render-with-providers'
-import { fetchHealth } from '@/lib/system/health'
-
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn() }
+import { listCategories,listLocations } from '@/lib/taxonomy/public'
+import { listSuppliers } from '@/lib/public/discovery'
+vi.mock('@/lib/taxonomy/public',async importOriginal=>{
+ const actual=await importOriginal<typeof import('@/lib/taxonomy/public')>()
+ return {...actual,listCategories:vi.fn(),listLocations:vi.fn()}
 })
-
-const mockedFetchHealth = vi.mocked(fetchHealth)
-
-describe('ApiStatus on the home page', () => {
-  beforeEach(() => {
-    mockedFetchHealth.mockReset()
-  })
-
-  it('shows a loading state first, then a healthy connection', async () => {
-    mockedFetchHealth.mockResolvedValue(createHealth())
-    renderRoute('/')
-
-    expect(screen.getByText('Checking the API…')).toBeInTheDocument()
-    expect(await screen.findByText('Connected.')).toBeInTheDocument()
-    expect(screen.getByText('foreventsPh API')).toBeInTheDocument()
-  })
-
-  it('reports a degraded API when the database is unavailable', async () => {
-    mockedFetchHealth.mockResolvedValue(createHealth({ status: 'degraded', checks: { database: 'unavailable' } }))
-    renderRoute('/')
-
-    expect(await screen.findByText('API reachable, database unavailable.')).toBeInTheDocument()
-  })
-
-  it('reports an unreachable API with the normalized error message', async () => {
-    mockedFetchHealth.mockRejectedValue(
-      new ApiError({ message: 'Cannot reach the foreventsPh server.', status: null, code: 'NETWORK_ERROR' }),
-    )
-    renderRoute('/')
-
-    expect(await screen.findByText('API unreachable.')).toBeInTheDocument()
-    expect(screen.getByText(/Cannot reach the foreventsPh server/)).toBeInTheDocument()
-  })
+vi.mock('@/lib/public/discovery',async importOriginal=>{
+ const actual=await importOriginal<typeof import('@/lib/public/discovery')>()
+ return {...actual,listSuppliers:vi.fn()}
+})
+const categoryMock=vi.mocked(listCategories)
+const locationMock=vi.mocked(listLocations)
+const suppliersMock=vi.mocked(listSuppliers)
+describe('public homepage',()=>{
+ beforeEach(()=>{
+  categoryMock.mockReset().mockResolvedValue([{slug:'photography',name:'Photography',description:null,icon_key:null,published_supplier_count:3}])
+  locationMock.mockReset().mockResolvedValue([])
+  suppliersMock.mockReset().mockResolvedValue({data:[],meta:{current_page:1,last_page:1,per_page:12,total:0}})
+ })
+ it('shows the public discovery hero and supplier onboarding path',()=>{
+  renderRoute('/')
+  expect(screen.getByRole('heading',{level:1,name:'Find the people behind your best celebrations.'})).toBeInTheDocument()
+  expect(screen.getAllByRole('link',{name:'Explore suppliers'})[0]).toHaveAttribute('href','/explore')
+  expect(screen.getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
+ })
+ it('shows categories only when they have published suppliers',async()=>{
+  renderRoute('/')
+  expect(await screen.findByRole('link',{name:'Photography'})).toHaveAttribute('href','/categories/photography')
+ })
+ it('does not invent supplier content when the directory is empty',async()=>{
+  renderRoute('/')
+  expect(await screen.findByRole('heading',{name:'Find the people behind your best celebrations.'})).toBeInTheDocument()
+  expect(screen.queryByText('Recently published')).not.toBeInTheDocument()
+ })
 })

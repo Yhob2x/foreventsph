@@ -1,27 +1,21 @@
-import { ApiStatus } from '@/components/system/api-status'
-import { usePageTitle } from '@/hooks/use-page-title'
-
-/**
- * Phase 0 placeholder. The real portfolio-first homepage is a Phase 1 work
- * item and must follow documentation/design.md.
- */
+import { Link } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { usePublicSeo } from '@/hooks/use-public-seo'
+import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
+import { SupplierCard } from '@/components/public/supplier-card'
 export function HomePage() {
-  usePageTitle()
-
-  return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-      <p className="text-sm font-medium text-brand-strong">Project foundation · Phase 0</p>
-      <h1 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-        Discover trusted event suppliers. Showcase your work. Connect with customers.
-      </h1>
-      <p className="mt-4 max-w-2xl text-base text-muted-foreground">
-        The foreventsPh marketplace is under construction. This page only verifies that the frontend and API are
-        connected.
-      </p>
-
-      <div className="mt-10 max-w-3xl">
-        <ApiStatus />
-      </div>
-    </div>
-  )
+  usePublicSeo('', 'Discover local event suppliers, explore their portfolios, and compare services for your celebration in Kabankalan City.')
+  const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
+  const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
+  const suppliers = useQuery({ queryKey: discoveryKeys.list({ sort: 'newest' }), queryFn: () => listSuppliers({ sort: 'newest' }) })
+  return <div>
+    <section className="border-b border-border bg-muted/40"><div className="mx-auto grid max-w-7xl gap-8 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1fr_0.8fr] lg:items-center lg:px-8">
+      <div><p className="text-sm font-semibold text-brand-strong">Your local event directory</p><h1 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">Find the people behind your best celebrations.</h1><p className="mt-5 max-w-xl text-lg text-muted-foreground">Explore event suppliers, discover their work, and compare services around Kabankalan City.</p><div className="mt-8 flex flex-wrap gap-3"><Link to="/explore" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-medium text-primary-foreground">Explore suppliers</Link><Link to="/supplier/register" className="inline-flex min-h-11 items-center rounded-lg border border-border bg-white px-5 font-medium">List your business</Link></div></div>
+      <form action="/explore" className="rounded-xl border border-border bg-white p-5 sm:p-6"><h2 className="text-lg font-semibold">What are you planning?</h2><label className="mt-4 flex flex-col gap-2 text-sm font-medium">Search by service or supplier<input name="q" placeholder="Photographer, catering, venue…" className="h-12 rounded-lg border border-input px-3 text-base font-normal" /></label><label className="mt-4 flex flex-col gap-2 text-sm font-medium">Service location<select name="location" defaultValue="" className="h-12 rounded-lg border border-input bg-white px-3 text-base font-normal"><option value="">All active locations</option>{locations.data?.map(place=><option key={place.slug} value={place.slug}>{place.name}</option>)}</select></label><button className="mt-5 min-h-11 w-full rounded-lg bg-primary px-5 font-medium text-primary-foreground">Find suppliers</button><p className="mt-3 text-xs text-muted-foreground">Browse published supplier profiles and real portfolio work.</p></form>
+    </div></section>
+    {categories.data?.some(c=>c.published_supplier_count>0) && <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8"><div className="flex items-end justify-between gap-4"><div><p className="text-sm text-muted-foreground">Browse by service</p><h2 className="mt-1 text-2xl font-semibold">Explore categories</h2></div><Link to="/explore" className="text-sm font-medium text-brand-strong underline underline-offset-4">View all suppliers</Link></div><div className="mt-6 flex flex-wrap gap-3">{categories.data.filter(c=>c.published_supplier_count>0).map(category=><Link key={category.slug} to={`/categories/${category.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-muted">{category.name}</Link>)}</div></section>}
+    {suppliers.data?.data.length ? <section className="border-y border-border bg-white"><div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8"><div className="flex items-end justify-between gap-4"><div><p className="text-sm text-muted-foreground">Fresh from the directory</p><h2 className="mt-1 text-2xl font-semibold">Recently published</h2></div><Link to="/explore?sort=newest" className="text-sm font-medium text-brand-strong underline underline-offset-4">Explore all</Link></div><div className="mt-7 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{suppliers.data.data.slice(0,4).map(s=><SupplierCard key={s.slug} supplier={s} />)}</div></div></section> : null}
+    <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8"><div className="rounded-xl bg-muted p-7 sm:p-10"><p className="text-sm font-semibold text-brand-strong">For event professionals</p><h2 className="mt-2 text-2xl font-semibold">Showcase your work to local customers.</h2><p className="mt-3 max-w-2xl text-muted-foreground">Create a supplier profile, organize your services, and share an image-led portfolio.</p><Link to="/supplier/register" className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-medium text-primary-foreground">Create supplier account</Link></div></section>
+  </div>
 }
