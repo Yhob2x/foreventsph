@@ -54,7 +54,7 @@ class Supplier extends Model
     {
         $query->where('status', SupplierStatus::Published)
             ->whereHas('categories', fn (Builder $q) => $q->where('supplier_categories.is_active', true))
-            ->whereHas('serviceAreas');
+            ->whereHas('serviceAreas', fn (Builder $q) => $q->where('locations.is_active', true));
     }
 
     /** @return BelongsTo<Location, $this> */

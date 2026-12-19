@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Auth\RegisterController;
 use App\Http\Controllers\Api\Auth\SessionController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
 use App\Http\Controllers\Api\Supplier\EntitlementController;
@@ -54,6 +55,12 @@ Route::prefix('v1')
                     ->middleware('throttle:verification-resend')->name('verification.send');
             });
         });
+
+        // Public supplier discovery (M02-M05). Public resources expose an explicit field allowlist.
+        Route::get('/suppliers', [SupplierDiscoveryController::class, 'index'])->name('suppliers.index');
+        Route::get('/categories/{category:slug}/suppliers', [SupplierDiscoveryController::class, 'byCategory'])->name('categories.suppliers');
+        Route::get('/locations/{location:slug}/suppliers', [SupplierDiscoveryController::class, 'byLocation'])->name('locations.suppliers');
+        Route::get('/suppliers/{supplier:slug}', [SupplierDiscoveryController::class, 'show'])->name('suppliers.show');
 
         // Public taxonomy (M03, M04). Inactive rows are never returned.
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');

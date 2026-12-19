@@ -1,6 +1,8 @@
 # Implementation status
 
-_Last updated 2026-12-19 (WP-1.7 implemented)._ Legend: **Done** (implemented and tested) · **Partial** · **Blocked** · **Awaiting review** · **Not started**.
+_Last updated 2026-12-19 (WP-1.7 migration applied; WP-1.8 API implemented and tested)._
+
+Legend: **Done** (implemented and tested) · **Partial** · **Blocked** · **Awaiting review** · **Not started**.
 
 ## Phase 0 — Project foundation
 
@@ -11,7 +13,7 @@ _Last updated 2026-12-19 (WP-1.7 implemented)._ Legend: **Done** (implemented an
 | Frontend app (React + TS + Vite + Tailwind + shadcn/ui + Router + Query + Axios + RHF + Zod + Lucide) | Done | typecheck ✓, oxlint ✓, `npm test` 13/13 ✓ (4 files), `npm run build` ✓ |
 | API app (Laravel 13 + Sanctum + v1 routing + CORS + errors + rate limit) | Done | Phase 0: `php artisan test` 16/16 ✓ (63 assertions), Pint ✓ |
 | Frontend ↔ API communication | Done | Live check: CORS preflight + credentials, CSRF cookie, health JSON |
-| Database connection | **Done — XAMPP MariaDB 10.11.20** | `php artisan db:show`: MariaDB 10.11.20, `foreventsph`, 41 tables, 2.31 MB. `php artisan migrate:status`: 29 migrations Ran; the additive WP-1.7 evidence-ULID migration is Pending and has not been applied. XAMPP service Running on 3306. MySQL 8 is isolated on 3307 but not selected for local development. |
+| Database connection | **Done — XAMPP MariaDB 10.11.20** | `php artisan db:show`: MariaDB 10.11.20, `foreventsph`, 41 tables, 2.33 MB. `php artisan migrate:status`: all 30 migrations Ran, including the WP-1.7 evidence-ULID migration. XAMPP service Running on 3306. MySQL 8 is isolated on 3307 but not selected for local development. |
 | Git repository | Done | One repository (ADR-0003), pushed to `github.com/Yhob2x/foreventsph` on `main` |
 | CI (GitHub Actions) | Not started | Planned per app (path-filtered) |
 | Documentation (blueprint, UI/UX guidelines, technical docs, ERD) | Approved 2026-12-19 | `MASTER_BLUEPRINT.md`, `docs/` |
@@ -39,9 +41,10 @@ _Last updated 2026-12-19 (WP-1.7 implemented)._ Legend: **Done** (implemented an
 | WP-1.5 profile completeness | **Done** | Weights rebalanced to 100; active service 10 points and active package 10 points; full-profile API test verifies 100 |
 | WP-1.6 API: supplier-scoped portfolio list/upload/update/reorder/delete; private originals, queued WebP variants, JPEG EXIF orientation and metadata removal, MIME/size/dimension/pixel validation, rights attestation, Free photo limit under row lock, upload rate limiter, audit events | **Done** | `SupplierPortfolioApiTest` (9); full API suite 110 passed (710 assertions); Pint passed |
 | WP-1.6 SPA: lazy-loaded `/supplier/portfolio` page with image upload, captions/alt text, status, visibility, reorder and deletion | **Done** | `supplier-portfolio.test.tsx` (3); frontend 63 passed (10 files), typecheck/lint/build passed |
-| WP-1.7 API: supplier business-evidence submission (private PDF/JPEG/PNG/WebP or HTTPS link), status lifecycle, protected admin evidence download/removal using public evidence ULIDs, manual approve/request-info/reject/revoke, independent publication workflow, audit events, 90-day evidence purge scheduler | **Done in code; additive migration pending on XAMPP** | `SupplierVerificationApiTest` (11 tests); SQLite tests include new evidence-ULID migration; XAMPP still has 29 migrations applied (do not run migration without owner approval) |
+| WP-1.7 API: supplier business-evidence submission (private PDF/JPEG/PNG/WebP or HTTPS link), status lifecycle, protected admin evidence download/removal using public evidence ULIDs, manual approve/request-info/reject/revoke, independent publication workflow, audit events, 90-day evidence purge scheduler | **Done; migration applied** | `SupplierVerificationApiTest` (11 tests); migration applied to XAMPP MariaDB, all 30 migrations Ran; live health/public/protected-route smoke checks passed. Account-level supplier/admin actions remain pending an existing local admin and supplier test login. |
 | WP-1.7 SPA: supplier verification evidence form and publication submission; admin verification queue/detail, publication queue/profile review, audit-log viewer | **Done** | `supplier-verification.test.tsx` (3); full frontend suite 66 passed (11 files), typecheck/lint/build passed |
-| WP-1.8 … WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
+| WP-1.8 API: public supplier search/profile, category and location listings, filters, sorting, pagination and public resource allowlist | **Done** | `PublicSupplierDiscoveryApiTest` (5 tests); full API suite 126 passed (827 assertions); local MariaDB FULLTEXT/query smoke tests return 200. No real public suppliers or locations exist locally (KI-008). |
+| WP-1.9 … WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
 
 ## Phases 2–5
 Not started. Work packages and gates are in `../docs/DEVELOPMENT_ROADMAP.md`.

@@ -15,7 +15,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Publication lifecycle is independent of verification: suppliers submit draft/rejected profiles for review; admins publish, reject, unpublish, suspend or reinstate with audit reasons for adverse actions.
 - Admin audit-log viewer with action/date filters and page pagination.
 - Private evidence is purged 90 days after a decision unless disputed. Added verification:evidence-purge and daily Laravel scheduler registration.
-- Reused the existing verification/evidence/media tables and added an additive migration to give each evidence row a public ULID (avoids exposing sequential IDs). The new migration is tested on SQLite but has not been applied to the XAMPP MariaDB database.
+- Reused the existing verification/evidence/media tables and added an additive migration to give each evidence row a public ULID (avoids exposing sequential IDs). The additive migration was applied to XAMPP MariaDB after owner approval; all 30 migrations now report Ran.
 
 ### Added — foreventsPh frontend
 - Supplier /supplier/verification page for evidence upload/link submission, status feedback and publication submission.
@@ -26,7 +26,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - API: 121 passed (781 assertions); Pint passed.
 - Frontend: 66 passed (11 files); typecheck, oxlint and production build passed.
 - php artisan schedule:list confirms the daily evidence-purge task is registered.
-- Main JS 719.28 kB (KI-004 warning remains). No migration was applied to XAMPP; no live-browser smoke test, commit, push or deployment.
+- Main JS 719.28 kB (KI-004 warning remains). Migration applied. Live API health/public/protected-route and Vite SPA route smoke checks passed; authenticated supplier/admin actions remain pending approved test accounts. WP-1.7 is committed as 308109b; no deployment.
 
 ## 2026-12-19 — Phase 1 WP-1.4: supplier business profile
 
@@ -155,3 +155,24 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Raised local CLI PHP upload settings to 12M / 16M and memory to 256M (with a dated php.ini backup) so the 10 MB API limit is reachable in local development.
 - Added API tests for private originals, queued job and WebP output, EXIF orientation/stripping, MIME rejection, rights attestation, plan limits, management and tenant isolation; added frontend portfolio page tests.
 - Verification: API 110 passed (710 assertions), Pint passed; frontend 63 passed (10 files), typecheck/lint/build passed. `git diff --check` passed after final docs updates. No migrations, database reset, commit, push or deployment.
+
+
+## 2026-12-19 — Phase 1 WP-1.8: public supplier discovery API
+
+### Added — foreventsPh API
+- Public directory search and supplier detail endpoints, plus category-scoped and location-scoped supplier listings.
+- MySQL FULLTEXT supplier/service search with name-prefix support; SQLite LIKE fallback for feature tests.
+- Category, service-area/location, event type, max-price and verified filters; relevance, newest, price-low and price-high sorting; pagination default 12, maximum 50.
+- Public eligibility requires published status, active category and active service area. Verification remains an independent trust attribute, not a publication requirement.
+- Explicit public resource allowlist for supplier details, active offerings, contact fields, service areas and ready/approved/visible portfolio variants. Street address is exposed only when show_address is enabled; internal moderation, numeric IDs, private evidence and private media paths are excluded.
+
+### WP-1.7 local smoke verification
+- Applied the additive evidence-ULID migration to XAMPP MariaDB 10.11.20 after owner approval; all 30 migrations now report Ran.
+- Live API health/database and public taxonomy endpoints return 200; protected verification endpoints return 401 without authentication. Supplier/admin SPA routes return 200 from Vite.
+- Authenticated supplier/admin decision and evidence workflows remain untested live because no local admin account or approved supplier test credentials/evidence are available. No accounts or fabricated businesses were created.
+
+### Verification
+- Discovery feature tests: 5 passed. Full API suite: 126 passed (827 assertions); Pint passed.
+- Frontend typecheck/lint passed; 66 tests passed (11 files); production build passed (KI-004 bundle warning remains).
+- Local MariaDB directory, FULLTEXT search, sorting and category-listing requests returned 200. No public supplier data or PSGC location data exists locally; directory results are empty and location lookup requires KI-008 to be resolved.
+- No WP-1.8 commit, push or deployment.

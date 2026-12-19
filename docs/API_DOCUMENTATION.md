@@ -10,7 +10,7 @@
 | Client repository | `foreventsph-frontend` (React 19 + Vite, Axios, TanStack Query, Zod) |
 
 > **Status banner — read first.**
-> **Implemented (Phase 0 and WP-1.1–WP-1.6, verified in code and tests):** the API foundation, supplier authentication and profile, taxonomy, services/packages, and the portfolio upload pipeline. The implemented endpoints are documented in §5. Section 6 remains a **PLANNED** catalogue for the work packages not yet built. The portfolio API uses existing Phase 1 tables; WP-1.6 added no database migration.
+> **Implemented (Phase 0 and WP-1.1–WP-1.8, verified in code and tests):** the API foundation, supplier authentication/profile, taxonomy, services/packages, portfolio, verification/publication review and public supplier discovery. The implemented endpoints are documented in section 5. Section 6 remains a **PLANNED** catalogue for the work packages not yet built. WP-1.7 added one additive evidence-ULID migration, applied to local XAMPP MariaDB. WP-1.8 uses existing Phase 1 tables.
 > Tags follow the blueprint: **[C]** confirmed, **[R]** recommended, **[TBD]** open decision (with its `OD-xx` id from blueprint §21).
 
 ---
@@ -420,6 +420,26 @@ Test coverage: `tests/Feature/Api/SupplierPortfolioApiTest.php` covers private o
 
 ---
 
+### 5.10 Public supplier discovery — implemented (WP-1.8)
+
+All endpoints are public and use published supplier slugs. A supplier is discoverable only when its status is `published`, it is not soft-deleted, it has at least one active category, and it has at least one active service area. Verification is displayed as a trust attribute and is not a publication prerequisite (OD-02); `verified=1` can be used as an explicit filter.
+
+| Method | Path | Query / behaviour | Success |
+|---|---|---|---|
+| GET | `/suppliers` | `q`, `category`, `location`, `event`, `max_price`, `verified`, `sort`, `page`, `per_page` | `200` paginated `data` |
+| GET | `/categories/{slug}/suppliers` | Category-scoped listing; accepts the other discovery filters | `200` paginated `data` |
+| GET | `/locations/{slug}/suppliers` | Service-area listing; a province includes its active direct city/municipality children | `200` paginated `data` |
+| GET | `/suppliers/{slug}` | Public business profile, active services/packages, service areas, event types and ready/approved/visible portfolio images | `200 { data: Supplier }`; `404` when ineligible |
+
+**Search and filters.** `q` uses the existing MySQL FULLTEXT indexes on supplier name/tagline/description and service name/description, with a name-prefix match; SQLite tests use a `LIKE` fallback. Category and event filters use active taxonomy slugs. Location matches active supplier service areas; province matching includes active direct children. `max_price` matches the supplier's denormalized minimum active package price while retaining suppliers without published prices (unknown price sorts after priced suppliers). `verified=1` returns verified suppliers; `verified=0` excludes them. `sort` accepts `relevance` (default), `newest`, `price_low`, `price_high`. `per_page` defaults to 12 and is limited to 50. Filters remain in paginator links.
+
+**Public data protection.** `PublicSupplierResource` is an explicit allowlist: no sequential IDs, moderation reason, creator IDs, internal counters, verification evidence, private originals or private media paths. Only approved visible portfolio items with ready public variants are returned. Public email/phone/social links are returned only from the supplier's explicitly public contact fields; street address is returned only when `show_address=true`. No ratings, reviews or fabricated activity metrics are included.
+
+**Current local data limitation.** The local database has no imported PSGC locations and no published supplier profiles, so the live directory currently returns an empty list and the location-specific route cannot resolve `kabankalan-city` until the official location dataset is imported and activated. This is expected; no sample supplier records were inserted.
+
+Test coverage: `tests/Feature/Api/PublicSupplierDiscoveryApiTest.php` covers public eligibility, search, category/location/event/price/verification filters, category and location listings, pagination, field allowlisting and hidden/suspended supplier 404s. SQLite feature suite and local MariaDB HTTP smoke checks are run as part of WP-1.8 verification.
+
+---
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.
@@ -436,8 +456,8 @@ All paths are relative to `/api/v1`. Each work package must confirm the final sh
 | GET | `/event-types` | Event types (Wedding, Birthday, …) — **implemented, §5.6** | public | M02 | 1 |
 | GET | `/locations` | Locations (`?parent=`, `?type=province\|city\|municipality`), only active ones (Kabankalan first, then Negros-wide per §1.3)  — **implemented, §5.6** | public | M04 | 1 |
 | GET | `/locations/{slug}` | Location detail + SEO fields — **implemented, §5.6 (SEO fields TBD)** | public | M04 | 1 |
-| GET | `/suppliers` | Search/filter: `q, category, location, event, budget_max, date, verified, sort (relevance\|newest\|most_viewed\|price_asc), page, per_page` (blueprint §7) | public | M02 | 1 |
-| GET | `/suppliers/{slug}` | Published profile: business info, categories, service areas, services, packages, verified badge. 301-style redirect hint for an old slug [R] | public | M05 | 1 |
+| GET | `/suppliers` | Search/filter — implemented in section 5.10 (`q, category, location, event, max_price, verified, sort, page, per_page`) | public | M02 | 1 |
+| GET | `/suppliers/{slug}` | Published profile — **implemented, section 5.10**; old-slug redirect hint remains planned | public | M05 | 1 |
 | GET | `/suppliers/{slug}/portfolio` | Visible portfolio items with variant URLs (`thumb`, `card`, `large`) and allowed external video links | public | M06 | 1 |
 | POST | `/suppliers/{slug}/inquiries` | Direct inquiry (name, contact, preferred method, event fields, message, `consent: true`, consent wording version). Throttle `inquiries`; spam heuristic. Response never implies a booking or reply | guest+ ([TBD OD-03] for guests) | M07 | 1 |
 | POST | `/suppliers/{slug}/events` | Record profile view / contact-click events for analytics (hashed IP, bot filtering) [R] | public | M25 | 1 (capture) / 3 (reporting) |
