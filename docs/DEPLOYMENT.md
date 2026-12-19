@@ -32,7 +32,7 @@ Verified on the owner's machine on 2026-12-19:
 
 | Tool | Version found | Required | Notes |
 |---|---|---|---|
-| PHP | 8.4.28 | ≥ 8.3 (`composer.json`) | Has `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `zip`, `curl`. **Missing `gd` and `intl`** (see §2.2) |
+| PHP | 8.4.28 | ≥ 8.3 (`composer.json`) | `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `zip`, `curl`, `gd` (WebP), `intl`; local upload limits configured for WP-1.6 |
 | Composer | 2.11.4 | 2.x | |
 | Node.js | 26.13.0 | current LTS or newer | |
 | npm | 11.20.0 | | Use npm (a `package-lock.json` is committed). Bun 1.4.4 is installed but **not used** |
@@ -44,7 +44,7 @@ Verified on the owner's machine on 2026-12-19:
 
 ### 2.2 Enable the `gd` and `intl` PHP extensions
 
-`gd` is needed for image processing in Phase 1 (portfolio variants, blueprint §15). `intl` is used by Laravel for number, currency (₱) and locale formatting. Phase 0 runs without them, but enable both before Phase 1.
+`gd` is required for Phase 1 portfolio image decoding and WebP variants; `intl` is used by Laravel for number, currency and locale formatting. Both extensions are enabled and verified in the current local PHP 8.4 environment. Confirm both are enabled in the target PHP-FPM runtime before deployment. WP-1.6 also requires `upload_max_filesize` of at least 12M, `post_max_size` of at least 16M and `memory_limit` of at least 256M; the local CLI PHP configuration now meets these values.
 
 **Windows**
 
@@ -58,10 +58,13 @@ Verified on the owner's machine on 2026-12-19:
    ```ini
    extension_dir = "ext"
    ```
-4. Remove the leading `;` from these two lines, or add them if they are missing:
+4. Ensure these extension and upload directives are set (uncomment existing lines or add them if missing):
    ```ini
    extension=gd
    extension=intl
+   upload_max_filesize = 12M
+   post_max_size = 16M
+   memory_limit = 256M
    ```
 5. `intl` loads ICU DLLs (`icu*.dll`) that ship in the PHP folder itself. The PHP folder must be on `PATH`. It already is if `php` runs from any directory.
 6. Close and reopen the terminal, then verify:
@@ -140,9 +143,9 @@ php artisan serve --port=8000        # or: composer dev
 ```
 
 - `php artisan migrate` is only for the **local** database. Staging and production follow §5.
-- Optional, from Phase 1, when queued jobs and scheduled tasks exist:
-  - Run `php artisan queue:listen` in a second terminal. It reloads code on each job, which suits development.
-  - Run `php artisan schedule:work` in a third.
+- Required for portfolio image processing (WP-1.6): create the public storage symlink once with `php artisan storage:link` (verify `public/storage` points to `storage/app/public`).
+- Required for queued media processing: run `php artisan queue:listen` in a second terminal during development. It reloads code on each job; production must use the supervised database queue worker in §4.8.
+- Optional during local development: run `php artisan schedule:work` in a third terminal.
 - Mail is written to `storage/logs/laravel.log` (`MAIL_MAILER=log`).
 
 ### 2.5 Frontend setup (`foreventsph-frontend/`)
@@ -181,14 +184,15 @@ On Windows, `vendor/bin/pint` works in PowerShell as `vendor\bin\pint --test`. D
 
 | Check | Result |
 |---|---|
-| `php artisan test` | 16 passed, 63 assertions |
-| `vendor/bin/pint` | passed |
-| `npm run typecheck` | passed |
-| `npm run lint` | clean |
-| `npm test` | 13 passed (4 files) |
-| `npm run build` | succeeded, with a 531 kB (170 kB gzip) JS chunk-size warning. Code-splitting is a Phase 1 task |
-| Both dev servers, live | CORS, preflight, CSRF cookie and error envelope verified. Health returns `503 degraded` because the MySQL database/user from §2.3 **has not been created yet** |
-| `gd`, `intl` | **Not enabled yet** (§2.2) |
+| `php artisan test` | **110 passed, 710 assertions** (SQLite in memory) |
+| `vendor/bin/pint --test` | **passed** (191 files) |
+| `npm run typecheck` | **passed** |
+| `npm run lint` | **clean; 0 warnings, 0 errors** |
+| `npm test` | **63 passed (10 files)** |
+| `npm run build` | **passed**; portfolio chunk 8.31 kB, services/packages chunk 16.16 kB, main JS 687.50 kB (KI-004 warning remains) |
+| PHP upload limits (local CLI) | `upload_max_filesize=12M`, `post_max_size=16M`, `memory_limit=256M`; restart `php artisan serve` after changing php.ini. |
+| Both dev servers, live | Earlier CORS, preflight, CSRF cookie and error-envelope smoke tests passed. The prior `503 degraded` result was before XAMPP MariaDB was configured; WP-1.6 was not re-smoke-tested through the live SPA/API. |
+| `gd`, `intl` | **Enabled** in local PHP 8.4; WebP support verified. |
 
 ### 2.9 Troubleshooting
 
@@ -402,8 +406,8 @@ expose_php = Off
 display_errors = Off
 log_errors = On
 memory_limit = 256M
-upload_max_filesize = 10M
-post_max_size = 12M
+upload_max_filesize = 12M
+post_max_size = 16M
 max_execution_time = 60
 opcache.enable = 1
 opcache.memory_consumption = 128

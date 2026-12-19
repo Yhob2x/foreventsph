@@ -10,8 +10,7 @@
 | Client repository | `foreventsph-frontend` (React 19 + Vite, Axios, TanStack Query, Zod) |
 
 > **Status banner — read first.**
-> **Implemented (Phase 0 foundation, verified in code and feature tests):** the `/api/v1` prefix, `GET /api/v1/health`, `GET /` (service identity), `GET /up` (Laravel liveness), `GET /sanctum/csrf-cookie` (Sanctum), the JSON error envelope, `X-Request-Id` correlation ids, CORS allowlist with credentials, Sanctum stateful-SPA middleware, and the default `api` rate limiter.
-> **Not implemented:** every other endpoint in this document. Section 6 is a **PLANNED** catalogue — subject to change — that will be refined in each phase's work package. No authentication endpoints, no business models (only the default `User` model) and no business migrations exist yet.
+> **Implemented (Phase 0 and WP-1.1–WP-1.6, verified in code and tests):** the API foundation, supplier authentication and profile, taxonomy, services/packages, and the portfolio upload pipeline. The implemented endpoints are documented in §5. Section 6 remains a **PLANNED** catalogue for the work packages not yet built. The portfolio API uses existing Phase 1 tables; WP-1.6 added no database migration.
 > Tags follow the blueprint: **[C]** confirmed, **[R]** recommended, **[TBD]** open decision (with its `OD-xx` id from blueprint §21).
 
 ---
@@ -42,7 +41,7 @@ The frontend reads these from `VITE_API_BASE_URL` and `VITE_API_ORIGIN` (`foreve
 
 ### 1.2 Format [C]
 
-- Requests and responses are JSON (`Content-Type: application/json`), UTF-8. File uploads (planned) use `multipart/form-data`.
+- Requests and responses are JSON (`Content-Type: application/json`), UTF-8. Portfolio image uploads use `multipart/form-data`.
 - Clients send `Accept: application/json`. The API renders JSON errors for every `api/*` path and for any request that expects JSON (`bootstrap/app.php`). The frontend Axios client always sends `Accept: application/json` and `X-Requested-With: XMLHttpRequest`.
 - **Resource responses (planned) [C]:** every business response is shaped by a Laravel API Resource, wrapped in `data`:
   ```json
@@ -129,7 +128,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 
 **Implemented:** the `api` limiter (`AppServiceProvider`) allows `API_RATE_LIMIT_PER_MINUTE` requests per minute (default **60**) per signed-in user id, otherwise per IP address. It is applied to the whole `/api/v1` group (`routes/api.php`, `throttle:api`). It does **not** apply to `/`, `/up` or `/sanctum/csrf-cookie`. Successful responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`; a `429` carries `Retry-After`, `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 
-**Implemented named limiters (WP-1.2, `AppServiceProvider`).** Keys are SHA-256 hashes, so raw emails and IPs are never cache keys.
+**Implemented named limiters (WP-1.2 and WP-1.6, `AppServiceProvider`).** Keys are SHA-256 hashes, so raw emails and IPs are never cache keys.
 
 | Limiter | Key | Limit | Routes |
 |---|---|---|---|
@@ -137,8 +136,9 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `register` | IP | 5/hour | `POST /auth/register` |
 | `password-reset` | email + IP | 3/15 min | `POST /auth/forgot-password`, `POST /auth/reset-password` |
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
+| `uploads` | authenticated user id (IP fallback) | 10/min | `POST /supplier/businesses/{supplier}/portfolio` |
 
-**Planned named limiters [R]** (values are proposals unless tagged [C]; the first four rows are now implemented as above):
+**Planned named limiters [R]** (values are proposals unless tagged [C]; `login`, `register`, `password-reset`, `verification-resend` and `uploads` are implemented above; `inquiries` and `reports` remain planned):
 
 | Limiter | Key | Proposed limit | Phase |
 |---|---|---|---|
@@ -147,7 +147,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `password-reset` | email + IP | 3/15 min | 1 |
 | `verification-resend` | user | 6/hour | 1 |
 | `inquiries` | IP **and** contact (email/mobile) [C] | 5/hour per IP, 3/day per contact per supplier | 1 |
-| `uploads` | supplier | 30/hour | 1 |
+| `uploads` | authenticated user id (IP fallback) | 10/min [implemented WP-1.6] | 1 |
 | `reports` | IP / user | 10/day | 1 |
 | `contact` (site contact form) | IP | 5/hour | 1 |
 | `inquiry-messages` | user | 30/hour | 2 |
@@ -371,7 +371,52 @@ All under `/api/v1/supplier/businesses`, `auth:sanctum` + `active` + role `suppl
 
 **Business** = the fields above plus `id` (ULID), `status`, `verification_status`, `role` (caller's membership), `categories [{ slug, name, is_primary, is_active }]`, `service_areas [{ slug, name, type, province, is_active }]`, `event_types [{ slug, name }]`, `completeness { score, missing: [{ key, label }] }`, `updated_at`. Never included: `status_reason`, `created_by_user_id`, view counts.
 
-Not in WP-1.4: logo and cover upload (with the media pipeline), external video links (portfolio, M11), staff invitations (OD-10).
+Not in WP-1.4: logo and cover upload (not part of the WP-1.6 portfolio-item endpoint), external video links (M11), staff invitations (OD-10).
+
+---
+
+### 5.8 Supplier services and packages — implemented (WP-1.5)
+
+All endpoints are under `/api/v1/supplier/businesses/{supplier}`, protected by `auth:sanctum`, `active` and the supplier role. The business ULID is scoped through `SupplierPolicy`; accepted members can read and edit, while non-members receive 404. Suspended businesses cannot be changed and return `409 SUPPLIER_SUSPENDED`. Service/package item ULIDs are queried through the parent business relationship, so cross-business item IDs return 404.
+
+| Method | Path | Body / behaviour | Success |
+|---|---|---|---|
+| GET | `/{supplier}/services` | Includes active and inactive non-deleted services, ordered by sort order then name | `200 { data: Service[] }` |
+| POST | `/{supplier}/services` | `category` (assigned active category slug), `name`, optional `description`, decimal-string `price_from` / `price_to`, `price_unit` | `201 { data: Service }` |
+| PATCH | `/{supplier}/services/{service}` | Partial update; `is_active` can deactivate/reactivate | `200 { data: Service }` |
+| DELETE | `/{supplier}/services/{service}` | Soft delete | `204` |
+| GET | `/{supplier}/packages` | Includes active and inactive non-deleted packages, ordered by sort order then name | `200 { data: Package[] }` |
+| POST | `/{supplier}/packages` | `name`, `price_type`, optional `category`, `service`, `description`, prices, guest range and `inclusions[]` | `201 { data: Package }` |
+| PATCH | `/{supplier}/packages/{package}` | Partial update; `is_active` can deactivate/reactivate | `200 { data: Package }` |
+| DELETE | `/{supplier}/packages/{package}` | Soft delete | `204` |
+
+Service categories must be assigned to the supplier and active. Service `price_to` requires `price_from` and cannot be lower; `price_unit` values are `per_event`, `per_hour`, `per_day`, `per_head` and `per_item`, and a unit requires a starting price. Package category is optional; a linked service must belong to the same supplier and be active. When a service is linked without a category, its category is inherited. Prices are validated as decimal strings (0–2 decimal places) and compared without binary floating-point arithmetic. Package types are `fixed`, `starting_at`, `range`, and `on_request`. `fixed` and `starting_at` require `price_from` and disallow `price_to`; `range` requires both prices and an upper price not below the starting price; `on_request` stores no numeric price. Optional guest counts are positive integers up to 65,535 and the maximum cannot be below the minimum. `inclusions` accepts up to 30 text entries (120 characters each). Package changes recalculate `suppliers.min_package_price` from active, non-deleted, priced packages in the same transaction. All writes are audited with field names only. Active services and packages contribute 10 points each to profile completeness (BR-050).
+
+Test coverage: `tests/Feature/Api/SupplierOfferingsApiTest.php` (ownership, cross-business scoping, category assignment, price validation, service linking, suspension, soft deletion, audit events and minimum-price recalculation).
+
+### 5.9 Supplier portfolio uploads and management — implemented (WP-1.6)
+
+All endpoints are under `/api/v1/supplier/businesses/{supplier}`, protected by `auth:sanctum`, `active` and the supplier role. `SupplierPolicy` authorizes accepted business members; item ULIDs are always resolved through the parent supplier relationship, so non-members and cross-business item IDs receive 404. Suspended businesses cannot upload or edit portfolio items.
+
+| Method | Path | Body / behaviour | Success |
+|---|---|---|---|
+| GET | `/{supplier}/portfolio` | All non-deleted items, including hidden and processing items, ordered by `sort_order` | `200 { data: PortfolioItem[] }` |
+| POST | `/{supplier}/portfolio` | `multipart/form-data`: `image` (JPEG/PNG/WebP), optional `caption`, optional `alt_text`, required `rights_attested=1` | `201 { data: PortfolioItem }` |
+| PATCH | `/{supplier}/portfolio/{item}` | Partial `caption`, `alt_text`, and/or `visibility: visible\|hidden` | `200 { data: PortfolioItem }` |
+| PATCH | `/{supplier}/portfolio/reorder` | `items: [ULID, ...]` — complete ordered list of all non-deleted items, no duplicates | `204` |
+| DELETE | `/{supplier}/portfolio/{item}` | Soft-delete item and media metadata; private original and generated variants are deleted after DB commit | `204` |
+
+**Upload validation and limits.** The server checks actual image content (Laravel image, MIME and extension rules), maximum file size 10 MB, maximum 8,000 px per side and maximum 24 megapixels total. Client filenames are never used in storage paths. The supplier must attest that they own or have permission to use the image, including consent from identifiable event attendees where required. The named `uploads` limiter allows 10 upload requests per minute per authenticated user (IP fallback).
+
+**Plan enforcement.** The `portfolio.max_photos` entitlement is read through `EntitlementService`. Upload checks the count of all non-deleted portfolio items (including hidden items) inside a transaction while holding a `lockForUpdate()` on the supplier row. The seeded Free limit is 6. An over-limit request returns 422 with `Your plan allows 6 photos.` and creates no media row or file.
+
+**Storage and processing.** Original files are stored on the private `local` disk at a server-generated path `suppliers/{supplier_ulid}/portfolio/{asset_ulid}/original.{ext}`; the original is never returned in API resources. A queued `ProcessPortfolioImage` job runs after the database transaction commits. GD decodes and auto-orients JPEGs (the EXIF orientation tag is parsed without requiring the optional PHP EXIF extension), then re-encodes to public WebP `thumb` (max width 400), `card` (800) and `large` (1600) variants. Re-encoding strips EXIF/GPS and other source metadata. Media states are `pending`, `processing`, `ready` and `failed`; the upload response is `201` with `processing_status=pending`, not 202. The resource exposes `size_bytes`, status and variant metadata/URLs, but never the private original path.
+
+**Portfolio resource fields:** `id` (ULID), `caption`, `alt_text`, `visibility`, `moderation_status`, `sort_order`, `processing_status`, `size_bytes`, `image` (variant map; empty object while pending), `created_at`. A `hidden_by_plan` item cannot be made visible manually by the supplier; plan downgrade/restore logic remains part of Phase 4.
+
+**Local processing requirement.** Run a Laravel queue worker while developing (`php artisan queue:listen` or `php artisan queue:work`) and create the public storage symlink once with `php artisan storage:link`. In production, use the database queue worker and the static-file safeguards in `SECURITY_GUIDELINES.md` §3.9 / `DEPLOYMENT.md` §4.8.
+
+Test coverage: `tests/Feature/Api/SupplierPortfolioApiTest.php` covers private original storage, queued processing, WebP output, JPEG EXIF orientation and metadata stripping, MIME rejection, rights attestation, Free-plan cap, management, reorder, soft deletion and cross-business access.
 
 ---
 
@@ -471,15 +516,15 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | PUT | `/supplier/businesses/{supplier}/categories` | Replace categories (≥ 1 active) — **implemented, §5.7** | supplier-member | M09 | 1 |
 | PUT | `/supplier/businesses/{supplier}/service-areas` | Replace service areas (limit `service_areas.max` from Phase 4) — **implemented, §5.7** | supplier-member | M09 | 1 |
 | POST | `/supplier/businesses/{supplier}/logo`, `/cover` | Upload logo / cover image (multipart, throttle `uploads`) | supplier-member | M09 | 1 |
-| GET / POST | `/supplier/businesses/{supplier}/services` | List / create services | supplier-member | M10 | 1 |
-| PATCH / DELETE | `/supplier/businesses/{supplier}/services/{service}` | Edit / delete service | supplier-member | M10 | 1 |
-| GET / POST | `/supplier/businesses/{supplier}/packages` | List / create packages (`price_from` decimal string, inclusions) | supplier-member | M10 | 1 |
-| PATCH / DELETE | `/supplier/businesses/{supplier}/packages/{package}` | Edit / delete package | supplier-member | M10 | 1 |
-| GET | `/supplier/businesses/{supplier}/portfolio-items` | All items incl. hidden / processing, plus usage vs limit | supplier-member | M11 | 1 |
-| POST | `/supplier/businesses/{supplier}/portfolio-items` | Upload photo (multipart; JPEG/PNG/WebP ≤ 10 MB; plan limit checked under row lock; `202` while variants process) | supplier-member (throttle `uploads`) | M11 | 1 |
-| PATCH | `/supplier/businesses/{supplier}/portfolio-items/{portfolioItem}` | Caption, alt text, visibility | supplier-member | M11 | 1 |
-| DELETE | `/supplier/businesses/{supplier}/portfolio-items/{portfolioItem}` | Delete item and its media | supplier-member | M11 | 1 |
-| PUT | `/supplier/businesses/{supplier}/portfolio-items/order` | Reorder (array of ULIDs) | supplier-member | M11 | 1 |
+| GET / POST | `/supplier/businesses/{supplier}/services` | List / create services — **implemented, §5.8** | supplier-member | M10 | 1 |
+| PATCH / DELETE | `/supplier/businesses/{supplier}/services/{service}` | Edit / soft-delete service — **implemented, §5.8** | supplier-member | M10 | 1 |
+| GET / POST | `/supplier/businesses/{supplier}/packages` | List / create packages — **implemented, §5.8** | supplier-member | M10 | 1 |
+| PATCH / DELETE | `/supplier/businesses/{supplier}/packages/{package}` | Edit / soft-delete package — **implemented, §5.8** | supplier-member | M10 | 1 |
+| GET | `/supplier/businesses/{supplier}/portfolio` | All non-deleted items, including hidden and processing items, ordered by `sort_order` | supplier-member — **implemented, §5.9** | M11 | 1 |
+| POST | `/supplier/businesses/{supplier}/portfolio` | Upload one JPEG/PNG/WebP image (multipart; ≤10 MB; ≤8,000 px per side and ≤24 MP; rights attestation; Free limit checked under supplier row lock; `201` pending processing) — **implemented, §5.9** | supplier-member, throttle `uploads` | M11 | 1 |
+| PATCH | `/supplier/businesses/{supplier}/portfolio/{item}` | Caption, alt text, visibility (`visible` / `hidden`) — **implemented, §5.9** | supplier-member | M11 | 1 |
+| DELETE | `/supplier/businesses/{supplier}/portfolio/{item}` | Soft-delete item and remove its private original and generated variants after commit — **implemented, §5.9** | supplier-member | M11 | 1 |
+| PATCH | `/supplier/businesses/{supplier}/portfolio/reorder` | Complete ordered array of item ULIDs — **implemented, §5.9** | supplier-member | M11 | 1 |
 | GET / POST / DELETE | `/supplier/businesses/{supplier}/video-links[/{videoLink}]` | External YouTube/Vimeo/Facebook links (allowlist) | supplier-member | M11 | 1 |
 | PUT | `/supplier/businesses/{supplier}/event-types` | Replace events served — **implemented, §5.7** [R] | supplier-member | M09 | 1 |
 | GET / PUT | `/supplier/businesses/{supplier}/unavailable-dates` | Explicit unavailable dates (search & matching) [R] | supplier-member | M09 / M21 | 1 |

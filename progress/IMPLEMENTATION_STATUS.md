@@ -6,12 +6,12 @@ _Last updated 2026-12-19._ Legend: **Done** (implemented and tested) · **Partia
 
 | Item | Status | Evidence |
 |---|---|---|
-| Environment inspection | Done | PHP 8.4.28, Composer 2.11.4, Node 26.13.0, npm 11.20.0, Git 2.56.0, MySQL 8.0.46 (service running) |
+| Environment inspection | Done | PHP 8.4.28, Composer 2.11.4, Node 26.13.0, npm 11.20.0, Git 2.56.0. PHP gd and intl enabled and verified 2026-12-19. Local project database standardized on XAMPP MariaDB 10.11.20 at 127.0.0.1:3306; MySQL 8 is separate on 3307 and not used by the app. |
 | Workspace structure | Done | `foreventsph/{foreventsph-frontend, foreventsph-api, docs, progress, infrastructure, scripts}` |
 | Frontend app (React + TS + Vite + Tailwind + shadcn/ui + Router + Query + Axios + RHF + Zod + Lucide) | Done | typecheck ✓, oxlint ✓, `npm test` 13/13 ✓ (4 files), `npm run build` ✓ |
 | API app (Laravel 13 + Sanctum + v1 routing + CORS + errors + rate limit) | Done | Phase 0: `php artisan test` 16/16 ✓ (63 assertions), Pint ✓ |
 | Frontend ↔ API communication | Done | Live check: CORS preflight + credentials, CSRF cookie, health JSON |
-| Database connection | Done on MariaDB 10.11 (XAMPP, port 3306) | `php artisan db:show`; all 29 migrations, rollback and re-run, seeders; MySQL 8 itself still unverified (KI-001) |
+| Database connection | **Done — XAMPP MariaDB 10.11.20** | `php artisan db:show`: MariaDB 10.11.20, `foreventsph`, 41 tables, 2.31 MB. `php artisan migrate:status`: all 29 migrations Ran. XAMPP service Running on 3306. MySQL 8 is isolated on 3307 but not selected for local development. |
 | Git repository | Done | One repository (ADR-0003), pushed to `github.com/Yhob2x/foreventsph` on `main` |
 | CI (GitHub Actions) | Not started | Planned per app (path-filtered) |
 | Documentation (blueprint, UI/UX guidelines, technical docs, ERD) | Approved 2026-12-19 | `MASTER_BLUEPRINT.md`, `docs/` |
@@ -25,7 +25,7 @@ _Last updated 2026-12-19._ Legend: **Done** (implemented and tested) · **Partia
 | WP-1.1 reference seeders (roles/permissions, categories, event types, consent drafts, settings, Free plan) | Done | `ReferenceSeedTest`: idempotent, no users or suppliers, Free plan limits, reseed keeps admin edits |
 | WP-1.1 locations (PSGC importer + seeder) | **Partial** | Importer and seeder tested with fake-code fixture (`LocationImportTest`). Real data blocked on the official PSGC file (KI-008) |
 | WP-1.1 `EntitlementService` | Done | `EntitlementServiceTest`: typed limits from DB, `unlimited`, per-request cache, fails closed |
-| WP-1.1 on MySQL-family server (CHECKs, generated `default_lock`, FULLTEXT) | Done on MariaDB 10.11; MySQL 8 pending | Verified 2026-12-19: 12 CHECK constraints, 2 FULLTEXT indexes, second default plan rejected; KI-001 |
+| WP-1.1 on MySQL-family server (CHECKs, generated `default_lock`, FULLTEXT) | Done on MariaDB 10.11; MySQL 8 pending | MariaDB verification: 12 CHECK constraints, 2 FULLTEXT indexes, second default plan rejected. MySQL 8 endpoint isolated and TCP reachable on 3307; no authenticated MySQL 8 migration or test run yet (KI-001). |
 | WP-1.2 API: supplier registration, login/logout, password reset, email verification, `/me`, `active` middleware, named limiters, audit logger, `app:create-admin` | Done on SQLite | `AuthApiTest` (16), `CreateAdminCommandTest` (3); full suite 62 passed, 350 assertions |
 | WP-1.2 SPA: `/supplier/register`, `/supplier/login`, `/forgot-password`, `/reset-password`, `/verify-email`, guarded `/supplier` overview, `/terms` and `/privacy` placeholders | Done | `supplier-auth.test.tsx` (11), `auth-helpers.test.ts` (6); `npm test` 30 passed |
 | WP-1.2 real email delivery | **Blocked** | Log mailer until OD-16 |
@@ -33,8 +33,13 @@ _Last updated 2026-12-19._ Legend: **Done** (implemented and tested) · **Partia
 | WP-1.3 SPA: `/admin/login`, admin shell, `/admin`, `/admin/taxonomy/{categories,event-types,locations}` | Done | `admin-taxonomy.test.tsx` (11); `npm test` 47 passed |
 | WP-1.4 API: `/supplier/businesses` list/create/read/update/delete, categories, service areas (Free limit under row lock), event types, entitlements; `SupplierPolicy` (non-members 404); completeness | Done | `SupplierProfileApiTest` (14); full suite 89 passed, 560 assertions |
 | WP-1.4 SPA: supplier dashboard shell, `/supplier/profile` editor (details, location and contact, categories with main category, service areas with plan limit, event types, completeness), business switcher | Done | `supplier-profile.test.tsx` (10); `npm test` 57 passed |
-| WP-1.4 logo and cover upload | Moved | Ships with the media pipeline (portfolio work package) |
-| WP-1.5 … WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
+| WP-1.4 logo and cover upload | Not included | Dedicated logo/cover endpoints remain separate; WP-1.6 implements portfolio-item uploads only |
+| WP-1.5 API: supplier-scoped service/package CRUD, active state, soft delete, category/service links, decimal price validation, exact money comparison, min package price recalculation, audit logging, suspension and ownership rules | **Done** | `SupplierOfferingsApiTest` (12); full API suite 101 passed (634 assertions); Pint passed |
+| WP-1.5 SPA: `/supplier/services-packages` catalogue with add/edit dialogs, activate/deactivate, delete confirmation, price display, inclusions and responsive supplier navigation | **Done** | `supplier-services-packages.test.tsx` (3); frontend `npm test` 60 passed (9 files), typecheck/lint/build pass |
+| WP-1.5 profile completeness | **Done** | Weights rebalanced to 100; active service 10 points and active package 10 points; full-profile API test verifies 100 |
+| WP-1.6 API: supplier-scoped portfolio list/upload/update/reorder/delete; private originals, queued WebP variants, JPEG EXIF orientation and metadata removal, MIME/size/dimension/pixel validation, rights attestation, Free photo limit under row lock, upload rate limiter, audit events | **Done** | `SupplierPortfolioApiTest` (9); full API suite 110 passed (710 assertions); Pint passed |
+| WP-1.6 SPA: lazy-loaded `/supplier/portfolio` page with image upload, captions/alt text, status, visibility, reorder and deletion | **Done** | `supplier-portfolio.test.tsx` (3); frontend 63 passed (10 files), typecheck/lint/build passed |
+| WP-1.7 … WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
 
 ## Phases 2–5
 Not started. Work packages and gates are in `../docs/DEVELOPMENT_ROADMAP.md`.

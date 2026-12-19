@@ -1,0 +1,242 @@
+<?php
+
+namespace App\Services\Suppliers;
+
+use App\Enums\PackagePriceType;
+use App\Enums\SupplierStatus;
+use App\Exceptions\ApiException;
+use App\Models\Supplier;
+use App\Models\SupplierCategory;
+use App\Models\SupplierPackage;
+use App\Models\SupplierService;
+use App\Models\User;
+use App\Support\Audit\AuditLogger;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/** Transactional service/package management for one supplier business (M10). */
+final class SupplierOfferingService
+{
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly ProfileCompleteness $completeness,
+    ) {}
+
+    /** @param array<string, mixed> $data */
+    public function createService(Supplier $supplier, User $user, array $data): SupplierService
+    {
+        return DB::transaction(function () use ($supplier, $user, $data) {
+            $this->lockAndAssertEditable($supplier);
+            $category = $this->assignedCategory($supplier, $data['category']);
+
+            $service = new SupplierService;
+            $service->fill([
+                'supplier_category_id' => $category->id,
+                'name' => $data['name'],
+                'description' => $data['description'] ?? null,
+                'price_from' => $data['price_from'] ?? null,
+                'price_to' => $data['price_to'] ?? null,
+                'price_unit' => $data['price_unit'] ?? null,
+                'is_active' => $data['is_active'] ?? true,
+                'sort_order' => $data['sort_order'] ?? 0,
+            ]);
+            $service->supplier()->associate($supplier);
+            $service->save();
+
+            $this->audit->record('supplier.service.created', $user, $service, changes: [
+                'fields' => ['category', 'name', 'description', 'price_from', 'price_to', 'price_unit', 'is_active'],
+            ]);
+            $this->refreshCompleteness($supplier);
+
+            return $service->load('category');
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    public function updateService(Supplier $supplier, SupplierService $service, User $user, array $data): SupplierService
+    {
+        return DB::transaction(function () use ($supplier, $service, $user, $data) {
+            $this->lockAndAssertEditable($supplier);
+            $service = $supplier->services()->whereKey($service->getKey())->lockForUpdate()->firstOrFail();
+
+            if (array_key_exists('category', $data)) {
+                $newCategoryId = $this->assignedCategory($supplier, $data['category'])->id;
+                if ($newCategoryId !== $service->supplier_category_id
+                    && $supplier->packages()->where('supplier_service_id', $service->id)->exists()) {
+                    throw ValidationException::withMessages(['category' => 'Unlink or update packages using this service before changing its category.']);
+                }
+                $data['supplier_category_id'] = $newCategoryId;
+                unset($data['category']);
+            }
+
+            $service->fill($data);
+            $changed = array_keys($service->getDirty());
+            if ($changed !== []) {
+                $service->save();
+                $this->audit->record('supplier.service.updated', $user, $service, changes: ['fields' => $changed]);
+                $this->refreshCompleteness($supplier);
+            }
+
+            return $service->load('category');
+        });
+    }
+
+    public function deleteService(Supplier $supplier, SupplierService $service, User $user): void
+    {
+        DB::transaction(function () use ($supplier, $service, $user) {
+            $this->lockAndAssertEditable($supplier);
+            $service = $supplier->services()->whereKey($service->getKey())->lockForUpdate()->firstOrFail();
+            if ($supplier->packages()->where('supplier_service_id', $service->id)->exists()) {
+                throw ValidationException::withMessages(['service' => 'Unlink or remove packages using this service before deleting it.']);
+            }
+            $this->audit->record('supplier.service.deleted', $user, $service, changes: ['fields' => ['deleted_at']]);
+            $service->delete();
+            $this->refreshCompleteness($supplier);
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    public function createPackage(Supplier $supplier, User $user, array $data): SupplierPackage
+    {
+        return DB::transaction(function () use ($supplier, $user, $data) {
+            $this->lockAndAssertEditable($supplier);
+            [$categoryId, $serviceId] = $this->resolvePackageLinks($supplier, $data);
+
+            $package = new SupplierPackage;
+            $package->fill([
+                'supplier_category_id' => $categoryId,
+                'supplier_service_id' => $serviceId,
+                'name' => $data['name'],
+                'description' => $data['description'] ?? null,
+                'price_type' => $data['price_type'],
+                'price_from' => $data['price_from'] ?? null,
+                'price_to' => $data['price_to'] ?? null,
+                'min_guests' => $data['min_guests'] ?? null,
+                'max_guests' => $data['max_guests'] ?? null,
+                'inclusions' => $data['inclusions'] ?? [],
+                'is_active' => $data['is_active'] ?? true,
+                'sort_order' => $data['sort_order'] ?? 0,
+            ]);
+            $package->supplier()->associate($supplier);
+            $package->save();
+
+            $this->refreshMinimumPackagePrice($supplier);
+            $this->audit->record('supplier.package.created', $user, $package, changes: [
+                'fields' => ['category', 'service', 'name', 'description', 'price_type', 'price_from', 'price_to', 'min_guests', 'max_guests', 'inclusions', 'is_active'],
+            ]);
+            $this->refreshCompleteness($supplier);
+
+            return $package->load(['category', 'service']);
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    public function updatePackage(Supplier $supplier, SupplierPackage $package, User $user, array $data): SupplierPackage
+    {
+        return DB::transaction(function () use ($supplier, $package, $user, $data) {
+            $this->lockAndAssertEditable($supplier);
+            $package = $supplier->packages()->whereKey($package->getKey())->lockForUpdate()->firstOrFail();
+
+            $linksChanged = array_key_exists('category', $data) || array_key_exists('service', $data);
+            if ($linksChanged) {
+                $categorySlug = array_key_exists('category', $data)
+                    ? $data['category']
+                    : (array_key_exists('service', $data) ? null : $package->category?->slug);
+                $serviceUlid = array_key_exists('service', $data) ? $data['service'] : $package->service?->ulid;
+                [$categoryId, $serviceId] = $this->resolvePackageLinks($supplier, [
+                    'category' => $categorySlug,
+                    'service' => $serviceUlid,
+                ]);
+                $data['supplier_category_id'] = $categoryId;
+                $data['supplier_service_id'] = $serviceId;
+                unset($data['category'], $data['service']);
+            }
+
+            $package->fill($data);
+            $changed = array_keys($package->getDirty());
+            if ($changed !== []) {
+                $package->save();
+                $this->refreshMinimumPackagePrice($supplier);
+                $this->audit->record('supplier.package.updated', $user, $package, changes: ['fields' => $changed]);
+                $this->refreshCompleteness($supplier);
+            }
+
+            return $package->load(['category', 'service']);
+        });
+    }
+
+    public function deletePackage(Supplier $supplier, SupplierPackage $package, User $user): void
+    {
+        DB::transaction(function () use ($supplier, $package, $user) {
+            $this->lockAndAssertEditable($supplier);
+            $package = $supplier->packages()->whereKey($package->getKey())->lockForUpdate()->firstOrFail();
+            $this->audit->record('supplier.package.deleted', $user, $package, changes: ['fields' => ['deleted_at']]);
+            $package->delete();
+            $this->refreshMinimumPackagePrice($supplier);
+            $this->refreshCompleteness($supplier);
+        });
+    }
+
+    private function lockAndAssertEditable(Supplier $supplier): Supplier
+    {
+        $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+        if ($locked->status === SupplierStatus::Suspended) {
+            throw ApiException::supplierSuspended();
+        }
+
+        return $locked;
+    }
+
+    private function assignedCategory(Supplier $supplier, string $slug): SupplierCategory
+    {
+        $category = $supplier->categories()
+            ->where('supplier_categories.slug', $slug)
+            ->where('supplier_categories.is_active', true)
+            ->first();
+
+        if ($category === null) {
+            throw ValidationException::withMessages(['category' => 'Choose an active category assigned to this business.']);
+        }
+
+        return $category;
+    }
+
+    /** @param array<string, mixed> $data @return array{int|null, int|null} */
+    private function resolvePackageLinks(Supplier $supplier, array $data): array
+    {
+        $category = filled($data['category'] ?? null) ? $this->assignedCategory($supplier, $data['category']) : null;
+        $service = null;
+
+        if (filled($data['service'] ?? null)) {
+            $service = $supplier->services()->where('ulid', $data['service'])->first();
+            if ($service === null) {
+                throw ValidationException::withMessages(['service' => 'Choose a service belonging to this business.']);
+            }
+            if (! $service->is_active) {
+                throw ValidationException::withMessages(['service' => 'Choose an active service.']);
+            }
+            if ($category !== null && $category->id !== $service->supplier_category_id) {
+                throw ValidationException::withMessages(['category' => 'The package category must match its linked service.']);
+            }
+            $category ??= $service->category;
+        }
+
+        return [$category?->id, $service?->id];
+    }
+
+    private function refreshMinimumPackagePrice(Supplier $supplier): void
+    {
+        $minimum = $supplier->packages()
+            ->where('is_active', true)
+            ->where('price_type', '!=', PackagePriceType::OnRequest->value)
+            ->whereNotNull('price_from')
+            ->min('price_from');
+
+        Supplier::query()->whereKey($supplier->getKey())->update(['min_package_price' => $minimum]);
+    }
+
+    private function refreshCompleteness(Supplier $supplier): void
+    {
+        $this->completeness->refresh($supplier->refresh());
+    }
+}

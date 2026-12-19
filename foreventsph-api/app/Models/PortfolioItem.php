@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * Showcased work: a processed image or an allowlisted video link (no video uploads).
  * The photo limit is enforced by the portfolio service under a supplier row lock (invariant I-03).
  */
-#[Fillable(['portfolio_album_id', 'caption', 'alt_text', 'sort_order'])]
+#[Fillable(['portfolio_album_id', 'caption', 'alt_text', 'sort_order', 'visibility'])]
 class PortfolioItem extends Model
 {
     use HasPublicUlid, SoftDeletes;

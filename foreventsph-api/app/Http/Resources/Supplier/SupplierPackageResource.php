@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Resources\Supplier;
+
+use App\Models\SupplierPackage;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin SupplierPackage */
+class SupplierPackageResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        $this->loadMissing(['category', 'service']);
+
+        return [
+            'id' => $this->ulid,
+            'name' => $this->name,
+            'description' => $this->description,
+            'category' => $this->category === null ? null : [
+                'slug' => $this->category->slug,
+                'name' => $this->category->name,
+            ],
+            'service' => $this->service === null ? null : [
+                'id' => $this->service->ulid,
+                'name' => $this->service->name,
+            ],
+            'price_type' => $this->price_type->value,
+            'price_from' => $this->price_from,
+            'price_to' => $this->price_to,
+            'min_guests' => $this->min_guests,
+            'max_guests' => $this->max_guests,
+            'inclusions' => $this->inclusions ?? [],
+            'is_active' => $this->is_active,
+            'sort_order' => $this->sort_order,
+            'created_at' => $this->created_at?->toIso8601String(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
+        ];
+    }
+}

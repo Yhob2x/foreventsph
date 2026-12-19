@@ -46,8 +46,42 @@ const entitlementsSchema = z.object({
   }),
 })
 
+const serviceSchema = z.object({
+  id: z.string().length(26),
+  name: z.string(),
+  description: z.string().nullable(),
+  category: z.object({ slug: z.string(), name: z.string() }).nullable(),
+  price_from: z.string().nullable(),
+  price_to: z.string().nullable(),
+  price_unit: z.string().nullable(),
+  is_active: z.boolean(),
+  sort_order: z.number().int(),
+  created_at: z.string().nullable(),
+  updated_at: z.string().nullable(),
+})
+
+const packageSchema = z.object({
+  id: z.string().length(26),
+  name: z.string(),
+  description: z.string().nullable(),
+  category: z.object({ slug: z.string(), name: z.string() }).nullable(),
+  service: z.object({ id: z.string().length(26), name: z.string() }).nullable(),
+  price_type: z.enum(['fixed', 'starting_at', 'range', 'on_request']),
+  price_from: z.string().nullable(),
+  price_to: z.string().nullable(),
+  min_guests: z.number().int().nullable(),
+  max_guests: z.number().int().nullable(),
+  inclusions: z.array(z.string()),
+  is_active: z.boolean(),
+  sort_order: z.number().int(),
+  created_at: z.string().nullable(),
+  updated_at: z.string().nullable(),
+})
+
 export type Business = z.infer<typeof businessSchema>
 export type Entitlements = z.infer<typeof entitlementsSchema>
+export type SupplierService = z.infer<typeof serviceSchema>
+export type SupplierPackage = z.infer<typeof packageSchema>
 
 export type ProfileInput = Partial<{
   name: string
@@ -66,10 +100,36 @@ export type ProfileInput = Partial<{
   years_in_business: number | null
 }>
 
+export type ServiceInput = {
+  category: string
+  name: string
+  description: string | null
+  price_from: string | null
+  price_to: string | null
+  price_unit: string | null
+  is_active?: boolean
+}
+
+export type PackageInput = {
+  category: string | null
+  service: string | null
+  name: string
+  description: string | null
+  price_type: 'fixed' | 'starting_at' | 'range' | 'on_request'
+  price_from: string | null
+  price_to: string | null
+  min_guests: number | null
+  max_guests: number | null
+  inclusions: string[]
+  is_active?: boolean
+}
+
 export type SelectionKind = 'categories' | 'service-areas' | 'event-types'
 
 export const businessKey = (id: string) => ['supplier', 'business', id] as const
 export const entitlementsKey = (id: string) => ['supplier', 'business', id, 'entitlements'] as const
+export const servicesKey = (id: string) => ['supplier', 'business', id, 'services'] as const
+export const packagesKey = (id: string) => ['supplier', 'business', id, 'packages'] as const
 
 const base = (id: string) => `/supplier/businesses/${encodeURIComponent(id)}`
 
@@ -82,7 +142,6 @@ async function call<T>(run: () => Promise<{ data: unknown }>, schema: z.ZodType<
 }
 
 export const getBusiness = (id: string) => call(() => api.get(base(id)), businessSchema)
-
 export const updateBusiness = (id: string, input: ProfileInput) => call(() => api.patch(base(id), input), businessSchema)
 
 /** Replaces a whole selection; for categories the first slug becomes the primary category. */
@@ -92,3 +151,29 @@ export function replaceSelection(id: string, kind: SelectionKind, slugs: string[
 }
 
 export const getEntitlements = (id: string) => call(() => api.get(`${base(id)}/entitlements`), entitlementsSchema)
+
+export const getServices = (id: string) => call(() => api.get(`${base(id)}/services`), z.array(serviceSchema))
+export const createService = (id: string, input: ServiceInput) =>
+  call(() => api.post(`${base(id)}/services`, input), serviceSchema)
+export const updateService = (id: string, serviceId: string, input: Partial<ServiceInput>) =>
+  call(() => api.patch(`${base(id)}/services/${encodeURIComponent(serviceId)}`, input), serviceSchema)
+export async function deleteService(id: string, serviceId: string) {
+  try {
+    await api.delete(`${base(id)}/services/${encodeURIComponent(serviceId)}`)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+export const getPackages = (id: string) => call(() => api.get(`${base(id)}/packages`), z.array(packageSchema))
+export const createPackage = (id: string, input: PackageInput) =>
+  call(() => api.post(`${base(id)}/packages`, input), packageSchema)
+export const updatePackage = (id: string, packageId: string, input: Partial<PackageInput>) =>
+  call(() => api.patch(`${base(id)}/packages/${encodeURIComponent(packageId)}`, input), packageSchema)
+export async function deletePackage(id: string, packageId: string) {
+  try {
+    await api.delete(`${base(id)}/packages/${encodeURIComponent(packageId)}`)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}

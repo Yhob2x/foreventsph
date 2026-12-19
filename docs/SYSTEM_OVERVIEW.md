@@ -117,17 +117,17 @@ If a listed document does not exist yet, it has not been written; raise it inste
 
 ## 8. Current phase and status (verified 2026-12-19)
 
-**Phase 0 — Foundation.** Exit gate: the owner approves the foundation and documentation.
+**Phase 1 — MVP marketplace.** WP-1.1 through WP-1.6 are implemented locally; WP-1.7 is next. Phase 0 foundation is established, with final owner review of the documentation still open.
 
 | Item | Status |
 |---|---|
 | Environment inspected | Done |
-| Laravel 13 API: Sanctum, `GET /api/v1/health`, JSON error envelope, request IDs, CORS allowlist, default `api` rate limiter (named limiters for login, registration, inquiries and uploads are planned for the phases that add those endpoints) | Done — `php artisan test`: 16 passed, 63 assertions (re-run 2026-12-19) |
-| React SPA: public layout, home placeholder with live API status, 404 page, brand tokens | Done — `vitest run`: 13 passed in 4 files (re-run 2026-12-19); production build OK |
+| Laravel API: Sanctum, health/error conventions, supplier auth/profile, taxonomy, services/packages and portfolio upload pipeline; named auth/upload limiters | Implemented through WP-1.6 — `php artisan test`: 110 passed, 710 assertions; Pint passed |
+| React SPA: public shell plus supplier auth, profile, services/packages and portfolio management; admin taxonomy | Implemented through WP-1.6 — `npm test`: 63 passed in 10 files; typecheck, lint and production build passed |
 | Live cross-origin check (SPA → API) | Done |
-| Local MySQL database and user | **Blocked** — owner must run `foreventsph-api/database/local/create-local-mysql.sql` with a chosen password. Until then `/api/v1/health` reports the database as unavailable |
-| PHP `gd` and `intl` extensions | **Blocked** — missing locally; needed for Phase 1 image processing |
-| Git | Both app repositories initialized locally on `main` with files staged but **no commits yet** (git user name/email not configured); no remotes — pushing requires owner approval (OD-17) |
+| Local database | **Configured** — XAMPP MariaDB 10.11.20 on `127.0.0.1:3306`, database `foreventsph`; Laravel `.env` remains on this connection |
+| PHP image processing | **Ready** — GD, WebP and intl are enabled in local PHP 8.4; optional EXIF extension is absent, so JPEG orientation is parsed by the WP-1.6 job. Upload 12M / POST 16M / memory 256M configured locally |
+| Git | Repository history and remote are established; WP-1.5/WP-1.6 and local setup changes remain uncommitted. No commit or push was made for these work packages; owner approval is required before changing the remote |
 | CI workflows | Not yet created |
 | Foundation documents | **Awaiting owner review** |
 

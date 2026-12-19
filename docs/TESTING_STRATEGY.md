@@ -150,6 +150,16 @@ Total: **16 tests, 63 assertions**. None of the Phase 0 tests touch application 
 
 MySQL-only DDL (CHECK constraints, generated `default_lock`, FULLTEXT) is skipped on SQLite and must be verified on MySQL 8 (KI-001).
 
+### 4.1b API feature tests (WP-1.2–WP-1.6): `tests/Feature/Api/`
+
+| File | What it proves |
+|---|---|
+| `AuthApiTest` | Supplier registration and owner membership, email verification, login/logout, password reset, `/me`, account suspension and auth rate limits |
+| `TaxonomyApiTest` | Public active taxonomy, admin authorization, taxonomy CRUD, in-use protection and audit entries |
+| `SupplierProfileApiTest` | Membership scoping, profile validation, slug redirects, category/service-area/event-type selections, Free limits, completeness and entitlements |
+| `SupplierOfferingsApiTest` | Service/package CRUD, category and service links, exact decimal validation, minimum package price recalculation, suspension, audit and cross-business scoping |
+| `SupplierPortfolioApiTest` (9 tests) | Private original storage, after-commit job dispatch, WebP variants, JPEG EXIF orientation and stripping, MIME and 10 MB rejection, rights attestation, Free six-photo cap, visibility, reorder, soft delete, hidden-by-plan guard, 10/min upload throttle and tenant isolation |
+
 ### 4.2 Frontend: `tests/frontend/**/*.test.ts(x)`
 
 **`tests/frontend/behavior/routing.test.tsx`** (routing and layout). The health call is mocked to stay pending.
@@ -185,9 +195,13 @@ MySQL-only DDL (CHECK constraints, generated `default_lock`, FULLTEXT) is skippe
 | `reports network failures without a status` | `ERR_NETWORK` → status `null`, `NETWORK_ERROR`, "Cannot reach the foreventsPh server…" |
 | `passes ApiError through and wraps unknown values` | An existing `ApiError` is returned unchanged; a string becomes `UNKNOWN_ERROR` |
 
+**`tests/frontend/behavior/supplier-services-packages.test.tsx`** tests the supplier service/package catalogues, service creation and package creation with price-on-request/inclusions.
+
+**`tests/frontend/behavior/supplier-portfolio.test.tsx`** tests portfolio gallery/usage rendering, required rights attestation, and upload submission with the selected image, caption and alt text.
+
 Shared helpers: `tests/frontend/support/setup.ts` (jest-dom, cleanup), `tests/frontend/support/render-with-providers.tsx`, and `tests/frontend/fixtures/health.ts` (`createHealth`).
 
-Total: **13 tests in 4 files**.
+Total: **63 tests in 10 files**.
 
 ### 4.3 Not covered yet
 
@@ -204,15 +218,16 @@ Add them when Phase 1 first relies on them.
 
 | Command | Result |
 |---|---|
-| `php artisan test` | **89 passed, 560 assertions** (SQLite in memory; WP-1.1 added 27 database tests, WP-1.2 added 19, WP-1.3 added 13, WP-1.4 added 14 supplier-profile tests) |
-| `npm test` (frontend) | **57 passed, 8 files** (WP-1.2: `supplier-auth`, `auth-helpers`; WP-1.3: `admin-taxonomy`; WP-1.4: `supplier-profile`) |
+| `php artisan test` | **110 passed, 710 assertions** (SQLite in memory; includes 9 portfolio API tests) |
 | `vendor/bin/pint` | **passed** |
 | `npm run typecheck` | **passed** |
-| `npm run lint` | **clean** |
-| `npm test` | **13 passed (4 files)** |
-| `npm run build` | **succeeded**, with a warning: one JS chunk is 531 kB (170 kB gzip). Code-splitting is a Phase 1 task |
-| Live cross-origin check (both dev servers) | Health 503 `degraded` (MySQL database/user not created yet), CORS headers correct, preflight 204, CSRF cookie 204 with `XSRF-TOKEN` and `foreventsph-session`, unknown route 404 envelope, Vite 200 |
-| MySQL suite, E2E, a11y automation, performance | **Not run. These suites do not exist yet** |
+| `npm run lint` | **clean; 0 warnings, 0 errors** |
+| `npm test` | **63 passed, 10 files** (includes 3 portfolio UI tests and 3 services/packages UI tests) |
+| `npm run build` | **succeeded**; portfolio chunk 8.31 kB (3.16 kB gzip), services/packages chunk 16.16 kB (3.94 kB gzip), main JS 687.50 kB (215.78 kB gzip). Existing main-chunk warning KI-004 remains. |
+| `git diff --check` | **passed** (after final documentation update) |
+| Local storage setup | `php artisan storage:link` succeeded; `public/storage` is a junction to `storage/app/public`. `.env` has `QUEUE_CONNECTION=database`; queue worker was not left running. |
+| Live API/SPA smoke test | **Not rerun for WP-1.6.** API feature tests use SQLite in memory; the real local DB remains XAMPP MariaDB 10.11.20 on 3306. |
+| MySQL concurrency/locking, E2E, a11y automation, performance | **Not run.** SQLite does not prove real MySQL row-lock concurrency; Playwright and automated accessibility suites remain pending.
 
 Update this table each time a work package is handed off, with the date and the exact commands.
 

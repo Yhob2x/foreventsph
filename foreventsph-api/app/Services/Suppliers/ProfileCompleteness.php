@@ -6,8 +6,7 @@ use App\Models\Supplier;
 
 /**
  * Profile completeness (REQ-M09-05, §7.4). Each item says what is missing so the supplier knows
- * what to add before submitting for review. Weights are a proposal [R]; portfolio and package
- * items are added when those work packages ship, and the total stays 100.
+ * what to add before submitting for review. Weights total 100 and are rebalanced as M10 ships.
  */
 final class ProfileCompleteness
 {
@@ -15,13 +14,15 @@ final class ProfileCompleteness
 
     /** @var array<string, array{label: string, weight: int}> */
     private const ITEMS = [
-        'tagline' => ['label' => 'Add a short tagline', 'weight' => 10],
-        'description' => ['label' => 'Describe your business in at least 80 characters', 'weight' => 20],
-        'base_location' => ['label' => 'Choose where your business is based', 'weight' => 10],
-        'categories' => ['label' => 'Choose at least one category', 'weight' => 20],
-        'service_areas' => ['label' => 'Choose at least one service area', 'weight' => 20],
-        'contact' => ['label' => 'Add a public email, phone number or social page', 'weight' => 10],
-        'event_types' => ['label' => 'Choose the events you serve', 'weight' => 10],
+        'tagline' => ['label' => 'Add a short tagline', 'weight' => 8],
+        'description' => ['label' => 'Describe your business in at least 80 characters', 'weight' => 16],
+        'base_location' => ['label' => 'Choose where your business is based', 'weight' => 8],
+        'categories' => ['label' => 'Choose at least one category', 'weight' => 16],
+        'service_areas' => ['label' => 'Choose at least one service area', 'weight' => 16],
+        'contact' => ['label' => 'Add a public email, phone number or social page', 'weight' => 8],
+        'event_types' => ['label' => 'Choose the events you serve', 'weight' => 8],
+        'services' => ['label' => 'Add at least one active service', 'weight' => 10],
+        'packages' => ['label' => 'Add at least one active package', 'weight' => 10],
     ];
 
     /**
@@ -38,6 +39,8 @@ final class ProfileCompleteness
             'contact' => collect(['public_email', 'public_phone', 'facebook_url', 'instagram_url', 'tiktok_url', 'website_url'])
                 ->contains(fn (string $field) => filled($supplier->{$field})),
             'event_types' => $supplier->eventTypes()->where('event_types.is_active', true)->exists(),
+            'services' => $supplier->services()->where('is_active', true)->exists(),
+            'packages' => $supplier->packages()->where('is_active', true)->exists(),
         ];
 
         $score = 0;

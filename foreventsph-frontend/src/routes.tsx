@@ -20,10 +20,6 @@ import { SupplierOverviewPage } from '@/pages/supplier/overview'
 import { SupplierProfilePage } from '@/pages/supplier/profile'
 import { SupplierRegisterPage } from '@/pages/supplier/register'
 
-/**
- * Route tree (UI_UX_GUIDELINES §18). Public pages share PublicLayout; the supplier and admin
- * areas use the dashboard shell. The customer area (/account) arrives in Phase 2.
- */
 export const routes: RouteObject[] = [
   {
     element: <PublicLayout />,
@@ -43,30 +39,42 @@ export const routes: RouteObject[] = [
   {
     path: 'supplier',
     element: <RequireSupplier />,
-    children: [
-      {
-        element: <SupplierLayout />,
-        children: [
-          { index: true, element: <SupplierOverviewPage /> },
-          { path: 'profile', element: <SupplierProfilePage /> },
-        ],
-      },
-    ],
+    children: [{
+      element: <SupplierLayout />,
+      children: [
+        { index: true, element: <SupplierOverviewPage /> },
+        { path: 'profile', element: <SupplierProfilePage /> },
+        {
+          path: 'services-packages',
+          HydrateFallback: () => <p role="status" className="px-4 py-8 text-muted-foreground">Loading services and packages…</p>,
+          lazy: async () => {
+            const module = await import('@/pages/supplier/services-packages')
+            return { Component: module.SupplierServicesPackagesPage }
+          },
+        },
+        {
+          path: 'portfolio',
+          HydrateFallback: () => <p role="status" className="px-4 py-8 text-muted-foreground">Loading portfolio…</p>,
+          lazy: async () => {
+            const module = await import('@/pages/supplier/portfolio')
+            return { Component: module.SupplierPortfolioPage }
+          },
+        },
+      ],
+    }],
   },
   {
     path: 'admin',
     element: <RequireAdmin />,
-    children: [
-      {
-        element: <AdminLayout />,
-        children: [
-          { index: true, element: <AdminOverviewPage /> },
-          { path: 'taxonomy/categories', element: <AdminCategoriesPage /> },
-          { path: 'taxonomy/event-types', element: <AdminEventTypesPage /> },
-          { path: 'taxonomy/locations', element: <AdminLocationsPage /> },
-        ],
-      },
-    ],
+    children: [{
+      element: <AdminLayout />,
+      children: [
+        { index: true, element: <AdminOverviewPage /> },
+        { path: 'taxonomy/categories', element: <AdminCategoriesPage /> },
+        { path: 'taxonomy/event-types', element: <AdminEventTypesPage /> },
+        { path: 'taxonomy/locations', element: <AdminLocationsPage /> },
+      ],
+    }],
   },
 ]
 

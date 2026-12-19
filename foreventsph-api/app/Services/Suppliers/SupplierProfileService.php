@@ -139,6 +139,15 @@ class SupplierProfileService
             $this->fail('categories', 'Choose categories from the list.');
         }
 
+        $currentIds = $supplier->categories()->pluck('supplier_categories.id')->all();
+        $removedIds = array_diff($currentIds, $ids->values()->all());
+        if ($removedIds !== [] && (
+            $supplier->services()->whereIn('supplier_category_id', $removedIds)->exists()
+            || $supplier->packages()->whereIn('supplier_category_id', $removedIds)->exists()
+        )) {
+            $this->fail('categories', 'Reassign or remove services and packages using a category before removing it from this business.');
+        }
+
         $sync = [];
         foreach ($slugs as $position => $slug) {
             $sync[$ids[$slug]] = ['is_primary' => $position === 0, 'sort_order' => $position];

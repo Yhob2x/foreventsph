@@ -1,0 +1,127 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as authApi from '@/lib/auth/api'
+import * as supplierApi from '@/lib/supplier/api'
+import { createBusiness } from '../fixtures/business'
+import { createMe } from '../fixtures/me'
+import { renderRoute } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/auth/api')>()
+  return { ...actual, fetchMe: vi.fn(), logout: vi.fn() }
+})
+vi.mock('@/lib/supplier/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
+  return {
+    ...actual,
+    getBusiness: vi.fn(),
+    getEntitlements: vi.fn(),
+    getServices: vi.fn(),
+    getPackages: vi.fn(),
+    createService: vi.fn(),
+    updateService: vi.fn(),
+    deleteService: vi.fn(),
+    createPackage: vi.fn(),
+    updatePackage: vi.fn(),
+    deletePackage: vi.fn(),
+  }
+})
+
+const auth = vi.mocked(authApi)
+const supplier = vi.mocked(supplierApi)
+const businessId = '01jfake0000000000000000001'
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  auth.fetchMe.mockResolvedValue(createMe())
+  supplier.getBusiness.mockResolvedValue(createBusiness({
+    categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true }],
+  }))
+  supplier.getServices.mockResolvedValue([])
+  supplier.getPackages.mockResolvedValue([])
+  supplier.createService.mockResolvedValue({
+    id: '01jservice000000000000000001',
+    name: 'Wedding photography',
+    description: null,
+    category: { slug: 'photography', name: 'Photography' },
+    price_from: null,
+    price_to: null,
+    price_unit: null,
+    is_active: true,
+    sort_order: 0,
+    created_at: null,
+    updated_at: null,
+  })
+  supplier.createPackage.mockResolvedValue({
+    id: '01jpackage000000000000000001',
+    name: 'Wedding package',
+    description: null,
+    category: { slug: 'photography', name: 'Photography' },
+    service: null,
+    price_type: 'on_request',
+    price_from: null,
+    price_to: null,
+    min_guests: null,
+    max_guests: null,
+    inclusions: [],
+    is_active: true,
+    sort_order: 0,
+    created_at: null,
+    updated_at: null,
+  })
+})
+
+describe('supplier services and packages', () => {
+  it('shows separate service and package catalogues with empty states', async () => {
+    renderRoute('/supplier/services-packages')
+
+    expect(await screen.findByRole('heading', { name: 'Services and packages' })).toBeInTheDocument()
+    expect(screen.getByText(/No services added yet/)).toBeInTheDocument()
+    expect(screen.getByText(/No packages added yet/)).toBeInTheDocument()
+  })
+
+  it('creates a service with the assigned category and optional price', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/services-packages')
+
+    await user.click(await screen.findByRole('button', { name: 'Add service' }))
+    await user.type(screen.getByLabelText('Service name'), 'Wedding photography')
+    await user.type(screen.getByLabelText('Starting price (₱, optional)'), '12000.00')
+    await user.selectOptions(screen.getByLabelText('Price unit (optional)'), 'per_event')
+    await user.click(screen.getByRole('button', { name: 'Save service' }))
+
+    await waitFor(() => expect(supplier.createService).toHaveBeenCalledWith(businessId, {
+      category: 'photography',
+      name: 'Wedding photography',
+      description: null,
+      price_from: '12000.00',
+      price_to: null,
+      price_unit: 'per_event',
+    }))
+  })
+
+  it('creates a package with price on request and multiline inclusions', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/services-packages')
+
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+    await user.type(screen.getByLabelText('Package name'), 'Wedding package')
+    await user.selectOptions(screen.getByLabelText('Pricing method'), 'on_request')
+    await user.type(screen.getByLabelText("What's included (one item per line)"), 'Ceremony coverage\nEdited digital photos')
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+
+    await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, {
+      category: 'photography',
+      service: null,
+      name: 'Wedding package',
+      description: null,
+      price_type: 'on_request',
+      price_from: null,
+      price_to: null,
+      min_guests: null,
+      max_guests: null,
+      inclusions: ['Ceremony coverage', 'Edited digital photos'],
+    }))
+  })
+})

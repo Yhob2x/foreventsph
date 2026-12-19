@@ -98,20 +98,20 @@ Sanctum stateful requests require the `X-XSRF-TOKEN` header matching the encrypt
 
 ### 3.8 Rate limiting [R]
 
-Implemented: `api` (60/min per user or IP) and, since WP-1.2, `login` (5/min per email+IP), `register` (5/hour per IP), `password-reset` (3/15 min per email+IP) and `verification-resend` (6/hour per user), all with SHA-256-hashed keys. Planned named limiters (keys and proposals in `API_DOCUMENTATION.md` §3.2): `login` (5/min per email+IP [C]), `register`, `password-reset`, `verification-resend`, `inquiries` (IP **and** contact [C]), `uploads`, `reports`, `contact`, `inquiry-messages`, `event-requests`, `proposals`, `payments`. Use the Redis/database cache store in production so limits survive restarts and apply across PHP-FPM workers. Inquiries additionally pass a spam heuristic (honeypot field, minimum fill time, link count, duplicate detection) [R].
+Implemented: `api` (60/min per user or IP), `login` (5/min per email+IP), `register` (5/hour per IP), `password-reset` (3/15 min per email+IP), `verification-resend` (6/hour per user) and `uploads` (10/min per authenticated user, IP fallback). Keys are SHA-256 hashed. Other named limiters in `API_DOCUMENTATION.md` §3.2 remain planned. Use the Redis/database cache store in production so limits survive restarts and apply across PHP-FPM workers. Inquiries additionally pass a spam heuristic (honeypot field, minimum fill time, link count, duplicate detection) [R].
 
 ### 3.9 Secure uploads (blueprint §15) [C]/[R] — Phase 1
 
-1. Accept only JPEG, PNG, WebP; validate with `mimes` **and** real content sniffing (`finfo`), never the client `Content-Type` or extension.
-2. Size ≤ 10 MB (also enforce `client_max_body_size` in Nginx and `upload_max_filesize`/`post_max_size` in PHP); dimension limits (e.g. min 600 px, max 8000 px per side) to stop decompression bombs.
-3. Store the original **privately** (`local` / private S3 bucket) under a **server-generated** path: `suppliers/{supplier_ulid}/portfolio/{asset_ulid}/original.<ext>`. Client filenames are never used in paths.
-4. A queued job re-encodes (decode → auto-orient → **strip EXIF/GPS** → WebP variants `thumb` 400w, `card` 800w, `large` 1600w). Re-encoding also neutralises polyglot files. Requires `gd` or `imagick` (missing locally, blueprint §21).
-5. Only variants are public. Storage disks never execute code: Nginx serves storage paths as static files with `X-Content-Type-Options: nosniff`, PHP execution disabled under storage/upload directories, and S3 objects served with explicit `Content-Type: image/webp`.
-6. **Plan limits** checked inside a DB transaction with a row lock on the supplier (`lockForUpdate()`), so concurrent uploads cannot exceed `portfolio.max_photos`.
-7. Uploads rate-limited (`uploads`) and authorised by `PortfolioItemPolicy`.
-8. Supplier attests rights to images (and attendee consent where relevant) at upload [R]; takedown workflow via reports.
-9. Video: no uploads [C]; external links validated against an allowlist (YouTube, Vimeo, Facebook) [R].
-10. Verification evidence files: private disk only, short-lived signed URLs for admins, deleted 90 days after decision unless disputed (§4.1).
+1. Accept only JPEG, PNG and WebP. Laravel validates the image content and MIME (`image`, `mimes` and `mimetypes` rules); never trust the client filename or `Content-Type`.
+2. Maximum file size is 10 MB; maximum width and height are each 8,000 px and total pixels are capped at 24 megapixels to limit decompression/memory abuse. Also enforce Nginx `client_max_body_size` and PHP `upload_max_filesize` / `post_max_size`.
+3. Store the original **privately** on the `local` disk under `suppliers/{supplier_ulid}/portfolio/{asset_ulid}/original.<ext>`. The path and extension are generated from server-side identifiers and MIME detection; the original path is never returned to the SPA or public API.
+4. A queued `ProcessPortfolioImage` job runs after commit. GD decodes, auto-orients JPEGs (reads the TIFF EXIF orientation tag without requiring the optional PHP EXIF extension), then re-encodes WebP variants `thumb` 400w, `card` 800w and `large` 1600w. Re-encoding removes EXIF/GPS and other source metadata. Job status is tracked (`pending`, `processing`, `ready`, `failed`).
+5. Only generated variants are public on the `public` disk. Storage disks must not execute code: Nginx serves storage paths as static files with `X-Content-Type-Options: nosniff`, PHP execution disabled under storage/upload directories, and object storage objects served with explicit `Content-Type: image/webp`.
+6. **Plan limits** are checked inside a DB transaction with a supplier row lock (`lockForUpdate()`). Count all non-deleted items, including hidden items, so hiding does not bypass `portfolio.max_photos`.
+7. Uploads are rate-limited by the named `uploads` limiter (10/min per authenticated user, IP fallback). Supplier authorization uses `SupplierPolicy` / `Gate` on the parent business, and item IDs are resolved through that supplier relationship; non-members and cross-business IDs receive 404.
+8. Supplier attestation is required at upload: the supplier confirms image rights and relevant attendee consent. The action is audited with field names only; no binary, image caption or private original path is copied into audit changes.
+9. Video uploads are prohibited [C]; external video links are a separate future feature and must be allowlisted (YouTube, Vimeo, Facebook) [R].
+10. Verification evidence files remain private and are outside this portfolio upload endpoint; apply the separate retention and signed-access rules in §4.1.
 
 ### 3.10 Session protection
 

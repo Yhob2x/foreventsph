@@ -48,6 +48,9 @@ class AppServiceProvider extends ServiceProvider
             ->by('register:'.self::limiterKey((string) $request->ip())));
         RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinutes(15, 3)
             ->by('password-reset:'.self::limiterKey(mb_strtolower((string) $request->input('email')).'|'.$request->ip())));
+        RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)
+            ->by('uploads:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
+
         RateLimiter::for('verification-resend', fn (Request $request) => Limit::perHour(6)
             ->by('verification:'.($request->user()?->id ?: self::limiterKey((string) $request->ip()))));
 

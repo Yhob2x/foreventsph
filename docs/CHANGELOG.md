@@ -103,6 +103,29 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - `MASTER_BLUEPRINT.md` 2.0.2, `UI_UX_GUIDELINES.md` 1.0.0, ADR-0002 and supporting technical documents created.
 
 ### Known gaps / blockers
-- Local MySQL database and user not created yet (owner must run the script with a chosen password), so health reports `database: unavailable`.
-- PHP `gd` and `intl` extensions missing (needed for Phase 1 image processing).
-- No GitHub remotes or CI workflows yet (require owner approval, OD-17).
+- Official PSGC datafile not yet supplied; the location tables remain empty locally (KI-008).
+- Oracle MySQL 8 authenticated migration/compatibility run remains pending if required by the production target (KI-001); local development uses XAMPP MariaDB 10.11.20.
+- CI workflows are not yet configured. GitHub repository exists (ADR-0003); workflow setup remains a separate task.
+- Real email delivery remains pending OD-16; local mail uses the log mailer.
+- WP-1.6 local storage junction is created; the database queue worker must be running for asynchronous image processing.
+- Supplier business-profile logo and cover upload endpoints remain separate work (KI-015); WP-1.6 implements portfolio-item uploads only.
+
+
+### 2026-12-19 — WP-1.5 services and packages
+
+- Added supplier-scoped API endpoints for listing, creating, updating and soft-deleting services and packages.
+- Enforced accepted membership, 404 cross-business scoping, suspended-business write protection, active assigned categories, package/service link integrity, decimal-string pricing and exact money comparison.
+- Recalculate `suppliers.min_package_price` transactionally from active priced packages; audit every write using field names only.
+- Added the lazy-loaded supplier dashboard page `/supplier/services-packages` with service/package catalogues, create/edit dialogs, activation controls, delete confirmation, package inclusions and guest ranges.
+- Rebalanced BR-050 profile completeness weights to 100, including 10 points each for at least one active service and package.
+- Verification: API suite 101 passed (634 assertions), Pint passed; frontend suite 60 passed (9 files), typecheck/lint/build passed. No database migration, commit, push or deployment.
+
+### 2026-12-19 — WP-1.6 portfolio upload pipeline
+
+- Added supplier-scoped portfolio list, upload, metadata/visibility update, complete-list reorder and soft-delete endpoints. Uploads require an explicit rights/consent attestation, actual image MIME validation, a 10 MB limit, 8,000 px side limits and a 24 MP pixel cap.
+- Originals are stored privately at server-generated paths. A queued GD job auto-orients JPEGs using the EXIF orientation tag (without depending on the optional EXIF extension), re-encodes public `thumb`/`card`/`large` WebP variants, and strips source metadata/EXIF/GPS. Failures are tracked and partial public variants are cleaned up.
+- Enforced the Free-plan six-photo cap for all non-deleted items under a supplier row lock; added a 10/min upload limiter, audit events and safeguards for hidden-by-plan items.
+- Added lazy-loaded `/supplier/portfolio` supplier UI for upload, captions/alt text, status, visibility, reordering and deletion. Created and verified the local `public/storage` junction.
+- Raised local CLI PHP upload settings to 12M / 16M and memory to 256M (with a dated php.ini backup) so the 10 MB API limit is reachable in local development.
+- Added API tests for private originals, queued job and WebP output, EXIF orientation/stripping, MIME rejection, rights attestation, plan limits, management and tenant isolation; added frontend portfolio page tests.
+- Verification: API 110 passed (710 assertions), Pint passed; frontend 63 passed (10 files), typecheck/lint/build passed. `git diff --check` passed after final docs updates. No migrations, database reset, commit, push or deployment.

@@ -106,7 +106,7 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonPath('data.id', $this->supplier->ulid)
             ->assertJsonPath('data.role', 'owner')
             ->assertJsonPath('data.completeness.score', 0)
-            ->assertJsonCount(7, 'data.completeness.missing');
+            ->assertJsonCount(9, 'data.completeness.missing');
 
         foreach (['status_reason', 'created_by_user_id', 'views_30d', 'id_numeric'] as $hidden) {
             $this->assertArrayNotHasKey($hidden, $response->json('data'));
@@ -136,9 +136,9 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonPath('data.website_url', null)
             ->assertJsonPath('data.base_location.slug', 'kabankalan-city')
             ->assertJsonPath('data.status', 'draft')
-            ->assertJsonPath('data.completeness.score', 50);
+            ->assertJsonPath('data.completeness.score', 40);
 
-        $this->assertSame(50, $this->supplier->fresh()->completeness_score);
+        $this->assertSame(40, $this->supplier->fresh()->completeness_score);
 
         $log = AuditLog::where('action', 'supplier.updated')->sole();
         $this->assertContains('public_phone', $log->changes['fields']);
@@ -262,7 +262,14 @@ class SupplierProfileApiTest extends TestCase
         ])->assertOk();
         $this->actingAs($this->owner)->putJson($this->url('/categories'), ['categories' => ['photography']])->assertOk();
         $this->actingAs($this->owner)->putJson($this->url('/service-areas'), ['service_areas' => ['kabankalan-city']])->assertOk();
-        $this->actingAs($this->owner)->putJson($this->url('/event-types'), ['event_types' => ['wedding']])
+        $this->actingAs($this->owner)->putJson($this->url('/event-types'), ['event_types' => ['wedding']])->assertOk();
+        $this->actingAs($this->owner)->postJson($this->url('/services'), [
+            'category' => 'photography', 'name' => 'Wedding photography',
+        ])->assertCreated();
+        $this->actingAs($this->owner)->postJson($this->url('/packages'), [
+            'name' => 'Wedding package', 'category' => 'photography', 'price_type' => 'on_request',
+        ])->assertCreated();
+        $this->actingAs($this->owner)->getJson($this->url())
             ->assertOk()->assertJsonPath('data.completeness.score', 100)->assertJsonCount(0, 'data.completeness.missing');
 
         // Still a draft: not public until an admin approves it (WP-1.8).

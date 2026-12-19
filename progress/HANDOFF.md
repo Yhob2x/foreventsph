@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-19, after WP-1.4 (commit `d695654` on `main`)._
+_Last updated 2026-12-19, after WP-1.6 implementation. WP-1.5, WP-1.6 and prior local-environment changes are uncommitted._
 
 Read this first, then `CLAUDE.md`. It says where the work stopped, how to pick it up, and what must not be forgotten. The governing documents are still `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`.
 
@@ -13,44 +13,53 @@ Read this first, then `CLAUDE.md`. It says where the work stopped, how to pick i
 | WP-1.2: supplier accounts (register, login, reset, verify email, `/me`, `app:create-admin`) | Done | `7c8113f` |
 | WP-1.3: taxonomy (public endpoints, admin categories, event types, location activation) | Done | `2f901b2` |
 | WP-1.4: supplier business profile (API and `/supplier/profile` editor) | Done | `d695654` |
-| **WP-1.5: services and packages (M10)** | **Next, not started** | — |
-| WP-1.6 … WP-1.12 | Not started | see `docs/DEVELOPMENT_ROADMAP.md` |
+| **WP-1.5: services and packages (M10)** | **Done (local, tested)** | uncommitted |
+| **WP-1.6: portfolio upload pipeline (M11)** | **Done (local, tested)** | uncommitted |
+| **WP-1.7: verification and publication review queue (M12)** | **Next** | subject to OD-02 |
+| WP-1.8 … WP-1.12 | Not started | see `docs/DEVELOPMENT_ROADMAP.md` |
 
 Last verified results (2026-12-19):
-- API: `php artisan test` 89 passed (560 assertions); `vendor/bin/pint --test` passed.
-- Frontend: `npm run lint` exit 0; `npm run typecheck` exit 0; `npm test` 57 passed (8 files); `npm run build` OK with a 683 kB chunk warning (KI-004).
-- The working tree was clean and pushed.
+- API: `php artisan test` **110 passed (710 assertions)**; `vendor/bin/pint` passed.
+- Frontend: `npm run typecheck` passed; `npm run lint` clean; `npm test` **63 passed (10 files)**; `npm run build` passed. Portfolio lazy chunk 8.31 kB; services/packages 16.16 kB; main JS 687.50 kB (KI-004 warning remains).
+- `public/storage` is a verified Windows junction to `storage/app/public`. `.env` uses `QUEUE_CONNECTION=database`; start `php artisan queue:listen` for local asynchronous image processing. No worker was left running.
+- `git diff --check` passed after final documentation updates. Working tree contains uncommitted WP-1.5/WP-1.6 and prior local-environment changes. Nothing was committed or pushed.
 
-Per-WP detail is in `progress/IMPLEMENTATION_STATUS.md`, `progress/DEVELOPMENT_LOG.md` and `docs/CHANGELOG.md`. The implemented API is in `docs/API_DOCUMENTATION.md` §5.5–§5.7.
+Per-WP detail is in `progress/IMPLEMENTATION_STATUS.md`, `progress/DEVELOPMENT_LOG.md` and `docs/CHANGELOG.md`. The implemented API is in `docs/API_DOCUMENTATION.md` §5.5–§5.9.
 
 ## 2. How to resume
 
 1. Run `git status` and `git log --oneline -5` at the workspace root. Do not overwrite uncommitted work from another agent.
-2. Read the WP-1.5 row in `docs/DEVELOPMENT_ROADMAP.md`, `docs/API_DOCUMENTATION.md` §6.5 (services and packages rows), `docs/BUSINESS_RULES.md` §5 (packages and pricing display) and the `supplier_services` / `supplier_packages` sections of `docs/DATABASE_DESIGN.md`.
-3. Plan, build, test, update the docs, commit, then push.
-   - The owner has approved "go ahead and push when done" for each WP so far.
+2. Read the WP-1.7 row in `docs/DEVELOPMENT_ROADMAP.md`, the verification requirements and OD-02 in `MASTER_BLUEPRINT.md`, and the relevant security and role documents before implementation.
+3. Continue with WP-1.7 only after the owner confirms OD-02 evidence types; test, update the docs, and leave changes uncommitted until the owner approves the next Git action.
+   - No commit or push was made for WP-1.5 or WP-1.6; obtain explicit approval before changing the remote repository.
    - Still confirm before anything listed in §6.
 
-### Suggested WP-1.5 shape
-Follow the WP-1.4 patterns (§4).
+### WP-1.6 delivered
 
-- **API.** `GET/POST /supplier/businesses/{supplier}/services` and `PATCH/DELETE …/services/{service}`, and the same for `/packages`.
-  - Both tables already have a `ulid` column: route by `{service:ulid}` / `{package:ulid}`, scoped to the supplier, so another business's item returns 404.
-  - Validate prices as decimal strings in PHP (₱). Respect the existing CHECK constraints (`supplier_services_prices_check`, `supplier_packages_values_check`).
-  - Keep `suppliers.min_package_price` denormalised on every package change; search will use it.
-  - Audit every write. Add packages and services to `ProfileCompleteness`, rebalancing the weights so the total stays 100, and update BR-050.
-- **SPA.** A "Services and packages" page in the supplier sidebar: list, add and edit in a dialog, delete with confirmation, honest price wording ("from ₱…", never booking claims).
-- **Tests.** API feature tests (ownership 404, validation, price rules, `min_package_price`, audit) and Vitest behaviour tests with mocked API modules.
+- **API.** Supplier-scoped portfolio list, one-image upload, caption/alt-text/visibility patch, complete-list reorder and soft-delete endpoints. Supplier membership and item scoping enforced through `SupplierPolicy` and parent relationships; suspended businesses cannot upload.
+- **Security.** JPEG/PNG/WebP content validation, 10 MB, 8,000 px per side, 24 MP total, required rights/attendee-consent attestation, 10 uploads/minute per authenticated user, server-generated paths and 6-photo Free limit under supplier row lock (all non-deleted items count).
+- **Storage/processing.** Private original on `local`; after-commit `ProcessPortfolioImage` job uses GD, auto-orients JPEGs from EXIF orientation, re-encodes public 400/800/1600 px WebP variants and strips source metadata. Job status and processing failures are stored; partial variants are cleaned up.
+- **SPA.** Lazy-loaded `/supplier/portfolio` page with upload, caption/alt text editing, usage, status, visibility, reorder and deletion.
+- **Local setup.** `public/storage` junction created and verified. `QUEUE_CONNECTION=database`; run `php artisan queue:listen` from `foreventsph-api` to process uploads. This worker is not currently running.
+- **Verification.** API 109 passed (701 assertions), Pint passed; frontend 63 passed (10 files), typecheck/lint/build passed. No migrations, DB reset, commit, push or deployment.
+
+### WP-1.5 delivered
+
+- **API.** Eight supplier-scoped endpoints for service/package list, create, patch and soft-delete. Accepted-member policy, 404 cross-business scoping, suspended-business 409, assigned-category checks, service/package relationship integrity, decimal-string price validation and exact decimal comparison.
+- **Data integrity.** Package writes recalculate `suppliers.min_package_price` transactionally from active priced packages. Writes are audited with field names only. Category removal is blocked while non-deleted services/packages reference it; service deletion is blocked while non-deleted packages still link to it.
+- **SPA.** Lazy-loaded `/supplier/services-packages` page with service and package catalogues, create/edit dialogs, activate/deactivate, delete confirmation, inclusions, guest ranges and honest price labels.
+- **Profile completeness.** Rebalanced to 100; active service = 10 points and active package = 10 points.
+- **Verification.** API suite 101 passed (634 assertions), Pint passed; frontend suite 60 passed (9 files), typecheck/lint/build passed. See `docs/API_DOCUMENTATION.md` §5.8.
 
 ## 3. Local environment (this machine)
 
-- **Database.** XAMPP **MariaDB 10.11** on `127.0.0.1:3306`, database and user `foreventsph`; credentials are in `foreventsph-api/.env` (never commit it).
-  - Migrated and seeded. MySQL 8 itself is not tested yet (KI-001): the `MySQL80` service no longer answers on 3306.
-  - phpMyAdmin is at `http://localhost/phpmyadmin`. Its server list also has a "MySQL 8.0 (port 3306)" entry.
+- **Database (chosen local development setup).** Use XAMPP **MariaDB 10.11.20** on `127.0.0.1:3306`, database `foreventsph`; Laravel's `.env` is already configured and verified against it. `php artisan db:show` reports MariaDB 10.11.20, 41 tables, and database size 2.31 MB; `php artisan migrate:status` reports all 29 migrations as Ran. XAMPP's `mysql` service is Running and owns port 3306. The separate MySQL 8.0.46 Windows service was isolated on TCP `3307` / X Protocol `33070` to resolve the port collision, but is not the selected local database for this project. Do not switch `.env` to MySQL 8 or create another database unless the owner changes this decision. MySQL 8 compatibility remains a separate deployment-target check if production is expected to use Oracle MySQL 8.
+  - phpMyAdmin is at `http://localhost/phpmyadmin`. The MySQL 8 service endpoint is now port `3307`; update any local phpMyAdmin server entry accordingly if you use it.
 - **Running the apps.**
   - API: `php artisan serve` from `foreventsph-api/` (not the workspace root). It runs on http://127.0.0.1:8000, and `/` returns `{"service":"foreventsPh API",…}`.
   - Frontend: `npm run dev` from `foreventsph-frontend/`, on http://localhost:5173.
-- **PHP and Composer.** PHP 8.4 is first on PATH. Composer is only on the PowerShell PATH, not in Git Bash.
+- **PHP and Composer.** PHP 8.4 is first on PATH. GD and intl are enabled; GD WebP encoding is available. The optional PHP EXIF extension is not installed, but the pipeline parses the JPEG EXIF orientation tag directly. Local CLI php.ini now has `upload_max_filesize=12M`, `post_max_size=16M`, `memory_limit=256M`; backup is `C:\Users\GmarPalma\AppData\Local\Programs\PHP\php.ini.backup-foreventsph-wp16-20261219`. Restart `php artisan serve` if it was already running when these values changed. Composer is only on the PowerShell PATH, not in Git Bash.
+- **Portfolio media.** `public/storage` is a junction to `storage/app/public`; private originals remain under `storage/app/private`. `.env` has `QUEUE_CONNECTION=database`; a queue worker must be started for asynchronous processing.
 - **No admin account and no locations yet.**
   - Create the admin with `php artisan app:create-admin <email> --super`; it prompts for name and password. The owner does this, not the agent.
   - Locations stay empty until the official PSGC file is imported (KI-008). So the base-location and service-area lists in `/supplier/profile` are empty locally.
@@ -60,7 +69,7 @@ Follow the WP-1.4 patterns (§4).
   - The `role` middleware alias (Spatie) is registered in `bootstrap/app.php`.
   - Index names must fit MySQL's 64-character limit; `SchemaTest` guards it.
 
-## 4. Patterns to reuse (established in WP-1.2 … WP-1.4)
+## 4. Patterns to reuse (established in WP-1.2 … WP-1.6)
 
 - **API.**
   - Thin controllers in `app/Http/Controllers/Api/...`, Form Requests, Resources, domain services in `app/Services/...`, `DB::transaction` for writes.
@@ -89,7 +98,7 @@ Follow the WP-1.4 patterns (§4).
 | `IDENTIFIER_HASH_KEY` in local `.env` | KI-010 | Audit logs store no IP hash |
 | Official PSGC datafile | KI-008, DB-05 | No locations; supplier service areas cannot be chosen locally |
 | Mail provider | OD-16 | Log mailer; no real emails |
-| MySQL 8 verification | KI-001 | Verified on MariaDB only |
+| MySQL 8 compatibility (only if required by production target) | KI-001 | Local development standardized on XAMPP MariaDB 10.11.20; all 29 migrations verified there |
 | Evidence types for verification, no government ID | OD-02 | Blocks WP-1.7 |
 | SEO rendering, final fonts/logo, legal texts | OD-08, OD-13, OD-11 | Block or limit WP-1.9 and WP-1.11 |
 | Guest inquiries | OD-03 | Blocks WP-1.10 |

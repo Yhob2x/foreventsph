@@ -12,6 +12,9 @@ use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
 use App\Http\Controllers\Api\Supplier\EntitlementController;
+use App\Http\Controllers\Api\Supplier\PackageController;
+use App\Http\Controllers\Api\Supplier\PortfolioController;
+use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\EventTypeController;
 use App\Http\Controllers\Api\Taxonomy\LocationController;
@@ -75,6 +78,19 @@ Route::prefix('v1')
                 Route::put('/{supplier:ulid}/event-types', BusinessSelectionController::class)
                     ->defaults('selection', 'event_types')->name('event-types');
                 Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
+                Route::get('/{supplier:ulid}/services', [ServiceController::class, 'index'])->name('services.index');
+                Route::post('/{supplier:ulid}/services', [ServiceController::class, 'store'])->name('services.store');
+                Route::patch('/{supplier:ulid}/services/{service}', [ServiceController::class, 'update'])->name('services.update');
+                Route::delete('/{supplier:ulid}/services/{service}', [ServiceController::class, 'destroy'])->name('services.destroy');
+                Route::get('/{supplier:ulid}/packages', [PackageController::class, 'index'])->name('packages.index');
+                Route::post('/{supplier:ulid}/packages', [PackageController::class, 'store'])->name('packages.store');
+                Route::patch('/{supplier:ulid}/packages/{package}', [PackageController::class, 'update'])->name('packages.update');
+                Route::delete('/{supplier:ulid}/packages/{package}', [PackageController::class, 'destroy'])->name('packages.destroy');
+                Route::get('/{supplier:ulid}/portfolio', [PortfolioController::class, 'index'])->name('portfolio.index');
+                Route::post('/{supplier:ulid}/portfolio', [PortfolioController::class, 'store'])->middleware('throttle:uploads')->name('portfolio.store');
+                Route::patch('/{supplier:ulid}/portfolio/reorder', [PortfolioController::class, 'reorder'])->name('portfolio.reorder');
+                Route::patch('/{supplier:ulid}/portfolio/{item}', [PortfolioController::class, 'update'])->name('portfolio.update');
+                Route::delete('/{supplier:ulid}/portfolio/{item}', [PortfolioController::class, 'destroy'])->name('portfolio.destroy');
             });
 
         // Admin taxonomy (M13): admin and super_admin via the `taxonomy.manage` permission.

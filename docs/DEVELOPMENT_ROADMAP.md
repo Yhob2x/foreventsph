@@ -32,8 +32,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 | Phase | Goal | Status | Exit gate |
 |---|---|---|---|
-| **0 Foundation** | Two working apps, environment, documentation, design system, schema/ERD | **Approved 2026-12-19** (local MySQL and `gd`/`intl` still open) | Owner approves foundation and documents; local MySQL connected; `gd`/`intl` available |
-| **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | **In progress** (WP-1.1 done on SQLite) | E2E: supplier onboarding → publish → guest finds → inquiry received |
+| **0 Foundation** | Two working apps, environment, documentation, design system, schema/ERD | **Approved 2026-12-19** (local XAMPP MariaDB connection verified; Oracle MySQL 8 compatibility is separate if required by deployment) | Owner approves foundation and documents; local database connected; `gd`/`intl` available |
+| **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | **In progress** (WP-1.1–WP-1.6 implemented; QA and remaining work packages open) | E2E: supplier onboarding → publish → guest finds → inquiry received |
 | **2 Customer and supplier workflows** | Customer accounts, favorites, event-request capture, inquiry management, notifications, supplier dashboard | Not started | E2E customer flows; privacy review |
 | **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | Not started | Matching correctness and fairness tests; lead-quality metrics reviewed |
 | **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | Not started | §20.4 validation gate met; pricing and terms approved; payment idempotency tests |
@@ -47,19 +47,19 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 | WP | Work package | Status | Evidence / blocker | Depends on |
 |---|---|---|---|---|
-| WP-0.1 | Inspect environment (PHP, Composer, Node, MySQL, extensions) | **Done** | Inspection completed 2026-12-19; found `gd` and `intl` missing | — |
+| WP-0.1 | Inspect environment (PHP, Composer, Node, MySQL, extensions) | **Done** | Rechecked 2026-12-19: PHP 8.4.28; gd and intl enabled. MySQL 8.0.46 isolated on TCP 3307 / X Protocol 33070; TCP connection succeeds; authenticated SQL verification pending (KI-001). | — |
 | WP-0.2 | Governance: ADR-0002 accepted; old instructions archived; agent entry points (`CLAUDE.md`, `AGENTS.md`) and workspace README | **Done** | `docs/adr/ADR-0002-…md`, `docs/archive/` | — |
 | WP-0.3 | Laravel 13 API skeleton: Sanctum, `GET /api/v1/health`, JSON error envelope, `X-Request-Id`, CORS allowlist, default `api` rate limiter (60/min per user or IP) | **Done** | `php artisan test` — 16 passed, 63 assertions (re-run 2026-12-19). Named limiters (login, registration, inquiries, uploads) are **not** part of Phase 0; they are built in WP-1.2, WP-1.6 and WP-1.10 | WP-0.1 |
 | WP-0.4 | React 19 + Vite 8 + TypeScript SPA: Tailwind 4, shadcn/ui, Router, TanStack Query, Axios, RHF, Zod, Lucide; public layout, home placeholder with live API status, 404 page, brand tokens | **Done** | `vitest run` — 13 passed in 4 files (re-run 2026-12-19); `npm run build` OK | WP-0.1 |
 | WP-0.5 | Live cross-origin check SPA → API (CORS preflight with credentials, CSRF cookie, health JSON) | **Done** | Manual live check OK | WP-0.3, WP-0.4 |
-| WP-0.6 | Local MySQL 8 database and user | **Blocked** | Owner must run `foreventsph-api/database/local/create-local-mysql.sql` with a chosen password and set it in the API's local `.env`. Until then `/api/v1/health` reports the database as unavailable (KNOWN_ISSUES KI-001) | Owner action |
-| WP-0.7 | Enable PHP `gd` and `intl` extensions locally | **Blocked** | Missing (KI-002). `gd` (or `imagick`) is required for Phase 1 image processing (WP-1.6); `intl` for locale and number formatting | Owner action (`php.ini`) |
+| WP-0.6 | Local database connection and user | **Done — XAMPP MariaDB selected** | Laravel connects to XAMPP MariaDB 10.11.20 on 127.0.0.1:3306. `db:show` reports the `foreventsph` database and 41 tables; all 29 migrations are Ran. MySQL 8 is isolated on 3307 but is not used by local development. Oracle MySQL 8 compatibility remains a separate deployment check only if required by the target server (KI-001). | — |
+| WP-0.7 | Enable PHP `gd` and `intl` extensions locally | **Done** | Enabled in active PHP 8.4.28 php.ini on 2026-12-19 after a dated backup; php -m and extension_loaded() confirm both. WP-1.6 now uses GD for portfolio decoding and WebP generation. | WP-0.1 |
 | WP-0.8 | Git repositories for both apps | **Partial** | Initialized locally on `main` with files staged; **no commits** because git user name/email are not configured (KI-003); no remotes | Owner sets git identity |
 | WP-0.9 | Push to GitHub and add CI workflows (lint, typecheck, tests, build per app) | **Partly done** | Pushed to `github.com/Yhob2x/foreventsph` (ADR-0003, 2026-12-19). CI workflows not added yet | OD-17 (resolved), WP-0.8 |
 | WP-0.10 | Foundation documentation set: blueprint, `UI_UX_GUIDELINES.md`, project overview, PRD, business rules, roadmap, schema/ERD, API docs, architecture, roles/permissions, security, testing, deployment, changelog | **Awaiting review** | Drafts in `docs/` | WP-0.2 |
 | WP-0.11 | Owner answers foundation decisions (see "Next recommended task") | **Awaiting review** | OD-01, OD-02, OD-03, OD-08, OD-13, OD-16, OD-17 | WP-0.10 |
 
-**Exit gate:** WP-0.6 and WP-0.7 resolved (health reports the database as available; `php -m` lists `gd` and `intl`), WP-0.10 approved, and the Phase 1 decisions in WP-0.11 answered or their defaults explicitly accepted.
+**Exit gate:** WP-0.6 (XAMPP MariaDB connection) and WP-0.7 resolved (`php -m` lists `gd` and `intl`), WP-0.10 approved, and the Phase 1 decisions in WP-0.11 answered or their defaults explicitly accepted.
 
 ---
 
@@ -69,14 +69,14 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 | WP | Work package | Modules | Status | Depends on |
 |---|---|---|---|---|
-| WP-1.1 | **Database migrations + seeds for Phase 1 tables**: users/roles, suppliers, `supplier_users`, categories, event types, locations (Negros only; only Kabankalan City active), supplier categories, service areas, services, packages, `media_assets`, portfolio items, supplier verifications, supplier inquiries, slug redirects, `audit_logs`, `platform_settings`, and the plan tables (`subscription_plans`, `subscription_features`, `subscription_limits`) with **only the default Free plan** seeded (§10.1). Seeds hold taxonomy, Free plan and settings only — **no suppliers**. Includes `EntitlementService` (default plan resolution). | M33 base | **Done on SQLite; MySQL check pending** | 29 migrations (up/down tested), reference seeders, `EntitlementService`, `locations:import-psgc`. `php artisan test` 43 passed (231 assertions). Not yet run on MySQL (KI-001) and locations not loaded until the official PSGC file is provided (KI-008) | Phase 0 exit ✓ (2026-12-19) |
+| WP-1.1 | **Database migrations + seeds for Phase 1 tables**: users/roles, suppliers, `supplier_users`, categories, event types, locations (Negros only; only Kabankalan City active), supplier categories, service areas, services, packages, `media_assets`, portfolio items, supplier verifications, supplier inquiries, slug redirects, `audit_logs`, `platform_settings`, and the plan tables (`subscription_plans`, `subscription_features`, `subscription_limits`) with **only the default Free plan** seeded (§10.1). Seeds hold taxonomy, Free plan and settings only — **no suppliers**. Includes `EntitlementService` (default plan resolution). | M33 base | **Done on SQLite and XAMPP MariaDB** | 29 migrations (up/down tested), reference seeders, `EntitlementService`, `locations:import-psgc`; MariaDB reports all 29 migrations Ran. Locations not loaded until the official PSGC file is provided (KI-008). Oracle MySQL 8 compatibility remains optional if required by deployment target (KI-001). | Phase 0 exit ✓ (2026-12-19) |
 | WP-1.2 | Supplier registration, email verification, login/logout, password reset; named `login` (5/min per email + IP) and `registration` limiters; super-admin/admin creation via CLI | M08 | **Done** (SQLite; mail via log mailer) | WP-1.1, OD-16 (log mailer until then) |
 | WP-1.3 | Taxonomy admin and public taxonomy endpoints | M13 | **Done** (2026-12-19; also verified on local MariaDB) | WP-1.1 |
-| WP-1.4 | Supplier business profile, categories, service areas (Free limit via `EntitlementService`) | M09 | **Done** (2026-12-19; logo/cover upload moves to the media work package) | WP-1.2, WP-1.3 |
-| WP-1.5 | Services and packages | M10 | Not started | WP-1.4 |
-| WP-1.6 | Portfolio upload pipeline (validation, private originals, queued WebP variants, EXIF strip, Free limit with row lock, reorder/captions/visibility); named `uploads` limiter | M11 | Not started | WP-1.4, WP-0.7 (`gd`) |
+| WP-1.4 | Supplier business profile, categories, service areas (Free limit via `EntitlementService`) | M09 | **Done** (2026-12-19; profile logo/cover upload endpoints remain outside WP-1.6) | WP-1.2, WP-1.3 |
+| WP-1.5 | Services and packages | M10 | **Done (2026-12-19)** | WP-1.4 |
+| WP-1.6 | Portfolio upload pipeline (validation, private originals, queued WebP variants, EXIF/GPS removal and JPEG auto-orientation, Free limit with row lock, reorder/captions/visibility); named `uploads` limiter and supplier portfolio UI | M11 | **Done (2026-12-19)** | WP-1.4, WP-0.7 (`gd`) |
 | WP-1.7 | Verification and publication review queue, reasons, audit-log viewer | M12, M33 | Not started | WP-1.4, OD-02 |
-| WP-1.8 | Public discovery API: search (FULLTEXT), filters, sorting, pagination; category and location listings | M02–M04 | Not started | WP-1.5, WP-1.7 |
+| WP-1.8 | Public discovery API: search (FULLTEXT), filters, sorting, pagination; category and location listings | M02–M04 | Not started | WP-1.5, WP-1.6, WP-1.7 |
 | WP-1.9 | Public SPA pages: homepage, directory, category, location, supplier profile, gallery; SEO rendering approach | M01–M06 | Not started | WP-1.8, OD-08, OD-13 (provisional font/wordmark allowed) |
 | WP-1.10 | Direct inquiry (form, consent, named `inquiries` limiter, spam heuristic, supplier notification) + minimal supplier inquiry list | M07 | Not started | WP-1.8, OD-03, OD-16 |
 | WP-1.11 | About, Contact, Terms, Privacy pages (owner-approved text; legal review before real users) | M14 | Not started | OD-11 |
@@ -178,17 +178,19 @@ Always separately approved, in any phase: deploys, git remotes/pushes, destructi
 ## Next recommended task
 
 1. **Owner reviews the foundation documents** (`MASTER_BLUEPRINT.md`, `UI_UX_GUIDELINES.md`, this roadmap, PRD, business rules and the other Phase 0 docs) and answers **OD-01, OD-02, OD-03, OD-08, OD-13, OD-16, OD-17** — or explicitly accepts the defaults in blueprint §21. PRD §8 lists further open questions (e.g. Q-01 contact-verification method, Q-03 Phase 2 event requests before matching, Q-04 inquiry confirmation wording) worth settling at the same time.
-2. **Owner creates the local MySQL database and user** by running `foreventsph-api/database/local/create-local-mysql.sql` with a chosen password, and sets it in the API's local `.env`. Check: `GET /api/v1/health` reports the database as available.
-3. **Enable the PHP `gd` and `intl` extensions** in the local `php.ini`, then confirm with `php -m`.
-4. ~~Phase 1 WP-1.1~~ done on SQLite (2026-12-19). Remaining for WP-1.1: run `php artisan migrate --seed` against local MySQL once KI-001 is fixed, and load Negros locations from the official PSGC datafile (KI-008).
+2. **Local database choice confirmed:** use XAMPP MariaDB 10.11.20 on 127.0.0.1:3306 for local development. Laravel already connects successfully; all 29 migrations are applied. Keep `.env` on this XAMPP instance. If staging/production will use Oracle MySQL 8, schedule a separate compatibility run on an isolated test database before deployment; do not hold local feature work for that optional check.
+3. ~~Enable PHP `gd` and `intl`~~ completed 2026-12-19; active PHP 8.4.28 confirms both extensions loaded. WP-1.6 portfolio processing now uses GD and WebP encoding.
+4. ~~Phase 1 WP-1.1 migrations and seeders~~ verified on SQLite and local XAMPP MariaDB (29 migrations; full API suite 89 passed, 560 assertions). Remaining data task: load Negros locations from the official PSGC datafile (KI-008).
 5. WP-1.2 done 2026-12-19: supplier registration, email verification, login/logout, password reset, `/me`, named limiters, `app:create-admin`, and the SPA screens. Emails go to the log mailer until OD-16.
 6. WP-1.3 done 2026-12-19: public taxonomy endpoints, admin management of categories, event types and location activation, admin sign-in and admin shell in the SPA.
 7. WP-1.4 done 2026-12-19: business profile API and editor, categories (max 5, primary first), service areas with the Free-plan limit, event types, completeness, entitlements endpoint, supplier dashboard shell.
-8. Next: **WP-1.5** per the table above.
+8. Next: **WP-1.7 — Verification and publication review queue** (subject to OD-02 evidence-type decision). WP-1.6 portfolio upload and management is implemented and tested.
 
 ---
 
 ## Change log
 | Date | Change |
 |---|---|
-| 2026-12-19 | First roadmap from blueprint v2.0.2: Phase 0 status recorded (re-verified test counts); Phases 1–5 planned; Free plan tables in WP-1.1; named rate limiters scheduled with their endpoints; contact reveal only after a customer action; expansion limited to Negros. |
+| 2026-12-19 | First roadmap from blueprint v2.0.2: Phase 0 status recorded (re-verified test counts); Phases 1–5 planned; Free plan tables in WP-1.1; named rate limiters scheduled with their endpoints; contact reveal only after a customer action; expansion limited to Negros. Owner selected XAMPP MariaDB 10.11.20 for local development; Laravel connection and all 29 migrations verified. MySQL 8 remains optional compatibility validation if required by the deployment target. |
+| 2026-12-19 | WP-1.5 completed: supplier service/package CRUD, ownership and suspension enforcement, price rules, minimum package price recalculation, audit events, completeness weights, supplier SPA catalogue, tests and API documentation. Verified: API 101 passed (634 assertions), Pint passed; frontend 60 passed, typecheck/lint/build passed. |
+| 2026-12-19 | WP-1.6 completed: private originals, 10 MB / 24 MP validation, MIME checks, queued GD WebP variants, JPEG EXIF orientation and metadata stripping, transactional Free photo cap, supplier portfolio management UI, audit events, upload limiter and tests. Local `public/storage` junction created. |
