@@ -78,7 +78,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-1.7 | Supplier business-evidence submission, admin verification review/decision, publication review queue, reasons and audit-log viewer | M12, M33 | **Done (2026-12-19); migration applied to XAMPP MariaDB** | WP-1.4; OD-02 approved 2026-12-19 |
 | WP-1.8 | Public discovery API: search (FULLTEXT), filters, sorting, pagination; category and location listings | M02-M04 | **Done (2026-12-19; commit 9100c45)** | WP-1.5, WP-1.6, WP-1.7 |
 | WP-1.9 | Public SPA pages: homepage, directory, category, location, supplier profile, gallery; SEO rendering approach | M01-M06 | **Done (2026-12-19): SPA + build-time route prerender + populated synthetic-fixture browser verification. Live local data remains empty (KI-008)** | WP-1.8, OD-08, OD-13 (provisional font/wordmark allowed) |
-| WP-1.10 | Direct inquiry (form, consent, named `inquiries` limiter, spam heuristic, supplier notification) + minimal supplier inquiry list | M07 | Not started | WP-1.8, OD-03, OD-16 |
+| WP-1.10 | Direct inquiry (form, consent, named `inquiries` limiter, spam heuristic, Messenger clipboard handoff) + supplier inbox | M07 | **In progress — supplier inbox API and status transitions implemented; guest submission, consent and Messenger handoff remain open** | WP-1.8, OD-03 |
 | WP-1.11 | About, Contact, Terms, Privacy pages (owner-approved text; legal review before real users) | M14 | Not started | OD-11 |
 | WP-1.12 | Phase 1 QA: Playwright E2E (E2E-01…E2E-05), accessibility and responsive checks, API leakage tests, docs and changelog | — | Not started | WP-1.1…WP-1.11 |
 
@@ -177,15 +177,12 @@ Always separately approved, in any phase: deploys, git remotes/pushes, destructi
 
 ## Next recommended task
 
-1. **Owner reviews the foundation documents** (`MASTER_BLUEPRINT.md`, `UI_UX_GUIDELINES.md`, this roadmap, PRD, business rules and the other Phase 0 docs) and answers **OD-01, OD-02, OD-03, OD-08, OD-13, OD-16, OD-17** — or explicitly accepts the defaults in blueprint §21. PRD §8 lists further open questions (e.g. Q-01 contact-verification method, Q-03 Phase 2 event requests before matching, Q-04 inquiry confirmation wording) worth settling at the same time.
-2. **Local database choice confirmed:** use XAMPP MariaDB 10.11.20 on 127.0.0.1:3306 for local development. Laravel already connects successfully; all 29 migrations are applied. Keep `.env` on this XAMPP instance. If staging/production will use Oracle MySQL 8, schedule a separate compatibility run on an isolated test database before deployment; do not hold local feature work for that optional check.
-3. ~~Enable PHP `gd` and `intl`~~ completed 2026-12-19; active PHP 8.4.28 confirms both extensions loaded. WP-1.6 portfolio processing now uses GD and WebP encoding.
-4. ~~Phase 1 WP-1.1 migrations and seeders~~ verified on SQLite and local XAMPP MariaDB (29 migrations; full API suite 89 passed, 560 assertions). Remaining data task: load Negros locations from the official PSGC datafile (KI-008).
-5. WP-1.2 done 2026-12-19: supplier registration, email verification, login/logout, password reset, `/me`, named limiters, `app:create-admin`, and the SPA screens. Emails go to the log mailer until OD-16.
-6. WP-1.3 done 2026-12-19: public taxonomy endpoints, admin management of categories, event types and location activation, admin sign-in and admin shell in the SPA.
-7. WP-1.4 done 2026-12-19: business profile API and editor, categories (max 5, primary first), service areas with the Free-plan limit, event types, completeness, entitlements endpoint, supplier dashboard shell.
-8. Next: **WP-1.7 — Verification and publication review queue**. OD-02 is approved: suppliers provide flexible business-activity evidence, admins manually decide acceptance/rejection, and no government ID is required. WP-1.6 portfolio upload and management is implemented and tested.
-
+1. Complete **WP-1.10 verification**: run full API/frontend suites, verify the guest form and clipboard/popup fallback in a real browser, confirm supplier inbox visibility, and review rate-limit thresholds. The implementation is present but remains partial until these checks pass.
+2. OD-03 is confirmed: **no customer email or OTP verification**. Suppliers reuse the existing Facebook Page URL field; ForeventsPH derives an `m.me` URL only for supported Page vanity URLs. No separate Messenger field or migration is required.
+3. The seeded consent text is still draft. Obtain DPO/legal review and approval under OD-11 before real customer submissions or production launch. Do not treat automated consent capture as legal sign-off.
+4. OD-16 remains relevant to supplier authentication and other transactional mail, but it is not a dependency for customer inquiry submission or Messenger handoff.
+5. Then proceed to WP-1.11 (About, Contact, Terms and Privacy pages; OD-11 legal/privacy approval) and WP-1.12 (Phase 1 end-to-end, accessibility, responsive and leakage QA).
+6. Existing launch gates remain: official PSGC data (KI-008), approved legal/privacy text and DPO contact (OD-11), production domain/infrastructure (OD-01/OD-09), monitoring (OD-12), and separate deployment approval. No fabricated suppliers or user accounts.
 ---
 
 ## Change log

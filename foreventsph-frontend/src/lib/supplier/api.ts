@@ -60,6 +60,40 @@ const serviceSchema = z.object({
   updated_at: z.string().nullable(),
 })
 
+const inquirySchema = z.object({
+  id: z.string().length(26),
+  contact: z.object({
+    name: z.string(),
+    email: z.string().nullable(),
+    mobile: z.string().nullable(),
+    preferred_method: z.string().nullable(),
+  }),
+  event: z.object({
+    type: z.string().nullable(),
+    date: z.string().nullable(),
+    location: z.string().nullable(),
+    guest_count: z.number().int().nullable(),
+    budget: z.string().nullable(),
+  }),
+  message: z.string(),
+  status: z.enum(['new', 'viewed', 'responded', 'closed']),
+  outcome: z.enum(['booked', 'not_booked', 'no_response', 'spam']).nullable(),
+  viewed_at: z.string().nullable(),
+  responded_at: z.string().nullable(),
+  closed_at: z.string().nullable(),
+  created_at: z.string().nullable(),
+})
+
+const inquiryPageSchema = z.object({
+  data: z.array(inquirySchema),
+  meta: z.object({
+    current_page: z.number().int(),
+    last_page: z.number().int(),
+    per_page: z.number().int(),
+    total: z.number().int(),
+  }),
+})
+
 const packageSchema = z.object({
   id: z.string().length(26),
   name: z.string(),
@@ -82,6 +116,8 @@ export type Business = z.infer<typeof businessSchema>
 export type Entitlements = z.infer<typeof entitlementsSchema>
 export type SupplierService = z.infer<typeof serviceSchema>
 export type SupplierPackage = z.infer<typeof packageSchema>
+export type SupplierInquiry = z.infer<typeof inquirySchema>
+export type SupplierInquiryPage = z.infer<typeof inquiryPageSchema>
 
 export type ProfileInput = Partial<{
   name: string
@@ -130,6 +166,7 @@ export const businessKey = (id: string) => ['supplier', 'business', id] as const
 export const entitlementsKey = (id: string) => ['supplier', 'business', id, 'entitlements'] as const
 export const servicesKey = (id: string) => ['supplier', 'business', id, 'services'] as const
 export const packagesKey = (id: string) => ['supplier', 'business', id, 'packages'] as const
+export const inquiriesKey = (id: string) => ['supplier', 'business', id, 'inquiries'] as const
 
 const base = (id: string) => `/supplier/businesses/${encodeURIComponent(id)}`
 
@@ -164,6 +201,24 @@ export async function deleteService(id: string, serviceId: string) {
     throw toApiError(error)
   }
 }
+
+export async function getInquiries(id: string): Promise<SupplierInquiryPage> {
+  try {
+    return inquiryPageSchema.parse((await api.get(`${base(id)}/inquiries`)).data)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+export const updateInquiryStatus = (
+  id: string,
+  inquiryId: string,
+  status: SupplierInquiry['status'],
+  outcome?: SupplierInquiry['outcome'],
+) => call(
+  () => api.patch(`${base(id)}/inquiries/${encodeURIComponent(inquiryId)}`, { status, ...(outcome ? { outcome } : {}) }),
+  inquirySchema,
+)
 
 export const getPackages = (id: string) => call(() => api.get(`${base(id)}/packages`), z.array(packageSchema))
 export const createPackage = (id: string, input: PackageInput) =>

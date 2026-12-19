@@ -7,6 +7,7 @@ const contactSchema = z.object({
   email: z.string().nullable().optional(), phone: z.string().nullable().optional(),
   facebook: z.string().nullable().optional(), instagram: z.string().nullable().optional(),
   tiktok: z.string().nullable().optional(), website: z.string().nullable().optional(), address: z.string().nullable().optional(),
+  messenger_url: z.string().url().nullable().optional(),
 })
 export const supplierSchema = z.object({
   slug: z.string(), name: z.string(), tagline: z.string().nullable().optional(), description: z.string().nullable().optional(),
@@ -51,5 +52,27 @@ export const listSuppliers = (filters: DiscoveryFilters = {}) => get('/suppliers
 export const listCategorySuppliers = (slug: string, filters: DiscoveryFilters = {}) => get(`/categories/${encodeURIComponent(slug)}/suppliers`, pageSchema, { ...cleanFilters(filters), category: undefined })
 export const listLocationSuppliers = (slug: string, filters: DiscoveryFilters = {}) => get(`/locations/${encodeURIComponent(slug)}/suppliers`, pageSchema, { ...cleanFilters(filters), location: undefined })
 export const getSupplier = (slug: string) => get(`/suppliers/${encodeURIComponent(slug)}`, z.object({ data: supplierSchema }).transform(v => v.data))
+
+const inquiryResultSchema = z.object({ id: z.string().length(26), saved: z.boolean(), spam_flagged: z.boolean(), supplier_name: z.string(), messenger_url: z.string().url() })
+export type PublicInquiryInput = {
+  contact_name: string
+  contact_email?: string
+  contact_mobile?: string
+  preferred_contact_method: 'messenger'
+  event_type?: string
+  event_date?: string
+  location?: string
+  guest_count?: number
+  budget?: number
+  message: string
+  consent: true
+}
+export async function submitPublicInquiry(slug: string, input: PublicInquiryInput) {
+  try {
+    return inquiryResultSchema.parse((await api.post(`/suppliers/${encodeURIComponent(slug)}/inquiries`, input)).data.data)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
 export const getCategory = (slug: string) => get(`/categories/${encodeURIComponent(slug)}`, z.object({ data: categorySchemaPublic }).transform(v => v.data))
 export const getLocation = (slug: string) => get(`/locations/${encodeURIComponent(slug)}`, z.object({ data: z.object({ slug: z.string(), name: z.string(), type: z.string(), parent: placeSchema.nullable().optional() }) }).transform(v => v.data))

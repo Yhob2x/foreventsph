@@ -146,9 +146,9 @@ All built on shadcn/ui (Radix primitives, `radix-nova` style) and restyled only 
 | Home | Short editorial hero (headline + one-line value proposition) → **What + Where search** (category/keyword + location, event type optional) → compact category row (icon + label chips or small image tiles) → portfolio-led supplier sections (e.g. "Recently added in Kabankalan"), each with an honest data source → "For suppliers" band → footer. No metric cards, no fake numbers. |
 | Directory / search | Sticky filter bar (desktop: left column 280px; mobile: "Filters" button → bottom Sheet with "Show N results") → result count + sort → supplier grid → pagination. All filters live in URL params. |
 | Category / Location page | H1 with real context ("Photographers serving Kabankalan City") → short helpful intro (only when real content exists) → grid → related categories/locations. No page is generated when it has zero suppliers. |
-| Supplier profile `/suppliers/{slug}` | Cover image (16:6 desktop, 4:3 mobile) → identity row (logo, name, verified badge, categories, base location, service areas) → primary CTA "Send inquiry" + secondary contact links → Tabs: **Portfolio** (default) · Packages · About → contact & social section. Mobile: sticky bottom bar with "Send inquiry". |
+| Supplier profile `/suppliers/{slug}` | Cover image (16:6 desktop, 4:3 mobile) → identity row (logo, name, verified badge, categories, base location, service areas) → primary CTA **Message Supplier** when a Messenger destination can be derived from the Facebook Page URL → Tabs: **Portfolio** (default) · Packages · About → contact & social section. |
 | Portfolio gallery | Uniform-ratio responsive grid (4:3 crops via `object-cover`). A masonry layout is allowed only if reading order and keyboard order are preserved. Click opens a lightbox Dialog with arrow keys, swipe and `Esc`, plus caption and alt text. |
-| Inquiry form | Dialog on desktop, full-screen Sheet on mobile. Short: name, contact, event type, date, location, guests, budget (optional), message, consent. Success state uses honest copy (§16). |
+| Inquiry form | Dialog on desktop, full-screen Sheet on mobile. Short: name, contact, event type, date, location, guests, budget (optional), message, consent. Success state confirms the inquiry was saved, says Messenger is opening, and instructs the customer to paste the copied message and tap Send; never imply automatic sending (§16). |
 
 **SupplierCard [R]:** image (4:3, `rounded-lg`) → name (H3, truncate to 1 line) → category · location (`text-sm text-muted-foreground`) → optional "From ₱X" → at most one badge (Verified or Featured). No descriptions, stats or multiple badges. The whole card is one link, with secondary actions (save) as separate buttons that have their own labels.
 
@@ -217,7 +217,7 @@ Motion: 150–250ms ease-out transitions. `prefers-reduced-motion` disables anim
 - **Brand:** always `foreventsPh`.
 - **Honesty rules [C]/[R]:**
   - Never "Book now", "Booked" or "Confirmed booking". Use "Send inquiry", "Request a proposal", "Accept proposal".
-  - After an inquiry: "Your inquiry was sent to {Supplier}. They can now see your event details and the contact details you chose to share." Never claim a reply or a booking.
+  - After an inquiry: "Your inquiry was sent to {Supplier}. They can contact you using the details you provided." Never claim a reply or a booking.
   - Prices: "From ₱X" or "Starting at ₱X", plus "Final price depends on your event details."
   - Verified badge tooltip: "foreventsPh reviewed proof that this business actively provides event services. This is not a guarantee of service quality."
   - Paid placements are labeled "Featured".

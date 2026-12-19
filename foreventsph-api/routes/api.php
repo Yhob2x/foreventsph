@@ -13,9 +13,11 @@ use App\Http\Controllers\Api\Auth\SessionController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
+use App\Http\Controllers\Api\Public\SupplierInquiryController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
 use App\Http\Controllers\Api\Supplier\EntitlementController;
+use App\Http\Controllers\Api\Supplier\InquiryController;
 use App\Http\Controllers\Api\Supplier\PackageController;
 use App\Http\Controllers\Api\Supplier\PortfolioController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
@@ -61,6 +63,8 @@ Route::prefix('v1')
         Route::get('/categories/{category:slug}/suppliers', [SupplierDiscoveryController::class, 'byCategory'])->name('categories.suppliers');
         Route::get('/locations/{location:slug}/suppliers', [SupplierDiscoveryController::class, 'byLocation'])->name('locations.suppliers');
         Route::get('/suppliers/{supplier:slug}', [SupplierDiscoveryController::class, 'show'])->name('suppliers.show');
+        Route::post('/suppliers/{supplier:slug}/inquiries', [SupplierInquiryController::class, 'store'])
+            ->middleware('throttle:inquiries')->name('suppliers.inquiries.store');
 
         // Public taxonomy (M03, M04). Inactive rows are never returned.
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
@@ -89,6 +93,9 @@ Route::prefix('v1')
                 Route::put('/{supplier:ulid}/event-types', BusinessSelectionController::class)
                     ->defaults('selection', 'event_types')->name('event-types');
                 Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
+                Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
+                Route::get('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'show'])->name('inquiries.show');
+                Route::patch('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');
                 Route::get('/{supplier:ulid}/services', [ServiceController::class, 'index'])->name('services.index');
                 Route::post('/{supplier:ulid}/services', [ServiceController::class, 'store'])->name('services.store');
                 Route::patch('/{supplier:ulid}/services/{service}', [ServiceController::class, 'update'])->name('services.update');

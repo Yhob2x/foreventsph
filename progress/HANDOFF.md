@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-19 after WP-1.9 SPA, build-time prerender and browser verification._
+_Last updated 2026-12-19 during WP-1.10 guest inquiry and Messenger handoff implementation._
 
 Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/UI_UX_GUIDELINES.md, docs/adr/ and docs/DEVELOPMENT_ROADMAP.md.
 
@@ -17,12 +17,12 @@ Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/
 | WP-1.6 portfolio upload pipeline | Done | included in daa1d4c |
 | WP-1.7 verification and publication review | Code/tests committed; additive migration applied; API/SPA route smoke checks passed. Full account-level supplier/admin workflow still needs real test accounts. | 308109b |
 | WP-1.8 public supplier discovery API | Implemented, tested and committed. | 9100c45 |
-| WP-1.9 public SPA pages | Done: SPA, API-driven build-time prerender and synthetic-fixture browser verification. KI-017 resolved. Changes remain uncommitted. | working tree |
-| WP-1.10-WP-1.12 | Not started | docs/DEVELOPMENT_ROADMAP.md |
+| WP-1.9 public SPA pages | Done: SPA, API-driven build-time prerender and synthetic-fixture browser verification. KI-017 resolved. | 810d27b + 026a50c |
+| WP-1.10 | In progress: supplier inbox, guest inquiry submission, consent capture, spam/rate limiting, Facebook URL conversion and Messenger clipboard handoff implemented; full verification and OD-11 legal approval remain open | working tree |
 
 ### Latest verification
-- API full suite: **126 passed (827 assertions)**; Pint --test passed.
-- Frontend after WP-1.9: typecheck passed; oxlint clean; **67 passed (12 files)**; production build + prerender passed. Main JS 725.90 kB (KI-004 warning remains); public pages are lazy-loaded into separate chunks.
+- API full suite after public inquiry implementation: **139 passed (877 assertions)**; Pint --test passed (208 files).
+- Frontend after public inquiry implementation: typecheck passed; oxlint 0 warnings/errors; **72 passed (14 files)**; production build + prerender passed. Main JS 728.19 kB (224.36 kB gzip); supplier profile chunk 15.43 kB; KI-004 large main-bundle warning remains. Prerender produced only `/` and `/explore` because the local API has no published supplier or location records (KI-008).
 - Local API GET /api/v1/health: 200, database ok.
 - Local taxonomy public routes: categories/event-types 200; locations returns an empty list because KI-008 remains open.
 - WP-1.7 protected supplier/admin routes return 401 when unauthenticated, as expected.
@@ -84,11 +84,11 @@ Important known limitation: PSGC locations are not imported (KI-008), and there 
 
 ## 6. Owner approval boundaries
 
-Obtain explicit approval before deployment, destructive DB operations, account/credential creation or changes, paid/external services, handling real customer personal/identity data, or pushing work beyond an approved scope. Never run migrate:fresh, reset or rollback the local database. WP-1.8 is committed as `9100c45`. WP-1.9 frontend changes are uncommitted. No push or deployment has been made.
+Obtain explicit approval before deployment, destructive DB operations, account/credential creation or changes, paid/external services, handling real customer personal/identity data, or pushing work beyond an approved scope. Never run migrate:fresh, reset or rollback the local database. WP-1.8 is committed as `9100c45`. WP-1.9 is committed across `810d27b` (SPA pages) and `026a50c` (build-time prerender and documentation). No push or deployment has been made.
 
 ## 7. Next steps
 
 1. Review WP-1.8 code/docs and run the final verification commands after any edits.
 2. If the owner provides/approves existing test accounts, finish authenticated WP-1.7 supplier submission and admin decision/download/publication smoke tests.
 3. WP-1.9 is complete. Set VITE_PUBLIC_SITE_URL to the approved production origin when OD-01 is decided; keep noindex until legal/domain/launch gates are approved. Load official PSGC data (KI-008) and use approved published suppliers to generate the live category/location/profile route set. OD-13 provisional font/text wordmark remains in use.
-4. WP-1.10 direct inquiries remains dependent on OD-03 and OD-16.
+4. WP-1.10 is in progress. Supplier inbox API and SPA are implemented; customer email/OTP verification is not required and the inbox no longer filters on `contact_verified_at`. Remaining: public guest submission, versioned consent capture, active named inquiries limiter, spam heuristic, supplier Messenger destination configuration, clipboard-copy + open-Messenger handoff, public inquiry dialog/sheet, and E2E/leakage checks. Customer email notification is not part of this workflow.

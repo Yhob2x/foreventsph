@@ -4,6 +4,7 @@ namespace App\Http\Requests\Supplier;
 
 use App\Models\Location;
 use App\Models\Supplier;
+use App\Support\Suppliers\FacebookMessengerUrl;
 use App\Support\Suppliers\SupplierSlug;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -91,7 +92,11 @@ trait SupplierProfileRules
             'show_address' => ['sometimes', 'boolean'],
             'public_email' => ['sometimes', 'nullable', 'email:rfc', 'max:255'],
             'public_phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+63\d{9,10}$/'],
-            'facebook_url' => ['sometimes', 'nullable', 'url:https', 'max:255', $this->hostRule('facebook_url')],
+            'facebook_url' => ['sometimes', 'nullable', 'url:https', 'max:255', $this->hostRule('facebook_url'), function (string $attribute, mixed $value, Closure $fail) {
+                if (is_string($value) && FacebookMessengerUrl::fromFacebookUrl($value) === null) {
+                    $fail('Use a Facebook Page URL with a page username. Personal profile and numeric-only links cannot be converted reliably to Messenger.');
+                }
+            }],
             'instagram_url' => ['sometimes', 'nullable', 'url:https', 'max:255', $this->hostRule('instagram_url')],
             'tiktok_url' => ['sometimes', 'nullable', 'url:https', 'max:255', $this->hostRule('tiktok_url')],
             'website_url' => ['sometimes', 'nullable', 'url:http,https', 'max:255'],

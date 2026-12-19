@@ -304,6 +304,14 @@ class SupplierProfileApiTest extends TestCase
             ->assertStatus(409)->assertJsonPath('error.code', 'BUSINESS_LIMIT_REACHED');
     }
 
+    public function test_facebook_personal_profile_url_is_rejected_for_messenger_conversion(): void
+    {
+        $this->actingAs($this->owner)->patchJson($this->url(), [
+            'facebook_url' => 'https://www.facebook.com/profile.php?id=123456',
+        ])->assertUnprocessable()
+            ->assertJsonPath('error.details.facebook_url.0', 'Use a Facebook Page URL with a page username. Personal profile and numeric-only links cannot be converted reliably to Messenger.');
+    }
+
     public function test_only_the_owner_can_delete_and_must_confirm_the_name(): void
     {
         $staff = User::factory()->create();

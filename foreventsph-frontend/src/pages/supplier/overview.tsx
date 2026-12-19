@@ -71,8 +71,8 @@ export function SupplierOverviewPage() {
           What&apos;s next
         </h2>
         <p className="mt-2 text-muted-foreground">
-          Fill in your business profile: details, contact, categories and the places you serve. Portfolio uploads and
-          inquiries are being built.
+          Complete your business profile, services, packages and portfolio. The supplier inquiry inbox is available;
+          the public customer inquiry form and contact verification are still in development.
         </p>
         <Button asChild size="lg" className="mt-4 h-11">
           <Link to={business ? `/supplier/profile?business=${business.id}` : '/supplier/profile'}>Edit business profile</Link>

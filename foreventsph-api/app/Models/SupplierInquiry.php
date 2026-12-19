@@ -47,4 +47,16 @@ class SupplierInquiry extends Model
     {
         return $this->belongsTo(ConsentText::class);
     }
+
+    /** @return BelongsTo<EventType, $this> */
+    public function eventType(): BelongsTo
+    {
+        return $this->belongsTo(EventType::class);
+    }
+
+    /** @return BelongsTo<Location, $this> */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
 }

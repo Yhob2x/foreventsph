@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -50,6 +51,28 @@ class AppServiceProvider extends ServiceProvider
             ->by('password-reset:'.self::limiterKey(mb_strtolower((string) $request->input('email')).'|'.$request->ip())));
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)
             ->by('uploads:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
+
+        // Direct inquiries use independent IP and per-supplier contact buckets. All identifiers
+        // are hashed before becoming cache keys; the raw contact values never enter the cache.
+        RateLimiter::for('inquiries', function (Request $request) {
+            $supplier = $request->route('supplier');
+            $supplierKey = $supplier instanceof Supplier
+                ? (string) $supplier->getKey()
+                : (string) $supplier;
+
+            $limits = [
+                Limit::perHour(5)->by('inquiries:ip:'.self::limiterKey((string) $request->ip())),
+            ];
+
+            foreach (['contact_email', 'contact_mobile'] as $field) {
+                $contact = mb_strtolower(trim((string) $request->input($field)));
+                if ($contact !== '') {
+                    $limits[] = Limit::perDay(3)->by('inquiries:contact:'.self::limiterKey($supplierKey.'|'.$field.'|'.$contact));
+                }
+            }
+
+            return $limits;
+        });
 
         RateLimiter::for('verification-resend', fn (Request $request) => Limit::perHour(6)
             ->by('verification:'.($request->user()?->id ?: self::limiterKey((string) $request->ip()))));

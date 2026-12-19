@@ -328,12 +328,13 @@ For **each requested service category**, candidate suppliers must:
 
 ## 9. Lead generation, inquiry, proposal and conversion workflows
 
-### 9.1 Direct supplier inquiry (Phase 1) [C] (guest access [R], pending OD-03)
-1. The customer (guest or signed-in) opens the inquiry form on a supplier profile.
-2. Fields: name, contact (email and/or mobile), preferred contact method, event type, date, location, guest count, budget (optional), message, and a **consent checkbox**.
+### 9.1 Direct supplier inquiry (Phase 1) [C] (guest access and no customer email verification confirmed under OD-03)
+1. The customer (guest or signed-in) clicks **Message Supplier** on a published supplier profile; a short inquiry dialog/sheet opens.
+2. Fields: name, optional email/mobile, event type, date, location, guest count, budget (optional), message, and a **consent checkbox**. Messenger is the primary contact handoff; email/mobile are optional.
 3. Server validation, rate limiting (IP + contact) and a spam heuristic run before saving.
-4. A `supplier_inquiries` row is created (`status = new`), the supplier is notified by email and sees it in the dashboard inquiry inbox, and the customer sees a confirmation. The in-app notification centre (M19) arrives in Phase 2.
-5. [R] UI copy never claims a booking or a reply. It says "Your inquiry was sent to {Supplier}. They can now see your event details and the contact details you chose to share."
+4. A `supplier_inquiries` row is created (`status = new`); the supplier can see it in the dashboard inquiry inbox. The supplier enters their Facebook Page URL in the existing Facebook profile field; ForeventsPH derives an `https://m.me/{page-username}` destination for supported Page vanity URLs (no separate Messenger field). The browser copies a formatted summary (event details, customer-provided contact and message) to the clipboard, then opens that destination.
+5. The customer manually pastes the copied summary into Messenger and sends it. ForeventsPH does not auto-paste, send, or claim that Messenger delivery succeeded.
+6. [R] UI copy never claims a booking or a reply. It confirms that the inquiry was saved and Messenger opened, while explaining that the customer must paste and send the message.
 
 ### 9.2 Inquiry states [R]
 `new` → `viewed` → `responded` → `closed` with `outcome` ∈ {`booked`, `not_booked`, `no_response`, `spam`}. Outcome is self-reported by the supplier, or the customer in Phase 2, and is used for analytics only.
@@ -577,7 +578,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 |---|---|---|---|
 | OD-01 | Production domain(s) (e.g. app/api subdomains) | Sanctum cookies, CORS, SEO, email | Local only |
 | OD-02 | **Approved 2026-12-19:** supplier submits flexible evidence that demonstrates the business is real and actively operating; an administrator manually reviews and accepts or rejects it. No government ID or personal identity document is required or collected. | Phase 1 verification | Flexible business-activity evidence; manual admin review |
-| OD-03 | Guests may send direct inquiries without an account (Phase 1)? | Phase 1 | Yes, with consent, rate limits and contact verification |
+| OD-03 | Guest inquiry and Messenger handoff | Phase 1 | Yes. No customer email/OTP verification. Customer submits an inquiry form; ForeventsPH stores it, copies a formatted message to clipboard, then opens the supplier's Messenger link. Customer manually pastes and sends. Consent, rate limits and spam controls apply. |
 | OD-04 | Final plan prices, annual pricing, discounts | Phase 4 | Seeds ₱0 / ₱199 / ₱399 (monthly) |
 | OD-05 | Final plan feature matrix (§10.2) | Phase 4 | Seeds as listed |
 | OD-06 | Payment gateway (e.g. PayMongo, Xendit) or manual payments first | Phase 4 | Manual confirmation first |

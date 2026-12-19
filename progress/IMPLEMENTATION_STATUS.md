@@ -1,6 +1,6 @@
 # Implementation status
 
-_Last updated 2026-12-19 (WP-1.7 migration applied; WP-1.8 API committed and tested; WP-1.9 SPA, build-time prerender and populated-fixture browser verification completed)._
+_Last updated 2026-12-19 (WP-1.10 guest inquiry API and public Messenger handoff implemented; final full-suite/browser verification and OD-11 legal consent approval remain open)._
 
 Legend: **Done** (implemented and tested) · **Partial** · **Blocked** · **Awaiting review** · **Not started**.
 
@@ -45,7 +45,8 @@ Legend: **Done** (implemented and tested) · **Partial** · **Blocked** · **Awa
 | WP-1.7 SPA: supplier verification evidence form and publication submission; admin verification queue/detail, publication queue/profile review, audit-log viewer | **Done** | `supplier-verification.test.tsx` (3); full frontend suite 66 passed (11 files), typecheck/lint/build passed |
 | WP-1.8 API: public supplier search/profile, category and location listings, filters, sorting, pagination and public resource allowlist | **Done** | `PublicSupplierDiscoveryApiTest` (5 tests); full API suite 126 passed (827 assertions); local MariaDB FULLTEXT/query smoke tests return 200. Commit `9100c45`. No real public suppliers or locations exist locally (KI-008). |
 | WP-1.9 SPA + SEO prerender: homepage, directory, category/location listings, supplier profile, portfolio lightbox, filterable search, responsive public navigation, route-specific HTML/title/description/Open Graph metadata | **Done** | Frontend 67 tests (12 files), typecheck/lint/build passed; synthetic API fixture generated and headless-browser-verified 5 prerendered routes (home, explore, category, location, supplier); populated SPA browser checks passed on all 5 route types. Final build regenerated against the live local API, which currently has no published suppliers or locations (KI-008). noindex remains until launch approval. |
-| WP-1.10-WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
+| WP-1.10 direct inquiry workflow | **Partial / In progress** | Implemented: supplier inbox API/SPA; public guest POST; versioned consent capture; active named limiter; spam scoring/flagging; Facebook Page vanity URL → `m.me` conversion; public inquiry dialog; clipboard + Messenger handoff and manual fallback. API full suite: 139 passed (877 assertions); Pint --test passed (208 files). Frontend full suite: 72 passed (14 files); typecheck passed; oxlint 0 warnings/errors; production build + prerender passed. Real-browser handoff verification and OD-11 draft consent/legal review remain open; OD-11 is a launch blocker. No migration, local data change, commit, push or deployment. |
+| WP-1.11-WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
 
 ## Phases 2–5
 Not started. Work packages and gates are in `../docs/DEVELOPMENT_ROADMAP.md`.

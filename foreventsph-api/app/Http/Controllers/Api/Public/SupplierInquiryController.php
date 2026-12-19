@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Http\Controllers\Api\Public;
+
+use App\Enums\InquiryStatus;
+use App\Http\Controllers\Controller;
+use App\Models\ConsentText;
+use App\Models\EventType;
+use App\Models\Location;
+use App\Models\Supplier;
+use App\Models\SupplierInquiry;
+use App\Support\Suppliers\FacebookMessengerUrl;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class SupplierInquiryController extends Controller
+{
+    public function store(Request $request, Supplier $supplier): JsonResponse
+    {
+        abort_unless(Supplier::query()->whereKey($supplier->getKey())->publiclyEligible()->exists(), 404);
+        abort_if(blank(FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url)), 422, 'This supplier has not provided a Facebook Page link that can be opened in Messenger.');
+
+        $data = $request->validate([
+            'contact_name' => ['required', 'string', 'min:2', 'max:150'],
+            'contact_email' => ['nullable', 'email:rfc', 'max:255'],
+            'contact_mobile' => ['nullable', 'string', 'max:20', 'regex:/^[+0-9() .-]{7,20}$/'],
+            'preferred_contact_method' => ['nullable', 'in:email,mobile,messenger'],
+            'event_type' => ['nullable', 'string', 'max:160'],
+            'event_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'location' => ['nullable', 'string', 'max:160'],
+            'guest_count' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'budget' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'message' => ['required', 'string', 'min:10', 'max:5000'],
+            'consent' => ['accepted'],
+        ]);
+
+        $consent = ConsentText::current('inquiry.share_with_supplier')->first();
+        if ($consent === null) {
+            throw ValidationException::withMessages([
+                'consent' => 'Inquiry submission is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $eventTypeId = null;
+        if (! empty($data['event_type'])) {
+            $eventTypeId = EventType::query()->active()->where('slug', $data['event_type'])->value('id');
+            if ($eventTypeId === null) {
+                throw ValidationException::withMessages(['event_type' => 'Choose an available event type.']);
+            }
+        }
+
+        $locationId = null;
+        if (! empty($data['location'])) {
+            $locationId = Location::query()->active()->where('slug', $data['location'])->value('id');
+            if ($locationId === null) {
+                throw ValidationException::withMessages(['location' => 'Choose an available event location.']);
+            }
+        }
+
+        $spamScore = $this->spamScore($data['message']);
+        $isSpam = $spamScore >= 60;
+
+        $inquiry = DB::transaction(function () use ($supplier, $data, $consent, $eventTypeId, $locationId, $request, $spamScore, $isSpam) {
+            $inquiry = new SupplierInquiry;
+            $inquiry->forceFill([
+                'supplier_id' => $supplier->id,
+                'contact_name' => trim($data['contact_name']),
+                'contact_email' => isset($data['contact_email']) ? mb_strtolower(trim($data['contact_email'])) : null,
+                'contact_mobile' => isset($data['contact_mobile']) ? trim($data['contact_mobile']) : null,
+                'preferred_contact_method' => $data['preferred_contact_method'] ?? 'messenger',
+                'event_type_id' => $eventTypeId,
+                'event_date' => $data['event_date'] ?? null,
+                'location_id' => $locationId,
+                'guest_count' => $data['guest_count'] ?? null,
+                'budget' => $data['budget'] ?? null,
+                'message' => trim($data['message']),
+                'status' => InquiryStatus::New,
+                'consent_text_id' => $consent->id,
+                'consent_given_at' => now(),
+                'ip_hash' => hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')),
+                'spam_score' => $spamScore,
+                'is_spam_flagged' => $isSpam,
+            ])->save();
+
+            return $inquiry;
+        });
+
+        return response()->json([
+            'data' => [
+                'id' => $inquiry->ulid,
+                'saved' => true,
+                'spam_flagged' => $isSpam,
+                'supplier_name' => $supplier->name,
+                'messenger_url' => FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url),
+            ],
+        ], 201);
+    }
+
+    private function spamScore(string $message): int
+    {
+        $score = 0;
+        if (preg_match_all('/https?:\/\//i', $message) >= 2) {
+            $score += 40;
+        }
+        if (preg_match_all('/(.)\1{9,}/us', $message) > 0) {
+            $score += 40;
+        }
+        if (mb_strlen($message) >= 3000) {
+            $score += 20;
+        }
+
+        return min(100, $score);
+    }
+}

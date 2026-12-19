@@ -2,6 +2,24 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-19 - Phase 1 WP-1.10 guest inquiry and Messenger handoff (in progress)
+
+### Added
+- Added supplier-scoped inquiry list, detail and status-update API endpoints. Non-spam inquiries are returned without requiring customer email/OTP verification; accepted supplier membership is enforced and inquiry IDs are ULIDs.
+- Added a strict supplier inquiry API resource that returns only contact and event fields needed by the addressed supplier; internal IDs, IP hashes and spam metadata are excluded.
+- Added forward-only inquiry status transitions (new → viewed → responded → closed), row locking and audit events that do not record customer contact data.
+- Added the responsive supplier inquiry inbox at /supplier/inquiries and a lazy-loaded route/navigation entry.
+- Added guest `POST /suppliers/{slug}/inquiries` with published-supplier eligibility checks, consent-version capture, optional customer email/mobile, hashed IP, spam scoring and the named `inquiries` limiter.
+- Reused the existing supplier `facebook_url` field and added a shared converter for supported Facebook Page vanity URLs to `m.me` destinations. Unsupported profile/legacy URLs are not guessed; no database migration or extra Messenger field was added.
+- Added the public supplier inquiry dialog, formatted clipboard message, Messenger popup handoff and manual copy/open fallback. The customer still manually pastes and taps Send; no customer email/OTP or email notification is used.
+- Added API and frontend tests for guest submission, consent capture, spam screening, unsupported profile URLs, unpublished supplier rejection and the Messenger handoff states. Updated the blueprint, requirements, API docs, business rules and UI guidance.
+
+### Verification
+- API full suite: **139 passed (877 assertions)**; Pint `--test` passed for all 208 PHP files.
+- Frontend full suite: **72 passed (14 files)**; typecheck passed; oxlint **0 warnings / 0 errors**; production build and prerender passed. Main JS 728.19 kB (224.36 kB gzip); existing KI-004 bundle warning remains.
+- No new migration or local MariaDB data change. Automated consent uses the existing draft seed and is not approved for real customer use until OD-11 legal/DPO review. No external email provider, live customer data, commit, push or deployment.
+- Remaining: real-browser handoff verification and OD-11 DPO/legal consent/privacy sign-off. Provisional inquiry limits are active at 5/hour per IP and 3/day per contact per supplier. Customer email/OTP verification and email notification are out of scope.
+
 ## 2026-12-19 - Phase 1 WP-1.9 completion: SEO prerender and browser QA
 
 ### Added

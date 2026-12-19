@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Public;
 
+use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -84,6 +85,7 @@ class PublicSupplierResource extends JsonResource
                 'email' => $supplier->public_email,
                 'phone' => $supplier->public_phone,
                 'facebook' => $supplier->facebook_url,
+                'messenger_url' => FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url),
                 'instagram' => $supplier->instagram_url,
                 'tiktok' => $supplier->tiktok_url,
                 'website' => $supplier->website_url,

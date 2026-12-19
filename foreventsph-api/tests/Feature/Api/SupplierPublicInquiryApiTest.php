@@ -1,0 +1,141 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\LocationType;
+use App\Models\ConsentText;
+use App\Models\Location;
+use App\Models\Supplier;
+use App\Models\SupplierCategory;
+use Database\Seeders\ConsentTextSeeder;
+use Database\Seeders\SupplierCategorySeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SupplierPublicInquiryApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Supplier $supplier;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed([SupplierCategorySeeder::class, ConsentTextSeeder::class]);
+        $category = SupplierCategory::where('slug', 'photography')->firstOrFail();
+        $province = Location::create([
+            'name' => 'Negros Occidental', 'slug' => 'negros-occidental',
+            'type' => LocationType::Province, 'is_active' => true, 'psgc_code' => '9910000001',
+        ]);
+        $city = Location::create([
+            'name' => 'City of Kabankalan', 'slug' => 'kabankalan-city',
+            'type' => LocationType::City, 'is_active' => true, 'psgc_code' => '9910000002',
+            'parent_id' => $province->id, 'province_id' => $province->id,
+        ]);
+        $this->supplier = Supplier::factory()->published()->create([
+            'facebook_url' => 'https://www.facebook.com/test.event.page',
+        ]);
+        $this->supplier->categories()->attach($category->id, ['is_primary' => true, 'sort_order' => 0]);
+        $this->supplier->serviceAreas()->attach($city->id);
+    }
+
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'contact_name' => 'Sample Customer',
+            'message' => 'I would like to ask about your event packages.',
+            'consent' => true,
+        ], $overrides);
+    }
+
+    public function test_guest_can_submit_inquiry_without_email_verification_and_get_messenger_destination(): void
+    {
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
+            ->assertCreated()
+            ->assertJsonPath('data.saved', true)
+            ->assertJsonPath('data.supplier_name', $this->supplier->name)
+            ->assertJsonPath('data.messenger_url', 'https://m.me/test.event.page');
+
+        $this->assertDatabaseHas('supplier_inquiries', [
+            'supplier_id' => $this->supplier->id,
+            'contact_name' => 'Sample Customer',
+            'contact_verified_at' => null,
+            'status' => 'new',
+            'is_spam_flagged' => false,
+        ]);
+    }
+
+    public function test_guest_inquiry_captures_versioned_consent_and_optional_contact_details(): void
+    {
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload([
+            'contact_email' => ' PERSON@example.test ',
+            'contact_mobile' => '09171234567',
+        ]))->assertCreated();
+
+        $this->assertDatabaseHas('supplier_inquiries', [
+            'supplier_id' => $this->supplier->id,
+            'contact_email' => 'person@example.test',
+            'contact_mobile' => '09171234567',
+            'consent_text_id' => ConsentText::where('consent_key', 'inquiry.share_with_supplier')->value('id'),
+        ]);
+    }
+
+    public function test_profile_and_non_page_facebook_urls_are_not_guessed_as_messenger_links(): void
+    {
+        $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/profile.php?id=123456'])->save();
+
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
+            ->assertUnprocessable();
+
+        $this->assertDatabaseCount('supplier_inquiries', 0);
+    }
+
+    public function test_spam_heuristic_flags_suspicious_message_and_excludes_it_from_supplier_inbox(): void
+    {
+        $message = 'Visit https://spam.example and https://another.example '.str_repeat('x', 12);
+
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload([
+            'message' => $message,
+        ]))->assertCreated()->assertJsonPath('data.spam_flagged', true);
+
+        $this->assertDatabaseHas('supplier_inquiries', [
+            'supplier_id' => $this->supplier->id,
+            'is_spam_flagged' => true,
+            'contact_verified_at' => null,
+        ]);
+    }
+
+    public function test_public_inquiry_requires_explicit_consent_and_does_not_store_when_missing(): void
+    {
+        $payload = $this->payload();
+        unset($payload['consent']);
+
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $payload)
+            ->assertUnprocessable()->assertJsonPath('error.details.consent.0', 'The consent field must be accepted.');
+
+        $this->assertDatabaseCount('supplier_inquiries', 0);
+    }
+
+    public function test_ip_rate_limit_rejects_the_sixth_submission_in_one_hour(): void
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
+                ->assertCreated();
+        }
+
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
+            ->assertTooManyRequests();
+
+        $this->assertDatabaseCount('supplier_inquiries', 5);
+    }
+
+    public function test_inactive_or_unpublished_supplier_cannot_receive_public_inquiries(): void
+    {
+        $this->supplier->forceFill(['status' => 'draft'])->save();
+
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
+            ->assertNotFound();
+
+        $this->assertDatabaseCount('supplier_inquiries', 0);
+    }
+}

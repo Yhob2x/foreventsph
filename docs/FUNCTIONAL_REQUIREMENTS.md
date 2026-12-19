@@ -147,17 +147,18 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 #### M07 Direct inquiry
 | Req | Requirement | Refs |
 |---|---|---|
-| REQ-M07-01 | Form fields: name, contact (email and/or mobile), preferred contact method, event type, date, location, guest count, budget (optional), message, **consent checkbox**. | §9.1, FR-05 |
-| REQ-M07-02 | Server-side validation, a dedicated named `inquiries` rate limiter (IP + contact) and a spam heuristic run before saving. Only the default `api` limiter exists today; the named limiter is built with this module. | FR-05, §9.1, §12, BR-112–BR-114 |
-| REQ-M07-03 | Creates a `supplier_inquiries` record (`status = new`) with consent timestamp and wording version, and notifies the supplier. | §9.1, §14.3, BR-111 |
-| REQ-M07-04 | Confirmation copy: "Your inquiry was sent to {Supplier}. They will contact you directly." Never claims a booking or a reply. | §9.1, BR-116 |
-| REQ-M07-05 | Guests may send inquiries without an account (default, **OD-03**), with contact verification (method [TBD], Q-01). | §3.1, OD-03 |
+| REQ-M07-01 | Form fields: name, optional email/mobile, event type, date, location, guest count, budget (optional), message and **consent checkbox**. Messenger is the primary handoff; contact email/mobile are not mandatory. | §9.1, FR-05 |
+| REQ-M07-02 | Server-side validation, a dedicated named `inquiries` rate limiter (IP + per-supplier contact when supplied) and a spam heuristic run before saving. The active thresholds are provisional: 5 submissions/hour per IP and 3/day per contact per supplier. | FR-05, §9.1, §12, BR-112–BR-114 |
+| REQ-M07-03 | Creates a `supplier_inquiries` record (`status = new`) with consent timestamp and wording version. The UI copies a formatted inquiry message and opens the supplier's Messenger destination; customer manually pastes and sends. | §9.1, §14.3, BR-111 |
+| REQ-M07-04 | Confirmation copy: "Your inquiry details have been saved. Messenger is opening—paste the copied message and tap Send to contact the supplier." Never claim that Messenger sent the message, a booking was made or a reply is guaranteed. | §9.1, BR-116 |
+| REQ-M07-05 | Guests may submit inquiries without an account or customer email/OTP verification. A consented, rate-limited form submission is stored, formatted for clipboard copying, and followed by opening the supplier's Messenger destination; the customer manually pastes and sends. | §3.1, OD-03 |
 | REQ-M07-06 | The supplier can list inquiries addressed to its business and set status viewed/responded/closed with an outcome. *(Minimum Phase 1 supplier view; full management is M18.)* [R] — justification: the Phase 1 exit gate requires "inquiry received" and §4.2 lists an inquiry inbox. | §4.2, §9.2, §18 |
 | REQ-M07-07 | A supplier member cannot send an inquiry to their own business. | §3.2 |
 | REQ-M07-08 | Customer contact details never appear on any public endpoint. | NFR-07, §14.3 |
+| REQ-M07-09 | The supplier reuses the existing Facebook Page URL field; ForeventsPH derives an `m.me` destination from supported Page vanity URLs. Unsupported personal-profile, numeric-only and legacy Page URLs are not guessed. No separate Messenger URL field or database migration is required. | §9.1, BR-114 |
 
 - **US-M07-01** As a guest, I want to ask a supplier about my event without creating an account.
-  - *Given* I am on a published supplier's profile, *when* I complete the form, tick consent and submit, *then* an inquiry is stored with `status = new`, the supplier is notified, and I see "Your inquiry was sent to {Supplier}. They will contact you directly."
+  - *Given* I am on a published supplier's profile, *when* I complete the form, tick consent and submit, *then* an inquiry is stored with `status = new`, the message is copied to my clipboard, Messenger opens, and I am instructed to paste and send. The supplier can also see the saved inquiry in the ForeventsPH inbox.
 - **US-M07-02** *Given* I leave the consent box unticked, *when* I submit, *then* the API returns 422 with a field error on consent and nothing is stored.
 - **US-M07-03** *Given* the inquiry limit for my IP or contact has been reached, *when* I submit again, *then* I receive 429 with a friendly retry message and nothing is stored.
 - **US-M07-04** As a supplier, *given* a new inquiry for my business, *when* I open my inquiry list, *then* I see it with the details the customer submitted; *when* I open it, *then* its status becomes `viewed`.
@@ -404,7 +405,7 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 | Invented counts ("500+ suppliers") or coverage outside Negros | No fabricated statistics; market boundary | Real counts from the database, or none |
 
 ### 5.2 Required messages
-- **Inquiry sent (§9.1):** "Your inquiry was sent to {Supplier}. They will contact you directly." *(wording under review, Q-04)*
+- **Inquiry sent (§9.1):** "Your inquiry was sent to {Supplier}. They can contact you using the details you provided." *(does not promise a reply; Q-04 resolved)*
 - **Proposal accepted [R]:** "You accepted {Supplier}'s proposal. This is not a booking or payment — confirm details and payment directly with the supplier."
 - **No match [R] (§8.4):** "We couldn't find a matching supplier for {category} yet. Our team can see your request and may follow up."
 - **Consent checkbox [R]** (wording version stored): "I agree to share these event details and my contact information with {Supplier / matched suppliers} so they can respond. See the Privacy Notice." Final wording needs legal review (OD-11).
@@ -426,16 +427,16 @@ Markets outside Negros Island · video uploads · Elasticsearch or external sear
 ## 8. Open questions
 | # | Question | Blueprint link |
 |---|---|---|
-| Q-01 | Guests may send direct inquiries without an account? Which **contact-verification** method (e.g. email link or OTP)? | OD-03 (method not specified) |
+| Q-01 | **Resolved:** reuse the existing `facebook_url` supplier profile field; derive `https://m.me/{page-username}` for supported Facebook Page vanity URLs. Do not add a separate Messenger field. Unsupported personal-profile, numeric-only and legacy `/pages/` URLs are not guessed. | OD-03, REQ-M07-09 |
 | Q-02 | Accepted verification evidence types (no government ID). | OD-02 |
 | Q-03 | In Phase 2 event requests are captured but matching arrives in Phase 3. What does the customer see, and do admins follow up manually? | §8.2, §8.4, §18 |
-| Q-04 | "They will contact you directly" reads like a promise of a reply, which §9.1 forbids. Alternative: "They can contact you using the details you provided." | §9.1 |
+| Q-04 | **Resolved:** use "Your inquiry details have been saved. Messenger is opening—paste the copied message and tap Send to contact the supplier." Do not imply that Messenger sent it. | §9.1, BR-116 |
 | Q-05 | On customer account deletion, what happens to inquiries already shared with suppliers? | §14.2, OD-11 |
 | Q-06 | *Resolved in blueprint 2.0.2:* contact is revealed only after the customer accepts a proposal or chooses "Share my contact". Still open: how a future paid "unlock lead contact" action (§9.6) fits with this rule. | §8.5, §9.6 |
 | Q-07 | Minimum sample before response rate affects ranking; supplier-count threshold for indexing category/location pages. | §7.4, OD-08 |
 | Q-08 | Where do suppliers manage unavailable dates (`supplier_unavailable_dates`)? No module owns it. | §7.3, §8.3 |
 | Q-09 | *Resolved in blueprint 2.0.2 (§10.1):* plan tables are created in Phase 1 with only the Free plan seeded. | §10.1 |
-| Q-10 | Values for the planned named limiters (login is fixed at 5/min per email + IP; registration, inquiries, uploads and messages are open). | §12, §13 |
+| Q-10 | **Partially resolved:** inquiries use provisional active thresholds of 5/hour per IP and 3/day per contact per supplier; remaining limiter values for registration and messages remain open. | §12, §13, BR-112 |
 | Q-11 | SEO rendering approach and production domain. | OD-08, OD-01 |
 | Q-12 | Email provider for verification and notifications. | OD-16 |
 | Q-13 | Review eligibility. | OD-14 |

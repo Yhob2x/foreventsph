@@ -17,6 +17,21 @@ import type { PublicLocation } from '@/lib/taxonomy/public'
 const optionalUrl = (message: string) =>
   z.string().trim().refine((value) => value === '' || /^https:\/\/\S+$/i.test(value), message)
 
+const facebookPageUrl = optionalUrl('Enter the full link to your Facebook page, starting with https://.').superRefine((value, context) => {
+  if (!value || !/^https:\/\//i.test(value)) return
+  try {
+    const url = new URL(value)
+    const host = url.hostname.toLowerCase().replace(/^www\./, '')
+    const username = url.pathname.split('/').filter(Boolean)[0] ?? ''
+    const reserved = ['profile.php', 'pages', 'groups', 'events', 'watch', 'share', 'login', 'marketplace']
+    if (!['facebook.com', 'fb.com', 'm.facebook.com'].includes(host) || reserved.includes(username.toLowerCase()) || !/^[A-Za-z0-9.]{3,100}$/.test(username)) {
+      context.addIssue({ code: 'custom', message: 'Use a Facebook Page URL with a page username. Personal profile and numeric-only links cannot be converted reliably to Messenger.' })
+    }
+  } catch {
+    context.addIssue({ code: 'custom', message: 'Enter a valid Facebook Page URL.' })
+  }
+})
+
 const schema = z.object({
   base_location: z.string(),
   address_line: z.string().trim().max(255, 'Keep the address under 255 characters.'),
@@ -26,7 +41,7 @@ const schema = z.object({
     .string()
     .trim()
     .refine((v) => v === '' || /^(\+?63|0)[\d\s\-()]{9,14}$/.test(v), 'Enter a Philippine number, for example 0917 123 4567.'),
-  facebook_url: optionalUrl('Enter the full link to your Facebook page, starting with https://.'),
+  facebook_url: facebookPageUrl,
   instagram_url: optionalUrl('Enter the full link to your Instagram page, starting with https://.'),
   tiktok_url: optionalUrl('Enter the full link to your TikTok page, starting with https://.'),
   website_url: z.string().trim().refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Enter a full link starting with https://.'),
@@ -166,7 +181,7 @@ export function ContactSection({ business, places }: { business: Business; place
           error={errors.public_phone?.message}
           {...register('public_phone')}
         />
-        <FormField id="biz-facebook" label="Facebook page (optional)" type="url" error={errors.facebook_url?.message} {...register('facebook_url')} />
+        <FormField id="biz-facebook" label="Facebook page (optional)" type="url" hint="Enter your Facebook Page URL. ForeventsPH derives the Messenger link automatically; personal profile and numeric-only links may not convert." error={errors.facebook_url?.message} {...register('facebook_url')} />
         <FormField id="biz-instagram" label="Instagram (optional)" type="url" error={errors.instagram_url?.message} {...register('instagram_url')} />
         <FormField id="biz-tiktok" label="TikTok (optional)" type="url" error={errors.tiktok_url?.message} {...register('tiktok_url')} />
         <FormField id="biz-website" label="Website (optional)" type="url" error={errors.website_url?.message} {...register('website_url')} />

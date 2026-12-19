@@ -10,7 +10,7 @@
 | Client repository | `foreventsph-frontend` (React 19 + Vite, Axios, TanStack Query, Zod) |
 
 > **Status banner — read first.**
-> **Implemented (Phase 0 and WP-1.1–WP-1.8, verified in code and tests):** the API foundation, supplier authentication/profile, taxonomy, services/packages, portfolio, verification/publication review and public supplier discovery. The implemented endpoints are documented in section 5. Section 6 remains a **PLANNED** catalogue for the work packages not yet built. WP-1.7 added one additive evidence-ULID migration, applied to local XAMPP MariaDB. WP-1.8 uses existing Phase 1 tables.
+> **Implemented (Phase 0 and WP-1.1–WP-1.9, plus WP-1.10 supplier inbox foundation):** the API foundation, supplier authentication/profile, taxonomy, services/packages, portfolio, verification/publication review, public supplier discovery and the initial supplier inquiry inbox/status API. WP-1.10 remains **in progress**: public inquiry submission, consent capture, contact verification, inquiry limiter, spam heuristic and supplier notifications are not yet implemented. Section 5 documents verified endpoints; section 6 remains planned except where explicitly marked implemented.
 > Tags follow the blueprint: **[C]** confirmed, **[R]** recommended, **[TBD]** open decision (with its `OD-xx` id from blueprint §21).
 
 ---
@@ -138,7 +138,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
 | `uploads` | authenticated user id (IP fallback) | 10/min | `POST /supplier/businesses/{supplier}/portfolio` |
 
-**Planned named limiters [R]** (values are proposals unless tagged [C]; `login`, `register`, `password-reset`, `verification-resend` and `uploads` are implemented above; `inquiries` and `reports` remain planned):
+**Named limiter status [R].** `login`, `register`, `password-reset`, `verification-resend` and `uploads` are active on their routes. The `inquiries` limiter is now configured with the proposed IP/contact buckets, but is not attached until the public inquiry submission route is implemented. `reports` remains planned:
 
 | Limiter | Key | Proposed limit | Phase |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `register` | IP | 5/hour | 1 |
 | `password-reset` | email + IP | 3/15 min | 1 |
 | `verification-resend` | user | 6/hour | 1 |
-| `inquiries` | IP **and** contact (email/mobile) [C] | 5/hour per IP, 3/day per contact per supplier | 1 |
+| `inquiries` | IP **and** contact (email/mobile) [R] | Proposed: 5/hour per IP, 3/day per contact per supplier; configured, pending route attachment and owner confirmation | 1 |
 | `uploads` | authenticated user id (IP fallback) | 10/min [implemented WP-1.6] | 1 |
 | `reports` | IP / user | 10/day | 1 |
 | `contact` (site contact form) | IP | 5/hour | 1 |
@@ -440,6 +440,32 @@ All endpoints are public and use published supplier slugs. A supplier is discove
 Test coverage: `tests/Feature/Api/PublicSupplierDiscoveryApiTest.php` covers public eligibility, search, category/location/event/price/verification filters, category and location listings, pagination, field allowlisting and hidden/suspended supplier 404s. SQLite feature suite and local MariaDB HTTP smoke checks are run as part of WP-1.8 verification.
 
 ---
+
+### 5.11 Supplier inquiry inbox — partial (WP-1.10)
+
+The supplier inbox endpoints are implemented as the first WP-1.10 increment. All routes require Sanctum authentication, an active supplier account and the supplier role. The supplier ULID is resolved in the route; SupplierPolicy restricts access to accepted members. Inquiry records are additionally scoped through the addressed supplier relationship. Non-spam inquiries are visible regardless of customer email/OTP verification; customer verification is not part of the approved flow.
+
+| Method | Path | Query / body | Success |
+|---|---|---|---|
+| GET | /supplier/businesses/{supplier}/inquiries | Optional status (new, viewed, responded, closed) and per_page (1–50; default 20) | 200 paginated data and meta |
+| GET | /supplier/businesses/{supplier}/inquiries/{inquiry} | Inquiry ULID scoped to the supplier; spam-flagged records are hidden | 200 data; 404 if not visible or not owned by this supplier |
+| PATCH | /supplier/businesses/{supplier}/inquiries/{inquiry} | status: viewed, responded or closed; optional outcome only when closing | 200 data; 422 for invalid transition |
+
+The supplier resource is an explicit allowlist. It returns customer contact and inquiry/event details only to accepted members of the addressed supplier, and omits sequential IDs, IP hashes, spam score and consent internals. Status changes are transactionally locked and audited without recording customer contact values. The enforced transition sequence is new → viewed → responded → closed. Tests cover supplier isolation, unverified inquiry visibility, spam exclusion, private-field leakage, status transitions and audit records.
+
+Public guest submission is now implemented at `POST /suppliers/{slug}/inquiries` (§5.12). It is guest-accessible, limited by the named `inquiries` limiter, validates the published supplier and submitted fields, captures the active versioned consent, hashes the source IP, and applies a spam heuristic. Customer email and mobile are optional because the primary contact handoff is Messenger. The public profile exposes a derived `contact.messenger_url` only when the stored Facebook URL has a supported Page-username format. The React profile now opens the inquiry dialog; successful submissions are saved, formatted and copied to the clipboard, then Messenger is opened when browser permissions allow. The customer must still paste and tap Send. The supplier inbox continues to show non-spam inquiries without customer email/OTP verification. No customer email notification is required.
+
+### 5.12 Public guest inquiry submission — implemented (WP-1.10)
+
+| Method | Path | Body | Success |
+|---|---|---|---|
+| POST | `/suppliers/{slug}/inquiries` | `contact_name` (required); optional `contact_email`, `contact_mobile`, `event_type` (active slug), `event_date`, `location` (active slug), `guest_count`, `budget`; `message` (required); `consent: true` | `201` with inquiry ULID, `spam_flagged` status and derived Messenger URL |
+
+The route accepts guests, but only for publicly eligible suppliers with a convertible Facebook Page URL. The existing `facebook_url` field is reused; a Page vanity URL such as `https://www.facebook.com/pageusername` is converted to `https://m.me/pageusername`. Personal `profile.php` links, legacy `/pages/` paths and other unsupported formats are not guessed. The public supplier resource includes the derived URL as `contact.messenger_url`; no separate Messenger field or migration is required.
+
+The endpoint validates and stores consent against the current `inquiry.share_with_supplier` consent version, keeps `contact_verified_at` null, hashes the request IP with the application key, applies the named `inquiries` limiter and flags suspicious submissions as spam. Spam-flagged rows are excluded from the supplier inbox; no manual spam-review queue is part of this increment. No customer email verification or email notification is used. The client copies a formatted summary and opens Messenger; the customer manually pastes and sends. Clipboard and popup failures have a visible manual fallback. The seeded consent wording remains draft pending OD-11 legal/DPO review; do not enable real customer use until that gate is approved.
+
+---
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.
@@ -459,7 +485,7 @@ All paths are relative to `/api/v1`. Each work package must confirm the final sh
 | GET | `/suppliers` | Search/filter — implemented in section 5.10 (`q, category, location, event, max_price, verified, sort, page, per_page`) | public | M02 | 1 |
 | GET | `/suppliers/{slug}` | Published profile — **implemented, section 5.10**; old-slug redirect hint remains planned | public | M05 | 1 |
 | GET | `/suppliers/{slug}/portfolio` | Visible portfolio items with variant URLs (`thumb`, `card`, `large`) and allowed external video links | public | M06 | 1 |
-| POST | `/suppliers/{slug}/inquiries` | Direct inquiry (name, contact, preferred method, event fields, message, `consent: true`, consent wording version). Throttle `inquiries`; spam heuristic. Response never implies a booking or reply | guest+ ([TBD OD-03] for guests) | M07 | 1 |
+| POST | `/suppliers/{slug}/inquiries` | Direct guest inquiry, versioned consent, active `inquiries` throttle, spam review and derived Messenger handoff — **implemented, §5.12** | guest | M07 | 1 |
 | POST | `/suppliers/{slug}/events` | Record profile view / contact-click events for analytics (hashed IP, bot filtering) [R] | public | M25 | 1 (capture) / 3 (reporting) |
 | POST | `/reports` | Report a supplier, portfolio item or (Phase 5) review: reason + details | guest+ (throttled) | M33 | 1 |
 | POST | `/contact-messages` | Site contact form (M14 Contact page) [R] | public (throttled) | M14 | 1 |

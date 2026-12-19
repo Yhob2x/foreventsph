@@ -43,6 +43,7 @@ export const routes: RouteObject[] = [
   ] },
   { path: 'supplier', element: <RequireSupplier />, children: [{ element: <SupplierLayout />, children: [
     { index: true, element: <SupplierOverviewPage /> }, { path: 'profile', element: <SupplierProfilePage /> },
+    { path: 'inquiries', HydrateFallback: () => <p role="status" className="px-4 py-8 text-muted-foreground">Loading inquiries…</p>, lazy: async () => { const m = await import('@/pages/supplier/inquiries'); return { Component: m.SupplierInquiriesPage } } },
     { path: 'services-packages', HydrateFallback: () => <p role="status" className="px-4 py-8 text-muted-foreground">Loading services and packages…</p>, lazy: async () => { const m = await import('@/pages/supplier/services-packages'); return { Component: m.SupplierServicesPackagesPage } } },
     { path: 'portfolio', HydrateFallback: () => <p role="status" className="px-4 py-8 text-muted-foreground">Loading portfolio…</p>, lazy: async () => { const m = await import('@/pages/supplier/portfolio'); return { Component: m.SupplierPortfolioPage } } },
     { path: 'verification', element: <SupplierVerificationPage /> },
