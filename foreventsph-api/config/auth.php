@@ -114,4 +114,11 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    | Check new passwords against the Have I Been Pwned breach list (k-anonymity: only the first
+    | 5 characters of the SHA-1 hash leave the server). External service: off until the owner
+    | approves it (SECURITY_GUIDELINES.md).
+    */
+    'check_breached_passwords' => (bool) env('AUTH_CHECK_BREACHED_PASSWORDS', false),
+
 ];

@@ -2,6 +2,22 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-19 — Phase 1 WP-1.2: supplier accounts
+
+### Added — `foreventsph-api`
+- Endpoints `POST /auth/register|login|logout|forgot-password|reset-password|email/verification-notification`, `GET /auth/email/verify/{user}/{hash}`, `GET /me` (API_DOCUMENTATION §5.5).
+- Registration creates the user (role `supplier`), a draft supplier and the owner membership in one transaction, and records the consent text version in the audit log.
+- `active` middleware and `ACCOUNT_SUSPENDED` (403) error code; named limiters `login`, `register`, `password-reset`, `verification-resend` with hashed keys.
+- `AuditLogger` (HMAC-hashed IP via `IDENTIFIER_HASH_KEY`, request id, truncated user agent).
+- `php artisan app:create-admin {email} [--super]`.
+- Password rule 8–72 characters; breached-password check implemented but **off** (`AUTH_CHECK_BREACHED_PASSWORDS=false`) pending owner approval of the external call.
+- Tests: 62 passed (350 assertions); Pint passed.
+
+### Added — `foreventsph-frontend`
+- Screens: supplier register and sign in, forgot/reset password, verify email, guarded supplier overview (verification banner, resend, sign out), Terms and Privacy placeholders that say the texts are being finalised.
+- `lib/auth` (Zod-parsed API calls, form schemas, server-error mapping, safe redirect), `useMe` hook, `RequireSupplier` guard.
+- Tests: 30 passed (6 files); lint, typecheck and build passed.
+
 ## 2026-12-19 — Phase 1 WP-1.1: database foundation
 
 ### Added — `foreventsph-api`

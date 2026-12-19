@@ -26,7 +26,10 @@ _Last updated 2026-12-19._ Legend: **Done** (implemented and tested) · **Partia
 | WP-1.1 locations (PSGC importer + seeder) | **Partial** | Importer and seeder tested with fake-code fixture (`LocationImportTest`). Real data blocked on the official PSGC file (KI-008) |
 | WP-1.1 `EntitlementService` | Done | `EntitlementServiceTest`: typed limits from DB, `unlimited`, per-request cache, fails closed |
 | WP-1.1 on MySQL 8 (CHECKs, generated `default_lock`, FULLTEXT) | **Blocked** | KI-001 |
-| WP-1.2 … WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
+| WP-1.2 API: supplier registration, login/logout, password reset, email verification, `/me`, `active` middleware, named limiters, audit logger, `app:create-admin` | Done on SQLite | `AuthApiTest` (16), `CreateAdminCommandTest` (3); full suite 62 passed, 350 assertions |
+| WP-1.2 SPA: `/supplier/register`, `/supplier/login`, `/forgot-password`, `/reset-password`, `/verify-email`, guarded `/supplier` overview, `/terms` and `/privacy` placeholders | Done | `supplier-auth.test.tsx` (11), `auth-helpers.test.ts` (6); `npm test` 30 passed |
+| WP-1.2 real email delivery | **Blocked** | Log mailer until OD-16 |
+| WP-1.3 … WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
 
 ## Phases 2–5
 Not started. Work packages and gates are in `../docs/DEVELOPMENT_ROADMAP.md`.

@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Supplier;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * The signed-in user. Public ULIDs only; never the numeric id, status reasons or 2FA data.
+ *
+ * @mixin User
+ */
+class MeResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->ulid,
+            'name' => $this->name,
+            'email' => $this->email,
+            'email_verified' => $this->email_verified_at !== null,
+            'roles' => $this->getRoleNames()->values()->all(),
+            'suppliers' => $this->suppliers->map(fn (Supplier $supplier) => [
+                'id' => $supplier->ulid,
+                'name' => $supplier->name,
+                'slug' => $supplier->slug,
+                'status' => $supplier->status->value,
+                'role' => $supplier->pivot->role->value,
+            ])->values()->all(),
+        ];
+    }
+}

@@ -471,7 +471,7 @@ If a variable is missing, `src/lib/env.ts` falls back to the local defaults abov
 
 | Item | Detail | Suggested action |
 |---|---|---|
-| Rate limiting | Only the default `api` limiter exists. The stricter named limiters (login, registration, inquiries, uploads) are not implemented | Phase 1 (WP-1.2, WP-1.6, WP-1.10) |
+| Rate limiting | `api`, `login`, `register`, `password-reset` and `verification-resend` exist (WP-1.2). The inquiry and upload limiters are not implemented | Phase 1 (WP-1.6, WP-1.10) |
 | `cn()` helper | `src/lib/utils.ts` re-exports `cn` from the npm package `cn` (maintained by shadcn) instead of the usual `clsx` + `tailwind-merge` helper | Check conflicting-class merging in Phase 1; switch if needed |
 | Local MySQL | Database and user not created yet, so `/api/v1/health` reports `degraded` | Owner runs `database/local/create-local-mysql.sql` (KNOWN_ISSUES KI-001) |
 | PHP extensions | `gd` and `intl` are not enabled locally | Enable before Phase 1 image processing (KNOWN_ISSUES) |

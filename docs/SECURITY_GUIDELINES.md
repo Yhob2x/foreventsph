@@ -53,7 +53,7 @@
 
 - **Sanctum SPA cookies** (blueprint §12–§13). Session cookie `HttpOnly`, `Secure` in staging/production, `SameSite=Lax`; SPA and API on the same registrable domain; `SESSION_DOMAIN` = shared parent domain in production [TBD OD-01].
 - **Session regeneration** on login and privilege changes (`$request->session()->regenerate()`); invalidate and regenerate CSRF token on logout. Logout other sessions on password change (`Auth::logoutOtherDevices` or session table purge) [R].
-- **Password hashing:** bcrypt (Laravel default, cost 12) or Argon2id [R]. Passwords: minimum 8 characters with `Password::defaults()` and an uncompromised-password check (`->uncompromised()`, HIBP k-anonymity) [R] — the HIBP call is an external service and needs owner approval before enabling.
+- **Password hashing:** bcrypt (Laravel default, cost 12) or Argon2id [R]. Passwords: minimum 8 characters with `Password::defaults()` and an uncompromised-password check (`->uncompromised()`, HIBP k-anonymity) [R] — the HIBP call is an external service and needs owner approval before enabling. **Implemented (WP-1.2):** 8–72 characters; `->uncompromised()` is wired to `AUTH_CHECK_BREACHED_PASSWORDS`, default `false` (KI-009).
 - **Password reset** with single-use, expiring tokens; identical response whether or not an email exists [C].
 - **Email verification** required before a supplier can create a business or a customer can submit event requests [C].
 - **Login throttling:** 5 attempts per minute per email + IP [C]; plus a looser per-IP limiter to slow credential stuffing [R].
@@ -98,7 +98,7 @@ Sanctum stateful requests require the `X-XSRF-TOKEN` header matching the encrypt
 
 ### 3.8 Rate limiting [R]
 
-Implemented: `api` (60/min per user or IP). Planned named limiters (keys and proposals in `API_DOCUMENTATION.md` §3.2): `login` (5/min per email+IP [C]), `register`, `password-reset`, `verification-resend`, `inquiries` (IP **and** contact [C]), `uploads`, `reports`, `contact`, `inquiry-messages`, `event-requests`, `proposals`, `payments`. Use the Redis/database cache store in production so limits survive restarts and apply across PHP-FPM workers. Inquiries additionally pass a spam heuristic (honeypot field, minimum fill time, link count, duplicate detection) [R].
+Implemented: `api` (60/min per user or IP) and, since WP-1.2, `login` (5/min per email+IP), `register` (5/hour per IP), `password-reset` (3/15 min per email+IP) and `verification-resend` (6/hour per user), all with SHA-256-hashed keys. Planned named limiters (keys and proposals in `API_DOCUMENTATION.md` §3.2): `login` (5/min per email+IP [C]), `register`, `password-reset`, `verification-resend`, `inquiries` (IP **and** contact [C]), `uploads`, `reports`, `contact`, `inquiry-messages`, `event-requests`, `proposals`, `payments`. Use the Redis/database cache store in production so limits survive restarts and apply across PHP-FPM workers. Inquiries additionally pass a spam heuristic (honeypot field, minimum fill time, link count, duplicate detection) [R].
 
 ### 3.9 Secure uploads (blueprint §15) [C]/[R] — Phase 1
 

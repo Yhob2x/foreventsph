@@ -2,12 +2,17 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,5 +39,43 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('app.api_rate_limit', 60))
                 ->by($request->user()?->id ?: $request->ip());
         });
+
+        // Named auth limiters (docs/API_DOCUMENTATION.md §3.2). Keys are hashed so raw emails
+        // and IPs are not stored in the cache.
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)
+            ->by('login:'.self::limiterKey(mb_strtolower((string) $request->input('email')).'|'.$request->ip())));
+        RateLimiter::for('register', fn (Request $request) => Limit::perHour(5)
+            ->by('register:'.self::limiterKey((string) $request->ip())));
+        RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinutes(15, 3)
+            ->by('password-reset:'.self::limiterKey(mb_strtolower((string) $request->input('email')).'|'.$request->ip())));
+        RateLimiter::for('verification-resend', fn (Request $request) => Limit::perHour(6)
+            ->by('verification:'.($request->user()?->id ?: self::limiterKey((string) $request->ip()))));
+
+        // Passwords: at least 8 characters, at most 72 bytes (bcrypt limit). The breach check is an
+        // external call to Have I Been Pwned and stays off until the owner approves it.
+        Password::defaults(function () {
+            $rule = Password::min(8)->max(72);
+
+            return config('auth.check_breached_passwords') ? $rule->uncompromised() : $rule;
+        });
+
+        // Links in auth emails open the React app, which relays them to the API.
+        ResetPassword::createUrlUsing(fn (User $user, string $token) => config('app.frontend_url')
+            .'/reset-password?'.http_build_query(['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
+
+        VerifyEmail::createUrlUsing(function (User $user) {
+            $apiUrl = URL::temporarySignedRoute(
+                'api.v1.auth.verification.verify',
+                now()->addMinutes((int) config('auth.verification.expire', 60)),
+                ['user' => $user->ulid, 'hash' => sha1($user->getEmailForVerification())],
+            );
+
+            return config('app.frontend_url').'/verify-email?'.http_build_query(['verify_url' => $apiUrl]);
+        });
+    }
+
+    private static function limiterKey(string $value): string
+    {
+        return hash('sha256', $value);
     }
 }

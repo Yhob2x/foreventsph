@@ -67,6 +67,12 @@ return [
 
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 
+    /*
+    | Key for HMAC-hashing identifiers such as IP addresses in audit and analytics rows
+    | (docs/DATABASE_DESIGN.md §2). Must differ from APP_KEY. Empty = IPs are not stored.
+    */
+    'identifier_hash_key' => env('IDENTIFIER_HASH_KEY', ''),
+
     'api_rate_limit' => (int) env('API_RATE_LIMIT_PER_MINUTE', 60),
 
     /*

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Exceptions\ApiException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -59,6 +60,7 @@ class ApiErrorRenderer
         $empty = (object) [];
 
         return match (true) {
+            $e instanceof ApiException => [$e->status, $e->errorCode, $e->getMessage(), $e->details === [] ? $empty : $e->details],
             $e instanceof ValidationException => [422, 'VALIDATION_ERROR', 'The submitted data is invalid.', $e->errors()],
             $e instanceof AuthenticationException => [401, 'UNAUTHENTICATED', 'Please sign in to continue.', $empty],
             $e instanceof AuthorizationException => [403, 'FORBIDDEN', 'You are not allowed to perform this action.', $empty],

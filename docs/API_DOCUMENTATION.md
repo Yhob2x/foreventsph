@@ -129,7 +129,16 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 
 **Implemented:** the `api` limiter (`AppServiceProvider`) allows `API_RATE_LIMIT_PER_MINUTE` requests per minute (default **60**) per signed-in user id, otherwise per IP address. It is applied to the whole `/api/v1` group (`routes/api.php`, `throttle:api`). It does **not** apply to `/`, `/up` or `/sanctum/csrf-cookie`. Successful responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`; a `429` carries `Retry-After`, `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 
-**Planned named limiters [R]** (values are proposals unless tagged [C]):
+**Implemented named limiters (WP-1.2, `AppServiceProvider`).** Keys are SHA-256 hashes, so raw emails and IPs are never cache keys.
+
+| Limiter | Key | Limit | Routes |
+|---|---|---|---|
+| `login` | email + IP | 5/min | `POST /auth/login` |
+| `register` | IP | 5/hour | `POST /auth/register` |
+| `password-reset` | email + IP | 3/15 min | `POST /auth/forgot-password`, `POST /auth/reset-password` |
+| `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
+
+**Planned named limiters [R]** (values are proposals unless tagged [C]; the first four rows are now implemented as above):
 
 | Limiter | Key | Proposed limit | Phase |
 |---|---|---|---|
@@ -186,6 +195,7 @@ Every error for a path under `api/*`, or for any request that expects JSON, is r
 | 413 | `PAYLOAD_TOO_LARGE` | The submitted data is too large. | `PostTooLargeException` / HTTP 413 |
 | 419 | `CSRF_TOKEN_MISMATCH` | Your session expired. Refresh and try again. | Missing/invalid `X-XSRF-TOKEN` or expired session |
 | 422 | `VALIDATION_ERROR` | The submitted data is invalid. | `ValidationException` (Form Requests); `details` holds field errors |
+| 403 | `ACCOUNT_SUSPENDED` | This account is suspended. Contact foreventsPh support. | Login or any `active`-guarded route for a user whose status is not `active` (`ApiException::accountSuspended`); the session is ended |
 | 429 | `RATE_LIMITED` | Too many requests. Please wait and try again. | `ThrottleRequestsException`; `Retry-After` included |
 | 503 | `SERVICE_UNAVAILABLE` | The service is temporarily unavailable. | HTTP 503, e.g. maintenance mode |
 | 500 / other 5xx | `SERVER_ERROR` | Something went wrong on our side. (exception message if `APP_DEBUG=true` for non-HTTP exceptions) | Any unhandled exception or other 5xx HTTP exception |
@@ -286,6 +296,29 @@ X-Request-Id: 7c0b…
 
 (`secure` is added to both cookies when `SESSION_SECURE_COOKIE=true`; expiry follows `SESSION_LIFETIME`, default 120 minutes.)
 
+### 5.5 Authentication — implemented (WP-1.2)
+
+All under `/api/v1`, JSON, Sanctum cookie session. Call `GET /sanctum/csrf-cookie` before the first `POST`. Tested in `tests/Feature/Api/AuthApiTest.php`.
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| POST | `/auth/register` | `account_type: "supplier"`, `name`, `email`, `password`, `password_confirmation`, `business_name`, `accept_terms: true` | `201` `{ data: Me }`; the user is signed in; a draft supplier with the user as `owner` is created; verification email queued | `422 VALIDATION_ERROR` (e.g. email taken), `429` |
+| POST | `/auth/login` | `email`, `password`, `remember?` | `200` `{ data: Me }`; session id regenerated | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
+| POST | `/auth/logout` | — | `204`; session invalidated, CSRF token regenerated | `401` |
+| POST | `/auth/forgot-password` | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
+| POST | `/auth/reset-password` | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset` | `422` (invalid/expired token on `email`) |
+| POST | `/auth/email/verification-notification` | — | `202` `{ message }` (`200` if already verified) | `401`, `403 ACCOUNT_SUSPENDED`, `429` |
+| GET | `/auth/email/verify/{user}/{hash}` | signed query (`expires`, `signature`) | `200` `{ message, already_verified }`; no session needed | `403` (bad signature or hash), `404` |
+| GET | `/me` | — | `200` `{ data: Me }` | `401`, `403 ACCOUNT_SUSPENDED` |
+
+`Me` = `{ id (user ULID), name, email, email_verified, roles: string[], suppliers: [{ id (supplier ULID), name, slug, status, role }] }`.
+
+Emails link to the SPA, never to the API directly: reset → `FRONTEND_URL/reset-password?token=…&email=…`; verification → `FRONTEND_URL/verify-email?verify_url=<signed API URL>`. The SPA only follows a `verify_url` that starts with `VITE_API_BASE_URL/auth/email/verify/`.
+
+Passwords: 8–72 characters (`Password::defaults()`). The breached-password check (Have I Been Pwned range API) is implemented behind `AUTH_CHECK_BREACHED_PASSWORDS`, **off** until the owner approves the external call.
+
+Admins are not created through the API: `php artisan app:create-admin {email} [--super]` (prompts for name and password; audit `admin.created`).
+
 ---
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
@@ -321,6 +354,8 @@ About, Terms and Privacy pages (M14) are static SPA content in Phase 1; no API i
 
 ### 6.2 Authentication and account (`/auth`, `/me`)
 
+The register, login, logout, password-reset, verification and `GET /me` rows are **implemented** (WP-1.2, §5.5). The rest remain planned.
+
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
 | POST | `/auth/register` | Register; body `account_type: supplier` (Phase 1) or `customer` (Phase 2). Never accepts `admin`/`super_admin` | public (throttle `register`) | M08 / M15 | 1 / 2 |
@@ -331,7 +366,7 @@ About, Terms and Privacy pages (M14) are static SPA content in Phase 1; no API i
 | POST | `/auth/email/verification-notification` | Resend verification email | user (throttle) | M08 | 1 |
 | GET | `/auth/email/verify/{user}/{hash}` | Signed verification link (`{user}` = user ULID) | signed URL | M08 | 1 |
 | POST | `/auth/two-factor-challenge` | Submit TOTP / recovery code after password (admins) [R] | pending-2FA session | M33 | 1 |
-| GET | `/me` | Current user: name, email, verified flag, roles, supplier memberships (`supplier` ULID + `role`) | user | M08 | 1 |
+| GET | `/me` | Current user: name, email, verified flag, roles, supplier memberships (`supplier` ULID + `role`) — **implemented, §5.5** | user | M08 | 1 |
 | PATCH | `/me` | Update name, contact preferences | user | M15 | 1 |
 | PUT | `/me/password` | Change password (requires current password); other sessions logged out | user | M15 | 1 |
 | POST / DELETE | `/me/two-factor` | Enable+confirm / disable TOTP [R] (required for admins in production) | user | M33 | 1 |

@@ -133,6 +133,8 @@ php artisan migrate --seed           # Phase 1 tables + reference data (no users
 # Negros locations (once, from the official PSA PSGC datafile saved as CSV; see KNOWN_ISSUES KI-008):
 php artisan locations:import-psgc C:\path\to\psgc.csv --release=2025-Q1
 php artisan db:seed --class=LocationSeeder
+# edit .env: IDENTIFIER_HASH_KEY=<random 32+ characters> (hashes IPs in audit logs; never commit it)
+php artisan app:create-admin you@example.com --super   # first super admin; prompts for name and password
 php artisan serve --port=8000        # or: composer dev
 ```
 

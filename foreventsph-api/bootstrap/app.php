@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Support\ApiErrorRenderer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Sanctum first-party SPA (cookie/session) authentication for the React app.
         $middleware->statefulApi();
+
+        // API guests get a 401 JSON envelope, never a redirect to a login page.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : config('app.frontend_url').'/supplier/login');
+
+        $middleware->alias([
+            'active' => EnsureUserIsActive::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

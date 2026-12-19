@@ -204,7 +204,8 @@ Add them when Phase 1 first relies on them.
 
 | Command | Result |
 |---|---|
-| `php artisan test` | **43 passed, 231 assertions** (SQLite in memory; WP-1.1 added 27 database tests) |
+| `php artisan test` | **62 passed, 350 assertions** (SQLite in memory; WP-1.1 added 27 database tests, WP-1.2 added 16 auth API and 3 `app:create-admin` tests) |
+| `npm test` (frontend) | **30 passed, 6 files** (WP-1.2 added `supplier-auth.test.tsx` and `auth-helpers.test.ts`) |
 | `vendor/bin/pint` | **passed** |
 | `npm run typecheck` | **passed** |
 | `npm run lint` | **clean** |
