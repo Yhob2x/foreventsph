@@ -2,6 +2,8 @@
 
 You are working in **foreventsPh**, a Philippine event supplier discovery and lead-generation marketplace. Market: **Kabankalan City first, then Negros-wide. No expansion beyond Negros** (owner decision, MASTER_BLUEPRINT §1.3).
 
+**Resuming work?** Start with `progress/HANDOFF.md` (current state, next work package, local environment, open owner decisions).
+
 **Read before planning or coding:**
 1. `MASTER_BLUEPRINT.md` — governs product scope, business rules, system behavior and technical direction.
 2. `docs/UI_UX_GUIDELINES.md` — governs all frontend visuals, layout, components and UX behavior.
