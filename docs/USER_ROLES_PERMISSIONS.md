@@ -56,7 +56,7 @@ One account may hold both `customer` and `supplier` roles (a supplier who hires 
 
 ### 1.6 Recommended implementation [R]
 
-- **spatie/laravel-permission** is a **recommended dependency decision, not yet installed**. It would store the global roles (`customer`, `supplier`, `admin`, `super_admin`) and fine-grained admin permissions (e.g. `suppliers.verify`). Installing it requires approval within the Phase 1 work package.
+- **spatie/laravel-permission 8.6 is installed** (WP-1.1, 2026-12-19; teams disabled). `RoleSeeder` creates the global roles (`customer`, `supplier`, `admin`, `super_admin`) and the admin permissions of §4.2: `admin` gets all except `settings.manage` and `admins.manage`, which are `super_admin` only. `customer` and `supplier` have no global permissions; supplier access comes from `supplier_users` and Policies.
 - Alternative if the dependency is not approved: a `user_roles` pivot (or a small set of boolean/enum columns) plus Gates defined in code.
 - In both options, **business ownership is not a global role**: it is resolved through `supplier_users` in Policies.
 

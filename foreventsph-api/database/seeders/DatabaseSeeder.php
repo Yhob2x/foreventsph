@@ -2,24 +2,27 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
+/**
+ * Reference data only: no users, suppliers, reviews or other demo content (docs/DATABASE_DESIGN.md §9).
+ * Every seeder is idempotent and never overwrites values an admin may have changed.
+ */
 class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            RoleSeeder::class,
+            SupplierCategorySeeder::class,
+            EventTypeSeeder::class,
+            LocationSeeder::class,
+            ConsentTextSeeder::class,
+            PlatformSettingSeeder::class,
+            SubscriptionCatalogueSeeder::class,
         ]);
     }
 }

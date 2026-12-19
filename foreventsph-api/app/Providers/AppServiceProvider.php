@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Entitlements\EntitlementService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -15,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Entitlement lookups are cached for one request or queued job only (MASTER_BLUEPRINT §10.3).
+        $this->app->scoped(EntitlementService::class);
     }
 
     /**

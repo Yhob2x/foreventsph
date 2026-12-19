@@ -32,8 +32,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 | Phase | Goal | Status | Exit gate |
 |---|---|---|---|
-| **0 Foundation** | Two working apps, environment, documentation, design system, schema/ERD | **Awaiting review** (partly blocked) | Owner approves foundation and documents; local MySQL connected; `gd`/`intl` available |
-| **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | Not started | E2E: supplier onboarding → publish → guest finds → inquiry received |
+| **0 Foundation** | Two working apps, environment, documentation, design system, schema/ERD | **Approved 2026-12-19** (local MySQL and `gd`/`intl` still open) | Owner approves foundation and documents; local MySQL connected; `gd`/`intl` available |
+| **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | **In progress** (WP-1.1 done on SQLite) | E2E: supplier onboarding → publish → guest finds → inquiry received |
 | **2 Customer and supplier workflows** | Customer accounts, favorites, event-request capture, inquiry management, notifications, supplier dashboard | Not started | E2E customer flows; privacy review |
 | **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | Not started | Matching correctness and fairness tests; lead-quality metrics reviewed |
 | **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | Not started | §20.4 validation gate met; pricing and terms approved; payment idempotency tests |
@@ -69,7 +69,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 | WP | Work package | Modules | Status | Depends on |
 |---|---|---|---|---|
-| WP-1.1 | **Database migrations + seeds for Phase 1 tables**: users/roles, suppliers, `supplier_users`, categories, event types, locations (Negros only; only Kabankalan City active), supplier categories, service areas, services, packages, `media_assets`, portfolio items, supplier verifications, supplier inquiries, slug redirects, `audit_logs`, `platform_settings`, and the plan tables (`subscription_plans`, `subscription_features`, `subscription_limits`) with **only the default Free plan** seeded (§10.1). Seeds hold taxonomy, Free plan and settings only — **no suppliers**. Includes `EntitlementService` (default plan resolution). | M33 base | Not started | Phase 0 exit; `DATABASE_DESIGN.md` approved |
+| WP-1.1 | **Database migrations + seeds for Phase 1 tables**: users/roles, suppliers, `supplier_users`, categories, event types, locations (Negros only; only Kabankalan City active), supplier categories, service areas, services, packages, `media_assets`, portfolio items, supplier verifications, supplier inquiries, slug redirects, `audit_logs`, `platform_settings`, and the plan tables (`subscription_plans`, `subscription_features`, `subscription_limits`) with **only the default Free plan** seeded (§10.1). Seeds hold taxonomy, Free plan and settings only — **no suppliers**. Includes `EntitlementService` (default plan resolution). | M33 base | **Done on SQLite; MySQL check pending** | 29 migrations (up/down tested), reference seeders, `EntitlementService`, `locations:import-psgc`. `php artisan test` 43 passed (231 assertions). Not yet run on MySQL (KI-001) and locations not loaded until the official PSGC file is provided (KI-008) | Phase 0 exit ✓ (2026-12-19) |
 | WP-1.2 | Supplier registration, email verification, login/logout, password reset; named `login` (5/min per email + IP) and `registration` limiters; super-admin/admin creation via CLI | M08 | Not started | WP-1.1, OD-16 (log mailer until then) |
 | WP-1.3 | Taxonomy admin and public taxonomy endpoints | M13 | Not started | WP-1.1 |
 | WP-1.4 | Supplier business profile, categories, service areas (Free limit via `EntitlementService`) | M09 | Not started | WP-1.2, WP-1.3 |
@@ -180,7 +180,8 @@ Always separately approved, in any phase: deploys, git remotes/pushes, destructi
 1. **Owner reviews the foundation documents** (`MASTER_BLUEPRINT.md`, `UI_UX_GUIDELINES.md`, this roadmap, PRD, business rules and the other Phase 0 docs) and answers **OD-01, OD-02, OD-03, OD-08, OD-13, OD-16, OD-17** — or explicitly accepts the defaults in blueprint §21. PRD §8 lists further open questions (e.g. Q-01 contact-verification method, Q-03 Phase 2 event requests before matching, Q-04 inquiry confirmation wording) worth settling at the same time.
 2. **Owner creates the local MySQL database and user** by running `foreventsph-api/database/local/create-local-mysql.sql` with a chosen password, and sets it in the API's local `.env`. Check: `GET /api/v1/health` reports the database as available.
 3. **Enable the PHP `gd` and `intl` extensions** in the local `php.ini`, then confirm with `php -m`.
-4. After approval, start **Phase 1 WP-1.1 — database migrations for the Phase 1 tables plus seeds** (taxonomy, Negros locations with only Kabankalan City active, plan tables with the Free plan only, platform settings; no supplier data), with migration tests and a rollback plan.
+4. ~~Phase 1 WP-1.1~~ done on SQLite (2026-12-19). Remaining for WP-1.1: run `php artisan migrate --seed` against local MySQL once KI-001 is fixed, and load Negros locations from the official PSGC datafile (KI-008).
+5. Next: **WP-1.2** (supplier registration, email verification, login/logout, password reset), after the owner confirms OD-16 (mail provider; the log mailer is used until then).
 
 ---
 

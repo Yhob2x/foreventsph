@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-19 — Phase 1 WP-1.1: database foundation
+
+### Added — `foreventsph-api`
+- 29 migrations for the Phase 1 tables (`DATABASE_DESIGN.md` §11.1): users extension (ULID, status, 2FA, soft deletes), Spatie permission tables, locations, taxonomy, consent texts, platform settings, plan catalogue, suppliers and their memberships, categories, event types, service areas, services, packages, media assets, user profiles, verifications and evidence, portfolio albums and items, direct inquiries, notifications, audit logs, content reports, and MySQL FULLTEXT indexes. CHECK constraints and the one-default-plan generated column are MySQL-only.
+- Models with enums; status and verification fields are not mass-assignable; audit logs are append-only; `Supplier::publiclyEligible()` scope (invariant I-01).
+- `EntitlementService`: typed plan limits from the database; Phase 1 resolves every supplier to the default Free plan; fails closed.
+- Reference seeders: roles and permissions, 10 categories, 7 event types, draft consent texts (`draft-v1`, legal review pending), platform settings, the Free plan (6 photos, 3 service areas). No users or suppliers are seeded.
+- `php artisan locations:import-psgc`: builds the Negros location extract from the official PSGC datafile; only Kabankalan City is active at launch.
+- Dependency: `spatie/laravel-permission` 8.6.
+- Tests: 43 passed (231 assertions) on SQLite; Pint passed. Not yet run on MySQL (KI-001).
+
+### Blocked
+- Negros locations need the official PSGC datafile (KI-008). Local MySQL access is denied (KI-001).
+
 ## 2026-12-19 — Phase 0 foundation
 
 ### Decisions

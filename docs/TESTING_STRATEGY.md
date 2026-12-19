@@ -138,6 +138,18 @@ foreventsph-frontend:  npm run lint && npm run typecheck && npm test && npm run 
 
 Total: **16 tests, 63 assertions**. None of the Phase 0 tests touch application tables, so none uses `RefreshDatabase` yet. The health check only runs `select 1`.
 
+### 4.1a API database tests (WP-1.1): `tests/Feature/Database/`
+
+| File | What it proves |
+|---|---|
+| `SchemaTest` | Every Phase 1 table exists; Phase 2–5 tables do not; the users extension columns exist; inquiries have no customer link before Phase 2; all 29 Phase 1 migrations roll back and re-apply |
+| `ReferenceSeedTest` | Seeding twice is idempotent; 4 roles, 18 permissions, 10 categories, 7 event types, 3 consent texts, 6 settings; **no users or suppliers**; only the Free plan with the blueprint §10.2 limits; admin lacks `settings.manage`/`admins.manage`; reseeding keeps admin edits; consent hashes match the wording |
+| `LocationImportTest` | With a **fake-code** fixture: only the Negros region, provinces, cities and municipalities are imported (no barangays, Siquijor or other regions); parent and province links, including an independent city; only Kabankalan City is active; an admin's activation survives reseeding; the importer requires `--release` and rejects unmapped independent cities; the seeder skips when the file is missing |
+| `EntitlementServiceTest` | Default Free plan; typed limits read from MySQL tables; `unlimited` → null; per-request caching and `flush()`; scoped instance; fails closed (no default plan, unknown feature, wrong type, corrupt value) |
+| `ModelRulesTest` | `publiclyEligible()` excludes draft, suspended, deleted, no-area and inactive-category suppliers; ULIDs on public entities; status/verification fields not mass-assignable; 2FA secret encrypted and hidden; audit logs append-only |
+
+MySQL-only DDL (CHECK constraints, generated `default_lock`, FULLTEXT) is skipped on SQLite and must be verified on MySQL 8 (KI-001).
+
 ### 4.2 Frontend: `tests/frontend/**/*.test.ts(x)`
 
 **`tests/frontend/behavior/routing.test.tsx`** (routing and layout). The health call is mocked to stay pending.
@@ -192,7 +204,7 @@ Add them when Phase 1 first relies on them.
 
 | Command | Result |
 |---|---|
-| `php artisan test` | **16 passed, 63 assertions** (SQLite in memory) |
+| `php artisan test` | **43 passed, 231 assertions** (SQLite in memory; WP-1.1 added 27 database tests) |
 | `vendor/bin/pint` | **passed** |
 | `npm run typecheck` | **passed** |
 | `npm run lint` | **clean** |

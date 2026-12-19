@@ -1,0 +1,15 @@
+10-digit PSGC,Name,Correspondence Code,Geographic Level
+9900000000,Fictional Test Region,,Reg
+9901000000,Negros Occidental,,Prov
+9901001000,City of Kabankalan,,City
+9901002000,Ilog,,Mun
+9901002001,Fictional Barangay,,Bgy
+9902000000,Negros Oriental,,Prov
+9902001000,City of Dumaguete,,City
+9902002000,San Jose,,Mun
+9903000000,Siquijor,,Prov
+9903001000,Siquijor,,Mun
+9930200000,City of Bacolod,,City
+8800000000,Other Fictional Region,,Reg
+8801000000,Other Province,,Prov
+8801001000,San Jose,,Mun

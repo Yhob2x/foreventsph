@@ -24,7 +24,7 @@
   | `0001_01_01_000002_create_jobs_table.php` | `jobs`, `job_batches`, `failed_jobs` |
   | `2026_12_19_044817_create_personal_access_tokens_table.php` | `personal_access_tokens` (Laravel Sanctum) |
 
-- **Everything else in this document is a proposed design.** None of it is implemented yet, and the owner has not approved it.
+- **Phase 1 tables are implemented (WP-1.1, 2026-12-19)** as migrations `2026_12_19_100001` … `100029` in the order of §11.1, verified on SQLite (up, down, re-apply). The MySQL-only parts (CHECK constraints, generated `default_lock`, FULLTEXT) still need a run on MySQL 8 (KNOWN_ISSUES KI-001). Tables for Phases 2–5 remain a proposed design. The owner approved this design with Phase 0 on 2026-12-19.
 - **Migrations are written per phase** (blueprint §18), and only inside an approved work package. A table's "Phase" says when its migration is first written. No phase's tables are created ahead of time. The one deliberate split is the plan **catalogue** (`subscription_plans`, `subscription_features`, `subscription_limits`): per blueprint v2.0.2 it is created in Phase 1 with only the Free plan seeded, while subscriptions, payments and paid plans stay in Phase 4 (§11.2).
 - Column lists are complete enough to write migrations from, but they will be reviewed again in each phase's implementation plan. Any change to this document follows blueprint §22: update this document, add an ADR when the decision is architectural, and add a changelog entry.
 - **Market scope [C] (owner decision, 2026-12-19):** Kabankalan City first, then Negros-wide (Negros Occidental and Negros Oriental) only. There is no planned expansion beyond Negros. The `locations` schema stays generic (region / province / city-municipality), but **seed data covers Negros Island provinces only** (§9).
@@ -1590,10 +1590,10 @@ FR-04 (Phase 1) requires the portfolio limit to be enforced, and §10.1 forbids 
 | OD-14 | Review eligibility | `supplier_reviews` unique key and eligibility FKs |
 | OD-15 | Lead caps | `platform_settings` values |
 | OD-19 | Order in which Negros cities and municipalities open after Kabankalan | Which `locations` rows are activated after launch |
-| DB-01 [new] | Approve the `spatie/laravel-permission` dependency (or the custom fallback) | Phase 1 migration 2 |
-| DB-03 [new] (DB-02 resolved by blueprint v2.0.2) | Photo-limit counting rule (I-03: hidden items count toward the limit) | Portfolio service |
+| DB-01 | **Resolved 2026-12-19:** `spatie/laravel-permission` 8.6 installed (teams disabled) | — |
+| DB-03 | **Approved with Phase 0 (2026-12-19):** hidden items count toward the photo limit (I-03). Implemented in WP-1.6 | — |
 | DB-04 [new] | Capture raw analytics (impressions, contact clicks) from Phase 1 so "Most viewed" (§7.4) has data, vs Phase 3 per M25 | Analytics migrations |
-| DB-05 [new] | PSGC dataset release and data steward for Negros locations | `LocationSeeder` |
+| DB-05 [new] | PSGC dataset release and data steward for Negros locations. The importer exists (`php artisan locations:import-psgc`); the owner must supply the official file (KNOWN_ISSUES KI-008) | `LocationSeeder` |
 | DB-06 [new] | `supplier_unavailable_dates` in Phase 1 (if the availability filter is in the MVP) or Phase 3 | Migration order |
 
 ---

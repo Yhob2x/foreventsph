@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\LocationType;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * PSGC-coded place hierarchy. Seed data covers Negros only (MASTER_BLUEPRINT §1.3).
+ */
+#[Fillable(['parent_id', 'province_id', 'psgc_code', 'type', 'name', 'slug', 'psgc_release', 'is_active', 'sort_order'])]
+class Location extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'type' => LocationType::class,
+            'is_active' => 'boolean',
+        ];
+    }
+
+    /** @return BelongsTo<Location, $this> */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'parent_id');
+    }
+
+    /** @return BelongsTo<Location, $this> */
+    public function province(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'province_id');
+    }
+
+    /** @return HasMany<Location, $this> */
+    public function children(): HasMany
+    {
+        return $this->hasMany(Location::class, 'parent_id');
+    }
+
+    /** @param Builder<Location> $query */
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('is_active', true);
+    }
+}

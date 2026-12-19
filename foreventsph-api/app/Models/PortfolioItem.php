@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ModerationStatus;
+use App\Enums\PortfolioItemType;
+use App\Enums\PortfolioItemVisibility;
+use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * Showcased work: a processed image or an allowlisted video link (no video uploads).
+ * The photo limit is enforced by the portfolio service under a supplier row lock (invariant I-03).
+ */
+#[Fillable(['portfolio_album_id', 'caption', 'alt_text', 'sort_order'])]
+class PortfolioItem extends Model
+{
+    use HasPublicUlid, SoftDeletes;
+
+    protected function casts(): array
+    {
+        return [
+            'item_type' => PortfolioItemType::class,
+            'visibility' => PortfolioItemVisibility::class,
+            'moderation_status' => ModerationStatus::class,
+            'rights_attested_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Supplier, $this> */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    /** @return BelongsTo<PortfolioAlbum, $this> */
+    public function album(): BelongsTo
+    {
+        return $this->belongsTo(PortfolioAlbum::class, 'portfolio_album_id');
+    }
+
+    /** @return BelongsTo<MediaAsset, $this> */
+    public function mediaAsset(): BelongsTo
+    {
+        return $this->belongsTo(MediaAsset::class);
+    }
+}

@@ -13,7 +13,7 @@ mysql -u root -p < database/local/create-local-mysql.sql
 cp .env.example .env      # set DB_PASSWORD
 composer install
 php artisan key:generate
-php artisan migrate
+php artisan migrate --seed   # Phase 1 tables + reference data (no users or suppliers)
 php artisan serve         # http://localhost:8000
 ```
 Check: `curl http://localhost:8000/api/v1/health` returns `{"status":"ok", …}` (503 `degraded` if MySQL is unreachable).

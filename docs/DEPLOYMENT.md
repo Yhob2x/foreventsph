@@ -129,7 +129,10 @@ composer install
 Copy-Item .env.example .env          # Linux/macOS: cp .env.example .env   (skip if .env already exists)
 php artisan key:generate             # only on a fresh .env
 # edit .env: DB_PASSWORD=<the password from §2.3>
-php artisan migrate                  # creates the default tables in the empty local database
+php artisan migrate --seed           # Phase 1 tables + reference data (no users or suppliers)
+# Negros locations (once, from the official PSA PSGC datafile saved as CSV; see KNOWN_ISSUES KI-008):
+php artisan locations:import-psgc C:\path\to\psgc.csv --release=2025-Q1
+php artisan db:seed --class=LocationSeeder
 php artisan serve --port=8000        # or: composer dev
 ```
 
@@ -563,27 +566,33 @@ Record every production deploy and rollback in `CHANGELOG.md`: version, time, wh
 
 ## 6. CI with GitHub Actions — PLANNED
 
-**Status:** no workflow files exist yet. Neither repository has a remote; the GitHub owner and visibility are OD-17. CI workflows can be added once the repositories are pushed. **Deploy workflows** also need the host and domain (OD-01, OD-09) and explicit owner approval. Until then, deployment is manual per §5.
+**Status:** no workflow files exist yet. The code is in one public repository, `github.com/Yhob2x/foreventsph` (ADR-0003). GitHub only reads workflows from the root `.github/workflows/`, so each app gets its own workflow with `paths:` filters and `working-directory` set to its folder. **Deploy workflows** also need the host and domain (OD-01, OD-09) and explicit owner approval. Until then, deployment is manual per §5.
 
 Every pull request must pass all checks before merge (blueprint §17). The sketches below are illustrative. Pin each action to its current major version when the files are created.
 
-### 6.1 `foreventsph-frontend/.github/workflows/ci.yml`
+### 6.1 `.github/workflows/frontend-ci.yml`
 
 ```yaml
-name: CI
+name: Frontend CI
 on:
   push:
     branches: [main]
+    paths: ['foreventsph-frontend/**']
   pull_request:
+    paths: ['foreventsph-frontend/**']
 jobs:
   check:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: foreventsph-frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 26
           cache: npm
+          cache-dependency-path: foreventsph-frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -591,7 +600,7 @@ jobs:
       - run: npm run build
 ```
 
-### 6.2 `foreventsph-api/.github/workflows/ci.yml`
+### 6.2 `.github/workflows/api-ci.yml` (add the same `paths: ['foreventsph-api/**']` filters and `working-directory: foreventsph-api`)
 
 ```yaml
 name: CI

@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Admin-managed taxonomy. Rows are deactivated, never deleted (references RESTRICT).
+ */
+#[Fillable(['name', 'slug', 'description', 'icon_key', 'is_active', 'sort_order'])]
+class SupplierCategory extends Model
+{
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean'];
+    }
+
+    /** @param Builder<SupplierCategory> $query */
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('is_active', true)->orderBy('sort_order');
+    }
+}
