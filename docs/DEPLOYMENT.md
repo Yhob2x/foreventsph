@@ -37,6 +37,7 @@ Verified on the owner's machine on 2026-12-19:
 | Node.js | 26.13.0 | current LTS or newer | |
 | npm | 11.20.0 | | Use npm (a `package-lock.json` is committed). Bun 1.4.4 is installed but **not used** |
 | MySQL Server | 8.0.46, Windows service `MySQL80` | 8.0+ | `mysql.exe` is in `C:\Program Files\MySQL\MySQL Server 8.0\bin` and **not on PATH** |
+| XAMPP MariaDB (current local database) | 10.11.20, Windows service `mysql`, **127.0.0.1:3306** | — | Used for local development since 2026-12-19 (database and user `foreventsph`). MySQL 8 remains the target; verify on it before staging (KNOWN_ISSUES KI-001) |
 | Git | 2.56.0 | | One repository for the workspace (ADR-0003) |
 | Python | 3.14 | not required | |
 | Laravel installer, GitHub CLI (`gh`) | not installed | not required | |

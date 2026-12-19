@@ -197,6 +197,7 @@ Every error for a path under `api/*`, or for any request that expects JSON, is r
 | 422 | `VALIDATION_ERROR` | The submitted data is invalid. | `ValidationException` (Form Requests); `details` holds field errors |
 | 403 | `ACCOUNT_SUSPENDED` | This account is suspended. Contact foreventsPh support. | Login or any `active`-guarded route for a user whose status is not `active` (`ApiException::accountSuspended`); the session is ended |
 | 429 | `RATE_LIMITED` | Too many requests. Please wait and try again. | `ThrottleRequestsException`; `Retry-After` included |
+| 409 | `TAXONOMY_IN_USE` | This item is used by suppliers, so it cannot be deleted. Deactivate it instead. | `DELETE /admin/categories/{slug}` or `/admin/event-types/{slug}` while suppliers reference it; `details.supplier_count` |
 | 503 | `SERVICE_UNAVAILABLE` | The service is temporarily unavailable. | HTTP 503, e.g. maintenance mode |
 | 500 / other 5xx | `SERVER_ERROR` | Something went wrong on our side. (exception message if `APP_DEBUG=true` for non-HTTP exceptions) | Any unhandled exception or other 5xx HTTP exception |
 | other 4xx (incl. **400**) | `HTTP_ERROR` | The request could not be completed. | e.g. Symfony `BadRequestHttpException` (malformed request/host) |
@@ -319,6 +320,34 @@ Passwords: 8–72 characters (`Password::defaults()`). The breached-password che
 
 Admins are not created through the API: `php artisan app:create-admin {email} [--super]` (prompts for name and password; audit `admin.created`).
 
+### 5.6 Taxonomy — implemented (WP-1.3)
+
+Taxonomy rows are addressed by **slug**, in admin routes too (they have no ULID and their slugs are public anyway). A slug is set once, on creation, and cannot be changed, because public URLs use it. Tested in `tests/Feature/Api/TaxonomyApiTest.php`.
+
+**Public** (no sign-in; inactive rows are never returned):
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/categories` | `{ data: [{ slug, name, description, icon_key, published_supplier_count }] }`, active only, by name. The count is a real count of publicly eligible suppliers (published, active category, at least one service area) |
+| GET | `/categories/{slug}` | One category, same shape. **404** when the category is inactive **or has no publicly eligible supplier**, so no empty category page exists (blueprint §19) |
+| GET | `/event-types` | `{ data: [{ slug, name }] }`, active only |
+| GET | `/locations?type=&parent=` | `{ data: [{ slug, name, type, psgc_code, parent: { slug, name } \| null }] }`, active only. `type` ∈ region, province, city, municipality, barangay (422 otherwise); `parent` = parent slug |
+| GET | `/locations/{slug}` | One active location; 404 when inactive |
+
+**Admin** (`auth:sanctum`, `active`, `can:taxonomy.manage` → roles `admin` and `super_admin`; every write is audited as `taxonomy.<kind>.<created|updated|deleted>` with before/after values):
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| GET | `/admin/categories` | — | `200` all categories incl. inactive: `slug, name, description, icon_key, is_active, sort_order, supplier_count, updated_at` | 401, 403 |
+| POST | `/admin/categories` | `name` (2–100), `slug?` (lowercase-hyphen, unique; generated from the name when empty), `description?` (≤1000), `icon_key?` (Lucide name), `is_active?`, `sort_order?` | `201` | 422 |
+| PATCH | `/admin/categories/{slug}` | `name?`, `description?`, `icon_key?`, `is_active?`, `sort_order?` (`slug` is ignored) | `200` | 404, 422 |
+| DELETE | `/admin/categories/{slug}` | — | `204` | `409 TAXONOMY_IN_USE` when suppliers use it: deactivate instead |
+| GET / POST / PATCH / DELETE | `/admin/event-types[/{slug}]` | as categories, fields `name`, `slug?` (create), `is_active?`, `sort_order?` | as categories | as categories |
+| GET | `/admin/locations?type=&active=&q=` | — | `200` all locations with `psgc_code, psgc_release, parent, is_active, sort_order, supplier_count` | 401, 403, 422 |
+| PATCH | `/admin/locations/{slug}` | `is_active?`, `sort_order?` only | `200` | 404, 422 |
+
+**Deviation from §6.6 [R]:** admins cannot create, rename or delete locations. Places come only from the official PSGC import (`locations:import-psgc`), which keeps the list to Negros (§1.3) and avoids hand-typed codes. Admins activate places as the service expands.
+
 ---
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
@@ -332,11 +361,11 @@ All paths are relative to `/api/v1`. Each work package must confirm the final sh
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
 | GET | `/home` | Homepage payload: categories with published-supplier counts, recently published suppliers (no fabricated stats) [R] | public | M01 | 1 |
-| GET | `/categories` | Active categories | public | M03 | 1 |
-| GET | `/categories/{slug}` | Category detail + SEO fields; 404 when no published suppliers (no empty category pages, blueprint §19) | public | M03 | 1 |
-| GET | `/event-types` | Event types (Wedding, Birthday, …) | public | M02 | 1 |
-| GET | `/locations` | Locations (`?parent=`, `?type=province\|city\|municipality`), only active ones (Kabankalan first, then Negros-wide per §1.3) | public | M04 | 1 |
-| GET | `/locations/{slug}` | Location detail + SEO fields | public | M04 | 1 |
+| GET | `/categories` | Active categories — **implemented, §5.6** | public | M03 | 1 |
+| GET | `/categories/{slug}` | Category detail + SEO fields; 404 when no published suppliers (no empty category pages, blueprint §19)  — **implemented, §5.6 (SEO fields TBD)** | public | M03 | 1 |
+| GET | `/event-types` | Event types (Wedding, Birthday, …) — **implemented, §5.6** | public | M02 | 1 |
+| GET | `/locations` | Locations (`?parent=`, `?type=province\|city\|municipality`), only active ones (Kabankalan first, then Negros-wide per §1.3)  — **implemented, §5.6** | public | M04 | 1 |
+| GET | `/locations/{slug}` | Location detail + SEO fields — **implemented, §5.6 (SEO fields TBD)** | public | M04 | 1 |
 | GET | `/suppliers` | Search/filter: `q, category, location, event, budget_max, date, verified, sort (relevance\|newest\|most_viewed\|price_asc), page, per_page` (blueprint §7) | public | M02 | 1 |
 | GET | `/suppliers/{slug}` | Published profile: business info, categories, service areas, services, packages, verified badge. 301-style redirect hint for an old slug [R] | public | M05 | 1 |
 | GET | `/suppliers/{slug}/portfolio` | Visible portfolio items with variant URLs (`thumb`, `card`, `large`) and allowed external video links | public | M06 | 1 |
@@ -467,10 +496,10 @@ All admin endpoints require `admin` (or `super_admin`), verified email and, in p
 | GET | `/admin/verifications/{verification}` | Evidence (short-lived signed URLs for private files) | admin | M12 | 1 |
 | POST | `/admin/verifications/{verification}/approve`, `/request-info`, `/reject` | Decision with written reason | admin | M12 | 1 |
 | POST | `/admin/suppliers/{supplier}/verification/revoke` | Revoke badge with reason | admin | M12 | 1 |
-| GET / POST | `/admin/categories` | List / create category | admin | M13 | 1 |
-| PATCH / DELETE | `/admin/categories/{category}` | Edit / deactivate (no hard delete when in use) | admin | M13 | 1 |
-| GET / POST / PATCH / DELETE | `/admin/event-types[/{eventType}]` | Event type CRUD | admin | M13 | 1 |
-| GET / POST / PATCH / DELETE | `/admin/locations[/{location}]` | Location CRUD and activation (Negros only, §1.3) | admin | M13 | 1 |
+| GET / POST | `/admin/categories` | List / create category — **implemented, §5.6** | admin | M13 | 1 |
+| PATCH / DELETE | `/admin/categories/{category}` | Edit / deactivate (no hard delete when in use) — **implemented, §5.6** | admin | M13 | 1 |
+| GET / POST / PATCH / DELETE | `/admin/event-types[/{eventType}]` | Event type CRUD — **implemented, §5.6** | admin | M13 | 1 |
+| GET / POST / PATCH / DELETE | `/admin/locations[/{location}]` | Location CRUD and activation — **implemented as list + activation only (§5.6)** (Negros only, §1.3) | admin | M13 | 1 |
 | GET | `/admin/portfolio-items` | Moderation list (`?reported=1`) | admin | M33 | 1 |
 | POST | `/admin/portfolio-items/{portfolioItem}/hide`, `/restore` | Takedown / restore with reason | admin | M33 | 1 |
 | GET | `/admin/reports` | Abuse/takedown reports | admin | M33 | 1 |

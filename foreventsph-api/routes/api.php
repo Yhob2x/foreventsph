@@ -1,11 +1,17 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
+use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\PasswordResetController;
 use App\Http\Controllers\Api\Auth\RegisterController;
 use App\Http\Controllers\Api\Auth\SessionController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\Taxonomy\CategoryController;
+use App\Http\Controllers\Api\Taxonomy\EventTypeController;
+use App\Http\Controllers\Api\Taxonomy\LocationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -39,7 +45,32 @@ Route::prefix('v1')
             });
         });
 
+        // Public taxonomy (M03, M04). Inactive rows are never returned.
+        Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+        Route::get('/categories/{category:slug}', [CategoryController::class, 'show'])->name('categories.show');
+        Route::get('/event-types', [EventTypeController::class, 'index'])->name('event-types.index');
+        Route::get('/locations', [LocationController::class, 'index'])->name('locations.index');
+        Route::get('/locations/{location:slug}', [LocationController::class, 'show'])->name('locations.show');
+
         Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::get('/me', MeController::class)->name('me');
         });
+
+        // Admin taxonomy (M13): admin and super_admin via the `taxonomy.manage` permission.
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:taxonomy.manage'])
+            ->group(function () {
+                Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
+                Route::post('/categories', [AdminCategoryController::class, 'store'])->name('categories.store');
+                Route::patch('/categories/{category:slug}', [AdminCategoryController::class, 'update'])->name('categories.update');
+                Route::delete('/categories/{category:slug}', [AdminCategoryController::class, 'destroy'])->name('categories.destroy');
+
+                Route::get('/event-types', [AdminEventTypeController::class, 'index'])->name('event-types.index');
+                Route::post('/event-types', [AdminEventTypeController::class, 'store'])->name('event-types.store');
+                Route::patch('/event-types/{eventType:slug}', [AdminEventTypeController::class, 'update'])->name('event-types.update');
+                Route::delete('/event-types/{eventType:slug}', [AdminEventTypeController::class, 'destroy'])->name('event-types.destroy');
+
+                Route::get('/locations', [AdminLocationController::class, 'index'])->name('locations.index');
+                Route::patch('/locations/{location:slug}', [AdminLocationController::class, 'update'])->name('locations.update');
+            });
     });

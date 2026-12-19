@@ -2,6 +2,24 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-19 — Phase 1 WP-1.3: taxonomy
+
+### Added — `foreventsph-api`
+- Public `GET /categories`, `/categories/{slug}` (404 when empty or inactive), `/event-types`, `/locations`, `/locations/{slug}` (API_DOCUMENTATION §5.6).
+- Admin (`taxonomy.manage`): categories and event types list/create/update/delete, location list and activation. Slugs are fixed after creation; deleting an item suppliers use returns `409 TAXONOMY_IN_USE`. Every change is audited with before/after values.
+- Decision [R]: admins activate locations but cannot add or rename them; places come only from the PSGC import.
+- Tests: 75 passed (441 assertions); Pint passed.
+
+### Added — `foreventsph-frontend`
+- `/admin/login` (refuses non-admin accounts), admin shell with sidebar, `/admin` overview, category and event type management with dialogs, location activation with URL filters.
+- Tests: 47 passed (7 files); lint, typecheck and build passed.
+
+### Fixed
+- Two migrations produced index names longer than MySQL's 64-character limit (`subscription_limits`, `supplier_category_assignments`). They now use short explicit names, and `SchemaTest` guards the limit. SQLite tests could not catch this.
+
+### Infrastructure (local)
+- The `foreventsph` database user was created on the local XAMPP MariaDB 10.11 (port 3306) with the owner's approval; all migrations, rollback and seeders verified there.
+
 ## 2026-12-19 — Phase 1 WP-1.2: supplier accounts
 
 ### Added — `foreventsph-api`

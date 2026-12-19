@@ -30,6 +30,31 @@ class SchemaTest extends TestCase
         'payment_transactions', 'featured_placements', 'supplier_reviews',
     ];
 
+    /**
+     * MySQL and MariaDB reject identifiers longer than 64 characters; SQLite does not,
+     * so the test database would not catch an over-long auto-generated index name.
+     */
+    public function test_index_and_foreign_key_names_fit_mysql_identifier_limit(): void
+    {
+        $tooLong = [];
+
+        foreach (Schema::getTables() as $table) {
+            foreach (Schema::getIndexes($table['name']) as $index) {
+                if (strlen($index['name']) > 64) {
+                    $tooLong[] = $index['name'];
+                }
+            }
+            foreach (Schema::getForeignKeys($table['name']) as $foreignKey) {
+                $name = $foreignKey['name'] ?? $table['name'].'_'.implode('_', $foreignKey['columns']).'_foreign';
+                if (strlen($name) > 64) {
+                    $tooLong[] = $name;
+                }
+            }
+        }
+
+        $this->assertSame([], $tooLong, 'Give these indexes an explicit short name');
+    }
+
     public function test_phase_1_tables_exist_and_later_phase_tables_do_not(): void
     {
         foreach (self::PHASE_1_TABLES as $table) {

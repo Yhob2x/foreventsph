@@ -5,10 +5,10 @@ Status: open unless stated.
 
 | ID | Sev | Issue | Impact | Suggested fix |
 |---|---|---|---|---|
-| KI-001 | high | Local MySQL rejects the `foreventsph` user (`Access denied`, checked 2026-12-19): the script has not been run, or the password in `.env` differs from the one in the script | `/api/v1/health` reports `degraded`; the WP-1.1 migrations, CHECK constraints, generated column and FULLTEXT indexes have only been verified on SQLite | Owner edits the password in `foreventsph-api/database/local/create-local-mysql.sql`, runs it as MySQL root, then sets `DB_PASSWORD` in `foreventsph-api/.env` and runs `php artisan migrate` |
+| KI-001 | medium | **Partly resolved 2026-12-19.** The app now runs on the local XAMPP MariaDB 10.11 (port 3306) with the `foreventsph` user. Real MySQL 8 has not been tested: the `MySQL80` service no longer answers on 127.0.0.1:3306 | MariaDB is close to MySQL 8 but not identical (JSON is an alias for LONGTEXT, collations differ) | Run the migrations and tests once on MySQL 8 (CI service container or a separate port) before staging |
 | KI-002 | medium | PHP `gd` and `intl` extensions are not enabled | Phase 1 image processing (WebP variants, EXIF stripping) and locale formatting will fail | Enable `extension=gd` and `extension=intl` in your `php.ini` (find it with `php --ini`) (DLLs must exist in `ext/`), then verify with `php -m` |
 | KI-003 | — | **Resolved 2026-12-19.** Repository identity set to the owner's GitHub no-reply address (repository only); pushed to `github.com/Yhob2x/foreventsph` (ADR-0003) | — | — |
-| KI-004 | low | Frontend production JS is one 531 kB chunk (170 kB gzip) | Slower first load on mobile | Phase 1: lazy-load routes with `React.lazy` / route-level code splitting |
+| KI-004 | low | Frontend production JS is one 664 kB chunk (209 kB gzip) after WP-1.3 | Slower first load on mobile; admin code ships to every visitor | Lazy-load the admin and supplier areas with route-level code splitting |
 | KI-005 | low | Font family (Geist) and favicon are provisional | Brand not final | Owner decision OD-13 |
 | KI-006 | low | `/up` (Laravel's built-in health route) renders an HTML page for browsers and does not check the database | Could be confused with `/api/v1/health` | Use `/api/v1/health` for monitoring. Optionally remove `/up` in Phase 1 |
 | KI-007 | low | Laravel skeleton advertised Laravel Boost in its CLAUDE.md/AGENTS.md | Replaced with project instructions; Boost not installed | Owner decision OD-18 |

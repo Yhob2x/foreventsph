@@ -1,0 +1,29 @@
+import { Link } from 'react-router'
+import { usePageTitle } from '@/hooks/use-page-title'
+
+const SECTIONS = [
+  { to: '/admin/taxonomy/categories', title: 'Categories', text: 'The supplier categories customers browse.' },
+  { to: '/admin/taxonomy/event-types', title: 'Event types', text: 'Weddings, birthdays and other occasions suppliers serve.' },
+  { to: '/admin/taxonomy/locations', title: 'Locations', text: 'Turn on places as foreventsPh expands across Negros.' },
+]
+
+/** Admin overview (WP-1.3). Verification, moderation and reports arrive in later work packages. */
+export function AdminOverviewPage() {
+  usePageTitle('Admin')
+
+  return (
+    <div className="px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+      <ul className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {SECTIONS.map((section) => (
+          <li key={section.to}>
+            <Link to={section.to} className="block h-full rounded-lg border border-border p-5 hover:bg-muted">
+              <span className="font-medium">{section.title}</span>
+              <span className="mt-1 block text-sm text-muted-foreground">{section.text}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

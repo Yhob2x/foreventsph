@@ -48,7 +48,7 @@ return new class extends Migration
             $table->string('value', 64);
             $table->timestamps();
 
-            $table->unique(['subscription_plan_id', 'subscription_feature_id']);
+            $table->unique(['subscription_plan_id', 'subscription_feature_id'], 'subscription_limits_plan_feature_unique');
         });
     }
 

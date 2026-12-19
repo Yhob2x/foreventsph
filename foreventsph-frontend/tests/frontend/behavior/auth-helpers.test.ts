@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { isTrustedVerifyUrl } from '@/lib/auth/api'
-import { safeSupplierRedirect } from '@/lib/auth/redirect'
+import { safeAdminRedirect, safeSupplierRedirect } from '@/lib/auth/redirect'
+import { isAdmin } from '@/lib/auth/roles'
+import { createMe } from '../fixtures/me'
 
 describe('safeSupplierRedirect', () => {
   it.each([
@@ -11,6 +13,27 @@ describe('safeSupplierRedirect', () => {
     ['/admin', '/supplier'],
   ])('%s -> %s', (input, expected) => {
     expect(safeSupplierRedirect(input)).toBe(expected)
+  })
+})
+
+describe('safeAdminRedirect', () => {
+  it.each([
+    ['/admin/taxonomy/locations', '/admin/taxonomy/locations'],
+    ['/admin/login', '/admin'],
+    ['/supplier', '/admin'],
+    ['//evil.example/admin', '/admin'],
+    [null, '/admin'],
+  ])('%s -> %s', (input, expected) => {
+    expect(safeAdminRedirect(input)).toBe(expected)
+  })
+})
+
+describe('isAdmin', () => {
+  it('accepts admin and super_admin only', () => {
+    expect(isAdmin(createMe({ roles: ['admin'] }))).toBe(true)
+    expect(isAdmin(createMe({ roles: ['super_admin'] }))).toBe(true)
+    expect(isAdmin(createMe({ roles: ['supplier'] }))).toBe(false)
+    expect(isAdmin(null)).toBe(false)
   })
 })
 

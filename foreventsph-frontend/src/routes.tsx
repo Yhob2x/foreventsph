@@ -1,6 +1,13 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { RequireAdmin } from '@/components/auth/require-admin'
 import { RequireSupplier } from '@/components/auth/require-supplier'
+import { AdminLayout } from '@/layouts/admin-layout'
 import { PublicLayout } from '@/layouts/public-layout'
+import { AdminCategoriesPage } from '@/pages/admin/categories'
+import { AdminEventTypesPage } from '@/pages/admin/event-types'
+import { AdminLocationsPage } from '@/pages/admin/locations'
+import { AdminLoginPage } from '@/pages/admin/login'
+import { AdminOverviewPage } from '@/pages/admin/overview'
 import { ForgotPasswordPage } from '@/pages/auth/forgot-password'
 import { ResetPasswordPage } from '@/pages/auth/reset-password'
 import { VerifyEmailPage } from '@/pages/auth/verify-email'
@@ -13,7 +20,7 @@ import { SupplierRegisterPage } from '@/pages/supplier/register'
 
 /**
  * Route tree (UI_UX_GUIDELINES §18). The supplier area gets its own dashboard
- * layout in WP-1.3+; customer (/account) and admin (/admin) areas come later.
+ * layout later; the customer area (/account) arrives in Phase 2.
  */
 export const routes: RouteObject[] = [
   {
@@ -22,6 +29,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomePage /> },
       { path: 'supplier/register', element: <SupplierRegisterPage /> },
       { path: 'supplier/login', element: <SupplierLoginPage /> },
+      { path: 'admin/login', element: <AdminLoginPage /> },
       { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'reset-password', element: <ResetPasswordPage /> },
       { path: 'verify-email', element: <VerifyEmailPage /> },
@@ -33,6 +41,21 @@ export const routes: RouteObject[] = [
         children: [{ index: true, element: <SupplierOverviewPage /> }],
       },
       { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  {
+    path: 'admin',
+    element: <RequireAdmin />,
+    children: [
+      {
+        element: <AdminLayout />,
+        children: [
+          { index: true, element: <AdminOverviewPage /> },
+          { path: 'taxonomy/categories', element: <AdminCategoriesPage /> },
+          { path: 'taxonomy/event-types', element: <AdminEventTypesPage /> },
+          { path: 'taxonomy/locations', element: <AdminLocationsPage /> },
+        ],
+      },
     ],
   },
 ]

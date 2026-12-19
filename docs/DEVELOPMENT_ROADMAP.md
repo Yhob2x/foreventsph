@@ -71,7 +71,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 |---|---|---|---|---|
 | WP-1.1 | **Database migrations + seeds for Phase 1 tables**: users/roles, suppliers, `supplier_users`, categories, event types, locations (Negros only; only Kabankalan City active), supplier categories, service areas, services, packages, `media_assets`, portfolio items, supplier verifications, supplier inquiries, slug redirects, `audit_logs`, `platform_settings`, and the plan tables (`subscription_plans`, `subscription_features`, `subscription_limits`) with **only the default Free plan** seeded (§10.1). Seeds hold taxonomy, Free plan and settings only — **no suppliers**. Includes `EntitlementService` (default plan resolution). | M33 base | **Done on SQLite; MySQL check pending** | 29 migrations (up/down tested), reference seeders, `EntitlementService`, `locations:import-psgc`. `php artisan test` 43 passed (231 assertions). Not yet run on MySQL (KI-001) and locations not loaded until the official PSGC file is provided (KI-008) | Phase 0 exit ✓ (2026-12-19) |
 | WP-1.2 | Supplier registration, email verification, login/logout, password reset; named `login` (5/min per email + IP) and `registration` limiters; super-admin/admin creation via CLI | M08 | **Done** (SQLite; mail via log mailer) | WP-1.1, OD-16 (log mailer until then) |
-| WP-1.3 | Taxonomy admin and public taxonomy endpoints | M13 | Not started | WP-1.1 |
+| WP-1.3 | Taxonomy admin and public taxonomy endpoints | M13 | **Done** (2026-12-19; also verified on local MariaDB) | WP-1.1 |
 | WP-1.4 | Supplier business profile, categories, service areas (Free limit via `EntitlementService`) | M09 | Not started | WP-1.2, WP-1.3 |
 | WP-1.5 | Services and packages | M10 | Not started | WP-1.4 |
 | WP-1.6 | Portfolio upload pipeline (validation, private originals, queued WebP variants, EXIF strip, Free limit with row lock, reorder/captions/visibility); named `uploads` limiter | M11 | Not started | WP-1.4, WP-0.7 (`gd`) |
@@ -182,7 +182,8 @@ Always separately approved, in any phase: deploys, git remotes/pushes, destructi
 3. **Enable the PHP `gd` and `intl` extensions** in the local `php.ini`, then confirm with `php -m`.
 4. ~~Phase 1 WP-1.1~~ done on SQLite (2026-12-19). Remaining for WP-1.1: run `php artisan migrate --seed` against local MySQL once KI-001 is fixed, and load Negros locations from the official PSGC datafile (KI-008).
 5. WP-1.2 done 2026-12-19: supplier registration, email verification, login/logout, password reset, `/me`, named limiters, `app:create-admin`, and the SPA screens. Emails go to the log mailer until OD-16.
-6. Next: **WP-1.3** per the table above.
+6. WP-1.3 done 2026-12-19: public taxonomy endpoints, admin management of categories, event types and location activation, admin sign-in and admin shell in the SPA.
+7. Next: **WP-1.4** (supplier business profile, categories, service areas).
 
 ---
 

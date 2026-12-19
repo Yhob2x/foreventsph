@@ -16,8 +16,8 @@ return new class extends Migration
             $table->unsignedInteger('sort_order')->default(0);
             $table->timestamps();
 
-            $table->unique(['supplier_id', 'supplier_category_id']);
-            $table->index(['supplier_category_id', 'supplier_id']);
+            $table->unique(['supplier_id', 'supplier_category_id'], 'supplier_category_assignments_unique');
+            $table->index(['supplier_category_id', 'supplier_id'], 'supplier_category_assignments_category_index');
         });
     }
 
