@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-19 during WP-1.10 guest inquiry and Messenger handoff implementation._
+_Last updated 2026-12-19 after WP-1.10 synthetic Edge browser verification._
 
 Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/UI_UX_GUIDELINES.md, docs/adr/ and docs/DEVELOPMENT_ROADMAP.md.
 
@@ -18,7 +18,7 @@ Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/
 | WP-1.7 verification and publication review | Code/tests committed; additive migration applied; API/SPA route smoke checks passed. Full account-level supplier/admin workflow still needs real test accounts. | 308109b |
 | WP-1.8 public supplier discovery API | Implemented, tested and committed. | 9100c45 |
 | WP-1.9 public SPA pages | Done: SPA, API-driven build-time prerender and synthetic-fixture browser verification. KI-017 resolved. | 810d27b + 026a50c |
-| WP-1.10 | In progress: supplier inbox, guest inquiry submission, consent capture, spam/rate limiting, Facebook URL conversion and Messenger clipboard handoff implemented; full verification and OD-11 legal approval remain open | working tree |
+| WP-1.10 | Implementation and synthetic browser QA passed; OD-11 legal approval and provisional rate-limit review remain open | working tree |
 
 ### Latest verification
 - API full suite after public inquiry implementation: **139 passed (877 assertions)**; Pint --test passed (208 files).
@@ -29,8 +29,9 @@ Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/
 - Chrome headless browser verification passed for populated home, directory, category, location and supplier SPA routes using a synthetic HTTP API fixture. The same fixture generated and browser-verified static HTML for /, /explore, /categories/photography/, /locations/kabankalan-city/ and /suppliers/sample-photo-studio/. Final dist was rebuilt against the real local API and contains only / and /explore because no real published supplier/location data exists.
 - WP-1.8 local MariaDB requests return 200 for /suppliers, /suppliers?q=photography, /suppliers?sort=price_low&per_page=12, and /categories/photography/suppliers. No public supplier/location records exist locally; the location slug route returns 404 until the PSGC data is imported.
 - MySQL FULLTEXT query path was exercised against MariaDB with an empty result set and returned 200.
-- No browser-authenticated workflow test was run: the handoff confirms no local admin account; no admin or supplier account was created for this task.
-- API and frontend dev servers are running locally on 127.0.0.1:8000 and 127.0.0.1:5173. Queue worker is not running.
+- WP-1.10 synthetic Edge browser test passed against the isolated fixture API on 127.0.0.1:8101 and Vite on 127.0.0.1:5174. Verified the public CTA, inquiry form, 390×844 mobile layout, 1440×900 desktop layout, real clipboard write/read, Messenger destination handoff, and simulated popup-blocked/clipboard-denied fallbacks. No actual Messenger login or message send occurred; popup was intercepted. No local MariaDB data, supplier accounts or real customer data were used.
+- No authenticated supplier-inbox workflow was run because there is no approved local supplier test account. No admin or supplier account was created.
+- The original API and frontend dev servers remain on 127.0.0.1:8000 and 127.0.0.1:5173. The temporary WP-1.10 fixture and Vite servers were stopped after QA. Queue worker is not running.
 
 ## 2. WP-1.7 delivered and smoke-tested
 
@@ -91,4 +92,4 @@ Obtain explicit approval before deployment, destructive DB operations, account/c
 1. Review WP-1.8 code/docs and run the final verification commands after any edits.
 2. If the owner provides/approves existing test accounts, finish authenticated WP-1.7 supplier submission and admin decision/download/publication smoke tests.
 3. WP-1.9 is complete. Set VITE_PUBLIC_SITE_URL to the approved production origin when OD-01 is decided; keep noindex until legal/domain/launch gates are approved. Load official PSGC data (KI-008) and use approved published suppliers to generate the live category/location/profile route set. OD-13 provisional font/text wordmark remains in use.
-4. WP-1.10 is in progress. Supplier inbox API and SPA are implemented; customer email/OTP verification is not required and the inbox no longer filters on `contact_verified_at`. Remaining: public guest submission, versioned consent capture, active named inquiries limiter, spam heuristic, supplier Messenger destination configuration, clipboard-copy + open-Messenger handoff, public inquiry dialog/sheet, and E2E/leakage checks. Customer email notification is not part of this workflow.
+4. WP-1.10 implementation and automated/browser verification are in place. The synthetic Edge browser check is `foreventsph-frontend/scripts/wp-1-10-browser-check.mjs`; it uses the isolated `scripts/public-browser-fixture.mjs` API and does not touch MariaDB. Remaining gates: obtain DPO/legal approval for OD-11 consent/privacy wording before real customer inquiries, and review/approve the provisional limiter thresholds (5/hour per IP; 3/day per contact per supplier). Customer email/OTP verification and customer email notification are not part of this workflow. Do not mark WP-1.10 complete until these owner/legal decisions are resolved.

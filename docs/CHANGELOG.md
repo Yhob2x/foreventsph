@@ -2,7 +2,7 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
-## 2026-12-19 - Phase 1 WP-1.10 guest inquiry and Messenger handoff (in progress)
+## 2026-12-19 - Phase 1 WP-1.10 guest inquiry and Messenger handoff (browser-verified; legal gate open)
 
 ### Added
 - Added supplier-scoped inquiry list, detail and status-update API endpoints. Non-spam inquiries are returned without requiring customer email/OTP verification; accepted supplier membership is enforced and inquiry IDs are ULIDs.
@@ -17,8 +17,9 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 ### Verification
 - API full suite: **139 passed (877 assertions)**; Pint `--test` passed for all 208 PHP files.
 - Frontend full suite: **72 passed (14 files)**; typecheck passed; oxlint **0 warnings / 0 errors**; production build and prerender passed. Main JS 728.19 kB (224.36 kB gzip); existing KI-004 bundle warning remains.
+- Synthetic Edge browser workflow passed at 390×844 and 1440×900 using a local fixture API only: CTA/dialog, form submission, real browser clipboard write/read, Messenger destination handoff, manual fallback when popup is blocked, and manual-copy fallback when clipboard permission is denied. No real Messenger account/session was opened; popup behavior was intercepted in the test harness. No local MariaDB data was read or changed.
 - No new migration or local MariaDB data change. Automated consent uses the existing draft seed and is not approved for real customer use until OD-11 legal/DPO review. No external email provider, live customer data, commit, push or deployment.
-- Remaining: real-browser handoff verification and OD-11 DPO/legal consent/privacy sign-off. Provisional inquiry limits are active at 5/hour per IP and 3/day per contact per supplier. Customer email/OTP verification and email notification are out of scope.
+- Remaining: OD-11 DPO/legal consent/privacy sign-off and owner review of provisional inquiry limits (5/hour per IP; 3/day per contact per supplier). Customer email/OTP verification and email notification are out of scope.
 
 ## 2026-12-19 - Phase 1 WP-1.9 completion: SEO prerender and browser QA
 

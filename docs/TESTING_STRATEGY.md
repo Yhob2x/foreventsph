@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-19 |
-| Status | **Phase 0: unit/feature/component suites implemented and passing; E2E, accessibility automation, performance and MySQL-specific suites PLANNED** |
+| Status | **Unit/feature/component suites implemented; WP-1.10 synthetic browser check passed; full Playwright E2E, accessibility automation, performance and MySQL-specific suites PLANNED** |
 | Governed by | [`MASTER_BLUEPRINT.md`](../MASTER_BLUEPRINT.md) §6.2 (NFRs), §17, §18 · [`architecture.md`](./architecture.md) · [`DEPLOYMENT.md`](./DEPLOYMENT.md) |
 
 > Tags: **[C]** confirmed, **[R]** recommended (binding once approved), **[TBD]** open decision (OD id from blueprint §21).
@@ -44,6 +44,7 @@
 | HTTP mocking (frontend) | Module mocks with `vi.mock` at the feature `api.ts` boundary | IMPLEMENTED. MSW is an option once many endpoints exist [R] |
 | Coverage | PHP: PCOV or Xdebug (neither installed). JS: `@vitest/coverage-v8` (not installed) | PLANNED [R] |
 | E2E | Playwright (`@playwright/test`) | PLANNED [R], not installed |
+| Interim browser smoke | Microsoft Edge headless + Chrome DevTools Protocol; `scripts/wp-1-10-browser-check.mjs` | IMPLEMENTED for WP-1.10 synthetic inquiry flow; not a replacement for Playwright |
 | Accessibility automation | `@axe-core/playwright` in E2E; optionally `vitest-axe` in component tests | PLANNED [R] |
 | Performance | Lighthouse CI (public pages), k6 (API load) | PLANNED [R] |
 
@@ -204,7 +205,7 @@ MySQL-only DDL (CHECK constraints, generated `default_lock`, FULLTEXT) is skippe
 
 Shared helpers: `tests/frontend/support/setup.ts` (jest-dom, cleanup), `tests/frontend/support/render-with-providers.tsx`, and `tests/frontend/fixtures/health.ts` (`createHealth`).
 
-Total: **66 tests in 11 files**.
+At the Phase 0 baseline this section covered **66 tests in 11 files**. The current frontend suite is **72 tests in 14 files**; see §5.
 
 ### 4.3 Not covered yet
 
@@ -221,16 +222,16 @@ Add them when Phase 1 first relies on them.
 
 | Command | Result |
 |---|---|
-| `php artisan test` | **121 passed, 781 assertions** (SQLite in memory; includes 9 portfolio and 11 verification/publication API tests; new evidence-ULID migration tested) |
-| `vendor/bin/pint --test` | **passed** |
+| `php artisan test` | **139 passed, 877 assertions** (SQLite in memory; WP-1.10 public inquiry and supplier inbox coverage included) |
+| `vendor/bin/pint --test` | **passed** for all 208 PHP files |
 | `npm run typecheck` | **passed** |
 | `npm run lint` | **clean; 0 warnings, 0 errors** |
-| `npm test` | **66 passed, 11 files** (includes 3 verification UI tests, 3 portfolio UI tests and 3 services/packages UI tests) |
-| `npm run build` | **succeeded**; portfolio chunk 8.31 kB (3.16 kB gzip), services/packages chunk 16.16 kB (3.94 kB gzip), main JS 719.28 kB (222.38 kB gzip). Existing main-chunk warning KI-004 remains. |
-| `git diff --check` | **passed** (after final documentation update) |
-| Local storage setup | `php artisan storage:link` succeeded; `public/storage` is a junction to `storage/app/public`. `.env` has `QUEUE_CONNECTION=database`; queue worker was not left running. |
-| Live API/SPA smoke test | **Not run for WP-1.7.** API feature tests use SQLite in memory; the real local DB remains XAMPP MariaDB 10.11.20 on 3306 with 29 migrations Ran and the additive evidence-ULID migration Pending owner approval. |
-| MySQL concurrency/locking, E2E, a11y automation, performance | **Not run.** SQLite does not prove real MySQL row-lock concurrency; Playwright and automated accessibility suites remain pending.
+| `npm test` | **72 passed, 14 files** |
+| `npm run build` | **succeeded** with prerender; main JS 728.19 kB (224.36 kB gzip). Existing KI-004 bundle warning remains. |
+| `node --check scripts/public-browser-fixture.mjs` and `node --check scripts/wp-1-10-browser-check.mjs` | **passed** |
+| `node scripts/wp-1-10-browser-check.mjs` | **passed** in headless Edge: 390×844 and 1440×900 layouts, clipboard write/read, Messenger destination handoff, popup-blocked and clipboard-denied fallbacks; synthetic fixture only, no real Messenger session |
+| Local database safety | No new migration or local MariaDB data change for WP-1.10 browser QA. The fixture API returns synthetic responses and does not connect to Laravel/MariaDB. All 30 local migrations were already applied for WP-1.7. |
+| MySQL concurrency/locking, full Playwright E2E, axe accessibility automation, performance | **Not run.** SQLite does not prove real MySQL row-lock concurrency; Playwright is not installed.
 
 Update this table each time a work package is handed off, with the date and the exact commands.
 
@@ -308,7 +309,7 @@ The twelve workflows come from the master prompt (blueprint §17 [C]). Each is a
 | 3 | Upload portfolio | 1 | M11 | JPEG/PNG/WebP accepted; wrong type or size rejected with a message; plan photo limit enforced (Free: 6); reorder and captions persist; variants appear after the queue job |
 | 4 | Admin verifies and publishes supplier | 1 | M12, M33 | Supplier submits business-activity evidence (no government ID); admin reviews and approves / requests information / rejects / revokes with required reasons where applicable; protected evidence access and audit entry; publication is a separate admin decision and may be approved while unverified |
 | 5 | Browse suppliers | 1 | M01–M06 | Guest searches by keyword, category, location and event type; filters reflected in the URL and survive back/forward; only published suppliers appear; profile at `/suppliers/{slug}` |
-| 6 | Submit an inquiry | 1 | M07 | Guest (per OD-03) fills the form with the consent checkbox required; confirmation copy "…will contact you directly"; supplier sees it in the inbox; rate limit enforced |
+| 6 | Submit an inquiry | 1 | M07 | Guest (per OD-03, no email/OTP) submits required consent and event details; inquiry is stored with the consent version; message is copied and Messenger opens to the supplier's derived `m.me` destination; customer manually pastes and sends; supplier inbox lists non-spam inquiries; rate limit and spam screening enforced |
 | 7 | Register as a customer | 2 | M15 | Sign-up, verification, login; account settings; delete-account request |
 | 8 | Submit an event request | 2 | M17 | Several service categories in one request; consent stored; request visible in the customer's list |
 | 9 | Match suppliers | 3 | M21 | Only eligible suppliers receive the lead (§8.3); at most N per category; no-match case reported honestly; supplier sees limited fields only (no customer contact) |
@@ -324,6 +325,8 @@ Phase 1 exit gate (blueprint §18): **supplier onboarding → admin publish → 
 - Never real personal data, never production.
 - Projects: Desktop Chromium, Mobile Chrome (Pixel-class viewport), Mobile Safari (WebKit, iPhone-class viewport). Traces and screenshots are kept on failure.
 - Selectors: role and name, as in §6.2.
+
+**WP-1.10 interim synthetic browser check (Edge/CDP):** from `foreventsph-frontend/`, run `node scripts/wp-1-10-browser-check.mjs`. Start the isolated fixture API with `node scripts/public-browser-fixture.mjs` and Vite with `VITE_API_BASE_URL=http://127.0.0.1:8101/api/v1` on port 5174 first. The check exercises the public supplier CTA, inquiry form, 390×844 mobile and 1440×900 desktop layout, clipboard write/read, Messenger destination handoff, and fallback states when popup or clipboard access is unavailable. It uses only synthetic fixture data and a synthetic POST response; it does not connect to Laravel or MariaDB. The popup is intercepted, so this does not verify a real Facebook/Messenger login, destination availability, or message delivery. Full Playwright remains PLANNED.
 
 ---
 

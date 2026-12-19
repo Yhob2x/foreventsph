@@ -78,7 +78,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-1.7 | Supplier business-evidence submission, admin verification review/decision, publication review queue, reasons and audit-log viewer | M12, M33 | **Done (2026-12-19); migration applied to XAMPP MariaDB** | WP-1.4; OD-02 approved 2026-12-19 |
 | WP-1.8 | Public discovery API: search (FULLTEXT), filters, sorting, pagination; category and location listings | M02-M04 | **Done (2026-12-19; commit 9100c45)** | WP-1.5, WP-1.6, WP-1.7 |
 | WP-1.9 | Public SPA pages: homepage, directory, category, location, supplier profile, gallery; SEO rendering approach | M01-M06 | **Done (2026-12-19): SPA + build-time route prerender + populated synthetic-fixture browser verification. Live local data remains empty (KI-008)** | WP-1.8, OD-08, OD-13 (provisional font/wordmark allowed) |
-| WP-1.10 | Direct inquiry (form, consent, named `inquiries` limiter, spam heuristic, Messenger clipboard handoff) + supplier inbox | M07 | **In progress — supplier inbox API and status transitions implemented; guest submission, consent and Messenger handoff remain open** | WP-1.8, OD-03 |
+| WP-1.10 | Direct inquiry (form, consent, named `inquiries` limiter, spam heuristic, Messenger clipboard handoff) + supplier inbox | M07 | **Partial — implementation, API/frontend suites and synthetic Edge browser QA passed; OD-11 approval and provisional rate-limit review remain open; authenticated supplier inbox smoke test awaits approved credentials** | WP-1.8, OD-03 |
 | WP-1.11 | About, Contact, Terms, Privacy pages (owner-approved text; legal review before real users) | M14 | Not started | OD-11 |
 | WP-1.12 | Phase 1 QA: Playwright E2E (E2E-01…E2E-05), accessibility and responsive checks, API leakage tests, docs and changelog | — | Not started | WP-1.1…WP-1.11 |
 
@@ -177,12 +177,13 @@ Always separately approved, in any phase: deploys, git remotes/pushes, destructi
 
 ## Next recommended task
 
-1. Complete **WP-1.10 verification**: run full API/frontend suites, verify the guest form and clipboard/popup fallback in a real browser, confirm supplier inbox visibility, and review rate-limit thresholds. The implementation is present but remains partial until these checks pass.
+1. WP-1.10 automated and synthetic browser verification has passed: API 139/877, frontend 72 tests in 14 files, Pint 208 PHP files, typecheck/lint, and headless Edge checks at 390×844 and 1440×900. Clipboard write/read and popup/clipboard fallback states passed. Authenticated supplier-inbox visibility still awaits owner-provided test credentials; no supplier/admin accounts were created.
 2. OD-03 is confirmed: **no customer email or OTP verification**. Suppliers reuse the existing Facebook Page URL field; ForeventsPH derives an `m.me` URL only for supported Page vanity URLs. No separate Messenger field or migration is required.
 3. The seeded consent text is still draft. Obtain DPO/legal review and approval under OD-11 before real customer submissions or production launch. Do not treat automated consent capture as legal sign-off.
-4. OD-16 remains relevant to supplier authentication and other transactional mail, but it is not a dependency for customer inquiry submission or Messenger handoff.
-5. Then proceed to WP-1.11 (About, Contact, Terms and Privacy pages; OD-11 legal/privacy approval) and WP-1.12 (Phase 1 end-to-end, accessibility, responsive and leakage QA).
-6. Existing launch gates remain: official PSGC data (KI-008), approved legal/privacy text and DPO contact (OD-11), production domain/infrastructure (OD-01/OD-09), monitoring (OD-12), and separate deployment approval. No fabricated suppliers or user accounts.
+4. Review and approve the provisional inquiry limiter thresholds (5/hour per IP and 3/day per contact per supplier) before launch; these are active implementation defaults, not yet owner-approved policy.
+5. OD-16 remains relevant to supplier authentication and other transactional mail, but it is not a dependency for customer inquiry submission or Messenger handoff.
+6. Then proceed to WP-1.11 (About, Contact, Terms and Privacy pages; OD-11 legal/privacy approval) and WP-1.12 (Phase 1 end-to-end, accessibility, responsive and leakage QA).
+7. Existing launch gates remain: official PSGC data (KI-008), approved legal/privacy text and DPO contact (OD-11), production domain/infrastructure (OD-01/OD-09), monitoring (OD-12), and separate deployment approval. No fabricated suppliers or user accounts.
 ---
 
 ## Change log
