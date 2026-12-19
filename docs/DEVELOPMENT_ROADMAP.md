@@ -1,0 +1,190 @@
+# foreventsPh — Development Roadmap
+
+| | |
+|---|---|
+| Document | FEPH-DOC-ROADMAP |
+| Version | 0.1.0 (draft) |
+| Status | **Draft — awaiting owner review** |
+| Governed by | [`MASTER_BLUEPRINT.md`](../MASTER_BLUEPRINT.md) v2.0.2 §18 |
+| Related | [`FUNCTIONAL_REQUIREMENTS.md`](./FUNCTIONAL_REQUIREMENTS.md) · [`BUSINESS_RULES.md`](./BUSINESS_RULES.md) · [`SYSTEM_OVERVIEW.md`](./SYSTEM_OVERVIEW.md) · `../progress/IMPLEMENTATION_STATUS.md` · `../progress/KNOWN_ISSUES.md` |
+
+**Last updated 2026-12-19.** This file tracks phases, work packages and their status. The blueprint describes the target product; only items marked **Done** here exist in code. Item-level evidence and known issues are kept in `../progress/`.
+
+---
+
+## Status legend
+
+| Status | Meaning |
+|---|---|
+| **Done** | Implemented and verified with recorded evidence (tests, build or manual check). |
+| **Partial** | Some of the work is done; the rest is listed with its reason. |
+| **In progress** | Approved and being worked on. |
+| **Awaiting review** | Work delivered; waiting for owner review or approval. |
+| **Blocked** | Cannot continue until a named owner action or decision happens. |
+| **Not started** | Planned; not approved for implementation yet. |
+| **Deferred** | Built only if a validation gate is passed (e.g. lead credits). |
+
+Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each phase is completed, tested and documented before the next starts, and every work package needs owner approval before implementation.
+
+---
+
+## Phase overview
+
+| Phase | Goal | Status | Exit gate |
+|---|---|---|---|
+| **0 Foundation** | Two working apps, environment, documentation, design system, schema/ERD | **Awaiting review** (partly blocked) | Owner approves foundation and documents; local MySQL connected; `gd`/`intl` available |
+| **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | Not started | E2E: supplier onboarding → publish → guest finds → inquiry received |
+| **2 Customer and supplier workflows** | Customer accounts, favorites, event-request capture, inquiry management, notifications, supplier dashboard | Not started | E2E customer flows; privacy review |
+| **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | Not started | Matching correctness and fairness tests; lead-quality metrics reviewed |
+| **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | Not started | §20.4 validation gate met; pricing and terms approved; payment idempotency tests |
+| **5 Growth** | SEO landing pages, planning guides, reviews, PWA, expansion **within Negros only** | Not started | Per-feature approval; per-area validation gate |
+
+---
+
+## Phase 0 — Foundation
+
+**Goal:** a clean, documented, testable starting point that the owner has reviewed.
+
+| WP | Work package | Status | Evidence / blocker | Depends on |
+|---|---|---|---|---|
+| WP-0.1 | Inspect environment (PHP, Composer, Node, MySQL, extensions) | **Done** | Inspection completed 2026-12-19; found `gd` and `intl` missing | — |
+| WP-0.2 | Governance: ADR-0002 accepted; old instructions archived; agent entry points (`CLAUDE.md`, `AGENTS.md`) and workspace README | **Done** | `docs/adr/ADR-0002-…md`, `docs/archive/` | — |
+| WP-0.3 | Laravel 13 API skeleton: Sanctum, `GET /api/v1/health`, JSON error envelope, `X-Request-Id`, CORS allowlist, default `api` rate limiter (60/min per user or IP) | **Done** | `php artisan test` — 16 passed, 63 assertions (re-run 2026-12-19). Named limiters (login, registration, inquiries, uploads) are **not** part of Phase 0; they are built in WP-1.2, WP-1.6 and WP-1.10 | WP-0.1 |
+| WP-0.4 | React 19 + Vite 8 + TypeScript SPA: Tailwind 4, shadcn/ui, Router, TanStack Query, Axios, RHF, Zod, Lucide; public layout, home placeholder with live API status, 404 page, brand tokens | **Done** | `vitest run` — 13 passed in 4 files (re-run 2026-12-19); `npm run build` OK | WP-0.1 |
+| WP-0.5 | Live cross-origin check SPA → API (CORS preflight with credentials, CSRF cookie, health JSON) | **Done** | Manual live check OK | WP-0.3, WP-0.4 |
+| WP-0.6 | Local MySQL 8 database and user | **Blocked** | Owner must run `foreventsph-api/database/local/create-local-mysql.sql` with a chosen password and set it in the API's local `.env`. Until then `/api/v1/health` reports the database as unavailable (KNOWN_ISSUES KI-001) | Owner action |
+| WP-0.7 | Enable PHP `gd` and `intl` extensions locally | **Blocked** | Missing (KI-002). `gd` (or `imagick`) is required for Phase 1 image processing (WP-1.6); `intl` for locale and number formatting | Owner action (`php.ini`) |
+| WP-0.8 | Git repositories for both apps | **Partial** | Initialized locally on `main` with files staged; **no commits** because git user name/email are not configured (KI-003); no remotes | Owner sets git identity |
+| WP-0.9 | Push to GitHub and add CI workflows (lint, typecheck, tests, build per app) | **Partly done** | Pushed to `github.com/Yhob2x/foreventsph` (ADR-0003, 2026-12-19). CI workflows not added yet | OD-17 (resolved), WP-0.8 |
+| WP-0.10 | Foundation documentation set: blueprint, `UI_UX_GUIDELINES.md`, project overview, PRD, business rules, roadmap, schema/ERD, API docs, architecture, roles/permissions, security, testing, deployment, changelog | **Awaiting review** | Drafts in `docs/` | WP-0.2 |
+| WP-0.11 | Owner answers foundation decisions (see "Next recommended task") | **Awaiting review** | OD-01, OD-02, OD-03, OD-08, OD-13, OD-16, OD-17 | WP-0.10 |
+
+**Exit gate:** WP-0.6 and WP-0.7 resolved (health reports the database as available; `php -m` lists `gd` and `intl`), WP-0.10 approved, and the Phase 1 decisions in WP-0.11 answered or their defaults explicitly accepted.
+
+---
+
+## Phase 1 — MVP marketplace (Kabankalan City)
+
+**Goal:** a supplier can register, build a portfolio-first profile and be verified and published; a guest can find that supplier by category and location and send a direct inquiry that the supplier receives. Modules M01–M14 and the Phase 1 part of M33.
+
+| WP | Work package | Modules | Status | Depends on |
+|---|---|---|---|---|
+| WP-1.1 | **Database migrations + seeds for Phase 1 tables**: users/roles, suppliers, `supplier_users`, categories, event types, locations (Negros only; only Kabankalan City active), supplier categories, service areas, services, packages, `media_assets`, portfolio items, supplier verifications, supplier inquiries, slug redirects, `audit_logs`, `platform_settings`, and the plan tables (`subscription_plans`, `subscription_features`, `subscription_limits`) with **only the default Free plan** seeded (§10.1). Seeds hold taxonomy, Free plan and settings only — **no suppliers**. Includes `EntitlementService` (default plan resolution). | M33 base | Not started | Phase 0 exit; `DATABASE_DESIGN.md` approved |
+| WP-1.2 | Supplier registration, email verification, login/logout, password reset; named `login` (5/min per email + IP) and `registration` limiters; super-admin/admin creation via CLI | M08 | Not started | WP-1.1, OD-16 (log mailer until then) |
+| WP-1.3 | Taxonomy admin and public taxonomy endpoints | M13 | Not started | WP-1.1 |
+| WP-1.4 | Supplier business profile, categories, service areas (Free limit via `EntitlementService`) | M09 | Not started | WP-1.2, WP-1.3 |
+| WP-1.5 | Services and packages | M10 | Not started | WP-1.4 |
+| WP-1.6 | Portfolio upload pipeline (validation, private originals, queued WebP variants, EXIF strip, Free limit with row lock, reorder/captions/visibility); named `uploads` limiter | M11 | Not started | WP-1.4, WP-0.7 (`gd`) |
+| WP-1.7 | Verification and publication review queue, reasons, audit-log viewer | M12, M33 | Not started | WP-1.4, OD-02 |
+| WP-1.8 | Public discovery API: search (FULLTEXT), filters, sorting, pagination; category and location listings | M02–M04 | Not started | WP-1.5, WP-1.7 |
+| WP-1.9 | Public SPA pages: homepage, directory, category, location, supplier profile, gallery; SEO rendering approach | M01–M06 | Not started | WP-1.8, OD-08, OD-13 (provisional font/wordmark allowed) |
+| WP-1.10 | Direct inquiry (form, consent, named `inquiries` limiter, spam heuristic, supplier notification) + minimal supplier inquiry list | M07 | Not started | WP-1.8, OD-03, OD-16 |
+| WP-1.11 | About, Contact, Terms, Privacy pages (owner-approved text; legal review before real users) | M14 | Not started | OD-11 |
+| WP-1.12 | Phase 1 QA: Playwright E2E (E2E-01…E2E-05), accessibility and responsive checks, API leakage tests, docs and changelog | — | Not started | WP-1.1…WP-1.11 |
+
+**Exit gate:** E2E-01…E2E-05 pass; NFR checks for Phase 1 pages recorded; owner sign-off.
+**Not a deploy:** finishing Phase 1 does not mean going live. Staging/production need OD-01, OD-09, OD-11, OD-12 and separate approval.
+
+---
+
+## Phase 2 — Customer and supplier workflows
+
+| WP | Work package | Modules | Status | Depends on |
+|---|---|---|---|---|
+| WP-2.1 | Customer registration, login, profile, settings, account deletion, data export | M15 | Not started | Phase 1 exit |
+| WP-2.2 | Favorites | M16 | Not started | WP-2.1 |
+| WP-2.3 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |
+| WP-2.4 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Not started | WP-2.1 |
+| WP-2.5 | Notifications (in-app + email) | M19 | Not started | WP-2.4, OD-16 |
+| WP-2.6 | Supplier dashboard (status, completeness, counts per analytics level) | M20 | Not started | WP-2.4 |
+| WP-2.7 | Phase 2 QA: E2E-06…E2E-08, privacy review, leakage tests, docs | — | Not started | WP-2.1…WP-2.6, OD-10 (if staff accounts), OD-11 |
+
+**Exit gate:** E2E customer flows pass; privacy review completed.
+
+## Phase 3 — Lead generation
+
+| WP | Work package | Modules | Status | Depends on |
+|---|---|---|---|---|
+| WP-3.1 | Matching engine and lead distribution (queued, idempotent, caps, fairness tie-break) | M21 | Not started | Phase 2 exit, OD-15 |
+| WP-3.2 | Lead inbox and status tracking (limited fields; no customer contact until the customer acts) | M22 | Not started | WP-3.1 |
+| WP-3.3 | Proposals and proposal items | M23 | Not started | WP-3.2 |
+| WP-3.4 | Proposal comparison, acceptance (not a booking) and "Share my contact" (contact revealed only after a customer action, §8.5) | M24 | Not started | WP-3.3 |
+| WP-3.5 | Lead and profile analytics; admin KPI reports | M25, M33 | Not started | WP-3.2 |
+| WP-3.6 | Phase 3 QA: E2E-09…E2E-10, matching correctness/fairness tests, contact-harvesting tests, lead-quality review | — | Not started | WP-3.1…WP-3.5 |
+
+**Exit gate:** matching correctness and fairness tests pass; lead-quality metrics reviewed with the owner.
+
+## Phase 4 — Monetization *(starts only after the §20.4 validation gate)*
+
+| WP | Work package | Modules | Status | Depends on |
+|---|---|---|---|---|
+| WP-4.1 | Admin plan editor; seed paid plans (Pro, Premium); full entitlement resolution from subscriptions (tables and Free plan already exist from WP-1.1) | M26 | Not started | Validation gate; OD-04, OD-05 |
+| WP-4.2 | Subscriptions with manual payment confirmation, grace period, expiry, cancellation, refunds, adjustments; downgrade hides (never deletes) | M27 | Not started | WP-4.1 |
+| WP-4.3 | Payment gateway integration | M27 | Not started | WP-4.2, OD-06, separate approval |
+| WP-4.4 | Featured placements (labeled, separate from organic) | M28 | Not started | WP-4.1, OD-07 |
+| WP-4.5 | Lead credits | M29 | **Deferred** | Proven lead quality + owner approval |
+| WP-4.6 | Phase 4 QA: E2E-11…E2E-12, payment idempotency tests, terms update | — | Not started | WP-4.1…WP-4.4 |
+
+**Exit gate:** pricing and terms approved; payment idempotency tests pass.
+
+## Phase 5 — Growth *(each item approved separately)*
+
+| WP | Work package | Modules | Status | Depends on |
+|---|---|---|---|---|
+| WP-5.1 | Reviews, responses, reports | M30 | Not started | OD-14 |
+| WP-5.2 | SEO landing pages and event-planning guides (Negros content only) | M31 | Not started | OD-08, real content |
+| WP-5.3 | PWA improvements | M32 | Not started | — |
+| WP-5.4 | Advanced analytics and reports | M25, M33 | Not started | — |
+| WP-5.5 | **Expansion within Negros**: activate further Negros cities/municipalities one at a time after each passes the validation gate. Expansion beyond Negros is out of scope. | M13 | Not started | §20.4 gate, OD-19 |
+
+---
+
+## End-to-end workflows mapped to phases
+
+Blueprint §17 requires "the twelve workflows in master prompt §15", but that list is **not reproduced in the blueprint**. The list below is reconstructed from blueprint §4, §8, §9 and §10 [R] and must be reconciled with the master prompt's list before Phase 1 QA.
+
+| ID | Workflow | Phase |
+|---|---|---|
+| E2E-01 | Supplier registers, verifies email and creates a draft profile | 1 |
+| E2E-02 | Supplier adds categories, service areas, services/packages and portfolio photos within the Free plan limit | 1 |
+| E2E-03 | Supplier submits for review; admin approves (or needs-info / rejects with reason); decision audited; supplier published | 1 |
+| E2E-04 | Guest searches by category + location (Kabankalan City), opens the profile and gallery; an unpublished supplier is not found | 1 |
+| E2E-05 | Guest sends a direct inquiry with consent; honest confirmation; supplier sees it in the inquiry list | 1 |
+| E2E-06 | Customer registers, saves favorites, edits settings, exports and deletes the account | 2 |
+| E2E-07 | Customer submits a multi-category event request; the request expires after the event date | 2 |
+| E2E-08 | Customer and supplier exchange inquiry messages; notifications delivered | 2 |
+| E2E-09 | Matching distributes a request to eligible suppliers (caps, N per category); supplier sees limited fields; declines at no cost | 3 |
+| E2E-10 | Supplier sends a proposal (contact still hidden); customer compares and accepts or chooses "Share my contact"; contact revealed to that supplier only; "not a booking" message | 3 |
+| E2E-11 | Supplier upgrades with manual payment confirmation; entitlements change; downgrade hides excess photos without deleting | 4 |
+| E2E-12 | Featured placement appears in a labeled slot without changing organic order | 4 |
+
+---
+
+## Owner approvals needed per phase
+
+| Phase | Decisions (blueprint §21) and approvals |
+|---|---|
+| 0 | Approve foundation documents; set git identity (KI-003); OD-17 (GitHub owner and visibility, before any push); OD-18 (Laravel Boost, optional) |
+| 1 | OD-02 (verification evidence, no government ID), OD-03 (guest inquiries), OD-08 (SEO rendering), OD-13 (fonts/logo; provisional allowed), OD-16 (email provider); before any real users or deploy: OD-01 (domain), OD-09 (VPS and object storage), OD-11 (DPO, legal review of terms and privacy), OD-12 (monitoring) |
+| 2 | OD-10 (supplier staff accounts), OD-11 privacy review sign-off |
+| 3 | OD-15 (lead caps, suppliers per category) |
+| 4 | §20.4 validation gate; OD-04 (prices), OD-05 (feature matrix), OD-06 (payment gateway or manual), OD-07 (featured placements); approval to build lead credits, if ever |
+| 5 | OD-14 (review eligibility); OD-19 (order of Negros areas after Kabankalan) plus the per-area validation gate |
+
+Always separately approved, in any phase: deploys, git remotes/pushes, destructive database changes, credential changes, real ID/document collection, paid or external services.
+
+---
+
+## Next recommended task
+
+1. **Owner reviews the foundation documents** (`MASTER_BLUEPRINT.md`, `UI_UX_GUIDELINES.md`, this roadmap, PRD, business rules and the other Phase 0 docs) and answers **OD-01, OD-02, OD-03, OD-08, OD-13, OD-16, OD-17** — or explicitly accepts the defaults in blueprint §21. PRD §8 lists further open questions (e.g. Q-01 contact-verification method, Q-03 Phase 2 event requests before matching, Q-04 inquiry confirmation wording) worth settling at the same time.
+2. **Owner creates the local MySQL database and user** by running `foreventsph-api/database/local/create-local-mysql.sql` with a chosen password, and sets it in the API's local `.env`. Check: `GET /api/v1/health` reports the database as available.
+3. **Enable the PHP `gd` and `intl` extensions** in the local `php.ini`, then confirm with `php -m`.
+4. After approval, start **Phase 1 WP-1.1 — database migrations for the Phase 1 tables plus seeds** (taxonomy, Negros locations with only Kabankalan City active, plan tables with the Free plan only, platform settings; no supplier data), with migration tests and a rollback plan.
+
+---
+
+## Change log
+| Date | Change |
+|---|---|
+| 2026-12-19 | First roadmap from blueprint v2.0.2: Phase 0 status recorded (re-verified test counts); Phases 1–5 planned; Free plan tables in WP-1.1; named rate limiters scheduled with their endpoints; contact reveal only after a customer action; expansion limited to Negros. |

@@ -1,0 +1,40 @@
+# Changelog
+
+All significant changes and decisions. Newest first. Dates in Asia/Manila.
+
+## 2026-12-19 — Phase 0 foundation
+
+### Decisions
+- **ADR-0003 accepted:** the whole workspace is one public GitHub repository, `github.com/Yhob2x/foreventsph` (resolves OD-17). Frontend and API remain separate apps that talk only over `/api/v1`. Commits use the owner's GitHub no-reply identity.
+- **Phase 0 approved by the owner**; Phase 1 WP-1.1 started.
+- **ADR-0002 accepted:** the owner's Laravel + React/Vite + MySQL master prompt supersedes `MASTER_BLUEPRINT.mb` v1.0.3 and the Next.js/Supabase direction.
+- **Market scope:** Kabankalan City first, then Negros-wide. **No expansion beyond Negros** (owner decision; MASTER_BLUEPRINT §1.3, OD-19).
+- **Folder naming follows the owner's `cpsu-student-marketplace` repo** (folder/file wording only; the two separate repos are kept): `documentation/` → `docs/` with UPPERCASE core names (`UI_UX_GUIDELINES.md`, `DATABASE_DESIGN.md`, `API_DOCUMENTATION.md` …), `MASTER_BLUEPRINT.md` at the workspace root, new `progress/`, `infrastructure/`, `scripts/`, `docs/qa/`, `docs/superpowers/`. Frontend files are kebab-case with tests in `tests/frontend/{behavior,fixtures,support}` and `tests/e2e/`; API controllers are in `Controllers/Api` and tests are named `tests/Feature/Api/*ApiTest.php`. URLs are unchanged (`/api/v1`).
+- Old root `d:\project\CLAUDE.md` removed at the owner's request; archived byte-identical in `archive/`. The blueprint `.mb` was archived as a copy; the original file remains in `d:\project` but no longer governs.
+
+### Tooling (owner request)
+- Claude Code plugins installed at **project scope** (`.claude/settings.json`): superpowers 7.1.0, ui-ux-pro-max 2.15.0, caveman 5.1.0, ponytail 5.4.0, example-skills (anthropics/skills). graphify 0.9.130 skill installed for the user (it also created a 3-line `~/.claude/CLAUDE.md` pointer).
+
+### Added — `foreventsph-api` (Laravel 13.48.0)
+- Sanctum (`install:api`), `statefulApi()` for SPA cookie authentication, `HasApiTokens` on `User`.
+- `GET /api/v1/health` (DB check; 200 `ok` / 503 `degraded`, never leaks connection details).
+- Standard error envelope `{error:{code,message,details,requestId}}` for all API errors; `X-Request-Id` on every response.
+- CORS allowlist from env (credentials on, no wildcard); default `api` rate limiter (60/min); `Model::shouldBeStrict()` outside production.
+- Blade/Vite frontend tooling removed from the API; `/` returns a JSON service identity.
+- `.env.example` documented for MySQL, Sanctum, CORS, session, storage, mail, queue; local script `database/local/create-local-mysql.sql`.
+- Error renderer: `HttpResponseException` passed through, `BAD_REQUEST` (400) code, rate-limit headers preserved on 429.
+- Tests: 16 passed (63 assertions); Pint passed.
+
+### Added — `foreventsph-frontend` (React 19.3 + Vite 8.4 + TypeScript 7.0)
+- Tailwind CSS 4.3, shadcn/ui 4.24 (radix-nova), React Router 8.5, TanStack Query 5.108, Axios 1.22, React Hook Form 7.94, Zod 4.6, Lucide.
+- Brand tokens (white / Bright Olive / charcoal) with computed WCAG contrast; provisional Geist font; reduced-motion and focus styles.
+- Axios client (credentials + XSRF, normalized `ApiError`), Zod-validated env, public layout with skip link, home placeholder with live API status, 404 page.
+- Tests: 13 passed in 4 files (Vitest + Testing Library); oxlint clean; typecheck and production build pass (531 kB JS chunk warning noted for Phase 1 code-splitting).
+
+### Documentation
+- `MASTER_BLUEPRINT.md` 2.0.2, `UI_UX_GUIDELINES.md` 1.0.0, ADR-0002 and supporting technical documents created.
+
+### Known gaps / blockers
+- Local MySQL database and user not created yet (owner must run the script with a chosen password), so health reports `database: unavailable`.
+- PHP `gd` and `intl` extensions missing (needed for Phase 1 image processing).
+- No GitHub remotes or CI workflows yet (require owner approval, OD-17).

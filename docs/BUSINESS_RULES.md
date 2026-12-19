@@ -1,0 +1,289 @@
+# foreventsPh — Business Rules
+
+| | |
+|---|---|
+| Document | FEPH-DOC-BR |
+| Version | 0.1.0 (draft) |
+| Last updated | 2026-12-19 |
+| Status | **Draft — awaiting owner review** |
+| Governed by | [`MASTER_BLUEPRINT.md`](../MASTER_BLUEPRINT.md) v2.0.2 |
+| Related | [`FUNCTIONAL_REQUIREMENTS.md`](./FUNCTIONAL_REQUIREMENTS.md) · [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) |
+
+> **Purpose.** Each rule is a single, testable statement that code and tests must honour. Rules restate the blueprint; they do not add business decisions. If a rule here conflicts with the blueprint, the blueprint wins and this file must be corrected.
+>
+> **Source tags.** **[C]** confirmed by the owner · **[R]** recommended in the blueprint (binding once the owner approves) · **[R]†** recommended in *this* document to fill a gap the blueprint leaves open — needs explicit owner approval, justification given · **[TBD]** open decision (OD-xx in blueprint §21, or "new" when it is not yet listed there).
+>
+> **Enforcement layers.** **DB** = database constraint, unique index, foreign key or transaction/lock · **Validation** = Laravel Form Request · **Policy** = Laravel Policy/Gate (authorization) · **Service** = domain service or query scope in the API · **Job** = queued job or scheduled command · **UI** = React SPA (copy, labels, display only — never the sole enforcement of a rule) · **Process** = an owner/admin operating procedure.
+>
+> **Phase** = the phase in which the rule must first be enforced (blueprint §18).
+
+---
+
+## 1. Supplier listing and publication eligibility
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-001 | A supplier is **publicly eligible** only when `status = published`, it is not soft-deleted, it has no active suspension, and it has at least one active category and at least one active service location. Only eligible suppliers appear in search, category and location pages, rankings, sitemaps, featured slots and matching. (§7.2) | [R] | Service (shared query scope), Policy | 1 |
+| BR-002 | Supplier status changes follow `draft` → `pending_review` → `published` ⇄ `unpublished`, plus `suspended` and `rejected`. Any other transition is refused. (§4.4) | [R] | Service (state machine), Validation | 1 |
+| BR-003 | Only users linked to the supplier through `supplier_users` may edit it, its services, packages and portfolio; admins have oversight. (§3.2, §13, §15) | [C]/[R] | Policy | 1 |
+| BR-004 | No placeholder or sample suppliers on public pages. A category or location page with no eligible supplier is not promoted, not linked from navigation and not indexed. (§19; ADR-0002 carried-forward SEO rules) | [R] | Service (sitemap, listings), UI | 1 |
+| BR-005 | Submitting for review requires a verified email, at least one category and at least one service area (so that BR-001 can be met on approval). Any further minimum (e.g. number of portfolio photos) is [TBD, new]. | [R]† — derived from §4.2 order and BR-001 | Validation, Service | 1 |
+| BR-006 | Unpublishing, suspending or rejecting a supplier removes it **immediately** from every public surface and from new matching; its data is kept. | [R] (§7.2) | Service, Job (cache/sitemap refresh) | 1 |
+| BR-007 | Supplier slugs are unique, lowercase and stable. Changing a slug creates a redirect from the old slug to the new one. (FR-02) | [R] | DB (unique index), Service | 1 |
+| BR-008 | Whether edits to an already-published profile need re-review is not defined. Until decided, edits go live and admins moderate on report. | [TBD, new] | Process | 1 |
+
+## 2. Supplier verification
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-020 | Verification proves **legitimate supplier activity only**. It is not a quality guarantee or an identity check. | [R] (§14.3, OD-02) | Process, UI (badge explanation) | 1 |
+| BR-021 | The Verified badge appears only when the supplier's **latest** verification has `status = verified`. | [R] (§4.4) | Service (API Resource), UI | 1 |
+| BR-022 | **No PhilSys or government-ID data** (numbers, scans or photos) is requested or stored. Evidence forms never ask for it; if a supplier uploads one anyway, the admin rejects that evidence and it is deleted. | [R] pending OD-02 | UI, Validation, Process | 1 |
+| BR-023 | Accepted evidence types (e.g. business-page links, event photos with dates, permits that carry no personal ID data) are decided by the owner. | [TBD] OD-02 | Process | 1 |
+| BR-024 | Verification statuses are `not_submitted`, `pending`, `needs_info`, `verified`, `rejected`, `revoked`. Every decision is audited; `needs_info`, `rejected` and `revoked` require a written reason that the supplier can see. (§4.3, §4.4, FR-11) | [R] | Validation, Service, DB (audit row in same transaction) | 1 |
+| BR-025 | Verification and publication are **independent** decisions: a supplier may be published but unverified, or verified but unpublished. | [R] (§4.4) | Service | 1 |
+| BR-026 | The Verified badge is **never sold** and does not depend on the subscription plan. | [R] (§2.2) | Service, Process | 1 |
+| BR-027 | Unverified suppliers are excluded from lead matching by default (`platform_settings`, configurable). | [R] (§8.3) | Service | 3 |
+| BR-028 | Verification evidence is stored on a private disk, never at a public URL, and is visible only to admins (audited). | [R] (§11.3, §15) | Policy, Service | 1 |
+
+## 3. Categories, event types, locations and service areas
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-040 | Categories, event types and locations are managed by admins. Event type (Wedding, Birthday…) is a separate dimension from supplier category. Launch lists are seeds. (§1.5) | [R] | Service, Policy | 1 |
+| BR-041 | A supplier matches a location when one of its **service areas** is that location, or is the location's parent province (whole-province coverage). Base location alone does not count. (§7.3, FR-03) | [R] | Service | 1 |
+| BR-042 | Deactivating a category, event type or location never deletes supplier assignments; it only removes the term from public filters, pages and new selections. | [R]† — preserves data, consistent with §10.4 "nothing is deleted" | Service | 1 |
+| BR-043 | Taxonomy slugs are stable; a rename keeps the slug or creates a redirect. | [R]† — same reasoning as FR-02, protects shared links and SEO | DB (unique index), Service | 1 |
+| BR-044 | A supplier may hold several categories and several service areas. | [R] (FR-03) | DB (pivot tables) | 1 |
+| BR-045 | The number of service areas cannot exceed the entitlement `service_areas.max` (seeds: Free 3, Pro 10, Premium unlimited). | [R] (§10.2) | Validation, Service (EntitlementService) | 1 (Free plan only — BR-224) |
+| BR-046 | **Market boundary:** only locations on Negros Island (Negros Occidental and Negros Oriental) may be created or activated. At launch only **Kabankalan City** is active. Another Negros city or municipality is activated only after the §20.4 validation gate and the owner's decision on order (OD-19). Locations outside Negros are out of scope. | [C] (§1.3, owner decision 2026-12-19) | Validation, Service, Process | 1 |
+
+## 4. Portfolio
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-060 | A supplier cannot hold more portfolio items than its entitlement `portfolio.max_photos` (seeds: Free 6, Pro 12, Premium 20). Which items count (all non-deleted items, or only those not `hidden_by_plan`) is open; recommended: count all non-deleted items — justification: prevents unlimited storage through hiding. | [R] (FR-04, §10.2) / counting [TBD, new] | Validation, Service | 1 |
+| BR-061 | The limit check runs in a database transaction with a row lock on the supplier, so parallel uploads cannot exceed the limit. (§15) | [R] | DB (transaction + `lockForUpdate`), Service | 1 |
+| BR-062 | On downgrade or expiry over the limit **nothing is deleted**: excess items become `hidden_by_plan`, the lowest-ordered visible items stay visible, and hidden items return automatically on upgrade. (§10.4) | [R] | Service, Job | 4 (logic may ship with Phase 1 entitlements) |
+| BR-063 | Accepted files: JPEG, PNG, WebP; ≤ 10 MB; MIME detected from content, not extension; dimension limits enforced (values [TBD, new]). (§15) | [R] | Validation | 1 |
+| BR-064 | Storage paths are generated by the server (`suppliers/{supplier_ulid}/portfolio/{asset_ulid}/{variant}.webp`); client filenames are never used. (§15) | [R] | Service | 1 |
+| BR-065 | Only items with visibility `visible` are returned by public endpoints; `hidden` and `hidden_by_plan` items never appear publicly. | [R] (§10.4) | Service (API Resource), tests | 1 |
+| BR-066 | Every public variant has EXIF/GPS removed and is auto-oriented; originals stay private. Public variants are WebP `thumb` 400 w, `card` 800 w, `large` 1600 w. (§15) | [R] | Job | 1 |
+| BR-067 | Each upload requires the supplier's attestation that they hold the rights to the image, including attendee consent where relevant. (§3.3, §19) | [R] | Validation, UI | 1 |
+| BR-068 | No video uploads. Videos are external links only, accepted from an allowlist (YouTube, Vimeo, Facebook). (§15) | [C] no uploads / [R] allowlist | Validation | 1 |
+| BR-069 | Admins may hide or remove a reported portfolio item with a written reason; the action is audited and the supplier is told why. (§4.3, §19) | [R] | Policy, Service | 1 |
+
+## 5. Packages and pricing display
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-080 | Money is stored as `DECIMAL(12,2)` in Philippine pesos; floats are never used. (§11.1) | [R] | DB | 1 |
+| BR-081 | A package's `price_from` is optional and is displayed as "From ₱x" — a starting price, never a quote or a final price. | [R]† — honest-copy principle (§9.1) applied to prices | UI | 1 |
+| BR-082 | A package without a price displays "Price on request". Unpriced suppliers stay in results but sort after priced matches when a budget filter is set. (§7.3) | [R] | Service, UI | 1 |
+| BR-083 | A supplier passes the budget filter when at least one active package has `price_from` ≤ the customer's maximum. (§7.3) | [R] | Service | 1 |
+| BR-084 | "Price low→high" sorts by the supplier's lowest active `price_from`; suppliers without prices come last. | [R]† — needed to make the §7.4 sort testable | Service | 1 |
+| BR-085 | foreventsPh never collects payment for packages or events. (§2.2) | [R] | Process, UI | All |
+
+## 6. Search ranking fairness
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-090 | Only publicly eligible suppliers (BR-001) are searchable or ranked. | [R] | Service | 1 |
+| BR-091 | Default "Relevance" order uses, in order: text relevance (when a keyword is given), exact category and location match, capped profile-completeness score, verified status, recent activity. (§7.4) | [R] | Service | 1 |
+| BR-092 | The subscription plan **never** changes organic order, relevance score or popularity signals. | [R] (§2.2, §7.4; ADR-0002 *confirm*) | Service, tests | 1 |
+| BR-093 | Paid placements appear only in clearly labeled slots, separate from organic results (see §13). | [R] (OD-07) | Service, UI | 4 |
+| BR-094 | Response rate affects ranking only after a minimum sample (value [TBD, new]). | [R] (§7.4) | Service | 3 |
+| BR-095 | The profile-completeness contribution is capped so that volume of content cannot dominate relevance. (§7.4) | [R] | Service | 1 |
+| BR-096 | "Most viewed" sorts by profile views (BR-270) in the trailing 30 days. | [R] (§7.4) | Service | 1 |
+| BR-097 | Availability: an explicit `supplier_unavailable_dates` entry excludes the supplier for that date; no data means "unknown", never "available". (§7.3) | [R] | Service | 1 (filter) / owner module [TBD, new] |
+| BR-098 | Ties after all ranking factors are broken by a fixed, deterministic key so that pagination is stable. | [R]† — prevents suppliers appearing on two pages or none | Service | 1 |
+| BR-099 | Search uses MySQL only (InnoDB FULLTEXT); no external search service in the MVP. | [C] (§7.3) | Service | 1 |
+
+## 7. Direct inquiries
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-110 | Direct inquiries stay available to **all** published suppliers, on every plan including Free. (§2.2) | [C] | Service | 1 |
+| BR-111 | An inquiry requires the consent checkbox; the consent timestamp and wording version are stored with it. (§9.1, §14.3, FR-05) | [C] | Validation, DB (non-null columns) | 1 |
+| BR-112 | Inquiries are rate-limited per IP and per contact through a named `inquiries` limiter (values [TBD, new]). As of 2026-12-19 only the default `api` limiter (60/min per user or IP) is implemented; the named limiters for login, registration, inquiries and uploads are planned for the phases that add those endpoints. | [R] (§9.1, §12) | Service (named rate limiter) | 1 |
+| BR-113 | A spam heuristic runs before saving; suspected spam is not delivered to the supplier as a normal inquiry. | [R] (§9.1) | Service | 1 |
+| BR-114 | Guests may send inquiries without an account, with contact verification (method [TBD, new]). | [TBD] OD-03 (default: yes) | Validation, Service | 1 |
+| BR-115 | Inquiry states: `new` → `viewed` → `responded` → `closed`, with `outcome` ∈ {`booked`, `not_booked`, `no_response`, `spam`}. Outcome is self-reported and used for analytics only. (§9.2) | [R] | Service, DB (enum column) | 1 |
+| BR-116 | Copy never claims a booking or a reply. Confirmation: "Your inquiry was sent to {Supplier}. They will contact you directly." (§9.1; see PRD Q-04) | [R] | UI | 1 |
+| BR-117 | Inquiries can be sent only to publicly eligible suppliers, and a supplier member cannot send one to their own business. (§3.2) | [R] | Validation, Policy | 1 |
+| BR-118 | An inquiry is readable only by members of the addressed supplier, the sender (when signed in, Phase 2) and admins for moderation (audited). (§11.3) | [R] | Policy | 1 |
+| BR-119 | Whether receiving a direct inquiry can ever cost a supplier anything (e.g. under future lead credits) is not decided. | [TBD, new] | — | 4 |
+
+## 8. Event requests
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-130 | Only signed-in customers can submit event requests. (§3.2) | [R] | Policy | 2 |
+| BR-131 | A request contains event type, date, location, guest count, budget (total; per-service optional), one or more requested categories, notes and consent. (§8.1) | [C] (per-service budget and notes [R]) | Validation | 2 |
+| BR-132 | Consent to share request details with matched suppliers is mandatory and stored with timestamp and wording version. (§8.1, §14.3) | [C] | Validation, DB | 2 |
+| BR-133 | States: `draft` → `submitted` → `matching` → `open` → `closed` \| `expired` \| `cancelled`; admins may set `rejected_spam`. Other transitions are refused. (§8.2) | [R] | Service (state machine) | 2 (matching/open from 3) |
+| BR-134 | A request becomes `expired` automatically once its event date has passed. (§8.2) | [R] | Job (scheduler) | 2 |
+| BR-135 | A customer may cancel a request; a cancelled request receives no new distributions. Effect on proposals already sent is [TBD, new]. | [R] (state exists in §8.2) | Service | 2 |
+| BR-136 | `rejected_spam` requires a reason, is audited, and makes all its leads invalid (see BR-206). | [R] (§8.2, §13) | Service, Policy | 2 |
+| BR-137 | The event date must be in the future at submission and the location must be an active Negros location (BR-046). | [R]† — a past date would expire immediately; boundary per §1.3 | Validation | 2 |
+| BR-138 | Event request details and customer contact details are never public. (§14.3) | [C] | Service (API Resources), tests (NFR-07) | 2 |
+
+## 9. Matching and lead distribution
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-150 | For **each requested category**, a supplier is a candidate only if **all** §8.3 criteria pass: offers the category; serves the event location (BR-041); not marked unavailable on the date; available if availability data exists; budget-compatible when both sides have prices; published, not suspended and verified (BR-027); within lead caps and not already holding this request; and the customer consented. | [C] (criteria) / [R] (verified, tolerance) | Service | 3 |
+| BR-151 | Budget compatibility: package `price_from` ≤ allocated budget × 1.2 (tolerance configurable). Applies only when both sides have price data. (§8.3) | [R] | Service | 3 |
+| BR-152 | Matching never sends a lead to an ineligible supplier. (FR-07) | [R] | Service, tests | 3 |
+| BR-153 | Each supplier has daily and monthly lead caps (values [TBD] OD-15). | [R] | Service | 3 |
+| BR-154 | At most N suppliers receive a lead per requested category (default 5, `platform_settings.lead_max_suppliers_per_category`). (§8.4) | [R] / [TBD] OD-15 | Service | 3 |
+| BR-155 | Recipients are ordered by the §7.4 relevance score; ties go to the supplier with the fewest leads in the last 7 days. The subscription plan does not affect this order. (§8.4, BR-092) | [R] | Service | 3 |
+| BR-156 | One `lead_matches` row is stored per candidate considered (with score and reason) and one `lead_distributions` row per actual recipient. (§8.4) | [R] | Service, DB | 3 |
+| BR-157 | Matching runs as a queued job in a transaction and is idempotent per (request, supplier). | [R] (§8.4) | Job, DB (unique index on request + supplier) | 3 |
+| BR-158 | If no supplier matches a category, the customer is told honestly and the request stays visible to admins for manual follow-up. (§8.4) | [R] | Service, UI | 3 |
+| BR-159 | Matching never runs for a request without consent, or one that is `cancelled`, `expired`, `closed` or `rejected_spam`. | [C] consent / [R] states | Service | 3 |
+
+## 10. Lead visibility
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-170 | Until the customer acts (BR-171), a lead recipient sees only: event type, date, city/municipality, guest count, budget band, requested services and notes. Never the customer's name, phone or email. (§8.5) | [R] | Service (API Resource), tests (NFR-07) | 3 |
+| BR-171 | The customer's chosen contact details are revealed to a supplier **only after the customer acts**: accepting that supplier's proposal, or choosing "Share my contact" with that supplier. **Submitting a proposal alone never reveals contact details** (prevents contact harvesting). The reveal applies to that supplier only and is recorded with consent timestamp and wording version. Until then, communication goes through the proposal/inquiry thread. (§8.5, §9.4) | [R] | Policy, Service, DB (consent/reveal record) | 3 |
+| BR-172 | Budget is shown to suppliers as a band, not the exact figure (band boundaries [TBD, new]). | [R] (§8.5) | Service | 3 |
+| BR-173 | Notifications and emails about leads follow the same visibility as the lead screen. | [R] (§8.5) | Service | 3 |
+| BR-174 | Admin access to lead and event-request details is for operations and moderation only and is audited. (§11.3) | [R] | Policy, Service | 3 |
+
+## 11. Proposals
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-180 | A supplier may send a proposal only for a lead distributed to it or an inquiry addressed to it. (§9.4) | [C] | Policy | 3 |
+| BR-181 | A proposal has title, summary, line items (description, quantity, unit price), total, validity date and terms note. (§9.4) | [C] | Validation | 3 |
+| BR-182 | States: `draft` → `sent` → `viewed` → `accepted` \| `declined` \| `expired` \| `withdrawn`. Other transitions are refused. (§9.4) | [C] | Service (state machine) | 3 |
+| BR-183 | The total is computed on the server from the line items in DECIMAL. | [R]† — prevents tampering and float errors (§11.1) | Service, DB | 3 |
+| BR-184 | A proposal not accepted by its validity date becomes `expired` and cannot be accepted. | [C] (state) / [R] (automation) | Job (scheduler), Service | 3 |
+| BR-185 | **Accepting a proposal is not a booking or a payment.** It records the customer's intent and reveals the customer's contact details to that supplier per consent (BR-171); the UI says so. (§9.4) | [R] | Service, UI | 3 |
+| BR-186 | Payment and contract happen directly between customer and supplier; foreventsPh does not collect them. (§2.2, §9.4) | [R] | Process, UI | 3 |
+| BR-187 | A supplier may withdraw a `sent` or `viewed` proposal. Withdrawal after acceptance is [TBD, new]. | [C] (state) | Service | 3 |
+| BR-188 | Whether a customer may accept more than one proposal per requested category is [TBD, new]. | [TBD, new] | Service | 3 |
+| BR-189 | Proposals for a `cancelled`, `expired` or `rejected_spam` request cannot be accepted. | [R]† — follows from those states ending the request | Service | 3 |
+
+## 12. Lead credits *(Phase 4, only if validated)*
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-200 | No lead-credit or paid-lead feature is built until lead quality is validated and the owner approves. (§2.1, §2.2, §18) | [C] | Process | 4 |
+| BR-201 | Suppliers are **never charged because an event request exists**. | [C] | Service | 4 |
+| BR-202 | Suppliers are never charged for invalid or duplicate leads; declining or ignoring a lead never costs anything. (§2.2, FR-08) | [C] | Service | 3–4 |
+| BR-203 | Every chargeable action is explicit and shows its cost before the supplier confirms. (§9.6) A paid action can never bypass BR-171: how §9.6's example "unlock lead contact" would coexist with the customer-action reveal rule is [TBD, new]. | [C] / [TBD, new] | UI, Service | 4 |
+| BR-204 | Every credit movement is recorded in `lead_credit_transactions`. (§9.6) | [C] | DB, Service | 4 |
+| BR-205 | Duplicate deductions are impossible: unique constraint on (`supplier_id`, `lead_distribution_id`, `type`) plus a transaction and row lock. (§9.6) | [C] | DB | 4 |
+| BR-206 | A lead later marked invalid, duplicate or spam is refunded **automatically**. (§9.6) | [C] | Service, Job | 4 |
+| BR-207 | A credit balance can never go below zero. | [R]† — standard ledger integrity | DB, Service | 4 |
+| BR-208 | Manual credit adjustments by admins require a reason and are audited. (§13) | [R] | Policy, Service | 4 |
+| BR-209 | Credit prices, packs and expiry are [TBD, new]. | [TBD, new] | — | 4 |
+
+## 13. Subscriptions *(Phase 4)*
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-220 | Plans, prices, features and limits live in MySQL and are editable by admins; nothing about plans is hard-coded in UI or business logic. (§10.1, FR-10) | [C] | Service, DB | 1 (tables) / 4 (admin editor) |
+| BR-221 | Seed values: Free ₱0 / 6 photos, Pro ₱199 / 12, Premium ₱399 / 20 per month — hypotheses, not constants. Only Free is seeded in Phase 1; Pro and Premium are seeded in Phase 4. Final values OD-04, OD-05. (§2.3, §10.1) | [C] hypothesis / [R] phasing | DB (seeders) | 1 (Free) / 4 (paid) |
+| BR-222 | Exactly one plan is flagged `is_default` (Free). (§10.3) | [R] | DB, Service | 1 (seed) |
+| BR-223 | Entitlements resolve from the supplier's active or grace-period subscription, otherwise from the default plan. In Phases 1–3 no subscriptions exist, so every supplier resolves to Free. (§10.3) | [R] | Service (EntitlementService) | 1 (default only) / 4 |
+| BR-224 | The plan, feature and limit tables are created in **Phase 1** with only the default **Free** plan seeded, so portfolio and service-area limits (BR-045, BR-060) are enforced from day one through `EntitlementService`. Paid plans, the admin plan editor, subscriptions and payments arrive in Phase 4. (§10.1) | [R] | DB (migrations, seed), Service | 1 |
+| BR-225 | An upgrade takes effect immediately after payment is confirmed. (§10.4) | [C]/[R] | Service | 4 |
+| BR-226 | Renewals are monthly or annual; annual prices and discounts are [TBD] OD-04. | [C] / [TBD] | Service | 4 |
+| BR-227 | A failed payment moves the subscription to `past_due` with a grace period (default 7 days, configurable); entitlements continue during grace. (§10.4) | [R] | Service, Job | 4 |
+| BR-228 | When grace ends unpaid, the subscription becomes `expired` and the supplier falls back to the default plan; BR-062 applies. | [R] | Job | 4 |
+| BR-229 | Cancellation keeps the subscription active until the end of the paid period, then it expires. | [R] (§10.4) | Service, Job | 4 |
+| BR-230 | Refunds are recorded in `subscription_payments` / `payment_transactions` with reason and admin. | [R] (§10.4) | Service, DB | 4 |
+| BR-231 | Admin adjustments (manual extension, comp plan) require a reason and are audited. | [R] (§10.4, §13) | Policy, Service | 4 |
+| BR-232 | Phase 4 starts with manual payment confirmation by an admin (e.g. GCash or bank-transfer reference) before any gateway (OD-06). A payment reference can be confirmed only once. | [R] / [TBD] OD-06 | DB (unique reference), Service | 4 |
+| BR-233 | Proration on mid-period upgrade or downgrade, and how a price change affects a running period, are [TBD, new]. | [TBD, new] | — | 4 |
+| BR-234 | Tax treatment of subscription fees is [TBD] (OD-04/OD-05). | [TBD] | — | 4 |
+| BR-235 | No plan affects verification (BR-026), organic ranking (BR-092) or the availability of direct inquiries (BR-110). | [R]/[C] | Service | 4 |
+| BR-236 | Monetization does not start before the §20.4 validation gate and owner approval of pricing and terms. | [C] (§18) | Process | 4 |
+
+## 14. Featured placements *(Phase 4)*
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-250 | Every paid placement shows a visible text label "Featured" or "Sponsored" (final wording OD-07), also exposed to screen readers. (§2.2) | [R] | UI | 4 |
+| BR-251 | Featured placements never change organic order or popularity signals. Views and clicks that come from a featured slot are tagged with their source and excluded from "Most viewed" and trending-type signals. | [R] (§2.2) / tagging [R]† — makes the rule measurable | Service | 4 |
+| BR-252 | Only publicly eligible suppliers (BR-001) whose entitlement `featured.eligible` is true can be featured; a suspended or unpublished supplier is removed from featured slots immediately. | [R] (§10.2) | Service | 4 |
+| BR-253 | Being featured does not imply verification or endorsement; the Verified badge still follows BR-021. | [R] | UI, Service | 4 |
+| BR-254 | Featured slots exist only for active Negros categories/locations. | [C] (§1.3) | Service | 4 |
+| BR-255 | Slot positions, count and pricing are [TBD] OD-07. | [TBD] | — | 4 |
+
+## 15. Reviews *(Phase 5)*
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-260 | No reviews or ratings exist before Phase 5. | [C] (§5, OD-14 default) | Process | 5 |
+| BR-261 | Only customers who meet the eligibility rule (e.g. an accepted proposal or a confirmed inquiry) may review. | [TBD] OD-14 | Policy | 5 |
+| BR-262 | Reviews are **never fabricated**, seeded, purchased, written by staff, or copied from other sites as if native. | [C] (ADR-0002 carried forward) | Process, Service | 5 |
+| BR-263 | Ratings, stars or review structured data appear only when real eligible reviews exist. | [C] (ADR-0002) | UI, Service | 5 |
+| BR-264 | Suppliers can respond to and report a review but cannot edit or delete it; admin moderation requires a reason and is audited. | [R] (M30, §13) | Policy, Service | 5 |
+| BR-265 | Subscription plans never affect review visibility or order. | [R] (by analogy to §2.2) | Service | 5 |
+| BR-266 | Reviews are soft-deleted. (§11.1) | [R] | DB | 5 |
+
+## 16. Analytics definitions
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-270 | A **profile view** is a load of a publicly eligible supplier's profile by someone other than its own members or admins, de-duplicated per visitor within a window (window [TBD, new]); detectable bots excluded. | [R]† — needed for a reliable "Most viewed" | Service | 1 |
+| BR-271 | "Most viewed" uses BR-270 views in the trailing 30 days. | [R] (§7.4) | Service | 1 |
+| BR-272 | A **contact click** is a click on a supplier's public contact channel. **A contact click is not an inquiry**, and the two are counted separately. | [R] (§9.5) | Service, UI | 1 |
+| BR-273 | An **inquiry** is a stored `supplier_inquiries` record that passed validation. Inquiries with outcome `spam` are excluded from KPIs. **An inquiry is not a booking.** | [R] (§9.2, §9.5) | Service | 1 |
+| BR-274 | `outcome = booked` is self-reported and always presented as "self-reported bookings", never as confirmed bookings or revenue. | [R] (§9.2, §9.5) | UI, Service | 1 |
+| BR-275 | Response rate = share of inquiries/leads that reached `responded` or received a proposal; measurement window and minimum sample [TBD, new]. | [R] (§7.4) | Service | 2–3 |
+| BR-276 | Raw analytics events are kept 90 days, then only rollups remain; IPs are stored hashed or truncated. (§14.2) | [R] | Job | 1 |
+| BR-277 | MRR is reported as revenue, never as profit. (§20.3) | [C] | UI | 4 |
+| BR-278 | Dashboards show only real recorded data; no invented benchmarks or projections. | [C] (ADR-0002) | UI | 2 |
+| BR-279 | No external analytics tool is enabled without owner approval. | [C] (ADR-0002 approval gates) | Process | All |
+
+## 17. Data privacy and retention (RA 10173)
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-290 | Customer contact details and event details are **never public**. (§14.3) | [C] | Service (API Resources), tests (NFR-07) | 1 |
+| BR-291 | Proposed retention (legal review TBD, OD-11): customer name/email/mobile — account lifetime + 30 days after a deletion request; event details — 12 months after the event date, then anonymized; supplier owner contact — account lifetime, billing records per BIR rules; raw IPs — ≤ 30 days; analytics events — 90 days then rollups. (§14.2) | [R] | Job (retention purge), Process | 1 |
+| BR-292 | Verification evidence is deleted 90 days after the decision unless disputed. (§14.2) | [R] | Job | 1 |
+| BR-293 | Every consent is stored with timestamp and wording version. (§14.3) | [C] | DB | 1 |
+| BR-294 | A privacy notice and terms are published before any real personal data is collected. (§14.3) | [R] | Process | 1 |
+| BR-295 | No PhilSys or government-ID data is collected (see BR-022). | [R] (OD-02) | Process, UI | 1 |
+| BR-296 | Data subjects can access, correct, delete and export their data via account settings and the privacy contact; exports are audited. (§13, §14.3) | [R] | Service, Policy | 2 |
+| BR-297 | A breach-notification procedure (NPC within 72 hours) is documented in `SECURITY_GUIDELINES.md`. (§14.3) | [R] | Process | 1 |
+| BR-298 | A Data Protection Officer / privacy contact is designated before real users. | [TBD] OD-11 | Process | 1 |
+| BR-299 | Staging uses non-real data; production personal data is never copied to local or staging environments. (§16) | [R] | Process | 1 |
+
+## 18. Admin actions and audit
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-310 | A written reason is required for: verification `needs_info`/`rejected`/`revoked`, supplier reject/unpublish/suspend, content removal, spam flags, refunds, credit and subscription adjustments. (§4.3, FR-11) | [R] | Validation | 1 |
+| BR-311 | Every admin action, verification decision, plan change, payment adjustment and data export writes an `audit_logs` row (actor, action, auditable type/id, redacted changes, IP hash, user agent, request id, timestamp) in the same transaction as the change. (§13, FR-11) | [R] | DB (transaction), Service | 1 |
+| BR-312 | Audit logs are append-only through the application; no admin screen edits or deletes them. Retention period for audit logs is [TBD, new]. | [R]† — audit trails must be tamper-resistant | Policy, Service | 1 |
+| BR-313 | Admin accounts are created only by a super-admin (or CLI seed), never through public signup; TOTP two-factor and a short idle timeout are required in production. (§3.1, §13) | [R] | Policy, Service | 1 |
+| BR-314 | Admin access to customer data, inquiries, messages and proposals is for moderation and support only, and is audited. (§11.3) | [R] | Policy | 1 |
+| BR-315 | Changes to `platform_settings` (caps, tolerances, grace periods) are audited. | [R] (§13) | Service | 1 |
+
+## 19. Accounts, roles and content honesty
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-330 | Roles never escalate through client input; public signup can create only customer or supplier roles. (§3.1) | [R] | Validation, Service | 1 |
+| BR-331 | One account may hold both customer and supplier roles. (§3.1) | [R] | DB, Policy | 2 |
+| BR-332 | `supplier_users.role` is `owner` or `staff`; staff accounts are modelled but disabled until OD-10. | [R] / [TBD] OD-10 | Policy | 1 (model) |
+| BR-333 | Login is throttled to 5 attempts per minute per email + IP (named `login` limiter, planned with M08); password reset and email verification exist before public launch. (§12, §13) | [C] | Service (rate limiter) | 1 |
+| BR-340 | The brand is written **foreventsPh** in every visible string, title, metadata, email, social card and manifest. | [C] | UI, Process (review) | All |
+| BR-341 | Suppliers, reviews, ratings, statistics, testimonials and market figures are never fabricated. Production seeds contain only taxonomy, plan and settings data — never suppliers. Test fixtures are clearly fake and stay in test/local environments. | [C] (ADR-0002) | Process, DB (seeders by environment) | All |
+| BR-342 | No production domain is invented, and no deploy, git push, credential change or paid/external service is introduced without owner approval. | [C] (ADR-0002) | Process | All |
+
+---
+
+## Change log
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-12-19 | First draft from MASTER_BLUEPRINT v2.0.2: Negros-only market boundary (BR-046); contact revealed only after a customer action (BR-171); Free plan seeded in Phase 1 (BR-224); named rate limiters planned (BR-112, BR-333). |

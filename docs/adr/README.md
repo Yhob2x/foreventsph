@@ -1,0 +1,9 @@
+# Architecture & product decision records
+
+| ADR | Title | Status | Date |
+|---|---|---|---|
+| ADR-0001 | Owner scope amendments (Vercel + Supabase, no customer accounts, Messenger inquiries, no ID verification) | **Superseded by ADR-0002**. The file was referenced by the old blueprint but never found on disk | 2026-12-17 |
+| [ADR-0002](ADR-0002-adopt-laravel-react-mysql-master-prompt.md) | Adopt the Laravel + React/Vite + MySQL master prompt; supersede MASTER_BLUEPRINT.mb | Accepted | 2026-12-19 |
+| [ADR-0003](ADR-0003-single-repository.md) | One GitHub repository for the whole workspace (apps stay separate) | Accepted | 2026-12-19 |
+
+New ADRs: copy the structure of ADR-0002 (context, decision, consequences, rollback), number sequentially, and add a row here and an entry in `../CHANGELOG.md`. A proposal is not a decision until the owner accepts it.

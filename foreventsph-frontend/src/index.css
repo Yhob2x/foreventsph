@@ -1,0 +1,150 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* PROVISIONAL typeface — final font families need owner approval (documentation/design.md §3). */
+@import "@fontsource-variable/geist";
+
+/*
+ * foreventsPh design tokens — single source of truth: documentation/design.md
+ * Light theme only in Phase 0 (dark mode deferred; see design.md §2.4).
+ * Contrast ratios below were computed against WCAG 2.2 formulas.
+ */
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* shadcn semantic colors */
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* foreventsPh brand + status colors (utility classes: bg-brand, text-brand-strong, …) */
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-subtle: var(--brand-subtle);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* Canvas & text */
+  --background: #ffffff;            /* dominant white canvas */
+  --foreground: #20231d;            /* charcoal text — 15.91:1 on white */
+  --card: #ffffff;
+  --card-foreground: #20231d;
+  --popover: #ffffff;
+  --popover-foreground: #20231d;
+
+  /* Primary action = charcoal (max contrast); olive stays a restrained accent */
+  --primary: #20231d;
+  --primary-foreground: #ffffff;
+  --secondary: #f8f9f5;             /* surface-muted */
+  --secondary-foreground: #20231d;
+  --muted: #f8f9f5;
+  --muted-foreground: #646961;      /* 5.62:1 on white, ≥4.5:1 on muted */
+  --accent: #f1f4e8;                /* hover/selected wash (olive-tinted) */
+  --accent-foreground: #20231d;
+
+  /* Brand olive */
+  --brand: #829b27;                 /* Bright Olive — fills, icons, indicators (3.15:1 on white: non-text only) */
+  --brand-hover: #657a1e;           /* pressed/hover fill */
+  --brand-strong: #56691a;          /* olive TEXT & links — 6.12:1 on white */
+  --brand-subtle: #f1f4e8;          /* tinted background */
+
+  /* Status (text-safe on white) */
+  --destructive: #b42318;           /* 6.57:1 */
+  --success: #2f6b3b;               /* 6.39:1 */
+  --warning: #a15c07;               /* 5.19:1 */
+  --info: #2b5c8a;
+
+  /* Lines & focus */
+  --border: #e8ebe4;
+  --input: #d9ddd3;
+  --ring: #829b27;                  /* focus ring, ≥3:1 against white */
+
+  --radius: 0.75rem;                /* 12px base radius */
+
+  /* Charts (sequential olive → charcoal) */
+  --chart-1: #829b27;
+  --chart-2: #56691a;
+  --chart-3: #b7c77a;
+  --chart-4: #646961;
+  --chart-5: #20231d;
+
+  /* Dashboard sidebar */
+  --sidebar: #f8f9f5;
+  --sidebar-foreground: #20231d;
+  --sidebar-primary: #20231d;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f4e8;
+  --sidebar-accent-foreground: #20231d;
+  --sidebar-border: #e8ebe4;
+  --sidebar-ring: #829b27;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,536 @@
+# foreventsPh — REST API documentation
+
+| | |
+|---|---|
+| Document | FEPH-API-001 |
+| Version | 0.1.0 |
+| Date | 2026-12-19 |
+| Governed by | `MASTER_BLUEPRINT.md` §12 (API), §3 (roles), §8–§9 (requests, leads, inquiries), §13–§15 (security, privacy, storage) |
+| API repository | `foreventsph-api` (Laravel 13, Sanctum 4) |
+| Client repository | `foreventsph-frontend` (React 19 + Vite, Axios, TanStack Query, Zod) |
+
+> **Status banner — read first.**
+> **Implemented (Phase 0 foundation, verified in code and feature tests):** the `/api/v1` prefix, `GET /api/v1/health`, `GET /` (service identity), `GET /up` (Laravel liveness), `GET /sanctum/csrf-cookie` (Sanctum), the JSON error envelope, `X-Request-Id` correlation ids, CORS allowlist with credentials, Sanctum stateful-SPA middleware, and the default `api` rate limiter.
+> **Not implemented:** every other endpoint in this document. Section 6 is a **PLANNED** catalogue — subject to change — that will be refined in each phase's work package. No authentication endpoints, no business models (only the default `User` model) and no business migrations exist yet.
+> Tags follow the blueprint: **[C]** confirmed, **[R]** recommended, **[TBD]** open decision (with its `OD-xx` id from blueprint §21).
+
+---
+
+## Contents
+
+1. Conventions
+2. Authentication (Sanctum SPA cookies)
+3. CORS, rate limiting and request ids
+4. Error envelope
+5. Implemented endpoints
+6. Planned endpoint catalogue (PLANNED — not implemented)
+7. Versioning, breaking changes and contract synchronisation
+8. Open items
+
+---
+
+## 1. Conventions
+
+### 1.1 Base URLs
+
+| Environment | API base | Origin (for `/sanctum/*`, `/up`, `/`) |
+|---|---|---|
+| Local (implemented) | `http://localhost:8000/api/v1` | `http://localhost:8000` |
+| Staging / production | `https://api.<domain>/api/v1` [TBD OD-01] | `https://api.<domain>` [TBD OD-01] |
+
+The frontend reads these from `VITE_API_BASE_URL` and `VITE_API_ORIGIN` (`foreventsph-frontend/.env.example`). Never invent a production domain; it is pending OD-01.
+
+### 1.2 Format [C]
+
+- Requests and responses are JSON (`Content-Type: application/json`), UTF-8. File uploads (planned) use `multipart/form-data`.
+- Clients send `Accept: application/json`. The API renders JSON errors for every `api/*` path and for any request that expects JSON (`bootstrap/app.php`). The frontend Axios client always sends `Accept: application/json` and `X-Requested-With: XMLHttpRequest`.
+- **Resource responses (planned) [C]:** every business response is shaped by a Laravel API Resource, wrapped in `data`:
+  ```json
+  { "data": { "id": "01JFG8Z0Q5T7N4W3K2H1M9P6RX", "...": "..." } }
+  ```
+  Operational endpoints (`/api/v1/health`, `/`, `/up`) are **not** wrapped.
+- Field names are `snake_case` in resources [R]. Exception: the error envelope uses `requestId` (implemented as such; see §4).
+
+### 1.3 Identifiers [C]/[R]
+
+- Sequential database ids are **never** exposed in URLs or payloads (blueprint §11.1).
+- Public supplier pages and taxonomy use **slugs**: `/suppliers/{slug}`, `/categories/{slug}`, `/locations/{slug}`, `/event-types/{slug}`. Slugs are unique, lowercase and stable; a supplier slug change creates a redirect (FR-02) [R].
+- Every other entity exposed through the API uses a **ULID** (26 characters, Crockford base32, e.g. `01JFG8Z0Q5T7N4W3K2H1M9P6RX`) stored in a `ulid CHAR(26)` column and used as the route key. The JSON field is `id` and holds the ULID [R].
+- [R] Unknown or unauthorised ULIDs for private resources should return `404 NOT_FOUND` (policy `denyAsNotFound()`), so the existence of other users' records is not disclosed.
+
+### 1.4 Dates, times and money
+
+- Timestamps are stored in UTC (`config/app.php` `timezone = UTC`, implemented) and returned as ISO-8601 with offset, e.g. `2026-12-19T08:30:00+00:00` (as `now()->toIso8601String()` produces in the health endpoint).
+- Date-only fields (event date, unavailable dates) are `YYYY-MM-DD` [R]. They are calendar dates in Philippine time (Asia/Manila) and carry no time zone [R].
+- Money is stored as `DECIMAL(12,2)` in PHP (Philippine peso, implicit currency) and returned as a **decimal string**, e.g. `"price_from": "15000.00"`, never as a float [R]. Clients format it for display (`₱15,000`).
+
+### 1.5 Pagination [R] (planned; NFR-08)
+
+- Every list endpoint is paginated: `?page=1&per_page=24`. `per_page` defaults to 12–24 depending on the endpoint and is capped at **50**; larger values are clamped or rejected with `422` [R].
+- Response format (Laravel paginator through a ResourceCollection):
+  ```json
+  {
+    "data": [ { "id": "01JFG8Z0Q5T7N4W3K2H1M9P6RX", "name": "Sample Studio" } ],
+    "links": { "first": "…?page=1", "last": "…?page=4", "prev": null, "next": "…?page=2" },
+    "meta": { "current_page": 1, "from": 1, "last_page": 4, "path": "…/api/v1/suppliers", "per_page": 24, "to": 24, "total": 90, "links": [] }
+  }
+  ```
+- Cursor pagination may be introduced for large feeds (notifications, audit logs) later; it would use `meta.next_cursor` / `meta.prev_cursor`.
+- Filters are plain query parameters that mirror the SPA URL (`?category=photography&location=kabankalan-city&event=wedding&page=2`, blueprint §7.5).
+
+---
+
+## 2. Authentication — Sanctum SPA cookies [C]
+
+**Implemented:** Sanctum is installed; `$middleware->statefulApi()` adds Sanctum's `EnsureFrontendRequestsAreStateful` to the `api` group; the `/sanctum/csrf-cookie` route exists; `config/sanctum.php` uses the `web` guard. **Not implemented:** login, logout, registration, current-user, password reset and email verification endpoints (planned in §6.2).
+
+### 2.1 Flow
+
+1. The SPA calls `GET {origin}/sanctum/csrf-cookie` with credentials (`ensureCsrfCookie()` in `src/lib/api.ts`). The response is `204` and sets two cookies:
+   - `XSRF-TOKEN` — readable by JavaScript (not `HttpOnly`, by design).
+   - `foreventsph-session` — the session cookie (`HttpOnly`; name derived from `APP_NAME`).
+2. Axios (`withCredentials: true`, `withXSRFToken: true`) reads `XSRF-TOKEN` and sends it back as the `X-XSRF-TOKEN` header on every request.
+3. The SPA posts credentials to the planned `POST /api/v1/auth/login`. Laravel authenticates against the `web` session guard and **regenerates the session id** [R, required].
+4. Subsequent requests from a stateful origin are authenticated by the session cookie; state-changing requests are CSRF-checked.
+5. `POST /api/v1/auth/logout` (planned) invalidates the session and regenerates the CSRF token.
+
+No tokens are stored in `localStorage` or `sessionStorage` (stated in `client.ts`). Sanctum personal access tokens are reserved for future native apps (blueprint §12) and are not issued to the SPA.
+
+### 2.2 Requirements
+
+- **Same site.** Session cookies are `SameSite=Lax` (`SESSION_SAME_SITE=lax`). The SPA and API must be on the **same registrable domain** (e.g. `app.<domain>` and `api.<domain>`) or Lax cookies are not sent with XHR. Locally, `localhost:5173` and `localhost:8000` are same-site; do **not** mix `localhost` and `127.0.0.1`.
+- **Stateful domains.** The SPA host:port must be listed in `SANCTUM_STATEFUL_DOMAINS` (local default: `localhost:5173,127.0.0.1:5173`). Requests from other origins are treated as stateless (no session, no cookie auth).
+- **Session domain.** Local: `SESSION_DOMAIN=null` (host-only). Production: the shared parent domain, e.g. `.<domain>` [TBD OD-01].
+- **Secure cookies.** `SESSION_SECURE_COOKIE=true` in staging/production (HTTPS only). `.env.example` uses `false` for local HTTP.
+- **CSRF failure** returns `419 CSRF_TOKEN_MISMATCH`; the SPA should re-fetch `/sanctum/csrf-cookie` once and retry, then ask the user to refresh.
+- **Unauthenticated** requests to protected endpoints return `401 UNAUTHENTICATED` JSON (never a redirect).
+
+---
+
+## 3. CORS, rate limiting and request ids
+
+### 3.1 CORS [C] — implemented (`config/cors.php`)
+
+| Setting | Value |
+|---|---|
+| Paths | `api/*`, `sanctum/csrf-cookie` |
+| Allowed origins | Explicit list from `CORS_ALLOWED_ORIGINS` (comma-separated); falls back to `FRONTEND_URL`, then `http://localhost:5173`. No wildcard, no patterns. |
+| Allowed methods | `GET, POST, PUT, PATCH, DELETE, OPTIONS` |
+| Allowed headers | `Accept, Authorization, Content-Type, X-Requested-With, X-XSRF-TOKEN, X-Request-Id` |
+| Exposed headers | `X-Request-Id` |
+| Credentials | `true` |
+| Preflight cache | `max_age` 600 s |
+
+Behaviour note (verified in `CorsApiTest`): with exactly one allowed origin, the CORS middleware answers every preflight with that configured origin, even when a foreign origin asks. Browsers still block the foreign origin because the header does not match it. The tests assert that a foreign origin is never echoed and `*` is never returned. Details in `SECURITY_GUIDELINES.md` §3.2.
+
+Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit actions) must be added to `allowed_headers` when introduced; `X-RateLimit-*` and `Retry-After` may be added to `exposed_headers` if the SPA needs to read them.
+
+### 3.2 Rate limiting
+
+**Implemented:** the `api` limiter (`AppServiceProvider`) allows `API_RATE_LIMIT_PER_MINUTE` requests per minute (default **60**) per signed-in user id, otherwise per IP address. It is applied to the whole `/api/v1` group (`routes/api.php`, `throttle:api`). It does **not** apply to `/`, `/up` or `/sanctum/csrf-cookie`. Successful responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`; a `429` carries `Retry-After`, `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+
+**Planned named limiters [R]** (values are proposals unless tagged [C]):
+
+| Limiter | Key | Proposed limit | Phase |
+|---|---|---|---|
+| `login` | email + IP | 5/min [C] (blueprint §13) | 1 |
+| `register` | IP | 5/hour | 1 |
+| `password-reset` | email + IP | 3/15 min | 1 |
+| `verification-resend` | user | 6/hour | 1 |
+| `inquiries` | IP **and** contact (email/mobile) [C] | 5/hour per IP, 3/day per contact per supplier | 1 |
+| `uploads` | supplier | 30/hour | 1 |
+| `reports` | IP / user | 10/day | 1 |
+| `contact` (site contact form) | IP | 5/hour | 1 |
+| `inquiry-messages` | user | 30/hour | 2 |
+| `event-requests` | user | 5/day | 2 |
+| `proposals` | supplier | 60/day | 3 |
+| `payments` / `credits` | supplier | 10/min | 4 |
+
+### 3.3 Request ids — implemented (`AssignRequestId`)
+
+- Global middleware (prepended to every web and API request).
+- If the client sends `X-Request-Id` matching `^[A-Za-z0-9-]{8,64}$`, it is reused; otherwise a new UUID v4 is generated (malformed values such as `<script>…` are replaced — tested).
+- The id is added to the log context (`request_id`), returned in the `X-Request-Id` response header and included in error bodies as `error.requestId`.
+- Request ids are for **correlation only**; they are client-influenced and must never be used for authorisation or idempotency.
+
+---
+
+## 4. Error envelope — implemented (`app/Support/ApiErrorRenderer.php`)
+
+Every error for a path under `api/*`, or for any request that expects JSON, is rendered as:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "The submitted data is invalid.",
+    "details": { "email": ["The email field is required."] },
+    "requestId": "9b2f6f0e-2c1d-4a63-9a57-3c1f0f5b2e11"
+  }
+}
+```
+
+- `details` is the field → messages map for validation errors and an empty object `{}` for every other error.
+- `message` is a fixed, user-safe string. Exception messages are **never** returned, except the `500` case when `APP_DEBUG=true` (local only).
+- Headers copied from the underlying HTTP exception (when present): `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Allow`.
+
+### 4.1 Every code the renderer can produce
+
+| HTTP | `code` | `message` | Typical cause |
+|---|---|---|---|
+| 401 | `UNAUTHENTICATED` | Please sign in to continue. | `AuthenticationException` or HTTP 401 |
+| 403 | `FORBIDDEN` | You are not allowed to perform this action. | Policy/Gate denial, `AuthorizationException`, Sanctum origin mismatch, HTTP 403 |
+| 404 | `NOT_FOUND` | The requested resource was not found. | Unknown route, `ModelNotFoundException`, `denyAsNotFound()` (tested: unknown `/api/v1/*` route) |
+| 405 | `METHOD_NOT_ALLOWED` | This method is not supported for this endpoint. | Wrong verb; `Allow` header included (tested: `POST /api/v1/health`) |
+| 409 | `CONFLICT` | The request conflicts with the current state. | HTTP 409 (planned for state transitions, duplicates) |
+| 413 | `PAYLOAD_TOO_LARGE` | The submitted data is too large. | `PostTooLargeException` / HTTP 413 |
+| 419 | `CSRF_TOKEN_MISMATCH` | Your session expired. Refresh and try again. | Missing/invalid `X-XSRF-TOKEN` or expired session |
+| 422 | `VALIDATION_ERROR` | The submitted data is invalid. | `ValidationException` (Form Requests); `details` holds field errors |
+| 429 | `RATE_LIMITED` | Too many requests. Please wait and try again. | `ThrottleRequestsException`; `Retry-After` included |
+| 503 | `SERVICE_UNAVAILABLE` | The service is temporarily unavailable. | HTTP 503, e.g. maintenance mode |
+| 500 / other 5xx | `SERVER_ERROR` | Something went wrong on our side. (exception message if `APP_DEBUG=true` for non-HTTP exceptions) | Any unhandled exception or other 5xx HTTP exception |
+| other 4xx (incl. **400**) | `HTTP_ERROR` | The request could not be completed. | e.g. Symfony `BadRequestHttpException` (malformed request/host) |
+
+Notes:
+- `GET /api/v1/health` returns `503` with its own **health body**, not this envelope (§5.1).
+- Blueprint §12 lists 400 among the envelope statuses; there is no dedicated `BAD_REQUEST` code yet — a 400 is rendered as `HTTP_ERROR`. See §8.
+- Clients must branch on `status` + `code`, never on `message` text. The frontend's `toApiError()` adds two client-only codes: `NETWORK_ERROR` (no response) and `UNKNOWN_ERROR`.
+
+---
+
+## 5. Implemented endpoints
+
+### 5.1 `GET /api/v1/health`
+
+Liveness and dependency check for the frontend connection test, uptime monitoring and deploy smoke tests (`HealthController`). Public, no auth, throttled by `api`. Runs `select 1` on the default DB connection.
+
+**Response 200 — healthy**
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+X-Request-Id: 1d5d0c3e-7b1a-4d8e-9f5e-0b6f4c2a9e71
+X-RateLimit-Limit: 60
+X-RateLimit-Remaining: 59
+```
+```json
+{
+  "status": "ok",
+  "service": "foreventsPh API",
+  "version": "v1",
+  "environment": "local",
+  "time": "2026-12-19T08:30:00+00:00",
+  "checks": { "database": "ok" }
+}
+```
+
+**Response 503 — degraded** (database unreachable)
+
+```json
+{
+  "status": "degraded",
+  "service": "foreventsPh API",
+  "version": "v1",
+  "environment": "local",
+  "time": "2026-12-19T08:30:00+00:00",
+  "checks": { "database": "unavailable" }
+}
+```
+
+| Field | Type | Values |
+|---|---|---|
+| `status` | string | `ok` \| `degraded` |
+| `service` | string | always `foreventsPh API` |
+| `version` | string | `v1` |
+| `environment` | string | `APP_ENV` value (`local`, `testing`, `staging`, `production`) |
+| `time` | string | ISO-8601 server time (UTC) |
+| `checks.database` | string | `ok` \| `unavailable` |
+
+Guarantees (tested in `HealthApiTest`): no `SQLSTATE`, host, username or password appears in the body; only the exception **class** is logged (`Log::warning`), never its message. The frontend accepts both 200 and 503 and validates the body with `healthSchema` (`src/lib/system/health.ts`).
+
+### 5.2 `GET /` — service identity (`routes/web.php`)
+
+Public, `web` middleware group, not throttled by `api`. No HTML.
+
+```json
+{ "service": "foreventsPh API", "api": "http://localhost:8000/api/v1" }
+```
+
+`api` is built with `url('/api/v1')` from `APP_URL`/request host. Because it is a `web` route, the response also sets the session and `XSRF-TOKEN` cookies.
+
+### 5.3 `GET /up` — Laravel liveness (framework `HealthCheck`)
+
+Registered by `withRouting(health: '/up')`; excluded from maintenance mode. It dispatches the `DiagnosingHealth` event; no listeners are registered, so **it does not check the database** — use `/api/v1/health` for dependency checks.
+
+| Request | Response |
+|---|---|
+| `Accept: application/json` | `200 {"status":"up"}` or `500 {"status":"down"}` |
+| Browser (HTML) | `200` framework "Application up" HTML page (or `500` "experiencing problems") |
+
+### 5.4 `GET /sanctum/csrf-cookie` — Sanctum
+
+Public, `web` middleware, covered by CORS (credentials). Returns `204 No Content` (empty body) and sets `XSRF-TOKEN` and the session cookie. Call it before the first state-changing request and after logout.
+
+```http
+GET /sanctum/csrf-cookie HTTP/1.1
+Origin: http://localhost:5173
+Accept: application/json
+
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: http://localhost:5173
+Access-Control-Allow-Credentials: true
+Set-Cookie: XSRF-TOKEN=eyJpdiI6…; path=/; samesite=lax
+Set-Cookie: foreventsph-session=eyJpdiI6…; path=/; httponly; samesite=lax
+X-Request-Id: 7c0b…
+```
+
+(`secure` is added to both cookies when `SESSION_SECURE_COOKIE=true`; expiry follows `SESSION_LIFETIME`, default 120 minutes.)
+
+---
+
+## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
+
+All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.
+
+**Legend.** Auth: `public` = no login; `guest+` = no login required, signed-in users allowed; `user` = any verified signed-in account; `customer`; `supplier-member` = member of the supplier in the path through `supplier_users` (owner, or staff where allowed); `supplier-owner`; `admin`; `super_admin`. Route keys: `{slug}` = public slug; every other `{…}` = ULID. Supplier-scoped routes use `{supplier}` = supplier ULID, because one account may belong to several businesses (blueprint §3.1) [R].
+
+### 6.1 Public — discovery and content (Phase 1 unless noted)
+
+| Method | Path | Purpose | Auth | Module | Phase |
+|---|---|---|---|---|---|
+| GET | `/home` | Homepage payload: categories with published-supplier counts, recently published suppliers (no fabricated stats) [R] | public | M01 | 1 |
+| GET | `/categories` | Active categories | public | M03 | 1 |
+| GET | `/categories/{slug}` | Category detail + SEO fields; 404 when no published suppliers (no empty category pages, blueprint §19) | public | M03 | 1 |
+| GET | `/event-types` | Event types (Wedding, Birthday, …) | public | M02 | 1 |
+| GET | `/locations` | Locations (`?parent=`, `?type=province\|city\|municipality`), only active ones (Kabankalan first, then Negros-wide per §1.3) | public | M04 | 1 |
+| GET | `/locations/{slug}` | Location detail + SEO fields | public | M04 | 1 |
+| GET | `/suppliers` | Search/filter: `q, category, location, event, budget_max, date, verified, sort (relevance\|newest\|most_viewed\|price_asc), page, per_page` (blueprint §7) | public | M02 | 1 |
+| GET | `/suppliers/{slug}` | Published profile: business info, categories, service areas, services, packages, verified badge. 301-style redirect hint for an old slug [R] | public | M05 | 1 |
+| GET | `/suppliers/{slug}/portfolio` | Visible portfolio items with variant URLs (`thumb`, `card`, `large`) and allowed external video links | public | M06 | 1 |
+| POST | `/suppliers/{slug}/inquiries` | Direct inquiry (name, contact, preferred method, event fields, message, `consent: true`, consent wording version). Throttle `inquiries`; spam heuristic. Response never implies a booking or reply | guest+ ([TBD OD-03] for guests) | M07 | 1 |
+| POST | `/suppliers/{slug}/events` | Record profile view / contact-click events for analytics (hashed IP, bot filtering) [R] | public | M25 | 1 (capture) / 3 (reporting) |
+| POST | `/reports` | Report a supplier, portfolio item or (Phase 5) review: reason + details | guest+ (throttled) | M33 | 1 |
+| POST | `/contact-messages` | Site contact form (M14 Contact page) [R] | public (throttled) | M14 | 1 |
+| GET | `/seo/sitemap-entries` | Published supplier, category and location slugs with `updated_at`, for sitemap/prerender (OD-08) [R] | public | M31 | 1 |
+| GET | `/plans` | Public plan comparison (prices from DB) | public | M26 | 4 |
+| GET | `/featured` | Labeled featured slots for `?category=&location=`; never merged into organic results | public | M28 | 4 |
+| GET | `/suppliers/{slug}/reviews` | Published reviews and supplier responses | public | M30 | 5 |
+| GET | `/guides`, `/guides/{slug}` | Event planning guides | public | M31 | 5 |
+
+About, Terms and Privacy pages (M14) are static SPA content in Phase 1; no API is planned for them [R]. PWA improvements (M32) need no API beyond existing endpoints.
+
+### 6.2 Authentication and account (`/auth`, `/me`)
+
+| Method | Path | Purpose | Auth | Module | Phase |
+|---|---|---|---|---|---|
+| POST | `/auth/register` | Register; body `account_type: supplier` (Phase 1) or `customer` (Phase 2). Never accepts `admin`/`super_admin` | public (throttle `register`) | M08 / M15 | 1 / 2 |
+| POST | `/auth/login` | Session login; regenerates session id | public (throttle `login`) | M08 | 1 |
+| POST | `/auth/logout` | Invalidate session, regenerate CSRF token | user | M08 | 1 |
+| POST | `/auth/forgot-password` | Send reset link (same response whether or not the email exists) | public (throttle `password-reset`) | M08 | 1 |
+| POST | `/auth/reset-password` | Reset with token | public | M08 | 1 |
+| POST | `/auth/email/verification-notification` | Resend verification email | user (throttle) | M08 | 1 |
+| GET | `/auth/email/verify/{user}/{hash}` | Signed verification link (`{user}` = user ULID) | signed URL | M08 | 1 |
+| POST | `/auth/two-factor-challenge` | Submit TOTP / recovery code after password (admins) [R] | pending-2FA session | M33 | 1 |
+| GET | `/me` | Current user: name, email, verified flag, roles, supplier memberships (`supplier` ULID + `role`) | user | M08 | 1 |
+| PATCH | `/me` | Update name, contact preferences | user | M15 | 1 |
+| PUT | `/me/password` | Change password (requires current password); other sessions logged out | user | M15 | 1 |
+| POST / DELETE | `/me/two-factor` | Enable+confirm / disable TOTP [R] (required for admins in production) | user | M33 | 1 |
+| GET | `/me/data-export` | Data-subject access/export (JSON) [R] | user | M15 | 1 |
+| DELETE | `/me` | Request account deletion (password confirmation; 30-day retention per blueprint §14.2) | user | M15 | 1 |
+
+### 6.3 Customer (`/me/...`, Phase 2+)
+
+| Method | Path | Purpose | Auth | Module | Phase |
+|---|---|---|---|---|---|
+| GET | `/me/favorites` | Saved suppliers (published only) | customer | M16 | 2 |
+| PUT / DELETE | `/me/favorites/{slug}` | Save / unsave supplier (idempotent) | customer | M16 | 2 |
+| GET / POST | `/me/event-requests` | List / create draft (event type, date, location, guests, budget, services[], notes) | customer | M17 | 2 |
+| GET / PATCH / DELETE | `/me/event-requests/{eventRequest}` | Read / edit / delete **draft** only | customer (owner) | M17 | 2 |
+| POST | `/me/event-requests/{eventRequest}/submit` | Submit with consent (`consent: true`, wording version); queues matching in Phase 3 | customer (owner, throttle `event-requests`) | M17 / M21 | 2 |
+| POST | `/me/event-requests/{eventRequest}/cancel` | Cancel | customer (owner) | M17 | 2 |
+| POST | `/me/event-requests/{eventRequest}/close` | Mark done | customer (owner) | M17 | 2 |
+| GET | `/me/inquiries` | Inquiries sent while signed in | customer | M18 | 2 |
+| GET | `/me/inquiries/{inquiry}` | Inquiry detail | customer (party) | M18 | 2 |
+| GET / POST | `/me/inquiries/{inquiry}/messages` | Read / send short text message (no attachments) | customer (party, throttle `inquiry-messages`) | M18 | 2 |
+| POST | `/me/inquiries/{inquiry}/outcome` | Self-report outcome (`booked`, `not_booked`, …) for analytics | customer (party) | M18 | 2 |
+| GET | `/me/event-requests/{eventRequest}/proposals` | Side-by-side comparison per category | customer (owner) | M24 | 3 |
+| GET | `/me/proposals/{proposal}` | Proposal detail (marks `viewed`) | customer (recipient) | M23 | 3 |
+| POST | `/me/proposals/{proposal}/accept` | Accept: records intent, reveals contact per consent — **not** a booking/payment | customer (recipient) | M23 | 3 |
+| POST | `/me/proposals/{proposal}/decline` | Decline | customer (recipient) | M23 | 3 |
+| POST | `/me/reviews` | Create review when eligible [TBD OD-14] | customer | M30 | 5 |
+| PATCH / DELETE | `/me/reviews/{review}` | Edit / delete own review | customer (author) | M30 | 5 |
+
+### 6.4 Notifications (all signed-in roles)
+
+| Method | Path | Purpose | Auth | Module | Phase |
+|---|---|---|---|---|---|
+| GET | `/me/notifications` | In-app notifications (paginated, `?unread=1`) | user | M19 | 2 |
+| POST | `/me/notifications/{notification}/read` | Mark read | user (recipient) | M19 | 2 |
+| POST | `/me/notifications/read-all` | Mark all read | user | M19 | 2 |
+| GET / PUT | `/me/notification-preferences` | Email/in-app preferences per type | user | M19 | 2 |
+
+Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the reading endpoints above arrive with M19 in Phase 2 [R].
+
+### 6.5 Supplier (`/supplier/...`)
+
+| Method | Path | Purpose | Auth | Module | Phase |
+|---|---|---|---|---|---|
+| GET | `/supplier/businesses` | Businesses the user belongs to, with membership role | supplier | M09 | 1 |
+| POST | `/supplier/businesses` | Create business profile (`status = draft`); caller becomes `owner` | supplier (verified email) | M09 | 1 |
+| GET / PATCH | `/supplier/businesses/{supplier}` | Read / edit profile (name, slug, tagline, description, base location, contact channels) | supplier-member | M09 | 1 |
+| DELETE | `/supplier/businesses/{supplier}` | Soft-delete business | supplier-owner | M09 | 1 |
+| PUT | `/supplier/businesses/{supplier}/categories` | Replace categories (≥ 1 active) | supplier-member | M09 | 1 |
+| PUT | `/supplier/businesses/{supplier}/service-areas` | Replace service areas (limit `service_areas.max` from Phase 4) | supplier-member | M09 | 1 |
+| POST | `/supplier/businesses/{supplier}/logo`, `/cover` | Upload logo / cover image (multipart, throttle `uploads`) | supplier-member | M09 | 1 |
+| GET / POST | `/supplier/businesses/{supplier}/services` | List / create services | supplier-member | M10 | 1 |
+| PATCH / DELETE | `/supplier/businesses/{supplier}/services/{service}` | Edit / delete service | supplier-member | M10 | 1 |
+| GET / POST | `/supplier/businesses/{supplier}/packages` | List / create packages (`price_from` decimal string, inclusions) | supplier-member | M10 | 1 |
+| PATCH / DELETE | `/supplier/businesses/{supplier}/packages/{package}` | Edit / delete package | supplier-member | M10 | 1 |
+| GET | `/supplier/businesses/{supplier}/portfolio-items` | All items incl. hidden / processing, plus usage vs limit | supplier-member | M11 | 1 |
+| POST | `/supplier/businesses/{supplier}/portfolio-items` | Upload photo (multipart; JPEG/PNG/WebP ≤ 10 MB; plan limit checked under row lock; `202` while variants process) | supplier-member (throttle `uploads`) | M11 | 1 |
+| PATCH | `/supplier/businesses/{supplier}/portfolio-items/{portfolioItem}` | Caption, alt text, visibility | supplier-member | M11 | 1 |
+| DELETE | `/supplier/businesses/{supplier}/portfolio-items/{portfolioItem}` | Delete item and its media | supplier-member | M11 | 1 |
+| PUT | `/supplier/businesses/{supplier}/portfolio-items/order` | Reorder (array of ULIDs) | supplier-member | M11 | 1 |
+| GET / POST / DELETE | `/supplier/businesses/{supplier}/video-links[/{videoLink}]` | External YouTube/Vimeo/Facebook links (allowlist) | supplier-member | M11 | 1 |
+| GET / PUT | `/supplier/businesses/{supplier}/unavailable-dates` | Explicit unavailable dates (search & matching) [R] | supplier-member | M09 / M21 | 1 |
+| GET | `/supplier/businesses/{supplier}/verification` | Current verification status and admin notes | supplier-member | M12 | 1 |
+| POST | `/supplier/businesses/{supplier}/verification` | Submit evidence of supplier activity (links, business-activity documents — **no government ID**, OD-02) | supplier-owner | M12 | 1 |
+| POST | `/supplier/businesses/{supplier}/submit-for-review` | `draft` → `pending_review` | supplier-owner | M12 | 1 |
+| POST | `/supplier/businesses/{supplier}/unpublish`, `/publish` | Self-unpublish / re-publish a previously approved profile | supplier-owner | M12 | 1 |
+| GET | `/supplier/businesses/{supplier}/inquiries` | Inquiry inbox (`?status=`) | supplier-member | M07 / M18 | 1 |
+| GET | `/supplier/businesses/{supplier}/inquiries/{inquiry}` | Inquiry detail incl. contact the customer chose to send (marks `viewed`) | supplier-member | M07 / M18 | 1 |
+| PATCH | `/supplier/businesses/{supplier}/inquiries/{inquiry}` | Status (`responded`, `closed`) + outcome | supplier-member | M18 | 1 |
+| GET / POST | `/supplier/businesses/{supplier}/inquiries/{inquiry}/messages` | Inquiry messages | supplier-member (throttle) | M18 | 2 |
+| GET | `/supplier/businesses/{supplier}/dashboard` | Overview counters (new inquiries, leads, profile completeness) | supplier-member | M20 | 2 |
+| GET / POST / DELETE | `/supplier/businesses/{supplier}/members[/{member}]` | Staff accounts [TBD OD-10] | supplier-owner | M09 | 2+ |
+| GET | `/supplier/businesses/{supplier}/leads` | Lead inbox (lead distributions, `?status=`) | supplier-member | M22 | 3 |
+| GET | `/supplier/businesses/{supplier}/leads/{leadDistribution}` | Lead detail — limited fields before response (blueprint §8.5) | supplier-member | M22 | 3 |
+| POST | `/supplier/businesses/{supplier}/leads/{leadDistribution}/decline` | Decline (always free) | supplier-member | M22 | 3 |
+| GET / POST | `/supplier/businesses/{supplier}/proposals` | List / create draft proposal (for a lead distribution or inquiry) with `items[]` | supplier-member (throttle `proposals`) | M23 | 3 |
+| GET / PATCH / DELETE | `/supplier/businesses/{supplier}/proposals/{proposal}` | Read / edit / delete **draft** | supplier-member | M23 | 3 |
+| POST | `/supplier/businesses/{supplier}/proposals/{proposal}/send`, `/withdraw` | Send / withdraw | supplier-member | M23 | 3 |
+| GET | `/supplier/businesses/{supplier}/analytics` | Views, contact clicks, inquiries, response rate (`?period=`; detail by plan `analytics.level`) | supplier-member | M25 | 3 |
+| GET | `/supplier/businesses/{supplier}/entitlements` | Resolved plan limits/features (EntitlementService) | supplier-member | M26 | 1 (Free defaults) / 4 |
+| GET | `/supplier/businesses/{supplier}/subscription` | Current subscription, status, period end | supplier-member | M27 | 4 |
+| POST | `/supplier/businesses/{supplier}/subscription/upgrade`, `/cancel` | Request upgrade / cancel at period end (`Idempotency-Key`) | supplier-owner | M27 | 4 |
+| GET / POST | `/supplier/businesses/{supplier}/payments` | Payment history / submit manual payment reference (GCash/bank, OD-06) | supplier-owner | M27 | 4 |
+| GET | `/supplier/businesses/{supplier}/featured-placements` | Own featured placements | supplier-member | M28 | 4 |
+| GET | `/supplier/businesses/{supplier}/lead-credits` | Balance and transactions | supplier-owner | M29 | 4 (if validated) |
+| POST | `/supplier/businesses/{supplier}/leads/{leadDistribution}/unlock` | Explicit paid action shown with cost; `Idempotency-Key` required; unique (supplier, distribution, type) | supplier-owner | M29 | 4 (if validated) |
+| POST | `/supplier/businesses/{supplier}/reviews/{review}/response` | Public response to a review | supplier-owner | M30 | 5 |
+
+### 6.6 Admin (`/admin/...`)
+
+All admin endpoints require `admin` (or `super_admin`), verified email and, in production, completed TOTP 2FA [R]. Every write is audited (actor, action, target, reason, before/after summary, request id).
+
+| Method | Path | Purpose | Auth | Module | Phase |
+|---|---|---|---|---|---|
+| GET | `/admin/suppliers` | All suppliers with status/verification filters | admin | M12 | 1 |
+| GET | `/admin/suppliers/{supplier}` | Supplier detail (audited read of private fields) | admin | M12 | 1 |
+| POST | `/admin/suppliers/{supplier}/publish`, `/unpublish`, `/suspend`, `/reinstate`, `/reject` | Lifecycle decisions; `reason` required | admin | M12 | 1 |
+| GET | `/admin/verifications` | Review queue (`?status=pending`) | admin | M12 | 1 |
+| GET | `/admin/verifications/{verification}` | Evidence (short-lived signed URLs for private files) | admin | M12 | 1 |
+| POST | `/admin/verifications/{verification}/approve`, `/request-info`, `/reject` | Decision with written reason | admin | M12 | 1 |
+| POST | `/admin/suppliers/{supplier}/verification/revoke` | Revoke badge with reason | admin | M12 | 1 |
+| GET / POST | `/admin/categories` | List / create category | admin | M13 | 1 |
+| PATCH / DELETE | `/admin/categories/{category}` | Edit / deactivate (no hard delete when in use) | admin | M13 | 1 |
+| GET / POST / PATCH / DELETE | `/admin/event-types[/{eventType}]` | Event type CRUD | admin | M13 | 1 |
+| GET / POST / PATCH / DELETE | `/admin/locations[/{location}]` | Location CRUD and activation (Negros only, §1.3) | admin | M13 | 1 |
+| GET | `/admin/portfolio-items` | Moderation list (`?reported=1`) | admin | M33 | 1 |
+| POST | `/admin/portfolio-items/{portfolioItem}/hide`, `/restore` | Takedown / restore with reason | admin | M33 | 1 |
+| GET | `/admin/reports` | Abuse/takedown reports | admin | M33 | 1 |
+| POST | `/admin/reports/{report}/resolve` | Resolve with action and note | admin | M33 | 1 |
+| GET | `/admin/inquiries` | Inquiry oversight (audited) | admin | M18 | 1 |
+| POST | `/admin/inquiries/{inquiry}/mark-spam` | Spam flag | admin | M18 | 1 |
+| GET | `/admin/users`, `/admin/users/{user}` | User list / detail (audited) | admin | M33 | 1 |
+| POST | `/admin/users/{user}/suspend`, `/reinstate` | Account suspension with reason | admin | M33 | 1 |
+| GET / POST | `/admin/privacy-requests` | Data-subject requests (access, correction, deletion) log [R] | admin | M33 | 1 |
+| POST | `/admin/privacy-requests/{privacyRequest}/complete` | Close request with evidence | admin | M33 | 1 |
+| GET | `/admin/audit-logs` | Audit log search (cursor-paginated) | admin | M33 | 1 |
+| GET / POST / PATCH / DELETE | `/admin/admins[/{user}]` | Create / disable admin accounts (never through public signup) | super_admin | M33 | 1 |
+| GET / PATCH | `/admin/settings` | Platform settings (e.g. `lead_max_suppliers_per_category`) | super_admin | M33 | 1–4 |
+| GET | `/admin/event-requests` | Monitor requests, incl. unmatched ones | admin | M17 | 2 |
+| POST | `/admin/event-requests/{eventRequest}/reject-spam` | `rejected_spam` | admin | M17 | 2 |
+| GET | `/admin/event-requests/{eventRequest}/matches` | `lead_matches` with score and reason (audit) | admin | M21 | 3 |
+| POST | `/admin/event-requests/{eventRequest}/rematch` | Re-run matching (idempotent per request+supplier) | admin | M21 | 3 |
+| POST | `/admin/lead-distributions/{leadDistribution}/invalidate` | Mark lead invalid/duplicate (auto-refund credits in Phase 4) | admin | M21 / M29 | 3 |
+| GET | `/admin/analytics` | Platform KPIs (blueprint §20) | admin | M25 | 3 |
+| GET / POST / PATCH | `/admin/plans[/{plan}]` | Plan CRUD (prices as decimal strings) | admin [R] | M26 | 4 |
+| GET / POST / PATCH | `/admin/features[/{feature}]` | Feature catalogue | admin | M26 | 4 |
+| PUT | `/admin/plans/{plan}/limits` | Plan × feature values | admin | M26 | 4 |
+| GET | `/admin/subscriptions` | Subscriptions list | admin | M27 | 4 |
+| POST | `/admin/subscriptions/{subscription}/adjust` | Extension / comp plan with reason | admin | M27 | 4 |
+| GET | `/admin/payments` | Payment records | admin | M27 | 4 |
+| POST | `/admin/payments/{payment}/confirm`, `/reject`, `/refund` | Manual confirmation / refund with reason (`Idempotency-Key`) | admin | M27 | 4 |
+| GET / POST / PATCH / DELETE | `/admin/featured-placements[/{placement}]` | Labeled featured slots (OD-07) | admin | M28 | 4 |
+| POST | `/admin/suppliers/{supplier}/lead-credits/adjust` | Manual credit adjustment with reason | admin | M29 | 4 (if validated) |
+| GET / POST | `/admin/reviews`, `/admin/reviews/{review}/hide`, `/restore` | Review moderation | admin | M30 | 5 |
+| GET / POST / PATCH / DELETE | `/admin/guides[/{guide}]` | Planning guide CMS | admin | M31 | 5 |
+| GET | `/admin/exports/{type}` | Data exports (audited) | admin | M33 | 3–4 |
+
+### 6.7 Integrations
+
+| Method | Path | Purpose | Auth | Phase |
+|---|---|---|---|---|
+| POST | `/webhooks/payments/{provider}` | Payment gateway callbacks (gateway [TBD OD-06]); signature verified, CSRF/stateful-exempt, idempotent by provider event id | provider signature | 4 |
+
+### 6.8 Module coverage check
+
+| Module | Section | Module | Section |
+|---|---|---|---|
+| M01 Homepage | 6.1 | M18 Inquiry management & messages | 6.3, 6.5, 6.6 |
+| M02 Directory & search | 6.1 | M19 Notifications | 6.4 |
+| M03 Category pages | 6.1 | M20 Supplier dashboard | 6.5 |
+| M04 Location pages | 6.1 | M21 Matching & distribution | 6.3 (submit), 6.6 |
+| M05 Supplier profile | 6.1 | M22 Lead inbox | 6.5 |
+| M06 Portfolio gallery | 6.1 | M23 Proposals | 6.3, 6.5 |
+| M07 Direct inquiry | 6.1, 6.5 | M24 Proposal comparison | 6.3 |
+| M08 Supplier registration & auth | 6.2 | M25 Analytics | 6.1, 6.5, 6.6 |
+| M09 Business profile, categories, areas | 6.5 | M26 Plans/features/limits | 6.1, 6.5, 6.6 |
+| M10 Services & packages | 6.5 | M27 Subscriptions & payments | 6.5, 6.6, 6.7 |
+| M11 Portfolio management | 6.5 | M28 Featured placements | 6.1, 6.5, 6.6 |
+| M12 Verification & publication | 6.5, 6.6 | M29 Lead credits | 6.5, 6.6 |
+| M13 Taxonomy admin | 6.6 | M30 Reviews | 6.1, 6.3, 6.5, 6.6 |
+| M14 About/Contact/Terms/Privacy | 6.1 (static + contact form) | M31 SEO pages & guides | 6.1, 6.6 |
+| M15 Customer account | 6.2 | M32 PWA | no API (uses existing endpoints) |
+| M16 Favorites | 6.3 | M33 Audit logs, reports, settings | 6.1, 6.2, 6.6 |
+| M17 Event requests | 6.3, 6.6 | | |
+
+---
+
+## 7. Versioning, breaking changes and contract synchronisation
+
+### 7.1 Versioning policy [C]/[R]
+
+- The version is in the URL prefix: `/api/v1`. A breaking change requires `/api/v2` [R]; `v1` stays available until the SPA has fully migrated and an announced removal date passes.
+- **Non-breaking (allowed in v1):** adding endpoints, adding optional request fields, adding response fields, adding enum values **only** where clients are documented to tolerate unknown values, adding error `details` keys.
+- **Breaking (needs v2 or a coordinated release):** removing/renaming fields or endpoints, changing types or formats (e.g. money string → number), making optional input required, changing status/error codes, changing pagination shape, changing auth requirements.
+- Because the SPA and API are owned by the same team and deployed together in the MVP, a breaking change inside v1 is acceptable **only** before public launch and only with a coordinated frontend+API release noted in `CHANGELOG.md` and an ADR when architectural.
+
+### 7.2 Keeping frontend and backend in sync
+
+1. **This document is the contract.** Every endpoint change updates its row here in the same work package (the comment in `routes/api.php` already requires this).
+2. **Server:** Form Requests define input rules; API Resources define output. No model is returned directly.
+3. **Client:** each feature has a Zod schema that mirrors the API Resource (`src/lib/<domain>/*.ts`; example: `healthSchema` in `src/lib/system/health.ts` mirrors `HealthController`). Responses are parsed with Zod; a parse failure is surfaced as a contract error, never silently ignored. Client-side Zod validation of forms is UX only; the server stays authoritative [C].
+4. **Contract tests [R]:**
+   - API: feature tests assert exact JSON structure (`assertJsonStructure` / `assertExactJsonStructure` where available) and absence of private fields (NFR-07 leakage tests).
+   - Frontend: Vitest tests feed recorded/fixture API responses through the Zod schemas and the UI (mocked HTTP).
+   - Optional later: shared JSON fixtures generated from API tests and consumed by frontend tests, or an OpenAPI description generated from routes/resources [TBD].
+5. **Error contract:** the frontend `ApiError` mirrors the envelope in §4; adding a new `code` is non-breaking only if the client has a generic fallback (it does: `HTTP_ERROR`).
+
+---
+
+## 8. Open items and known gaps
+
+| Item | Detail | Owner decision / action |
+|---|---|---|
+| Production domains | Base URLs, cookie domain, CORS origins | OD-01 |
+| Guest inquiries & contact verification | Whether guests can inquire and how their contact is verified | OD-03 |
+| SEO rendering of public routes | Prerender vs SSR affects `/seo/sitemap-entries` usage | OD-08 |
+| Payment gateway | Webhook shape, idempotency | OD-06 |
+| Staff accounts | `members` endpoints | OD-10 |
+| Review eligibility | `/me/reviews` rules | OD-14 |
+| Lead caps | Distribution limits | OD-15 |
+| `400 BAD_REQUEST` | Blueprint §12 lists 400; renderer maps it to generic `HTTP_ERROR` | Add a `BAD_REQUEST` mapping or update the blueprint |
+| `HttpResponseException` | Fixed: `ApiErrorRenderer` returns `$e->getResponse()` unchanged (tested in `ErrorRendererApiTest`) | — |
+| Health `environment` field | Publicly reveals `APP_ENV` | Low risk; decide whether to keep it in production (frontend `healthSchema` requires it today) |

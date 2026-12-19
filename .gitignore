@@ -1,0 +1,11 @@
+# Workspace-level ignores. Each app keeps its own .gitignore.
+.env
+.env.*
+!.env.example
+/.claude/settings.local.json
+**/.claude/settings.local.json
+graphify-out/
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

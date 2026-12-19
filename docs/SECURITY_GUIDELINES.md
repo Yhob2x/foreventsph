@@ -1,0 +1,281 @@
+# foreventsPh — Security and data privacy
+
+| | |
+|---|---|
+| Document | FEPH-SEC-001 |
+| Version | 0.1.0 |
+| Date | 2026-12-19 |
+| Governed by | `MASTER_BLUEPRINT.md` §13 (auth, security, audit), §14 (Data Privacy Act), §15 (storage), §16–§17 (infrastructure, backups) |
+| Related | `API_DOCUMENTATION.md`, `USER_ROLES_PERMISSIONS.md` |
+
+> **Status — read first.** Section 1 lists the controls that **are implemented** in the Phase 0 foundation, verified by reading the code and the feature tests in `foreventsph-api/tests/Feature/Api`. Everything else is **planned** and tagged with its phase. Tags: **[C]** confirmed, **[R]** recommended, **[TBD]** open (blueprint §21 `OD-xx`). No real personal data may be collected until the privacy notice, terms and DPO contact are in place (OD-11).
+
+---
+
+## 1. Implemented in Phase 0
+
+| Control | Where | Evidence |
+|---|---|---|
+| CORS allowlist: explicit origins from `CORS_ALLOWED_ORIGINS` → `FRONTEND_URL` → `http://localhost:5173`; no wildcard or patterns; credentials enabled; explicit allowed headers; only `X-Request-Id` exposed | `config/cors.php` | `CorsApiTest` (3 tests) |
+| Sanctum stateful SPA authentication middleware (session + CSRF for requests from `SANCTUM_STATEFUL_DOMAINS`) | `bootstrap/app.php` `statefulApi()`, `config/sanctum.php` | Configuration (no auth endpoints yet) |
+| Session cookie defaults: `HttpOnly` (`SESSION_HTTP_ONLY` default true), `SameSite=lax`, `Secure` via `SESSION_SECURE_COOKIE` (false locally; must be true in production) | `config/session.php`, `.env.example` | Configuration |
+| JSON error envelope for all API errors; fixed user-safe messages; internal exception messages returned **only** when `APP_DEBUG=true`; no stack traces | `app/Support/ApiErrorRenderer.php` | `ConventionsApiTest` (404, 405 envelopes), `ErrorRendererApiTest` (400, 429, hidden 500) |
+| Request correlation ids: client value accepted only if `^[A-Za-z0-9-]{8,64}$` (prevents header/log injection), otherwise UUID; added to log context, response header and error body | `app/Http/Middleware/AssignRequestId.php` | `ConventionsApiTest` (echo valid id; replace `<script>` id) |
+| Default `api` rate limiter: 60 requests/min (configurable `API_RATE_LIMIT_PER_MINUTE`) per user id, else IP, on all `/api/v1` routes | `AppServiceProvider`, `routes/api.php` | Configuration |
+| `Model::shouldBeStrict()` outside production (lazy-loading, silently discarded and missing attributes raise errors) | `AppServiceProvider` | Configuration |
+| Password hashing via `hashed` cast (bcrypt, `BCRYPT_ROUNDS=12`); `password`/`remember_token` hidden from serialization | `app/Models/User.php`, `.env.example` | Default model |
+| Health endpoint never leaks DB details: returns only `ok`/`unavailable`; logs the exception **class**, not its message | `HealthController` | `HealthApiTest` asserts no `SQLSTATE`, username or password in the 503 body |
+| Secrets only in `.env` (git-ignored); `.env.example` contains placeholders and blank secrets with a "NEVER commit .env" banner; frontend `.env.example` warns that every `VITE_` value is public | both `.env.example` files | Files |
+| No tokens in browser storage; Axios uses cookies + `X-XSRF-TOKEN` | `foreventsph-frontend/src/lib/api.ts` | Code comment and implementation |
+| Root URL returns JSON service identity only; no Blade UI | `routes/web.php` | `ConventionsApiTest` |
+
+**Not implemented yet:** authentication endpoints, login throttling, email verification, password reset, 2FA, roles, Policies/Gates, Form Requests, uploads, audit logs, security headers, CSP, backups, monitoring, dependency-audit CI, production hardening. These are planned below.
+
+---
+
+## 2. Threat model (summary)
+
+| Asset | Threats | Primary controls |
+|---|---|---|
+| Customer contact details and event details | Scraping, leakage via API, over-sharing with suppliers, insider access | Private by default, consent-gated reveal (§8.5), API Resources per stage, leakage tests, audited admin reads |
+| Supplier accounts and businesses | Credential stuffing, account takeover, IDOR on another business | Login throttling, strong hashing, email verification, session regeneration, `supplier_users` policies, ULIDs |
+| Admin accounts | Phishing, takeover → mass data access | TOTP 2FA, short idle timeout, super_admin-only creation, audit logs |
+| Portfolio media | Malicious uploads, stolen images, EXIF location leaks, storage abuse | MIME sniffing, re-encoding to WebP, EXIF/GPS stripping, server paths, private originals, plan limits under lock, takedown workflow |
+| Trust signals (verified badge, rankings) | Fraudulent suppliers, paid manipulation | Verification of real activity (no government ID), badge never sold, labeled featured slots separate from organic ranking |
+| Payments / credits (Phase 4) | Double charges, forged callbacks | Idempotency keys, unique constraints, row locks, webhook signatures |
+| Platform availability | Abuse, spam floods, DoS of expensive endpoints | Named rate limiters, bounded pagination, queues for heavy work |
+
+---
+
+## 3. Controls
+
+### 3.1 Authentication [C]/[R]
+
+- **Sanctum SPA cookies** (blueprint §12–§13). Session cookie `HttpOnly`, `Secure` in staging/production, `SameSite=Lax`; SPA and API on the same registrable domain; `SESSION_DOMAIN` = shared parent domain in production [TBD OD-01].
+- **Session regeneration** on login and privilege changes (`$request->session()->regenerate()`); invalidate and regenerate CSRF token on logout. Logout other sessions on password change (`Auth::logoutOtherDevices` or session table purge) [R].
+- **Password hashing:** bcrypt (Laravel default, cost 12) or Argon2id [R]. Passwords: minimum 8 characters with `Password::defaults()` and an uncompromised-password check (`->uncompromised()`, HIBP k-anonymity) [R] — the HIBP call is an external service and needs owner approval before enabling.
+- **Password reset** with single-use, expiring tokens; identical response whether or not an email exists [C].
+- **Email verification** required before a supplier can create a business or a customer can submit event requests [C].
+- **Login throttling:** 5 attempts per minute per email + IP [C]; plus a looser per-IP limiter to slow credential stuffing [R].
+- **Admin 2FA [R]:** TOTP required for `admin`/`super_admin` in production, recovery codes stored hashed, short idle timeout (e.g. 30 minutes) [R]. Admins created only by a super-admin.
+- **Suspension:** suspended accounts fail every authenticated request.
+
+### 3.2 CORS — implemented, with an observed behaviour
+
+- Allowed origins are explicit (`CORS_ALLOWED_ORIGINS`), credentials are enabled, and `*` is never used (it would be invalid with credentials anyway).
+- **Observed behaviour (documented in `CorsApiTest`):** when exactly **one** origin is allowed, Laravel's CORS middleware returns `Access-Control-Allow-Origin: <configured origin>` for every request, including a preflight from a foreign origin such as `https://attacker.example`. This is safe: the browser compares the header with the requesting origin, finds a mismatch and blocks the response. The test therefore asserts that the attacker origin is **never echoed** and `*` is **never** returned, rather than asserting the header is absent. With two or more allowed origins, the middleware only echoes a matching origin.
+- CORS is not an authorisation control: server-side Policies and CSRF still apply to every request, and non-browser clients ignore CORS entirely.
+
+### 3.3 Authorisation [C]
+
+- Laravel Policies for every model and Gates for admin capabilities (full plan in `USER_ROLES_PERMISSIONS.md` §4). Ownership always resolved through `supplier_users`.
+- **No frontend-only checks**: hidden UI is not security (blueprint §3.2).
+- **IDOR prevention:** ULIDs in URLs (non-enumerable, blueprint §11.1) **plus** policy checks on every route-model binding; scoped bindings (`->scopeBindings()`) so `/supplier/businesses/{supplier}/packages/{package}` only resolves packages of that supplier; `denyAsNotFound()` for private records. ULIDs are not secrets; policies are the control.
+- Role/membership columns are never mass-assignable.
+
+### 3.4 Input validation [C]
+
+- Every write endpoint uses a Form Request: explicit types, lengths, enums (PHP backed enums), `exists` rules scoped to allowed records (e.g. only active categories), date bounds, numeric ranges for money (`decimal:0,2`, min/max).
+- Only validated data (`$request->validated()`) reaches models; no `$request->all()` into `create()`/`update()`.
+- Phone numbers normalized to E.164 (+63) [R]; emails normalized lowercase.
+- Unknown filter/sort values rejected with `422`; `per_page` capped at 50.
+
+### 3.5 SQL injection [C]
+
+Eloquent and the query builder with parameter binding only. Raw expressions (e.g. `MATCH … AGAINST` for FULLTEXT search, blueprint §7.3) must use bindings (`whereRaw('MATCH(name, tagline, description) AGAINST (? IN NATURAL LANGUAGE MODE)', [$q])`). Sort columns come from an allowlist, never from user input directly. `LIKE` input escapes `%` and `_`.
+
+### 3.6 XSS [C]/[R]
+
+- React escapes text by default. **Never** use `dangerouslySetInnerHTML` for user-generated content (supplier descriptions, captions, messages, reviews).
+- Supplier text is plain text in the MVP; line breaks rendered with CSS (`white-space: pre-line`). If rich text is ever added, sanitize server-side with an allowlist sanitizer (e.g. HTML Purifier) and client-side (DOMPurify) [R].
+- URLs supplied by suppliers (website, social, video links) validated as `https` and against an allowlist for video hosts; rendered with `rel="noopener noreferrer nofollow ugc"`. Reject `javascript:` and `data:` URLs.
+- JSON-LD for SEO built from escaped values (`JSON.stringify` and escape `</`).
+- Content-Security-Policy on the SPA (§3.15).
+
+### 3.7 CSRF [C]
+
+Sanctum stateful requests require the `X-XSRF-TOKEN` header matching the encrypted `XSRF-TOKEN` cookie; failure returns `419 CSRF_TOKEN_MISMATCH`. `SameSite=Lax` adds defence in depth. Only payment webhooks (Phase 4) are exempt, and they are authenticated by provider signatures instead.
+
+### 3.8 Rate limiting [R]
+
+Implemented: `api` (60/min per user or IP). Planned named limiters (keys and proposals in `API_DOCUMENTATION.md` §3.2): `login` (5/min per email+IP [C]), `register`, `password-reset`, `verification-resend`, `inquiries` (IP **and** contact [C]), `uploads`, `reports`, `contact`, `inquiry-messages`, `event-requests`, `proposals`, `payments`. Use the Redis/database cache store in production so limits survive restarts and apply across PHP-FPM workers. Inquiries additionally pass a spam heuristic (honeypot field, minimum fill time, link count, duplicate detection) [R].
+
+### 3.9 Secure uploads (blueprint §15) [C]/[R] — Phase 1
+
+1. Accept only JPEG, PNG, WebP; validate with `mimes` **and** real content sniffing (`finfo`), never the client `Content-Type` or extension.
+2. Size ≤ 10 MB (also enforce `client_max_body_size` in Nginx and `upload_max_filesize`/`post_max_size` in PHP); dimension limits (e.g. min 600 px, max 8000 px per side) to stop decompression bombs.
+3. Store the original **privately** (`local` / private S3 bucket) under a **server-generated** path: `suppliers/{supplier_ulid}/portfolio/{asset_ulid}/original.<ext>`. Client filenames are never used in paths.
+4. A queued job re-encodes (decode → auto-orient → **strip EXIF/GPS** → WebP variants `thumb` 400w, `card` 800w, `large` 1600w). Re-encoding also neutralises polyglot files. Requires `gd` or `imagick` (missing locally, blueprint §21).
+5. Only variants are public. Storage disks never execute code: Nginx serves storage paths as static files with `X-Content-Type-Options: nosniff`, PHP execution disabled under storage/upload directories, and S3 objects served with explicit `Content-Type: image/webp`.
+6. **Plan limits** checked inside a DB transaction with a row lock on the supplier (`lockForUpdate()`), so concurrent uploads cannot exceed `portfolio.max_photos`.
+7. Uploads rate-limited (`uploads`) and authorised by `PortfolioItemPolicy`.
+8. Supplier attests rights to images (and attendee consent where relevant) at upload [R]; takedown workflow via reports.
+9. Video: no uploads [C]; external links validated against an allowlist (YouTube, Vimeo, Facebook) [R].
+10. Verification evidence files: private disk only, short-lived signed URLs for admins, deleted 90 days after decision unless disputed (§4.1).
+
+### 3.10 Session protection
+
+`HttpOnly`, `Secure`, `SameSite=Lax` cookies; `SESSION_LIFETIME` 120 minutes (shorter idle timeout for admins [R]); database or Redis session driver in staging/production (`.env.example` notes this); `SESSION_ENCRYPT=true` recommended in production when sessions hold anything beyond ids [R]; session id regenerated on login; all sessions revoked on password reset and suspension.
+
+### 3.11 Secrets management
+
+- Secrets live only in `.env` on each machine/server (file mode 600, owned by the deploy user), never in git, never in the frontend bundle.
+- Separate `APP_KEY`, DB credentials, storage keys and mail credentials per environment (blueprint §16).
+- `VITE_*` variables are public by definition — only URLs and display names.
+- Rotate credentials after staff changes or suspected exposure; `APP_KEY` rotation uses `APP_PREVIOUS_KEYS` to keep existing encrypted cookies/data readable.
+- Creating or changing credentials requires explicit owner approval.
+
+### 3.12 Audit logs (blueprint §13) [C]/[R] — from Phase 1
+
+`audit_logs` columns: `id`, `actor_user_id` (nullable for system), `actor_role`, `action` (e.g. `supplier.verification.approved`), `auditable_type`, `auditable_id`, `reason`, `changes` (redacted before/after summary — never passwords, tokens or full contact details), `ip_hash` (keyed hash, not raw IP), `user_agent`, `request_id`, `created_at`.
+
+Events logged: all admin actions; verification decisions; supplier publish/unpublish/suspend/reject/reinstate; portfolio moderation; taxonomy changes; admin reads of private customer data (inquiries, event requests); role and membership changes; admin creation/disable; plan, price and limit changes; subscription adjustments; payment confirmations/refunds; credit adjustments; data exports; data-subject request handling; platform-setting changes; login of admin accounts and 2FA changes. Audit logs are append-only for the application (no update/delete endpoints) and retained per §4.1.
+
+### 3.13 Backups and encryption
+
+- Nightly `mysqldump --single-transaction` → compressed → **encrypted** (e.g. `age`/GPG) → off-site storage; 14 daily + 8 weekly copies; object-storage versioning for media; restore drill before launch and quarterly (blueprint §17; RPO ≤ 24 h, RTO ≤ 8 h).
+- TLS everywhere (Let's Encrypt); disk encryption at the VPS provider if available [TBD OD-09]; backups encrypted at rest; backup keys stored separately from the backups.
+- Field-level encryption (Laravel `encrypted` cast) for especially sensitive fields such as 2FA secrets [R].
+
+### 3.14 Error logging and redaction
+
+- Production: `APP_DEBUG=false`, `LOG_LEVEL=warning` or `info`; logs include `request_id` (implemented).
+- Never log passwords, tokens, session ids, full request bodies of auth/inquiry endpoints, or full contact details. Add a log processor that masks keys like `password`, `token`, `email`, `mobile`, `phone` [R].
+- Raw IPs in logs ≤ 30 days (blueprint §14.2); log rotation via `daily` channel or logrotate.
+- Error monitoring tool [TBD OD-12]; must be configured to scrub PII before sending (external service → owner approval).
+
+### 3.15 Security headers [R] — before staging
+
+API (Laravel middleware or Nginx on `api.<domain>`):
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains` (add `preload` only after confirming all subdomains are HTTPS)
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `X-Frame-Options: DENY` and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (JSON API)
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+
+SPA served by Nginx (`app.<domain>`) — starting point, tighten after testing:
+```
+Content-Security-Policy:
+  default-src 'self';
+  script-src 'self';
+  style-src 'self' 'unsafe-inline';            # only if Radix/inline styles require it; remove if possible
+  img-src 'self' data: blob: https://<media-host>;
+  font-src 'self';
+  connect-src 'self' https://api.<domain>;
+  frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.facebook.com;
+  object-src 'none'; base-uri 'self'; form-action 'self';
+  frame-ancestors 'none'; upgrade-insecure-requests
+```
+plus HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. No third-party scripts or analytics without owner approval. Fonts are self-hosted (`@fontsource-variable/geist`).
+
+### 3.16 Dependency auditing
+
+`composer audit` and `npm audit` in CI on every push and monthly during maintenance (blueprint §17); Dependabot/Renovate when GitHub is approved (OD-17); lock files committed; review new dependencies (maintenance, licence, permissions) before adding.
+
+### 3.17 Production hardening checklist
+
+- `APP_ENV=production`, `APP_DEBUG=false`, unique `APP_KEY`, `APP_URL` = HTTPS.
+- `SESSION_SECURE_COOKIE=true`, `SESSION_DOMAIN=.<domain>`, `SESSION_DRIVER=database|redis`, `SANCTUM_STATEFUL_DOMAINS` and `CORS_ALLOWED_ORIGINS` = production SPA origin only.
+- `php artisan config:cache route:cache event:cache`; `storage/` and `bootstrap/cache` writable by PHP-FPM only; web root = `public/`.
+- MySQL bound to `127.0.0.1`; dedicated DB user with least privileges (no `SUPER`, no `FILE`); strong password.
+- Firewall: 22 restricted (keys only, no root login, non-root deploy user), 80/443 open, everything else closed (blueprint §16).
+- PHP: `expose_php=Off`, `display_errors=Off`, disabled dangerous functions where practical; Nginx `server_tokens off`.
+- Queue worker and scheduler under systemd/Supervisor with the deploy user.
+- Uptime and error monitoring [TBD OD-12]; backups verified by restore drill.
+- Remove/disable any debug tooling (Telescope, Pail) in production.
+
+---
+
+## 4. Philippine Data Privacy Act of 2012 (RA 10173)
+
+> This section is an engineering procedure, not legal advice. Legal review of the privacy notice, terms, retention periods and any NPC registration obligations is required before real users (OD-11).
+
+### 4.1 Personal-data inventory and retention (blueprint §14.2) [R]
+
+| Data | Purpose | Retention (proposed; legal review TBD) | Storage / access |
+|---|---|---|---|
+| Customer name, email, mobile | Account, inquiries, notifications | Account lifetime + 30 days after deletion request | MySQL; customer, admins (audited); suppliers only per consent |
+| Event details | Matching, proposals | 12 months after event date, then anonymized | MySQL; customer, matched suppliers (limited, §8.5), admins |
+| Supplier owner contact | Account, verification, billing | Account lifetime; billing records per BIR requirements | MySQL; supplier owner, admins |
+| Verification evidence (business-activity proof) | Verification | Deleted 90 days after decision unless disputed | Private disk; owner, admins (signed URLs) |
+| IP addresses (raw) | Security, rate limiting | ≤ 30 days in logs; analytics store hashed/truncated values only | Logs, cache |
+| Analytics events | Aggregate supplier stats | Raw events 90 days, then rollups only | MySQL |
+
+Scheduled jobs (Laravel scheduler) enforce deletion/anonymization; each run is logged with counts [R]. Backups age out on their own rotation (§3.13), so deleted data disappears from backups within the backup retention window, which the privacy notice states.
+
+### 4.2 Consent capture [C]
+
+- Explicit, unticked checkbox on inquiries and event requests; submissions without it are rejected.
+- Stored per record: `consented_at` (UTC) and `consent_version` (identifier of the exact wording shown; wording history kept in the repo or a `consent_texts` table) [C].
+- Wording states what is shared, with whom (the addressed supplier, or up to N matched suppliers per category) and that revealed contact details cannot be recalled from a supplier.
+- Marketing communications require a separate opt-in [R].
+
+### 4.3 Data-subject rights workflow [R]
+
+| Right | Self-service (planned) | Manual path |
+|---|---|---|
+| Be informed | Privacy notice linked in footer and at every collection point | — |
+| Access / data portability | `GET /me/data-export` (JSON) | Privacy contact → admin export (audited) |
+| Correction | `PATCH /me` and supplier profile editing | Privacy contact |
+| Erasure / blocking | `DELETE /me` (30-day grace, then deletion/anonymization) | Privacy contact |
+| Object / withdraw consent | Notification preferences; withdraw consent on open event requests | Privacy contact |
+
+Procedure: log every request in `privacy_requests` (requester, type, received_at, verified_at, due_at, completed_at, handled_by); verify identity through the signed-in account or the registered email; respond within a defined deadline (proposed 15 working days, legal review TBD); record the outcome in the audit log.
+
+### 4.4 Breach notification procedure (NPC: 72 hours) [R]
+
+1. **Detect and contain** (immediately): isolate affected systems, revoke/rotate credentials, preserve logs and evidence (request ids help reconstruct access).
+2. **Assess** (within 24 hours): what data, how many data subjects, whether sensitive personal information or data enabling identity fraud is involved, and the likelihood of serious harm. Record the assessment.
+3. **Notify the National Privacy Commission within 72 hours** of knowledge of a reportable breach, per NPC rules (NPC Circular 16-03 on personal data breach management, or its current successor — confirm in legal review). Include nature of the breach, data involved, measures taken and contact person.
+4. **Notify affected data subjects** within the same period when required, with what happened, what data, risks, steps taken and what they can do.
+5. **Document** every incident (including non-reportable ones) in an incident register; produce a post-incident review with corrective actions.
+6. **Responsibilities:** Data Protection Officer / privacy contact [TBD OD-11] leads notification; technical lead leads containment; owner approves external communications.
+
+### 4.5 Other privacy rules
+
+- Customer contact details and event details are **never public** [C].
+- **No PhilSys or government-ID collection** for supplier verification [R] (carried forward; confirmation pending OD-02). Verification uses evidence of legitimate supplier activity only (e.g. public business page, portfolio with event history, business-activity documents); the upload form must not request or accept ID images.
+- Privacy notice and terms published before collecting any real personal data [R].
+- Data Protection Officer / privacy contact must be designated [TBD OD-11]; whether NPC registration is required depends on the organisation's size and data volumes — confirm in legal review.
+- Data stays within approved processors; any external processor (email OD-16, storage OD-09, monitoring OD-12, payments OD-06) needs owner approval and a data-processing agreement where applicable.
+- Staging uses non-real data only (blueprint §16).
+
+---
+
+## 5. Security testing checklist by phase
+
+| Phase | Checks |
+|---|---|
+| **0 (done)** | CORS allowlist incl. foreign-origin preflight (never echoed, never `*`) ✔ `CorsApiTest`; error envelope on 404/405 ✔ `ConventionsApiTest`; request-id sanitisation ✔; health 503 leaks no DB details ✔ `HealthApiTest`; frontend env/test suite as present in `foreventsph-frontend` |
+| **0 (to add before Phase 1 exit)** | `500` hides exception message when `APP_DEBUG=false`; `429` envelope and `Retry-After`; `HttpResponseException` handling in the renderer; security headers present |
+| **1** | Auth: login throttling (6th attempt → 429), session regeneration, logout invalidation, reset-token single use, email verification gate; authorisation matrix per endpoint (guest 401 / wrong role 403 / foreign record 404 / owner OK); mass-assignment of roles/membership rejected; upload validation (wrong MIME with image extension, oversized, huge dimensions, SVG/HTML polyglot rejected; EXIF/GPS absent in variants; originals not publicly reachable; parallel uploads cannot exceed limit); inquiry consent required, rate limits by IP and contact, no contact data on public endpoints (NFR-07); unpublished suppliers absent from search/sitemap; admin actions audited with reason; admin 2FA enforced; `composer audit` / `npm audit` clean; CSP does not break the SPA |
+| **2** | Customer isolation (favorites, event requests, inquiries); inquiry messages only between parties; notifications only to recipient; data export contains only own data; account deletion flow and grace period |
+| **3** | Lead preview hides contact before reveal condition; matching never targets ineligible or own business; proposals only for held leads; customers see only proposals for own requests; max N suppliers per category enforced |
+| **4** | Payment idempotency (duplicate `Idempotency-Key` → no second charge); webhook signature verification and replay protection; credit deduction unique constraint under concurrency; automatic refund on invalid leads; featured placements never alter organic order |
+| **5** | Review eligibility and one-review-per-engagement; review moderation audited; SEO pages expose no private data; no fake rating markup |
+| **Before public launch** | External penetration test or structured self-assessment (OWASP ASVS L1) [R]; restore drill; privacy notice/terms live; DPO contact designated (OD-11); production hardening checklist (§3.17) signed off |
+
+---
+
+## 6. Never do
+
+- Never commit `.env`, database dumps, backups, private keys or real customer data to any repository.
+- Never put secrets, API keys, credentials or tokens in `VITE_*` variables or anywhere in the frontend bundle.
+- Never return exception messages, stack traces, SQL or file paths in production responses (`APP_DEBUG=false`).
+- Never expose customer contact details or event details on public endpoints, pages, sitemaps, logs or analytics.
+- Never reveal a customer's contact to a supplier outside the consent rules (blueprint §8.5, §14.3).
+- Never sell, rent or auto-grant the verified badge; never let paid placements change organic ranking or popularity signals.
+- Never collect PhilSys or other government-ID data for supplier verification (OD-02).
+- Never rely on frontend checks for authorisation; never skip a Policy because "the UI hides the button".
+- Never expose sequential database ids in URLs or payloads.
+- Never use `dangerouslySetInnerHTML` with user-generated content.
+- Never build raw SQL by concatenating user input.
+- Never trust client filenames, MIME types or extensions for uploads; never serve originals publicly; never allow execution from storage.
+- Never store tokens or session data in `localStorage`/`sessionStorage`.
+- Never use `*` in CORS allowed origins with credentials.
+- Never let a request payload set roles, membership roles, verification status or plan entitlements.
+- Never charge a supplier for a declined, invalid, duplicate or spam lead, or deduct twice for the same action.
+- Never fabricate reviews, ratings, statistics or supplier claims (including structured data).
+- Never log passwords, tokens, session ids or full contact details.
+- Never deploy, push to GitHub, change credentials, enable external services/analytics or collect real ID documents without explicit owner approval.
+- Never use real personal data in local or staging environments.

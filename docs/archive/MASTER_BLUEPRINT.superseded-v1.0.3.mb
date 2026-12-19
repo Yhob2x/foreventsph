@@ -1,0 +1,1259 @@
+# foreventsPh — MASTER DEVELOPMENT BLUEPRINT
+## Product Requirements • Technical Architecture • Functional Specifications • Delivery Plan • Business Sustainability
+
+Document ID: FEPH-MB-001
+Version: 1.0.3
+Date: 2026-11-13
+Status: PROPOSED BASELINE — implement only through approved stages
+Primary market: Kabankalan City, Negros Occidental, Philippines
+Expansion: Southern Negros Occidental → Negros Occidental → other regions
+Brand spelling: **foreventsPh** (exact casing)
+File format: UTF-8 plain text with Markdown headings; `.mb` is the project’s custom blueprint extension.
+Owner: foreventsPh product owner
+
+> IMPLEMENTATION RULE: This file is the source of truth for new development. Where code and this blueprint conflict, document the difference and seek approval before changing scope. This blueprint does not represent deployed or completed functionality.
+
+> AMENDMENT (2026-12-17, owner decision): `foreventsph/docs/adr/ADR-0001-owner-scope-amendments.md` overrides this file where they conflict: no PhilSys/ID verification (business-activity proof only); no customer accounts, Google Sign-In or follows (Most Followed removed; signals are visits and inquiries); inquiry form opens Messenger with prefilled text; Vercel + Supabase replace the Hostinger VPS. Sections 03–10, 12–17 and 22 still describe the previous design and must be read through that ADR.
+
+---
+
+# 00. DOCUMENT GOVERNANCE AND WORKING AGREEMENT
+
+**Normative language:** MUST/MUST NOT are release requirements; SHOULD/SHOULD NOT are defaults requiring written justification if changed; MAY indicates optional functionality.
+
+**Change control**
+1. At the start of each work package, inspect this file, existing code, migrations, tests, and environment. Do not assume a feature exists.
+2. Produce: current state, gaps, files affected, database impact, privacy/security impact, migration and rollback plan, tests, acceptance criteria.
+3. Do not introduce a new paid service, payment gateway, alternate hosting platform, customer registration requirement, review system, booking engine, or external communication channel without product-owner approval.
+4. All schema modifications require migration review, backup, rollback/recovery strategy, and explicit approval before production execution.
+5. Never modify database credentials, production data, or identity-verification records without explicit authorization.
+6. Keep implementation simple and maintainable; avoid microservices and speculative abstractions.
+7. Record decisions in `/docs/adr/ADR-XXXX-*.md` after approval. Proposed design does not equal approval.
+8. Do not treat simulated tests, UI screenshots, or feature stubs as completion evidence. Report what was actually run.
+
+**Decision states**
+- FIXED: Product owner explicitly selected or established during planning.
+- PROPOSED: Recommended architecture or rule; validate before committing.
+- GATED: Must pass a proof of concept, legal/privacy review, or operational test.
+- DEFERRED: Explicitly outside initial launch.
+
+**Fixed decisions (F)**
+- F-01: Marketplace for event suppliers; launch in Kabankalan City.
+- F-02: Public marketplace accessible without customer login.
+- F-03: Customers use Google Sign-In only when following/unfollowing or opening account-specific Following features.
+- F-04: Suppliers register and authenticate to manage their business; administrators have separate privileged access.
+- F-05: Supplier verification requires both (a) proof of supplier activity and (b) identity verification using PhilSys; **manual review first**.
+- F-06: Reviews and star ratings are out of scope.
+- F-07: Messenger is the contact channel; all availability negotiation, booking, payment and confirmation occur outside foreventsPh.
+- F-08: PostgreSQL, not MySQL.
+- F-09: Deploy to Hostinger VPS; responsive web plus installable Progressive Web App (PWA), one web codebase.
+- F-10: Google Drive is the intended origin for suppliers' portfolio media, subject to a reliability/security proof of concept.
+- F-11: Discovery differentiators include Most Followed, Most Visited, Trending and location/category search.
+- F-12: Sustainable supplier-first business model; free base listing with optional commercial upgrades (prices to validate).
+
+**Proposed decisions (P)**
+- P-01: Next.js App Router, React, TypeScript strict, Tailwind CSS, shadcn/ui.
+- P-02: Next.js route handlers/server-side services, PostgreSQL + Prisma; no separate API server initially.
+- P-03: Auth.js or equivalent audited OIDC integration for customers; password + server-side sessions for suppliers; TOTP MFA for admins.
+- P-04: Nginx + PM2/systemd + Let's Encrypt on Ubuntu-based Hostinger VPS.
+- P-05: Local optimized public image cache with source adapter; originals never assumed to be permanently available via Drive hotlinks.
+- P-06: Subscription and sponsorship administration manually managed at launch, without in-app payment processing.
+- P-07: A supplier is owned by one account at launch; staff accounts and multi-business ownership are deferred unless needed.
+
+**Gated decisions (G)**
+- G-01: Reliable Google Drive access and public image rendering with acceptable terms, consent, and access control.
+- G-02: Remote handling of PhilSys documents and exact approved manual verification procedure (privacy/compliance review).
+- G-03: Identity-verification alternatives for legitimate applicants unable to present PhilSys; set a documented exception policy before public onboarding.
+- G-04: Final font-family selection and logo artwork; the white/bright-olive visual direction is FIXED.
+- G-05: Subscription pricing and whether paid plans launch during the pilot.
+- G-06: Google OAuth consent screen, domain and application verification readiness.
+
+---
+
+# 01. PRODUCT VISION AND OUTCOMES
+
+**Vision:** Make foreventsPh the most useful local starting point for finding credible event suppliers in Kabankalan and eventually the rest of Negros Occidental.
+
+**Product promise to customers:** Discover local options, view real work, compare services and packages, follow favorites, then contact the supplier directly through Messenger.
+
+**Product promise to suppliers:** Get a professional discoverable profile, share portfolios, communicate through their existing Messenger presence, understand incoming interest, and grow visibility without maintaining a separate website.
+
+**Business promise:** Operate a financially sustainable, defensible local marketplace without charging consumers to discover suppliers or extracting commission from off-platform bookings.
+
+**Primary success outcome:** Actual qualified supplier conversations attributable to foreventsPh, supplemented by measured Messenger click intent and supplier self-reports. Followers and visits are supporting engagement metrics, not substitutes for inquiries.
+
+## 01.1 Personas and jobs to be done
+
+| Actor | Primary job | Key constraints |
+|---|---|---|
+| Guest customer | Find supplier quickly for an event in a specific location | No account required to browse/contact |
+| Google-authenticated customer | Follow/unfollow and revisit favorite suppliers across devices | Google Sign-In for personalized actions only |
+| Supplier applicant | Create business account and submit two verification requirements | No public verified badge before both checks |
+| Approved supplier | Maintain public portfolio, prices, coverage, Messenger and analytics | Edit own business only; no access to visitor identities |
+| Administrator | Review supplier evidence, approve, moderate and operate platform | Privileged access, audit trail, privacy safeguards |
+| Business operator | Monitor revenue, costs, churn and traffic; manage premium entitlements | No automatic payment gateway at launch |
+
+## 01.2 Launch marketplace categories
+
+Photography, Videography, Catering, Venues, Event Styling/Florists, Coordinators, Hair & Makeup, Sounds & Lights, Hosts/Entertainment, Cakes & Desserts. Keep categories configurable by admin. Event types include Weddings, Birthdays, Debuts, Anniversaries, Corporate Events, and Other Events; this is a separate filter from supplier category.
+
+## 01.3 Geographic model
+
+- Launch focus: Kabankalan City; support suppliers based elsewhere but serving Kabankalan if admin policy allows.
+- Store `base_location_id` separately from many-to-many `service_coverage` locations.
+- Model province, city/municipality and barangay as needed, using maintainable Philippine place codes or a curated dataset; do not depend on a commercial maps API.
+- Customers search by **where the event will take place**, not only supplier business address.
+- Prevent a supplier from advertising every location by default; service coverage must be supplier-declared and reviewable.
+
+---
+
+# 02. BUSINESS SCOPE AND SUSTAINABILITY
+
+## 02.1 Business model
+
+1. **Free supplier listing:** Complete profile, basic portfolio, service coverage, Messenger button, honest verified status and essential analytics. A valid verified badge is NEVER sold.
+2. **Pro plan (hypothesis: ₱299/month):** Additional collections/layout options and deeper analytics, not stronger verification or manipulation of search ranking.
+3. **Business plan (hypothesis: ₱599/month):** Greater branding control and management tools; no guaranteed inquiries.
+4. **Sponsored placements (hypothesis: ₱499/month per placement):** Explicitly marked Sponsored; never inserted into organic Most Followed / Most Visited as though earned.
+5. **Optional profile setup service (hypothesis: ₱1,499 one-time):** Assisted onboarding, photo optimization and package formatting; always optional.
+
+**All prices are experimental**, not approved price points. Exact limits and entitlements are configurable, not hard-coded throughout UI.
+
+## 02.2 Payments and subscriptions — MVP
+
+- NO event booking/payment collection; Messenger and supplier handle their own commercial transactions.
+- NO payment gateway integration at launch.
+- If subscriptions are tested: admin manually records invoice status and external payment confirmation using approved, auditable procedures; never request payment card details.
+- Customer-facing sponsored placements MUST display an unambiguous `Sponsored` label.
+- Define billing term, renewal, grace period, suspension, downgrade, refunds and cancellation rules before collecting first subscription.
+- Free profiles must remain visible upon downgrade if business verification remains valid and content meets rules.
+
+## 02.3 Unit economics and planning metrics
+
+Track monthly recurring revenue (MRR), active paid suppliers, conversion to paid, average revenue per paid supplier (ARPPU), churn, cash operating expenses, time spent onboarding/verifying, customer acquisition cost, inquiry-click rate, supplier-reported verified leads and support load. Do not describe annualized MRR as realized annual profit.
+
+Pilot hypotheses for investigation, NOT guaranteed objectives:
+- Interview at least 20 potential suppliers and 15 prospective customers.
+- Pilot cohort 30–50 verified suppliers across multiple categories.
+- Validate whether 5 suppliers are genuinely willing to pay for a measured benefit.
+- Aim for 1,000 monthly visits and 50 Messenger-intent clicks during early promotion; refine based on traffic quality and consent-compliant measurement.
+
+**Expansion gate:** A city should not expand solely because profile count increases. Require sufficient category coverage, moderation capacity, proven demand, acceptable server/media costs and repeatable supplier onboarding.
+
+---
+
+# 03. RELEASE SCOPE
+
+## 03.1 MVP MUST include
+
+- Public landing page, searchable categories and location/coverage filtering.
+- Responsive supplier listing and detail pages with published profile, portfolio, services/packages, cover image, Messenger contact.
+- Supplier registration, authentication, draft profile and editing.
+- Two independent manual verification checkpoints, admin approval/rejection and audited notes.
+- Published-only marketplace visibility; unpublished and rejected profiles are not indexed.
+- Google Sign-In for customers who follow suppliers; follow/unfollow and Following page.
+- Most Followed, Most Visited (consent-safe), Trending (transparent initial formula), New Suppliers.
+- Supplier dashboard with own metrics and content management; admin dashboard for approval, moderation and platform metrics.
+- PWA manifest/service worker installability, responsive mobile navigation; accessible fallback when offline.
+- Privacy notice, terms, content policy, account deletion requests, verification evidence controls, backups and basic monitoring.
+- Google Drive/media proof of concept passed, OR formally approved alternative before media production launch.
+
+## 03.2 Explicitly excluded from MVP
+
+- Customer reviews, star ratings or public testimonials presented as ratings.
+- On-platform customer↔supplier chat, inbox, message read states or booking calendars.
+- Booking engine, payment processing, commissions, escrow, in-app checkout.
+- A native APK/IPA codebase or Expo application; use responsive PWA.
+- AI recommendations, automated PhilSys API, face recognition, bulk Drive synchronization without permission, mobile push notifications, multi-vendor orders.
+- Supplier-custom domain/site builder; potential later paid product.
+- Paid ranking manipulation and sale of verification badges.
+
+---
+
+# 04. HIGH-LEVEL SYSTEM ARCHITECTURE
+
+```text
+Public Guests ───────────────────────────────┐
+Google Customer Sign-In ──────────────────────┼─> Next.js PWA (mobile + desktop)
+Supplier Login ───────────────────────────────┤           │
+Admin Login + MFA ────────────────────────────┘           │ HTTPS
+                                                        ▼
+                                              Nginx reverse proxy
+                                                        │
+                                                        ▼
+                                        Next.js SSR / route handlers
+                                         ├─ Auth & RBAC
+                                         ├─ Supplier/verification services
+                                         ├─ Search & discovery
+                                         ├─ Follow/analytics services
+                                         ├─ Media source abstraction
+                                         └─ Admin/commercial operations
+                                                        │
+                                      ┌─────────────────┼────────────────┐
+                                      ▼                 ▼                ▼
+                                PostgreSQL       VPS image cache    Optional Drive
+                            (data + migrations) (approved variants)  origin links
+                                                        │
+Visitors click contact → validated Messenger destination (external, no booking sync)
+```
+
+**Trust boundaries:** Browser untrusted; all authorization/server validation in Next.js backend; database not publicly exposed; identity evidence in private controlled store; Google access tokens never exposed to browser unnecessarily; media adapter has no access to identity evidence.
+
+## 04.1 Recommended stack
+
+| Area | Selection | Conditions |
+|---|---|---|
+| Web | Next.js App Router, React, TypeScript strict | Supported versions at implementation time |
+| UI | Tailwind + shadcn/ui | Accessible components and tokenized design |
+| Server | Next.js Route Handlers + server-side services | No separate Express API initially |
+| Database | PostgreSQL | Hostinger VPS; private bind address |
+| ORM | Prisma | Reviewed migrations and constraint verification |
+| Validation | Zod | Every write/input checked at boundary |
+| Customer auth | Auth.js (or audited OIDC adapter) | Google OAuth scopes: openid email profile |
+| Supplier auth | Email/password with Argon2id, secure sessions | Account recovery path required |
+| Admin auth | Restricted accounts + TOTP MFA | Privileged reviewer access |
+| Media origin | Supplier Google Drive | PoC gate, no raw hotlink dependency |
+| Media delivery | Server-approved optimized cache | Only allowlisted sources + size limits |
+| PWA | Manifest + service-worker strategy | Avoid caching authenticated/private responses |
+| Hosting | Ubuntu VPS, Nginx, PM2/systemd, TLS | SSH keys, firewall, monitoring, backups |
+| Testing | Unit/integration/API/E2E/accessibility/security | CI and production-smoke checks |
+
+## 04.2 Directory proposal (single Next.js application)
+
+```text
+foreventsph/
+├── MASTER_BLUEPRINT.mb
+├── README.md
+├── .env.example                  # no real secrets
+├── prisma/
+│   ├── schema.prisma
+│   ├── migrations/
+│   └── seed.ts
+├── public/
+│   ├── icons/
+│   └── manifest.webmanifest
+├── src/
+│   ├── app/
+│   │   ├── (public)/
+│   │   ├── (auth)/
+│   │   ├── (supplier)/supplier/dashboard/
+│   │   ├── (admin)/admin/
+│   │   └── api/v1/
+│   ├── components/
+│   ├── features/{marketplace,suppliers,verification,follows,analytics,billing}/
+│   ├── lib/{auth,db,security,media,validation}/
+│   ├── styles/
+│   └── types/
+├── tests/{unit,integration,e2e,accessibility,security}/
+├── scripts/{deploy,backup,restore,health}/
+└── docs/{adr,runbooks,api,privacy,qa}/
+```
+
+Keep domain logic in server-only modules; shared UI types must not expose private columns.
+
+---
+
+# 05. USER EXPERIENCE AND SCREEN CONTRACTS
+
+## 05.1 Public routes
+
+| Route | Purpose | Authentication |
+|---|---|---|
+| `/` | Landing: event/location search, categories, organic popularity, featured (labeled) | None |
+| `/explore` | Results grid, filters, sort, pagination | None |
+| `/categories/[slug]` | SEO-friendly category overview and suppliers | None |
+| `/locations/[slug]` | SEO-friendly local supplier discovery | None |
+| `/s/[supplierSlug]` | Supplier profile, collections, services/packages, Messenger | None |
+| `/following` | Customer's followed suppliers | Google sign-in when accessing personal list |
+| `/sign-in` | Customer Google sign-in action and return-to context | None |
+| `/supplier/register` | Supplier application entry | None |
+| `/supplier/login` | Supplier session entry | None |
+| `/supplier/dashboard/*` | Supplier-owned management pages | Supplier |
+| `/admin/*` | Review queue, content moderation, metrics and entitlements | Admin + MFA |
+| `/privacy`, `/terms`, `/supplier-policy` | Trust and compliance information | None |
+
+## 05.2 Home screen
+
+MUST show clear “What supplier/service?” and “Where is your event?” search, category tiles, Most Followed, Most Visited, New Suppliers and Sponsored placements clearly separated from organic content. Default location emphasis is Kabankalan City without misrepresenting device location. Avoid misleading empty states; show constructive filters and nearby coverage when relevant.
+
+## 05.3 Explore screen
+
+- Filters: service category, event type, target city/municipality, optional price range, verified-only, availability of package prices; sorting by relevance/newest/most followed/most visited.
+- Query state MUST be URL-addressable and shareable; back/forward navigation must preserve filters.
+- Supplier result card: image, verified status if applicable, business name, base location and coverage clue, category, indicative starting price if supplied, follow button, Messenger/contact affordance.
+- Default ranking MUST NOT elevate sponsored profiles without labeling.
+- Loading/skeleton, empty, offline and network-error states must be distinct.
+
+## 05.4 Supplier public profile
+
+- Cover + logo/avatar, name, categorical services, base location and areas served, verification state, Follow button and count, Messenger CTA.
+- About, portfolio collections, video links if allowed, packages (title, inclusions, optional starting price, pricing disclaimer), contact/social links.
+- Mobile: sticky safe-area-aware Messenger CTA, image gallery touch/swipe, keyboard-accessible controls, no layout overflow at 360px.
+- Public only sees approved publication snapshot. Editing a draft MUST NOT alter public state until publishing.
+- Contact action records a best-effort click event, then opens a validated Facebook Messenger URL. Never claim message sent or booking confirmed.
+- No review cards, stars or fabricated completed-events statistics.
+
+## 05.5 Customer follow interaction
+
+- Guest clicks `Follow` → sign-in modal, minimum Google scopes, explanatory copy; original supplier slug stored as a validated internal return path.
+- After successful Google authentication → idempotent follow and return to the supplier profile; button changes to `Following`.
+- Signed-in customer clicks `Following` → unfollow (optional confirm to avoid mis-taps) and accurate count update.
+- `/following` lists personal suppliers across devices; supports empty and signed-out states; no required customer profile completion.
+- Follow action MUST be keyboard-accessible and announced to assistive technology.
+
+## 05.6 Supplier dashboard
+
+Overview metrics; business details; categories and service coverage; package editor; portfolio collections and ordering; Messenger link validation; verification submissions/status; preview/publication; account/security; limited billing-plan status when enabled. Own data only.
+
+## 05.7 Admin dashboard
+
+Applicant queue with separate Business Proof and Identity Check decision steps; reviewed evidence access; approvals, rejections and needs-more-info reasons; published profiles/moderation; taxonomy and locations; sponsorship assignments with labels; manual subscription entitlement ledger; platform-level analytics; audit logs; health/abuse alerts. Identity materials MUST NOT appear in broad business analytics.
+
+## 05.8 Responsive/PWA UI rules
+
+- Breakpoint QA: 360, 390, 768, 1024, 1440 CSS pixels, plus 200% text zoom and rotated mobile.
+- Mobile bottom navigation proposed: Home / Explore / Following / More; desktop header and supplier/admin sidebar.
+- Minimum touch target approximately 44×44 CSS pixels where feasible; persistent form labels; visible focus rings; appropriate contrast; reduced motion respected.
+- Any motion must preserve interaction clarity and `prefers-reduced-motion`.
+- PWA splash/icon appearance, standalone display mode and iOS/Android home-screen behavior tested on actual devices.
+- Public shell can be cached; authenticated pages, evidence and personalized data are NEVER offline-cached or stored in public service-worker caches.
+
+---
+
+# 06. IDENTITY, ACCOUNTS, PERMISSIONS
+
+## 06.1 Role model
+
+- `GUEST`: no account; view/search/profile and Messenger link.
+- `CUSTOMER`: Google-authenticated account; all guest actions + follow/unfollow/Following.
+- `SUPPLIER`: local authenticated account; own drafts, portfolio, packages, analytics, verification submission.
+- `ADMIN`: privileged operator; manual review, approvals, moderation, platform configuration, subscriptions. Explicit role validation on every privileged request.
+
+**No automatic role escalation**: Google customers cannot become suppliers/admins just by modifying client requests. Suppliers cannot read another supplier's private dashboard or identity evidence. Admin access must be audited.
+
+## 06.2 Customer Google Sign-In
+
+- OIDC Authorization Code flow with `state` and nonce/PKCE protections where supported by chosen library.
+- Request `openid email profile` only; Google Drive/Gmail scopes MUST NOT be included in customer login.
+- Verify token issuer, signature, audience and expiration server-side; use Google `sub` as stable identity; never use email as unique Google identity.
+- Existing Google account logs in; new creates one `CUSTOMER` user; redirect only to internal allowed path.
+- Store minimal profile information; avoid storing Google OAuth refresh tokens unless strictly necessary for login implementation.
+- Support sign-out, account/data deletion request and follow deletion semantics.
+
+## 06.3 Supplier authentication
+
+- Supplier email/password login with vetted Argon2id password hashing, password strength policy, throttling and secure HTTP-only session cookies (`Secure`, appropriate `SameSite`).
+- Email ownership verification should use an approved reliable mail channel if available; otherwise manual admin validation for pilot, with documented limitation. Password reset MUST have secure recovery path before public launch.
+- Supplier profile can be drafted prior to verification, but visibility/publication follows approval rules.
+
+## 06.4 Admin authentication
+
+- Create admin accounts explicitly; never through public signup; require MFA (TOTP or stronger) for production identity-review access.
+- Enforce short idle session timeout, step-up authentication for sensitive actions if feasible, audit every evidence access and decision.
+
+## 06.5 Permission matrix
+
+| Action | Guest | Customer | Supplier | Admin |
+|---|---:|---:|---:|---:|
+| View published supplier | Y | Y | Y | Y |
+| Messenger inquiry click | Y | Y | Y | Y |
+| Follow/unfollow | N | Y | N | N |
+| View own Following | N | Y | N | N |
+| Create/edit own supplier draft | N | N | Y | Admin oversight only |
+| Submit verification evidence | N | N | Own only | Review only |
+| Approve/reject verification | N | N | N | Y |
+| Publish approved supplier | N | N | Own if approved | Y |
+| Read any identity evidence | N | N | Own submission status; restricted evidence access | Authorized reviewer only |
+| Assign sponsorship / plan | N | N | N | Y |
+
+Policy is enforced server-side, not by hidden UI elements.
+
+---
+
+# 07. SUPPLIER ONBOARDING AND TWO-STEP VERIFICATION
+
+## 07.1 Signup workflow
+
+`REGISTER → DRAFT_PROFILE → SUBMIT_BUSINESS_PROOF → SUBMIT_IDENTITY_FOR_CHECK → UNDER_REVIEW → APPROVED / NEEDS_INFO / REJECTED → PUBLISHED`
+
+Review results can occur independently. Applicant may save progress and amend requested fields. Store timestamp and reviewer for each decision.
+
+## 07.2 Verification A — proof of being a supplier
+
+Accepted evidence examples, subject to written policy: existing event portfolio, active business page, redacted contracts/invoices, permits/registration when applicable, and comparable substantiation for freelancers. Evidence must demonstrate genuine event-supplier activity, not necessarily formal corporation registration. Review must verify linkage to the claimed business and reject obviously stolen portfolios.
+
+Statuses: `NOT_SUBMITTED`, `PENDING`, `NEEDS_INFO`, `APPROVED`, `REJECTED`, `REVOKED`.
+
+## 07.3 Verification B — PhilSys identity; manual first
+
+- The accountable individual (owner/authorized representative) presents PhilSys ID to an approved admin verification workflow.
+- Use the government's official manual National ID checking mechanism where applicable and permitted; an authentic QR response alone does NOT demonstrate that the presenter is the ID holder.
+- Reviewer must verify ownership/person match via a privacy-reviewed process; document standard of assurance without promising government certification.
+- Do not automatically collect full PhilSys Number, perform speculative OCR or face recognition, or store unnecessary copies of ID.
+- Record minimally: check method, outcome, time, reviewer, evidence reference if essential, and policy version; minimize personal details.
+- If temporary ID scans are genuinely required for remote manual review: use separate encrypted private storage, role-limited signed access, deletion schedule and access audit. NEVER place ID media in public Google Drive folders, web root or supplier portfolio tables.
+- Do not assume an unrestricted free production PhilSys authentication API. Official eVerify integration is a future gated project requiring relying-party onboarding and current terms review.
+- Define a fair alternate identity-proofing path and exemption/appeal policy in consultation with applicable rules before broad onboarding.
+
+## 07.4 Combined verification and visibility
+
+| Business Proof | Identity Check | Badge | Public listing eligible? |
+|---|---|---|---|
+| Approved | Approved | `Verified Supplier` | Yes, after content approval + publish |
+| Any pending / needs info | Any | None / pending | No |
+| Any rejected/revoked | Any | None | No |
+
+Approval is NOT publication. Publication additionally requires safe public content, valid Messenger contact, at least one approved cover/portfolio item and valid category/coverage data. Revocation or suspension removes badge and public listing promptly and invalidates cached content.
+
+## 07.5 Review guarantees
+
+- The reviewing administrator must provide a standardized reason for rejections and needs-info requests; no hidden default approval.
+- Keep an append-only audit history of status changes.
+- Implement an appeal/re-review workflow, subject to rate limits and abuse moderation.
+- Public badge tooltip: “Business activity and account representative identity were reviewed by foreventsPh.” No promise of service quality, official government endorsement or guaranteed booking safety.
+
+---
+
+# 08. MEDIA STORAGE: GOOGLE DRIVE PROOF OF CONCEPT
+
+## 08.1 Non-negotiable technical reality
+
+Google Drive is proposed as the ORIGINAL media location, not a guaranteed public image CDN. Drive `thumbnailLink` URLs are short-lived and not intended for direct use as permanent website image URLs. A production implementation must not rely on unaudited public Google Drive hotlinks.
+
+## 08.2 MVP media contract
+
+Each item records `supplierId`, collection, canonical source provider, source reference, attribution/consent record, mime type, dimensions (when verified), ordering, approved published rendition identifier, validation result, cache status and timestamps. Public pages use only approved renditions. Supplier must have rights to display media, including event attendees where relevant.
+
+## 08.3 Gated PoC matrix — complete before implementation
+
+Test at least three representative suppliers' sample folders with multiple JPG/PNG/WebP images and permitted video links. Run the following matrix:
+
+| PoC check | Pass criteria |
+|---|---|
+| Public authorized fetching | Origin accessible only via compliant approved access method |
+| Stable URLs | Public portfolio does not depend on expiring Drive thumbnail URL |
+| Thumbnail processing | Web-safe sizes and responsive variants generated reliably |
+| Caching | Cache invalidation, replacement and deleted-source behavior correct |
+| Failure behavior | Missing/inaccessible source shows placeholder; page still renders |
+| Security | No arbitrary server-side URL fetching (SSRF), path traversal or token disclosure |
+| Performance | Meets mobile LCP targets under representative pages |
+| Cost/storage | Bandwidth/disk growth measurable against VPS budget |
+| Supplier permissions | Written acknowledgment that supplied images may be displayed |
+| Video | Embed/link handling safe, optional and nonblocking |
+
+**PoC outcome:** PASS → implement Drive adapter and cache. FAIL → create a documented approved alternate media source plan; do NOT hide failure by rendering unreliable links.
+
+## 08.4 Media security and operations
+
+- Never proxy arbitrary URLs; enforce source-domain allowlists, resolved-IP safety checks, file size and MIME validation, timeouts, response size ceilings and outbound network restrictions as feasible.
+- Validate content bytes, strip metadata from public optimized variants where feasible, resize before serving, cap file counts per plan.
+- Keep private evidence storage physically and logically separate from public media.
+- Provide broken-media alerts and supplier-facing status `Healthy / Missing / Needs attention`.
+- Ensure a supplier's unpublished edits cannot replace a currently live public rendition until approved/published.
+
+---
+
+# 09. DISCOVERY, FOLLOWING, POPULARITY AND ANALYTICS
+
+## 09.1 Discovery rules
+
+Only `PUBLISHED` and non-suspended suppliers appear in search, ranking lists and XML sitemaps. Filter by service coverage of target event location. Sort options: relevance, newest, most followed, most visited. Use stable pagination and URL query parameters; index category/location pages only when useful.
+
+## 09.2 Follows
+
+- A follow represents a distinct authenticated Google customer account following one supplier, not a verified distinct human.
+- Unique constraint `(customer_id, supplier_id)`; PUT follow idempotent; DELETE unfollow idempotent.
+- Count only active customer accounts and eligible published suppliers; exclude supplier/admin accounts; enforce abuse detection and rate limits.
+- Counts can be denormalized only with transactionally consistent updates or reconciliation jobs.
+- Deleting a customer account removes/invalidates their follows, and counts reconcile.
+- Following lists are private to the logged-in customer; suppliers see aggregate counts, not follower emails or names.
+
+## 09.3 Views and activity metrics
+
+- `Profile view` = eligible public profile load, subject to bot and self-visit exclusion; repeated reloads deduplicated within a configured window.
+- `Unique visitor` = approximate distinct browser/identifier within window, NEVER claim person-level identification; consent/privacy rules govern identifier use.
+- `Messenger click` = user clicks outbound contact button; DOES NOT mean a conversation started, a reply was received, or a booking completed.
+- Admin and owner views excluded from popularity; known crawlers and suspicious automation filtered.
+- Do not log full Google profile, PhilSys identity fields, or unnecessary exact IP addresses in analytics tables.
+
+**Analytics privacy gate:** establish required consent and lawful basis with privacy review. If non-essential tracking consent is declined, browsing still works. Essential anti-abuse telemetry should be separated from marketing/analytics.
+
+## 09.4 Rankings
+
+- **Most Followed**: count of valid active follows, descending.
+- **Most Visited**: estimated unique browser visitors in trailing 30 days, descending.
+- **New Suppliers**: published date, descending.
+- **Trending (proposed initial formula):** normalized 7-day new follows + unique views + Messenger intent clicks compared with the previous 7-day baseline, with volume minimum and spam filters. Publish formula/version in admin docs; do not deceptively present as objective service quality.
+- **Featured/Sponsored:** selected administratively with label and scheduling; never masquerade as organic ranking.
+- Recompute aggregates at a scheduled cadence and expose `data_as_of` metadata if not live. Detect unusual spikes.
+
+---
+
+# 10. DATA MODEL — POSTGRESQL / PRISMA
+
+This is a logical schema specification; exact types and migration SQL are part of the approved implementation package. Use UUID primary keys, `created_at`, `updated_at` as applicable, UTC timestamps, proper foreign keys, strict not-null constraints, and indices on high-cardinality filter fields.
+
+## 10.1 Identity and authentication
+
+| Table | Important columns / constraints |
+|---|---|
+| `users` | `id`, `role` enum, `name`, `email` nullable, `status`, `created_at`, `deleted_at` nullable |
+| `oauth_accounts` | `user_id`, `provider`, `provider_subject` (Google `sub`), UNIQUE(provider, provider_subject) |
+| `password_credentials` | `user_id` UNIQUE, `password_hash`, `password_updated_at`; supplier/admin only |
+| `sessions` | `id`, `user_id`, hashed token reference, expiry, revocation, MFA assurance |
+| `security_events` | role changes, login failures, suspicious activity, session invalidations |
+
+**Note:** Implementers may adapt auth tables to the selected vetted auth library; preserve invariant that customers cannot self-assign supplier/admin roles.
+
+## 10.2 Supplier catalog
+
+| Table | Important columns / constraints |
+|---|---|
+| `suppliers` | `id`, `owner_user_id`, `slug` UNIQUE, `name`, `about`, `base_location_id`, `messenger_url`, `status`, `approved_at`, `published_at`, `suspended_at` |
+| `categories` | `id`, `slug` UNIQUE, `name`, `active`, `sort_order` |
+| `supplier_categories` | `supplier_id`, `category_id`, UNIQUE pair |
+| `event_types` | `id`, `slug` UNIQUE, `name` |
+| `supplier_event_types` | `supplier_id`, `event_type_id`, UNIQUE pair |
+| `locations` | `id`, `region`, `province`, `municipality_city`, optional barangay and official reference code |
+| `supplier_coverage` | `supplier_id`, `location_id`, UNIQUE pair |
+| `packages` | `id`, `supplier_id`, `name`, `description`, `starting_price_php` nullable, `inclusions`, `sort_order`, `visible` |
+| `portfolio_collections` | `id`, `supplier_id`, `name`, `sort_order`, `cover_media_id` nullable |
+| `media_assets` | `id`, `supplier_id`, `collection_id`, `source_provider`, `source_ref`, `approved_variant_path`, `status`, `mime`, `width`, `height`, `sort_order` |
+| `supplier_drafts` | `supplier_id`, versioned draft JSON or normalized draft reference, updated_by, updated_at |
+| `supplier_publications` | `supplier_id`, immutable or versioned publication snapshot/reference, version, published_by, published_at |
+
+Do NOT depend on mutating a live supplier record to represent a pending draft: publication must remain consistent if admin rejects a new edit.
+
+## 10.3 Verification and moderation
+
+| Table | Important columns / constraints |
+|---|---|
+| `supplier_verifications` | `id`, `supplier_id`, `kind` BUSINESS/IDENTITY, `status`, `reviewed_by`, `reviewed_at`, `policy_version`, `decision_note` |
+| `verification_evidence` | `id`, `verification_id`, `private_storage_ref`, `evidence_type`, `submitted_at`, `delete_after`; NO raw ID text in public data |
+| `verification_reviews` | append-only reviewer decision/action log |
+| `moderation_actions` | `id`, actor, supplier, action, reason, time, expiry if any |
+| `admin_audit_logs` | admin actor, action, entity type/id, change metadata (redacted), timestamp |
+
+Identity evidence must be inaccessible from public CMS, direct guessed file paths and bulk exports without separate authorization.
+
+## 10.4 Engagement and commerce
+
+| Table | Important columns / constraints |
+|---|---|
+| `supplier_follows` | `customer_user_id`, `supplier_id`, `created_at`, UNIQUE(customer_user_id, supplier_id) |
+| `analytics_events` | `id`, `supplier_id`, type, coarse pseudonymous visitor key if permitted, timestamp, fraud flags, retention marker |
+| `supplier_daily_metrics` | `supplier_id`, date, unique-visitor estimate, profile views, Messenger clicks, new follows |
+| `supplier_rank_snapshots` | `supplier_id`, ranking_type, window, score, rank, calculated_at, algorithm_version |
+| `plans` | `code`, feature limits, price hypothesis/config, active status |
+| `supplier_entitlements` | `supplier_id`, plan_code, start/end, source manual/admin, current status |
+| `billing_ledger` | manual invoice/payment reference, amount, status, date, operator, audit trace |
+| `sponsored_placements` | `supplier_id`, position, start/end, labeled=true, active flag, payment reference |
+
+Avoid storing payment credentials or unrestricted customer personal data.
+
+## 10.5 Critical indexes and constraints
+
+- `users(role, status)`; `suppliers(status, published_at)`; `suppliers(slug)` unique.
+- `supplier_coverage(location_id, supplier_id)`; `supplier_categories(category_id, supplier_id)`.
+- `supplier_follows(customer_user_id, supplier_id)` unique and `(supplier_id, created_at)` for counts.
+- `analytics_events(supplier_id, timestamp)` or partition/rollup when growth warrants.
+- Verification unique active state per `(supplier_id, kind)` with immutable history in separate reviews table.
+- Use foreign-key `ON DELETE` behavior intentionally; deleting user PII must not leave orphaned follows. Retained legal audit events may require pseudonymization rather than unconditional cascade.
+- Monetary amounts stored as integer centavos or decimal type with explicit currency PHP, never float.
+
+## 10.6 Example integrity rules
+
+- Supplier publish eligibility = both verification kinds approved + profile and media checks passed + not suspended.
+- `supplier_follows.customer_user_id` must belong to role CUSTOMER; enforce in service layer and regression tests (cannot reliably express cross-table role constraint with simple FK).
+- Only publisher-approved revision is consumed by public reads.
+- Revoked supplier is absent from search/cache/SEO indexes after invalidation.
+
+---
+
+# 11. API AND SERVER CONTRACT
+
+Prefix: `/api/v1`; JSON requests/responses; validate inputs with Zod; predictable error schema; paginated collections; Authorization MUST be enforced server-side. Existing authenticated actions may also use server actions internally if the same contract/security is preserved.
+
+## 11.1 Public endpoints
+
+| Verb | Path | Behavior |
+|---|---|---|
+| GET | `/categories` | Active categories |
+| GET | `/locations?q=` | Curated location suggestions |
+| GET | `/suppliers?category=&location=&eventType=&sort=&cursor=` | Published eligible supplier list |
+| GET | `/suppliers/:slug` | Published profile + safe published media/packages |
+| GET | `/suppliers/:slug/metrics` | Public aggregate follows/views as policy permits |
+| POST | `/suppliers/:slug/messenger-click` | Anti-abuse guarded click event; returns validated contact URL or use safe external link |
+| GET | `/rankings?kind=most-followed&location=&category=` | Published organic rankings |
+
+## 11.2 Customer actions (Google session required)
+
+| Verb | Path | Behavior |
+|---|---|---|
+| GET | `/me` | Minimal customer account |
+| GET | `/me/follows?cursor=` | Personal follows |
+| PUT | `/suppliers/:id/follow` | Idempotent follow |
+| DELETE | `/suppliers/:id/follow` | Idempotent unfollow |
+| DELETE | `/me/account` | Authenticated deletion workflow with confirmation/recovery policy |
+
+## 11.3 Supplier actions (supplier session required)
+
+| Verb | Path | Behavior |
+|---|---|---|
+| GET/PATCH | `/supplier/me/profile` | Read/update own draft; version checks |
+| GET/POST/PATCH/DELETE | `/supplier/me/packages` | Own packages CRUD |
+| GET/POST/PATCH/DELETE | `/supplier/me/collections` | Own collections and ordering |
+| POST | `/supplier/me/media/references` | Validate approved source reference; no public raw upload assumption |
+| POST | `/supplier/me/verification/business` | Submit business proof reference/metadata securely |
+| POST | `/supplier/me/verification/identity` | Start privacy-reviewed identity procedure |
+| GET | `/supplier/me/verification` | Own status only, not reviewer personal data |
+| POST | `/supplier/me/publish` | Publish only if approved and validation passes |
+| GET | `/supplier/me/analytics?from=&to=` | Own aggregate statistics |
+
+## 11.4 Admin actions (admin + MFA required)
+
+| Verb | Path | Behavior |
+|---|---|---|
+| GET | `/admin/verifications?status=&kind=` | Review queue |
+| GET | `/admin/verifications/:id` | Restricted evidence metadata and sanctioned access |
+| POST | `/admin/verifications/:id/decision` | Approve/reject/needs-info/revoke with reason and audit |
+| POST | `/admin/suppliers/:id/moderate` | Suspend/restore/publication controls |
+| GET/POST/PATCH | `/admin/taxonomy/*` | Categories, event types and locations |
+| GET/POST/PATCH | `/admin/entitlements/*` | Manual plan assignments and ledger |
+| GET/POST/PATCH | `/admin/sponsorships/*` | Explicitly labeled promotions |
+| GET | `/admin/metrics` | Aggregated platform metrics |
+| GET | `/admin/audit` | Filtered audit logs |
+
+## 11.5 Shared API conventions
+
+Success: explicit object schema, no accidental private fields. Failure:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "The submitted request is invalid.",
+    "details": [],
+    "requestId": "..."
+  }
+}
+```
+
+Return 400 for malformed input, 401 unauthenticated, 403 forbidden, 404 hidden/not found, 409 conflicting state, 413 oversize body, 422 valid-but-unprocessable submission, 429 rate limited, 5xx internal faults. Do not leak whether a private document exists. Logs redact secrets, tokens, ID data and sensitive documents.
+
+Use bounded pagination and sort allowlists; avoid unlimited offset scans, wildcard database searches without limits, and N+1 portfolio queries.
+
+---
+
+# 12. SECURITY, PRIVACY AND TRUST REQUIREMENTS
+
+## 12.1 Minimum controls
+
+- HTTPS only, strong server-side sessions, CSRF protections, OAuth state and redirect validation.
+- Strict per-role/per-supplier authorization for every route, file, mutation and export.
+- Rate limits on login, registration, follow, Messenger clicks, verification submissions and media fetching.
+- Validate and sanitize inputs; safely render supplier text; restrict embeds and external links; prevent XSS, SQL injection, SSRF, path traversal and arbitrary file execution.
+- CSP and image-source rules limited to explicitly approved origins; never disable security headers globally to fix one broken image.
+- Idempotency on follow/unfollow and verification decisions; concurrency-safe publication.
+- No passwords, Google client secrets, session tokens, PhilSys IDs or evidence contents in git, traces or public error responses.
+- Dependabot/package audit or equivalent and explicit dependency review before launch.
+- Admin identity-access audits and role-appropriate redaction; separate public media and private evidence permissions.
+
+## 12.2 Privacy design
+
+- Collect only what is needed: customer minimal account identity for follows; supplier contact/business details; restricted verification outcome.
+- Clear notices for Google Sign-In data use, follower storage, privacy-safe analytics, suppliers' media rights, identity checks and retention.
+- Implement user access/correction/deletion request workflow and privacy contact channel.
+- Proposed initial retention settings MUST be confirmed by applicable privacy/legal review: analytics raw/pseudonymous events short-lived with aggregate rollups; verification evidence deleted promptly after decision or appeal period; audit events retained only for documented lawful need.
+- Avoid broad remote ID photo collection and biometric processing. If required later, complete separate legal/security assessment.
+- Do not imply PhilSys/PSA endorsement, guaranteed supplier quality or government accreditation.
+
+## 12.3 Abuse and fraud controls
+
+- Follow velocity limits and suspicious-account heuristics; separate suspicious metrics from organic rankings.
+- Detect repeated automated profile refreshes; do not claim views are verified people.
+- Supplier impersonation reporting and manual takedown process.
+- Content policy for copyright, misleading business info, abusive posts, event-attendee consent and prohibited material.
+- Clear suspension, appeal and restoration workflow.
+
+---
+
+# 13. NON-FUNCTIONAL REQUIREMENTS (NFR)
+
+| ID | Requirement | Verification |
+|---|---|---|
+| NFR-01 | Usable from 360px to desktop, 200% browser zoom | Responsive QA matrix |
+| NFR-02 | WCAG 2.2 AA-oriented implementation on critical flows | Automated + keyboard/screen reader manual checks |
+| NFR-03 | Public Core Web Vitals targets: LCP ≤2.5s, CLS ≤0.1, INP ≤200ms at p75 where measurable | Field/lab measurement; representative mobile network |
+| NFR-04 | P95 public API response target ≤800ms under defined pilot test load, excluding 3rd-party origins | k6/Artillery or equivalent documented workload |
+| NFR-05 | 99.5% monthly availability target after stabilization; maintenance window documented | External monitoring; incident record |
+| NFR-06 | Database backup RPO ≤24h; service RTO ≤8h initial objective | Timed backup restoration drill |
+| NFR-07 | Private evidence never publicly accessible or cacheable | Negative-access tests |
+| NFR-08 | Supplier data isolation and publication rules enforced under concurrency | API/integration security tests |
+| NFR-09 | Platform remains useful if Google Sign-In unavailable: guest discovery and Messenger still function | Dependency-failure simulation |
+| NFR-10 | Media outage degrades to placeholders without failing supplier pages | Simulate unavailable Drive origin |
+| NFR-11 | PWA install and basic public offline fallback on supported devices | Android/iOS acceptance testing |
+| NFR-12 | Production diagnostics and error monitoring preserve privacy | Log sampling/redaction inspection |
+
+These are initial targets, not claims of achieved performance.
+
+---
+
+# 14. VPS DEPLOYMENT AND OPERATIONS
+
+## 14.1 Environment boundaries
+
+- `local`: developer PostgreSQL and test OAuth; never use production identity evidence.
+- `staging`: production-like VPS or isolated deployment, non-real sample data and staging credentials.
+- `production`: separate env secrets, isolated DB roles, HTTPS domain, formal migration approval.
+
+## 14.2 Hostinger deployment layout
+
+Ubuntu LTS VPS → firewall (80/443 public, SSH restricted) → Nginx TLS reverse proxy → Node/Next.js process bound to localhost → PostgreSQL bound privately → protected media cache and backups. Do not expose PostgreSQL port publicly. Use non-root deployment account and SSH keys; change default security settings deliberately.
+
+## 14.3 Release workflow
+
+1. Review release plan, secrets, schema diff and affected permissions.
+2. Run format/lint/typecheck/unit/integration/E2E/security smoke checks.
+3. Back up database and verify recoverability before migration.
+4. Apply migration using approved non-destructive plan; preserve user content.
+5. Deploy build; health check and representative public/supplier/admin flows.
+6. Monitor response time, server/storage usage, failed sign-ins, media errors, follow anomalies.
+7. Roll back application if needed; database rollback requires tested recovery strategy, not blind down-migrations.
+
+## 14.4 Backup policy
+
+- PostgreSQL scheduled backups retained off-server; encryption at rest and in transit; restore test at least once before launch.
+- Back up uploads/cache indexes and critical configuration if applicable; source images remain supplier-owned and are not a substitute for preserving approved public renditions where license permits.
+- Test media and database recovery independently.
+- Track disk usage, memory, CPU, storage growth, certificate expiry, PostgreSQL disk volume and backup success.
+
+## 14.5 Suggested configuration keys (names only; no values)
+
+`DATABASE_URL`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_BASE_URL`, `MEDIA_CACHE_ROOT`, `MEDIA_MAX_BYTES`, `ANALYTICS_ENABLED`, `APP_ENV`, `VERIFICATION_EVIDENCE_KEY`, `BACKUP_TARGET`, `ADMIN_MFA_ENFORCED`.
+
+Keep identity review and public media storage in distinct directories with different access permissions.
+
+---
+
+# 15. TEST STRATEGY AND ACCEPTANCE SUITES
+
+## 15.1 Testing pyramid
+
+- Unit: ranking calculations, input schemas, publish eligibility, URL validation, pricing feature gates.
+- Integration: PostgreSQL constraints/migrations, follows idempotence, verification state transitions, analytics deduplication, access controls.
+- API: auth, status codes, pagination, data leakage and admin audit.
+- E2E: guest discovery, guest Messenger, Google customer follow, supplier draft, dual admin verification, supplier publish, mobile PWA.
+- Accessibility: labels, focus, modals, dialog return-focus, touch targets, zoom, screen readers.
+- Security: CSRF, broken object authorization, ID evidence URLs, SSRF via media, file path access, session fixation, XSS, role spoofing.
+- Performance: representative catalog/filter workloads, image-heavy mobile pages, database growth scenarios.
+- Operations: fresh deploy from clean VPS, backup restore, Drive outage, OAuth outage, PostgreSQL restart.
+
+## 15.2 Required behavior-driven acceptance scenarios
+
+**AC-001 Guest discovery**: Given a guest on 360px, when they search for Photography in Kabankalan, then only eligible published suppliers serving Kabankalan appear, with filters remaining in URL.
+
+**AC-002 Guest contact**: Given a guest on a supplier profile, when Messenger is tapped, then valid external Messenger opens and no platform account or booking request is required.
+
+**AC-003 Follow sign-in return**: Given a guest clicks Follow, when Google Sign-In succeeds, then they return to the same profile and exactly one follow record is created.
+
+**AC-004 Follow idempotence**: Given one customer repeatedly submits Follow, then follower count increases no more than once; unfollow behaves predictably.
+
+**AC-005 Cross-device follows**: Given the same Google identity on two devices, when they follow on device A, their Following list is consistent on device B after refresh.
+
+**AC-006 Supplier draft isolation**: Given Supplier A edits a package, when Supplier B requests A's draft API or ID, then request is denied without leaking data.
+
+**AC-007 Dual verification**: Given business proof approved and PhilSys review pending, then the verified badge and publication remain unavailable.
+
+**AC-008 Review reasons**: Given admin rejects a document, then a substantive reason is required and the decision is audited; no default approval/rejection reason.
+
+**AC-009 Public-only**: Given a supplier draft changed, until publication of an approved revision, public pages continue to show the previous approved revision.
+
+**AC-010 Suspension**: Given admin suspends a supplier, then public page/search/ranking excludes the supplier within cache invalidation SLA and prevents new direct profile exposure.
+
+**AC-011 Analytics definitions**: Given repeated quick reloads from one browser and the supplier themself, ranking unique-visitor estimate must not count each reload as a new unique visitor; privacy consent logic verified.
+
+**AC-012 Media loss**: Given Google Drive file becomes unavailable, public profile renders a safe placeholder and dashboard identifies the missing media.
+
+**AC-013 Sensitive evidence**: Given a guest or another supplier guesses evidence path/ID, then access fails and no identity material is returned or cached.
+
+**AC-014 Organic vs sponsored**: Given a paid featured placement, then it appears only in clearly labeled sponsored areas and does not artificially increment Most Followed or Most Visited.
+
+**AC-015 Account deletion**: Given a customer requests confirmed deletion, their auth link and follows are removed/anonymized per retention policy and follower counts reconcile.
+
+**AC-016 Mobile/PWA**: Given supported Android/iOS devices, essential browsing and Messenger actions work from installed PWA, with no misleading push notification promises.
+
+**AC-017 Resilience**: Given Google OAuth is temporarily unavailable, guest browsing and Messenger remain operational; follow presents a recoverable error.
+
+**AC-018 Disaster recovery**: Given production-like backup, the team restores PostgreSQL into isolated environment and documents elapsed RTO and actual lost-data window.
+
+## 15.3 Definition of Done
+
+A work item is DONE only when implementation, migrations (if any), tests, error/empty/loading states, mobile accessibility, role/tenant security, logging/monitoring, relevant docs and manual acceptance evidence are complete. A stage is DONE only after the product owner approves its acceptance report. “Looks good in UI” is not a sufficient completion criterion.
+
+---
+
+# 16. STAGED IMPLEMENTATION PLAN AND APPROVAL GATES
+
+Follow the order below. Phases can be split into smaller approved work packages; do not silently skip release gates.
+
+## PHASE 0 — Business discovery, scope freeze and media feasibility [READ-ONLY FIRST]
+
+Deliverables:
+- 20-supplier/15-customer interview guide and findings (targets, not automatic tasks).
+- Prioritized MVP user journeys, baseline wireframes, privacy data inventory and product copy.
+- Decision record for Google Drive media PoC, sample media authorization and manual PhilSys procedure.
+- Pilot operating-cost assumptions, pricing experiments and launch acceptance metrics.
+- Approved stack, repository convention and design token proposal.
+
+Exit gate: Owner approves MVP scope, privacy-sensitive workflows and media PoC plan. No real supplier ID collection during exploratory prototype without approved safeguards.
+
+## PHASE 1 — Engineering foundation
+
+Tasks:
+- Initialize Next.js/TS strict project, Tailwind/shadcn, lint/typecheck/test runners, env validation and CI.
+- Configure local PostgreSQL, Prisma schema baseline, migration workflow, seed reference categories and Kabankalan location.
+- Build global layout, routing, responsive navigation, accessibility primitives and error boundaries.
+- Implement audit/error logging baseline and dev setup guide.
+
+Exit gate: Clean checkout builds, DB migrates/seeds, tests run, public shell renders on mobile and desktop, no secrets in repository.
+
+## PHASE 2 — Authentication and role isolation
+
+Tasks:
+- Google OIDC customer sign-in with callback return context; auth security tests.
+- Supplier local registration/login and password hashing; recovery policy.
+- Admin restricted provisioning, MFA, session controls and RBAC middleware.
+- User deletion/sign-out controls; identity/provider linking rules.
+
+Exit gate: Role matrix negative tests pass, guest flows not gated by Google, repeated Google sign-in does not duplicate customer, admin routes inaccessible to supplier.
+
+## PHASE 3 — Supplier workspace and publication model
+
+Tasks:
+- Supplier profile editor, locations/categories/coverage, services/packages and Messenger link validation.
+- Draft/versioned publication model, validation and preview.
+- Portfolio collection manager backed initially by safe demo/approved media fixture while media PoC completes.
+- Published-only public supplier page and card components.
+
+Exit gate: Draft changes do not leak, another supplier cannot edit/read private data, published page uses only approved content.
+
+## PHASE 4 — Dual verification and admin moderation
+
+Tasks:
+- Business evidence submission process and independent approval state.
+- Privacy-reviewed manual PhilSys identity procedure; restricted evidence store if necessary.
+- Admin review queue, mandatory decision reasons, appeals and audit logs.
+- Publish gate requiring both approvals, content validation, and no suspension.
+
+Exit gate: All dual-check scenarios pass; identity evidence negative-access tests pass; written retention/alternative-ID policy approved.
+
+## PHASE 5 — Google Drive media PoC and production gallery
+
+Tasks:
+- Execute documented PoC matrix; record success/failure and hosting impact.
+- Implement approved provider adapter, safe cache, thumbnails, broken-link monitoring and rights confirmation.
+- Portfolio optimization, media ordering and publish-safe replacement process.
+
+Exit gate: Public galleries reliable without expiring thumbnail URLs, mobile performance tested, unsafe sources rejected, cost documented. If failed, stop and approve alternative before launch.
+
+## PHASE 6 — Marketplace discovery and SEO
+
+Tasks:
+- Homepage, category and locations listing, search/filter/sort/pagination, shareable URLs.
+- Supplier card/profile polish and responsive mobile navigation.
+- Server-rendered metadata, canonical links, sitemaps for approved public profiles only.
+
+Exit gate: Real seed/pilot data search tests, no unpublished listing in search/sitemap, accessible 360–1440px flows.
+
+## PHASE 7 — Follows and ranking
+
+Tasks:
+- Google customer follow/unfollow and Following page.
+- Atomic count logic, abuse throttling, admin exclusion and reconciliation job.
+- Most Followed and New Supplier ranking; fraud review dashboards.
+
+Exit gate: Idempotence, concurrency, cross-device and privacy tests pass. Paid placements don't change organic counts.
+
+## PHASE 8 — Analytics and traffic-to-inquiry insights
+
+Tasks:
+- Consent-aware event tracking, unique-browser estimates, Messenger click definitions, daily aggregation.
+- Supplier private analytics and admin aggregate reporting; Most Visited/Trending ranking.
+- Abuse and anomaly monitoring, documentation explaining what metrics do/do not mean.
+
+Exit gate: No unconsented non-essential tracking, no identity leakage, repeat visits deduplicated, click is not called a booking.
+
+## PHASE 9 — Optional monetization pilot
+
+Tasks:
+- Plan/entitlement configuration, manual invoicing ledger, plan change rules.
+- Sponsored section schedule + clear label + admin audit.
+- Setup-service workflow if operationally feasible; buyer-facing policy copy.
+
+Exit gate: Prices, terms, taxes and refund/cancellation policies approved; test proves paid promotions cannot manipulate organic popularity. MAY be deferred until demand validated.
+
+## PHASE 10 — PWA, hardening and VPS deployment
+
+Tasks:
+- Manifest/icons, safe service-worker caching, mobile install QA, responsive performance optimization.
+- Backup and restore drill, deployment runbooks, firewall/TLS, monitoring, role-based security audit and regression suite.
+- Staging acceptance test followed by explicitly approved production migration/deploy.
+
+Exit gate: Security/privacy/accessibility/performance acceptance; real device tests; backup drill evidence; no P0/P1 launch blockers.
+
+## PHASE 11 — Controlled Kabankalan pilot
+
+Tasks:
+- Onboard small verified category-diverse pilot cohort; publish with informed consent.
+- Measure local searches, suppliers by category, Messenger intent clicks, supplier-reported inquiries, user feedback and verification workload.
+- Run willingness-to-pay interviews; improve discovery/quality before broad expansion.
+
+Exit gate: Written pilot report including traffic, conversion, cost, retention, complaints, fraud indicators and next-quarter recommendation. Expand only with explicit decision.
+
+---
+
+# 17. WORK PACKAGES / BACKLOG (IMPLEMENTATION-READY IDs)
+
+| ID | Work package | Phase | Priority | Primary acceptance test |
+|---|---|---:|---|---|
+| WP-001 | Bootstrap repo/CI/Next.js PWA shell | 1 | P0 | Clean build, tests, responsive shell |
+| WP-002 | PostgreSQL Prisma baseline + seeding | 1 | P0 | Repeatable migrate/seed and constraint tests |
+| WP-003 | RBAC and secure sessions | 2 | P0 | Unauthorized reads/writes denied |
+| WP-004 | Google customer OIDC flow | 2 | P0 | Valid `sub`, state, return path, no duplicate users |
+| WP-005 | Supplier signup/login/recovery | 2 | P0 | Supplier authentication and recovery safe |
+| WP-006 | Supplier profile, packages, coverage editor | 3 | P0 | Own data CRUD and validation |
+| WP-007 | Versioned publication and moderation states | 3 | P0 | Draft changes not public |
+| WP-008 | Business proof verification | 4 | P0 | Documented review and audit trail |
+| WP-009 | Manual PhilSys identity verification workflow | 4 | P0 | Restricted evidence and identity review gating |
+| WP-010 | Dual-check approval and revocation | 4 | P0 | Badge/publish requires both approvals |
+| WP-011 | Google Drive media PoC | 0/5 | P0 BLOCKER | PoC matrix reported and accepted |
+| WP-012 | Media adapter/cache/gallery | 5 | P0 | Stable optimized images and failure fallback |
+| WP-013 | Public marketplace/search/filter | 6 | P0 | Kabankalan discovery E2E |
+| WP-014 | Public supplier profile + Messenger CTA | 6 | P0 | Guest contact without registration |
+| WP-015 | Follow/unfollow + Following page | 7 | P0 | Idempotence, cross-device sync |
+| WP-016 | Organic ranking snapshots | 7/8 | P1 | Verified correct ordering and abuse exclusion |
+| WP-017 | Consent-aware analytics and dashboards | 8 | P1 | Correct definitions, no private data leak |
+| WP-018 | Manual plans / sponsored placements | 9 | P2 | Paid label and no organic rank interference |
+| WP-019 | PWA icons/install/offline shell | 10 | P1 | Android/iOS PWA acceptance |
+| WP-020 | VPS deploy, backups, restore, monitoring | 10 | P0 | Production smoke + tested restore |
+| WP-021 | Privacy, supplier policies, legal review | 0/4/10 | P0 BLOCKER | Approved notices/retention/evidence process |
+| WP-022 | Pilot onboarding and commercial validation | 11 | P0 | Evidence-based pilot report |
+
+Dependencies: WP-001→WP-002/003; WP-003→WP-004/005; WP-006/007→WP-008/009/010; WP-011→WP-012; WP-007/010/012→public launch; WP-004→WP-015; WP-014→WP-017; WP-020 and WP-021 required for live pilot.
+
+---
+
+# 18. DESIGN SYSTEM AND CONTENT GUIDELINES
+
+## 18.1 Approved visual direction (FIXED)
+
+**foreventsPh is a Behance-inspired, portfolio-first creative discovery marketplace.** Inspiration means prioritizing creative work, image quality, editorial composition, clear discovery and generous whitespace; do not copy Behance branding, layouts verbatim, assets, or proprietary interactions. The public site MUST feel like a curated creative marketplace, not a generic SaaS landing page or crowded business directory. This visual direction is approved; specific font families and final logo artwork remain gated under G-04.
+
+**Official brand spelling:** `foreventsPh` in all visible text, SEO metadata, messages and documentation. The `Ph` portion MAY use the brand accent in the wordmark if accessible and consistent.
+
+### Color tokens
+
+| Token | Value | Usage |
+|---|---|---|
+| `--color-background` | `#FFFFFF` | Dominant canvas |
+| `--color-surface-muted` | `#F8F9F5` | Secondary backgrounds |
+| `--color-accent` | `#829B27` | Bright Olive brand accent; icons, fills, active indicators |
+| `--color-accent-hover` | `#657A1E` | Hover/pressed olive |
+| `--color-text` | `#20231D` | Primary readable text |
+| `--color-text-muted` | `#70756D` | Secondary text, subject to contrast checks |
+| `--color-border` | `#E8EBE4` | Quiet dividers and subtle boundaries |
+
+Aim for approximately **80% white / 15% neutral / 5% bright olive** as a visual composition guideline, not a pixel-perfect requirement. Avoid gradients, heavy shadows, saturated competing colors, ornamental blobs and olive-heavy backgrounds. Do not use `#829B27` for small text on white without validating WCAG contrast; use a darker accessible olive for text when necessary. Focus rings and state indicators must be perceivable beyond color alone.
+
+### Typography, spacing and component language
+
+- Default to a clean, highly readable sans-serif UI (Inter is a candidate); an editorial serif MAY be used selectively for display headings. Final typefaces require owner approval under G-04.
+- Use a documented type scale, consistent spacing tokens, generous whitespace and legible body text; do not use arbitrary font sizes or padding on each page.
+- Use restrained 12–16px corner radii where appropriate; portfolio images should remain visually prominent and not be trapped in repetitive decorative cards.
+- Prefer subtle dividers and hierarchy over thick outlines or deep shadows. Make button labels explicit and icon-only actions accessible.
+- Support keyboard navigation, visible focus, WCAG 2.2 AA applicable criteria, sufficient contrast, 44px-class mobile touch targets where feasible, reduced motion and responsive typography.
+
+## 18.2 Public marketplace experience
+
+- Homepage: restrained navigation, concise editorial hero, prominent **What** + **Where** search, compact category browsing, and portfolio-led supplier discovery.
+- Prioritize large, optimized, properly cropped supplier images; responsive grid with consistent metadata alignment. Masonry MAY be used only if it preserves reading order, performance and accessible navigation.
+- Supplier cards: image, supplier name, category, location, meaningful verification indicator, compact follower information and a small Follow control. Do not cram full packages, stats, multiple badges or long descriptions into cards.
+- Organic discovery sections: Most Followed, Most Visited, Trending, New Suppliers; any paid placement MUST be visibly labeled Sponsored and MUST NOT alter organic ranks.
+- Location and category filters must work on narrow screens, expose clear selected states and preserve query/filter state as defined in the relevant functional specification.
+- Guest visitors may browse, search, view profiles and click Messenger. Following requires Google Sign-In, with return-to-profile and pending-follow completion after authentication.
+
+## 18.3 Supplier profile and dashboards
+
+- Public supplier profiles are **professional creative portfolios**: cover/header, name, verified explanation, location/coverage, follower count, Follow and Messenger CTAs; clear Portfolio, Services/Packages and About content.
+- Portfolio work is the centerpiece. Use responsive galleries, image aspect-ratio handling, loading/empty/error states, descriptive alt text and permission-aware presentation.
+- Messenger CTA must remain clear and accessible, especially on mobile. Never suggest on-platform booking or confirmed availability.
+- Supplier/admin dashboards share the same design tokens but prioritize clarity, form usability, data tables, status and task completion rather than mimicking the visual gallery homepage.
+
+## 18.4 Mobile PWA and motion
+
+- Mobile layouts are designed intentionally, not merely desktop layouts shrunk. Provide touch-friendly search/filter controls, responsive gallery, and a bottom navigation where useful: Home, Explore, Following, More.
+- Signed-out Following state prompts Google Sign-In; no customer login is required for browsing or Messenger contact.
+- Use restrained ~150–250ms transitions for state changes, subtle image hover on pointer devices, clear follow/unfollow feedback, and skeletons only when they improve perceived loading. Respect `prefers-reduced-motion`.
+- Optimize image delivery and layout stability; do not rely on direct Google Drive hotlinks before the media proof of concept passes.
+
+## 18.5 Anti-slop and quality acceptance gate
+
+The design MUST avoid: generic SaaS hero gradients; repetitive oversized rounded boxes; decorative metric cards on the public homepage; unearned badges; fake statistics; fake testimonials; dense metadata overlays; inconsistent padding; excessive animation; placeholder images in production; and copied third-party creative assets.
+
+Before a UI work package is accepted, review 360px, 768px, 1024px and 1440px layouts; keyboard and screen-reader interaction; contrast; empty/loading/error states; filter/follow/Messenger flows; image performance; and visual consistency with the approved palette. Report actual tests/screens inspected, not assumed passes. Design QA findings should be concrete and screen-specific.
+
+**Suggested component inventory:** `SiteHeader`, `MobileBottomNav`, `HeroSearch`, `CategoryTile`, `LocationPicker`, `SupplierCard`, `VerifiedBadge`, `FollowButton`, `GoogleSignInDialog`, `MessengerCTA`, `PortfolioGallery`, `PackageCard`, `SupplierStats`, `EmptyState`, `FilterSheet`, `VerificationProgress`, `AdminReviewPanel`, `StatusBanner`.
+
+**Content rules:**
+- No “Book Now” or “Confirmed booking” claim; use “Contact on Messenger”, “Ask about availability”, “Starting at ₱X” where appropriate.
+- Never call paid sponsorship “Trending” or “Top Rated”.
+- No review/rating interface, star icons used as ratings, or unverified social proof.
+- Explain what Verified means and what it does not guarantee.
+- Include accessible descriptive image alt text; default to privacy-conscious descriptions without naming event attendees unless permitted.
+
+---
+
+# 19. RISK REGISTER AND MITIGATIONS
+
+| Risk | Severity | Mitigation | Release impact |
+|---|---|---|---|
+| Google Drive links fail / expire | Critical | PoC + controlled optimized media cache; approved fallback | Block launch if unresolved |
+| PhilSys documents exposed | Critical | Minimal collection, private encryption, reviewer RBAC and audit | Block onboarding |
+| Misleading ID verification claims | High | Manual verified process, ownership check, badge disclaimer | Block badge release |
+| No legitimate customer traffic | High | Kabankalan SEO/partners, supplier distribution, inquiry measurement | Commercial risk |
+| Fake follow/view manipulation | High | Google identity, rate limiting, anomaly detection, metrics definitions | Ranking gate |
+| Reliance on Google OAuth | Medium | Guest search/contact remains functional, retry UI | Degradation plan |
+| VPS single point of failure | High | External backups, tested restores, monitoring, runbooks | Launch gate |
+| Unauthorized supplier data access | Critical | Server-side RBAC, cross-supplier tests, no public evidence URLs | Block launch |
+| Manual verification overwhelm | Medium | Queue, review SLA, standardized rejection templates, staffing budget | Scale gate |
+| Subscription value unproven | High | Free cohort, willingness-to-pay tests, do not promise bookings | Delay monetization |
+| SEO duplicate thin city pages | Medium | Index only useful categories/places, canonical metadata | Public quality gate |
+| Supplier images lack rights | High | Rights attestation, takedown, moderation | Publish gate |
+| Privacy complaints / retention failure | Critical | Data inventory, notices, deletion schedule, incident protocol | Launch gate |
+
+---
+
+# 20. OPEN QUESTIONS / REQUIRED OWNER APPROVALS
+
+These are intentionally not silently decided by developers:
+
+- OQ-01: Exact public domain and Google OAuth redirect base URL.
+- OQ-02: Final visual design tokens/logo/typefaces.
+- OQ-03: Exact PhilSys manual review channel, applicant proof-of-presence workflow and alternative-ID policy.
+- OQ-04: Permissible evidence types, maximum file sizes, retention time and appeal procedure.
+- OQ-05: Media PoC implementation details and approval if Google Drive cannot meet requirements.
+- OQ-06: Whether supplier email verification uses existing reliable SMTP provider or manual pilot verification.
+- OQ-07: Pricing and plan feature entitlements; launch vs defer to post-pilot.
+- OQ-08: Location dataset stewardship and city rollout policy.
+- OQ-09: Privacy-consent provider/UX, precise metric definitions and retention periods after local counsel review.
+- OQ-10: Supplier suspension and appeals SLAs.
+- OQ-11: Whether portfolio video is external-link-only or approved embedded player initially.
+- OQ-12: Which admin(s) are allowed to access identity evidence and who acts as privacy/contact officer.
+
+---
+
+# 21. CODING AGENT INSTRUCTIONS (COPY INTO DEVELOPMENT TASKS)
+
+## 21.0 Supported coding assistants: Claude Code, OpenAI Codex, and OpenCode
+
+**These three assistants are supported development workflows, not separate product implementations.** They MUST share one repository, one architecture, one set of migrations, one test suite, and the approval gates in this blueprint. A change generated by any assistant is subject to the same review and testing requirements.
+
+| Assistant | Suggested repository instruction entry point | Mandatory action |
+|---|---|---|
+| Claude Code (Anthropic) | `CLAUDE.md` in project root | Read `MASTER_BLUEPRINT.mb` before planning or editing; follow the selected approved work package. |
+| OpenAI Codex | `AGENTS.md` in project root (if used) | Read `MASTER_BLUEPRINT.mb` before planning or editing; follow the selected approved work package. |
+| OpenCode | Project instructions/configuration supported by installed OpenCode version | Read `MASTER_BLUEPRINT.mb` before planning or editing; follow the selected approved work package. |
+
+**Authority and conflict policy:** Product-owner decisions and this blueprint's FIXED/GATED requirements are authoritative for scope. Agent-specific entry-point files are short pointers and MUST NOT define a competing product specification. If instructions conflict or a request crosses an approval gate, stop and request explicit owner approval rather than choosing an assistant's preference.
+
+**Claude Code onboarding:**
+1. Place `MASTER_BLUEPRINT.mb` and `CLAUDE.md` together in the repository root. `CLAUDE.md` should link to and briefly summarize the blueprint because `.mb` is a custom extension, not an automatic Claude Code project-instructions filename.
+2. Open the repository in Claude Code (VS Code integration or terminal) and ask Claude to read the complete `MASTER_BLUEPRINT.mb` and inspect the real source tree and tests. Confirm it can read the custom-extension text file.
+3. Begin in **read-only planning/audit mode**. Produce the status, evidence, file impact, test plan, privacy impact and owner approval request for the selected work package.
+4. After scope approval, implement only that work package. Never assume passing checks; show actual commands/results and any untested areas.
+5. Require separate explicit approval before modifying production data, running destructive migrations, deploying, collecting real PhilSys materials, changing credentials, or integrating paid/credentialed services.
+
+**Cross-agent handoff:** When switching between Claude Code, Codex and OpenCode, inspect `git status`, relevant commits, migration history, and the currently approved work package; do not overwrite another agent's uncommitted work. Keep decisions in ADRs and completion evidence in repository documentation rather than relying on an assistant's chat history. Avoid running concurrent agents that write to the same files without coordination.
+
+**Recommended first prompt for any of the three:**
+
+```text
+Read MASTER_BLUEPRINT.mb completely. Inspect this repository and its existing code, schema, tests and docs. Do not modify any file yet. Identify the earliest uncompleted approved work package, existing implementation evidence, unknowns, security/privacy risks, proposed file changes, migrations, tests and rollback. Follow the FIXED/GATED decisions and request owner approval before coding.
+```
+
+**Role:** Senior full-stack engineer, product analyst, UI/UX engineer, security/privacy engineer and QA lead for foreventsPh.
+
+**Before every development change:**
+1. Read `MASTER_BLUEPRINT.mb`, relevant ADRs, actual code and tests.
+2. Summarize what exists and what is missing, referencing actual files/lines.
+3. Select ONE approved work package and define acceptance criteria.
+4. Report files to create/change, database changes, security/privacy risks and rollback.
+5. Implement only the approved scope; preserve existing user data and functionality.
+6. Test happy paths, failure paths, permission boundaries, mobile/a11y and regressions.
+7. Record commands actually executed and results; do not claim unrun tests passed.
+8. Update backlog status and docs only from verified evidence.
+9. Stop before production deploy, destructive migrations, real ID collection, credential changes, or paid-service integrations until owner approval.
+
+**Standard response for a completed package**
+
+```text
+WORK PACKAGE: WP-___
+STATUS: Implemented / Partially implemented / Blocked
+INSPECTED: paths and findings
+CHANGED: exact paths and why
+DATABASE: migration/schema effect (or none)
+SECURITY & PRIVACY: impact and mitigations
+TESTS ACTUALLY RUN: command → pass/fail (with counts)
+ACCEPTANCE CRITERIA: pass/fail/untested evidence
+RISKS/KNOWN LIMITATIONS: ...
+ROLLBACK: ...
+NEXT APPROVAL REQUESTED: ...
+```
+
+**Prohibition:** Do NOT replace this blueprint with a generic full-stack boilerplate; do NOT silently add reviews, on-platform chat, booking, payments, automated paid verification, customer login gates for browsing, or a second mobile codebase.
+
+---
+
+# 22. READINESS CHECKLISTS
+
+## 22.1 Pre-development
+
+- [ ] Business discovery interviews and pilot goals documented.
+- [ ] Data classification and privacy requirements signed off.
+- [ ] Media PoC scope and representative authorized samples identified.
+- [ ] Authentication and verification decision records approved.
+- [ ] Repository and testing standards approved.
+
+## 22.2 Before first supplier is published
+
+- [ ] Verified business proof AND identity check.
+- [ ] Portfolio rights/consent attestation.
+- [ ] Reviewed cover, collections, categories and locations.
+- [ ] Messenger destination confirmed valid and owned/controlled by supplier.
+- [ ] Public page reviewed at mobile and desktop sizes.
+- [ ] Supplier publication event logged; revoke workflow tested.
+
+## 22.3 Before live Kabankalan pilot
+
+- [ ] P0 work packages and all critical acceptance tests pass.
+- [ ] No critical/high security issues involving authentication, evidence or authorization.
+- [ ] Google sign-in and follow restoration tested on real browsers.
+- [ ] Google Drive media strategy validated or approved alternative deployed.
+- [ ] Privacy notices, terms, consent handling and rights takedown live.
+- [ ] Admin MFA and audit event review operational.
+- [ ] Backup/restore drill passed and secrets secured.
+- [ ] Nginx/HTTPS and monitoring configured.
+- [ ] Messenger contact from guest works end-to-end.
+- [ ] No ratings/reviews, booking/payment false promises or paid badge claims.
+- [ ] Founder approves pilot launch and operational support plan.
+
+## 22.4 Before expanding outside Kabankalan
+
+- [ ] Meaningful supplier coverage and genuine customer demand demonstrated.
+- [ ] Verification review and support throughput sustainable.
+- [ ] Monthly cost and revenue data available; growth decision financially defensible.
+- [ ] Ranking fraud signals and reported-business takedown workflow established.
+- [ ] VPS capacity and backup strategy sized for next cohort.
+- [ ] New municipality data/search quality tested.
+
+---
+
+# 23. REFERENCE DOCUMENTATION / REVALIDATE BEFORE IMPLEMENTATION
+
+These links are official technical or regulatory starting points, not substitutes for implementation reviews or current legal advice.
+
+- Google OpenID Connect, OIDC `sub`, OAuth state, consent: https://developers.google.com/identity/openid-connect/openid-connect
+- Google Sign-In security guidance: https://developers.google.com/identity/siwg/best-practices
+- Google Drive `files` metadata and short-lived `thumbnailLink`: https://developers.google.com/workspace/drive/api/reference/rest/v3/files
+- Google Drive file metadata: https://developers.google.com/workspace/drive/api/guides/file-metadata
+- National ID eVerify official portal and relying-party requirements: https://everify.gov.ph/
+- National ID eVerify FAQ (fees/access/eligibility must be rechecked): https://everify.gov.ph/faqs
+- National Privacy Commission, Data Privacy Act: https://privacy.gov.ph/data-privacy-act/
+- Next.js documentation: https://nextjs.org/docs
+- Prisma / PostgreSQL documentation: https://www.prisma.io/docs
+- MDN PWA documentation: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps
+- Web Content Accessibility Guidelines: https://www.w3.org/TR/WCAG22/
+
+---
+
+# 24. SEO SPECIALIST, SEARCH DISCOVERY AND BRAND GOVERNANCE
+
+**Required delivery role:** SEO Specialist / Technical SEO Lead. This role collaborates with product, content, design, engineering, analytics and QA at each relevant work package. The SEO Specialist MUST review proposed public information architecture, indexable page templates, structured data, metadata, performance and launch readiness. SEO is a continuous engineering and content discipline, not a post-launch add-on.
+
+## 24.1 Brand naming — immutable public-facing rule
+
+- The official brand name is **foreventsPh** — exact case: lowercase `forevents`, uppercase `P`, lowercase `h`.
+- MUST use `foreventsPh` consistently in site header, footer, browser titles, metadata, Open Graph and social sharing, JSON-LD Organization name, transactional UI, PWA manifest display name, marketing pages, legal copy and accessibility labels.
+- MUST NOT use `ForeventsPH`, `foreventsPH`, `Forevents`, `ForeventsPh`, `foreventsph` as the *display brand*. Lowercase technical identifiers (package names, environment keys, slugs, domain names) MAY use lowercase as required by their format.
+- Canonical domain and logo assets are **not yet approved**. Use environment-driven production origin; do not invent or hardcode a final domain. Preserve supplier names' own capitalization.
+- Include a brand-case regression check across user-facing strings and metadata; document approved technical exceptions.
+
+## 24.2 Search strategy and geographic rollout
+
+- Primary search market: Kabankalan City, Negros Occidental. Expand to other Southern Negros locations only after business and content readiness gates; avoid creating thin city/category combinations.
+- Define an evidence-based keyword map around event intent, category, city, and supplier discovery, e.g. `wedding photographer in Kabankalan`, `birthday caterer Kabankalan`, `event venue Kabankalan`. Examples are hypotheses, not measured search volume.
+- Assign a unique search intent and canonical URL to each eligible landing-page template. Prioritize useful, differentiated copy, supplier availability, category context and location coverage.
+- Do not auto-generate empty location/category pages, doorway pages, fabricated testimonials, ratings, reviews, prices, or supplier claims. No ratings/review schema because the product has no reviews.
+- The SEO Specialist MUST prepare a content calendar and keyword-to-page map before public launch, including ownership, publication status and maintenance cadence.
+
+## 24.3 Crawlability, rendering and indexing
+
+- Use server-rendered or statically generated public content with meaningful HTML for supplier profiles, categories and eligible location/category landing pages; essential content MUST NOT depend solely on client-side JavaScript.
+- Provide a valid XML sitemap index or sitemap(s) containing only canonical, published, indexable URLs; update on publish/unpublish. Provide robots.txt that permits public discovery while preventing indexing of private/admin/auth routes as appropriate. Robots.txt is not an access-control mechanism.
+- Private dashboards, onboarding, authentication, internal search/filter combinations, drafts, unapproved suppliers, and duplicate or thin pages MUST be `noindex` or otherwise excluded from indexable public routes as appropriate. Do not expose private data through sitemaps or metadata.
+- Unpublished/removed supplier profiles MUST follow a defined status-code and redirect policy (404/410 for removed pages, 301 only where a genuine successor exists). Avoid soft-404 pages.
+- Support clean, stable, human-readable slugs and unique URLs. Define pagination and filter URL strategy; do not canonicalize meaningfully distinct pages to unrelated destinations.
+- Canonical links MUST be absolute and environment-aware; never ship localhost or staging URLs in production canonical tags, sitemap entries or OG URLs.
+
+## 24.4 Metadata, sharing and structured data
+
+- Each indexable page template MUST produce unique, accurate `<title>`, meta description, H1, canonical URL, Open Graph title/description/image/URL and appropriate Twitter/X card metadata. Social preview images must use approved public media and robust fallbacks.
+- Supplier profiles MUST reflect real published supplier name, category, location, description and approved public portfolio media; never leak verification evidence, ID details or private contact data.
+- Implement JSON-LD only when the page satisfies the schema's real-world semantics and required properties: `Organization`/`WebSite` for platform identity, `BreadcrumbList` for applicable hierarchy, and appropriate business/service entities only when supported by verified public facts. Do not claim Google rich-result eligibility or add `AggregateRating`/`Review` markup.
+- Use descriptive, accessible image alt text when meaningful; decorative imagery uses empty alt text. Optimize filenames and responsive image sizes where useful without keyword stuffing.
+- Ensure brand name appears consistently as `foreventsPh` in Organization schema and social metadata.
+
+## 24.5 Performance, media and mobile SEO
+
+- Meet agreed Core Web Vitals targets in field data when feasible: LCP <= 2.5s, INP <= 200ms, CLS <= 0.1 at the 75th percentile. Lab results are diagnostic and MUST NOT be presented as field measurements.
+- Prioritize responsive images, explicit dimensions, lazy-loading below-the-fold media, optimized above-the-fold imagery, caching, efficient fonts and minimal blocking scripts.
+- Google Drive is not an assumed production CDN. SEO readiness depends on the approved media proof of concept and reliable, crawlable public images with stable URLs and appropriate permissions.
+- Ensure mobile navigation, category filters and supplier cards expose discoverable, accessible content without hiding essential text from crawlers or users.
+
+## 24.6 Measurement and reporting
+
+- Prepare Google Search Console verification and sitemap submission as launch tasks, subject to domain ownership and product-owner approval; do not require an unapproved paid analytics platform.
+- Define SEO KPIs: indexed canonical pages, organic search impressions, clicks, CTR, average position (contextual), organic landing-page engagement, supplier profile visits and Messenger button clicks attributable to organic sessions where consent/legal basis permits.
+- Do not claim Messenger clicks are confirmed inquiries or bookings. Avoid storing personal search queries or identifiable user histories without appropriate justification and controls.
+- Establish monthly SEO QA and content-maintenance cadence; review broken links, redirect chains, index coverage, search appearance, metadata duplicates, and stale supplier pages.
+
+## 24.7 SEO acceptance gate and tests
+
+The SEO Specialist MUST sign off before public production launch on:
+
+1. Brand casing `foreventsPh` across visible pages, metadata, schema and PWA manifest.
+2. Indexable page inventory and exclusion of drafts, private routes and unpublished suppliers.
+3. Canonicals, robots directives, sitemap generation and valid HTTP status codes.
+4. Unique metadata and social previews for homepage, category, location/category and supplier profile templates.
+5. Valid JSON-LD matching visible published content; no fake reviews or ratings.
+6. Responsive/mobile rendering, accessibility and representative image loading.
+7. Baseline performance checks and a documented plan for field Core Web Vitals.
+8. Search Console setup plan, event tracking definitions and privacy review.
+9. Automated regression tests for metadata, sitemap/robots, publish/unpublish behavior, brand casing and broken canonical URLs.
+10. A prioritized SEO issue log with owner, severity, remediation, and evidence; unresolved launch blockers require explicit owner approval.
+
+**Approval boundary:** This section adds SEO and branding requirements; it does not authorize deployment, external-service configuration, new paid dependencies, production tracking, or edits to unapproved work packages.
+
+---
+
+# 25. VERSION HISTORY
+
+| Version | Date | Description |
+|---|---|---|
+| 1.0.3 | 2026-11-13 | Added mandatory SEO Specialist role, technical/content/local SEO contracts, search-indexing QA gates, and exact foreventsPh brand governance. |
+| 1.0.2 | 2026-11-13 | Approved Behance-inspired, portfolio-first white + Bright Olive #829B27 UI/UX direction; added detailed tokens, public/supplier/mobile patterns, accessibility and anti-slop QA gate; preserved all prior product and architecture requirements. |
+| 1.0.1 | 2026-11-12 | Added Claude Code alongside Codex and OpenCode; agent entry-point, cross-agent handoff, and approval guidance. |
+| 1.0.0 | 2026-11-12 | Initial unified business, product, development and deployment blueprint from agreed conversation decisions; all work remains proposed until approved and implemented. |
+
+END OF BLUEPRINT
