@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-19 - Phase 1 WP-1.11 About and Contact pages (partial)
+
+### Added
+- `/about`: positioning, what customers and suppliers can do, "no bookings or payments", and the approved Verified-badge wording. Copy is taken only from confirmed blueprint/UI-guideline text; owner review pending. Prerendered as a static route.
+- `/contact`: points supplier questions to the profile inquiry button; states that the support/privacy (DPO) contact will be published before launch. No contact address is shown until OD-11 is decided.
+- Footer links to About and Contact. Terms and Privacy remain on the pending page until OD-11 legal approval.
+
+### Decision
+- Owner chose to start WP-1.11 before the rule-10 real-data run, because the official PSGC file is not yet available. The real-data run stays required before Phase 1 exit (WP-1.12). Admin account creation was approved; the owner will supply the email and run `php artisan app:create-admin` (interactive password).
+
+### Verification
+- Frontend: lint 0 warnings; typecheck passed; `npm test` 74 passed (14 files); build + prerender passed (3 routes: /, /explore, /about). Main JS 616.37 kB (193.87 kB gzip).
+
 ## 2026-12-19 - Scope audit: lean-down and process rules
 
 ### Changed

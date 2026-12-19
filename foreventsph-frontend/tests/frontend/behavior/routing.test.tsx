@@ -23,6 +23,24 @@ describe('routing and layout', () => {
     await waitFor(() => expect(document.title).toBe('foreventsPh — Event suppliers in Kabankalan City'))
   })
 
+  it('renders the About page with the verified-badge meaning and no booking claim', async () => {
+    renderRoute('/about')
+
+    expect(screen.getByRole('heading', { level: 1, name: 'About foreventsPh' })).toBeInTheDocument()
+    expect(screen.getByText(/does not take bookings or payments/)).toBeInTheDocument()
+    expect(screen.getByText(/not a guarantee of service quality/)).toBeInTheDocument()
+    expect(screen.getByRole('contentinfo')).toContainElement(screen.getByRole('link', { name: 'About' }))
+    await waitFor(() => expect(document.title).toBe('About · foreventsPh'))
+  })
+
+  it('renders the Contact page without an invented contact address', async () => {
+    renderRoute('/contact')
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Contact' })).toBeInTheDocument()
+    expect(screen.getByRole('main')).not.toHaveTextContent('@')
+    await waitFor(() => expect(document.title).toBe('Contact · foreventsPh'))
+  })
+
   it('shows a 404 page for unknown routes', async () => {
     renderRoute('/no-such-page')
 

@@ -18,6 +18,7 @@ Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/
 | WP-1.7 verification and publication review | Code/tests committed; additive migration applied; API/SPA route smoke checks passed. Full account-level supplier/admin workflow still needs real test accounts. | 308109b |
 | WP-1.8 public supplier discovery API | Implemented, tested and committed. | 9100c45 |
 | WP-1.9 public SPA pages | Done: SPA, API-driven build-time prerender and synthetic-fixture browser verification. KI-017 resolved. | 810d27b + 026a50c |
+| WP-1.11 | Partial: /about and /contact done (owner copy review pending); Terms/Privacy wait for OD-11; Contact address waits for OD-11 DPO contact | see CHANGELOG |
 | WP-1.10 | Implementation and synthetic browser QA passed; OD-11 legal approval and provisional rate-limit review remain open | c12239c (code) + 66b1a5b (browser check) |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b` have empty messages; this table is their map. New commits must name the WP (CLAUDE.md rule 7).
@@ -91,7 +92,7 @@ Obtain explicit approval before deployment, destructive DB operations, account/c
 
 ## 7. Next steps
 
-0. **Scope audit (2026-12-19) — read CLAUDE.md rules 7–10.** Supplier/admin SPA routes are now lazy-loaded: main JS 728.19 → 613.53 kB (224.36 → 193.30 kB gzip); the rest is shared libraries, KI-004 stays open. Unused Phase 1 schema is frozen. Phase 2–5 DB design and deployment beyond local setup are drafts. **The next step is a real-data end-to-end run of the Phase 1 loop (roadmap 'Next recommended task' item 6), not WP-1.11.** It needs the owner: official PSGC file, admin account, one approved test supplier.
+0. **Scope audit (2026-12-19) — read CLAUDE.md rules 7–10.** Supplier/admin SPA routes are now lazy-loaded: main JS 728.19 → 613.53 kB (224.36 → 193.30 kB gzip); the rest is shared libraries, KI-004 stays open. Unused Phase 1 schema is frozen. Phase 2–5 DB design and deployment beyond local setup are drafts. Owner override (2026-12-19): WP-1.11 started before the real-data run because the PSGC file is not available yet. The real-data run is still required before WP-1.12 / Phase 1 exit. Admin creation is approved; owner supplies the email and runs `php artisan app:create-admin <email> --super`. Still needed from the owner: official PSGC CSV + release label, one approved test supplier, OD-11 legal text and DPO contact, review of /about copy.
 
 1. Review WP-1.8 code/docs and run the final verification commands after any edits.
 2. If the owner provides/approves existing test accounts, finish authenticated WP-1.7 supplier submission and admin decision/download/publication smoke tests.

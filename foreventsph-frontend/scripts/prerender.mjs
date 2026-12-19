@@ -131,5 +131,12 @@ await savePage('/explore', {
     `<section>${supplierLinks(suppliers.slice(0, 12))}</section><p>Use the interactive filters to narrow your search.</p>`),
 })
 
+await savePage('/about', {
+  title: 'About | foreventsPh',
+  description: 'foreventsPh helps people planning events find local event suppliers in Kabankalan City, see their work and contact them directly.',
+  content: shell('About foreventsPh', 'Discover trusted event suppliers. Showcase your work. Connect with customers.',
+    '<p>foreventsPh does not take bookings or payments.</p><p><a href="/explore">Explore suppliers</a> · <a href="/supplier/register">List your business</a></p>'),
+})
+
 console.log(`Prerendered ${generated.length} routes from the public API. Categories: ${categoryCount}; locations: ${locationCount}; supplier profiles: ${suppliers.length}.`)
 console.log(generated.join('\n'))

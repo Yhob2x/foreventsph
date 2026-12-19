@@ -14,6 +14,6 @@ export function PublicLayout() {
       </div>
     </header>
     <main id="main" className="flex-1"><Outlet /></main>
-    <footer className="border-t border-border"><div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-7 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"><p>© {CURRENT_YEAR} foreventsPh</p><div className="flex gap-5"><Link to="/explore" className="hover:text-foreground">Explore suppliers</Link><Link to="/terms" className="hover:text-foreground">Terms</Link><Link to="/privacy" className="hover:text-foreground">Privacy</Link></div></div></footer>
+    <footer className="border-t border-border"><div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-7 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"><p>© {CURRENT_YEAR} foreventsPh</p><div className="flex flex-wrap gap-x-5 gap-y-2"><Link to="/explore" className="hover:text-foreground">Explore suppliers</Link><Link to="/about" className="hover:text-foreground">About</Link><Link to="/contact" className="hover:text-foreground">Contact</Link><Link to="/terms" className="hover:text-foreground">Terms</Link><Link to="/privacy" className="hover:text-foreground">Privacy</Link></div></div></footer>
   </div>
 }
