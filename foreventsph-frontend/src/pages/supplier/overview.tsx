@@ -1,11 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router'
+import { useMutation } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { logout, meQueryKey, resendVerificationEmail } from '@/lib/auth/api'
+import { resendVerificationEmail } from '@/lib/auth/api'
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft — not visible to customers',
@@ -14,27 +14,18 @@ const STATUS_LABEL: Record<string, string> = {
   suspended: 'Suspended',
 }
 
-/** Supplier overview placeholder (WP-1.2). Profile, portfolio and inquiries arrive in later work packages. */
+/** Supplier overview. Counters and analytics arrive with WP-2.6; portfolio and inquiries in later work packages. */
 export function SupplierOverviewPage() {
   usePageTitle('Supplier dashboard')
   const { data: me } = useMe()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
 
   const resend = useMutation({ mutationFn: () => resendVerificationEmail() })
-  const signOut = useMutation({
-    mutationFn: () => logout(),
-    onSettled: () => {
-      queryClient.setQueryData(meQueryKey, null)
-      void navigate('/supplier/login', { replace: true })
-    },
-  })
 
   if (!me) return null
   const business = me.suppliers[0]
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
       {!me.email_verified && (
         <section aria-labelledby="verify-heading" className="mb-8 rounded-md border border-border bg-muted px-4 py-4">
           <h2 id="verify-heading" className="font-medium">
@@ -80,20 +71,14 @@ export function SupplierOverviewPage() {
           What&apos;s next
         </h2>
         <p className="mt-2 text-muted-foreground">
-          Profile editing, portfolio uploads and inquiries are being built. Your account and business name are saved.
+          Fill in your business profile: details, contact, categories and the places you serve. Portfolio uploads and
+          inquiries are being built.
         </p>
+        <Button asChild size="lg" className="mt-4 h-11">
+          <Link to={business ? `/supplier/profile?business=${business.id}` : '/supplier/profile'}>Edit business profile</Link>
+        </Button>
       </section>
 
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="mt-10 h-11"
-        disabled={signOut.isPending}
-        onClick={() => signOut.mutate()}
-      >
-        {signOut.isPending ? 'Signing out…' : 'Sign out'}
-      </Button>
     </div>
   )
 }

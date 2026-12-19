@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Http\Controllers\Api\Supplier;
+
+use App\Http\Controllers\Controller;
+use App\Models\Supplier;
+use App\Services\Entitlements\EntitlementService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Gate;
+
+/** The plan limits that apply to a business, with current usage (M26; Free plan in Phase 1). */
+class EntitlementController extends Controller
+{
+    public function __invoke(Supplier $supplier, EntitlementService $entitlements): JsonResponse
+    {
+        Gate::authorize('view', $supplier);
+        $plan = $entitlements->planFor($supplier);
+
+        return response()->json(['data' => [
+            'plan' => ['code' => $plan->code, 'name' => $plan->name],
+            'limits' => [
+                'service_areas' => [
+                    'max' => $entitlements->limit($supplier, 'service_areas.max'),
+                    'used' => $supplier->serviceAreas()->count(),
+                ],
+                'portfolio_photos' => [
+                    'max' => $entitlements->limit($supplier, 'portfolio.max_photos'),
+                    'used' => $supplier->portfolioItems()->count(),
+                ],
+            ],
+            'features' => [
+                'analytics_level' => $entitlements->value($supplier, 'analytics.level'),
+                'featured_eligible' => $entitlements->allows($supplier, 'featured.eligible'),
+                'inquiries_direct' => $entitlements->allows($supplier, 'inquiries.direct'),
+                'leads_matching' => $entitlements->allows($supplier, 'leads.matching'),
+            ],
+        ]]);
+    }
+}

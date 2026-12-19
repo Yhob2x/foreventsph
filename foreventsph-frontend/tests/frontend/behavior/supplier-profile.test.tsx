@@ -1,0 +1,207 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
+import * as authApi from '@/lib/auth/api'
+import * as supplierApi from '@/lib/supplier/api'
+import * as publicApi from '@/lib/taxonomy/public'
+import { createBusiness, createEntitlements } from '../fixtures/business'
+import { createMe } from '../fixtures/me'
+import { renderRoute } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/auth/api')>()
+  return { ...actual, fetchMe: vi.fn(), logout: vi.fn() }
+})
+vi.mock('@/lib/supplier/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
+  return { ...actual, getBusiness: vi.fn(), updateBusiness: vi.fn(), replaceSelection: vi.fn(), getEntitlements: vi.fn() }
+})
+vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
+  return { ...actual, listCategories: vi.fn(), listEventTypes: vi.fn(), listLocations: vi.fn() }
+})
+
+const auth = vi.mocked(authApi)
+const supplier = vi.mocked(supplierApi)
+const taxonomy = vi.mocked(publicApi)
+
+const province = { slug: 'negros-occidental', name: 'Negros Occidental', type: 'province' as const, psgc_code: null, parent: null }
+const town = (slug: string, name: string) => ({
+  slug,
+  name,
+  type: 'city' as const,
+  psgc_code: null,
+  parent: { slug: 'negros-occidental', name: 'Negros Occidental' },
+})
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  auth.fetchMe.mockResolvedValue(createMe())
+  supplier.getBusiness.mockResolvedValue(createBusiness())
+  supplier.getEntitlements.mockResolvedValue(createEntitlements(2))
+  taxonomy.listCategories.mockResolvedValue([
+    { slug: 'photography', name: 'Photography', description: null, icon_key: 'camera', published_supplier_count: 0 },
+    { slug: 'catering', name: 'Catering', description: null, icon_key: 'utensils', published_supplier_count: 0 },
+  ])
+  taxonomy.listEventTypes.mockResolvedValue([{ slug: 'wedding', name: 'Wedding' }])
+  taxonomy.listLocations.mockResolvedValue([
+    province,
+    town('kabankalan-city', 'City of Kabankalan'),
+    town('himamaylan-city', 'City of Himamaylan'),
+  ])
+})
+
+describe('supplier business profile', () => {
+  it('shows completeness and what is missing', async () => {
+    renderRoute('/supplier/profile')
+
+    expect(await screen.findByRole('heading', { name: 'Business profile' })).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Profile completeness' })).toHaveAttribute('aria-valuenow', '0')
+    expect(screen.getByText('Add a short tagline')).toBeInTheDocument()
+  })
+
+  it('saves business details and shows server validation on the web address', async () => {
+    const user = userEvent.setup()
+    supplier.updateBusiness.mockRejectedValueOnce(
+      new ApiError({
+        message: 'The submitted data is invalid.',
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        details: { slug: ['This web address is already taken. Try another one.'] },
+      }),
+    )
+    renderRoute('/supplier/profile')
+
+    const slug = await screen.findByLabelText('Web address')
+    await user.clear(slug)
+    await user.type(slug, 'lens-and-light')
+    expect(screen.getByText(/Links to your old address will keep working/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Tagline (optional)'), 'Weddings and debuts')
+    await user.click(screen.getByRole('button', { name: 'Save details' }))
+
+    expect(await screen.findByText('This web address is already taken. Try another one.')).toBeInTheDocument()
+    expect(supplier.updateBusiness).toHaveBeenCalledWith('01jfake0000000000000000001', {
+      name: 'Test Supplier',
+      slug: 'lens-and-light',
+      tagline: 'Weddings and debuts',
+      description: null,
+      years_in_business: null,
+    })
+  })
+
+  it('saves contact details, sending empty fields as null', async () => {
+    const user = userEvent.setup()
+    supplier.updateBusiness.mockResolvedValue(createBusiness({ public_phone: '+639171234567' }))
+    renderRoute('/supplier/profile')
+
+    await user.selectOptions(await screen.findByLabelText('Where your business is based'), 'kabankalan-city')
+    await user.type(screen.getByLabelText('Public phone (optional)'), '0917 123 4567')
+    await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
+
+    await waitFor(() =>
+      expect(supplier.updateBusiness).toHaveBeenCalledWith(
+        '01jfake0000000000000000001',
+        expect.objectContaining({ base_location: 'kabankalan-city', public_phone: '0917 123 4567', public_email: null }),
+      ),
+    )
+  })
+
+  it('rejects a social link that is not https before sending', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/profile')
+
+    await user.type(await screen.findByLabelText('Facebook page (optional)'), 'facebook.com/test')
+    await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
+
+    expect(await screen.findByText('Enter the full link to your Facebook page, starting with https://.')).toBeInTheDocument()
+    expect(supplier.updateBusiness).not.toHaveBeenCalled()
+  })
+
+  it('saves categories with the chosen main category first', async () => {
+    const user = userEvent.setup()
+    supplier.replaceSelection.mockResolvedValue(createBusiness())
+    renderRoute('/supplier/profile')
+
+    const section = (await screen.findByRole('heading', { name: 'Categories' })).closest('section')!
+    await user.click(within(section).getByLabelText('Photography'))
+    await user.click(within(section).getByLabelText('Catering'))
+    await user.selectOptions(within(section).getByLabelText('Main category'), 'catering')
+    await user.click(within(section).getByRole('button', { name: 'Save categories' }))
+
+    await waitFor(() =>
+      expect(supplier.replaceSelection).toHaveBeenCalledWith('01jfake0000000000000000001', 'categories', ['catering', 'photography']),
+    )
+  })
+
+  it('requires at least one category', async () => {
+    const user = userEvent.setup()
+    supplier.getBusiness.mockResolvedValue(
+      createBusiness({ categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true }] }),
+    )
+    renderRoute('/supplier/profile')
+
+    const section = (await screen.findByRole('heading', { name: 'Categories' })).closest('section')!
+    await user.click(within(section).getByLabelText('Photography'))
+    await user.click(within(section).getByRole('button', { name: 'Save categories' }))
+
+    expect(within(section).getByText('Choose at least one category.')).toBeInTheDocument()
+    expect(supplier.replaceSelection).not.toHaveBeenCalled()
+  })
+
+  it('stops at the plan limit for service areas and explains why', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/profile')
+
+    const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
+    expect(await within(section).findByText('0 of 2 chosen · Free plan limit')).toBeInTheDocument()
+    await user.click(within(section).getByLabelText(/Negros Occidental · whole province/))
+    await user.click(within(section).getByLabelText(/City of Kabankalan/))
+
+    expect(within(section).getByText('2 of 2 chosen · Free plan limit')).toBeInTheDocument()
+    expect(within(section).getByLabelText(/City of Himamaylan/)).toBeDisabled()
+  })
+
+  it('shows the server message when the plan limit is exceeded', async () => {
+    const user = userEvent.setup()
+    supplier.getEntitlements.mockResolvedValue(createEntitlements(5))
+    supplier.replaceSelection.mockRejectedValue(
+      new ApiError({
+        message: 'The submitted data is invalid.',
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        details: { service_areas: ['Your current plan allows up to 3 service areas.'] },
+      }),
+    )
+    renderRoute('/supplier/profile')
+
+    const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
+    await user.click(within(section).getByLabelText(/City of Kabankalan/))
+    await user.click(within(section).getByRole('button', { name: 'Save service areas' }))
+
+    expect(await within(section).findByText('Your current plan allows up to 3 service areas.')).toBeInTheDocument()
+  })
+
+  it('explains when no places are open yet', async () => {
+    taxonomy.listLocations.mockResolvedValue([])
+    renderRoute('/supplier/profile')
+
+    expect(await screen.findByText(/No places are open yet. foreventsPh starts in Kabankalan City; places/)).toBeInTheDocument()
+  })
+
+  it('lets an owner of two businesses switch between them', async () => {
+    const user = userEvent.setup()
+    auth.fetchMe.mockResolvedValue(
+      createMe({
+        suppliers: [
+          { id: '01jfake0000000000000000001', name: 'Test Supplier', slug: 'test-supplier', status: 'draft', role: 'owner' },
+          { id: '01jfake0000000000000000002', name: 'Second Brand', slug: 'second-brand', status: 'draft', role: 'owner' },
+        ],
+      }),
+    )
+    renderRoute('/supplier/profile')
+
+    await user.selectOptions(await screen.findByLabelText('Business'), '01jfake0000000000000000002')
+    await waitFor(() => expect(supplier.getBusiness).toHaveBeenCalledWith('01jfake0000000000000000002'))
+  })
+})

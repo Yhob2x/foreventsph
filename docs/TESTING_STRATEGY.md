@@ -204,8 +204,8 @@ Add them when Phase 1 first relies on them.
 
 | Command | Result |
 |---|---|
-| `php artisan test` | **75 passed, 441 assertions** (SQLite in memory; WP-1.1 added 27 database tests, WP-1.2 added 19, WP-1.3 added 12 taxonomy API tests and the 64-character index-name guard) |
-| `npm test` (frontend) | **47 passed, 7 files** (WP-1.2 added `supplier-auth.test.tsx` and `auth-helpers.test.ts`; WP-1.3 added `admin-taxonomy.test.tsx`) |
+| `php artisan test` | **89 passed, 560 assertions** (SQLite in memory; WP-1.1 added 27 database tests, WP-1.2 added 19, WP-1.3 added 13, WP-1.4 added 14 supplier-profile tests) |
+| `npm test` (frontend) | **57 passed, 8 files** (WP-1.2: `supplier-auth`, `auth-helpers`; WP-1.3: `admin-taxonomy`; WP-1.4: `supplier-profile`) |
 | `vendor/bin/pint` | **passed** |
 | `npm run typecheck` | **passed** |
 | `npm run lint` | **clean** |

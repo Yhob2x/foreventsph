@@ -31,7 +31,10 @@ _Last updated 2026-12-19._ Legend: **Done** (implemented and tested) · **Partia
 | WP-1.2 real email delivery | **Blocked** | Log mailer until OD-16 |
 | WP-1.3 API: public `/categories`, `/categories/{slug}`, `/event-types`, `/locations`, `/locations/{slug}`; admin categories and event types CRUD, location activation; `TAXONOMY_IN_USE` | Done | `TaxonomyApiTest` (12); full suite 75 passed, 441 assertions; live smoke test on local MariaDB |
 | WP-1.3 SPA: `/admin/login`, admin shell, `/admin`, `/admin/taxonomy/{categories,event-types,locations}` | Done | `admin-taxonomy.test.tsx` (11); `npm test` 47 passed |
-| WP-1.4 … WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
+| WP-1.4 API: `/supplier/businesses` list/create/read/update/delete, categories, service areas (Free limit under row lock), event types, entitlements; `SupplierPolicy` (non-members 404); completeness | Done | `SupplierProfileApiTest` (14); full suite 89 passed, 560 assertions |
+| WP-1.4 SPA: supplier dashboard shell, `/supplier/profile` editor (details, location and contact, categories with main category, service areas with plan limit, event types, completeness), business switcher | Done | `supplier-profile.test.tsx` (10); `npm test` 57 passed |
+| WP-1.4 logo and cover upload | Moved | Ships with the media pipeline (portfolio work package) |
+| WP-1.5 … WP-1.12 | Not started | `../docs/DEVELOPMENT_ROADMAP.md` |
 
 ## Phases 2–5
 Not started. Work packages and gates are in `../docs/DEVELOPMENT_ROADMAP.md`.

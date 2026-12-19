@@ -198,6 +198,9 @@ Every error for a path under `api/*`, or for any request that expects JSON, is r
 | 403 | `ACCOUNT_SUSPENDED` | This account is suspended. Contact foreventsPh support. | Login or any `active`-guarded route for a user whose status is not `active` (`ApiException::accountSuspended`); the session is ended |
 | 429 | `RATE_LIMITED` | Too many requests. Please wait and try again. | `ThrottleRequestsException`; `Retry-After` included |
 | 409 | `TAXONOMY_IN_USE` | This item is used by suppliers, so it cannot be deleted. Deactivate it instead. | `DELETE /admin/categories/{slug}` or `/admin/event-types/{slug}` while suppliers reference it; `details.supplier_count` |
+| 403 | `EMAIL_NOT_VERIFIED` | Verify your email address first. … | `POST /supplier/businesses` by an unverified account |
+| 409 | `SUPPLIER_SUSPENDED` | This business is suspended, so it cannot be changed. … | Profile edits to a suspended business (BR-049) |
+| 409 | `BUSINESS_LIMIT_REACHED` | You can manage up to 5 businesses from one account. | Sixth business (BR-048); `details.max` |
 | 503 | `SERVICE_UNAVAILABLE` | The service is temporarily unavailable. | HTTP 503, e.g. maintenance mode |
 | 500 / other 5xx | `SERVER_ERROR` | Something went wrong on our side. (exception message if `APP_DEBUG=true` for non-HTTP exceptions) | Any unhandled exception or other 5xx HTTP exception |
 | other 4xx (incl. **400**) | `HTTP_ERROR` | The request could not be completed. | e.g. Symfony `BadRequestHttpException` (malformed request/host) |
@@ -348,6 +351,28 @@ Taxonomy rows are addressed by **slug**, in admin routes too (they have no ULID 
 
 **Deviation from §6.6 [R]:** admins cannot create, rename or delete locations. Places come only from the official PSGC import (`locations:import-psgc`), which keeps the list to Negros (§1.3) and avoids hand-typed codes. Admins activate places as the service expands.
 
+### 5.7 Supplier business profile — implemented (WP-1.4)
+
+All under `/api/v1/supplier/businesses`, `auth:sanctum` + `active` + role `supplier`. `{supplier}` is the business ULID. `SupplierPolicy` allows accepted members only; **non-members get `404`** (no disclosure). Every write is audited (`supplier.created`, `supplier.updated` with field names only — contact values stay out of the log, `supplier.{categories,service_areas,event_types}_replaced`, `supplier.deleted`) and recomputes `completeness_score`. Tested in `tests/Feature/Api/SupplierProfileApiTest.php`.
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| GET | `/` | — | `200 { data: [{ id, slug, name, status, completeness_score, role }] }` — my businesses | 401, 403 (not a supplier) |
+| POST | `/` | profile fields (`name` required) | `201 { data: Business }`, `draft`, caller is `owner` | `403 EMAIL_NOT_VERIFIED`, `409 BUSINESS_LIMIT_REACHED`, 422 |
+| GET | `/{supplier}` | — | `200 { data: Business }` | 404 |
+| PATCH | `/{supplier}` | any profile field | `200 { data: Business }`. A `slug` change stores a redirect from the old slug; returning to an old slug removes its redirect (BR-007) | 404, `409 SUPPLIER_SUSPENDED`, 422 |
+| DELETE | `/{supplier}` | `confirm_name` (the business name, case-insensitive) | `204`, soft delete | 403 (staff), 404, 422 |
+| PUT | `/{supplier}/categories` | `categories: [slug]` — 1–5 active slugs, the first is primary | `200 { data: Business }` | 404, 409, 422 |
+| PUT | `/{supplier}/service-areas` | `service_areas: [slug]` — ≥ 1 active province, city or municipality; at most `service_areas.max` (Free 3), checked under a row lock | `200` | 404, 409, 422 `"Your current plan allows up to 3 service areas."` |
+| PUT | `/{supplier}/event-types` | `event_types: [slug]` — 0–20 active slugs | `200` | 404, 409, 422 |
+| GET | `/{supplier}/entitlements` | — | `200 { data: { plan: { code, name }, limits: { service_areas: { max, used }, portfolio_photos: { max, used } }, features: { analytics_level, featured_eligible, inquiries_direct, leads_matching } } }` | 404 |
+
+**Profile fields:** `name` (2–150), `slug` (lowercase-hyphen, unique across suppliers, soft-deleted suppliers and redirects), `tagline` (≤160), `description` (≤5000), `base_location` (slug of an active location), `address_line`, `show_address`, `public_email`, `public_phone` (Philippine number, stored as `+63…`), `facebook_url` / `instagram_url` / `tiktok_url` (https on that site only), `website_url`, `years_in_business` (0–100). Empty strings become `null`. `status`, scores and verification fields are never accepted.
+
+**Business** = the fields above plus `id` (ULID), `status`, `verification_status`, `role` (caller's membership), `categories [{ slug, name, is_primary, is_active }]`, `service_areas [{ slug, name, type, province, is_active }]`, `event_types [{ slug, name }]`, `completeness { score, missing: [{ key, label }] }`, `updated_at`. Never included: `status_reason`, `created_by_user_id`, view counts.
+
+Not in WP-1.4: logo and cover upload (with the media pipeline), external video links (portfolio, M11), staff invitations (OD-10).
+
 ---
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
@@ -439,12 +464,12 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
-| GET | `/supplier/businesses` | Businesses the user belongs to, with membership role | supplier | M09 | 1 |
-| POST | `/supplier/businesses` | Create business profile (`status = draft`); caller becomes `owner` | supplier (verified email) | M09 | 1 |
-| GET / PATCH | `/supplier/businesses/{supplier}` | Read / edit profile (name, slug, tagline, description, base location, contact channels) | supplier-member | M09 | 1 |
-| DELETE | `/supplier/businesses/{supplier}` | Soft-delete business | supplier-owner | M09 | 1 |
-| PUT | `/supplier/businesses/{supplier}/categories` | Replace categories (≥ 1 active) | supplier-member | M09 | 1 |
-| PUT | `/supplier/businesses/{supplier}/service-areas` | Replace service areas (limit `service_areas.max` from Phase 4) | supplier-member | M09 | 1 |
+| GET | `/supplier/businesses` | Businesses the user belongs to, with membership role — **implemented, §5.7** | supplier | M09 | 1 |
+| POST | `/supplier/businesses` | Create business profile (`status = draft`); caller becomes `owner` — **implemented, §5.7** | supplier (verified email) | M09 | 1 |
+| GET / PATCH | `/supplier/businesses/{supplier}` | Read / edit profile (name, slug, tagline, description, base location, contact channels) — **implemented, §5.7** | supplier-member | M09 | 1 |
+| DELETE | `/supplier/businesses/{supplier}` | Soft-delete business — **implemented, §5.7** | supplier-owner | M09 | 1 |
+| PUT | `/supplier/businesses/{supplier}/categories` | Replace categories (≥ 1 active) — **implemented, §5.7** | supplier-member | M09 | 1 |
+| PUT | `/supplier/businesses/{supplier}/service-areas` | Replace service areas (limit `service_areas.max` from Phase 4) — **implemented, §5.7** | supplier-member | M09 | 1 |
 | POST | `/supplier/businesses/{supplier}/logo`, `/cover` | Upload logo / cover image (multipart, throttle `uploads`) | supplier-member | M09 | 1 |
 | GET / POST | `/supplier/businesses/{supplier}/services` | List / create services | supplier-member | M10 | 1 |
 | PATCH / DELETE | `/supplier/businesses/{supplier}/services/{service}` | Edit / delete service | supplier-member | M10 | 1 |
@@ -456,6 +481,7 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | DELETE | `/supplier/businesses/{supplier}/portfolio-items/{portfolioItem}` | Delete item and its media | supplier-member | M11 | 1 |
 | PUT | `/supplier/businesses/{supplier}/portfolio-items/order` | Reorder (array of ULIDs) | supplier-member | M11 | 1 |
 | GET / POST / DELETE | `/supplier/businesses/{supplier}/video-links[/{videoLink}]` | External YouTube/Vimeo/Facebook links (allowlist) | supplier-member | M11 | 1 |
+| PUT | `/supplier/businesses/{supplier}/event-types` | Replace events served — **implemented, §5.7** [R] | supplier-member | M09 | 1 |
 | GET / PUT | `/supplier/businesses/{supplier}/unavailable-dates` | Explicit unavailable dates (search & matching) [R] | supplier-member | M09 / M21 | 1 |
 | GET | `/supplier/businesses/{supplier}/verification` | Current verification status and admin notes | supplier-member | M12 | 1 |
 | POST | `/supplier/businesses/{supplier}/verification` | Submit evidence of supplier activity (links, business-activity documents — **no government ID**, OD-02) | supplier-owner | M12 | 1 |
@@ -474,7 +500,7 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | GET / PATCH / DELETE | `/supplier/businesses/{supplier}/proposals/{proposal}` | Read / edit / delete **draft** | supplier-member | M23 | 3 |
 | POST | `/supplier/businesses/{supplier}/proposals/{proposal}/send`, `/withdraw` | Send / withdraw | supplier-member | M23 | 3 |
 | GET | `/supplier/businesses/{supplier}/analytics` | Views, contact clicks, inquiries, response rate (`?period=`; detail by plan `analytics.level`) | supplier-member | M25 | 3 |
-| GET | `/supplier/businesses/{supplier}/entitlements` | Resolved plan limits/features (EntitlementService) | supplier-member | M26 | 1 (Free defaults) / 4 |
+| GET | `/supplier/businesses/{supplier}/entitlements` | Resolved plan limits/features (EntitlementService) — **implemented, §5.7** | supplier-member | M26 | 1 (Free defaults) / 4 |
 | GET | `/supplier/businesses/{supplier}/subscription` | Current subscription, status, period end | supplier-member | M27 | 4 |
 | POST | `/supplier/businesses/{supplier}/subscription/upgrade`, `/cancel` | Request upgrade / cancel at period end (`Idempotency-Key`) | supplier-owner | M27 | 4 |
 | GET / POST | `/supplier/businesses/{supplier}/payments` | Payment history / submit manual payment reference (GCash/bank, OD-06) | supplier-owner | M27 | 4 |

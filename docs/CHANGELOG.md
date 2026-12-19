@@ -2,6 +2,26 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-19 — Phase 1 WP-1.4: supplier business profile
+
+### Added — `foreventsph-api`
+- `/supplier/businesses` API (API_DOCUMENTATION §5.7): list, create (verified email), read, update, owner-only soft delete with typed-name confirmation; replace categories, service areas and event types; entitlements with usage.
+- `SupplierPolicy`: members only, non-members get 404; staff cannot delete.
+- Slug changes create redirects; returning to an old slug removes its redirect.
+- Service areas limited by `service_areas.max` (Free 3) through `EntitlementService`, checked under a row lock.
+- `ProfileCompleteness` with a "still to do" list; score stored on every change.
+- New error codes `EMAIL_NOT_VERIFIED`, `SUPPLIER_SUSPENDED`, `BUSINESS_LIMIT_REACHED`.
+- Proposals [R] recorded as BR-047 … BR-050 (5 categories, 5 businesses per account, no edits while suspended, completeness weights).
+- Tests: 89 passed (560 assertions); Pint passed.
+
+### Added — `foreventsph-frontend`
+- Shared dashboard shell for the supplier and admin areas; supplier sidebar with Overview and Business profile.
+- `/supplier/profile`: completeness panel, business details, location and contact, categories with main category, service areas with the plan limit shown, events served, business switcher for accounts with several businesses.
+- Tests: 57 passed (8 files); lint, typecheck and build passed.
+
+### Moved
+- Logo and cover upload ship with the media pipeline instead of WP-1.4.
+
 ## 2026-12-19 — Phase 1 WP-1.3: taxonomy
 
 ### Added — `foreventsph-api`

@@ -57,6 +57,10 @@
 | BR-044 | A supplier may hold several categories and several service areas. | [R] (FR-03) | DB (pivot tables) | 1 |
 | BR-045 | The number of service areas cannot exceed the entitlement `service_areas.max` (seeds: Free 3, Pro 10, Premium unlimited). | [R] (§10.2) | Validation, Service (EntitlementService) | 1 (Free plan only — BR-224) |
 | BR-046 | **Market boundary:** only locations on Negros Island (Negros Occidental and Negros Oriental) may be created or activated. At launch only **Kabankalan City** is active. Another Negros city or municipality is activated only after the §20.4 validation gate and the owner's decision on order (OD-19). Locations outside Negros are out of scope. | [C] (§1.3, owner decision 2026-12-19) | Validation, Service, Process | 1 |
+| BR-047 | A business holds at most **5 categories**; the first one is its primary category. (WP-1.4 proposal) | [R] | Validation (`SupplierProfileService`) | 1 |
+| BR-048 | One account manages at most **5 businesses**; adding a business needs a verified email. (WP-1.4 proposal) | [R] | Service | 1 |
+| BR-049 | A suspended business cannot be edited by its members until an admin lifts the suspension (`409 SUPPLIER_SUSPENDED`). (WP-1.4 proposal) | [R] | Service | 1 |
+| BR-050 | Profile completeness (Phase 1 weights, total 100): tagline 10, description ≥ 80 characters 20, base location 10, ≥ 1 active category 20, ≥ 1 active service area 20, a public contact channel 10, ≥ 1 event type 10. Portfolio and packages join the weights when they ship. (WP-1.4 proposal) | [R] | Service (`ProfileCompleteness`) | 1 |
 
 ## 4. Portfolio
 

@@ -8,12 +8,11 @@ use App\Enums\UserStatus;
 use App\Enums\VerificationStatus;
 use App\Models\ConsentText;
 use App\Models\Supplier;
-use App\Models\SupplierSlugRedirect;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
+use App\Support\Suppliers\SupplierSlug;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Creates the account, a draft supplier business and the owner membership in one transaction
@@ -41,7 +40,7 @@ class RegisterSupplier
             $supplier = new Supplier;
             $supplier->fill(['name' => $data['business_name']]);
             $supplier->forceFill([
-                'slug' => $this->uniqueSlug($data['business_name']),
+                'slug' => SupplierSlug::generate($data['business_name']),
                 'status' => SupplierStatus::Draft,
                 'verification_status' => VerificationStatus::NotSubmitted,
                 'created_by_user_id' => $user->id,
@@ -65,26 +64,5 @@ class RegisterSupplier
         event(new Registered($user));
 
         return $user;
-    }
-
-    /**
-     * Lowercase, stable slug unique across suppliers (including soft-deleted) and old-slug redirects.
-     */
-    private function uniqueSlug(string $name): string
-    {
-        $base = Str::limit(Str::slug($name), 150, '') ?: 'supplier';
-        $slug = $base;
-
-        for ($n = 2; $this->slugTaken($slug); $n++) {
-            $slug = "{$base}-{$n}";
-        }
-
-        return $slug;
-    }
-
-    private function slugTaken(string $slug): bool
-    {
-        return Supplier::withTrashed()->where('slug', $slug)->exists()
-            || SupplierSlugRedirect::where('old_slug', $slug)->exists();
     }
 }

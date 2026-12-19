@@ -1,0 +1,237 @@
+<?php
+
+namespace App\Services\Suppliers;
+
+use App\Enums\LocationType;
+use App\Enums\SupplierMemberRole;
+use App\Enums\SupplierStatus;
+use App\Enums\VerificationStatus;
+use App\Exceptions\ApiException;
+use App\Models\EventType;
+use App\Models\Location;
+use App\Models\Supplier;
+use App\Models\SupplierCategory;
+use App\Models\SupplierSlugRedirect;
+use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
+use App\Support\Audit\AuditLogger;
+use App\Support\Suppliers\SupplierSlug;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Business-profile changes by supplier members (M09). Every write runs in a transaction,
+ * is audited and recomputes the completeness score.
+ */
+class SupplierProfileService
+{
+    /** [R] Proposal: enough for a sole proprietor with a few brands, small enough to slow abuse. */
+    public const MAX_BUSINESSES_PER_USER = 5;
+
+    /** [R] Proposal: categories per business, so a profile stays focused and ranking fair. */
+    public const MAX_CATEGORIES = 5;
+
+    public const MAX_EVENT_TYPES = 20;
+
+    /** Service areas may be a whole province (BR-041) or a city/municipality. */
+    private const SERVICE_AREA_TYPES = [LocationType::Province, LocationType::City, LocationType::Municipality];
+
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly EntitlementService $entitlements,
+        private readonly ProfileCompleteness $completeness,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $data  validated profile fields
+     */
+    public function create(User $user, array $data): Supplier
+    {
+        if (! $user->hasVerifiedEmail()) {
+            throw ApiException::emailNotVerified();
+        }
+
+        return DB::transaction(function () use ($user, $data) {
+            // Lock the user's row so two parallel requests cannot both pass the limit check.
+            User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            if ($user->suppliers()->count() >= self::MAX_BUSINESSES_PER_USER) {
+                throw ApiException::businessLimitReached(self::MAX_BUSINESSES_PER_USER);
+            }
+
+            $supplier = new Supplier;
+            $supplier->fill($data);
+            $supplier->forceFill([
+                'slug' => $data['slug'] ?? SupplierSlug::generate($data['name']),
+                'status' => SupplierStatus::Draft,
+                'verification_status' => VerificationStatus::NotSubmitted,
+                'created_by_user_id' => $user->id,
+            ])->save();
+
+            $supplier->members()->attach($user->id, [
+                'role' => SupplierMemberRole::Owner->value,
+                'accepted_at' => now(),
+            ]);
+
+            $this->audit->record('supplier.created', $user, $supplier, changes: ['fields' => array_keys($data)]);
+            $this->completeness->refresh($supplier);
+
+            return $supplier;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data  validated profile fields
+     */
+    public function update(Supplier $supplier, User $user, array $data): Supplier
+    {
+        $this->assertEditable($supplier);
+
+        return DB::transaction(function () use ($supplier, $user, $data) {
+            $oldSlug = $supplier->slug;
+            $newSlug = $data['slug'] ?? $oldSlug;
+            unset($data['slug']);
+
+            $supplier->fill($data);
+
+            if ($newSlug !== $oldSlug) {
+                // Returning to an earlier slug removes its redirect; the slug being left gets one (BR-007).
+                SupplierSlugRedirect::query()->where('old_slug', $newSlug)->where('supplier_id', $supplier->id)->delete();
+                $supplier->forceFill(['slug' => $newSlug]);
+                $redirect = new SupplierSlugRedirect;
+                $redirect->forceFill(['old_slug' => $oldSlug, 'supplier_id' => $supplier->id])->save();
+            }
+
+            $changed = array_keys($supplier->getDirty());
+            $supplier->save();
+
+            if ($changed !== []) {
+                // Field names only: contact details are personal data and stay out of the audit log.
+                $this->audit->record('supplier.updated', $user, $supplier, changes: [
+                    'fields' => $changed,
+                    'slug' => $newSlug !== $oldSlug ? ['before' => $oldSlug, 'after' => $newSlug] : null,
+                ]);
+            }
+
+            $this->completeness->refresh($supplier);
+
+            return $supplier;
+        });
+    }
+
+    /**
+     * Replaces the categories; the first slug becomes the primary category.
+     *
+     * @param  list<string>  $slugs
+     */
+    public function replaceCategories(Supplier $supplier, User $user, array $slugs): Supplier
+    {
+        $this->assertEditable($supplier);
+
+        if ($slugs === []) {
+            $this->fail('categories', 'Choose at least one category.');
+        }
+        if (count($slugs) > self::MAX_CATEGORIES) {
+            $this->fail('categories', 'Choose up to '.self::MAX_CATEGORIES.' categories.');
+        }
+
+        $ids = SupplierCategory::query()->where('is_active', true)->whereIn('slug', $slugs)->pluck('id', 'slug');
+        if ($ids->count() !== count($slugs)) {
+            $this->fail('categories', 'Choose categories from the list.');
+        }
+
+        $sync = [];
+        foreach ($slugs as $position => $slug) {
+            $sync[$ids[$slug]] = ['is_primary' => $position === 0, 'sort_order' => $position];
+        }
+
+        return $this->replace($supplier, $user, 'categories', fn () => $supplier->categories()->sync($sync), $slugs);
+    }
+
+    /**
+     * Replaces the service areas, limited by the plan's `service_areas.max` (BR-045).
+     *
+     * @param  list<string>  $slugs
+     */
+    public function replaceServiceAreas(Supplier $supplier, User $user, array $slugs): Supplier
+    {
+        $this->assertEditable($supplier);
+
+        if ($slugs === []) {
+            $this->fail('service_areas', 'Choose at least one place you serve.');
+        }
+
+        $ids = Location::query()->active()
+            ->whereIn('type', array_map(fn (LocationType $t) => $t->value, self::SERVICE_AREA_TYPES))
+            ->whereIn('slug', $slugs)
+            ->pluck('id');
+        if ($ids->count() !== count($slugs)) {
+            $this->fail('service_areas', 'Choose places from the list.');
+        }
+
+        return DB::transaction(function () use ($supplier, $user, $slugs, $ids) {
+            // Row lock: the limit check and the write happen as one step.
+            Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->first();
+
+            $max = $this->entitlements->limit($supplier, 'service_areas.max');
+            if ($max !== null && count($slugs) > $max) {
+                $this->fail('service_areas', "Your current plan allows up to {$max} service areas.");
+            }
+
+            return $this->replace($supplier, $user, 'service_areas', fn () => $supplier->serviceAreas()->sync($ids->all()), $slugs);
+        });
+    }
+
+    /**
+     * @param  list<string>  $slugs
+     */
+    public function replaceEventTypes(Supplier $supplier, User $user, array $slugs): Supplier
+    {
+        $this->assertEditable($supplier);
+
+        if (count($slugs) > self::MAX_EVENT_TYPES) {
+            $this->fail('event_types', 'Choose up to '.self::MAX_EVENT_TYPES.' event types.');
+        }
+
+        $ids = EventType::query()->where('is_active', true)->whereIn('slug', $slugs)->pluck('id');
+        if ($ids->count() !== count($slugs)) {
+            $this->fail('event_types', 'Choose event types from the list.');
+        }
+
+        return $this->replace($supplier, $user, 'event_types', fn () => $supplier->eventTypes()->sync($ids->all()), $slugs);
+    }
+
+    public function delete(Supplier $supplier, User $user): void
+    {
+        DB::transaction(function () use ($supplier, $user) {
+            $this->audit->record('supplier.deleted', $user, $supplier, changes: ['slug' => $supplier->slug, 'status' => $supplier->status->value]);
+            $supplier->delete();
+        });
+    }
+
+    /**
+     * @param  list<string>  $slugs
+     */
+    private function replace(Supplier $supplier, User $user, string $what, callable $sync, array $slugs): Supplier
+    {
+        return DB::transaction(function () use ($supplier, $user, $what, $sync, $slugs) {
+            $sync();
+            $supplier->touch();
+            $this->audit->record("supplier.{$what}_replaced", $user, $supplier, changes: ['after' => $slugs]);
+            $this->completeness->refresh($supplier);
+
+            return $supplier;
+        });
+    }
+
+    private function assertEditable(Supplier $supplier): void
+    {
+        if ($supplier->status === SupplierStatus::Suspended) {
+            throw ApiException::supplierSuspended();
+        }
+    }
+
+    private function fail(string $field, string $message): never
+    {
+        throw ValidationException::withMessages([$field => $message]);
+    }
+}

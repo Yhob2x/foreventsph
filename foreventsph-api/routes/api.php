@@ -9,6 +9,9 @@ use App\Http\Controllers\Api\Auth\RegisterController;
 use App\Http\Controllers\Api\Auth\SessionController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\Supplier\BusinessController;
+use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
+use App\Http\Controllers\Api\Supplier\EntitlementController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\EventTypeController;
 use App\Http\Controllers\Api\Taxonomy\LocationController;
@@ -55,6 +58,24 @@ Route::prefix('v1')
         Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::get('/me', MeController::class)->name('me');
         });
+
+        // Supplier business profile (M09). Members only, enforced by SupplierPolicy (non-members get 404).
+        Route::prefix('supplier/businesses')->name('supplier.businesses.')
+            ->middleware(['auth:sanctum', 'active', 'role:supplier'])
+            ->group(function () {
+                Route::get('/', [BusinessController::class, 'index'])->name('index');
+                Route::post('/', [BusinessController::class, 'store'])->name('store');
+                Route::get('/{supplier:ulid}', [BusinessController::class, 'show'])->name('show');
+                Route::patch('/{supplier:ulid}', [BusinessController::class, 'update'])->name('update');
+                Route::delete('/{supplier:ulid}', [BusinessController::class, 'destroy'])->name('destroy');
+                Route::put('/{supplier:ulid}/categories', BusinessSelectionController::class)
+                    ->defaults('selection', 'categories')->name('categories');
+                Route::put('/{supplier:ulid}/service-areas', BusinessSelectionController::class)
+                    ->defaults('selection', 'service_areas')->name('service-areas');
+                Route::put('/{supplier:ulid}/event-types', BusinessSelectionController::class)
+                    ->defaults('selection', 'event_types')->name('event-types');
+                Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
+            });
 
         // Admin taxonomy (M13): admin and super_admin via the `taxonomy.manage` permission.
         Route::prefix('admin')->name('admin.')

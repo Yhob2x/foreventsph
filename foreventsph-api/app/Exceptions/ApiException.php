@@ -37,4 +37,19 @@ class ApiException extends RuntimeException
             ['supplier_count' => $supplierCount],
         );
     }
+
+    public static function supplierSuspended(): self
+    {
+        return new self(409, 'SUPPLIER_SUSPENDED', 'This business is suspended, so it cannot be changed. Contact foreventsPh support.');
+    }
+
+    public static function emailNotVerified(): self
+    {
+        return new self(403, 'EMAIL_NOT_VERIFIED', 'Verify your email address first. We can send you a new link from your dashboard.');
+    }
+
+    public static function businessLimitReached(int $max): self
+    {
+        return new self(409, 'BUSINESS_LIMIT_REACHED', "You can manage up to {$max} businesses from one account.", ['max' => $max]);
+    }
 }

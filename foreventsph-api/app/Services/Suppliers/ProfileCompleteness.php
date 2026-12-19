@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Services\Suppliers;
+
+use App\Models\Supplier;
+
+/**
+ * Profile completeness (REQ-M09-05, §7.4). Each item says what is missing so the supplier knows
+ * what to add before submitting for review. Weights are a proposal [R]; portfolio and package
+ * items are added when those work packages ship, and the total stays 100.
+ */
+final class ProfileCompleteness
+{
+    public const DESCRIPTION_MIN_LENGTH = 80;
+
+    /** @var array<string, array{label: string, weight: int}> */
+    private const ITEMS = [
+        'tagline' => ['label' => 'Add a short tagline', 'weight' => 10],
+        'description' => ['label' => 'Describe your business in at least 80 characters', 'weight' => 20],
+        'base_location' => ['label' => 'Choose where your business is based', 'weight' => 10],
+        'categories' => ['label' => 'Choose at least one category', 'weight' => 20],
+        'service_areas' => ['label' => 'Choose at least one service area', 'weight' => 20],
+        'contact' => ['label' => 'Add a public email, phone number or social page', 'weight' => 10],
+        'event_types' => ['label' => 'Choose the events you serve', 'weight' => 10],
+    ];
+
+    /**
+     * @return array{score: int, missing: list<array{key: string, label: string}>}
+     */
+    public function evaluate(Supplier $supplier): array
+    {
+        $done = [
+            'tagline' => filled($supplier->tagline),
+            'description' => mb_strlen(trim((string) $supplier->description)) >= self::DESCRIPTION_MIN_LENGTH,
+            'base_location' => $supplier->base_location_id !== null,
+            'categories' => $supplier->categories()->where('supplier_categories.is_active', true)->exists(),
+            'service_areas' => $supplier->serviceAreas()->where('locations.is_active', true)->exists(),
+            'contact' => collect(['public_email', 'public_phone', 'facebook_url', 'instagram_url', 'tiktok_url', 'website_url'])
+                ->contains(fn (string $field) => filled($supplier->{$field})),
+            'event_types' => $supplier->eventTypes()->where('event_types.is_active', true)->exists(),
+        ];
+
+        $score = 0;
+        $missing = [];
+        foreach (self::ITEMS as $key => $item) {
+            if ($done[$key]) {
+                $score += $item['weight'];
+            } else {
+                $missing[] = ['key' => $key, 'label' => $item['label']];
+            }
+        }
+
+        return ['score' => min(100, $score), 'missing' => $missing];
+    }
+
+    /** Recomputes and stores `completeness_score`; returns the evaluation. */
+    public function refresh(Supplier $supplier): array
+    {
+        $result = $this->evaluate($supplier);
+        $supplier->forceFill(['completeness_score' => $result['score'], 'last_activity_at' => now()])->saveQuietly();
+
+        return $result;
+    }
+}
