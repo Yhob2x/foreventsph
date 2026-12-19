@@ -1,101 +1,89 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-19 after the scope audit (lazy private routes, frozen unused schema, doc-scope rules)._
+_Last updated 2026-12-19 after KI-015 (supplier logo and cover upload)._
 
-Read this first, then CLAUDE.md. Governing documents: MASTER_BLUEPRINT.md, docs/UI_UX_GUIDELINES.md, docs/adr/ and docs/DEVELOPMENT_ROADMAP.md.
+Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
 ## 1. Current state
 
-| Phase / WP | State | Commit |
+Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is partly done. WP-1.12 (Phase 1 QA) has not started. No push or deployment has been made.
+
+| WP | State | Commit |
 |---|---|---|
 | Phase 0 foundation | Approved | a56b235 |
 | WP-1.1 database foundation | Done | a487f6a |
 | WP-1.2 supplier accounts | Done | 7c8113f |
 | WP-1.3 taxonomy | Done | 2f901b2 |
-| WP-1.4 supplier business profile | Done | d695654 |
-| WP-1.5 services and packages | Done | included in daa1d4c |
-| WP-1.6 portfolio upload pipeline | Done | included in daa1d4c |
-| WP-1.7 verification and publication review | Code/tests committed; additive migration applied; API/SPA route smoke checks passed. Full account-level supplier/admin workflow still needs real test accounts. | 308109b |
-| WP-1.8 public supplier discovery API | Implemented, tested and committed. | 9100c45 |
-| WP-1.9 public SPA pages | Done: SPA, API-driven build-time prerender and synthetic-fixture browser verification. KI-017 resolved. | 810d27b + 026a50c |
-| KI-015 | Done: supplier logo/cover upload API + profile section (see CHANGELOG) | see CHANGELOG |
-| WP-1.11 | Partial: /about and /contact done (owner copy review pending); Terms/Privacy wait for OD-11; Contact address waits for OD-11 DPO contact | see CHANGELOG |
-| WP-1.10 | Implementation and synthetic browser QA passed; OD-11 legal approval and provisional rate-limit review remain open | c12239c (code) + 66b1a5b (browser check) |
+| WP-1.4 supplier business profile | Done; logo/cover upload added later (KI-015) | d695654 |
+| WP-1.5 services and packages | Done | daa1d4c |
+| WP-1.6 portfolio upload pipeline | Done | daa1d4c |
+| WP-1.7 verification and publication review | Done in code; the full supplier/admin flow has never run with real accounts | 308109b |
+| WP-1.8 public discovery API | Done | 9100c45 |
+| WP-1.9 public SPA pages and prerender | Done | 810d27b, 026a50c |
+| WP-1.10 guest inquiry, Messenger handoff, supplier inbox | Code and synthetic browser QA done. Open: OD-11 legal sign-off and owner approval of rate limits | c12239c, 66b1a5b |
+| Scope audit | Lazy-loaded private routes, frozen unused schema, rules 7–10 | 8aa68f0 |
+| WP-1.11 About, Contact, Terms, Privacy | Partial: `/about` and `/contact` done; Terms and Privacy wait for OD-11 | 0db457f |
+| KI-015 supplier logo and cover upload | Done (API, profile section, tests) | **uncommitted, see §2** |
+| WP-1.12 Phase 1 QA (Playwright E2E, accessibility, leakage) | Not started. It waits for the real-data run (§5) | — |
 
-Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b` have empty messages; this table is their map. New commits must name the WP (CLAUDE.md rule 7).
+Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c` and `66b1a5b` have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
 
-### Latest verification
-- API full suite after public inquiry implementation: **139 passed (877 assertions)**; Pint --test passed (208 files).
-- Frontend after public inquiry implementation: typecheck passed; oxlint 0 warnings/errors; **72 passed (14 files)**; production build + prerender passed. Main JS 728.19 kB (224.36 kB gzip); supplier profile chunk 15.43 kB; KI-004 large main-bundle warning remains. Prerender produced only `/` and `/explore` because the local API has no published supplier or location records (KI-008).
-- Local API GET /api/v1/health: 200, database ok.
-- Local taxonomy public routes: categories/event-types 200; locations returns an empty list because KI-008 remains open.
-- WP-1.7 protected supplier/admin routes return 401 when unauthenticated, as expected.
-- Chrome headless browser verification passed for populated home, directory, category, location and supplier SPA routes using a synthetic HTTP API fixture. The same fixture generated and browser-verified static HTML for /, /explore, /categories/photography/, /locations/kabankalan-city/ and /suppliers/sample-photo-studio/. Final dist was rebuilt against the real local API and contains only / and /explore because no real published supplier/location data exists.
-- WP-1.8 local MariaDB requests return 200 for /suppliers, /suppliers?q=photography, /suppliers?sort=price_low&per_page=12, and /categories/photography/suppliers. No public supplier/location records exist locally; the location slug route returns 404 until the PSGC data is imported.
-- MySQL FULLTEXT query path was exercised against MariaDB with an empty result set and returned 200.
-- WP-1.10 synthetic Edge browser test passed against the isolated fixture API on 127.0.0.1:8101 and Vite on 127.0.0.1:5174. Verified the public CTA, inquiry form, 390×844 mobile layout, 1440×900 desktop layout, real clipboard write/read, Messenger destination handoff, and simulated popup-blocked/clipboard-denied fallbacks. No actual Messenger login or message send occurred; popup was intercepted. No local MariaDB data, supplier accounts or real customer data were used.
-- No authenticated supplier-inbox workflow was run because there is no approved local supplier test account. No admin or supplier account was created.
-- The original API and frontend dev servers remain on 127.0.0.1:8000 and 127.0.0.1:5173. The temporary WP-1.10 fixture and Vite servers were stopped after QA. Queue worker is not running.
+## 2. Uncommitted work (KI-015)
 
-## 2. WP-1.7 delivered and smoke-tested
+The working tree holds the logo/cover upload, ready to commit as `KI-015: supplier logo and cover upload`. The owner had not yet approved this commit.
 
-- OD-02 approved: suppliers provide flexible evidence that demonstrates the business is real/active; admin manually reviews and decides; no government ID is required or accepted.
-- Supplier owners submit up to 10 private PDF/JPEG/PNG/WebP files or HTTPS links, view status/feedback and separately submit a business profile for publication review.
-- Admin queue/detail, protected private evidence download, audited evidence removal, approve/request-info/reject/revoke decisions. Adverse decisions require a reason.
-- Publication is independent of verification: admin can publish, reject, unpublish, suspend or reinstate. A supplier can be published while unverified.
-- Admin audit-log viewer. Evidence purge scheduled daily after 90 days from decision, except disputed evidence; production cron must execute the scheduler.
-- SPA routes: /supplier/verification, /admin/verifications, /admin/publication-review, /admin/audit-logs.
-- Additive migration 2026_12_19_150000_add_ulid_to_supplier_verification_evidence_table was applied to XAMPP MariaDB 10.11.20. All **30** migrations report Ran. Database foreventsph, host 127.0.0.1, port 3306; no reset/rollback.
-- Live smoke limitation: no admin account exists locally and there is no approved real test supplier/evidence submission. Use existing owner-provided test credentials when available; do not create accounts or fabricate evidence without approval.
+- API: `POST /api/v1/supplier/businesses/{supplier}/logo` and `/cover` (`BusinessImageController`, `StoreSupplierImageRequest`, `PortfolioService::replaceBusinessImage`). The image rules are shared with portfolio uploads through `StoreSupplierImageRequest::imageRules()`. `ProcessPortfolioImage` now writes variants under the asset's collection folder; portfolio paths are unchanged.
+- The business resource returns `logo` and `cover` (`null` or `{ processing_status, url }`).
+- Frontend: `src/components/supplier/images-section.tsx` on `/supplier/profile`. The uploads stay disabled until the supplier confirms image rights.
+- Known limit: after a replacement, public pages show no logo or cover until the new image is processed (a few seconds with a worker running).
 
-## 3. WP-1.8 public discovery API delivered
+## 3. Latest verification (2026-12-19, with KI-015 in the working tree)
 
-New:
-- app/Http/Controllers/Api/Public/SupplierDiscoveryController.php
-- app/Http/Resources/Public/PublicSupplierResource.php
-- tests/Feature/Api/PublicSupplierDiscoveryApiTest.php
-
-Routes:
-- GET /api/v1/suppliers
-- GET /api/v1/suppliers/{supplier:slug}
-- GET /api/v1/categories/{category:slug}/suppliers
-- GET /api/v1/locations/{location:slug}/suppliers
-
-Supported query filters: q, category, location, event, max_price, verified, sort, page, per_page. Sort values: relevance, newest, price_low, price_high; default page size 12, maximum 50. Search uses MySQL FULLTEXT on suppliers and services with name-prefix support; SQLite tests use LIKE fallback. Province filtering includes active direct city/municipality children. Suppliers without prices remain in max-price results and sort after priced suppliers.
-
-Public eligibility: published status, not soft-deleted, at least one active category and at least one active service area. Verification is a trust attribute, not a publication prerequisite. Public resource is an explicit allowlist; no numeric IDs, moderation reasons, internal counters, private evidence, private originals or private paths. Street address is returned only if show_address=true. Portfolio images must be visible, approved, ready and public.
-
-Important known limitation: PSGC locations are not imported (KI-008), and there are no published local suppliers. No sample business records were inserted.
+- API: `php artisan test` **143 passed (909 assertions)**; `vendor/bin/pint --test` passed.
+- Frontend: `npm run lint` 0 warnings; `npm run typecheck` passed; `npm test` **75 passed (14 files)**; `npm run build` + prerender passed. Prerender produced `/`, `/explore` and `/about`; local data is empty (KI-008).
+- Main JS bundle 616.37 kB (193.87 kB gzip). The remainder is shared libraries. KI-004 stays open.
+- Live local server: the new logo/cover routes are registered, and an unauthenticated POST returns 401. `GET /api/v1/health` returns 200.
+- Never run: any authenticated flow in a browser. There is no admin account and no approved test supplier. No real upload was processed by a live queue worker.
 
 ## 4. Local environment
 
-- XAMPP MariaDB 10.11.20 on 127.0.0.1:3306, database foreventsph. Do not switch to the separate MySQL 8 service on port 3307 unless the owner changes the decision.
-- API: from foreventsph-api/, php artisan serve (already running at http://127.0.0.1:8000).
-- Frontend: from foreventsph-frontend/, npm run dev -- --host 127.0.0.1 (already running at http://127.0.0.1:5173).
-- .env uses QUEUE_CONNECTION=database; start php artisan queue:listen for portfolio image processing. No worker was left running.
-- public/storage is a verified Windows junction to storage/app/public; private originals remain under storage/app/private.
-- PHP 8.4, GD and intl enabled. Local CLI upload settings: 12M / 16M, memory 256M. Optional EXIF extension is absent; JPEG orientation is parsed by the pipeline.
-- No local admin account. Owner creates one only when ready using php artisan app:create-admin <email> --super; never invent credentials or create accounts without approval.
-- Locations stay empty until the official PSGC file is imported (KI-008). Only Kabankalan City should be active at launch, per existing seeder/decision.
+- XAMPP MariaDB 10.11.20 on 127.0.0.1:3306, database `foreventsph`. All 30 migrations have run. Do not use the MySQL 8 service on port 3307.
+- API: `php artisan serve` from `foreventsph-api/` (http://127.0.0.1:8000). Frontend: `npm run dev -- --host 127.0.0.1` from `foreventsph-frontend/` (http://127.0.0.1:5173).
+- `QUEUE_CONNECTION=database`. Run `php artisan queue:listen` to process portfolio, logo and cover images. No worker is left running.
+- `public/storage` is a Windows junction to `storage/app/public`. Private originals stay in `storage/app/private`.
+- PHP 8.4 with GD and intl. The EXIF extension is absent; the pipeline parses JPEG orientation itself.
+- Run the frontend tests from PowerShell. Git Bash Vitest once failed to find the suite.
+- No admin account exists. The owner approved creating one: the owner runs `php artisan app:create-admin <email> --super`, which asks for the password interactively. Never create accounts or set passwords for them.
+- Locations are empty until the official PSGC file is imported (KI-008). Only Kabankalan City is active at launch.
 
-## 5. Established implementation patterns
+## 5. Next steps (in order)
 
-- Laravel thin controllers, Form Requests, API Resources, domain services, transactions and AuditLogger; keep personal data out of audit changes.
-- Supplier private routes use {supplier:ulid} and SupplierPolicy; public supplier routes use slugs. Never expose sequential IDs.
-- Plan limits only through EntitlementService, checked under a supplier row lock.
-- React HTTP through @/lib/api; Zod schemas; TanStack Query; React Hook Form; use existing FormField, FormAlert, SectionCard, SavedNote.
-- API tests use synthetic fixture data and fake PSGC codes; never insert fabricated supplier data into the real local database.
-- Run tests from PowerShell on this machine; Git Bash Vitest once failed to find the current suite.
+1. **Commit KI-015** after owner approval (§2).
+2. **Real-data run of the Phase 1 loop** (CLAUDE.md rule 10). It is required before WP-1.12. The owner deferred it because the PSGC file is not available yet. It needs the owner to:
+   - download the official PSA PSGC 3Q 2026 Publication Datafile as UTF-8 CSV, then run `php artisan locations:import-psgc <file.csv> --release=2026-Q3` and `php artisan db:seed --class=LocationSeeder` (KI-008);
+   - create the admin account (see §4);
+   - approve one real test supplier.
 
-## 6. Owner approval boundaries
+   Then walk the loop by hand once: the supplier registers, builds a profile (logo, cover, portfolio, services, packages) and submits evidence. The admin verifies and publishes. A guest finds the supplier by category and location and sends an inquiry. The supplier sees the inquiry in the inbox. Log each defect as a KI entry.
+3. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
+4. **WP-1.11 remainder**: when OD-11 is decided, replace the Terms and Privacy pending pages with the approved text and add the support/DPO contact to `/contact`.
 
-Obtain explicit approval before deployment, destructive DB operations, account/credential creation or changes, paid/external services, handling real customer personal/identity data, or pushing work beyond an approved scope. Never run migrate:fresh, reset or rollback the local database. WP-1.8 is committed as `9100c45`. WP-1.9 is committed across `810d27b` (SPA pages) and `026a50c` (build-time prerender and documentation). No push or deployment has been made.
+## 6. Waiting on the owner
 
-## 7. Next steps
+- Approval to commit KI-015.
+- PSGC CSV file and release label (KI-008).
+- Admin email, and running `app:create-admin` yourself.
+- One approved test supplier.
+- OD-11: legal sign-off on the consent, Terms and Privacy wording, plus the DPO/privacy contact.
+- Approval of the provisional inquiry rate limits: 5/hour per IP, 3/day per contact per supplier.
+- Review of the `/about` copy (built only from confirmed blueprint wording).
+- Still open: OD-01 domain, OD-09 hosting, OD-12 monitoring, OD-13 final font and logo, OD-16 mail provider (KI-013), KI-009 breached-password check, KI-010 `IDENTIFIER_HASH_KEY`.
 
-0. **Scope audit (2026-12-19) — read CLAUDE.md rules 7–10.** Supplier/admin SPA routes are now lazy-loaded: main JS 728.19 → 613.53 kB (224.36 → 193.30 kB gzip); the rest is shared libraries, KI-004 stays open. Unused Phase 1 schema is frozen. Phase 2–5 DB design and deployment beyond local setup are drafts. Owner override (2026-12-19): WP-1.11 started before the real-data run because the PSGC file is not available yet. The real-data run is still required before WP-1.12 / Phase 1 exit. Admin creation is approved; owner supplies the email and runs `php artisan app:create-admin <email> --super`. Still needed from the owner: official PSGC CSV + release label, one approved test supplier, OD-11 legal text and DPO contact, review of /about copy.
+## 7. Rules that matter most
 
-1. Review WP-1.8 code/docs and run the final verification commands after any edits.
-2. If the owner provides/approves existing test accounts, finish authenticated WP-1.7 supplier submission and admin decision/download/publication smoke tests.
-3. WP-1.9 is complete. Set VITE_PUBLIC_SITE_URL to the approved production origin when OD-01 is decided; keep noindex until legal/domain/launch gates are approved. Load official PSGC data (KI-008) and use approved published suppliers to generate the live category/location/profile route set. OD-13 provisional font/text wordmark remains in use.
-4. WP-1.10 implementation and automated/browser verification are in place. The synthetic Edge browser check is `foreventsph-frontend/scripts/wp-1-10-browser-check.mjs`; it uses the isolated `scripts/public-browser-fixture.mjs` API and does not touch MariaDB. Remaining gates: obtain DPO/legal approval for OD-11 consent/privacy wording before real customer inquiries, and review/approve the provisional limiter thresholds (5/hour per IP; 3/day per contact per supplier). Customer email/OTP verification and customer email notification are not part of this workflow. Do not mark WP-1.10 complete until these owner/legal decisions are resolved.
+- Build only for the current WP. Unused Phase 1 schema is frozen: `content_reports`, `platform_settings`, `user_profiles`, `users.two_factor_*` (rule 8).
+- Per WP, update only HANDOFF, CHANGELOG, API docs (when endpoints change) and the roadmap row (rule 9). The Phase 2–5 database design and the deployment doc beyond local setup are drafts.
+- Laravel: thin controllers, Form Requests, Resources with explicit allowlists, services with transactions and supplier row locks, AuditLogger with no personal data. Private routes use `{supplier:ulid}` + `SupplierPolicy`; public routes use slugs. Never expose sequential IDs.
+- React: HTTP through `@/lib/api`, Zod, TanStack Query, React Hook Form, and the existing `FormAlert`, `SectionCard` and `SavedNote`.
+- Tests use synthetic fixtures only. Never insert fabricated suppliers into the real database.
+- Get explicit owner approval before deploying, pushing, destructive DB work (never `migrate:fresh`, reset or rollback), creating accounts or credentials, using paid/external services, or handling real customer data.
