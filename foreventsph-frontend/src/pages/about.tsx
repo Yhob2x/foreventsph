@@ -19,7 +19,7 @@ export function AboutPage() {
         Browse supplier portfolios, services and packages by category and location. When you find a supplier you like,
         send them an inquiry and continue the conversation in Messenger. foreventsPh does not take bookings or payments.
       </p>
-      <p className="mt-4"><Link to="/explore" className="font-medium text-brand-strong underline-offset-4 hover:underline">Explore suppliers</Link></p>
+      <p className="mt-4"><Link to="/?view=suppliers" className="font-medium text-brand-strong underline-offset-4 hover:underline">Explore suppliers</Link></p>
 
       <h2 className="mt-10 text-lg font-semibold">Running an event business</h2>
       <p className="mt-2 text-muted-foreground">

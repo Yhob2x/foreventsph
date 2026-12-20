@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { SupplierTabRedirect } from '@/components/supplier/tab-redirect'
+import { ExploreRedirect } from '@/components/public/explore-redirect'
 import { RequireAdmin } from '@/components/auth/require-admin'
 import { RequireSupplier } from '@/components/auth/require-supplier'
 import { PublicLayout } from '@/layouts/public-layout'
@@ -23,7 +24,7 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 export const routes: RouteObject[] = [
   { element: <PublicLayout />, children: [
     { index: true, element: <HomePage /> },
-    { path: 'explore', lazy: async () => { const m = await import('@/pages/public/directory'); return { Component: m.DirectoryPage } } },
+    { path: 'explore', Component: ExploreRedirect },
     { path: 'categories/:slug', lazy: async () => { const m = await import('@/pages/public/category'); return { Component: m.CategoryPage } } },
     { path: 'locations/:slug', lazy: async () => { const m = await import('@/pages/public/location'); return { Component: m.LocationPage } } },
     { path: 'suppliers/:slug', lazy: async () => { const m = await import('@/pages/public/supplier'); return { Component: m.SupplierPage } } },

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { describe,expect,it,vi } from 'vitest'
 import { renderRoute } from '../support/render-with-providers'
 vi.mock('@/lib/taxonomy/public',async importOriginal=>{
@@ -12,13 +12,14 @@ vi.mock('@/lib/public/discovery',async importOriginal=>{
   meta:{current_page:1,last_page:1,per_page:12,total:1},
  })}
 })
-describe('public supplier directory',()=>{
- it('renders supplier results and the supported discovery filters',async()=>{
-  renderRoute('/explore')
-  expect(await screen.findByRole('heading',{name:'Explore suppliers'})).toBeInTheDocument()
+describe('/explore (retired in WP-2.2b)',()=>{
+ it('/explore redirects to the Suppliers tab and keeps its filters',async()=>{
+  const {router}=renderRoute('/explore?q=bloom')
+  await waitFor(()=>expect(router.state.location.pathname+router.state.location.search).toBe('/?view=suppliers&q=bloom'))
   expect(await screen.findByRole('link',{name:/Sample Photo Studio/})).toHaveAttribute('href','/suppliers/sample-photo-studio')
-  expect(screen.getByLabelText('Keyword')).toBeInTheDocument()
-  expect(screen.getByLabelText('Event type')).toBeInTheDocument()
-  expect(screen.getByLabelText('Verified suppliers')).toBeInTheDocument()
+ })
+ it('/explore with no query redirects cleanly',async()=>{
+  const {router}=renderRoute('/explore')
+  await waitFor(()=>expect(router.state.location.pathname+router.state.location.search).toBe('/?view=suppliers'))
  })
 })

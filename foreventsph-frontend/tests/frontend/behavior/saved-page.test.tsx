@@ -51,7 +51,7 @@ describe('Saved suppliers page', () => {
     favs.listFavorites.mockResolvedValue([])
     renderRoute('/account/saved')
     const empty = (await screen.findByText("You haven't saved any suppliers yet.")).parentElement as HTMLElement
-    expect(within(empty).getByRole('link', { name: 'Explore suppliers' })).toHaveAttribute('href', '/explore')
+    expect(within(empty).getByRole('link', { name: 'Explore suppliers' })).toHaveAttribute('href', '/?view=suppliers')
   })
 
   it('avatar menu has Saved', async () => {

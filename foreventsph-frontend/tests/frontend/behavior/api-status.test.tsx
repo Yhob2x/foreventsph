@@ -32,7 +32,7 @@ describe('public homepage',()=>{
  it('shows the public discovery hero and supplier onboarding path',()=>{
   renderRoute('/')
   expect(screen.getByRole('heading',{level:1,name:'Find the people behind your best celebrations.'})).toBeInTheDocument()
-  expect(screen.getAllByRole('link',{name:'Explore suppliers'})[0]).toHaveAttribute('href','/explore')
+  expect(screen.getAllByRole('link',{name:'Explore suppliers'})[0]).toHaveAttribute('href','/?view=suppliers')
   expect(screen.getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
  })
  it('keeps the Home search on Home with URL filters',async()=>{

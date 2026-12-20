@@ -80,7 +80,7 @@ for (const category of categories.filter(item => item.published_supplier_count >
   await savePage(path, {
     title: `${category.name} event suppliers | foreventsPh`,
     description: `Browse published ${category.name.toLowerCase()} suppliers and portfolios in Kabankalan City.`,
-    content: shell(`${category.name} suppliers`, `Explore ${result.meta.total} published supplier listing(s) in this category.`, `<section>${supplierLinks(result.data || [])}</section><p><a href="/explore">Browse all suppliers</a></p>`),
+    content: shell(`${category.name} suppliers`, `Explore ${result.meta.total} published supplier listing(s) in this category.`, `<section>${supplierLinks(result.data || [])}</section><p><a href="/?view=suppliers">Browse all suppliers</a></p>`),
   })
   categoryPages.push(`<li><a href="${escapeHtml(path)}/">${escapeHtml(category.name)}</a></li>`)
   categoryCount++
@@ -94,7 +94,7 @@ for (const location of locations) {
   await savePage(path, {
     title: `Event suppliers in ${location.name} | foreventsPh`,
     description: `Browse published event suppliers serving ${location.name}.`,
-    content: shell(`Event suppliers in ${location.name}`, `Explore ${result.meta.total} published supplier listing(s) serving this location.`, `<section>${supplierLinks(result.data || [])}</section><p><a href="/explore">Browse all suppliers</a></p>`),
+    content: shell(`Event suppliers in ${location.name}`, `Explore ${result.meta.total} published supplier listing(s) serving this location.`, `<section>${supplierLinks(result.data || [])}</section><p><a href="/?view=suppliers">Browse all suppliers</a></p>`),
   })
   locationPages.push(`<li><a href="${escapeHtml(path)}/">${escapeHtml(location.name)}</a></li>`)
   locationCount++
@@ -109,7 +109,7 @@ for (const summary of suppliers) {
   const locationText = supplier.base_location?.name || (supplier.service_areas || []).map(item => item.name).join(', ')
   const images = (supplier.portfolio || []).slice(0, 12).map(item => `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.alt_text || item.caption || supplier.name)}" loading="lazy" />`).join('')
   const packageItems = (supplier.packages || []).map(item => `<li>${escapeHtml(item.name)}${item.price_from != null ? ` — PHP ${escapeHtml(item.price_from)}` : ''}</li>`).join('')
-  const content = shell(supplier.name, description, `<p>${escapeHtml([categoriesText, locationText].filter(Boolean).join(' · '))}</p><h2>Portfolio</h2><div>${images || '<p>Portfolio images are not available.</p>'}</div><h2>Packages</h2><ul>${packageItems || '<li>No public packages listed.</li>'}</ul><p><a href="/explore">Explore more suppliers</a></p>`)
+  const content = shell(supplier.name, description, `<p>${escapeHtml([categoriesText, locationText].filter(Boolean).join(' · '))}</p><h2>Portfolio</h2><div>${images || '<p>Portfolio images are not available.</p>'}</div><h2>Packages</h2><ul>${packageItems || '<li>No public packages listed.</li>'}</ul><p><a href="/?view=suppliers">Explore more suppliers</a></p>`)
   await savePage(`/suppliers/${supplier.slug}`, {
     title: `${supplier.name} | Event supplier in Kabankalan City | foreventsPh`,
     description,
@@ -121,21 +121,14 @@ await savePage('/', {
   title: 'foreventsPh | Event suppliers in Kabankalan City',
   description: 'Discover event suppliers, portfolios, services and packages in Kabankalan City, Negros Occidental.',
   content: shell('Find the people behind your best celebrations.', 'Explore event suppliers, discover their work, and compare services around Kabankalan City.',
-    `<p><a href="/explore">Explore suppliers</a></p><section><h2>Recently published</h2>${supplierLinks(suppliers.slice(0, 4))}</section><section><h2>Browse categories</h2><ul>${categoryPages.join('')}</ul></section><section><h2>Browse locations</h2><ul>${locationPages.join('')}</ul></section>`),
-})
-
-await savePage('/explore', {
-  title: 'Explore event suppliers | foreventsPh',
-  description: 'Search published event suppliers by service, location, budget and verification status.',
-  content: shell('Explore event suppliers', 'Search and compare published event supplier profiles.',
-    `<section>${supplierLinks(suppliers.slice(0, 12))}</section><p>Use the interactive filters to narrow your search.</p>`),
+    `<p><a href="/?view=suppliers">Explore suppliers</a></p><section><h2>Recently published</h2>${supplierLinks(suppliers.slice(0, 4))}</section><section><h2>Browse categories</h2><ul>${categoryPages.join('')}</ul></section><section><h2>Browse locations</h2><ul>${locationPages.join('')}</ul></section>`),
 })
 
 await savePage('/about', {
   title: 'About | foreventsPh',
   description: 'foreventsPh helps people planning events find local event suppliers in Kabankalan City, see their work and contact them directly.',
   content: shell('About foreventsPh', 'Discover trusted event suppliers. Showcase your work. Connect with customers.',
-    '<p>foreventsPh does not take bookings or payments.</p><p><a href="/explore">Explore suppliers</a> · <a href="/supplier/register">List your business</a></p>'),
+    '<p>foreventsPh does not take bookings or payments.</p><p><a href="/?view=suppliers">Explore suppliers</a> · <a href="/supplier/register">List your business</a></p>'),
 })
 
 console.log(`Prerendered ${generated.length} routes from the public API. Categories: ${categoryCount}; locations: ${locationCount}; supplier profiles: ${suppliers.length}.`)

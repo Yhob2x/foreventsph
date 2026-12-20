@@ -23,7 +23,7 @@ export function AccountSavedPage() {
       ) : favorites.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
           <p>You haven't saved any suppliers yet.</p>
-          <Button asChild className="mt-4 h-11 px-6"><Link to="/explore">Explore suppliers</Link></Button>
+          <Button asChild className="mt-4 h-11 px-6"><Link to="/?view=suppliers">Explore suppliers</Link></Button>
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

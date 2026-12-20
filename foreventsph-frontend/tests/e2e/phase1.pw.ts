@@ -39,12 +39,13 @@ test('E2E-03 supplier can reach verification and the admin can reach the review 
   await expect(page.getByRole('heading', { level: 1, name: 'Verification review' })).toBeVisible()
 })
 
-test('E2E-04 guest searches by what and where, opens a profile and its gallery', async ({ page }) => {
+test('E2E-04 guest searches on Home, switches to Suppliers, opens a profile and its gallery', async ({ page }) => {
   await open(page, 'guest', '/')
-  await page.getByLabel('What do you need?').fill('photographer')
-  await page.getByLabel('Where is your event?').selectOption('kabankalan-city')
+  await page.getByLabel('Search work and suppliers').fill('photographer')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page).toHaveURL(/\/explore\?q=photographer&location=kabankalan-city/)
+  await expect(page).toHaveURL(/\/\?q=photographer$/)
+  await page.getByRole('radio', { name: 'Suppliers' }).click()
+  await expect(page).toHaveURL(/view=suppliers/)
 
   await page.getByRole('link', { name: /Sample Studio/ }).first().click()
   await expect(page).toHaveURL(/\/suppliers\/sample-studio-0/)
@@ -101,7 +102,7 @@ test('E2E-06 (WP-2.2) customer saves a supplier from a feed photo and finds it i
 })
 
 const pages: [Role, string][] = [
-  ['guest', '/'], ['guest', '/explore'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
+  ['guest', '/'], ['guest', '/?view=suppliers'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
   ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'],
   ['guest', '/sign-in'], ['customer', '/'], ['customer', '/topics?welcome=1'], ['customer', '/account'], ['customer', '/account/saved'],

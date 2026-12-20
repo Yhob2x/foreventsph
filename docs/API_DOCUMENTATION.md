@@ -457,7 +457,7 @@ All endpoints are public and use published supplier slugs. A supplier is discove
 
 Test coverage: `tests/Feature/Api/PublicSupplierDiscoveryApiTest.php` covers public eligibility, search, category/location/event/price/verification filters, category and location listings, pagination, field allowlisting and hidden/suspended supplier 404s. SQLite feature suite and local MariaDB HTTP smoke checks are run as part of WP-1.8 verification.
 
-**Portfolio feed — implemented (WP-1.15).** `GET /portfolio` (public, route `portfolio.feed`). Query: `category` (active category slug, optional), `exclude_supplier` (supplier slug to leave out, optional; More Like This, WP-2.2), `per_page` (1–48, default 24), `cursor`. Returns approved, visible portfolio images with ready public variants from publicly eligible suppliers, newest first:
+**Portfolio feed — implemented (WP-1.15).** `GET /portfolio` (public, route `portfolio.feed`). Query: `category` (active category slug, optional), `exclude_supplier` (supplier slug to leave out, optional; More Like This, WP-2.2), `q`, `location`, `event`, `max_price`, `verified` (WP-2.2b: same rules as `GET /suppliers`; a photo matches when its supplier matches; an unknown location returns no photos; the SPA's `/explore` now redirects to `/?view=suppliers`), `per_page` (1–48, default 24), `cursor`. Returns approved, visible portfolio images with ready public variants from publicly eligible suppliers, newest first:
 `200 { data: [{ id (ULID), caption, alt_text, image: { url (card WebP), width, height, large_url }, supplier: { slug, name, category } }], meta: { next_cursor, per_page } }`. Same allowlist rules as above: no sequential ids, private paths or moderation fields. Tests: `tests/Feature/Api/PortfolioFeedApiTest.php`.
 
 ---
