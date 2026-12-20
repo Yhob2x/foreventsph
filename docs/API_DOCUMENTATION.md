@@ -457,7 +457,7 @@ All endpoints are public and use published supplier slugs. A supplier is discove
 
 Test coverage: `tests/Feature/Api/PublicSupplierDiscoveryApiTest.php` covers public eligibility, search, category/location/event/price/verification filters, category and location listings, pagination, field allowlisting and hidden/suspended supplier 404s. SQLite feature suite and local MariaDB HTTP smoke checks are run as part of WP-1.8 verification.
 
-**Portfolio feed — implemented (WP-1.15).** `GET /portfolio` (public, route `portfolio.feed`). Query: `category` (active category slug, optional), `per_page` (1–48, default 24), `cursor`. Returns approved, visible portfolio images with ready public variants from publicly eligible suppliers, newest first:
+**Portfolio feed — implemented (WP-1.15).** `GET /portfolio` (public, route `portfolio.feed`). Query: `category` (active category slug, optional), `exclude_supplier` (supplier slug to leave out, optional; More Like This, WP-2.2), `per_page` (1–48, default 24), `cursor`. Returns approved, visible portfolio images with ready public variants from publicly eligible suppliers, newest first:
 `200 { data: [{ id (ULID), caption, alt_text, image: { url (card WebP), width, height, large_url }, supplier: { slug, name, category } }], meta: { next_cursor, per_page } }`. Same allowlist rules as above: no sequential ids, private paths or moderation fields. Tests: `tests/Feature/Api/PortfolioFeedApiTest.php`.
 
 ---
@@ -543,8 +543,8 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
-| GET | `/me/favorites` | Saved suppliers (published only) | customer | M16 | 2 |
-| PUT / DELETE | `/me/favorites/{slug}` | Save / unsave supplier (idempotent) | customer | M16 | 2 |
+| GET | `/me/favorites` | **Implemented (WP-2.2).** Saved suppliers, newest first: `{ data: [{ slug, saved_at, available: true, supplier: PublicSupplier } \| { slug, saved_at, available: false }] }`. A supplier that is no longer public shows no details (US-M16-01) | any signed-in user | M16 | 2 |
+| PUT / DELETE | `/me/favorites/{slug}` | **Implemented (WP-2.2).** Save / unsave (idempotent, `204`, throttle `favorites` 60/min per user). Save: `404` unless publicly eligible, `422 OWN_BUSINESS` for a member of that supplier. Unsave works for unavailable suppliers too | any signed-in user | M16 | 2 |
 | GET / POST | `/me/event-requests` | List / create draft (event type, date, location, guests, budget, services[], notes) | customer | M17 | 2 |
 | GET / PATCH / DELETE | `/me/event-requests/{eventRequest}` | Read / edit / delete **draft** only | customer (owner) | M17 | 2 |
 | POST | `/me/event-requests/{eventRequest}/submit` | Submit with consent (`consent: true`, wording version); queues matching in Phase 3 | customer (owner, throttle `event-requests`) | M17 / M21 | 2 |
