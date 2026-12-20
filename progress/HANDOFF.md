@@ -118,7 +118,7 @@ Already done and launch-ready: Google sign-in, profiles, uploads with the queue 
 5. **KI-009:** allow the Have I Been Pwned password check (external call; it only affects admin passwords).
 
 **Build work Claude can do once approved:**
-- **Admin two-factor sign-in (TOTP).** Required before production (MASTER_BLUEPRINT §13). It uses the frozen `users.two_factor_*` columns, so it is the owning work package. Ready to start on approval.
+- ~~Admin two-factor sign-in (TOTP)~~ **Done 2026-12-20.** Setup at `/admin/two-factor`; required for admins when `ADMIN_TWO_FACTOR_REQUIRED` is on (default in production); lockout fix `php artisan app:reset-admin-two-factor {email}`. The owner should set it up once on the local admin to try it.
 - **Production setup for the chosen host:** env template, `IDENTIFIER_HASH_KEY` and other secrets set on the server (KI-010), Sanctum/CORS/session domain, queue worker and cron, backups, `/api/v1/health` monitoring (OD-12).
 - **Swap in the approved legal text** and the privacy contact (WP-1.11 remainder).
 - **First real suppliers:** onboard a few Kabankalan suppliers with real data; never seed fabricated ones.

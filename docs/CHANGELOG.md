@@ -2,6 +2,30 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Launch prep: admin two-factor sign-in (TOTP)
+
+Owner request (launch preparation). MASTER_BLUEPRINT §13 requires TOTP for admins in production.
+
+### Added
+- API:
+  - `pragmarx/google2fa` (TOTP library) and `AdminTwoFactor` service. The secret and recovery codes use the `encrypted` cast on the existing `users.two_factor_*` columns, so there is no migration; the frozen columns now have their owning feature.
+  - Login returns `two_factor_required` for admins with two-factor on. The new `POST /auth/two-factor-challenge` takes an authenticator code or a one-time recovery code and needs a password step in the last 5 minutes.
+  - Setup: `POST /admin/two-factor` and `POST /admin/two-factor/confirm`, which returns 8 recovery codes.
+  - Enforcement: the `admin.2fa` middleware returns `403 TWO_FACTOR_SETUP_REQUIRED` on admin routes when `ADMIN_TWO_FACTOR_REQUIRED` is on (default in production).
+  - `Me` adds `two_factor_enabled` and `two_factor_setup_required`.
+  - Lockout command `app:reset-admin-two-factor {email}`, and a `two-factor` rate limiter (5/min).
+  - Audit actions `admin.two_factor.enabled`, `.recovery_code_used`, `.reset`.
+- SPA:
+  - The admin login has a code step.
+  - New **Two-factor sign-in** page (`/admin/two-factor`, admin nav): QR code (`qrcode-generator`) plus the manual key, confirm with a code, and recovery codes shown once.
+  - Admins who must set it up are sent there first.
+- Known limit: a code can be reused within its 30–90 s window (no last-used timestep stored). Noted in code as a shortcut.
+
+### Verification
+- API: `php artisan test` 155 passed (7 new in `AdminTwoFactorApiTest`); `vendor/bin/pint --test` passed.
+- Frontend: lint clean; typecheck passed; `npx vitest run` 90 passed (2 new in `admin-two-factor.test.tsx`); build passed; `npx playwright test` 32 passed.
+- Browser against the local API: admin sign-in without two-factor still works, and the setup page loads. Setup with a real phone is left to the owner.
+
 ## 2026-12-20 - Decision: Phase 1 signed off
 
 The owner signed off Phase 1 (MVP marketplace, Kabankalan City). This is not a deploy: going live still needs OD-11, OD-01, OD-09, OD-12 and a push/deploy approval. Phase 2 has not started; it waits for owner approval.

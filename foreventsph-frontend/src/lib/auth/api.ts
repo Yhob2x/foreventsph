@@ -9,6 +9,8 @@ export const meSchema = z.object({
   email: z.string(),
   email_verified: z.boolean(),
   roles: z.array(z.string()),
+  two_factor_enabled: z.boolean().default(false),
+  two_factor_setup_required: z.boolean().default(false),
   suppliers: z.array(
     z.object({
       id: z.string().length(26),
@@ -54,9 +56,23 @@ export async function googleSignIn(input: GoogleSignInInput): Promise<Me> {
   return (await call(() => api.post('/auth/google', input), meEnvelope)).data
 }
 
-export async function login(input: { email: string; password: string; remember: boolean }): Promise<Me> {
+/** Admins with two-factor on get `two_factor_required` and finish with `submitTwoFactorCode`. */
+export async function login(input: { email: string; password: string; remember: boolean }): Promise<Me | { two_factor_required: true }> {
   await ensureCsrfCookie()
-  return (await call(() => api.post('/auth/login', input), meEnvelope)).data
+  const twoFactorStep = z.object({ data: z.object({ two_factor_required: z.literal(true) }) })
+  return (await call(() => api.post('/auth/login', input), z.union([twoFactorStep, meEnvelope]))).data
+}
+
+export async function submitTwoFactorCode(code: string): Promise<Me> {
+  return (await call(() => api.post('/auth/two-factor-challenge', { code }), meEnvelope)).data
+}
+
+export async function startTwoFactorSetup(): Promise<{ secret: string; otpauth_url: string }> {
+  return (await call(() => api.post('/admin/two-factor'), z.object({ data: z.object({ secret: z.string(), otpauth_url: z.string() }) }))).data
+}
+
+export async function confirmTwoFactorSetup(code: string): Promise<string[]> {
+  return (await call(() => api.post('/admin/two-factor/confirm', { code }), z.object({ data: z.object({ recovery_codes: z.array(z.string()) }) }))).data.recovery_codes
 }
 
 export async function logout(): Promise<void> {

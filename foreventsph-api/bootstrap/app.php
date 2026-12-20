@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnsureAdminTwoFactor;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Support\ApiErrorRenderer;
 use Illuminate\Console\Scheduling\Schedule;
@@ -32,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
+            'admin.2fa' => EnsureAdminTwoFactor::class,
             'role' => RoleMiddleware::class,
         ]);
     })

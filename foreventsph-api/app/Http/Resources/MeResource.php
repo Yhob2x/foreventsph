@@ -4,11 +4,13 @@ namespace App\Http\Resources;
 
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Auth\AdminTwoFactor;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * The signed-in user. Public ULIDs only; never the numeric id, status reasons or 2FA data.
+ * The signed-in user. Public ULIDs only; never the numeric id, status reasons or 2FA secrets
+ * (only whether two-factor sign-in is on or still needs setting up).
  *
  * @mixin User
  */
@@ -25,6 +27,8 @@ class MeResource extends JsonResource
             'email' => $this->email,
             'email_verified' => $this->email_verified_at !== null,
             'roles' => $this->getRoleNames()->values()->all(),
+            'two_factor_enabled' => app(AdminTwoFactor::class)->enabled($this->resource),
+            'two_factor_setup_required' => app(AdminTwoFactor::class)->setupRequired($this->resource),
             'suppliers' => $this->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,
                 'name' => $supplier->name,

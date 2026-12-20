@@ -252,7 +252,7 @@ class AuthApiTest extends TestCase
         $user = $this->supplierUser();
         $data = $this->actingAs($user, 'web')->getJson('/api/v1/me')->assertOk()->json('data');
 
-        $this->assertSame(['id', 'name', 'email', 'email_verified', 'roles', 'suppliers'], array_keys($data));
+        $this->assertSame(['id', 'name', 'email', 'email_verified', 'roles', 'two_factor_enabled', 'two_factor_setup_required', 'suppliers'], array_keys($data));
         $this->assertSame($user->ulid, $data['id']);
     }
 

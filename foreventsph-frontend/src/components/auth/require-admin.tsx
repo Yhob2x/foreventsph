@@ -28,5 +28,10 @@ export function RequireAdmin() {
     return <Navigate to={`/admin/login?redirect=${redirect}`} replace />
   }
 
+  // MASTER_BLUEPRINT §13: admin features stay locked until two-factor sign-in is set up (the API enforces it too).
+  if (me?.two_factor_setup_required && location.pathname !== '/admin/two-factor') {
+    return <Navigate to="/admin/two-factor" replace />
+  }
+
   return <Outlet />
 }

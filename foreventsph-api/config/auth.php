@@ -92,6 +92,13 @@ return [
     |
     */
 
+    /*
+    | Admins must set up TOTP two-factor sign-in before using admin features
+    | (MASTER_BLUEPRINT §13). On by default in production; an admin who has
+    | set it up is always asked for a code, whatever this says.
+    */
+    'admin_two_factor_required' => (bool) env('ADMIN_TWO_FACTOR_REQUIRED', env('APP_ENV') === 'production'),
+
     'passwords' => [
         'users' => [
             'provider' => 'users',

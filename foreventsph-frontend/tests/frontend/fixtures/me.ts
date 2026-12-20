@@ -8,6 +8,8 @@ export function createMe(overrides: Partial<Me> = {}): Me {
     email: 'owner@example.test',
     email_verified: false,
     roles: ['supplier'],
+    two_factor_enabled: false,
+    two_factor_setup_required: false,
     suppliers: [{ id: '01jfake0000000000000000001', name: 'Test Supplier', slug: 'test-supplier', status: 'draft', role: 'owner' }],
     ...overrides,
   }

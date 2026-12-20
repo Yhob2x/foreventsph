@@ -133,6 +133,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | Limiter | Key | Limit | Routes |
 |---|---|---|---|
 | `login` | email + IP | 5/min | `POST /auth/login` |
+| `two-factor` | session + IP | 5/min | `POST /auth/two-factor-challenge`, `POST /admin/two-factor`, `POST /admin/two-factor/confirm` |
 | `google-sign-in` | IP | 10/min | `POST /auth/google` |
 | `password-reset` | email + IP | 3/15 min | `POST /auth/forgot-password`, `POST /auth/reset-password` |
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
@@ -308,6 +309,7 @@ All under `/api/v1`, JSON, Sanctum cookie session. Call `GET /sanctum/csrf-cooki
 |---|---|---|---|---|
 | POST | `/auth/google` | `credential` (Google ID token); first sign-in also `business_name`, `accept_terms: true` | `200` `{ data: Me }` for an existing supplier; `201` when the account, a draft supplier and the `owner` membership are created (email verified, no password). Session id regenerated | `401 GOOGLE_TOKEN_INVALID`; `422 REGISTRATION_REQUIRED` with `details: { name, email }` when no account exists and business name/consent are missing; `422` on `details.credential` for an admin email or an email linked to another Google account; `403 ACCOUNT_SUSPENDED`; `429` |
 | POST | `/auth/login` | `email`, `password`, `remember?` | `200` `{ data: Me }`; session id regenerated. **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
+| POST | `/auth/two-factor-challenge` | `code` (6-digit authenticator code or a one-time recovery code) | `200` `{ data: Me }`; signs in and regenerates the session. Needs a password step in the last 5 minutes | `422` on `code` (wrong code, or "Your sign-in expired…"), `429` |
 | POST | `/auth/logout` | — | `204`; session invalidated, CSRF token regenerated | `401` |
 | POST | `/auth/forgot-password` | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
 | POST | `/auth/reset-password` | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset` | `422` (invalid/expired token on `email`) |
@@ -315,7 +317,17 @@ All under `/api/v1`, JSON, Sanctum cookie session. Call `GET /sanctum/csrf-cooki
 | GET | `/auth/email/verify/{user}/{hash}` | signed query (`expires`, `signature`) | `200` `{ message, already_verified }`; no session needed | `403` (bad signature or hash), `404` |
 | GET | `/me` | — | `200` `{ data: Me }` | `401`, `403 ACCOUNT_SUSPENDED` |
 
-`Me` = `{ id (user ULID), name, email, email_verified, roles: string[], suppliers: [{ id (supplier ULID), name, slug, status, role }] }`.
+`Me` = `{ id (user ULID), name, email, email_verified, roles: string[], two_factor_enabled, two_factor_setup_required, suppliers: [{ id (supplier ULID), name, slug, status, role }] }`. Secrets and recovery codes are never returned.
+
+**Admin two-factor sign-in (TOTP), implemented 2026-12-20 (MASTER_BLUEPRINT §13).**
+- **Login step:** when an admin has two-factor on, `POST /auth/login` returns `200 { data: { two_factor_required: true } }` and does **not** sign in. The SPA then posts the code to `/auth/two-factor-challenge`.
+- **Setup** (`auth:sanctum`, `active`, `role:admin|super_admin`):
+  - `POST /admin/two-factor` returns `200 { data: { secret, otpauth_url } }`, or `422` if it is already on.
+  - `POST /admin/two-factor/confirm` takes `code` and returns `200 { data: { recovery_codes: string[8] } }`, shown once. A wrong code gets `422`.
+- **Storage:** the secret and recovery codes use the `encrypted` cast on `users.two_factor_*`. Each recovery code works once.
+- **Enforcement:** with `ADMIN_TWO_FACTOR_REQUIRED` on (default: `APP_ENV=production`), every admin route group returns `403 TWO_FACTOR_SETUP_REQUIRED` until setup is done (`admin.2fa` middleware).
+- **Lockout:** `php artisan app:reset-admin-two-factor {email}` turns it off.
+- **Audit:** `admin.two_factor.enabled`, `admin.two_factor.recovery_code_used`, `admin.two_factor.reset`.
 
 Emails link to the SPA, never to the API directly: reset → `FRONTEND_URL/reset-password?token=…&email=…`; verification → `FRONTEND_URL/verify-email?verify_url=<signed API URL>`. The SPA only follows a `verify_url` that starts with `VITE_API_BASE_URL/auth/email/verify/`.
 

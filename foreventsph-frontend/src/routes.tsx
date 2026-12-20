@@ -64,6 +64,7 @@ export const routes: RouteObject[] = [
     { path: 'verifications', ...page(() => import('@/pages/admin/verification-queue'), 'AdminVerificationQueuePage') },
     { path: 'publication-review', ...page(() => import('@/pages/admin/publication-queue'), 'AdminPublicationQueuePage') },
     { path: 'audit-logs', ...page(() => import('@/pages/admin/audit-logs'), 'AdminAuditLogsPage') },
+    { path: 'two-factor', ...page(() => import('@/pages/admin/two-factor'), 'AdminTwoFactorPage') },
   ] }] },
 ]
 export const router = createBrowserRouter(routes)

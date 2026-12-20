@@ -5,11 +5,13 @@ use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
+use App\Http\Controllers\Api\Admin\TwoFactorController as AdminTwoFactorController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\GoogleSignInController;
 use App\Http\Controllers\Api\Auth\PasswordResetController;
 use App\Http\Controllers\Api\Auth\SessionController;
+use App\Http\Controllers\Api\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
@@ -48,6 +50,7 @@ Route::prefix('v1')
         Route::prefix('auth')->name('auth.')->group(function () {
             Route::post('/google', GoogleSignInController::class)->middleware('throttle:google-sign-in')->name('google');
             Route::post('/login', [SessionController::class, 'store'])->middleware('throttle:login')->name('login');
+            Route::post('/two-factor-challenge', TwoFactorChallengeController::class)->middleware('throttle:two-factor')->name('two-factor.challenge');
             Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-reset')->name('password.forgot');
             Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset')->name('password.reset');
             Route::get('/email/verify/{user}/{hash}', [EmailVerificationController::class, 'verify'])
@@ -119,9 +122,17 @@ Route::prefix('v1')
                 Route::post('/{supplier:ulid}/submit-for-review', [SupplierVerificationController::class, 'submitForReview'])->name('publication.submit');
             });
 
+        // Admin two-factor setup (MASTER_BLUEPRINT §13). Not behind `admin.2fa`, so a new admin can reach it.
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'role:admin|super_admin', 'throttle:two-factor'])
+            ->group(function () {
+                Route::post('/two-factor', [AdminTwoFactorController::class, 'store'])->name('two-factor.store');
+                Route::post('/two-factor/confirm', [AdminTwoFactorController::class, 'confirm'])->name('two-factor.confirm');
+            });
+
         // Admin taxonomy (M13): admin and super_admin via the `taxonomy.manage` permission.
         Route::prefix('admin')->name('admin.')
-            ->middleware(['auth:sanctum', 'active', 'can:taxonomy.manage'])
+            ->middleware(['auth:sanctum', 'active', 'admin.2fa', 'can:taxonomy.manage'])
             ->group(function () {
                 Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
                 Route::post('/categories', [AdminCategoryController::class, 'store'])->name('categories.store');
@@ -138,7 +149,7 @@ Route::prefix('v1')
             });
 
         Route::prefix('admin')->name('admin.')
-            ->middleware(['auth:sanctum', 'active', 'can:suppliers.verify'])
+            ->middleware(['auth:sanctum', 'active', 'admin.2fa', 'can:suppliers.verify'])
             ->group(function () {
                 Route::get('/verifications', [AdminVerificationController::class, 'index'])->name('verifications.index');
                 Route::get('/verifications/{verification}', [AdminVerificationController::class, 'show'])->name('verifications.show');
@@ -151,7 +162,7 @@ Route::prefix('v1')
             });
 
         Route::prefix('admin')->name('admin.')
-            ->middleware(['auth:sanctum', 'active', 'can:suppliers.moderate'])
+            ->middleware(['auth:sanctum', 'active', 'admin.2fa', 'can:suppliers.moderate'])
             ->group(function () {
                 Route::get('/suppliers', [AdminSupplierReviewController::class, 'index'])->name('suppliers.index');
                 Route::get('/suppliers/{supplier}', [AdminSupplierReviewController::class, 'show'])->name('suppliers.show');
@@ -163,7 +174,7 @@ Route::prefix('v1')
             });
 
         Route::prefix('admin')->name('admin.')
-            ->middleware(['auth:sanctum', 'active', 'can:audit-logs.view'])
+            ->middleware(['auth:sanctum', 'active', 'admin.2fa', 'can:audit-logs.view'])
             ->group(function () {
                 Route::get('/audit-logs', [AdminAuditLogController::class, 'index'])->name('audit-logs.index');
             });
