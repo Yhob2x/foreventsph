@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { useBusinessSaved } from '@/hooks/use-business'
 import { toApiError, type ApiError } from '@/lib/api'
 import { uploadBusinessImage, type Business } from '@/lib/supplier/api'
+import { IMAGE_ACCEPT, prepareImage } from '@/lib/supplier/prepare-image'
 
 type Kind = 'logo' | 'cover'
 const LABELS: Record<Kind, { title: string; hint: string }> = {
@@ -27,7 +28,7 @@ export function ImagesSection({ business }: { business: Business }) {
   const [rightsAttested, setRightsAttested] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   const mutation = useMutation({
-    mutationFn: ({ kind, file }: { kind: Kind; file: File }) => uploadBusinessImage(business.id, kind, file, rightsAttested),
+    mutationFn: async ({ kind, file }: { kind: Kind; file: File }) => uploadBusinessImage(business.id, kind, await prepareImage(file), rightsAttested),
     onSuccess: (updated) => { setError(null); saved(updated) },
     onError: (e) => setError(toApiError(e)),
   })
@@ -39,7 +40,7 @@ export function ImagesSection({ business }: { business: Business }) {
   }
 
   return (
-    <SectionCard id="images" title="Logo and cover photo" description="JPEG, PNG or WebP, up to 50 MB. We compress it automatically. Uploading a new image replaces the old one.">
+    <SectionCard id="images" title="Logo and cover photo" description="JPEG, PNG, WebP or HEIC, up to 50 MB. We compress it automatically. Uploading a new image replaces the old one.">
       <FormAlert error={error} />
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1 size-4" />
@@ -54,7 +55,7 @@ export function ImagesSection({ business }: { business: Business }) {
               <p className="mt-1 text-sm text-muted-foreground">{LABELS[kind].hint}</p>
               {image?.url && <img src={image.url} alt="" className={`mt-3 rounded-lg border border-border object-cover ${kind === 'logo' ? 'size-24' : 'aspect-[16/6] w-full'}`} />}
               {status(image) && <p role="status" className="mt-3 text-sm text-muted-foreground">{status(image)}</p>}
-              <Input id={`business-${kind}`} type="file" accept="image/jpeg,image/png,image/webp" className="mt-3"
+              <Input id={`business-${kind}`} type="file" accept={IMAGE_ACCEPT} className="mt-3"
                 disabled={!rightsAttested || mutation.isPending} onChange={choose(kind)} />
             </div>
           )

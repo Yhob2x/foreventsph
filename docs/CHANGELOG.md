@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - HEIC/HEIF photo uploads (iPhone)
+
+### Added
+- Supplier portfolio, logo and cover inputs accept HEIC/HEIF. The browser converts them to JPEG (quality 0.9) before upload with `heic-to` 1.6.7 (LGPL-3.0, unmodified, loaded as a separate lazy chunk only when a HEIC file is chosen: 3.2 MB, 809 kB gzip). The API still accepts JPEG/PNG/WebP only; the server's GD cannot decode HEIC.
+- `src/lib/supplier/prepare-image.ts` with unit tests (HEIC detected by MIME type or by `.heic`/`.heif` extension, because Windows browsers report an empty type).
+
+### Verification
+- Frontend: lint clean; typecheck passed; `npm test` 76 passed (15 files); `npm run build` passed (main bundle unchanged at 615 kB).
+- Not run: a real iPhone HEIC file in a browser.
+
 ## 2026-12-20 - Larger photo uploads, originals deleted after compression
 
 ### Changed

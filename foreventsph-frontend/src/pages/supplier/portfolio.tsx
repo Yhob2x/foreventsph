@@ -13,6 +13,7 @@ import {
   uploadPortfolioImage, type PortfolioItem, type PortfolioItemChanges,
 } from '@/lib/supplier/portfolio-api'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { IMAGE_ACCEPT, isHeicFile, prepareImage } from '@/lib/supplier/prepare-image'
 
 const MAX_BYTES = 50 * 1024 * 1024
 const accepted = ['image/jpeg', 'image/png', 'image/webp']
@@ -50,7 +51,7 @@ export function SupplierPortfolioPage() {
     void queryClient.invalidateQueries({ queryKey: entitlementsKey(active.id) })
   }
   const upload = useMutation({
-    mutationFn: () => uploadPortfolioImage(active!.id, file!, caption.trim(), altText.trim(), rightsAttested),
+    mutationFn: async () => uploadPortfolioImage(active!.id, await prepareImage(file!), caption.trim(), altText.trim(), rightsAttested),
     onSuccess: () => { setFile(null); setCaption(''); setAltText(''); setRightsAttested(false); setLocalError(null); refresh() },
   })
   const update = useMutation({
@@ -70,8 +71,8 @@ export function SupplierPortfolioPage() {
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const next = event.target.files?.[0] ?? null
     setLocalError(null)
-    if (next && !accepted.includes(next.type)) {
-      setLocalError('Choose a JPEG, PNG or WebP image.')
+    if (next && !accepted.includes(next.type) && !isHeicFile(next)) {
+      setLocalError('Choose a JPEG, PNG, WebP or HEIC image.')
       setFile(null)
     } else if (next && next.size > MAX_BYTES) {
       setLocalError('The image must be 50 MB or smaller.')
@@ -114,7 +115,7 @@ export function SupplierPortfolioPage() {
         <p className="mt-1 text-sm text-muted-foreground">Showcase your event work with optimized images. Your original uploads stay private.</p>
       </header>
 
-      <SectionCard id="portfolio-upload" title="Add portfolio photo" description="JPEG, PNG or WebP, up to 50 MB. We compress it for the web automatically.">
+      <SectionCard id="portfolio-upload" title="Add portfolio photo" description="JPEG, PNG, WebP or HEIC, up to 50 MB. We compress it for the web automatically.">
         <div className="mb-4 flex flex-wrap gap-4 text-sm">
           <span><strong>{used}</strong> of {max === 0 ? '—' : max} photos used</span>
           <span><strong>{formatBytes(storageBytes)}</strong> original storage used</span>
@@ -123,7 +124,7 @@ export function SupplierPortfolioPage() {
         <form className="grid gap-4" onSubmit={submit}>
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-image">Image file</Label>
-            <Input id="portfolio-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} />
+            <Input id="portfolio-image" type="file" accept={IMAGE_ACCEPT} onChange={chooseFile} />
             {file && <p className="text-xs text-muted-foreground">{file.name} · {formatBytes(file.size)}</p>}
           </div>
           <div className="grid gap-1.5">
