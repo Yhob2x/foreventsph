@@ -52,7 +52,9 @@ export function HomePage() {
     getNextPageParam: (last) => last.meta.next_cursor,
   })
   const items = feed.data?.pages.flatMap((page) => page.data) ?? []
-  const [openPhoto, setOpenPhoto] = useState<number | null>(null)
+  // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
+  const [openId, setOpenId] = useState<string | null>(null)
+  const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
   const withWork = categories.data?.filter((c) => c.published_supplier_count > 0) ?? []
 
   return (
@@ -120,8 +122,8 @@ export function HomePage() {
           </div>
         ) : (
           <>
-            <Masonry wide>{items.map((item, index) => <FeedCard key={item.id} item={item} onOpen={() => setOpenPhoto(index)} />)}</Masonry>
-            {openPhoto !== null && items[openPhoto] && (
+            <Masonry wide>{items.map((item) => <FeedCard key={item.id} item={item} onOpen={() => setOpenId(item.id)} />)}</Masonry>
+            {openPhoto >= 0 && (
               <PhotoViewer
                 photos={items.map((item) => ({
                   id: item.id,
@@ -131,8 +133,8 @@ export function HomePage() {
                   supplier: { slug: item.supplier.slug, name: item.supplier.name, category: item.supplier.category?.slug ?? null },
                 }))}
                 index={openPhoto}
-                onIndex={setOpenPhoto}
-                onClose={() => setOpenPhoto(null)}
+                onIndex={(index) => setOpenId(items[index].id)}
+                onClose={() => setOpenId(null)}
               />
             )}
             {feed.hasNextPage && (

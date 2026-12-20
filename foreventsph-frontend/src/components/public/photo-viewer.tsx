@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImagesIcon, LinkIcon, ShareIcon } from 'dafyn'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { MoreLikeThis } from '@/components/public/more-like-this'
 import { SaveButton } from '@/components/public/save-button'
@@ -28,25 +28,50 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
   const { slug, name, category } = photo.supplier
   const [moreOpen, setMoreOpen] = useState(false)
   const [inquiryOpen, setInquiryOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copyNote, setCopyNote] = useState('')
   // The full profile carries the Messenger link; on a profile page it is already cached.
   const supplier = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug) })
-  // The page behind must not scroll while the viewer is open.
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const messageRef = useRef<HTMLButtonElement>(null)
+  // The page behind must not scroll; on close, focus goes back to the photo that opened the viewer.
+  // Read during the first render, before autoFocus moves focus to Close.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
   useEffect(() => {
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = ''
+      opener?.focus()
     }
-  }, [])
+  }, [opener])
+  // Keep Tab inside the viewer (WCAG 2.4.3 / 2.4.11): wrap from the last control to the first and back.
+  const trapTab = (e: React.KeyboardEvent) => {
+    const focusables = [...(dialogRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])].filter((el) => el.tabIndex >= 0)
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    if (!first || !last) return
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
   const permalink = `${window.location.origin}/suppliers/${slug}${photo.id ? `#photo-${photo.id}` : ''}`
   const step = (delta: number) => {
     setMoreOpen(false)
-    setCopied(false)
+    setCopyNote('')
     onIndex((index + delta + photos.length) % photos.length)
   }
+  // Only claim success when the browser really copied (no clipboard on plain http, or permission denied).
   const copy = async () => {
-    await navigator.clipboard?.writeText(permalink)
-    setCopied(true)
+    try {
+      if (!navigator.clipboard) throw new Error('No clipboard')
+      await navigator.clipboard.writeText(permalink)
+      setCopyNote('Link copied')
+    } catch {
+      setCopyNote('Copy failed')
+    }
   }
   const share = async () => {
     if (navigator.share) await navigator.share({ title: `${name} on foreventsPh`, url: permalink }).catch(() => undefined)
@@ -59,9 +84,11 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
       aria-modal="true"
       aria-label={`Photo by ${name}`}
       tabIndex={-1}
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-black text-white"
       onKeyDown={(e) => {
         if (inquiryOpen) return
+        if (e.key === 'Tab') trapTab(e)
         if (e.key === 'Escape') onClose()
         if (e.key === 'ArrowRight' && photos.length > 1) step(1)
         if (e.key === 'ArrowLeft' && photos.length > 1) step(-1)
@@ -95,7 +122,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
               <button type="button" className={pill} onClick={() => void copy()}>
                 <LinkIcon aria-hidden="true" className="size-4" /> Copy link
               </button>
-              {copied && <span role="status" className={`${pill} pointer-events-none`}>Link copied</span>}
+              {/* Always mounted so screen readers announce the text when it changes. */}
+              <span role="status" className={copyNote ? `${pill} pointer-events-none` : 'sr-only'}>{copyNote}</span>
             </div>
             {photos.length > 1 && (
               <>
@@ -125,7 +153,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
           </div>
           {supplier.data?.contact.messenger_url && (
             <div className="flex flex-col items-center gap-1 text-xs font-semibold">
-              <button type="button" aria-label="Message" onClick={() => setInquiryOpen(true)} className={railButton}>
+              <button ref={messageRef} type="button" aria-label="Message" onClick={() => setInquiryOpen(true)} className={railButton}>
                 <ChatIcon aria-hidden="true" />
               </button>
               <span aria-hidden="true">Message</span>
@@ -140,7 +168,13 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
           </div>
         </div>
       </div>
-      {inquiryOpen && supplier.data && <SupplierInquiryDialog supplier={supplier.data} onClose={() => setInquiryOpen(false)} />}
+      {inquiryOpen && supplier.data && <SupplierInquiryDialog
+          supplier={supplier.data}
+          onClose={() => {
+            setInquiryOpen(false)
+            messageRef.current?.focus()
+          }}
+        />}
     </div>
   )
 }

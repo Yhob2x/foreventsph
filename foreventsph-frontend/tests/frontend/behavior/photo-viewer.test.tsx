@@ -60,7 +60,9 @@ describe('Home feed photo viewer', () => {
 
   async function openFirst() {
     const view = renderRoute('/')
-    await userEvent.click(await screen.findByRole('img', { name: 'Garden wedding' }))
+    const photoLink = (await screen.findByRole('img', { name: 'Garden wedding' })).closest('a') as HTMLElement
+    photoLink.focus()
+    await userEvent.keyboard('{Enter}')
     const viewer = await screen.findByRole('dialog', { name: 'Photo by Bloom Studio' })
     return { ...view, viewer }
   }
@@ -88,11 +90,35 @@ describe('Home feed photo viewer', () => {
     expect(await screen.findByRole('heading', { name: 'Message Bloom Studio' })).toBeInTheDocument()
   })
 
+  it('closing the Message form puts focus back on Message', async () => {
+    const { viewer } = await openFirst()
+    const message = await within(viewer).findByRole('button', { name: 'Message' })
+    await userEvent.click(message)
+    const form = await screen.findByRole('dialog', { name: 'Message Bloom Studio' })
+    await userEvent.click(within(form).getByRole('button', { name: 'Close' }))
+    expect(document.activeElement).toBe(message)
+  })
+
   it('Copy link copies the photo permalink', async () => {
     const { viewer } = await openFirst()
     await userEvent.click(within(viewer).getByRole('button', { name: 'Copy link' }))
     await waitFor(() => expect(clipboardWriteText).toHaveBeenCalledWith(`${window.location.origin}/suppliers/bloom-studio#photo-01jfeed000000000000000001`))
     expect(await within(viewer).findByText('Link copied')).toBeInTheDocument()
+  })
+
+  it('Copy link says it failed when the clipboard refuses', async () => {
+    clipboardWriteText.mockRejectedValueOnce(new Error('denied'))
+    const { viewer } = await openFirst()
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Copy link' }))
+    expect(await within(viewer).findByText('Copy failed')).toBeInTheDocument()
+    expect(within(viewer).queryByText('Link copied')).toBeNull()
+  })
+
+  it('Copy link says it failed when there is no clipboard', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
+    const { viewer } = await openFirst()
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Copy link' }))
+    expect(await within(viewer).findByText('Copy failed')).toBeInTheDocument()
   })
 
   it('Next moves to the next feed photo and its supplier', async () => {
@@ -113,6 +139,32 @@ describe('Home feed photo viewer', () => {
     const { viewer } = await openFirst()
     const stage = within(viewer).getByRole('img', { name: 'Garden wedding' }).parentElement as HTMLElement
     expect(within(stage).getByRole('toolbar', { name: 'Photo actions' })).toBeInTheDocument()
+  })
+
+  it('Tab stays inside the viewer and wraps around', async () => {
+    const { viewer } = await openFirst()
+    const share = await within(viewer).findByRole('button', { name: 'Share' })
+    share.focus()
+    await userEvent.tab()
+    expect(viewer.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).toBe(within(viewer).getByRole('link', { name: 'Bloom Studio' }))
+    await userEvent.tab({ shift: true })
+    expect(document.activeElement).toBe(share)
+  })
+
+  it('closing returns focus to the photo that opened it', async () => {
+    await openFirst()
+    await userEvent.keyboard('{Escape}')
+    expect(document.activeElement).toBe(screen.getByRole('img', { name: 'Garden wedding' }).closest('a'))
+  })
+
+  it('changing the feed (Back, category) closes the viewer instead of showing another photo', async () => {
+    const { router } = await openFirst()
+    vi.mocked(feed.getFeed).mockResolvedValue({ data: [photo('01jfeed000000000000000003', 'reel-co', 'Reel Co', 'Wedding film still')], meta: { next_cursor: null, per_page: 24 } })
+    await router.navigate('/?category=videography')
+    await waitFor(() => expect(feed.getFeed).toHaveBeenCalledWith('videography', null, expect.anything()))
+    await screen.findByRole('img', { name: 'Wedding film still' })
+    expect(screen.queryByRole('dialog', { name: /Photo by/ })).toBeNull()
   })
 
   it('Escape closes the viewer', async () => {
