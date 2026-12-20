@@ -128,6 +128,8 @@
   html {
     @apply font-sans;
     -webkit-text-size-adjust: 100%;
+    /* Keep room for the scrollbar on every page, so the layout does not jump sideways when a page gets taller. */
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background text-foreground antialiased;

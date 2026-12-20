@@ -136,7 +136,7 @@ export function HomePage() {
         </Button>
         <form role="search" aria-label="Search foreventsPh" onSubmit={search} className="order-last w-full md:order-none md:w-auto md:flex-1">
           <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
-          <div className="flex h-12 items-center gap-2 rounded-full border border-border bg-white pr-1 pl-4 focus-within:border-ring">
+          <div className="flex h-12 items-center gap-2 rounded-full border border-border bg-white pr-1 pl-4 has-[input:focus]:border-ring">
             <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base outline-none" />
             <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-1">

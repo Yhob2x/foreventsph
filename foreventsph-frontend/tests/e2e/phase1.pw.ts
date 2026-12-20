@@ -41,6 +41,8 @@ test('E2E-03 supplier can reach verification and the admin can reach the review 
 
 test('E2E-04 guest searches on Home, switches to Suppliers, opens a profile and its gallery', async ({ page }) => {
   await open(page, 'guest', '/')
+  // Room for the scrollbar is always kept, so switching tabs never shifts the page sideways.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter)).toBe('stable')
   await page.getByLabel('Search work and suppliers').fill('photographer')
   await page.getByLabel('Search work and suppliers').press('Enter')
   await expect(page).toHaveURL(/\/\?q=photographer$/)
