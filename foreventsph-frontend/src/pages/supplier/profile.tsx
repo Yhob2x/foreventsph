@@ -79,7 +79,7 @@ export function SupplierProfilePage() {
   }, [editAt])
 
   if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
-  // Keep the URL on the business slug (e.g. /supplier/yobiii), including after a business switch.
+  // Keep the URL on the business slug (e.g. /supplier/my-business), including after a business switch.
   if (slug !== active.slug) return <Navigate to={`/supplier/${active.slug}`} replace />
 
   const failed = [business, categories, eventTypes, places].find((q) => q.isError)
