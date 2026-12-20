@@ -1,4 +1,4 @@
-import { waitFor, screen } from '@testing-library/react'
+import { waitFor, screen, within } from '@testing-library/react'
 import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { renderRoute } from '../support/render-with-providers'
 import { listCategories,listLocations } from '@/lib/taxonomy/public'
@@ -32,8 +32,12 @@ describe('public homepage',()=>{
  it('shows the public discovery hero and supplier onboarding path',()=>{
   renderRoute('/')
   expect(screen.getByRole('heading',{level:1,name:'Find the people behind your best celebrations.'})).toBeInTheDocument()
-  expect(screen.getAllByRole('link',{name:'Explore suppliers'})[0]).toHaveAttribute('href','/?view=suppliers')
-  expect(screen.getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
+  // Home's footer is a slim bar fixed at the bottom (WP-2.2c); the supplier band is gone.
+  const footer=screen.getByRole('contentinfo')
+  expect(footer).toHaveClass('fixed')
+  expect(within(footer).getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
+  expect(within(footer).getByRole('link',{name:'Privacy'})).toHaveAttribute('href','/privacy')
+  expect(screen.queryByRole('heading',{name:'Do you run an event business in Kabankalan City?'})).toBeNull()
  })
  it('keeps the Home search on Home with URL filters',async()=>{
   const user=userEvent.setup()

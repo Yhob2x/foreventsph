@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-2.2c Home laid out like Behance's Explore
+
+### Added
+- SPA: toolbar with the Filter button, a full-width search pill with the Work | Suppliers switch inside it, and a Sort menu (Work: Newest only). Filter side panel with collapsible Category, Location, Event type, Budget and Verified sections that apply at once; Escape closes it.
+- SPA: photo category chips (a real photo of the category), heading row with Personalize your feed for signed-in users, uniform 4:3 grid with the supplier's initial and name, and endless scroll (`useLoadMoreOnScroll`, with a Load more fallback).
+
+### Changed
+- Home's footer is a slim bar fixed at the bottom with "List your business"; the "For suppliers" band left Home. Other pages keep their footer.
+- `UI_UX_GUIDELINES.md`: Home uses a uniform grid with endless scroll instead of masonry with Load more (owner decision 2026-12-20). No API change.
+
+### Verification
+- See `progress/HANDOFF.md` §3.
+
 ## 2026-12-20 - WP-2.2b Explore merged into Home
 
 ### Added

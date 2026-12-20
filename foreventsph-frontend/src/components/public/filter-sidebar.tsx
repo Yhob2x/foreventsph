@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { ChevronDownIcon } from 'dafyn'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
@@ -11,7 +12,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     <details open className="group border-b border-border py-1">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold">
         {title}
-        <span aria-hidden="true" className="text-muted-foreground transition-transform group-open:rotate-180">⌄</span>
+        <ChevronDownIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <div className="pb-3">{children}</div>
     </details>

@@ -44,6 +44,8 @@ test('E2E-04 guest searches on Home, switches to Suppliers, opens a profile and 
   await page.getByLabel('Search work and suppliers').fill('photographer')
   await page.getByLabel('Search work and suppliers').press('Enter')
   await expect(page).toHaveURL(/\/\?q=photographer$/)
+  // Home scrolls without end, so its footer is a bar fixed at the bottom (WP-2.2c).
+  await expect(page.getByRole('contentinfo')).toBeInViewport()
   await page.getByRole('radio', { name: 'Suppliers' }).click()
   await expect(page).toHaveURL(/view=suppliers/)
 

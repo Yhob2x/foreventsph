@@ -294,14 +294,6 @@ export function HomePage() {
         </div>
       </div>
 
-      {/* "For suppliers" band before the footer (UI_UX_GUIDELINES §9). */}
-      <section aria-labelledby="for-suppliers-heading" className="mb-16 flex flex-col items-start gap-4 rounded-lg bg-brand-subtle px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10">
-        <div>
-          <h2 id="for-suppliers-heading" className="text-2xl font-bold tracking-tight">Do you run an event business in Kabankalan City?</h2>
-          <p className="mt-2 text-muted-foreground">Show your work, get found by people planning events, and receive inquiries on Messenger. Free to start.</p>
-        </div>
-        <Button asChild size="lg" className="h-11 shrink-0"><Link to="/supplier/register">List your business</Link></Button>
-      </section>
     </div>
   )
 }
