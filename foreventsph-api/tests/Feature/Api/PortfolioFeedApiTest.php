@@ -85,8 +85,8 @@ class PortfolioFeedApiTest extends TestCase
             ->assertJsonPath('data.0.supplier.category.name', 'Photography')
             ->assertJsonPath('data.0.image.width', 800);
 
-        $this->assertSame(['id', 'caption', 'alt_text', 'image', 'supplier'], array_keys($response->json('data.0')));
-        $this->assertSame(['slug', 'name', 'category'], array_keys($response->json('data.0.supplier')));
+        $this->assertSame(['id', 'caption', 'alt_text', 'image', 'appreciations', 'views', 'appreciated', 'supplier'], array_keys($response->json('data.0')));
+        $this->assertSame(['slug', 'name', 'logo_url', 'category'], array_keys($response->json('data.0.supplier')));
         $this->assertStringEndsWith('/card.webp', $response->json('data.0.image.url'));
     }
 

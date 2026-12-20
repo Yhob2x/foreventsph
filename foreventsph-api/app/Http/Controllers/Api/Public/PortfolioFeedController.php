@@ -9,11 +9,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * Behance-style discovery feed (ADR-0005, WP-1.15): visible, approved, processed portfolio photos
- * of publicly eligible suppliers, newest first. Organic order only; no counts are exposed.
+ * of publicly eligible suppliers, newest first. Organic order only; counts are shown (WP-2.3) but never used for ordering.
  */
 class PortfolioFeedController extends Controller
 {
@@ -53,13 +54,19 @@ class PortfolioFeedController extends Controller
             ->with([
                 'mediaAsset',
                 'supplier' => fn ($q) => $q->with([
+                    'logo',
                     'categories' => fn ($c) => $c->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
                 ]),
             ])
             ->orderByDesc('id')
             ->cursorPaginate((int) ($filters['per_page'] ?? 24));
 
-        $data = collect($page->items())->map(function (PortfolioItem $item): ?array {
+        // Which of these photos the signed-in visitor appreciated: one query per page (WP-2.3).
+        $user = $request->user('sanctum');
+        $appreciated = $user ? DB::table('portfolio_appreciations')->where('user_id', $user->id)
+            ->whereIn('portfolio_item_id', collect($page->items())->pluck('id'))->pluck('portfolio_item_id')->flip() : collect();
+
+        $data = collect($page->items())->map(function (PortfolioItem $item) use ($appreciated): ?array {
             $variants = $item->mediaAsset?->variants ?? [];
             $card = $variants['card'] ?? null;
             $large = $variants['large'] ?? $card;
@@ -80,9 +87,14 @@ class PortfolioFeedController extends Controller
                     'height' => $card['height'] ?? null,
                     'large_url' => Storage::disk($large['disk'] ?? 'public')->url($large['path']),
                 ],
+                // Real counts, display only; the order above never reads them (WP-2.3).
+                'appreciations' => $item->appreciations_count,
+                'views' => $item->views_count,
+                'appreciated' => $appreciated->has($item->id),
                 'supplier' => [
                     'slug' => $supplier->slug,
                     'name' => $supplier->name,
+                    'logo_url' => $this->logoUrl($supplier),
                     'category' => $category ? ['slug' => $category->slug, 'name' => $category->name] : null,
                 ],
             ];
@@ -92,5 +104,13 @@ class PortfolioFeedController extends Controller
             'data' => $data,
             'meta' => ['next_cursor' => $page->nextCursor()?->encode(), 'per_page' => $page->perPage()],
         ]);
+    }
+
+    private function logoUrl(Supplier $supplier): ?string
+    {
+        $logo = $supplier->logo;
+        $variant = $logo && $logo->visibility?->value === 'public' ? ($logo->variants['card'] ?? $logo->variants['large'] ?? null) : null;
+
+        return is_array($variant) && isset($variant['path']) ? Storage::disk($variant['disk'] ?? 'public')->url($variant['path']) : null;
     }
 }

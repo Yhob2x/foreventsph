@@ -80,6 +80,13 @@ class PublicSupplierResource extends JsonResource
                     'height' => $item->mediaAsset?->height,
                 ];
             })->filter(fn ($item) => $item['image_url'] !== null)->values()),
+            // Real totals over public photos and saves; display only, never ranking (WP-2.3).
+            'appreciations' => (int) ($supplier->public_appreciations ?? 0),
+            'saves' => (int) ($supplier->saves_count ?? 0),
+            'views' => (int) ($supplier->public_views ?? 0),
+            'preview_photos' => $this->whenLoaded('previewPhotos', fn () => $supplier->previewPhotos
+                ->map(fn ($item) => ['url' => $this->publicMediaUrl($item->mediaAsset)])
+                ->filter(fn ($photo) => $photo['url'] !== null)->values()),
             'logo_url' => $this->publicMediaUrl($supplier->logo),
             'cover_url' => $this->publicMediaUrl($supplier->cover),
             'contact' => [

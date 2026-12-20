@@ -40,10 +40,15 @@ class PortfolioItem extends Model
      */
     public function scopePubliclyVisible(Builder $query): void
     {
+        $query->publicWork()->whereHas('supplier', fn (Builder $q) => $q->publiclyEligible());
+    }
+
+    /** The photo itself is public (visible, approved, public variants); the supplier is checked elsewhere. */
+    public function scopePublicWork(Builder $query): void
+    {
         $query->where('visibility', 'visible')
             ->where('moderation_status', 'approved')
-            ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))
-            ->whereHas('supplier', fn (Builder $q) => $q->publiclyEligible());
+            ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'));
     }
 
     /** @return BelongsTo<Supplier, $this> */

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\MediaProcessingStatus;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\Concerns\HasPublicUlid;
@@ -131,9 +130,18 @@ class Supplier extends Model
             'categories' => fn ($q) => $q->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
             'serviceAreas' => fn ($q) => $q->where('locations.is_active', true)->orderBy('locations.name')->with('parent'),
             'logo', 'cover',
-        ])->withCount(['portfolioItems as public_portfolio_count' => fn ($q) => $q
-            ->where('visibility', 'visible')->where('moderation_status', 'approved')
-            ->whereHas('mediaAsset', fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))]);
+            'previewPhotos' => fn ($q) => $q->limit(4),
+        ])->withCount(['portfolioItems as public_portfolio_count' => fn ($q) => $q->publicWork(), 'favoritedBy as saves_count'])
+            ->withSum(['portfolioItems as public_appreciations' => fn ($q) => $q->publicWork()], 'appreciations_count')
+            ->withSum(['portfolioItems as public_views' => fn ($q) => $q->publicWork()], 'views_count');
+    }
+
+    /** Public counts for one supplier's profile; same numbers as scopeWithPublicCard (WP-2.3). */
+    public function loadPublicCounts(): static
+    {
+        return $this->loadCount(['favoritedBy as saves_count'])
+            ->loadSum(['portfolioItems as public_appreciations' => fn ($q) => $q->publicWork()], 'appreciations_count')
+            ->loadSum(['portfolioItems as public_views' => fn ($q) => $q->publicWork()], 'views_count');
     }
 
     /** @return BelongsTo<Location, $this> */
@@ -199,6 +207,19 @@ class Supplier extends Model
     public function portfolioAlbums(): HasMany
     {
         return $this->hasMany(PortfolioAlbum::class);
+    }
+
+    /** @return HasMany<PortfolioItem, $this> */
+    public function previewPhotos(): HasMany
+    {
+        // Newest four public photos for the supplier card strip (WP-2.3); limited per supplier when eager loaded.
+        return $this->hasMany(PortfolioItem::class)->publicWork()->with('mediaAsset')->orderByDesc('id');
+    }
+
+    /** Users who saved this supplier (M16). Only the total is ever exposed publicly (WP-2.3). @return BelongsToMany<User, $this> */
+    public function favoritedBy(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'favorites');
     }
 
     /** @return HasMany<PortfolioItem, $this> */

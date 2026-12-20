@@ -85,7 +85,8 @@ class SupplierDiscoveryController extends Controller
                 ->whereHas('mediaAsset', fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))
                 ->orderBy('sort_order')->with(['mediaAsset' => fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public')]),
             'logo', 'cover',
-        ]);
+            'previewPhotos' => fn ($q) => $q->limit(4),
+        ])->loadPublicCounts();
 
         return new PublicSupplierResource($supplier);
     }

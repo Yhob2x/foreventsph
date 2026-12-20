@@ -1,0 +1,83 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Models\PortfolioItem;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\PublicPortfolioFixtures;
+use Tests\TestCase;
+
+/** WP-2.3: real counts on feed photos and supplier cards; display only, never ranking. */
+class PortfolioCountsApiTest extends TestCase
+{
+    use PublicPortfolioFixtures, RefreshDatabase;
+
+    public function test_feed_items_carry_counts_logo_and_appreciated_flag(): void
+    {
+        $photo = $this->publicPhoto($this->publicSupplier());
+        PortfolioItem::whereKey($photo->id)->update(['views_count' => 403]);
+        $fan = User::factory()->create();
+        $this->actingAs($fan)->putJson("/api/v1/me/appreciations/{$photo->ulid}")->assertNoContent();
+
+        $this->getJson('/api/v1/portfolio')->assertOk()
+            ->assertJsonPath('data.0.appreciations', 1)
+            ->assertJsonPath('data.0.views', 403)
+            ->assertJsonPath('data.0.appreciated', true)
+            ->assertJsonPath('data.0.supplier.logo_url', null);
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/portfolio')->assertOk()->assertJsonPath('data.0.appreciated', false);
+    }
+
+    public function test_supplier_cards_carry_real_totals_saves_and_four_newest_preview_photos(): void
+    {
+        $supplier = $this->publicSupplier();
+        $photos = collect(range(1, 6))->map(fn () => $this->publicPhoto($supplier));
+        PortfolioItem::whereKey($photos[0]->id)->update(['appreciations_count' => 7, 'views_count' => 100]);
+        PortfolioItem::whereKey($photos[1]->id)->update(['appreciations_count' => 3, 'views_count' => 20]);
+        $this->publicPhoto($supplier, ['visibility' => 'hidden', 'appreciations_count' => 50, 'views_count' => 500]);
+        User::factory()->count(2)->create()->each(fn (User $u) => $u->favoriteSuppliers()->attach($supplier->id));
+
+        $card = $this->getJson('/api/v1/suppliers')->assertOk()->json('data.0');
+        $this->assertSame(10, $card['appreciations']);
+        $this->assertSame(120, $card['views']);
+        $this->assertSame(2, $card['saves']);
+        $this->assertCount(4, $card['preview_photos']);
+        $this->assertStringContainsString($photos[5]->mediaAsset->ulid, $card['preview_photos'][0]['url']);
+
+        $detail = $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk()->json('data');
+        $this->assertSame([10, 120, 2], [$detail['appreciations'], $detail['views'], $detail['saves']]);
+    }
+
+    public function test_supplier_order_ignores_counts(): void
+    {
+        $complete = $this->publicSupplier(attributes: ['completeness_score' => 90, 'name' => 'Alpha']);
+        $popular = $this->publicSupplier(attributes: ['completeness_score' => 10, 'name' => 'Beta']);
+        $this->publicPhoto($complete);
+        $this->publicPhoto($popular, ['appreciations_count' => 999, 'views_count' => 99999]);
+
+        $slugs = collect($this->getJson('/api/v1/suppliers')->assertOk()->json('data'))->pluck('slug')->all();
+        $this->assertSame([$complete->slug, $popular->slug], $slugs);
+    }
+
+    public function test_list_query_count_does_not_grow_with_suppliers(): void
+    {
+        $count = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->getJson('/api/v1/suppliers')->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+        foreach (range(1, 2) as $_) {
+            $this->publicPhoto($this->publicSupplier());
+        }
+        $few = $count();
+        foreach (range(1, 8) as $_) {
+            $this->publicPhoto($this->publicSupplier());
+        }
+        $this->assertSame($few, $count());
+    }
+}
