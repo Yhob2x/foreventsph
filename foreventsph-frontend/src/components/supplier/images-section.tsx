@@ -15,11 +15,11 @@ const LABELS: Record<Kind, { title: string; hint: string }> = {
   cover: { title: 'Cover photo', hint: 'Wide photo shown at the top of your profile.' },
 }
 
-function status(image: Business['logo']): string {
+function status(image: Business['logo'], justUploaded: boolean): string {
   if (!image) return 'Not added yet.'
   if (image.processing_status === 'failed') return 'This image could not be processed. Upload another one.'
-  if (image.processing_status !== 'ready') return 'Processing. It appears here and on your profile shortly.'
-  return ''
+  if (image.processing_status !== 'ready') return 'Uploaded. Processing, it appears here in a few seconds.'
+  return justUploaded ? 'Uploaded. It now shows on your profile.' : ''
 }
 
 /** Logo and cover photo (M09). Each upload replaces the previous image. */
@@ -27,9 +27,10 @@ export function ImagesSection({ business }: { business: Business }) {
   const saved = useBusinessSaved()
   const [rightsAttested, setRightsAttested] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
+  const [uploaded, setUploaded] = useState<Kind[]>([])
   const mutation = useMutation({
     mutationFn: async ({ kind, file }: { kind: Kind; file: File }) => uploadBusinessImage(business.id, kind, await prepareImage(file), rightsAttested),
-    onSuccess: (updated) => { setError(null); saved(updated) },
+    onSuccess: (updated, { kind }) => { setError(null); setUploaded((list) => [...list, kind]); saved(updated) },
     onError: (e) => setError(toApiError(e)),
   })
 
@@ -54,14 +55,14 @@ export function ImagesSection({ business }: { business: Business }) {
               <Label htmlFor={`business-${kind}`}>{LABELS[kind].title}</Label>
               <p className="mt-1 text-sm text-muted-foreground">{LABELS[kind].hint}</p>
               {image?.url && <img src={image.url} alt="" className={`mt-3 rounded-lg border border-border object-cover ${kind === 'logo' ? 'size-24' : 'aspect-[16/6] w-full'}`} />}
-              {status(image) && <p role="status" className="mt-3 text-sm text-muted-foreground">{status(image)}</p>}
+              {status(image, uploaded.includes(kind)) && <p role="status" aria-live="polite" className={`mt-3 text-sm ${image?.processing_status === 'ready' ? 'font-medium text-success' : 'text-muted-foreground'}`}>{status(image, uploaded.includes(kind))}</p>}
               <Input id={`business-${kind}`} type="file" accept={IMAGE_ACCEPT} className="mt-3"
                 disabled={!rightsAttested || mutation.isPending} onChange={choose(kind)} />
             </div>
           )
         })}
       </div>
-      {mutation.isPending && <p role="status" aria-live="polite" className="mt-4 text-sm text-muted-foreground">Uploading…</p>}
+      {mutation.isPending && <p role="status" aria-live="polite" className="mt-4 text-sm text-muted-foreground">Uploading {LABELS[mutation.variables.kind].title.toLowerCase()}…</p>}
     </SectionCard>
   )
 }

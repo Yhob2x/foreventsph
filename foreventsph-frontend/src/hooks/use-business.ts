@@ -3,7 +3,14 @@ import { meQueryKey } from '@/lib/auth/api'
 import { businessKey, entitlementsKey, getBusiness, getEntitlements, type Business } from '@/lib/supplier/api'
 
 export function useBusiness(id: string | undefined) {
-  return useQuery({ queryKey: businessKey(id ?? ''), queryFn: () => getBusiness(id!), enabled: !!id })
+  return useQuery({
+    queryKey: businessKey(id ?? ''),
+    queryFn: () => getBusiness(id!),
+    enabled: !!id,
+    // Keep checking while a new logo or cover is still being processed, so it appears without a reload.
+    refetchInterval: (query) => [query.state.data?.logo, query.state.data?.cover]
+      .some((image) => image && image.processing_status !== 'ready' && image.processing_status !== 'failed') ? 2500 : false,
+  })
 }
 
 export function useEntitlements(id: string | undefined) {

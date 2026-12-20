@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Fix: logo and cover upload status did not update (owner report)
+
+### Fixed
+- After uploading a logo or cover, the dialog kept saying "Processing" until a page reload. The worker had already finished.
+- The business query now re-checks every 2.5 s while a logo or cover is pending or processing (same pattern as the portfolio).
+- The section says "Uploading cover photo…", then "Uploaded. Processing, it appears here in a few seconds.", then "Uploaded. It now shows on your profile."
+
+### Verification
+- Frontend: lint clean; typecheck passed; `npx vitest run` 88 passed (logo test now checks the confirmation after processing); build passed; `npx playwright test` 32 passed.
+- The inquiries tab was confirmed by the owner in the real-data run.
+
 ## 2026-12-20 - Fix: website pasted into the profile-link field (owner report)
 
 ### Fixed

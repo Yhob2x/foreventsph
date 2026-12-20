@@ -63,7 +63,7 @@ async function openEditor(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('supplier business profile', () => {
-  it('uploads a logo only after the rights confirmation and shows processing', async () => {
+  it('uploads a logo only after the rights confirmation, then confirms when processing finishes', async () => {
     const user = userEvent.setup()
     supplier.uploadBusinessImage.mockResolvedValue(createBusiness({ logo: { processing_status: 'pending', url: null } }))
     renderRoute('/supplier/profile')
@@ -76,7 +76,11 @@ describe('supplier business profile', () => {
     await user.upload(input, file)
 
     await waitFor(() => expect(supplier.uploadBusinessImage).toHaveBeenCalledWith('01jfake0000000000000000001', 'logo', file, true))
-    expect(await screen.findByText(/Processing\. It appears here/)).toBeInTheDocument()
+    expect(await screen.findByText(/Uploaded\. Processing, it appears here/)).toBeInTheDocument()
+
+    // The profile keeps checking until the worker has finished, then confirms without a reload.
+    supplier.getBusiness.mockResolvedValue(createBusiness({ logo: { processing_status: 'ready', url: 'https://img.example.test/logo.webp' } }))
+    expect(await screen.findByText('Uploaded. It now shows on your profile.', {}, { timeout: 5000 })).toBeInTheDocument()
   })
 
   it('shows the Behance-style profile with the checklist, add rows and empty work state', async () => {
