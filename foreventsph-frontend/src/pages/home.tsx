@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Masonry } from '@/components/profile/profile-layout'
-import { DiscoveryFilters, type FilterValues } from '@/components/public/discovery-filters'
+import type { FilterValues } from '@/components/public/discovery-filters'
 import { FeedCard } from '@/components/public/feed-card'
+import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
 import { PhotoViewer } from '@/components/public/photo-viewer'
 import { SupplierResults } from '@/components/public/supplier-results'
 import { Button } from '@/components/ui/button'
@@ -73,7 +74,7 @@ export function HomePage() {
   const showView = (next: 'work' | 'suppliers') => setParams(withParams({ view: next === 'suppliers' ? 'suppliers' : '', sort: '' }))
 
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const panelRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
   const filterButtonRef = useRef<HTMLButtonElement>(null)
   const closeFilters = () => {
     setFiltersOpen(false)
@@ -82,22 +83,12 @@ export function HomePage() {
   useEffect(() => {
     if (filtersOpen) panelRef.current?.querySelector<HTMLElement>('select, input')?.focus()
   }, [filtersOpen])
-  const panelValues: FilterValues = {
-    q: rawQ,
+  const sidebarValues: SidebarValues = {
     category,
     location: params.get('location') ?? '',
     event: params.get('event') ?? '',
     max_price: params.get('max_price') ?? '',
     verified: params.get('verified') ?? '',
-    sort: (params.get('sort') ?? 'relevance') as Sort,
-  }
-  const applyFilters = (next: FilterValues) => {
-    setParams(withParams({ location: next.location, event: next.event, max_price: next.max_price, verified: next.verified }))
-    closeFilters()
-  }
-  const clearFilters = () => {
-    setParams(withParams({ location: '', event: '', max_price: '', verified: '' }))
-    closeFilters()
   }
 
   const supplierFilters = { ...filters, category: category || undefined, sort: (params.get('sort') || undefined) as Sort | undefined, page: Number(params.get('page') ?? 1) }
@@ -181,6 +172,13 @@ export function HomePage() {
           )}
         </select>
       </div>
+      <div className="lg:flex lg:gap-8">
+        {filtersOpen && (
+          <aside id="home-filters" ref={panelRef} aria-label="Filters" className="pb-6 lg:w-[280px] lg:shrink-0">
+            <FilterSidebar values={sidebarValues} onChange={(changes) => setParams(withParams(changes))} onClose={closeFilters} />
+          </aside>
+        )}
+        <div className="min-w-0 lg:flex-1">
       <div className="flex items-start gap-2 pb-6">
         {withWork.length > 0 && (
           <nav aria-label="Filter by category" className="-mr-4 flex min-w-0 gap-2 overflow-x-auto pr-4 sm:mr-0 sm:pr-0">
@@ -202,14 +200,6 @@ export function HomePage() {
           </nav>
         )}
       </div>
-      {filtersOpen && (
-        <div id="home-filters" ref={panelRef} className="pb-6">
-          <DiscoveryFilters values={panelValues} onChange={applyFilters} showKeyword={false} showCategory={false} showSort={false} />
-          {activeFilters > 0 && (
-            <button type="button" onClick={clearFilters} className="mt-2 min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline">Clear filters</button>
-          )}
-        </div>
-      )}
 
       {view === 'suppliers' ? (
         <section aria-labelledby="suppliers-heading" className="pb-16">
@@ -286,6 +276,9 @@ export function HomePage() {
         )}
       </section>
       )}
+
+        </div>
+      </div>
 
       {/* "For suppliers" band before the footer (UI_UX_GUIDELINES §9). */}
       <section aria-labelledby="for-suppliers-heading" className="mb-16 flex flex-col items-start gap-4 rounded-lg bg-brand-subtle px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10">

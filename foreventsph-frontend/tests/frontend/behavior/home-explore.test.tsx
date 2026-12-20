@@ -81,31 +81,12 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     expect(screen.getByRole('status')).toHaveTextContent('1 suppliers found')
   })
 
-  it('the Filter panel writes filters to the address', async () => {
-    const { router } = renderRoute('/')
-    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
-    const panel = document.getElementById('home-filters') as HTMLElement
-    expect(within(panel).queryByLabelText('Sort by')).toBeNull()
-    await userEvent.click(within(panel).getByLabelText('Verified suppliers'))
-    await userEvent.click(within(panel).getByRole('button', { name: 'Apply filters' }))
-    await waitFor(() => expect(search(router.state.location.search).get('verified')).toBe('1'))
-    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
-  })
-
   it('For you turns off while searching', async () => {
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [], interests: ['photography'] }))
     renderRoute('/?q=bloom')
     const forYou = await screen.findByRole('link', { name: 'For you' })
     expect(forYou).not.toHaveAttribute('aria-current')
     await waitFor(() => expect(vi.mocked(feed.getFeed).mock.calls.at(-1)?.[2]?.followed).toEqual([]))
-  })
-
-  it('focus returns to the Filter button after Apply', async () => {
-    renderRoute('/')
-    const button = await screen.findByRole('button', { name: 'Filter' })
-    await userEvent.click(button)
-    await userEvent.click(within(document.getElementById('home-filters') as HTMLElement).getByRole('button', { name: 'Apply filters' }))
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Filter/ })))
   })
 
   it('invalid filter values in the address are ignored, not sent', async () => {
@@ -135,5 +116,38 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     const sort = await screen.findByLabelText('Sort')
     expect(sort).toBeDisabled()
     expect(within(sort).getAllByRole('option').map((o) => o.textContent)).toEqual(['Newest'])
+  })
+
+  it('the Filter panel applies a change at once', async () => {
+    const { router } = renderRoute('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    await userEvent.click(screen.getByLabelText('Verified suppliers only'))
+    await waitFor(() => expect(search(router.state.location.search).get('verified')).toBe('1'))
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
+  })
+
+  it('Escape closes the Filter panel and returns focus', async () => {
+    renderRoute('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    screen.getByLabelText('Location').focus()
+    await userEvent.keyboard('{Escape}')
+    expect(document.getElementById('home-filters')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filter' }))
+  })
+
+  it('a budget like 5k is not sent', async () => {
+    renderRoute('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    await userEvent.type(screen.getByLabelText('Price up to (₱)'), '5k{Enter}')
+    expect(await screen.findByRole('link', { name: /Garden wedding/ })).toBeInTheDocument()
+    expect(lastFeedFilters().max_price).toBeUndefined()
+  })
+
+  it('Category in the panel sets the category', async () => {
+    const { router } = renderRoute('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    const panel = document.getElementById('home-filters') as HTMLElement
+    await userEvent.selectOptions(within(panel).getByLabelText('Category'), await within(panel).findByRole('option', { name: 'Photography' }))
+    await waitFor(() => expect(search(router.state.location.search).get('category')).toBe('photography'))
   })
 })
