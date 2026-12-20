@@ -11,7 +11,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
   return {
     ...actual,
     fetchMe: vi.fn(),
-    registerSupplier: vi.fn(),
+    googleSignIn: vi.fn(),
     login: vi.fn(),
     logout: vi.fn(),
     requestPasswordReset: vi.fn(),
@@ -21,6 +21,15 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
   }
 })
 
+// Stands in for the Google Identity Services button: clicking it yields an ID token.
+vi.mock('@/components/auth/google-sign-in-button', () => ({
+  GoogleSignInButton: ({ onCredential }: { onCredential: (credential: string) => void }) => (
+    <button type="button" onClick={() => onCredential('google-token')}>
+      Continue with Google
+    </button>
+  ),
+}))
+
 vi.mock('@/lib/system/health', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/system/health')>()
   return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
@@ -28,68 +37,14 @@ vi.mock('@/lib/system/health', async (importOriginal) => {
 
 const api = vi.mocked(authApi)
 
-describe('supplier registration', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('shows inline errors and focuses the first invalid field', async () => {
-    const user = userEvent.setup()
-    renderRoute('/supplier/register')
-
-    await user.click(screen.getByRole('button', { name: 'Create supplier account' }))
-
-    expect(await screen.findByText('Enter your full name.')).toBeInTheDocument()
-    expect(screen.getByText('Please agree to the Terms of Use and Privacy Notice.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Your full name')).toHaveFocus()
-    expect(screen.getByLabelText('Your full name')).toHaveAttribute('aria-describedby', 'name-error')
-    expect(api.registerSupplier).not.toHaveBeenCalled()
-  })
-
-  it('maps API validation errors to fields', async () => {
-    const user = userEvent.setup()
-    api.registerSupplier.mockRejectedValue(
-      new ApiError({
-        message: 'The submitted data is invalid.',
-        status: 422,
-        code: 'VALIDATION_ERROR',
-        details: { email: ['An account with this email already exists.'] },
-      }),
-    )
-    renderRoute('/supplier/register')
-
-    await user.type(screen.getByLabelText('Your full name'), 'Test Owner')
-    await user.type(screen.getByLabelText('Email address'), 'owner@example.test')
-    await user.type(screen.getByLabelText('Business name'), 'Test Supplier')
-    await user.type(screen.getByLabelText('Password'), 'long-enough-pass')
-    await user.type(screen.getByLabelText('Repeat password'), 'long-enough-pass')
-    await user.click(screen.getByRole('checkbox'))
-    await user.click(screen.getByRole('button', { name: 'Create supplier account' }))
-
-    expect(await screen.findByText('An account with this email already exists.')).toBeInTheDocument()
-    expect(api.registerSupplier).toHaveBeenCalledWith(
-      expect.objectContaining({ email: 'owner@example.test', business_name: 'Test Supplier', accept_terms: true }),
-    )
-  })
-
-  it('opens the supplier dashboard after registering', async () => {
-    const user = userEvent.setup()
-    api.registerSupplier.mockResolvedValue(createMe())
-    api.fetchMe.mockResolvedValue(createMe())
-    renderRoute('/supplier/register')
-
-    await user.type(screen.getByLabelText('Your full name'), 'Test Owner')
-    await user.type(screen.getByLabelText('Email address'), 'owner@example.test')
-    await user.type(screen.getByLabelText('Business name'), 'Test Supplier')
-    await user.type(screen.getByLabelText('Password'), 'long-enough-pass')
-    await user.type(screen.getByLabelText('Repeat password'), 'long-enough-pass')
-    await user.click(screen.getByRole('checkbox'))
-    await user.click(screen.getByRole('button', { name: 'Create supplier account' }))
-
-    expect(await screen.findByRole('heading', { name: 'Test Supplier' })).toBeInTheDocument()
-    expect(screen.getByText('Draft — not visible to customers')).toBeInTheDocument()
-  })
+const registrationRequired = new ApiError({
+  message: 'Tell us your business name to create your supplier account.',
+  status: 422,
+  code: 'REGISTRATION_REQUIRED',
+  details: { name: 'Test Owner', email: 'owner@example.test' },
 })
 
-describe('supplier sign in and dashboard', () => {
+describe('supplier Google sign-in', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('sends guests from /supplier to the sign-in page', async () => {
@@ -99,51 +54,60 @@ describe('supplier sign in and dashboard', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in to your supplier account' })).toBeInTheDocument()
   })
 
-  it('shows a form-level error for wrong credentials', async () => {
+  it('opens the dashboard for a returning supplier', async () => {
     const user = userEvent.setup()
-    api.login.mockRejectedValue(
-      new ApiError({
-        message: 'The submitted data is invalid.',
-        status: 422,
-        code: 'VALIDATION_ERROR',
-        details: { email: ['These credentials do not match our records.'] },
-      }),
-    )
+    api.googleSignIn.mockResolvedValue(createMe())
+    api.fetchMe.mockResolvedValue(createMe())
     renderRoute('/supplier/login')
 
-    await user.type(screen.getByLabelText('Email address'), 'owner@example.test')
-    await user.type(screen.getByLabelText('Password'), 'wrong-password')
-    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }))
 
-    expect(await screen.findByText('These credentials do not match our records.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Test Supplier' })).toBeInTheDocument()
+    expect(api.googleSignIn).toHaveBeenCalledWith({ credential: 'google-token' })
+  })
+
+  it('asks a new supplier for the business name and consent, then creates the account', async () => {
+    const user = userEvent.setup()
+    api.googleSignIn.mockRejectedValueOnce(registrationRequired).mockResolvedValueOnce(createMe())
+    api.fetchMe.mockResolvedValue(createMe())
+    renderRoute('/supplier/register')
+
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }))
+    expect(await screen.findByText(/Signed in with Google as owner@example.test/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Create supplier account' }))
+    expect(await screen.findByText('Enter the name of your business.')).toBeInTheDocument()
+    expect(screen.getByText('Please agree to the Terms of Use and Privacy Notice.')).toBeInTheDocument()
+    expect(api.googleSignIn).toHaveBeenCalledTimes(1)
+
+    await user.type(screen.getByLabelText('Business name'), 'Test Supplier')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Create supplier account' }))
+
+    expect(await screen.findByRole('heading', { name: 'Test Supplier' })).toBeInTheDocument()
+    expect(api.googleSignIn).toHaveBeenLastCalledWith({ credential: 'google-token', business_name: 'Test Supplier', accept_terms: true })
   })
 
   it('shows a suspended account message with an error reference', async () => {
     const user = userEvent.setup()
-    api.login.mockRejectedValue(
+    api.googleSignIn.mockRejectedValue(
       new ApiError({ message: 'This account is suspended.', status: 403, code: 'ACCOUNT_SUSPENDED', requestId: 'req-123' }),
     )
     renderRoute('/supplier/login')
 
-    await user.type(screen.getByLabelText('Email address'), 'owner@example.test')
-    await user.type(screen.getByLabelText('Password'), 'any-password')
-    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This account is suspended.')
     expect(screen.getByText('Error reference: req-123')).toBeInTheDocument()
   })
 
-  it('lets an unverified supplier resend the verification email and sign out', async () => {
+  it('signs out from the dashboard', async () => {
     const user = userEvent.setup()
     api.fetchMe.mockResolvedValue(createMe())
-    api.resendVerificationEmail.mockResolvedValue('We sent a new verification link.')
     api.logout.mockResolvedValue()
     renderRoute('/supplier')
 
-    await user.click(await screen.findByRole('button', { name: 'Send a new link' }))
-    expect(await screen.findByText('We sent a new verification link.')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(api.logout).toHaveBeenCalled())
     expect(await screen.findByRole('heading', { name: 'Sign in to your supplier account' })).toBeInTheDocument()
   })

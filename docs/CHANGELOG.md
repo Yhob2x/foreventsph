@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Google-only supplier sign-in (ADR-0004)
+
+### Changed
+- Suppliers sign up and sign in with Google only. New `POST /api/v1/auth/google` (Google ID token checked through Google's tokeninfo endpoint; `google-sign-in` limiter, 10/min per IP). The first sign-in asks for business name and consent, then creates the account, draft supplier and owner membership; the email is marked verified and no password is set.
+- Removed `POST /auth/register`, `RegisterController`, `RegisterSupplierRequest` and the SPA register form. `/supplier/register` now shows the Google sign-in page.
+- Password sign-in (`POST /auth/login`) now rejects supplier accounts; admins keep it.
+- Migration `2026_12_20_100000_add_google_id_to_users_table`: `users.google_id` (unique, nullable); `users.password` nullable. Run on local MariaDB.
+- Config: `GOOGLE_CLIENT_ID` (API) and `VITE_GOOGLE_CLIENT_ID` (SPA), both public client ids.
+
+### Verification
+- API: `php artisan test` 144 passed (929 assertions); `vendor/bin/pint --test` passed.
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npm test` 73 passed (14 files); `npm run build` + prerender passed.
+- Not run: a real Google sign-in (no OAuth client id yet).
+
 ## 2026-12-20 - Negros locations imported (KI-008)
 
 ### Added

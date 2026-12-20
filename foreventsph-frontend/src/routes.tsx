@@ -13,7 +13,6 @@ import { ContactPage } from '@/pages/contact'
 import { LegalPendingPage } from '@/pages/legal-pending'
 import { NotFoundPage } from '@/pages/not-found'
 import { SupplierLoginPage } from '@/pages/supplier/login'
-import { SupplierRegisterPage } from '@/pages/supplier/register'
 
 // Supplier and admin screens load on demand so public visitors never download them (KI-004).
 function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): Pick<RouteObject, 'lazy' | 'HydrateFallback'> {
@@ -27,7 +26,7 @@ export const routes: RouteObject[] = [
     { path: 'categories/:slug', lazy: async () => { const m = await import('@/pages/public/category'); return { Component: m.CategoryPage } } },
     { path: 'locations/:slug', lazy: async () => { const m = await import('@/pages/public/location'); return { Component: m.LocationPage } } },
     { path: 'suppliers/:slug', lazy: async () => { const m = await import('@/pages/public/supplier'); return { Component: m.SupplierPage } } },
-    { path: 'supplier/register', element: <SupplierRegisterPage /> },
+    { path: 'supplier/register', element: <SupplierLoginPage /> },
     { path: 'supplier/login', element: <SupplierLoginPage /> },
     { path: 'admin/login', element: <AdminLoginPage /> },
     { path: 'forgot-password', element: <ForgotPasswordPage /> },

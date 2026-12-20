@@ -133,17 +133,17 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | Limiter | Key | Limit | Routes |
 |---|---|---|---|
 | `login` | email + IP | 5/min | `POST /auth/login` |
-| `register` | IP | 5/hour | `POST /auth/register` |
+| `google-sign-in` | IP | 10/min | `POST /auth/google` |
 | `password-reset` | email + IP | 3/15 min | `POST /auth/forgot-password`, `POST /auth/reset-password` |
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
 | `uploads` | authenticated user id (IP fallback) | 10/min | `POST /supplier/businesses/{supplier}/portfolio` |
 
-**Named limiter status [R].** `login`, `register`, `password-reset`, `verification-resend` and `uploads` are active on their routes. The `inquiries` limiter is now configured with the proposed IP/contact buckets, but is not attached until the public inquiry submission route is implemented. `reports` remains planned:
+**Named limiter status [R].** `login`, `google-sign-in`, `password-reset`, `verification-resend` and `uploads` are active on their routes. The `inquiries` limiter is now configured with the proposed IP/contact buckets, but is not attached until the public inquiry submission route is implemented. `reports` remains planned:
 
 | Limiter | Key | Proposed limit | Phase |
 |---|---|---|---|
 | `login` | email + IP | 5/min [C] (blueprint §13) | 1 |
-| `register` | IP | 5/hour | 1 |
+| `google-sign-in` | IP | 10/min (ADR-0004) | 1 |
 | `password-reset` | email + IP | 3/15 min | 1 |
 | `verification-resend` | user | 6/hour | 1 |
 | `inquiries` | IP **and** contact (email/mobile) [R] | Proposed: 5/hour per IP, 3/day per contact per supplier; configured, pending route attachment and owner confirmation | 1 |
@@ -306,8 +306,8 @@ All under `/api/v1`, JSON, Sanctum cookie session. Call `GET /sanctum/csrf-cooki
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
-| POST | `/auth/register` | `account_type: "supplier"`, `name`, `email`, `password`, `password_confirmation`, `business_name`, `accept_terms: true` | `201` `{ data: Me }`; the user is signed in; a draft supplier with the user as `owner` is created; verification email queued | `422 VALIDATION_ERROR` (e.g. email taken), `429` |
-| POST | `/auth/login` | `email`, `password`, `remember?` | `200` `{ data: Me }`; session id regenerated | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
+| POST | `/auth/google` | `credential` (Google ID token); first sign-in also `business_name`, `accept_terms: true` | `200` `{ data: Me }` for an existing supplier; `201` when the account, a draft supplier and the `owner` membership are created (email verified, no password). Session id regenerated | `401 GOOGLE_TOKEN_INVALID`; `422 REGISTRATION_REQUIRED` with `details: { name, email }` when no account exists and business name/consent are missing; `422` on `details.credential` for an admin email or an email linked to another Google account; `403 ACCOUNT_SUSPENDED`; `429` |
+| POST | `/auth/login` | `email`, `password`, `remember?` | `200` `{ data: Me }`; session id regenerated. **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
 | POST | `/auth/logout` | — | `204`; session invalidated, CSRF token regenerated | `401` |
 | POST | `/auth/forgot-password` | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
 | POST | `/auth/reset-password` | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset` | `422` (invalid/expired token on `email`) |

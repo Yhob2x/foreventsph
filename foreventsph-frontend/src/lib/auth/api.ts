@@ -46,18 +46,12 @@ export async function fetchMe(): Promise<Me | null> {
   }
 }
 
-export type RegisterInput = {
-  name: string
-  email: string
-  password: string
-  password_confirmation: string
-  business_name: string
-  accept_terms: boolean
-}
+export type GoogleSignInInput = { credential: string; business_name?: string; accept_terms?: boolean }
 
-export async function registerSupplier(input: RegisterInput): Promise<Me> {
+/** Supplier sign-in and sign-up with a Google ID token (ADR-0004). */
+export async function googleSignIn(input: GoogleSignInInput): Promise<Me> {
   await ensureCsrfCookie()
-  return (await call(() => api.post('/auth/register', { ...input, account_type: 'supplier' }), meEnvelope)).data
+  return (await call(() => api.post('/auth/google', input), meEnvelope)).data
 }
 
 export async function login(input: { email: string; password: string; remember: boolean }): Promise<Me> {

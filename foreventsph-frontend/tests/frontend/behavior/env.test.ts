@@ -7,6 +7,7 @@ describe('parseEnv', () => {
       VITE_API_BASE_URL: 'http://localhost:8000/api/v1',
       VITE_API_ORIGIN: 'http://localhost:8000',
       VITE_APP_NAME: 'foreventsPh',
+      VITE_GOOGLE_CLIENT_ID: '',
     })
   })
 

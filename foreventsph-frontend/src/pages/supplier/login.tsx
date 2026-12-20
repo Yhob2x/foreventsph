@@ -6,93 +6,128 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
+import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { SubmitButton } from '@/components/auth/submit-button'
 import { usePageTitle } from '@/hooks/use-page-title'
-import type { ApiError } from '@/lib/api'
-import { login, meQueryKey } from '@/lib/auth/api'
+import { ApiError } from '@/lib/api'
+import { googleSignIn, meQueryKey, type GoogleSignInInput } from '@/lib/auth/api'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { safeSupplierRedirect } from '@/lib/auth/redirect'
-import { loginSchema, type LoginValues } from '@/lib/auth/schemas'
+import { businessSchema, type BusinessValues } from '@/lib/auth/schemas'
 
-const FIELDS = ['email', 'password'] as const
+const FIELDS = ['business_name', 'accept_terms'] as const
 
+/** Suppliers sign in and sign up with Google only (ADR-0004). */
 export function SupplierLoginPage() {
   usePageTitle('Supplier sign in')
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<ApiError | null>(null)
-  const passwordWasReset = params.get('reset') === '1'
+  // Set when Google confirmed the person but no account exists yet.
+  const [pending, setPending] = useState<{ credential: string; email: string } | null>(null)
 
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<LoginValues>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '', remember: false },
+  } = useForm<BusinessValues>({
+    resolver: zodResolver(businessSchema),
+    defaultValues: { business_name: '', accept_terms: false },
   })
 
   const mutation = useMutation({
-    mutationFn: (values: LoginValues) => login(values),
+    mutationFn: (input: GoogleSignInInput) => googleSignIn(input),
     onSuccess: (me) => {
       queryClient.setQueryData(meQueryKey, me)
       void navigate(safeSupplierRedirect(params.get('redirect')), { replace: true })
     },
-    onError: (error) => setFormError(applyServerErrors(error, setError, FIELDS)),
+    onError: (error, input) => {
+      if (error instanceof ApiError && error.code === 'REGISTRATION_REQUIRED' && !input.business_name) {
+        const details = error.details as { email?: string } | null
+        setPending({ credential: input.credential, email: details?.email ?? '' })
+        return
+      }
+      setFormError(applyServerErrors(error, setError, FIELDS))
+    },
   })
+
+  const onCredential = (credential: string) => {
+    setFormError(null)
+    mutation.mutate({ credential })
+  }
 
   const onSubmit = handleSubmit((values) => {
+    if (!pending) return
     setFormError(null)
-    mutation.mutate(values)
+    mutation.mutate({ credential: pending.credential, ...values })
   })
 
+  if (pending) {
+    return (
+      <AuthPage
+        title="List your business on foreventsPh"
+        intro={<p>Signed in with Google as {pending.email}. You can build your profile and portfolio before it goes public.</p>}
+      >
+        <form noValidate onSubmit={onSubmit} className="grid gap-5">
+          <FormAlert error={formError} />
+          <FormField
+            id="business_name"
+            label="Business name"
+            autoComplete="organization"
+            hint="The name customers will see. You can change it later."
+            error={errors.business_name?.message}
+            {...register('business_name')}
+          />
+          <div className="grid gap-2">
+            <div className="flex items-start gap-3">
+              <input
+                id="accept_terms"
+                type="checkbox"
+                className="mt-0.5 size-5 shrink-0 accent-primary"
+                aria-invalid={errors.accept_terms ? true : undefined}
+                aria-describedby={errors.accept_terms ? 'accept_terms-error' : undefined}
+                {...register('accept_terms')}
+              />
+              <label htmlFor="accept_terms" className="text-sm leading-6">
+                I agree to the{' '}
+                <Link to="/terms" className="text-brand-strong underline underline-offset-4">
+                  Terms of Use
+                </Link>{' '}
+                and the{' '}
+                <Link to="/privacy" className="text-brand-strong underline underline-offset-4">
+                  Privacy Notice
+                </Link>
+                .
+              </label>
+            </div>
+            {errors.accept_terms && (
+              <p id="accept_terms-error" className="text-sm text-destructive">
+                {errors.accept_terms.message}
+              </p>
+            )}
+          </div>
+          <SubmitButton pending={mutation.isPending} label="Create supplier account" pendingLabel="Creating your account…" />
+        </form>
+      </AuthPage>
+    )
+  }
+
   return (
-    <AuthPage title="Sign in to your supplier account">
-      <form noValidate onSubmit={onSubmit} className="grid gap-5">
-        {passwordWasReset && (
-          <p role="status" className="rounded-md border border-border bg-muted px-4 py-3 text-sm">
-            Your password was changed. Sign in with your new password.
+    <AuthPage
+      title="Sign in to your supplier account"
+      intro={<p>New or returning, continue with Google. A free supplier account is created the first time.</p>}
+    >
+      <div className="grid gap-5">
+        <FormAlert error={formError} />
+        <GoogleSignInButton onCredential={onCredential} />
+        {mutation.isPending && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Signing in…
           </p>
         )}
-        <FormAlert error={formError} />
-        <FormField
-          id="email"
-          label="Email address"
-          type="email"
-          autoComplete="email"
-          inputMode="email"
-          error={errors.email?.message}
-          {...register('email')}
-        />
-        <FormField
-          id="password"
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          error={errors.password?.message}
-          {...register('password')}
-        />
-        <div className="flex items-center justify-between gap-4">
-          <label htmlFor="remember" className="flex min-h-11 items-center gap-3 text-sm">
-            <input id="remember" type="checkbox" className="size-5 accent-primary" {...register('remember')} />
-            Keep me signed in
-          </label>
-          <Link to="/forgot-password" className="text-sm text-brand-strong underline underline-offset-4">
-            Forgot password?
-          </Link>
-        </div>
-
-        <SubmitButton pending={mutation.isPending} label="Sign in" pendingLabel="Signing in…" />
-
-        <p className="text-sm text-muted-foreground">
-          New to foreventsPh?{' '}
-          <Link to="/supplier/register" className="text-brand-strong underline underline-offset-4">
-            List your business
-          </Link>
-        </p>
-      </form>
+      </div>
     </AuthPage>
   )
 }

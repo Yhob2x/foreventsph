@@ -30,6 +30,12 @@ class SessionController extends Controller
         /** @var User $user */
         $user = $guard->user();
 
+        // Suppliers sign in with Google only (ADR-0004).
+        if ($user->hasRole('supplier')) {
+            $guard->logout();
+            throw ValidationException::withMessages(['email' => 'Suppliers sign in with Google.']);
+        }
+
         if ($user->status !== UserStatus::Active) {
             $guard->logout();
             throw ApiException::accountSuspended();

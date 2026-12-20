@@ -11,28 +11,29 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\SupplierSlug;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Creates the account, a draft supplier business and the owner membership in one transaction
- * (REQ-M08-05), then sends the verification email.
+ * (REQ-M08-05). Accounts come from a verified Google sign-in (ADR-0004), so the email is
+ * already verified and no password is set.
  */
 class RegisterSupplier
 {
     public function __construct(private readonly AuditLogger $audit) {}
 
     /**
-     * @param  array{name: string, email: string, password: string, business_name: string}  $data
+     * @param  array{name: string, email: string, google_id: string, business_name: string}  $data
      */
     public function handle(array $data): User
     {
-        $user = DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data) {
             $user = new User;
             $user->forceFill([
                 'name' => $data['name'],
                 'email' => $data['email'],
-                'password' => $data['password'],
+                'google_id' => $data['google_id'],
+                'email_verified_at' => now(),
                 'status' => UserStatus::Active,
             ])->save();
             $user->assignRole('supplier');
@@ -60,9 +61,5 @@ class RegisterSupplier
 
             return $user;
         });
-
-        event(new Registered($user));
-
-        return $user;
     }
 }

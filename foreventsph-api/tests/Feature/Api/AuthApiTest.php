@@ -13,6 +13,8 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
@@ -33,21 +35,43 @@ class AuthApiTest extends TestCase
         $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
     }
 
+    private const CLIENT_ID = 'test-client.apps.googleusercontent.com';
+
+    /**
+     * Fakes Google's tokeninfo endpoint with the given claims.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function fakeGoogle(array $overrides = [], int $status = 200): void
+    {
+        config(['services.google.client_id' => self::CLIENT_ID]);
+        Http::swap(new HttpFactory); // drop earlier stubs: the first matching stub wins
+        Http::fake(['oauth2.googleapis.com/*' => Http::response(array_merge([
+            'iss' => 'https://accounts.google.com',
+            'aud' => self::CLIENT_ID,
+            'sub' => '1234567890',
+            'email' => 'Ana@Example.test',
+            'email_verified' => 'true',
+            'name' => 'Ana Reyes',
+            'exp' => (string) (time() + 3600),
+        ], $overrides), $status)]);
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
-    private function registration(array $overrides = []): array
+    private function signUp(array $overrides = []): array
     {
-        return array_merge([
-            'account_type' => 'supplier',
-            'name' => 'Ana Reyes',
-            'email' => 'Ana@Example.test',
-            'password' => self::PASSWORD,
-            'password_confirmation' => self::PASSWORD,
-            'business_name' => 'Lens & Light Studio',
-            'accept_terms' => true,
-        ], $overrides);
+        return array_merge(['credential' => 'google-id-token', 'business_name' => 'Lens & Light Studio', 'accept_terms' => true], $overrides);
+    }
+
+    private function adminUser(array $attributes = []): User
+    {
+        $user = User::factory()->create(array_merge(['password' => self::PASSWORD], $attributes));
+        $user->assignRole('admin');
+
+        return $user;
     }
 
     private function supplierUser(array $attributes = []): User
@@ -58,85 +82,125 @@ class AuthApiTest extends TestCase
         return $user;
     }
 
-    public function test_supplier_registration_creates_account_draft_business_and_owner_membership(): void
+    public function test_first_google_sign_in_asks_for_the_business_then_creates_account_business_and_membership(): void
     {
         Notification::fake();
+        $this->fakeGoogle();
 
-        $response = $this->postJson('/api/v1/auth/register', $this->registration())
+        $this->postJson('/api/v1/auth/google', ['credential' => 'google-id-token'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'REGISTRATION_REQUIRED')
+            ->assertJsonPath('error.details.email', 'ana@example.test');
+        $this->assertSame(0, User::count());
+
+        $response = $this->postJson('/api/v1/auth/google', $this->signUp())
             ->assertCreated()
             ->assertJsonPath('data.email', 'ana@example.test')
-            ->assertJsonPath('data.email_verified', false)
+            ->assertJsonPath('data.name', 'Ana Reyes')
+            ->assertJsonPath('data.email_verified', true)
             ->assertJsonPath('data.roles', ['supplier'])
             ->assertJsonPath('data.suppliers.0.name', 'Lens & Light Studio')
             ->assertJsonPath('data.suppliers.0.slug', 'lens-light-studio')
             ->assertJsonPath('data.suppliers.0.status', 'draft')
             ->assertJsonPath('data.suppliers.0.role', 'owner');
 
-        $user = User::where('email', 'ana@example.test')->sole();
+        $user = User::sole();
         $this->assertSame($user->ulid, $response->json('data.id'));
-        $this->assertArrayNotHasKey('password', $response->json('data'));
+        $this->assertSame('1234567890', $user->google_id);
+        $this->assertNull($user->password);
 
         $supplier = Supplier::sole();
         $this->assertSame(SupplierStatus::Draft, $supplier->status);
         $this->assertSame($user->id, $supplier->created_by_user_id);
         $this->assertSame(SupplierMemberRole::Owner, $supplier->members()->sole()->pivot->role);
 
-        Notification::assertSentTo($user, VerifyEmail::class);
+        Notification::assertNothingSent();
         $this->assertTrue(AuditLog::where('action', 'account.registered')->where('actor_user_id', $user->id)->exists());
-
-        // Signed in right away.
         $this->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.id', $user->ulid);
     }
 
-    public function test_registration_never_grants_admin_roles(): void
+    public function test_returning_google_user_signs_in_without_creating_anything(): void
     {
-        $this->postJson('/api/v1/auth/register', $this->registration(['account_type' => 'admin']))
-            ->assertUnprocessable()->assertJsonPath('error.code', 'VALIDATION_ERROR')
-            ->assertJsonStructure(['error' => ['details' => ['account_type']]]);
+        $this->fakeGoogle();
+        $this->postJson('/api/v1/auth/google', $this->signUp())->assertCreated();
+        $this->postJson('/api/v1/auth/logout')->assertNoContent();
+        app('auth')->forgetGuards();
 
-        $this->postJson('/api/v1/auth/register', $this->registration(['role' => 'admin', 'roles' => ['super_admin']]))
+        $this->postJson('/api/v1/auth/google', ['credential' => 'google-id-token', 'business_name' => 'Other'])
+            ->assertOk()->assertJsonPath('data.suppliers.0.name', 'Lens & Light Studio');
+        $this->assertSame(1, User::count());
+        $this->assertSame(1, Supplier::count());
+    }
+
+    public function test_sign_up_never_grants_admin_roles_and_needs_consent(): void
+    {
+        $this->fakeGoogle();
+
+        $this->postJson('/api/v1/auth/google', $this->signUp(['accept_terms' => false]))
+            ->assertUnprocessable()->assertJsonPath('error.code', 'REGISTRATION_REQUIRED');
+
+        $this->postJson('/api/v1/auth/google', $this->signUp(['role' => 'admin', 'roles' => ['super_admin']]))
             ->assertCreated()->assertJsonPath('data.roles', ['supplier']);
-
         $this->assertFalse(User::role(['admin', 'super_admin'])->exists());
     }
 
-    public function test_customer_accounts_are_not_open_until_phase_2(): void
+    public function test_invalid_google_tokens_are_rejected(): void
     {
-        $this->postJson('/api/v1/auth/register', $this->registration(['account_type' => 'customer']))
-            ->assertUnprocessable()
-            ->assertJsonPath('error.details.account_type.0', 'Only supplier accounts can be created right now.');
+        foreach ([
+            [['aud' => 'someone-else'], 200],
+            [['email_verified' => 'false'], 200],
+            [['iss' => 'https://evil.example'], 200],
+            [['exp' => (string) (time() - 10)], 200],
+            [['error' => 'invalid_token'], 400],
+        ] as [$claims, $status]) {
+            $this->fakeGoogle($claims, $status);
+            $this->postJson('/api/v1/auth/google', $this->signUp())
+                ->assertUnauthorized()->assertJsonPath('error.code', 'GOOGLE_TOKEN_INVALID');
+        }
+
+        $this->assertSame(0, User::count());
     }
 
-    public function test_registration_validates_input(): void
+    public function test_admin_accounts_cannot_use_google_and_a_different_google_account_cannot_take_an_email(): void
     {
-        $this->supplierUser(['email' => 'taken@example.test']);
+        $this->adminUser(['email' => 'ana@example.test']);
+        $this->fakeGoogle();
+        $this->postJson('/api/v1/auth/google', $this->signUp())
+            ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['credential']]]);
+        $this->assertGuest('web');
 
-        $this->postJson('/api/v1/auth/register', $this->registration([
-            'email' => 'TAKEN@example.test',
-            'password' => 'short',
-            'password_confirmation' => 'different',
-            'business_name' => '',
-            'accept_terms' => false,
-        ]))->assertUnprocessable()->assertJsonStructure(['error' => ['details' => [
-            'email', 'password', 'business_name', 'accept_terms',
-        ]]]);
-
-        $this->assertSame(0, Supplier::count());
+        $supplier = $this->supplierUser(['email' => 'owner@example.test']);
+        $supplier->forceFill(['google_id' => 'original-sub'])->save();
+        $this->fakeGoogle(['email' => 'owner@example.test', 'sub' => 'another-sub']);
+        $this->postJson('/api/v1/auth/google', $this->signUp())
+            ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['credential']]]);
+        $this->assertGuest('web');
     }
 
     public function test_business_slugs_are_unique(): void
     {
-        $this->postJson('/api/v1/auth/register', $this->registration())->assertCreated();
+        $this->fakeGoogle();
+        $this->postJson('/api/v1/auth/google', $this->signUp())->assertCreated();
         $this->postJson('/api/v1/auth/logout')->assertNoContent();
         app('auth')->forgetGuards();
 
-        $this->postJson('/api/v1/auth/register', $this->registration(['email' => 'second@example.test']))
+        $this->fakeGoogle(['sub' => '999', 'email' => 'second@example.test']);
+        $this->postJson('/api/v1/auth/google', $this->signUp())
             ->assertCreated()->assertJsonPath('data.suppliers.0.slug', 'lens-light-studio-2');
+    }
+
+    public function test_suppliers_cannot_use_password_sign_in(): void
+    {
+        $this->supplierUser(['email' => 'owner@example.test']);
+
+        $this->postJson('/api/v1/auth/login', ['email' => 'owner@example.test', 'password' => self::PASSWORD])
+            ->assertUnprocessable()->assertJsonPath('error.details.email.0', 'Suppliers sign in with Google.');
+        $this->assertGuest('web');
     }
 
     public function test_login_returns_the_user_and_records_the_time(): void
     {
-        $user = $this->supplierUser(['email' => 'owner@example.test']);
+        $user = $this->adminUser(['email' => 'owner@example.test']);
 
         $this->postJson('/api/v1/auth/login', ['email' => ' Owner@Example.test ', 'password' => self::PASSWORD])
             ->assertOk()->assertJsonPath('data.id', $user->ulid);
@@ -147,7 +211,7 @@ class AuthApiTest extends TestCase
 
     public function test_wrong_password_is_rejected_and_the_sixth_attempt_is_throttled(): void
     {
-        $this->supplierUser(['email' => 'owner@example.test']);
+        $this->adminUser(['email' => 'owner@example.test']);
 
         for ($i = 0; $i < 5; $i++) {
             $this->postJson('/api/v1/auth/login', ['email' => 'owner@example.test', 'password' => 'wrong-password'])
@@ -161,7 +225,7 @@ class AuthApiTest extends TestCase
 
     public function test_suspended_accounts_cannot_sign_in_or_use_an_existing_session(): void
     {
-        $user = $this->supplierUser(['email' => 'owner@example.test']);
+        $user = $this->adminUser(['email' => 'owner@example.test']);
         $user->forceFill(['status' => UserStatus::Suspended])->save();
 
         $this->postJson('/api/v1/auth/login', ['email' => 'owner@example.test', 'password' => self::PASSWORD])
@@ -210,7 +274,7 @@ class AuthApiTest extends TestCase
 
     public function test_password_reset_token_works_once(): void
     {
-        $user = $this->supplierUser(['email' => 'owner@example.test']);
+        $user = $this->adminUser(['email' => 'owner@example.test']);
         $token = Password::broker()->createToken($user);
         $payload = ['token' => $token, 'email' => 'owner@example.test', 'password' => 'a-brand-new-password', 'password_confirmation' => 'a-brand-new-password'];
 
@@ -256,16 +320,5 @@ class AuthApiTest extends TestCase
 
         $user->markEmailAsVerified();
         $this->postJson('/api/v1/auth/email/verification-notification')->assertOk();
-    }
-
-    public function test_registration_is_throttled_per_ip(): void
-    {
-        for ($i = 1; $i <= 5; $i++) {
-            $this->postJson('/api/v1/auth/register', $this->registration(['email' => "owner{$i}@example.test"]))->assertCreated();
-            app('auth')->forgetGuards();
-        }
-
-        $this->postJson('/api/v1/auth/register', $this->registration(['email' => 'owner6@example.test']))
-            ->assertTooManyRequests();
     }
 }

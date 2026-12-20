@@ -7,8 +7,8 @@ use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
+use App\Http\Controllers\Api\Auth\GoogleSignInController;
 use App\Http\Controllers\Api\Auth\PasswordResetController;
-use App\Http\Controllers\Api\Auth\RegisterController;
 use App\Http\Controllers\Api\Auth\SessionController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\MeController;
@@ -45,7 +45,7 @@ Route::prefix('v1')
         Route::get('/health', HealthController::class)->name('health');
 
         Route::prefix('auth')->name('auth.')->group(function () {
-            Route::post('/register', RegisterController::class)->middleware('throttle:register')->name('register');
+            Route::post('/google', GoogleSignInController::class)->middleware('throttle:google-sign-in')->name('google');
             Route::post('/login', [SessionController::class, 'store'])->middleware('throttle:login')->name('login');
             Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-reset')->name('password.forgot');
             Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset')->name('password.reset');
