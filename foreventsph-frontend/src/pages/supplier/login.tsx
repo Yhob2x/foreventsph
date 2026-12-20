@@ -9,6 +9,7 @@ import { FormField } from '@/components/auth/form-field'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { SubmitButton } from '@/components/auth/submit-button'
 import { TermsCheckbox } from '@/components/auth/terms-checkbox'
+import { WelcomeCard } from '@/components/auth/welcome-card'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError } from '@/lib/api'
 import { googleSignIn, meQueryKey, type GoogleSignInInput } from '@/lib/auth/api'
@@ -69,46 +70,23 @@ export function SupplierLoginPage() {
 
   if (pending) {
     return (
-      <div className="grid min-h-[calc(100dvh-4rem)] bg-muted lg:grid-cols-2">
-        <div className="hidden items-center justify-center bg-foreground p-12 text-white lg:flex">
-          <div className="max-w-sm">
-            <p className="text-4xl font-semibold tracking-tight">foreventsPh</p>
-            <p className="mt-4 text-lg text-white/80">Show your work to people planning events in Kabankalan City.</p>
+      <WelcomeCard person={pending} intro="One more step: name your business to finish your supplier account.">
+        <form noValidate onSubmit={onSubmit} className="grid gap-5">
+          <FormAlert error={formError} />
+          <FormField
+            id="business_name"
+            label="Business name"
+            autoComplete="organization"
+            hint="The name customers will see. You can change it later."
+            error={errors.business_name?.message}
+            {...register('business_name')}
+          />
+          <TermsCheckbox error={errors.accept_terms?.message} {...register('accept_terms')} />
+          <div className="flex justify-end">
+            <SubmitButton pending={mutation.isPending} label="Create account" pendingLabel="Creating your account…" />
           </div>
-        </div>
-        <div className="flex items-center justify-center px-4 py-10">
-          <section className="w-full max-w-md rounded-xl bg-white p-8 shadow-xl sm:p-10">
-            <h1 className="text-3xl font-semibold tracking-tight">Welcome to foreventsPh</h1>
-            <p className="mt-2 text-muted-foreground">Please take a moment to complete your account.</p>
-
-            <div className="mt-8 flex items-center gap-4">
-              <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-semibold text-white">
-                {(pending.name || pending.email).charAt(0).toUpperCase()}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-lg font-semibold">{pending.name}</p>
-                <p className="truncate text-sm text-muted-foreground">Signed in with Google as {pending.email}</p>
-              </div>
-            </div>
-
-            <form noValidate onSubmit={onSubmit} className="mt-8 grid gap-5">
-              <FormAlert error={formError} />
-              <FormField
-                id="business_name"
-                label="Business name"
-                autoComplete="organization"
-                hint="The name customers will see. You can change it later."
-                error={errors.business_name?.message}
-                {...register('business_name')}
-              />
-              <TermsCheckbox error={errors.accept_terms?.message} {...register('accept_terms')} />
-              <div className="flex justify-end">
-                <SubmitButton pending={mutation.isPending} label="Create account" pendingLabel="Creating your account…" />
-              </div>
-            </form>
-          </section>
-        </div>
-      </div>
+        </form>
+      </WelcomeCard>
     )
   }
 

@@ -6,6 +6,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Masonry } from '@/components/profile/profile-layout'
 import { FeedCard } from '@/components/public/feed-card'
 import { Button } from '@/components/ui/button'
+import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { feedKey, getFeed } from '@/lib/public/feed'
 import { cn } from '@/lib/utils'
@@ -24,6 +25,10 @@ export function HomePage() {
   usePublicSeo('', 'Discover local event suppliers, explore their portfolios, and compare services for your celebration in Kabankalan City.')
   const [params] = useSearchParams()
   const category = params.get('category') ?? ''
+  // Signed-in users with topics see "For you" first (WP-2.1); "All" stays one tap away.
+  const interests = useMe().data?.interests ?? []
+  const forYou = interests.length > 0 && !category && params.get('feed') !== 'all'
+  const followed = forYou ? interests : []
   const navigate = useNavigate()
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
@@ -40,8 +45,8 @@ export function HomePage() {
     void navigate(`/explore${next.size ? `?${next}` : ''}`)
   }
   const feed = useInfiniteQuery({
-    queryKey: feedKey(category),
-    queryFn: ({ pageParam }) => getFeed(category, pageParam),
+    queryKey: feedKey(category, followed),
+    queryFn: ({ pageParam }) => getFeed(category, pageParam, { followed }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.meta.next_cursor,
   })
@@ -72,7 +77,16 @@ export function HomePage() {
 
       {withWork.length > 0 && (
         <nav aria-label="Filter work by category" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-6 sm:mx-0 sm:px-0">
-          <Link to="/" aria-current={category === '' ? 'true' : undefined} className={chipClass(category === '')}>All</Link>
+          {interests.length > 0 && (
+            <Link to="/" aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
+          )}
+          <Link
+            to={interests.length > 0 ? '/?feed=all' : '/'}
+            aria-current={category === '' && !forYou ? 'true' : undefined}
+            className={chipClass(category === '' && !forYou)}
+          >
+            All
+          </Link>
           {withWork.map((c) => (
             <Link key={c.slug} to={`/?category=${c.slug}`} aria-current={category === c.slug ? 'true' : undefined} className={chipClass(category === c.slug)}>
               {c.name}
@@ -82,11 +96,20 @@ export function HomePage() {
       )}
 
       <section aria-labelledby="feed-heading" className="pb-16">
-        <h2 id="feed-heading" className="sr-only">Latest work</h2>
+        <h2 id="feed-heading" className="sr-only">{forYou ? 'Work for you' : 'Latest work'}</h2>
         {feed.isPending ? (
           <p role="status" className="py-16 text-center text-muted-foreground">Loading work…</p>
         ) : feed.isError ? (
           <div className="py-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.refetch()} /></div>
+        ) : items.length === 0 && forYou ? (
+          <div className="rounded-lg bg-muted px-6 py-16 text-center">
+            <p className="text-lg font-semibold">No work in your topics yet.</p>
+            <p className="mt-2 text-muted-foreground">Suppliers are still adding photos. See everything for now, or change your topics.</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              <Button asChild><Link to="/?feed=all">See all work</Link></Button>
+              <Button asChild variant="outline"><Link to="/topics">Change topics</Link></Button>
+            </div>
+          </div>
         ) : items.length === 0 ? (
           <div className="rounded-lg bg-muted px-6 py-16 text-center">
             <p className="text-lg font-semibold">No published work here yet.</p>

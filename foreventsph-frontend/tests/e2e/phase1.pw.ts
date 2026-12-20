@@ -86,6 +86,7 @@ const pages: [Role, string][] = [
   ['guest', '/'], ['guest', '/explore'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
   ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'],
+  ['guest', '/sign-in'], ['customer', '/'], ['customer', '/topics?welcome=1'], ['customer', '/account'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {

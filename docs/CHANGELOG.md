@@ -2,6 +2,23 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-2.1: onboarding steps and "For you" feed
+
+Owner request: Behance-style onboarding after the first Google sign-in, and topic picks that target the feed.
+
+### Added
+- API: `user_category_interests` table (migration `2026_12_20_200000`), `PUT /me/interests` (active category slugs, max 20), `Me.interests`. `GET /portfolio` accepts `categories` (comma-separated slugs). Interests are in the data export and removed by the purge. They filter only the user's own feed; organic ranking is unchanged.
+- SPA:
+  - `/sign-in` first sign-in: welcome card (Google name/email, Terms) → "I'm planning an event" / "I run an event business" / "I'll do both" → business name for suppliers (then the existing category step).
+  - `/topics`: topic tiles with up to three real portfolio photos each, then a "Building your feed" overlay while the feed loads.
+  - Home: "For you" chip (default when the user has topics) and "All" (`/?feed=all`). Account settings links to "Edit topics".
+  - Shared `WelcomeCard`; the supplier sign-up card uses it with our own wording.
+- Not added: date of birth and country (not needed; data minimisation).
+
+### Verification
+- API: `php artisan test` 165 passed; `vendor/bin/pint --test` passed. Local DB: `php artisan migrate` ran the new additive migration.
+- Frontend: lint clean; typecheck passed; `npx vitest run` 96 passed; build passed; `npx playwright test` 40 passed (customer layout checks added).
+
 ## 2026-12-20 - WP-2.1: customer accounts (Google only)
 
 Owner decision: customers sign in with Google only, like suppliers (ADR-0006, amends REQ-M15-01).

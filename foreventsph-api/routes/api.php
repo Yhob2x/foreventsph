@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Auth\PasswordResetController;
 use App\Http\Controllers\Api\Auth\SessionController;
 use App\Http\Controllers\Api\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\InterestController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
@@ -85,6 +86,7 @@ Route::prefix('v1')
             Route::patch('/me', [AccountController::class, 'update'])->name('me.update');
             Route::get('/me/export', [AccountController::class, 'export'])->name('me.export');
             Route::delete('/me', [AccountController::class, 'destroy'])->name('me.destroy');
+            Route::put('/me/interests', InterestController::class)->name('me.interests');
         });
 
         // Supplier business profile (M09). Members only, enforced by SupplierPolicy (non-members get 404).

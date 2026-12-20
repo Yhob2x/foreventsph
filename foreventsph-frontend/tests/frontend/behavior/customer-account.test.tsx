@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
+import * as feedModule from '@/lib/public/feed'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -16,7 +17,24 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
     updateAccount: vi.fn(),
     exportAccount: vi.fn(),
     deleteAccount: vi.fn(),
+    setInterests: vi.fn(),
   }
+})
+
+vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
+  return {
+    ...actual,
+    listCategories: vi.fn(async () => [
+      { slug: 'photography', name: 'Photography', description: null, icon_key: 'camera', published_supplier_count: 1 },
+    ]),
+    listLocations: vi.fn(async () => []),
+  }
+})
+
+vi.mock('@/lib/public/feed', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/public/feed')>()
+  return { ...actual, getFeed: vi.fn(async () => ({ data: [], meta: { next_cursor: null, per_page: 24 } })) }
 })
 
 // Stands in for the Google Identity Services button: clicking it yields an ID token.
@@ -34,31 +52,67 @@ vi.mock('@/lib/system/health', async (importOriginal) => {
 })
 
 const api = vi.mocked(authApi)
+const feedApi = vi.mocked(feedModule)
+const registrationRequired = new ApiError({
+  message: 'Accept the Terms.',
+  status: 422,
+  code: 'REGISTRATION_REQUIRED',
+  details: { name: 'Test Customer', email: 'customer@example.test' },
+})
 const customer = createMe({ name: 'Test Customer', email: 'customer@example.test', roles: ['customer'], suppliers: [] })
 
 describe('customer accounts (WP-2.1)', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('first sign-in asks for consent, then creates a customer account', async () => {
+  it('new planner: account card, role choice, topics, then the For you feed', async () => {
     const user = userEvent.setup()
     api.fetchMe.mockResolvedValue(null)
-    api.googleSignIn
-      .mockRejectedValueOnce(new ApiError({ message: 'Accept the Terms.', status: 422, code: 'REGISTRATION_REQUIRED', details: { name: 'Test Customer', email: 'customer@example.test' } }))
-      .mockResolvedValueOnce(customer)
-    renderRoute('/sign-in?redirect=%2Fabout')
+    api.googleSignIn.mockRejectedValueOnce(registrationRequired).mockResolvedValueOnce(customer)
+    api.setInterests.mockResolvedValue({ ...customer, interests: ['photography'] })
+    renderRoute('/sign-in')
 
     await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
-    expect(await screen.findByRole('heading', { name: 'Create your foreventsPh account' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Welcome to foreventsPh' })).toBeInTheDocument()
+    expect(screen.getByText('Signed in with Google as customer@example.test')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     expect(await screen.findByText('Please agree to the Terms of Use and Privacy Notice.')).toBeInTheDocument()
-
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    await user.click(await screen.findByRole('button', { name: /I’m planning an event/ }))
     await waitFor(() =>
-      expect(api.googleSignIn).toHaveBeenLastCalledWith({ credential: 'google-token', accept_terms: true, account_type: 'customer' }),
+      expect(api.googleSignIn).toHaveBeenLastCalledWith({ credential: 'google-token', account_type: 'customer', accept_terms: true }),
     )
-    expect(await screen.findByLabelText('Account menu')).toBeInTheDocument()
+
+    expect(await screen.findByRole('heading', { name: 'What are you planning?' })).toBeInTheDocument()
+    const show = screen.getByRole('button', { name: 'Show my feed' })
+    expect(show).toBeDisabled()
+    await user.click(await screen.findByRole('button', { name: /Photography/ }))
+    await user.click(show)
+    await waitFor(() => expect(api.setInterests).toHaveBeenCalledWith(['photography']))
+    expect(await screen.findByRole('link', { name: 'For you' })).toHaveAttribute('aria-current', 'true')
+    expect(feedApi.getFeed).toHaveBeenLastCalledWith('', null, { followed: ['photography'] })
+  })
+
+  it('new supplier who also plans events names the business and gets both roles', async () => {
+    const user = userEvent.setup()
+    api.fetchMe.mockResolvedValue(null)
+    const both = createMe({ roles: ['customer', 'supplier'] })
+    api.googleSignIn.mockRejectedValueOnce(registrationRequired).mockResolvedValue(both)
+    renderRoute('/sign-in')
+
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    await user.click(await screen.findByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await user.click(await screen.findByRole('button', { name: /I’ll do both/ }))
+    await user.type(await screen.findByLabelText('Business name'), 'Sample Lights')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    await waitFor(() =>
+      expect(api.googleSignIn).toHaveBeenCalledWith({ credential: 'google-token', account_type: 'supplier', business_name: 'Sample Lights', accept_terms: true }),
+    )
+    await waitFor(() => expect(api.googleSignIn).toHaveBeenLastCalledWith({ credential: 'google-token', account_type: 'customer' }))
   })
 
   it('guests see a Sign in link to the customer sign-in page', async () => {

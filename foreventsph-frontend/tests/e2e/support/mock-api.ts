@@ -29,7 +29,9 @@ const publicSupplier = (slug: string) => ({
   contact: { email: null, phone: null, facebook: 'https://facebook.com/example', messenger_url: 'https://m.me/example' },
 })
 const me = (role: Role) => ({
-  data: role === 'admin'
+  data: role === 'customer'
+    ? { id: '01jfake0000000000000000002', name: 'Test Customer', email: 'customer@example.test', email_verified: true, mobile_number: null, interests: ['photography'], roles: ['customer'], suppliers: [] }
+    : role === 'admin'
     ? { id: '01jfake0000000000000000000', name: 'Test Admin', email: 'admin@example.test', email_verified: true, roles: ['super_admin'], suppliers: [] }
     : { id: '01jfake0000000000000000000', name: 'Test Owner', email: 'owner@example.test', email_verified: true, roles: ['supplier'], suppliers: [{ id: BUSINESS_ID, name: 'Sample Studio', slug: 'sample-studio', status: 'draft', role: 'owner' }] },
 })
@@ -54,7 +56,7 @@ const inquiry = {
 }
 const pageMeta = (total: number) => ({ current_page: 1, last_page: 1, per_page: 20, total })
 
-export type Role = 'guest' | 'supplier' | 'admin'
+export type Role = 'guest' | 'customer' | 'supplier' | 'admin'
 
 /** Answers every /api/v1 call in the browser. Slug `hidden-draft` plays an unpublished supplier (404). */
 export async function mockApi(page: Page, role: Role) {

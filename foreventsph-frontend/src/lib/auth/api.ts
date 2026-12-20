@@ -9,6 +9,7 @@ export const meSchema = z.object({
   email: z.string(),
   email_verified: z.boolean(),
   mobile_number: z.string().nullable().default(null),
+  interests: z.array(z.string()).default([]),
   roles: z.array(z.string()),
   two_factor_enabled: z.boolean().default(false),
   two_factor_setup_required: z.boolean().default(false),
@@ -92,6 +93,11 @@ export async function logout(): Promise<void> {
 /** The signed-in user's own profile (REQ-M15-02). */
 export async function updateAccount(input: { name: string; mobile_number: string | null }): Promise<Me> {
   return (await call(() => api.patch('/me', input), meEnvelope)).data
+}
+
+/** Replaces the categories the user follows (onboarding topics). */
+export async function setInterests(categories: string[]): Promise<Me> {
+  return (await call(() => api.put('/me/interests', { categories }), meEnvelope)).data
 }
 
 /** Everything the account holds, as JSON, for the "Download my data" button. */

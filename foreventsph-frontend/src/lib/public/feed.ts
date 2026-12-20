@@ -21,11 +21,21 @@ const feedPageSchema = z.object({
 export type FeedItem = z.infer<typeof feedItemSchema>
 export type FeedPage = z.infer<typeof feedPageSchema>
 
-export const feedKey = (category: string) => ['public-feed', category] as const
+/** `followed`: the signed-in user's interests, for the "For you" feed (WP-2.1). */
+export const feedKey = (category: string, followed: string[] = []) => ['public-feed', category, followed.join(',')] as const
 
-export async function getFeed(category: string, cursor: string | null): Promise<FeedPage> {
+export async function getFeed(
+  category: string,
+  cursor: string | null,
+  { followed = [], perPage = 24 }: { followed?: string[]; perPage?: number } = {},
+): Promise<FeedPage> {
   try {
-    const params = { category: category || undefined, cursor: cursor ?? undefined, per_page: 24 }
+    const params = {
+      category: category || undefined,
+      categories: !category && followed.length ? followed.join(',') : undefined,
+      cursor: cursor ?? undefined,
+      per_page: perPage,
+    }
     return feedPageSchema.parse((await api.get('/portfolio', { params })).data)
   } catch (error) {
     throw toApiError(error)

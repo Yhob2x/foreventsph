@@ -65,7 +65,7 @@ describe('public homepage',()=>{
   expect(screen.getByRole('img',{name:'Couple under trees'}).closest('a')).toHaveAttribute('href','/suppliers/lens-studio#photo-01jfeed000000000000000001')
   await user.click(screen.getByRole('button',{name:'Load more'}))
   expect(await screen.findByRole('link',{name:'Second Studio'})).toBeInTheDocument()
-  expect(feedMock).toHaveBeenLastCalledWith('','abc')
+  expect(feedMock).toHaveBeenLastCalledWith('','abc',{followed:[]})
   expect(screen.queryByRole('button',{name:'Load more'})).not.toBeInTheDocument()
  })
 })

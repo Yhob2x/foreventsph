@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { Button } from '@/components/ui/button'
@@ -33,6 +33,15 @@ export function AccountPage() {
       <h1 className="text-3xl font-semibold tracking-tight">Account settings</h1>
       <p className="mt-2 text-muted-foreground">Signed in with Google as {me.email}.</p>
       <ProfileForm me={me} />
+      <div className="mt-10 grid gap-3 border-t border-border pt-8">
+        <h2 className="text-xl font-semibold">Your topics</h2>
+        <p className="text-muted-foreground">
+          {me.interests.length > 0 ? `You follow ${me.interests.length} topic${me.interests.length === 1 ? '' : 's'}. They shape your For you feed.` : 'Pick topics to get a For you feed on Home.'}
+        </p>
+        <div>
+          <Button asChild variant="outline" className="h-11 px-6"><Link to="/topics">Edit topics</Link></Button>
+        </div>
+      </div>
       <ExportData />
       <DeleteAccount me={me} />
     </section>

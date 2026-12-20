@@ -82,7 +82,7 @@ class SchemaTest extends TestCase
 
     public function test_phase_1_migrations_roll_back_and_reapply_cleanly(): void
     {
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 31]));
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 32]));
 
         foreach (self::PHASE_1_TABLES as $table) {
             $this->assertFalse(Schema::hasTable($table), "Table {$table} survived rollback");

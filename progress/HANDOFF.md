@@ -69,7 +69,7 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.12; WP-1.11's T
 
 | WP | State | Commit |
 |---|---|---|
-| WP-2.1 customer accounts | Done in code and tests: Google-only customer sign-in (ADR-0006), `/sign-in`, `/account` (profile, data export, delete), daily `account:purge-deleted`. Not yet tried with a real Google account | this change |
+| WP-2.1 customer accounts | Done in code and tests: Google-only customer sign-in (ADR-0006), `/sign-in` onboarding (welcome card → planner/business/both → topics), `/topics` + "For you" feed, `/account` (profile, topics, data export, delete), daily `account:purge-deleted`. Not yet tried with a real Google account | bbb0043 + this change |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
 
@@ -102,7 +102,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 ## 5. Next steps (in order)
 
-0. **WP-2.1 owner check:** with `composer dev` and Vite running, open http://localhost:5173/sign-in in a private window and sign in with a Google account that is not the supplier account. Accept the terms, then try **Account settings** (save a mobile number, Download my data). Deleting a test account is safe; it cannot sign in again and is anonymized after 30 days. Supplier accounts cannot be deleted from the page. Next WP after the check: WP-2.2 favorites.
+0. **WP-2.1 owner check:** with `composer dev` and Vite running, open http://localhost:5173/sign-in in a private window and sign in with a Google account that is not the supplier account. Accept the terms, choose "I'm planning an event", pick topics, and check the **For you** feed. Then try **Account settings** (save a mobile number, Download my data). Deleting a test account is safe; it cannot sign in again and is anonymized after 30 days. Supplier accounts cannot be deleted from the page. Next WP after the check: WP-2.2 favorites.
 1. **Phase 1 signed off (2026-12-20).** The real-data run passed on 2026-12-20 with the owner's real supplier and a local admin:
    - Google sign-in, then the profile was built (logo, cover, portfolio, services, packages).
    - Submitted for review; the admin published the business. Evidence was submitted and the admin verified it (audit `supplier.verification.verified`).

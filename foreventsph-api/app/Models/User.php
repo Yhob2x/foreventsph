@@ -50,6 +50,16 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasOne(UserProfile::class);
     }
 
+    /**
+     * Categories picked during onboarding; they target the user's own "For you" feed.
+     *
+     * @return BelongsToMany<SupplierCategory, $this>
+     */
+    public function interests(): BelongsToMany
+    {
+        return $this->belongsToMany(SupplierCategory::class, 'user_category_interests')->withTimestamps();
+    }
+
     /** @return BelongsToMany<Supplier, $this> */
     public function suppliers(): BelongsToMany
     {

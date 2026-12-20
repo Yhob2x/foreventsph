@@ -1,96 +1,245 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ChevronRight, PartyPopper, Store } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
+import { FormField } from '@/components/auth/form-field'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { SubmitButton } from '@/components/auth/submit-button'
 import { TermsCheckbox } from '@/components/auth/terms-checkbox'
+import { WelcomeCard } from '@/components/auth/welcome-card'
 import { usePageTitle } from '@/hooks/use-page-title'
-import { ApiError } from '@/lib/api'
-import { googleSignIn, meQueryKey, type GoogleSignInInput } from '@/lib/auth/api'
-import { applyServerErrors } from '@/lib/auth/form-errors'
+import { ApiError, toApiError } from '@/lib/api'
+import { googleSignIn, meQueryKey, type Me } from '@/lib/auth/api'
 import { safeCustomerRedirect } from '@/lib/auth/redirect'
-import { consentSchema, type ConsentValues } from '@/lib/auth/schemas'
+import { businessSchema, consentSchema, type BusinessValues, type ConsentValues } from '@/lib/auth/schemas'
 
-/** Customers sign in and sign up with Google only (ADR-0006). */
+type Pending = { credential: string; name: string; email: string }
+type Step = 'account' | 'role' | 'business'
+
+/**
+ * Customers sign in and sign up with Google only (ADR-0006). First sign-in: confirm the account,
+ * say whether you are planning an event, run an event business, or both, then pick topics.
+ */
 export function SignInPage() {
   usePageTitle('Sign in')
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
-  const [formError, setFormError] = useState<ApiError | null>(null)
-  // Set when Google confirmed the person but no account exists yet.
-  const [pending, setPending] = useState<{ credential: string; email: string } | null>(null)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [step, setStep] = useState<Step>('account')
+  const [both, setBoth] = useState(false)
 
-  const {
-    register,
-    handleSubmit,
-    setError,
-    formState: { errors },
-  } = useForm<ConsentValues>({ resolver: zodResolver(consentSchema), defaultValues: { accept_terms: false } })
+  const signedIn = (me: Me) => queryClient.setQueryData(meQueryKey, me)
 
-  const mutation = useMutation({
-    mutationFn: (input: GoogleSignInInput) => googleSignIn({ ...input, account_type: 'customer' }),
+  // Returning users go straight back; new users start onboarding.
+  const signIn = useMutation({
+    mutationFn: (credential: string) => googleSignIn({ credential, account_type: 'customer' }),
     onSuccess: (me) => {
-      queryClient.setQueryData(meQueryKey, me)
+      signedIn(me)
       void navigate(safeCustomerRedirect(params.get('redirect')), { replace: true })
     },
-    onError: (error, input) => {
-      if (error instanceof ApiError && error.code === 'REGISTRATION_REQUIRED' && !input.accept_terms) {
-        const details = error.details as { email?: string } | null
-        setPending({ credential: input.credential, email: details?.email ?? '' })
-        return
+    onError: (error, credential) => {
+      if (error instanceof ApiError && error.code === 'REGISTRATION_REQUIRED') {
+        const details = error.details as { name?: string; email?: string } | null
+        setPending({ credential, name: details?.name ?? '', email: details?.email ?? '' })
       }
-      setFormError(applyServerErrors(error, setError, ['accept_terms']))
     },
   })
 
-  const onSubmit = handleSubmit((values) => {
-    if (!pending) return
-    setFormError(null)
-    mutation.mutate({ credential: pending.credential, ...values })
+  const createCustomer = useMutation({
+    mutationFn: (credential: string) => googleSignIn({ credential, account_type: 'customer', accept_terms: true }),
+    onSuccess: (me) => {
+      signedIn(me)
+      void navigate('/topics?welcome=1', { replace: true })
+    },
   })
 
-  if (pending) {
+  const createSupplier = useMutation({
+    mutationFn: async ({ credential, business_name }: { credential: string; business_name: string }) => {
+      const me = await googleSignIn({ credential, account_type: 'supplier', business_name, accept_terms: true })
+      // "Both": the same Google sign-in also adds the customer role (REQ-M15-03).
+      return both ? googleSignIn({ credential, account_type: 'customer' }) : me
+    },
+    onSuccess: (me) => {
+      signedIn(me)
+      void navigate('/supplier/welcome', { replace: true })
+    },
+  })
+
+  if (!pending) {
+    const error = signIn.error instanceof ApiError && signIn.error.code === 'REGISTRATION_REQUIRED' ? null : signIn.error
     return (
-      <AuthPage title="Create your foreventsPh account" intro={<p>Signed in with Google as {pending.email}.</p>}>
-        <form noValidate onSubmit={onSubmit} className="grid gap-5">
-          <FormAlert error={formError} />
-          <TermsCheckbox error={errors.accept_terms?.message} {...register('accept_terms')} />
-          <SubmitButton pending={mutation.isPending} label="Create account" pendingLabel="Creating your account…" />
-        </form>
+      <AuthPage title="Sign in to foreventsPh" intro={<p>Continue with Google. A free account is created the first time.</p>}>
+        <div className="grid gap-5">
+          <FormAlert error={error ? toApiError(error) : null} />
+          <GoogleSignInButton onCredential={(credential) => signIn.mutate(credential)} />
+          {signIn.isPending && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Signing in…
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            Offer event services?{' '}
+            <Link to="/supplier/login" className="font-semibold text-brand-strong underline underline-offset-4">
+              Sign in as a supplier
+            </Link>
+          </p>
+        </div>
       </AuthPage>
     )
   }
 
+  if (step === 'account') return <AccountStep pending={pending} onDone={() => setStep('role')} />
+
+  if (step === 'role') {
+    return (
+      <RoleStep
+        name={pending.name}
+        error={createCustomer.error}
+        busy={createCustomer.isPending}
+        onPlanner={() => createCustomer.mutate(pending.credential)}
+        onSupplier={(alsoPlanner) => {
+          setBoth(alsoPlanner)
+          setStep('business')
+        }}
+      />
+    )
+  }
+
   return (
-    <AuthPage
-      title="Sign in to foreventsPh"
-      intro={<p>Continue with Google. A free account is created the first time.</p>}
-    >
-      <div className="grid gap-5">
-        <FormAlert error={formError} />
-        <GoogleSignInButton
-          onCredential={(credential) => {
-            setFormError(null)
-            mutation.mutate({ credential })
-          }}
-        />
-        {mutation.isPending && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Signing in…
-          </p>
-        )}
-        <p className="text-sm text-muted-foreground">
-          Offer event services?{' '}
-          <Link to="/supplier/login" className="font-semibold text-brand-strong underline underline-offset-4">
-            Sign in as a supplier
-          </Link>
-        </p>
+    <BusinessStep
+      pending={pending}
+      error={createSupplier.error}
+      busy={createSupplier.isPending}
+      onSubmit={(business_name) => createSupplier.mutate({ credential: pending.credential, business_name })}
+    />
+  )
+}
+
+function AccountStep({ pending, onDone }: { pending: Pending; onDone: () => void }) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ConsentValues>({ resolver: zodResolver(consentSchema), defaultValues: { accept_terms: false } })
+
+  return (
+    <WelcomeCard person={pending} intro="Confirm a few details to finish your account.">
+      <form noValidate onSubmit={handleSubmit(onDone)} className="grid gap-5">
+        <TermsCheckbox error={errors.accept_terms?.message} {...register('accept_terms')} />
+        <div className="flex justify-end">
+          <SubmitButton pending={false} label="Create account" pendingLabel="" />
+        </div>
+      </form>
+    </WelcomeCard>
+  )
+}
+
+const roleCard =
+  'flex h-full w-full flex-col items-center gap-4 rounded-xl border border-border bg-white px-6 py-10 text-center hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50'
+
+function RoleStep({
+  name,
+  error,
+  busy,
+  onPlanner,
+  onSupplier,
+}: {
+  name: string
+  error: unknown
+  busy: boolean
+  onPlanner: () => void
+  onSupplier: (alsoPlanner: boolean) => void
+}) {
+  return (
+    <section className="mx-auto w-full max-w-4xl px-4 py-12 sm:py-20">
+      <h1 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">Welcome{name ? `, ${name.split(' ')[0]}` : ''}!</h1>
+      <p className="mx-auto mt-3 max-w-xl text-center text-lg text-muted-foreground">
+        How will you use foreventsPh? This sets up your account the right way.
+      </p>
+      <div className="mt-6">
+        <FormAlert error={error ? toApiError(error) : null} />
       </div>
-    </AuthPage>
+      <ul className="mt-6 grid gap-5 sm:grid-cols-2">
+        <li>
+          <button type="button" className={roleCard} disabled={busy} onClick={onPlanner}>
+            <PartyPopper aria-hidden="true" className="size-12 text-brand-strong" />
+            <span className="inline-flex items-center gap-1 text-xl font-semibold">
+              I’m planning an event <ChevronRight aria-hidden="true" className="size-5 text-brand-strong" />
+            </span>
+            <span className="text-muted-foreground">Find suppliers, browse their real work, and send inquiries.</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" className={roleCard} disabled={busy} onClick={() => onSupplier(false)}>
+            <Store aria-hidden="true" className="size-12 text-brand-strong" />
+            <span className="inline-flex items-center gap-1 text-xl font-semibold">
+              I run an event business <ChevronRight aria-hidden="true" className="size-5 text-brand-strong" />
+            </span>
+            <span className="text-muted-foreground">Show your work, get found, and receive inquiries.</span>
+          </button>
+        </li>
+      </ul>
+      <p className="mt-8 text-center">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onSupplier(true)}
+          className="inline-flex min-h-11 items-center gap-1 font-semibold text-brand-strong hover:underline"
+        >
+          I’ll do both <ChevronRight aria-hidden="true" className="size-4" />
+        </button>
+      </p>
+      {busy && (
+        <p role="status" className="mt-4 text-center text-muted-foreground">
+          Creating your account…
+        </p>
+      )}
+    </section>
+  )
+}
+
+function BusinessStep({
+  pending,
+  error,
+  busy,
+  onSubmit,
+}: {
+  pending: Pending
+  error: unknown
+  busy: boolean
+  onSubmit: (businessName: string) => void
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<BusinessValues>({
+    resolver: zodResolver(businessSchema),
+    // Terms were accepted on the first step.
+    defaultValues: { business_name: '', accept_terms: true },
+  })
+
+  return (
+    <WelcomeCard person={pending} intro="Name your business to finish your supplier account.">
+      <form noValidate onSubmit={handleSubmit((values) => onSubmit(values.business_name))} className="grid gap-5">
+        <FormAlert error={error ? toApiError(error) : null} />
+        <FormField
+          id="business_name"
+          label="Business name"
+          autoComplete="organization"
+          hint="The name customers will see. You can change it later."
+          error={errors.business_name?.message}
+          {...register('business_name')}
+        />
+        <div className="flex justify-end">
+          <SubmitButton pending={busy} label="Continue" pendingLabel="Creating your account…" />
+        </div>
+      </form>
+    </WelcomeCard>
   )
 }

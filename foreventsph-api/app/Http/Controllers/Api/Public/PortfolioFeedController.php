@@ -21,6 +21,8 @@ class PortfolioFeedController extends Controller
     {
         $filters = $request->validate([
             'category' => ['sometimes', 'string', 'max:160'],
+            // Comma-separated slugs: the signed-in user's "For you" interests (WP-2.1).
+            'categories' => ['sometimes', 'string', 'max:2000'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:48'],
             'cursor' => ['sometimes', 'string', 'max:500'],
         ]);
@@ -31,9 +33,12 @@ class PortfolioFeedController extends Controller
             ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))
             ->whereHas('supplier', function (Builder $q) use ($filters) {
                 $q->publiclyEligible();
-                if (! empty($filters['category'])) {
+                $slugs = ! empty($filters['category'])
+                    ? [$filters['category']]
+                    : array_slice(array_filter(explode(',', $filters['categories'] ?? '')), 0, 20);
+                if ($slugs !== []) {
                     $q->whereHas('categories', fn (Builder $c) => $c
-                        ->where('supplier_categories.slug', $filters['category'])->where('supplier_categories.is_active', true));
+                        ->whereIn('supplier_categories.slug', $slugs)->where('supplier_categories.is_active', true));
                 }
             })
             ->with([

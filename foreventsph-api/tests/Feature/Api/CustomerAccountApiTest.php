@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\RoleSeeder;
+use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
@@ -136,6 +137,20 @@ class CustomerAccountApiTest extends TestCase
 
         $this->actingAs($user)->patchJson('/api/v1/me', ['name' => 'Bea S.', 'mobile_number' => ''])
             ->assertOk()->assertJsonPath('data.mobile_number', null);
+    }
+
+    public function test_customer_saves_followed_categories(): void
+    {
+        $this->seed(SupplierCategorySeeder::class);
+        $user = $this->customer();
+
+        $this->putJson('/api/v1/me/interests', ['categories' => ['photography']])->assertUnauthorized();
+        $this->actingAs($user)->putJson('/api/v1/me/interests', ['categories' => ['photography', 'no-such-category']])
+            ->assertUnprocessable();
+        $this->actingAs($user)->putJson('/api/v1/me/interests', ['categories' => ['photography', 'catering']])
+            ->assertOk()->assertJsonCount(2, 'data.interests');
+        $this->actingAs($user)->putJson('/api/v1/me/interests', ['categories' => []])
+            ->assertOk()->assertJsonPath('data.interests', []);
     }
 
     public function test_export_returns_my_data_and_is_audited(): void

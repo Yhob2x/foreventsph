@@ -318,9 +318,10 @@ All under `/api/v1`, JSON, Sanctum cookie session. Call `GET /sanctum/csrf-cooki
 | GET | `/me` | — | `200` `{ data: Me }` | `401`, `403 ACCOUNT_SUSPENDED` |
 | PATCH | `/me` | `name` (2–100), `mobile_number?` (`09XXXXXXXXX` or `+639XXXXXXXXX`; spaces and dashes removed; empty clears it). Email is not editable (comes from Google) | `200` `{ data: Me }` (WP-2.1) | `401`, `422` |
 | GET | `/me/export` | — | `200` `{ data: { exported_at, account, profile, businesses } }` with `Content-Disposition: attachment`; audit `account.data_exported` (WP-2.1) | `401` |
+| PUT | `/me/interests` | `categories: string[]` (active category slugs, max 20; `[]` clears) | `200` `{ data: Me }`; replaces the set. Targets only the user's own "For you" feed (WP-2.1) | `401`, `422` |
 | DELETE | `/me` | `confirm: true` | `204`; status `deactivated`, `deletion_requested_at` set, signed out; audit `account.deletion_requested`. `account:purge-deleted` (daily) anonymizes and soft-deletes the account 30 days later; audit `account.purged` (WP-2.1) | `401`, `409 SUPPLIER_ACCOUNT` (member of a supplier business), `409 ADMIN_ACCOUNT`, `422` |
 
-`Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), roles: string[], two_factor_enabled, two_factor_setup_required, suppliers: [{ id (supplier ULID), name, slug, status, role }] }`. Secrets and recovery codes are never returned.
+`Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (category slugs), roles: string[], two_factor_enabled, two_factor_setup_required, suppliers: [{ id (supplier ULID), name, slug, status, role }] }`. Secrets and recovery codes are never returned.
 
 **Admin two-factor sign-in (TOTP), implemented 2026-12-20 (MASTER_BLUEPRINT §13).**
 - **Login step:** when an admin has two-factor on, `POST /auth/login` returns `200 { data: { two_factor_required: true } }` and does **not** sign in. The SPA then posts the code to `/auth/two-factor-challenge`.

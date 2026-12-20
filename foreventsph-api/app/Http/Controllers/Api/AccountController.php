@@ -43,7 +43,7 @@ class AccountController extends Controller
     public function export(Request $request): JsonResponse
     {
         /** @var User $user */
-        $user = $request->user()->load(['roles', 'suppliers', 'profile']);
+        $user = $request->user()->load(['roles', 'suppliers', 'profile', 'interests']);
         $this->audit->record('account.data_exported', $user, $user);
 
         $data = [
@@ -61,6 +61,7 @@ class AccountController extends Controller
                 'mobile_number' => $user->profile?->mobile_number,
                 'locale' => $user->profile?->locale,
             ],
+            'interests' => $user->interests->pluck('name')->values()->all(),
             'businesses' => $user->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,
                 'name' => $supplier->name,

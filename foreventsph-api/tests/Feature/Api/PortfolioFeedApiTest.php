@@ -101,4 +101,16 @@ class PortfolioFeedApiTest extends TestCase
 
         $this->getJson('/api/v1/portfolio?per_page=100')->assertUnprocessable();
     }
+
+    public function test_for_you_feed_filters_by_several_categories(): void
+    {
+        $this->photo($this->supplier('photography'));
+        $this->photo($this->supplier('catering'));
+        $other = $this->supplier('photography');
+        $other->categories()->detach();
+        $this->photo($other);
+
+        $this->getJson('/api/v1/portfolio?categories=catering,photography')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/portfolio?categories=catering')->assertOk()->assertJsonCount(1, 'data');
+    }
 }
