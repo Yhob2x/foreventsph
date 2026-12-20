@@ -144,20 +144,27 @@ export function SiteHeader() {
   const { data: me } = useMe()
   const isSupplier = !!me?.roles.includes('supplier')
   const isAdmin = !!me && (me.roles.includes('admin') || me.roles.includes('super_admin'))
+  const queryClient = useQueryClient()
+  // Links to Home start over, as Behance's Explore does: back to the top and a fresh first page
+  // of work, even when the visitor is already on / (where the link alone would do nothing).
+  const startOver = () => {
+    window.scrollTo(0, 0)
+    void queryClient.resetQueries({ queryKey: ['public-feed'] })
+  }
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-white">
       <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:gap-8 lg:px-8">
-        <Link to="/" aria-label="foreventsPh home" className="shrink-0 rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
+        <Link to="/" onClick={startOver} aria-label="foreventsPh home" className="shrink-0 rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
         <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-4">
           {/* Explore is Home since WP-2.2b; phones use the search icon, which keeps the bar inside 360 px. */}
-          <Link to="/" className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
+          <Link to="/" onClick={startOver} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
           <Link to="/about" className={`hidden sm:inline-flex ${navLink}`}>About</Link>
         </nav>
         <HeaderSearch />
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
           {/* Phones: the search pill is hidden, so offer a search icon (UI_UX_GUIDELINES §8). */}
-          <Link to="/" aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
+          <Link to="/" onClick={startOver} aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
             <SearchIcon aria-hidden="true" className="size-5" />
           </Link>
           {isSupplier ? (

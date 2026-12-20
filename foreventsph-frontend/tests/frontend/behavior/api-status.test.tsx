@@ -45,6 +45,22 @@ describe('public homepage',()=>{
   await user.type(screen.getByLabelText('Search work and suppliers'),'photographer{Enter}')
   await waitFor(()=>expect(router.state.location.search).toBe('?location=kabankalan-city&q=photographer'))
  })
+ it('Explore on Home starts over: clears the search, scrolls to the top and reloads the work',async()=>{
+  const user=userEvent.setup()
+  const scrollTo=vi.spyOn(window,'scrollTo').mockImplementation(()=>{})
+  const {router}=renderRoute('/?q=photographer')
+  await waitFor(()=>expect(feedMock).toHaveBeenCalled())
+  await user.click(screen.getByRole('link',{name:'Explore'}))
+  await waitFor(()=>expect(router.state.location.search).toBe(''))
+  const homeCalls=()=>feedMock.mock.calls.filter(c=>c[2]?.perPage!==3&&!c[2]?.filters?.q).length
+  const before=homeCalls()
+  expect(before).toBeGreaterThan(0)
+  // A second click while already on / still reloads, as Behance's Explore does.
+  await user.click(screen.getByRole('link',{name:'Explore'}))
+  await waitFor(()=>expect(homeCalls()).toBeGreaterThan(before))
+  expect(scrollTo).toHaveBeenCalledWith(0,0)
+  scrollTo.mockRestore()
+ })
  it('shows categories only when they have published suppliers',async()=>{
   renderRoute('/')
   expect(await screen.findByRole('link',{name:'Photography'})).toHaveAttribute('href','/?category=photography')

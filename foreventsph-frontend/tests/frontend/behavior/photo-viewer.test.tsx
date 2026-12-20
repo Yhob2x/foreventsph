@@ -73,6 +73,14 @@ describe('Home feed photo viewer', () => {
     expect(within(viewer).getByRole('link', { name: 'Bloom Studio' })).toHaveAttribute('href', '/suppliers/bloom-studio')
   })
 
+  it("shows the supplier's logo in the header and on the Profile button", async () => {
+    vi.mocked(discovery.getSupplier).mockResolvedValue({ ...bloom, logo_url: 'https://example.test/bloom-logo.webp' })
+    const { viewer } = await openFirst()
+    const profile = within(viewer).getByRole('link', { name: 'View Bloom Studio' })
+    await waitFor(() => expect(profile.querySelector('img')).toHaveAttribute('src', 'https://example.test/bloom-logo.webp'))
+    expect(viewer.querySelector('header img')).toHaveAttribute('src', 'https://example.test/bloom-logo.webp')
+  })
+
   it('has More Like This and Copy link on top, and Message, Save, Share on the side', async () => {
     const { viewer } = await openFirst()
     const top = within(viewer).getByRole('toolbar', { name: 'Photo actions' })

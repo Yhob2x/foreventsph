@@ -80,6 +80,9 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
   }
   // Shared apps get the API's preview page: it carries Open Graph tags (Facebook does not run this SPA) and redirects to the permalink.
   const shareUrl = `${env.VITE_API_ORIGIN}/share/suppliers/${encodeURIComponent(slug)}${photo.id ? `?photo=${encodeURIComponent(photo.id)}` : ''}`
+  // The supplier's logo when it has one; its initial otherwise.
+  const logo = supplier.data?.logo_url
+  const avatar = logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()
   const share = async () => {
     if (navigator.share) await navigator.share({ title: `${name} on foreventsPh`, url: shareUrl }).catch(() => undefined)
     else await copy()
@@ -102,8 +105,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
       }}
     >
       <header className="flex items-center gap-3 px-4 py-3 sm:px-6">
-        <Link to={`/suppliers/${slug}`} aria-hidden="true" tabIndex={-1} className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white font-bold text-foreground">
-          {name.charAt(0).toUpperCase()}
+        <Link to={`/suppliers/${slug}`} aria-hidden="true" tabIndex={-1} className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white font-bold text-foreground">
+          {avatar}
         </Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-bold">{photo.caption || name}</p>
@@ -116,8 +119,9 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
         </button>
       </header>
 
-      <div className="flex flex-1 flex-col gap-4 px-4 pb-6 sm:px-6 lg:flex-row lg:items-start">
-        <div className="relative flex flex-1 flex-col items-center gap-4">
+      {/* Photo and actions sit side by side and are centred together, as on Behance. */}
+      <div className="flex flex-1 flex-col gap-4 px-4 pb-6 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
+        <div className="relative flex min-w-0 flex-col items-center gap-4">
           <div className="relative w-fit max-w-full overflow-hidden rounded">
             <img src={photo.url} alt={photo.alt} className={`${moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'} block w-auto max-w-full object-contain lg:max-w-6xl`} />
             <div role="toolbar" aria-label="Photo actions" className="absolute top-3 left-3 flex flex-wrap gap-2">
@@ -153,8 +157,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
 
         <div role="toolbar" aria-label="Supplier actions" className="flex justify-center gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
-            <Link to={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} font-bold`}>
-              {name.charAt(0).toUpperCase()}
+            <Link to={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
+              {avatar}
             </Link>
             <span aria-hidden="true">Profile</span>
           </div>
