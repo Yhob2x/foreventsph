@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import { peso } from '@/lib/format/price'
 import { getInquiries, inquiriesKey, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
 
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
@@ -18,9 +19,7 @@ const date = (value: string | null) => value
   ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value))
   : 'Not specified'
 
-const money = (value: string | null) => value === null
-  ? 'Not specified'
-  : `₱${new Intl.NumberFormat('en-PH', { maximumFractionDigits: 2 }).format(Number(value))}`
+const money = (value: string | null) => peso(value) ?? 'Not specified'
 
 /** Minimal supplier inbox for verified direct inquiries (WP-1.10). */
 export function SupplierInquiriesPage() {

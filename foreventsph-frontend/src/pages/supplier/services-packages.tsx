@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
 import { toApiError } from '@/lib/api'
+import { packagePrice, servicePrice } from '@/lib/format/price'
 import {
   businessKey,
   createPackage,
@@ -59,24 +60,6 @@ const emptyPackage: PackageForm = {
 
 const fieldClass = 'grid gap-1.5'
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
-const money = (value: string | null) => value === null
-  ? 'Price on request'
-  : `₱${new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))}`
-
-function servicePrice(service: SupplierService) {
-  if (service.price_from === null) return 'Price on request'
-  return service.price_to === null
-    ? `From ${money(service.price_from)}`
-    : `${money(service.price_from)} – ${money(service.price_to)}`
-}
-
-function packagePrice(item: SupplierPackage) {
-  if (item.price_type === 'on_request') return 'Price on request'
-  if (item.price_type === 'range') return `${money(item.price_from)} – ${money(item.price_to)}`
-  if (item.price_type === 'fixed') return money(item.price_from)
-  return `From ${money(item.price_from)}`
-}
-
 /** Supplier-owned service catalogue and packages (M10). */
 export function SupplierServicesPackagesPage() {
   usePageTitle('Services and packages')
@@ -248,7 +231,7 @@ export function SupplierServicesPackagesPage() {
                         {item.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{item.category?.name ?? 'Category unavailable'} · {servicePrice(item)}{item.price_unit ? ` · ${item.price_unit.replaceAll('_', ' ')}` : ''}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{item.category?.name ?? 'Category unavailable'} · {servicePrice(item)}</p>
                     {item.description && <p className="mt-2 whitespace-pre-wrap text-sm">{item.description}</p>}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">

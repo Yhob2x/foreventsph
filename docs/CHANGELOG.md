@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Fix: one price wording on supplier and public pages (owner report)
+
+### Fixed
+- Prices were shown three ways: "₱15,000.00" in the supplier tab, "₱50,000" on the public profile, and no service price on the public profile.
+- One formatter, `src/lib/format/price.ts`, is now used by the supplier Services tab, the public profile, supplier cards and the inquiry inbox. Centavos show only when present.
+  - Services read "₱15,000 – ₱30,000 per event" or "From ₱800 per head".
+  - Packages read "₱50,000" (fixed), "From ₱20,000" (starting at), "₱20,000 – ₱35,000" (range) or "Price on request".
+- The public Services list now shows each service's price.
+
+### Verification
+- Frontend: lint clean; typecheck passed; `npx vitest run` 85 passed (new `price-format.test.ts`); build passed; `npx playwright test` 32 passed.
+
 ## 2026-12-20 - `composer dev` also runs the queue worker
 
 ### Changed

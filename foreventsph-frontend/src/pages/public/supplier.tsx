@@ -7,6 +7,7 @@ import { tabClass } from '@/components/profile/tab-class'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import { Button } from '@/components/ui/button'
 import { usePublicSeo } from '@/hooks/use-public-seo'
+import { PRICE_ON_REQUEST, packagePrice, peso, servicePrice } from '@/lib/format/price'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
 
 type Tab = 'work' | 'services' | 'about'
@@ -15,8 +16,6 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'services', label: 'Services' },
   { key: 'about', label: 'About' },
 ]
-const money = (value: string | number | null | undefined) =>
-  value == null ? 'Contact supplier' : new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 }).format(Number(value))
 
 /** Public supplier profile, Behance profile layout (ADR-0005, UI_UX_GUIDELINES §9). */
 export function SupplierPage() {
@@ -85,7 +84,7 @@ export function SupplierPage() {
         )}
       </ul>
       <p className="mt-5 text-sm text-muted-foreground">
-        Packages from <span className="font-semibold text-foreground">{money(supplier.min_package_price)}</span>
+        Packages from <span className="font-semibold text-foreground">{peso(supplier.min_package_price) ?? PRICE_ON_REQUEST}</span>
       </p>
       {supplier.contact.messenger_url && (
         <Button size="lg" className="mt-5 w-full" onClick={() => setInquiryOpen(true)}>
@@ -139,8 +138,7 @@ export function SupplierPage() {
                 <h3 className="text-lg font-semibold">{pkg.name}</h3>
                 {pkg.description && <p className="mt-2 text-sm text-muted-foreground">{pkg.description}</p>}
                 <p className="mt-4 font-semibold">
-                  {money(pkg.price_from)}
-                  {pkg.price_to ? ` – ${money(pkg.price_to)}` : ''}
+                  {packagePrice(pkg)}
                 </p>
                 {pkg.inclusions.length > 0 && (
                   <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-muted-foreground">
@@ -158,7 +156,7 @@ export function SupplierPage() {
               <ul className="mt-3 space-y-3">
                 {supplier.services.map((service, i) => (
                   <li key={i}>
-                    <p className="font-medium">{service.name}</p>
+                    <p className="font-medium">{service.name} <span className="font-normal text-muted-foreground">· {servicePrice(service)}</span></p>
                     {service.description && <p className="text-sm text-muted-foreground">{service.description}</p>}
                   </li>
                 ))}
