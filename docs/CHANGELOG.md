@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-21 - WP-2.3 Appreciations, view counts and Behance-style cards
+
+### Added
+- API: `PUT`/`DELETE /me/appreciations/{item}` (signed-in, one per user per photo, `422 OWN_BUSINESS` for the supplier's own members) and `POST /portfolio/{item}/views` (one per visitor per photo per day; a keyed daily hash, no IP or user agent stored; rows pruned after 2 days by `model:prune`, which runs once hosting has a scheduler). Tables `portfolio_appreciations`, `portfolio_views`; counters `portfolio_items.appreciations_count`, `views_count`.
+- API: feed items add `appreciations`, `views`, `appreciated`, `supplier.logo_url`; public suppliers add `appreciations`, `saves`, `views`, `preview_photos`; profile portfolio items add `appreciations`, `views`, `appreciated`. No ordering reads them.
+- SPA: Appreciate button in the photo viewer; views counted when a photo opens. Work card shows the supplier logo and the photo's appreciations and views. Supplier card copies Behance's People card: four photos, large logo, town, Verified and category badges, Appreciations · Saves · Photo views, and Message.
+
+### Changed
+- Supplier save totals are shown on supplier cards (aggregate only; owner decision 2026-12-20). The supplier card no longer shows a price.
+- Header: Explore, the wordmark and the phone search icon scroll to the top and reload the first page of work, even on Home. The photo viewer shows the supplier logo and puts the action rail beside the photo.
+
+### Verification
+- See `progress/HANDOFF.md` §3.
+
 ## 2026-12-20 - WP-2.2c Home laid out like Behance's Explore
 
 ### Added

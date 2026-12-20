@@ -85,7 +85,7 @@ test('E2E-05 guest sends an inquiry with consent and Messenger opens with the co
 })
 
 // Responsive and basic accessibility checks for the Phase 1 pages (UI_UX_GUIDELINES §13–§15).
-test('E2E-06 (WP-2.2) customer saves a supplier from a feed photo and finds it in Saved', async ({ page }) => {
+test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed photo, then finds the supplier in Saved', async ({ page }) => {
   await open(page, 'customer', '/?feed=all')
   await page.locator('article img').first().click()
   const viewer = page.getByRole('dialog', { name: /Photo by/ })
@@ -95,6 +95,9 @@ test('E2E-06 (WP-2.2) customer saves a supplier from a feed photo and finds it i
   await expect(viewer.getByRole('region', { name: 'More Like This' })).toBeVisible()
   await viewer.getByRole('button', { name: 'Save' }).click()
   await expect(viewer.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true')
+  // WP-2.3: appreciate the photo; the count goes from 3 to 4.
+  await viewer.getByRole('button', { name: 'Appreciate, 3' }).click()
+  await expect(viewer.getByRole('button', { name: 'Appreciated, 4' })).toHaveAttribute('aria-pressed', 'true')
   await viewer.getByRole('button', { name: 'Close' }).click()
 
   await page.getByLabel('Account menu').click()

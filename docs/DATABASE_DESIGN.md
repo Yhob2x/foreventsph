@@ -1083,6 +1083,14 @@ Columns: std, `user_id` FK→users **CASCADE** **UK**, `default_location_id` FK�
 Columns: `id`, `user_id` FK→users **CASCADE**, `supplier_id` FK→suppliers **CASCADE**, `created_at TIMESTAMP` (no `updated_at`).
 **UK** `(user_id, supplier_id)`. **Index** `(supplier_id)`. **Constraints (app).** The favorites list hides suppliers that are not publicly eligible. A supplier never sees *who* saved them; only aggregate counts are allowed [R]. **Soft delete: no.**
 
+#### `portfolio_appreciations`: Phase 2 (WP-2.3, implemented)
+**Purpose.** A signed-in user's appreciation of a portfolio photo.
+Columns: `id`, `user_id` FK→users **CASCADE**, `portfolio_item_id` FK→portfolio_items **CASCADE**, timestamps. **UK** `(user_id, portfolio_item_id)`. **Index** `(portfolio_item_id)`. `portfolio_items.appreciations_count` moves only when a row is really inserted or deleted. Never used for ranking; nobody sees *who* appreciated. **Soft delete: no.**
+
+#### `portfolio_views`: Phase 2 (WP-2.3, implemented)
+**Purpose.** De-duplicates photo views: one row per visitor per photo per day.
+Columns: `id`, `portfolio_item_id` FK→portfolio_items **CASCADE**, `visitor_hash CHAR(64)` (keyed daily SHA-256 of the user id, or IP + user agent; no raw IP or user agent stored), `viewed_on DATE`, `created_at`. **UK** `(portfolio_item_id, visitor_hash)`. **Index** `(viewed_on)`. Rows older than 2 days are pruned (`model:prune`); the count lives on `portfolio_items.views_count`.
+
 ### 6.7 Events
 
 #### `event_requests`: Phase 2 (capture); matching from Phase 3

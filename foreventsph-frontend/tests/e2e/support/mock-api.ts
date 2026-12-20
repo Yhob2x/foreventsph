@@ -16,7 +16,7 @@ const locs = [
 ]
 const feed = Array.from({ length: 8 }, (_, i) => {
   const [w, h] = sizes[i % 6]
-  return { id: itemId(i), caption: `Sample event photo ${i + 1}`, alt_text: 'Sample photo', image: { url: img(w, h, i), width: w, height: h, large_url: img(w, h, i) }, supplier: { slug: 'sample-studio-0', name: 'Sample Studio', category: { slug: 'photography', name: 'Photography' } } }
+  return { id: itemId(i), caption: `Sample event photo ${i + 1}`, alt_text: 'Sample photo', image: { url: img(w, h, i), width: w, height: h, large_url: img(w, h, i) }, appreciations: i === 0 ? 3 : 0, views: 40 + i, appreciated: false, supplier: { slug: 'sample-studio-0', name: 'Sample Studio', logo_url: null, category: { slug: 'photography', name: 'Photography' } } }
 })
 const publicSupplier = (slug: string) => ({
   slug, name: 'Sample Studio', tagline: 'Wedding and debut photography (sample data)', description: 'Synthetic description for browser tests only.', years_in_business: 5,
@@ -26,6 +26,8 @@ const publicSupplier = (slug: string) => ({
   packages: [{ name: 'Basic package', description: 'Sample package', category: cats[0], service: 'Event photography', price_type: 'fixed', price_from: '15000.00', price_to: null, min_guests: null, max_guests: 100, inclusions: ['6 hours'] }],
   portfolio: [0, 1, 2].map((i) => { const [w, h] = sizes[i]; return { id: itemId(i), caption: `Sample ${i + 1}`, alt_text: 'Sample photo', image_url: img(w, h, i), width: w, height: h } }),
   logo_url: null, cover_url: null,
+  // Synthetic counts for browser tests only (WP-2.3).
+  appreciations: 3, saves: 1, views: 120, preview_photos: [0, 1, 2, 3].map((i) => ({ url: img(sizes[i][0], sizes[i][1], i) })),
   contact: { email: null, phone: null, facebook: 'https://facebook.com/example', messenger_url: 'https://m.me/example' },
 })
 const me = (role: Role) => ({
@@ -77,6 +79,7 @@ export async function mockApi(page: Page, role: Role) {
     const favorite = path.match(/^\/me\/favorites\/([^/]+)$/)
     if (favorite && request.method() === 'PUT') return void saved.add(favorite[1]), route.fulfill({ status: 204 })
     if (favorite && request.method() === 'DELETE') return void saved.delete(favorite[1]), route.fulfill({ status: 204 })
+    if (/^\/me\/appreciations\/[^/]+$/.test(path) || /^\/portfolio\/[^/]+\/views$/.test(path)) return route.fulfill({ status: 204 })
     if (path === '/me/favorites') return json({ data: [...saved].reverse().map((slug) => ({ slug, saved_at: '2026-12-20T00:00:00Z', available: true, supplier: publicSupplier(slug) })) })
     if (request.method() !== 'GET') return json({ data: {} })
     if (path === '/me') return role === 'guest' ? json({ error: { code: 'UNAUTHENTICATED', message: 'Unauthenticated.' } }, 401) : json(me(role))

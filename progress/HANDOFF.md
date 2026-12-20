@@ -85,7 +85,13 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 - Frontend: `src/components/supplier/images-section.tsx` on `/supplier/profile`. The uploads stay disabled until the supplier confirms image rights.
 - Known limit: after a replacement, public pages show no logo or cover until the new image is processed (a few seconds with a worker running).
 
-## 3. Latest verification (2026-12-20, WP-2.2c)
+## 3. Latest verification (2026-12-21, WP-2.3)
+
+- API: `php artisan test` **198 passed**; `vendor/bin/pint --test` passed. Two new migrations ran on the local DB with `php artisan migrate` (no reset).
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **174 passed (28 files)**; `npm run build` + prerender passed; `npx playwright test` **44 passed** (E2E-06 also appreciates a photo).
+- Browser: Home Work and Suppliers tabs checked in screenshots at 1440 and 360 px with the mocked API.
+
+### Earlier (WP-2.2c)
 
 - API: `php artisan test` **181 passed** (no API change in WP-2.2c).
 - Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **155 passed (25 files)**; `npm run build` + prerender passed (6 routes); `npx playwright test` **44 passed** (E2E-04 checks the fixed footer bar).
@@ -124,6 +130,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 0. **WP-2.2 owner check:** sign in as a customer, click a Home feed photo: the viewer opens in place. Try More Like This, Copy link, Message, Save, Share. Open **Saved** from the avatar menu. On a profile, check Save under Message supplier and the hover details on Work.
 0b. **WP-2.2b owner check:** open http://localhost:5173/. Search "photo": the photo feed narrows. Click **Suppliers**: the supplier list shows with the same search. Open **Filter**, pick a location or tick Verified, Apply: the button shows the count. Open http://localhost:5173/explore: it lands on the Suppliers tab. Then decide on merging the branch into `main`.
 0c. **WP-2.2c owner check:** on branch `wp-2-2c-home-behance-layout`, open http://localhost:5173/. Click **Filter**: the left panel opens; pick a category or tick Verified and the grid changes at once; Escape closes it. Check the photo chips, the Sort menu (Suppliers tab), Personalize your feed (signed in), and scroll down: more work loads by itself and the footer bar stays at the bottom. Then decide on merging the branch into `main`.
+0d. **WP-2.3 owner check:** on branch `wp-2.3-appreciations-and-cards`, run `php artisan migrate` (adds two tables and two counters; no reset). Sign in as a customer, open a Home photo and click **Appreciate**: the button turns blue and the count shows on the card. Open the **Suppliers** tab: each card shows four photos, the logo, badges, the real totals and **Message**. Then decide on merging the branch into `main`.
 0a. ~~**WP-2.1 owner check:**~~ passed 2026-12-20. with `composer dev` and Vite running, open http://localhost:5173/sign-in in a private window and sign in with a Google account that is not the supplier account. Accept the terms, choose "I'm planning an event", pick topics, and check the **For you** feed. Then try **Account settings** (save a mobile number, Download my data). Deleting a test account is safe; it cannot sign in again and is anonymized after 30 days. Supplier accounts cannot be deleted from the page. Next WP after the check: WP-2.2 favorites.
 1. **Phase 1 signed off (2026-12-20).** The real-data run passed on 2026-12-20 with the owner's real supplier and a local admin:
    - Google sign-in, then the profile was built (logo, cover, portfolio, services, packages).
