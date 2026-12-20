@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-20: WP-1.12 browser checks added (Playwright, mocked API). Next: the owner's real-data run and Phase 1 sign-off._
+_Last updated 2026-12-20: real-data run complete. **Phase 1 is ready for owner sign-off.** Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
@@ -8,7 +8,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
 
-**Now building:** the Behance-style UX (ADR-0005) on top of the finished Phase 1 code. Done: blue look, supplier profile/editor, masonry feed, shared top bar, profile tabs. **Next is not more UI:** run the Phase 1 loop once with the owner's real test supplier and a real admin (§5), log defects, then Phase 1 sign-off.
+**Now:** Phase 1 is ready for owner sign-off (real-data run passed 2026-12-20). **Next is not more features:** sign off Phase 1, then the launch decisions in §6 (OD-11 legal, domain, hosting, mail). Phase 2 starts only when the owner approves it.
 
 **Behance reference (copy patterns, never name/logo/assets/text):** the owner's Behance screenshots (2026-12-20) are the reference. The mapping lives in `docs/UI_UX_GUIDELINES.md` §9 (feed, profile) and §11.1 (own-profile editor table). In short:
 
@@ -35,7 +35,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 ## 1. Current state
 
-Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 has drafts waiting for OD-11. WP-1.12 browser checks are in place; the real-data run and owner sign-off remain. No push or deployment has been made.
+Phase 1 MVP (Kabankalan City). The code is complete through WP-1.12; WP-1.11's Terms and Privacy are drafts waiting for OD-11. The real-data run passed on 2026-12-20. **Ready for owner sign-off.** No push or deployment has been made.
 
 | WP | State | Commit |
 |---|---|---|
@@ -96,12 +96,13 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 ## 5. Next steps (in order)
 
-1. **Real-data run of the Phase 1 loop** (CLAUDE.md rule 10). It is the last step before Phase 1 sign-off. Locations are loaded. It needs the owner to:
-   - create the admin account (see §4).
-
-   **Progress 2026-12-20:** admin created (local), the owner's supplier is published with a photo on Home, and 4 inquiries were sent through Messenger. Defects found and fixed on the way: uploads on Windows (`TEMP`/`TMP`), price wording, the service picker and optional message, professional Messenger text, and the website pasted into the slug field. Still to do: the admin decides the pending verification, and a guest search by category + Kabankalan City finds the supplier. Then Phase 1 sign-off. (The owner confirmed the inquiries in the Inquiries tab; the logo/cover status not refreshing was fixed.)
-
-   Google sign-in works and the owner's real test supplier exists (2026-12-20). Walk the loop by hand once: the supplier builds a profile (logo, cover, portfolio, services, packages) and submits evidence. The admin verifies and publishes. A guest finds the supplier by category and location and sends an inquiry. The supplier sees the inquiry in the inbox. Log each defect as a KI entry.
+1. **Owner sign-off of Phase 1.** The real-data run passed on 2026-12-20 with the owner's real supplier and a local admin:
+   - Google sign-in, then the profile was built (logo, cover, portfolio, services, packages).
+   - Submitted for review; the admin published the business. Evidence was submitted and the admin verified it (audit `supplier.verification.verified`).
+   - A guest search by Photography + City of Kabankalan, with and without `verified=1`, finds the business.
+   - Inquiries were sent to Messenger and appear in the supplier's Inquiries tab.
+   - Defects fixed during the run: uploads on Windows (`TEMP`/`TMP`), logo/cover status not refreshing, price wording, the service picker and optional message, professional Messenger text, and the website pasted into the slug field.
+   - Tip: in **Verification review**, click the submission card first. The decision buttons appear in the right-hand panel.
 2. **WP-1.12 (done, light by owner choice):** `npm run test:e2e` runs E2E-01…E2E-05 and layout checks in Edge at 1440 and 360 px with a mocked API (`tests/e2e/`). Server-side steps and leakage are covered by `php artisan test`. Owner decision 2026-12-20: keep QA light; the admin judges supplier identity by hand during verification. Add to `tests/e2e/phase1.pw.ts`, not new per-WP scripts.
 3. **WP-1.11 remainder**: when OD-11 is decided, replace the draft text in `src/pages/legal.tsx` with the approved text, remove the draft notice, and add the privacy (DPO) contact to `/contact`, Terms and Privacy.
 

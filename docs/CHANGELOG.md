@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Phase 1 real-data run passed; ready for owner sign-off
+
+- Real-data run (CLAUDE.md rule 10) with the owner's real supplier and a local admin:
+  - Profile built, then published and verified by the admin (audit `supplier.verification.verified`).
+  - A guest search by Photography + City of Kabankalan finds the business, including with `verified=1`.
+  - Inquiries reached Messenger and appear in the supplier's Inquiries tab.
+- The admin approve flow was confirmed in a browser against the local API (`POST /admin/verifications/{id}/approve` returned 200).
+- Phase 1 is marked **ready for owner sign-off** in the roadmap and HANDOFF. Not a deploy: going live still needs OD-11, OD-01, OD-09, OD-12 and separate approval.
+
 ## 2026-12-20 - Fix: logo and cover upload status did not update (owner report)
 
 ### Fixed

@@ -33,7 +33,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | Phase | Goal | Status | Exit gate |
 |---|---|---|---|
 | **0 Foundation** | Two working apps, environment, documentation, design system, schema/ERD | **Approved 2026-12-19** (local XAMPP MariaDB connection verified; Oracle MySQL 8 compatibility is separate if required by deployment) | Owner approves foundation and documents; local database connected; `gd`/`intl` available |
-| **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | **In progress** (WP-1.1-WP-1.9 implemented/partially complete; QA and remaining work packages open) | E2E: supplier onboarding → publish → guest finds → inquiry received |
+| **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | **Ready for owner sign-off (2026-12-20)**: WP-1.1–WP-1.15 done (WP-1.11 Terms/Privacy are drafts pending OD-11); WP-1.12 checks pass; real-data run passed | E2E: supplier onboarding → publish → guest finds → inquiry received |
 | **2 Customer and supplier workflows** | Customer accounts, favorites, event-request capture, inquiry management, notifications, supplier dashboard | Not started | E2E customer flows; privacy review |
 | **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | Not started | Matching correctness and fairness tests; lead-quality metrics reviewed |
 | **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | Not started | §20.4 validation gate met; pricing and terms approved; payment idempotency tests |
