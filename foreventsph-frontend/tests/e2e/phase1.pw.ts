@@ -50,7 +50,7 @@ test('E2E-04 guest searches by what and where, opens a profile and its gallery',
   await expect(page).toHaveURL(/\/suppliers\/sample-studio-0/)
   await expect(page.getByRole('heading', { level: 1, name: 'Sample Studio' })).toBeVisible()
   await page.locator('[id^="photo-"]').first().click()
-  await expect(page.getByRole('dialog', { name: 'Portfolio image viewer' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: /Photo by/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()
 
@@ -82,11 +82,29 @@ test('E2E-05 guest sends an inquiry with consent and Messenger opens with the co
 })
 
 // Responsive and basic accessibility checks for the Phase 1 pages (UI_UX_GUIDELINES §13–§15).
+test('E2E-06 (WP-2.2) customer saves a supplier from a feed photo and finds it in Saved', async ({ page }) => {
+  await open(page, 'customer', '/?feed=all')
+  await page.locator('article img').first().click()
+  const viewer = page.getByRole('dialog', { name: /Photo by/ })
+  await expect(viewer).toBeVisible()
+  await expect(page).toHaveURL(/\/\?feed=all$/)
+  await viewer.getByRole('button', { name: 'More Like This' }).click()
+  await expect(viewer.getByRole('region', { name: 'More Like This' })).toBeVisible()
+  await viewer.getByRole('button', { name: 'Save' }).click()
+  await expect(viewer.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true')
+  await viewer.getByRole('button', { name: 'Close' }).click()
+
+  await page.getByLabel('Account menu').click()
+  await page.getByRole('link', { name: 'Saved' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Saved' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Sample Studio/ }).first()).toBeVisible()
+})
+
 const pages: [Role, string][] = [
   ['guest', '/'], ['guest', '/explore'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
   ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'],
-  ['guest', '/sign-in'], ['customer', '/'], ['customer', '/topics?welcome=1'], ['customer', '/account'],
+  ['guest', '/sign-in'], ['customer', '/'], ['customer', '/topics?welcome=1'], ['customer', '/account'], ['customer', '/account/saved'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {

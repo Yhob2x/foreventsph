@@ -84,6 +84,7 @@ function SupplierAccount() {
           ))}
           <Link to={active ? `/supplier/${active.slug}/photos` : '/supplier/portfolio'} className={menuItem}>Manage photos</Link>
           <hr className="my-2 border-border" />
+          <Link to="/account/saved" className={menuItem}>Saved</Link>
           <Link to="/account" className={menuItem}>Account settings</Link>
           <Link to="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
           <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
@@ -122,6 +123,7 @@ function CustomerAccount({ name }: { name: string }) {
       >
         <p className="truncate px-3 py-2 font-semibold">{name}</p>
         <hr className="my-2 border-border" />
+        <Link to="/account/saved" className={menuItem}>Saved</Link>
         <Link to="/account" className={menuItem}>Account settings</Link>
         <Link to="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
         <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>

@@ -27,12 +27,13 @@ export const feedKey = (category: string, followed: string[] = []) => ['public-f
 export async function getFeed(
   category: string,
   cursor: string | null,
-  { followed = [], perPage = 24 }: { followed?: string[]; perPage?: number } = {},
+  { followed = [], perPage = 24, excludeSupplier }: { followed?: string[]; perPage?: number; excludeSupplier?: string } = {},
 ): Promise<FeedPage> {
   try {
     const params = {
       category: category || undefined,
       categories: !category && followed.length ? followed.join(',') : undefined,
+      exclude_supplier: excludeSupplier,
       cursor: cursor ?? undefined,
       per_page: perPage,
     }

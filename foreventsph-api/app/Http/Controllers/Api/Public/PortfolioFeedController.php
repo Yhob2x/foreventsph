@@ -23,6 +23,8 @@ class PortfolioFeedController extends Controller
             'category' => ['sometimes', 'string', 'max:160'],
             // Comma-separated slugs: the signed-in user's "For you" interests (WP-2.1).
             'categories' => ['sometimes', 'string', 'max:2000'],
+            // "More Like This" in the photo viewer leaves out the supplier being viewed (WP-2.2).
+            'exclude_supplier' => ['sometimes', 'string', 'max:160'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:48'],
             'cursor' => ['sometimes', 'string', 'max:500'],
         ]);
@@ -33,6 +35,9 @@ class PortfolioFeedController extends Controller
             ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))
             ->whereHas('supplier', function (Builder $q) use ($filters) {
                 $q->publiclyEligible();
+                if (! empty($filters['exclude_supplier'])) {
+                    $q->where('slug', '!=', $filters['exclude_supplier']);
+                }
                 $slugs = ! empty($filters['category'])
                     ? [$filters['category']]
                     : array_slice(array_filter(explode(',', $filters['categories'] ?? '')), 0, 20);

@@ -2,6 +2,31 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-2.2 favorites, photo viewer and More Like This
+
+### Added
+- API: `favorites` table (migration `2026_12_21_100000_create_favorites_table`, additive); `GET /me/favorites`, `PUT`/`DELETE /me/favorites/{slug}` (idempotent, throttle `favorites` 60/min). Unpublished saved suppliers show by slug only (US-M16-01); saving your own business returns `422 OWN_BUSINESS`. Data export lists favorites; `account:purge-deleted` removes them.
+- API: `GET /portfolio?exclude_supplier={slug}` for More Like This. `Supplier::scopeWithPublicCard` shares the card eager loads between discovery and favorites.
+- SPA: Behance-style `PhotoViewer` opened from Home feed photos and profile Work tiles: More Like This and Copy link on the photo; Profile, Message, Save and Share in the side rail; page scroll locked while open.
+- SPA: full-width **Save** under **Message supplier** on profiles; guests sign in and return with `?save=1`, which saves once. `/account/saved` page and **Saved** in the avatar menus. Hover details (caption, supplier) on profile Work tiles.
+
+### Changed
+- `UI_UX_GUIDELINES.md` FeedCard: a click opens the viewer in place (owner decision). `SchemaTest` no longer lists `favorites` as a later-phase table.
+
+### Verification
+- API `php artisan test` 175 passed; `vendor/bin/pint --test` passed.
+- Frontend `npm run lint` clean, `npm run typecheck` passed, `npx vitest run` 125 passed (24 files), `npm run build` + prerender passed, `npx playwright test` 44 passed (E2E-06 save flow added).
+
+## 2026-12-20 - Phase 2 scope: favorites, More Like This, appreciations and views
+
+Owner decisions after the WP-2.1 check passed.
+
+### Changed
+- WP-2.2 favorites now also covers a Behance-style **Save** button (profile sidebar, photo viewer, supplier cards) and a **More Like This** panel in the photo viewer. Design: `docs/superpowers/specs/2026-12-20-wp-2-2-favorites-design.md`.
+- New **WP-2.3 portfolio appreciations and view counts** (real counts only, display only, never change ranking). Former WP-2.3…WP-2.7 are renumbered WP-2.4…WP-2.8 in `DEVELOPMENT_ROADMAP.md`.
+- ADR-0005 item 5 amended to record both changes.
+- New **WP-2.4 "Best of foreventsPh"**: admin-picked photos in a curated Home section, never sold. Former WP-2.4…WP-2.8 renumbered WP-2.5…WP-2.9. The "Upgrade to Pro" band is noted under WP-4.1; paid Featured slots stay WP-4.4 (OD-04…OD-07).
+
 ## 2026-12-20 - Icons: Dafyn replaces Lucide
 
 Owner decision: use Dafyn icons (https://dafynicons.cv/, npm `dafyn` 0.4.0, MIT).

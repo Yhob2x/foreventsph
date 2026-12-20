@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MediaProcessingStatus;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\Concerns\HasPublicUlid;
@@ -56,6 +57,19 @@ class Supplier extends Model
             ->whereNotNull('facebook_url') // Messenger inquiry channel (owner decision 2026-12-20)
             ->whereHas('categories', fn (Builder $q) => $q->where('supplier_categories.is_active', true))
             ->whereHas('serviceAreas', fn (Builder $q) => $q->where('locations.is_active', true));
+    }
+
+    /** Relations and counts a public supplier card needs (discovery lists, saved suppliers). */
+    public function scopeWithPublicCard(Builder $query): void
+    {
+        $query->with([
+            'baseLocation' => fn ($q) => $q->where('locations.is_active', true)->with('parent'),
+            'categories' => fn ($q) => $q->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
+            'serviceAreas' => fn ($q) => $q->where('locations.is_active', true)->orderBy('locations.name')->with('parent'),
+            'logo', 'cover',
+        ])->withCount(['portfolioItems as public_portfolio_count' => fn ($q) => $q
+            ->where('visibility', 'visible')->where('moderation_status', 'approved')
+            ->whereHas('mediaAsset', fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))]);
     }
 
     /** @return BelongsTo<Location, $this> */

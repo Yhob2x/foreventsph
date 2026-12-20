@@ -60,6 +60,16 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsToMany(SupplierCategory::class, 'user_category_interests')->withTimestamps();
     }
 
+    /**
+     * Suppliers this user saved (WP-2.2). Private to the user.
+     *
+     * @return BelongsToMany<Supplier, $this>
+     */
+    public function favoriteSuppliers(): BelongsToMany
+    {
+        return $this->belongsToMany(Supplier::class, 'favorites')->withTimestamps();
+    }
+
     /** @return BelongsToMany<Supplier, $this> */
     public function suppliers(): BelongsToMany
     {

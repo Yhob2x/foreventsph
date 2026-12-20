@@ -25,7 +25,7 @@ class SchemaTest extends TestCase
 
     /** Tables that belong to later phases and must not exist yet. */
     private const LATER_PHASE_TABLES = [
-        'customer_profiles', 'favorites', 'event_requests', 'inquiry_messages', 'lead_matches',
+        'customer_profiles', 'event_requests', 'inquiry_messages', 'lead_matches',
         'lead_distributions', 'supplier_proposals', 'supplier_subscriptions', 'subscription_payments',
         'payment_transactions', 'featured_placements', 'supplier_reviews',
     ];
@@ -82,7 +82,7 @@ class SchemaTest extends TestCase
 
     public function test_phase_1_migrations_roll_back_and_reapply_cleanly(): void
     {
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 32]));
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 33]));
 
         foreach (self::PHASE_1_TABLES as $table) {
             $this->assertFalse(Schema::hasTable($table), "Table {$table} survived rollback");

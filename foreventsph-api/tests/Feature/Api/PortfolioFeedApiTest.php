@@ -102,6 +102,19 @@ class PortfolioFeedApiTest extends TestCase
         $this->getJson('/api/v1/portfolio?per_page=100')->assertUnprocessable();
     }
 
+    public function test_feed_excludes_a_supplier(): void
+    {
+        $a = $this->supplier('photography');
+        $b = $this->supplier('photography');
+        $this->photo($a);
+        $this->photo($b);
+
+        $this->getJson("/api/v1/portfolio?category=photography&exclude_supplier={$a->slug}")->assertOk()
+            ->assertJsonPath('data.*.supplier.slug', [$b->slug]);
+        $this->getJson('/api/v1/portfolio?category=photography&exclude_supplier=no-such-supplier')->assertOk()
+            ->assertJsonCount(2, 'data');
+    }
+
     public function test_for_you_feed_filters_by_several_categories(): void
     {
         $this->photo($this->supplier('photography'));
