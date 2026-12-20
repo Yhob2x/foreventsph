@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Phase 2 scope: favorites, More Like This, appreciations and views
+
+Owner decisions after the WP-2.1 check passed.
+
+### Changed
+- WP-2.2 favorites now also covers a Behance-style **Save** button (profile sidebar, photo viewer, supplier cards) and a **More Like This** panel in the photo viewer. Design: `docs/superpowers/specs/2026-12-20-wp-2-2-favorites-design.md`.
+- New **WP-2.3 portfolio appreciations and view counts** (real counts only, display only, never change ranking). Former WP-2.3…WP-2.7 are renumbered WP-2.4…WP-2.8 in `DEVELOPMENT_ROADMAP.md`.
+- ADR-0005 item 5 amended to record both changes.
+
 ## 2026-12-20 - Icons: Dafyn replaces Lucide
 
 Owner decision: use Dafyn icons (https://dafynicons.cv/, npm `dafyn` 0.4.0, MIT).

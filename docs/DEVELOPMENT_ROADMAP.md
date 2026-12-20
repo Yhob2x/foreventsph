@@ -96,11 +96,12 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 |---|---|---|---|---|
 | WP-2.1 | Customer registration, login, profile, settings, account deletion, data export | M15 | Done 2026-12-20 (Google only, ADR-0006); awaiting owner check with a real Google account | Phase 1 exit |
 | WP-2.2 | Favorites | M16 | Not started | WP-2.1 |
-| WP-2.3 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |
-| WP-2.4 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Not started | WP-2.1 |
-| WP-2.5 | Notifications (in-app + email) | M19 | Not started | WP-2.4, OD-16 |
-| WP-2.6 | Supplier dashboard (status, completeness, counts per analytics level) | M20 | Not started | WP-2.4 |
-| WP-2.7 | Phase 2 QA: E2E-06…E2E-08, privacy review, leakage tests, docs | — | Not started | WP-2.1…WP-2.6, OD-10 (if staff accounts), OD-11 |
+| WP-2.3 | Portfolio appreciations and view counts (real counts only, display only, never change ranking) | — | Not started (owner decision 2026-12-20) | WP-2.2 |
+| WP-2.4 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |
+| WP-2.5 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Not started | WP-2.1 |
+| WP-2.6 | Notifications (in-app + email) | M19 | Not started | WP-2.5, OD-16 |
+| WP-2.7 | Supplier dashboard (status, completeness, counts per analytics level) | M20 | Not started | WP-2.5 |
+| WP-2.8 | Phase 2 QA: E2E-06…E2E-08, privacy review, leakage tests, docs | — | Not started | WP-2.1…WP-2.7, OD-10 (if staff accounts), OD-11 |
 
 **Exit gate:** E2E customer flows pass; privacy review completed.
 
