@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-1.14 Behance-style supplier profile and editor
+
+### Changed
+- Shared `ProfileLayout` (`src/components/profile/`): full-width banner (cover photo or blue gradient), round logo overlapping it, left info column, underlined tabs, CSS-columns `Masonry`.
+- Public `/suppliers/{slug}`: banner, logo, name, Verified line, info rows (categories, base location, service areas, website), "Packages from", **Message Supplier** pill; tabs Work (masonry portfolio + lightbox) · Services · About.
+- Own `/supplier/profile`: same layout as the public page plus edit controls: "Upload a cover photo · best at 3200 × 600 px" pill and camera button on the logo (open the logo/cover dialog), grey "+ Add …" rows that open **Edit profile info** at the right section, Edit profile info pill (all profile sections in a dialog), View public profile (when published), **Get the Verified badge** card, Work tab with an empty state ("Upload your first photos" → Add photos), Services and Inquiries tabs, floating **Profile checklist** with a progress ring from the API's completeness score.
+- Removed the unused `CompletenessPanel`; test setup stubs `scrollIntoView` (jsdom).
+
+### Verification
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npm test` 77 passed (15 files); `npm run build` passed.
+- Not run: the pages in a browser with a real supplier (no supplier account yet).
+
 ## 2026-12-20 - WP-1.13 Behance visual refresh
 
 ### Changed

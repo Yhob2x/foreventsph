@@ -17,6 +17,10 @@ vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
   return { ...actual, getBusiness: vi.fn(), updateBusiness: vi.fn(), uploadBusinessImage: vi.fn(), replaceSelection: vi.fn(), getEntitlements: vi.fn() }
 })
+vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
+  return { ...actual, getPortfolio: vi.fn(async () => []) }
+})
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
   return { ...actual, listCategories: vi.fn(), listEventTypes: vi.fn(), listLocations: vi.fn() }
@@ -52,11 +56,18 @@ beforeEach(() => {
   ])
 })
 
+/** The profile sections live in the "Edit profile info" dialog (UI_UX_GUIDELINES §11.1). */
+async function openEditor(user: ReturnType<typeof userEvent.setup>) {
+  renderRoute('/supplier/profile')
+  await user.click(await screen.findByRole('button', { name: 'Edit profile info' }))
+}
+
 describe('supplier business profile', () => {
   it('uploads a logo only after the rights confirmation and shows processing', async () => {
     const user = userEvent.setup()
     supplier.uploadBusinessImage.mockResolvedValue(createBusiness({ logo: { processing_status: 'pending', url: null } }))
     renderRoute('/supplier/profile')
+    await user.click(await screen.findByRole('button', { name: 'Change logo' }))
 
     const input = await screen.findByLabelText('Logo')
     expect(input).toBeDisabled()
@@ -68,12 +79,18 @@ describe('supplier business profile', () => {
     expect(await screen.findByText(/Processing\. It appears here/)).toBeInTheDocument()
   })
 
-  it('shows completeness and what is missing', async () => {
+  it('shows the Behance-style profile with the checklist, add rows and empty work state', async () => {
+    const user = userEvent.setup()
     renderRoute('/supplier/profile')
 
-    expect(await screen.findByRole('heading', { name: 'Business profile' })).toBeInTheDocument()
-    expect(screen.getByRole('progressbar', { name: 'Profile completeness' })).toHaveAttribute('aria-valuenow', '0')
-    expect(screen.getByText('Add a short tagline')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Test Supplier' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Profile 0% complete' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add tagline' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Upload your first photos' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start verification' })).toHaveAttribute('href', '/supplier/verification')
+
+    await user.click(screen.getByRole('button', { name: 'Add a short tagline' }))
+    expect(await screen.findByRole('dialog', { name: 'Edit profile info' })).toBeInTheDocument()
   })
 
   it('saves business details and shows server validation on the web address', async () => {
@@ -86,7 +103,7 @@ describe('supplier business profile', () => {
         details: { slug: ['This web address is already taken. Try another one.'] },
       }),
     )
-    renderRoute('/supplier/profile')
+    await openEditor(user)
 
     const slug = await screen.findByLabelText('Web address')
     await user.clear(slug)
@@ -108,7 +125,7 @@ describe('supplier business profile', () => {
   it('saves contact details, sending empty fields as null', async () => {
     const user = userEvent.setup()
     supplier.updateBusiness.mockResolvedValue(createBusiness({ public_phone: '+639171234567' }))
-    renderRoute('/supplier/profile')
+    await openEditor(user)
 
     await user.selectOptions(await screen.findByLabelText('Where your business is based'), 'kabankalan-city')
     await user.type(screen.getByLabelText('Public phone (optional)'), '0917 123 4567')
@@ -124,7 +141,7 @@ describe('supplier business profile', () => {
 
   it('rejects a social link that is not https before sending', async () => {
     const user = userEvent.setup()
-    renderRoute('/supplier/profile')
+    await openEditor(user)
 
     await user.type(await screen.findByLabelText('Facebook page (optional)'), 'facebook.com/test')
     await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
@@ -136,7 +153,7 @@ describe('supplier business profile', () => {
   it('saves categories with the chosen main category first', async () => {
     const user = userEvent.setup()
     supplier.replaceSelection.mockResolvedValue(createBusiness())
-    renderRoute('/supplier/profile')
+    await openEditor(user)
 
     const section = (await screen.findByRole('heading', { name: 'Categories' })).closest('section')!
     await user.click(within(section).getByLabelText('Photography'))
@@ -154,7 +171,7 @@ describe('supplier business profile', () => {
     supplier.getBusiness.mockResolvedValue(
       createBusiness({ categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true }] }),
     )
-    renderRoute('/supplier/profile')
+    await openEditor(user)
 
     const section = (await screen.findByRole('heading', { name: 'Categories' })).closest('section')!
     await user.click(within(section).getByLabelText('Photography'))
@@ -166,7 +183,7 @@ describe('supplier business profile', () => {
 
   it('stops at the plan limit for service areas and explains why', async () => {
     const user = userEvent.setup()
-    renderRoute('/supplier/profile')
+    await openEditor(user)
 
     const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
     expect(await within(section).findByText('0 of 2 chosen · Free plan limit')).toBeInTheDocument()
@@ -188,7 +205,7 @@ describe('supplier business profile', () => {
         details: { service_areas: ['Your current plan allows up to 3 service areas.'] },
       }),
     )
-    renderRoute('/supplier/profile')
+    await openEditor(user)
 
     const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
     await user.click(within(section).getByLabelText(/City of Kabankalan/))
@@ -199,7 +216,7 @@ describe('supplier business profile', () => {
 
   it('explains when no places are open yet', async () => {
     taxonomy.listLocations.mockResolvedValue([])
-    renderRoute('/supplier/profile')
+    await openEditor(userEvent.setup())
 
     expect(await screen.findByText(/No places are open yet. foreventsPh starts in Kabankalan City; places/)).toBeInTheDocument()
   })
