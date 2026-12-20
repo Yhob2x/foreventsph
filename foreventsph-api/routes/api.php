@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InterestController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
@@ -91,6 +92,8 @@ Route::prefix('v1')
             Route::get('/me/favorites', [FavoriteController::class, 'index'])->name('me.favorites.index');
             Route::put('/me/favorites/{supplier:slug}', [FavoriteController::class, 'update'])->middleware('throttle:favorites')->name('me.favorites.update');
             Route::delete('/me/favorites/{supplier:slug}', [FavoriteController::class, 'destroy'])->middleware('throttle:favorites')->name('me.favorites.destroy');
+            Route::put('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'update'])->middleware('throttle:appreciations')->name('me.appreciations.update');
+            Route::delete('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'destroy'])->middleware('throttle:appreciations')->name('me.appreciations.destroy');
         });
 
         // Supplier business profile (M09). Members only, enforced by SupplierPolicy (non-members get 404).

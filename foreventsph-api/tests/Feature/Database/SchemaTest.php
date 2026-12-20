@@ -82,7 +82,9 @@ class SchemaTest extends TestCase
 
     public function test_phase_1_migrations_roll_back_and_reapply_cleanly(): void
     {
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 33]));
+        // Everything after Laravel's three base migrations (users, cache, jobs); later work packages add more.
+        $steps = count(glob(database_path('migrations/*.php'))) - 3;
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => $steps]));
 
         foreach (self::PHASE_1_TABLES as $table) {
             $this->assertFalse(Schema::hasTable($table), "Table {$table} survived rollback");

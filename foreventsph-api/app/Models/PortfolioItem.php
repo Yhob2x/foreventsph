@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\MediaProcessingStatus;
 use App\Enums\ModerationStatus;
 use App\Enums\PortfolioItemType;
 use App\Enums\PortfolioItemVisibility;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -27,7 +29,21 @@ class PortfolioItem extends Model
             'visibility' => PortfolioItemVisibility::class,
             'moderation_status' => ModerationStatus::class,
             'rights_attested_at' => 'datetime',
+            'appreciations_count' => 'integer',
+            'views_count' => 'integer',
         ];
+    }
+
+    /**
+     * Photos anyone may see: visible, approved, processed into public variants, from a publicly
+     * eligible supplier. The feed, appreciations and view counting share this rule (WP-2.3).
+     */
+    public function scopePubliclyVisible(Builder $query): void
+    {
+        $query->where('visibility', 'visible')
+            ->where('moderation_status', 'approved')
+            ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))
+            ->whereHas('supplier', fn (Builder $q) => $q->publiclyEligible());
     }
 
     /** @return BelongsTo<Supplier, $this> */

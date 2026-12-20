@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\Public;
 
-use App\Enums\MediaProcessingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
@@ -37,11 +36,9 @@ class PortfolioFeedController extends Controller
         ]);
 
         $page = PortfolioItem::query()
-            ->where('visibility', 'visible')
-            ->where('moderation_status', 'approved')
-            ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))
+            ->publiclyVisible()
             ->whereHas('supplier', function (Builder $q) use ($filters) {
-                $q->publiclyEligible()->matchingDiscovery(Arr::only($filters, ['q', 'location', 'event', 'max_price', 'verified']));
+                $q->matchingDiscovery(Arr::only($filters, ['q', 'location', 'event', 'max_price', 'verified']));
                 if (! empty($filters['exclude_supplier'])) {
                     $q->where('slug', '!=', $filters['exclude_supplier']);
                 }
