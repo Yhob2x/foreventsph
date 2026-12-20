@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Check } from 'lucide-react'
+import { CheckIcon } from 'dafyn'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -73,7 +73,7 @@ export function SupplierWelcomePage() {
                         <span className="text-lg font-semibold">{category.name}</span>
                         {on && (
                           <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium">
-                            <Check aria-hidden="true" className="size-4" />
+                            <CheckIcon aria-hidden="true" className="size-4" />
                             {position === 0 ? 'Main' : 'Selected'}
                           </span>
                         )}

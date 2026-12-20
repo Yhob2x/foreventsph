@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Camera, Globe, ImageUp, MapPin, MessageCircle, Navigation, Plus, ShieldCheck, Tag, Upload } from 'lucide-react'
+import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useLocation, useNavigate, useOutlet, useParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -106,32 +106,32 @@ export function SupplierProfilePage() {
     <>
       {data.verification_status === 'verified' && (
         <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-success">
-          <BadgeCheck aria-hidden="true" className="size-4" /> Verified business
+          <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
         </p>
       )}
       <p className="mt-2 text-sm text-muted-foreground">{published ? 'Published' : 'Draft — not visible to customers'}</p>
       <ul className="mt-5 grid gap-1">
-        {data.tagline ? <InfoRow icon={<Plus />}>{data.tagline}</InfoRow> : <AddRow icon={<Plus />} label="Add tagline" onClick={() => edit('details')} />}
-        {main ? <InfoRow icon={<Tag />}>{main.name}</InfoRow> : <AddRow icon={<Tag />} label="Add main category" onClick={() => edit('categories')} />}
+        {data.tagline ? <InfoRow icon={<PlusIcon />}>{data.tagline}</InfoRow> : <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
+        {main ? <InfoRow icon={<TagIcon />}>{main.name}</InfoRow> : <AddRow icon={<TagIcon />} label="Add main category" onClick={() => edit('categories')} />}
         {data.base_location ? (
-          <InfoRow icon={<MapPin />}>{data.base_location.name}</InfoRow>
+          <InfoRow icon={<MapPinIcon />}>{data.base_location.name}</InfoRow>
         ) : (
-          <AddRow icon={<MapPin />} label="Add base location" onClick={() => edit('contact')} />
+          <AddRow icon={<MapPinIcon />} label="Add base location" onClick={() => edit('contact')} />
         )}
         {data.service_areas.length ? (
-          <InfoRow icon={<Navigation />}>Serves {data.service_areas.map((a) => a.name).join(', ')}</InfoRow>
+          <InfoRow icon={<NavigationArrowIcon />}>Serves {data.service_areas.map((a) => a.name).join(', ')}</InfoRow>
         ) : (
-          <AddRow icon={<Navigation />} label="Add service areas" onClick={() => edit('service-areas')} />
+          <AddRow icon={<NavigationArrowIcon />} label="Add service areas" onClick={() => edit('service-areas')} />
         )}
         {data.facebook_url ? (
-          <InfoRow icon={<MessageCircle />}>{data.facebook_url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
+          <InfoRow icon={<ChatIcon />}>{data.facebook_url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
         ) : (
-          <AddRow icon={<MessageCircle />} label="Add Facebook Page (required)" onClick={() => edit('contact')} />
+          <AddRow icon={<ChatIcon />} label="Add Facebook Page (required)" onClick={() => edit('contact')} />
         )}
         {web ? (
-          <InfoRow icon={<Globe />}>{web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
+          <InfoRow icon={<GlobeIcon />}>{web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
         ) : (
-          <AddRow icon={<Globe />} label="Add website" onClick={() => edit('contact')} />
+          <AddRow icon={<GlobeIcon />} label="Add website" onClick={() => edit('contact')} />
         )}
       </ul>
       <div className="mt-6 grid gap-3">
@@ -144,7 +144,7 @@ export function SupplierProfilePage() {
       </div>
       {data.verification_status !== 'verified' && (
         <section aria-labelledby="verify-card" className="mt-6 rounded-lg border border-border p-5">
-          <ShieldCheck aria-hidden="true" className="size-8 text-brand" />
+          <ShieldCheckIcon aria-hidden="true" className="size-8 text-brand" />
           <h2 id="verify-card" className="mt-3 font-semibold">Get the Verified badge</h2>
           <p className="mt-1 text-sm text-muted-foreground">Show customers your business is real. An admin reviews your documents.</p>
           <Button asChild variant="outline" className="mt-4 w-full">
@@ -163,7 +163,7 @@ export function SupplierProfilePage() {
         bannerUrl={data.cover?.url}
         bannerAction={
           <button type="button" onClick={() => setImagesOpen(true)} className="flex items-center gap-3 rounded-full bg-foreground/90 px-5 py-3 text-left text-white hover:bg-foreground">
-            <ImageUp aria-hidden="true" className="size-5 shrink-0" />
+            <ImagePlusIcon aria-hidden="true" className="size-5 shrink-0" />
             <span>
               <span className="block text-sm font-semibold">{data.cover?.url ? 'Change cover photo' : 'Upload a cover photo'}</span>
               <span className="block text-xs text-white/80">Best at 3200 × 600 px</span>
@@ -173,7 +173,7 @@ export function SupplierProfilePage() {
         avatarUrl={data.logo?.url}
         avatarAction={
           <button type="button" onClick={() => setImagesOpen(true)} aria-label="Change logo" className="flex size-10 items-center justify-center rounded-full border-2 border-white bg-primary text-white hover:bg-brand-hover">
-            <Camera aria-hidden="true" className="size-5" />
+            <CameraIcon aria-hidden="true" className="size-5" />
           </button>
         }
         side={outlet ? <div className="hidden lg:block">{side}</div> : side}
@@ -200,7 +200,7 @@ export function SupplierProfilePage() {
               <p role="status" className="text-muted-foreground">Loading your photos…</p>
             ) : items.length === 0 ? (
               <div className="flex flex-col items-center rounded-lg border border-dashed border-border bg-muted/50 px-6 py-20 text-center">
-                <Upload aria-hidden="true" className="size-12 text-brand" />
+                <UploadIcon aria-hidden="true" className="size-12 text-brand" />
                 <h3 className="mt-4 text-xl font-semibold">Upload your first photos</h3>
                 <p className="mt-2 max-w-md text-muted-foreground">Show your best event work. Customers choose suppliers by their photos.</p>
                 <Button variant="outline" size="lg" className="mt-6" onClick={() => void navigate(`/supplier/${data.slug}/photos`)}>Add photos</Button>

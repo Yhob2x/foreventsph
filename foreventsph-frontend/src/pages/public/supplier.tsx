@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Globe, MapPin, Navigation, Tag } from 'lucide-react'
+import { BadgeCheckIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, TagIcon } from 'dafyn'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
@@ -65,18 +65,18 @@ export function SupplierPage() {
     <>
       {supplier.verification_status === 'verified' && (
         <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-success">
-          <BadgeCheck aria-hidden="true" className="size-4" /> Verified business
+          <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
         </p>
       )}
       {supplier.tagline && <p className="mt-3 text-muted-foreground">{supplier.tagline}</p>}
       <ul className="mt-5 grid gap-1">
-        {supplier.categories.length > 0 && <InfoRow icon={<Tag />}>{supplier.categories.map((c) => c.name).join(', ')}</InfoRow>}
-        {supplier.base_location && <InfoRow icon={<MapPin />}>{supplier.base_location.name}</InfoRow>}
+        {supplier.categories.length > 0 && <InfoRow icon={<TagIcon />}>{supplier.categories.map((c) => c.name).join(', ')}</InfoRow>}
+        {supplier.base_location && <InfoRow icon={<MapPinIcon />}>{supplier.base_location.name}</InfoRow>}
         {supplier.service_areas.length > 0 && (
-          <InfoRow icon={<Navigation />}>Serves {supplier.service_areas.map((a) => a.name).join(', ')}</InfoRow>
+          <InfoRow icon={<NavigationArrowIcon />}>Serves {supplier.service_areas.map((a) => a.name).join(', ')}</InfoRow>
         )}
         {web && (
-          <InfoRow icon={<Globe />}>
+          <InfoRow icon={<GlobeIcon />}>
             <a href={web} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">
               {web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
             </a>

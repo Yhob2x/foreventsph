@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CircleAlert, CircleCheck, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
+import { AlertCircleIcon, CheckCircleIcon, LoaderIcon, RefreshIcon, WarningIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
@@ -28,28 +28,28 @@ export function ApiStatus() {
           disabled={query.isFetching}
           aria-label="Check API connection again"
         >
-          <RefreshCw aria-hidden className={query.isFetching ? 'animate-spin' : undefined} />
+          <RefreshIcon aria-hidden className={query.isFetching ? 'animate-spin' : undefined} />
           Recheck
         </Button>
       </div>
 
       <div className="mt-5" role="status" aria-live="polite">
         {query.isPending ? (
-          <StatusLine icon={<LoaderCircle aria-hidden className="size-5 animate-spin text-muted-foreground" />}>
+          <StatusLine icon={<LoaderIcon aria-hidden className="size-5 animate-spin text-muted-foreground" />}>
             Checking the API…
           </StatusLine>
         ) : query.isError ? (
-          <StatusLine icon={<CircleAlert aria-hidden className="size-5 text-destructive" />}>
+          <StatusLine icon={<AlertCircleIcon aria-hidden className="size-5 text-destructive" />}>
             <span className="font-medium text-destructive">API unreachable.</span>{' '}
             {query.error instanceof ApiError ? query.error.message : 'Unexpected error.'}
           </StatusLine>
         ) : query.data.status === 'ok' ? (
-          <StatusLine icon={<CircleCheck aria-hidden className="size-5 text-success" />}>
+          <StatusLine icon={<CheckCircleIcon aria-hidden className="size-5 text-success" />}>
             <span className="font-medium text-success">Connected.</span> API {query.data.version} and database are
             healthy.
           </StatusLine>
         ) : (
-          <StatusLine icon={<TriangleAlert aria-hidden className="size-5 text-warning" />}>
+          <StatusLine icon={<WarningIcon aria-hidden className="size-5 text-warning" />}>
             <span className="font-medium text-warning">API reachable, database unavailable.</span> Check the MySQL
             settings in the API&apos;s .env.
           </StatusLine>

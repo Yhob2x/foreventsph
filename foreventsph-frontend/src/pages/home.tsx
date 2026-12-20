@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
+import { SearchIcon } from 'dafyn'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -63,7 +63,7 @@ export function HomePage() {
         <form role="search" aria-label="Find suppliers" onSubmit={search} className="flex w-full flex-col gap-2 sm:flex-row lg:max-w-2xl">
           <label htmlFor="home-what" className="sr-only">What do you need?</label>
           <div className="relative flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+            <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
             <input id="home-what" name="q" type="search" placeholder="Photographer, catering, lights…" className="h-11 w-full rounded-full border border-border bg-white pr-4 pl-11 text-base focus:border-ring" />
           </div>
           <label htmlFor="home-where" className="sr-only">Where is your event?</label>

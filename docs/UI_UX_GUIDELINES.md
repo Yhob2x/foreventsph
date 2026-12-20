@@ -218,7 +218,7 @@ Same shell as supplier (sidebar), denser tables. Sections: Overview · Verificat
 | State | Standard |
 |---|---|
 | Loading | Skeletons for known layouts, inline spinner plus text for actions (implemented in `ApiStatus`). Never a blank page. Announce via `role="status"` / `aria-live="polite"`. |
-| Empty | Icon (Lucide, muted) + one-sentence explanation + one primary next action. Distinguish "no data yet" from "no results for these filters" (offer "Clear filters"). |
+| Empty | Icon (Dafyn, muted) + one-sentence explanation + one primary next action. Distinguish "no data yet" from "no results for these filters" (offer "Clear filters"). |
 | Error | Plain-language message, what the user can do, retry button. Network errors use the API client's normalized message. Show `requestId` in a small "Error reference" line for support. Field errors are inline. |
 | Success | Inline confirmation or toast. Honest wording (§16). |
 | Disabled | `opacity-50`, `cursor-not-allowed`, plus an explanation nearby when not obvious ("Upgrade to add more photos"). |

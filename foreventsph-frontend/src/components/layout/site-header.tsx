@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LogOut, Menu, Search } from 'lucide-react'
+import { LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
@@ -31,7 +31,7 @@ function HeaderSearch() {
     <form role="search" onSubmit={submit} className="hidden flex-1 md:block md:max-w-xl">
       <label htmlFor="header-search" className="sr-only">Search suppliers</label>
       <div className="relative">
-        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+        <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
           id="header-search"
           name="q"
@@ -87,7 +87,7 @@ function SupplierAccount() {
           <Link to="/account" className={menuItem}>Account settings</Link>
           <Link to="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
           <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
-            <LogOut aria-hidden="true" className="size-4" />
+            <LogOutIcon aria-hidden="true" className="size-4" />
             {signOut.isPending ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
@@ -125,7 +125,7 @@ function CustomerAccount({ name }: { name: string }) {
         <Link to="/account" className={menuItem}>Account settings</Link>
         <Link to="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
         <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
-          <LogOut aria-hidden="true" className="size-4" />
+          <LogOutIcon aria-hidden="true" className="size-4" />
           {signOut.isPending ? 'Signing out…' : 'Sign out'}
         </button>
       </div>
@@ -155,7 +155,7 @@ export function SiteHeader() {
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
           {/* Phones: the search pill is hidden, so offer a search icon (UI_UX_GUIDELINES §8). */}
           <Link to="/explore" aria-label="Search suppliers" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
-            <Search aria-hidden="true" className="size-5" />
+            <SearchIcon aria-hidden="true" className="size-5" />
           </Link>
           {isSupplier ? (
             <SupplierAccount />
@@ -169,7 +169,7 @@ export function SiteHeader() {
               <Link to="/supplier/register" className={`inline-flex ${pill}`}>For suppliers</Link>
               <details className="relative sm:hidden">
                 <summary aria-label="Menu" className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-muted [&::-webkit-details-marker]:hidden">
-                  <Menu aria-hidden="true" className="size-5" />
+                  <MenuIcon aria-hidden="true" className="size-5" />
                 </summary>
                 <div onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')} className="absolute right-0 z-40 mt-2 w-56 rounded-lg border border-border bg-white p-2 shadow-md">
                   <Link to="/sign-in" className={menuItem}>Sign in</Link>

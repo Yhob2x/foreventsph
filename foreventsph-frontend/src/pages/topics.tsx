@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Loader2 } from 'lucide-react'
+import { CheckIcon, LoaderIcon } from 'dafyn'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -101,7 +101,7 @@ function TopicPicker({ me }: { me: Me }) {
 
       {save.isPending && (
         <div role="status" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-foreground/90 px-6 backdrop-blur-sm text-center text-white">
-          <Loader2 aria-hidden="true" className="size-10 animate-spin motion-reduce:animate-none" />
+          <LoaderIcon aria-hidden="true" className="size-10 animate-spin motion-reduce:animate-none" />
           <p className="text-3xl font-bold tracking-tight">Building your feed</p>
           <p className="text-lg text-white/85">Gathering {listNames(names)} work…</p>
         </div>
@@ -150,7 +150,7 @@ function TopicTile({ category, on, onToggle }: { category: PublicCategory; on: b
         <span className="text-lg font-semibold">{category.name}</span>
         {on && (
           <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-white">
-            <Check aria-hidden="true" className="size-4" />
+            <CheckIcon aria-hidden="true" className="size-4" />
             <span className="sr-only">Selected</span>
           </span>
         )}

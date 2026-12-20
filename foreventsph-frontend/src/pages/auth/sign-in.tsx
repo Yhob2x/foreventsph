@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, PartyPopper, Store } from 'lucide-react'
+import { ChevronRightIcon, PartyPopperIcon, StoreFrontIcon } from 'dafyn'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -167,18 +167,18 @@ function RoleStep({
       <ul className="mt-6 grid gap-5 sm:grid-cols-2">
         <li>
           <button type="button" className={roleCard} disabled={busy} onClick={onPlanner}>
-            <PartyPopper aria-hidden="true" className="size-12 text-brand-strong" />
+            <PartyPopperIcon aria-hidden="true" className="size-12 text-brand-strong" />
             <span className="inline-flex items-center gap-1 text-xl font-semibold">
-              I’m planning an event <ChevronRight aria-hidden="true" className="size-5 text-brand-strong" />
+              I’m planning an event <ChevronRightIcon aria-hidden="true" className="size-5 text-brand-strong" />
             </span>
             <span className="text-muted-foreground">Find suppliers, browse their real work, and send inquiries.</span>
           </button>
         </li>
         <li>
           <button type="button" className={roleCard} disabled={busy} onClick={() => onSupplier(false)}>
-            <Store aria-hidden="true" className="size-12 text-brand-strong" />
+            <StoreFrontIcon aria-hidden="true" className="size-12 text-brand-strong" />
             <span className="inline-flex items-center gap-1 text-xl font-semibold">
-              I run an event business <ChevronRight aria-hidden="true" className="size-5 text-brand-strong" />
+              I run an event business <ChevronRightIcon aria-hidden="true" className="size-5 text-brand-strong" />
             </span>
             <span className="text-muted-foreground">Show your work, get found, and receive inquiries.</span>
           </button>
@@ -191,7 +191,7 @@ function RoleStep({
           onClick={() => onSupplier(true)}
           className="inline-flex min-h-11 items-center gap-1 font-semibold text-brand-strong hover:underline"
         >
-          I’ll do both <ChevronRight aria-hidden="true" className="size-4" />
+          I’ll do both <ChevronRightIcon aria-hidden="true" className="size-4" />
         </button>
       </p>
       {busy && (

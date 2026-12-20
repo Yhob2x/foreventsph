@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Icons: Dafyn replaces Lucide
+
+Owner decision: use Dafyn icons (https://dafynicons.cv/, npm `dafyn` 0.4.0, MIT).
+
+### Changed
+- SPA: every icon now comes from `dafyn` (React components, `currentColor`, `line` style). `lucide-react` is removed. Category `icon_key` values stay the same; `CategoryIcon` maps them to Dafyn icons (sparkles → Stars, building-2 → Buildings, mic → Microphone).
+- The shadcn `dialog` close button uses Dafyn `CloseIcon`. Frontend `CLAUDE.md` notes to swap the Lucide import that new shadcn components bring in (`components.json` still says `lucide`).
+- `UI_UX_GUIDELINES.md` empty-state row says Dafyn. ADR-0002's stack list (Lucide) is historical.
+- Only imported icons are bundled (`sideEffects: false`); the npm install itself is large (about 45 MB, 22k files).
+
+### Verification
+- Frontend: lint clean; typecheck passed; `npx vitest run` 96 passed; build passed; `npx playwright test` 40 passed; screenshots of the public and own supplier profile checked.
+
 ## 2026-12-20 - WP-2.1: onboarding steps and "For you" feed
 
 Owner request: Behance-style onboarding after the first Google sign-in, and topic picks that target the feed.

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, X } from 'lucide-react'
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from 'dafyn'
 import { useState } from 'react'
 import type { Business } from '@/lib/supplier/api'
 
@@ -26,10 +26,10 @@ export function ProfileChecklist({ completeness, onItem }: { completeness: Busin
           <p className="text-sm text-muted-foreground">{completeness.score}% done. Complete your profile so customers can find and trust you.</p>
         </div>
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={open ? 'Collapse checklist' : 'Expand checklist'} className="rounded-full p-1 hover:bg-muted">
-          {open ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronUp aria-hidden="true" className="size-4" />}
+          {open ? <ChevronDownIcon aria-hidden="true" className="size-4" /> : <ChevronUpIcon aria-hidden="true" className="size-4" />}
         </button>
         <button type="button" onClick={() => setDismissed(true)} aria-label="Hide checklist" className="rounded-full p-1 hover:bg-muted">
-          <X aria-hidden="true" className="size-4" />
+          <CloseIcon aria-hidden="true" className="size-4" />
         </button>
       </div>
       {open && (
