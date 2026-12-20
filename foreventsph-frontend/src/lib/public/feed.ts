@@ -1,15 +1,20 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
 
-/** Mirrors App\Http\Controllers\Api\Public\PortfolioFeedController (WP-1.15). */
+/** Mirrors App\Http\Controllers\Api\Public\PortfolioFeedController (WP-1.15; counts WP-2.3). */
 const feedItemSchema = z.object({
   id: z.string().length(26),
   caption: z.string().nullable(),
   alt_text: z.string().nullable(),
   image: z.object({ url: z.string(), width: z.number().nullable(), height: z.number().nullable(), large_url: z.string() }),
+  // Real counts, display only (WP-2.3).
+  appreciations: z.number().int().nonnegative().default(0),
+  views: z.number().int().nonnegative().default(0),
+  appreciated: z.boolean().default(false),
   supplier: z.object({
     slug: z.string(),
     name: z.string(),
+    logo_url: z.string().url().nullable().default(null),
     category: z.object({ slug: z.string(), name: z.string() }).nullable(),
   }),
 })

@@ -36,8 +36,8 @@ const photo = (id: string, slug: string, name: string, alt: string) => ({
   id,
   caption: null,
   alt_text: alt,
-  image: { url: `https://example.test/${id}.webp`, width: 800, height: 600, large_url: `https://example.test/${id}-l.webp` },
-  supplier: { slug, name, category: { slug: 'photography', name: 'Photography' } },
+  image: { url: `https://example.test/${id}.webp`, width: 800, height: 600, large_url: `https://example.test/${id}-l.webp` }, appreciations: 0, views: 0, appreciated: false,
+  supplier: { slug, name, logo_url: null, category: { slug: 'photography', name: 'Photography' } },
 })
 const bloom = discovery.supplierSchema.parse({ slug: 'bloom-studio', name: 'Bloom Studio', contact: { messenger_url: 'https://m.me/bloom' } })
 const clipboardWriteText = vi.fn().mockResolvedValue(undefined)

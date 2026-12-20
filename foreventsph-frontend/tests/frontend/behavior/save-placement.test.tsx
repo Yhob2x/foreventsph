@@ -92,7 +92,7 @@ describe('Save placement', () => {
 
   it('opening a similar photo closes the viewer on the other profile', async () => {
     vi.mocked(feed.getFeed).mockResolvedValue({
-      data: [{ id: '01jfake00000000000000000a1', caption: 'Hall', alt_text: 'Hall', image: { url: 'https://example.test/h.webp', width: 800, height: 600, large_url: 'https://example.test/h-l.webp' }, supplier: { slug: 'other-studio', name: 'Other Studio', category: null } }],
+      data: [{ id: '01jfake00000000000000000a1', caption: 'Hall', alt_text: 'Hall', image: { url: 'https://example.test/h.webp', width: 800, height: 600, large_url: 'https://example.test/h-l.webp' }, appreciations: 0, views: 0, appreciated: false, supplier: { slug: 'other-studio', name: 'Other Studio', logo_url: null, category: null } }],
       meta: { next_cursor: null, per_page: 12 },
     })
     disc.getSupplier.mockImplementation(async (slug) => (slug === 'other-studio' ? { ...supplier, slug: 'other-studio', name: 'Other Studio', portfolio: [] } : supplier))

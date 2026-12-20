@@ -16,8 +16,8 @@ const item = (id: string, slug: string) => ({
   id,
   caption: 'Garden',
   alt_text: 'Garden wedding',
-  image: { url: `https://example.test/${id}.webp`, width: 800, height: 600, large_url: `https://example.test/${id}-l.webp` },
-  supplier: { slug, name: 'Other Studio', category: { slug: 'photography', name: 'Photography' } },
+  image: { url: `https://example.test/${id}.webp`, width: 800, height: 600, large_url: `https://example.test/${id}-l.webp` }, appreciations: 0, views: 0, appreciated: false,
+  supplier: { slug, name: 'Other Studio', logo_url: null, category: { slug: 'photography', name: 'Photography' } },
 })
 const page = (data: unknown[], next: string | null) => ({ data: { data, meta: { next_cursor: next, per_page: 12 } } })
 

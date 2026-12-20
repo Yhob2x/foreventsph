@@ -37,8 +37,8 @@ const photo = {
   id: '01jfeed000000000000000001',
   caption: null,
   alt_text: 'Garden wedding',
-  image: { url: 'https://example.test/1.webp', width: 800, height: 600, large_url: 'https://example.test/1-l.webp' },
-  supplier: { slug: 'bloom-studio', name: 'Bloom Studio', category: { slug: 'photography', name: 'Photography' } },
+  image: { url: 'https://example.test/1.webp', width: 800, height: 600, large_url: 'https://example.test/1-l.webp' }, appreciations: 0, views: 0, appreciated: false,
+  supplier: { slug: 'bloom-studio', name: 'Bloom Studio', logo_url: null, category: { slug: 'photography', name: 'Photography' } },
 }
 // Home's own feed calls carry `filters`; the category chips' photo requests do not.
 const homeFeedCalls = () => vi.mocked(feed.getFeed).mock.calls.filter((call) => call[2]?.filters)

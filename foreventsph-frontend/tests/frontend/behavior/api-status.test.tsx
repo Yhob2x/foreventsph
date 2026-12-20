@@ -21,7 +21,7 @@ vi.mock('@/lib/public/feed',async importOriginal=>{
 })
 const suppliersMock=vi.mocked(listSuppliers)
 const feedMock=vi.mocked(getFeed)
-const photo=(id:string,name:string)=>({id,caption:'Garden wedding',alt_text:'Couple under trees',image:{url:`https://cdn.example.test/${id}.webp`,width:800,height:600,large_url:`https://cdn.example.test/${id}-l.webp`},supplier:{slug:'lens-studio',name,category:{slug:'photography',name:'Photography'}}})
+const photo=(id:string,name:string)=>({id,caption:'Garden wedding',alt_text:'Couple under trees',image:{url:`https://cdn.example.test/${id}.webp`,width:800,height:600,large_url:`https://cdn.example.test/${id}-l.webp`},appreciations:0,views:0,appreciated:false,supplier:{slug:'lens-studio',name,logo_url:null,category:{slug:'photography',name:'Photography'}}})
 describe('public homepage',()=>{
  beforeEach(()=>{
   categoryMock.mockReset().mockResolvedValue([{slug:'photography',name:'Photography',description:null,icon_key:null,published_supplier_count:3}])
