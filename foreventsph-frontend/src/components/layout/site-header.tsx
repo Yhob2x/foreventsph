@@ -16,8 +16,9 @@ const MENU = [
 ]
 
 const menuItem = 'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm hover:bg-muted'
-const navLink = 'inline-flex min-h-11 items-center px-2 text-base font-bold hover:text-brand-strong'
-const pill = 'inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-brand-hover'
+// No display class here: callers add `inline-flex` or `hidden sm:inline-flex`, else `hidden` is overridden.
+const navLink = 'min-h-11 items-center px-2 text-base font-bold hover:text-brand-strong'
+const pill = 'h-10 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-brand-hover sm:px-5'
 
 function HeaderSearch() {
   const navigate = useNavigate()
@@ -104,10 +105,10 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-white">
-      <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-4 px-4 sm:px-6 lg:gap-8 lg:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:gap-8 lg:px-8">
         <Link to="/" aria-label="foreventsPh home" className="shrink-0 rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
         <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-4">
-          <Link to="/explore" className={navLink}>Explore</Link>
+          <Link to="/explore" className={`inline-flex ${navLink}`}>Explore</Link>
           <Link to="/about" className={`hidden sm:inline-flex ${navLink}`}>About</Link>
         </nav>
         <HeaderSearch />
@@ -115,11 +116,11 @@ export function SiteHeader() {
           {isSupplier ? (
             <SupplierAccount />
           ) : isAdmin ? (
-            <Link to="/admin" className={pill}>Admin</Link>
+            <Link to="/admin" className={`inline-flex ${pill}`}>Admin</Link>
           ) : (
             <>
               <Link to="/supplier/login" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong sm:inline-flex">Sign in</Link>
-              <Link to="/supplier/register" className={pill}>For suppliers</Link>
+              <Link to="/supplier/register" className={`inline-flex ${pill}`}>For suppliers</Link>
             </>
           )}
         </div>

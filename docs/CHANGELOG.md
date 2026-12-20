@@ -2,6 +2,22 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - UX audit fixes and installable PWA (owner request)
+
+### Fixed (end-to-end UI sweep at 360/390/1440 px, UI_UX_GUIDELINES)
+- Phones: the top bar scrolled sideways on every public and supplier page ("Share work"/"About" showed on mobile because a shared class overrode `hidden`).
+- `/supplier/portfolio` had no page container (content touched the left edge); now contained, with **Back to profile**.
+- Profile tabs had two H1s (§15): tab titles are H2; the Dashboard tab no longer repeats the business name and its out-of-date "inquiry form still in development" copy is replaced.
+- Home feed uses 4 columns from 1280 px (§9); "Message supplier" in sentence case (§16); the profile checklist starts collapsed on phones so it does not cover the page.
+
+### Added
+- PWA (`vite-plugin-pwa`): web manifest (foreventsPh, standalone, white theme), provisional blue "fP" icons 192/512/maskable/apple-touch (final logo OD-13), auto-updating service worker that precaches the app shell only; API, `/sanctum` and `/storage` always go to the network; the 3 MB HEIC converter is not precached. Favicon recoloured to the ADR-0005 blue.
+
+### Verification
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npm test` 79 passed; `npm run build` passed (precache 52 entries, 1022 KiB) + prerender.
+- `vite preview` + Edge: service worker active, manifest served, all icons 200.
+- `npm audit`: 4 moderate advisories in `glob`, a build-time dependency of `workbox-build`; nothing shipped to browsers.
+
 ## 2026-12-20 - WP-1.14 follow-up: supplier top bar replaces the sidebar
 
 ### Changed

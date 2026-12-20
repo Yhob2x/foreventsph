@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
 type ProfileLayoutProps = {
   name: string
@@ -67,6 +68,6 @@ export function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNo
 }
 
 /** CSS-columns masonry. DOM order is the reading and keyboard order (UI_UX_GUIDELINES §9). */
-export function Masonry({ children }: { children: ReactNode }) {
-  return <div className="columns-1 gap-5 sm:columns-2 lg:columns-3 2xl:columns-4 [&>*]:mb-5 [&>*]:break-inside-avoid">{children}</div>
+export function Masonry({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+  return <div className={cn('columns-1 gap-5 sm:columns-2 lg:columns-3 [&>*]:mb-5 [&>*]:break-inside-avoid', wide ? 'xl:columns-4' : '2xl:columns-4')}>{children}</div>
 }

@@ -22,6 +22,16 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 | Onboarding: account card → interests tiles | Google account card → category tiles | `src/pages/supplier/welcome.tsx` |
 | Not copied | PRO upsells, Adobe Stock, Moodboards, Appreciations, Jobs, likes/views counters | — |
 
+### Open UI gaps found in the 2026-12-20 sweep (not fixed yet)
+
+1. **No inquiry path without Messenger:** the public profile shows "Message supplier" only when the supplier has a Messenger link, so a supplier without a Facebook page gets no inquiries. Needs an owner decision (WP-1.10 is Messenger handoff only).
+2. Home lacks the §9 "What + Where" search in the intro and the "For suppliers" band before the footer.
+3. Phones: no search and no About link in the top bar (§8 asks for a search icon and a menu Sheet).
+4. Error states show "Unexpected error." with no retry button or error reference (§14).
+5. Public profile tabs are not in the URL (§7), and a feed card does not open the profile scrolled to that photo (§9).
+6. Phones: on a profile tab (Services, Inquiries…) the user scrolls past the whole info column first.
+7. Some controls are 40 px tall (category chips, footer links); §13 asks for 44 px.
+
 ## 1. Current state
 
 Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is partly done. WP-1.12 (Phase 1 QA) has not started. No push or deployment has been made.
@@ -50,7 +60,8 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is 
 | WP-1.13 Behance visual refresh (blue, Source Sans 3, pill buttons, header) | Done | 54f6a8a |
 | WP-1.14 Behance-style supplier profile and own-profile editor | Done in code and tests; not yet seen with a real supplier | 6055787 |
 | WP-1.15 masonry portfolio feed on Home (`GET /portfolio`) | Done; Explore still shows the supplier directory | bf6977a |
-| WP-1.14 follow-up: shared top bar, profile at `/supplier/{slug}`, sections as profile tabs, sign-in lands on profile | Done; owner signed in with Google and created a real test business | see git log |
+| WP-1.14 follow-up: shared top bar, profile at `/supplier/{slug}`, sections as profile tabs, sign-in lands on profile | Done; owner signed in with Google and created a real test business | bda6cbd |
+| UX sweep fixes (mobile header overflow, portfolio container, one H1, 4-column feed) and installable PWA | Done; PWA moved forward from WP-5.3 by the owner | see git log |
 | WP-1.12 Phase 1 QA (Playwright E2E, accessibility, leakage) | Not started. It waits for the real-data run (§5) | — |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).

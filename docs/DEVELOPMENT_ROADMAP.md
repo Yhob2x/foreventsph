@@ -136,7 +136,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 |---|---|---|---|---|
 | WP-5.1 | Reviews, responses, reports | M30 | Not started | OD-14 |
 | WP-5.2 | SEO landing pages and event-planning guides (Negros content only) | M31 | Not started | OD-08, real content |
-| WP-5.3 | PWA improvements | M32 | Not started | — |
+| WP-5.3 | PWA improvements | M32 | Partly moved forward 2026-12-20 (owner): installable app (manifest, icons, app-shell service worker) is done. Offline banner, offline pages and push stay here | — |
 | WP-5.4 | Advanced analytics and reports | M25, M33 | Not started | — |
 | WP-5.5 | **Expansion within Negros**: activate further Negros cities/municipalities one at a time after each passes the validation gate. Expansion beyond Negros is out of scope. | M13 | Not started | §20.4 gate, OD-19 |
 

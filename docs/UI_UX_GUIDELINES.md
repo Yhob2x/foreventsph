@@ -136,7 +136,8 @@ All built on shadcn/ui (Radix primitives, `radix-nova` style) and restyled only 
 
 - **Public header (implemented shell):** wordmark left; primary links (Explore, Categories, Event request [Phase 2], For suppliers) center or right on ≥ `lg`; account entry right. Height 64px, bottom border, no shadow. On mobile: wordmark + search icon + menu button opening a Sheet.
 - **Mobile bottom bar [R]:** Home · Explore · Saved · Account (customer). Supplier and admin use their own navigation. Respect safe-area insets (`pb-[env(safe-area-inset-bottom)]`).
-- **Dashboards (supplier/admin):** left sidebar (≥ `lg`, 256px, `bg-sidebar`), collapsible to icons; top bar with business switcher (supplier) or global search (admin); on mobile the sidebar becomes a Sheet.
+- **Supplier:** no sidebar; site top bar plus profile tabs (§11, owner decision 2026-12-20).
+- **Admin:** left sidebar (≥ `lg`, 256px, `bg-sidebar`), collapsible to icons; top bar with global search; on mobile the sidebar becomes a Sheet.
 - **Breadcrumbs** on deep pages (Category → Supplier; Dashboard → Portfolio → Album).
 - **Active state:** `bg-accent` plus `text-foreground` plus a 2px olive indicator. Never color alone.
 - **Skip link** to `#main` on every layout (implemented).

@@ -7,7 +7,7 @@ import type { Business } from '@/lib/supplier/api'
  * completeness score and missing items, so it never shows invented progress. Hidden when complete.
  */
 export function ProfileChecklist({ completeness, onItem }: { completeness: Business['completeness']; onItem: (key: string) => void }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(() => typeof window === 'undefined' || window.matchMedia('(min-width: 640px)').matches)
   const [dismissed, setDismissed] = useState(false)
   if (dismissed || completeness.missing.length === 0) return null
 

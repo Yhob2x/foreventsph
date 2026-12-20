@@ -220,7 +220,7 @@ export function SupplierServicesPackagesPage() {
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Services and packages</h1>
+          <h2 className="text-2xl font-semibold tracking-tight">Services and packages</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Describe what your business offers and show indicative prices. Customers contact you directly; foreventsPh does not take payments.
           </p>

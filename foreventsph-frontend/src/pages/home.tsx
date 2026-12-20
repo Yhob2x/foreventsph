@@ -68,7 +68,7 @@ export function HomePage() {
           </div>
         ) : (
           <>
-            <Masonry>{items.map((item) => <FeedCard key={item.id} item={item} />)}</Masonry>
+            <Masonry wide>{items.map((item) => <FeedCard key={item.id} item={item} />)}</Masonry>
             {feed.hasNextPage && (
               <div className="mt-8 flex justify-center">
                 <Button variant="outline" size="lg" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>

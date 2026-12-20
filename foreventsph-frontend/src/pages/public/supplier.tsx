@@ -80,7 +80,7 @@ export function SupplierPage() {
       </p>
       {supplier.contact.messenger_url && (
         <Button size="lg" className="mt-5 w-full" onClick={() => setInquiryOpen(true)}>
-          Message Supplier
+          Message supplier
         </Button>
       )}
     </>

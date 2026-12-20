@@ -48,7 +48,7 @@ export function SupplierInquiriesPage() {
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Inquiries</h1>
+          <h2 className="text-2xl font-semibold tracking-tight">Inquiries</h2>
           <p className="mt-1 text-sm text-muted-foreground">Private messages from customers who contacted {active.name}.</p>
         </div>
         <span className="text-sm text-muted-foreground">{query.data.meta.total} total</span>

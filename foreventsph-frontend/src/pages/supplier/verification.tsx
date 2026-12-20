@@ -71,7 +71,7 @@ export function SupplierVerificationPage() {
   return (
     <div className="grid gap-6 px-4 py-8 sm:px-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Business verification</h1>
+        <h2 className="text-2xl font-semibold tracking-tight">Business verification</h2>
         <p className="mt-1 text-sm text-muted-foreground">Provide evidence that your business is real and actively operating. An administrator reviews every submission.</p>
       </header>
 

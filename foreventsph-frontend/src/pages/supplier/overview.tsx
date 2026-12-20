@@ -1,5 +1,4 @@
 import { useMutation } from '@tanstack/react-query'
-import { Link } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
@@ -58,8 +57,8 @@ export function SupplierOverviewPage() {
         </section>
       )}
 
-      <p className="text-sm text-muted-foreground">Signed in as {me.name}</p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight">{business?.name ?? 'Your supplier account'}</h1>
+      <h2 className="text-2xl font-semibold tracking-tight">Dashboard</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Signed in as {me.name}</p>
       {business && (
         <p className="mt-2 text-sm">
           Profile status: <span className="font-medium">{STATUS_LABEL[business.status] ?? business.status}</span>
@@ -67,16 +66,13 @@ export function SupplierOverviewPage() {
       )}
 
       <section aria-labelledby="next-heading" className="mt-10">
-        <h2 id="next-heading" className="text-lg font-medium">
+        <h3 id="next-heading" className="text-lg font-medium">
           What&apos;s next
-        </h2>
+        </h3>
         <p className="mt-2 text-muted-foreground">
-          Complete your business profile, services, packages and portfolio. The supplier inquiry inbox is available;
-          the public customer inquiry form and contact verification are still in development.
+          Add your photos, services and packages, then start verification. An admin reviews your business before it
+          is published. Customers&apos; inquiries arrive in the Inquiries tab.
         </p>
-        <Button asChild size="lg" className="mt-4 h-11">
-          <Link to={business ? `/supplier/profile?business=${business.id}` : '/supplier/profile'}>Edit business profile</Link>
-        </Button>
       </section>
 
     </div>
