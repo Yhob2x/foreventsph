@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-20: **Phase 1 signed off by the owner.** Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
+_Last updated 2026-12-20: **Phase 1 signed off; Phase 2 started with WP-2.1 customer accounts (done in code, owner check pending).** Icons switched to Dafyn. Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
@@ -8,7 +8,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
 
-**Now:** Phase 1 signed off by the owner (2026-12-20). **Next: launch preparation** (owner choice 2026-12-20; checklist in §6). Phase 2 starts only when the owner approves it.
+**Now:** Phase 1 signed off (2026-12-20). Launch preparation (§6) waits on owner decisions; admin two-factor sign-in is done. The owner then started **Phase 2**: WP-2.1 customer accounts is done in code and tests and waits for the owner's check with a real Google account (§5 step 0). **Next WP: WP-2.2 favorites.**
 
 **Behance reference (copy patterns, never name/logo/assets/text):** the owner's Behance screenshots (2026-12-20) are the reference. The mapping lives in `docs/UI_UX_GUIDELINES.md` §9 (feed, profile) and §11.1 (own-profile editor table). In short:
 
@@ -20,6 +20,8 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 | Profile tabs Work · Services · … · Your Stats · Drafts | Work · Services · Inquiries │ Verification · Dashboard, all under the same header | `/supplier/{slug}/…` |
 | Floating Profile Checklist | Floating checklist from the API completeness score | `src/components/profile/profile-checklist.tsx` |
 | Onboarding: account card → interests tiles | Google account card → category tiles | `src/pages/supplier/welcome.tsx` |
+| Onboarding: welcome card → creative/hirer/both → topic tiles → "Creating your custom feed" | Welcome card → "I'm planning an event" / "I run an event business" / "I'll do both" → topic tiles with real photos → "Building your feed" → **For you** chip on Home | `src/pages/auth/sign-in.tsx`, `src/pages/topics.tsx`, `PUT /me/interests` |
+| Icons | Dafyn (`dafyn` npm, MIT), not Lucide | all of `src/` |
 | Not copied | PRO upsells, Adobe Stock, Moodboards, Appreciations, Jobs, likes/views counters | — |
 
 ### UI gaps found in the 2026-12-20 sweep (all closed 2026-12-20)
@@ -69,7 +71,9 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.12; WP-1.11's T
 
 | WP | State | Commit |
 |---|---|---|
-| WP-2.1 customer accounts | Done in code and tests: Google-only customer sign-in (ADR-0006), `/sign-in` onboarding (welcome card → planner/business/both → topics), `/topics` + "For you" feed, `/account` (profile, topics, data export, delete), daily `account:purge-deleted`. Not yet tried with a real Google account | bbb0043 + this change |
+| WP-2.1 customer accounts | Done in code and tests: Google-only customer sign-in (ADR-0006), `/sign-in` onboarding (welcome card → planner/business/both → topics), `/topics` + "For you" feed (`user_category_interests`, `GET /portfolio?categories=`), `/account` (profile, topics, data export, delete), daily `account:purge-deleted`. Not yet tried with a real Google account | bbb0043, acf7d96 |
+| Icons: Dafyn replaces Lucide (owner decision) | Done; `dafyn` 0.4.0 pinned, `lucide-react` removed. New shadcn components bring a Lucide import: swap it | 71ff500 |
+| Admin two-factor sign-in (launch prep) | Done; the owner set it up on the local admin | c670f2f |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
 
@@ -80,24 +84,24 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 - Frontend: `src/components/supplier/images-section.tsx` on `/supplier/profile`. The uploads stay disabled until the supplier confirms image rights.
 - Known limit: after a replacement, public pages show no logo or cover until the new image is processed (a few seconds with a worker running).
 
-## 3. Latest verification (2026-12-20, supplier top bar and profile tabs)
+## 3. Latest verification (2026-12-20, WP-2.1 and Dafyn icons)
 
-- API (WP-1.15): `php artisan test` **146 passed**; `vendor/bin/pint --test` passed.
-- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npm test` **79 passed (15 files)**, two full runs; `npm run build` + prerender passed.
-- Browser: Home with the live API (empty state); supplier profile and Services tab at 1440/390 px with a mocked API (Playwright route interception, no DB writes). The owner's real Google sign-in works and the profile shows the real business.
-- Never run: admin verification/publication with a real admin, a real upload through a live queue worker, a guest inquiry to a real supplier.
+- API: `php artisan test` **165 passed**; `vendor/bin/pint --test` passed.
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **96 passed (19 files)**; `npm run build` + prerender passed; `npx playwright test` **40 passed** (customer `/`, `/topics`, `/account` and guest `/sign-in` layout checks added).
+- Browser: topic picker, "Building your feed" overlay, For you chip and supplier profiles checked in screenshots at 1440/360 px with the mocked API.
+- Real data (Phase 1 run): Google sign-in, uploads with the queue worker, admin publish/verify and a guest inquiry all worked. Never run: a customer sign-in with a real Google account.
 - Dev tip: if a page goes blank or loses its header after edits, Vite served a stale module; touch the file or hard-refresh (Ctrl+F5).
 
 ## 4. Local environment
 
-- XAMPP MariaDB 10.11.20 on 127.0.0.1:3306, database `foreventsph`. All 30 migrations have run. Do not use the MySQL 8 service on port 3307.
+- XAMPP MariaDB 10.11.20 on 127.0.0.1:3306, database `foreventsph`. All 36 migrations have run (the latest, `2026_12_20_200000_create_user_category_interests_table`, is additive). Do not use the MySQL 8 service on port 3307.
 - API: `php artisan serve` from `foreventsph-api/` (http://localhost:8000). Frontend: `npm run dev` from `foreventsph-frontend/` (http://localhost:5173). Use `localhost` for both, not `127.0.0.1`: Google sign-in needs an authorized origin, and the Sanctum session cookie needs the SPA and API on the same host.
 - `QUEUE_CONNECTION=database`. `composer dev` (in `foreventsph-api/`) starts the API on port 8000 **and** the queue worker that processes portfolio, logo and cover images; Ctrl+C stops both. Without the worker, photos stay "Processing". Restart `php artisan serve` after pulling 2026-12-20: it now keeps Windows `TEMP`/`TMP`, without which every upload failed with "Cannot reach the foreventsPh server". No worker is left running. Uploads accept up to 50 MB / 100 MP; the worker compresses to WebP and deletes the original.
 - The local php.ini (find it with `php --ini`) was raised to `upload_max_filesize = 50M`, `post_max_size = 55M` on 2026-12-20. Restart `php artisan serve` after php.ini changes.
 - `public/storage` is a Windows junction to `storage/app/public`. Private originals stay in `storage/app/private`.
 - PHP 8.4 with GD and intl. The EXIF extension is absent; the pipeline parses JPEG orientation itself.
 - Run the frontend tests from PowerShell. Git Bash Vitest once failed to find the suite.
-- No admin account exists. The owner approved creating one: the owner runs `php artisan app:create-admin <email> --super`, which asks for the password interactively. Never create accounts or set passwords for them.
+- A local admin exists (created with owner approval) and has two-factor sign-in on. More admins: the owner runs `php artisan app:create-admin <email> --super`, which asks for the password interactively. Lost authenticator: `php artisan app:reset-admin-two-factor <email>`. Never print or commit passwords.
 - Locations: 60 Negros rows from the official PSGC 3Q 2026 datafile are seeded (`database/seeders/data/psgc-negros.csv`, KI-008 resolved). Only Kabankalan City is active.
 
 ## 5. Next steps (in order)
@@ -132,7 +136,7 @@ Already done and launch-ready: Google sign-in, profiles, uploads with the queue 
 
 ## 7. Rules that matter most
 
-- Build only for the current WP. Unused Phase 1 schema is frozen: `content_reports`, `platform_settings`, `user_profiles`, `users.two_factor_*` (rule 8).
+- Build only for the current WP. Unused Phase 1 schema is frozen: `content_reports`, `platform_settings` (rule 8). `user_profiles` (WP-2.1, only `mobile_number`) and `users.two_factor_*` (admin 2FA) are now in use.
 - Per WP, update only HANDOFF, CHANGELOG, API docs (when endpoints change) and the roadmap row (rule 9). The Phase 2–5 database design and the deployment doc beyond local setup are drafts.
 - Laravel: thin controllers, Form Requests, Resources with explicit allowlists, services with transactions and supplier row locks, AuditLogger with no personal data. Private routes use `{supplier:ulid}` + `SupplierPolicy`; public routes use slugs. Never expose sequential IDs.
 - React: HTTP through `@/lib/api`, Zod, TanStack Query, React Hook Form, and the existing `FormAlert`, `SectionCard` and `SavedNote`.
