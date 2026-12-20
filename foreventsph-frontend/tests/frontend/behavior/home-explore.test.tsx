@@ -51,7 +51,7 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     vi.mocked(authApi.fetchMe).mockResolvedValue(null)
     vi.mocked(feed.getFeed).mockResolvedValue({ data: [photo], meta: { next_cursor: null, per_page: 24 } })
     vi.mocked(discovery.listSuppliers).mockResolvedValue({
-      data: [{ slug: 'bloom-studio', name: 'Bloom Studio', tagline: 'Garden weddings', verification_status: 'verified', public_portfolio_count: 1, categories: [{ slug: 'photography', name: 'Photography' }], base_location: { slug: 'kabankalan-city', name: 'Kabankalan City' }, service_areas: [], event_types: [], services: [], packages: [], portfolio: [], contact: {} }],
+      data: [{ slug: 'bloom-studio', name: 'Bloom Studio', tagline: 'Garden weddings', verification_status: 'verified', public_portfolio_count: 1, categories: [{ slug: 'photography', name: 'Photography' }], base_location: { slug: 'kabankalan-city', name: 'Kabankalan City' }, service_areas: [], event_types: [], services: [], packages: [], portfolio: [], appreciations: 0, saves: 0, views: 0, preview_photos: [], contact: {} }],
       meta: { current_page: 1, last_page: 1, per_page: 12, total: 1 },
     } as unknown as Awaited<ReturnType<typeof discovery.listSuppliers>>)
   })
@@ -78,7 +78,7 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
       expect(params.get('q')).toBe('bloom')
       expect(params.get('location')).toBe('kabankalan-city')
     })
-    expect(await screen.findByRole('link', { name: /Bloom Studio/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Bloom Studio' })).toBeInTheDocument()
     expect(discovery.listSuppliers).toHaveBeenCalledWith(expect.objectContaining({ q: 'bloom', location: 'kabankalan-city' }))
     expect(screen.getByRole('status')).toHaveTextContent('1 suppliers found')
   })

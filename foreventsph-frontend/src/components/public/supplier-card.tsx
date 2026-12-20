@@ -1,17 +1,74 @@
+import { useQuery } from '@tanstack/react-query'
+import { BadgeCheckIcon, MapPinIcon } from 'dafyn'
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { peso } from '@/lib/format/price'
-import type { PublicSupplier } from '@/lib/public/discovery'
+import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
+import { compactCount } from '@/lib/format/count'
+import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
+
+const button = 'flex h-11 w-full items-center justify-center rounded-full border border-border text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+
+/**
+ * Supplier card, Behance "People" pattern (WP-2.3): four of their photos, a large round logo, name,
+ * town, badges, real totals (each hidden at 0; display only, never ranking) and a Message button that
+ * opens the inquiry form in place. Without Messenger the button opens the profile instead.
+ */
 export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
+  const [messageOpen, setMessageOpen] = useState(false)
+  // The list payload has no services or packages; the form gets the full profile when opened.
+  const full = useQuery({ queryKey: discoveryKeys.detail(supplier.slug), queryFn: () => getSupplier(supplier.slug), enabled: messageOpen })
+  const profile = `/suppliers/${supplier.slug}`
   const category = supplier.categories[0]?.name
   const location = supplier.base_location?.name ?? supplier.service_areas[0]?.name
-  return <Link to={`/suppliers/${supplier.slug}`} className="group block rounded-xl focus-visible:outline-offset-4">
-    <div className="aspect-[4/3] overflow-hidden rounded-lg bg-muted">
-      {supplier.cover_url || supplier.logo_url ? <img src={supplier.cover_url ?? supplier.logo_url ?? ''} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Portfolio coming soon</div>}
-    </div>
-    <div className="pt-3">
-      <div className="flex items-start justify-between gap-3"><h2 className="truncate text-lg font-semibold">{supplier.name}</h2>{supplier.verification_status === 'verified' && <span className="shrink-0 text-xs font-medium text-success">✓ Verified</span>}</div>
-      <p className="mt-1 text-sm text-muted-foreground">{[category, location].filter(Boolean).join(' · ') || 'Event supplier'}</p>
-      {peso(supplier.min_package_price) && <p className="mt-2 text-sm font-medium">From {peso(supplier.min_package_price)}</p>}
-    </div>
-  </Link>
+  const photos = supplier.preview_photos.slice(0, 4)
+  const stats = [
+    [supplier.appreciations, 'Appreciations'],
+    [supplier.saves, 'Saves'],
+    [supplier.views, 'Photo views'],
+  ].filter(([n]) => (n as number) > 0) as [number, string][]
+
+  return (
+    <article className="flex flex-col rounded-xl border border-border bg-white p-1.5 pb-4">
+      <Link to={profile} tabIndex={-1} aria-hidden="true" className="grid h-24 grid-cols-4 gap-0.5 overflow-hidden rounded-lg">
+        {[0, 1, 2, 3].map((i) => photos[i]
+          ? <img key={i} src={photos[i].url} alt="" loading="lazy" className="size-full object-cover" />
+          : <span key={i} data-slot="empty-photo" className="bg-muted" />)}
+      </Link>
+      <div className="-mt-10 flex justify-center">
+        <span aria-hidden="true" className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-foreground text-2xl font-bold text-white ring-4 ring-white">
+          {supplier.logo_url ? <img src={supplier.logo_url} alt="" className="size-full object-cover" /> : supplier.name.charAt(0).toUpperCase()}
+        </span>
+      </div>
+      <h2 className="mt-3 truncate px-3 text-center text-lg font-semibold">
+        <Link to={profile} className="hover:underline">{supplier.name}</Link>
+      </h2>
+      {location && (
+        <p className="mt-0.5 flex items-center justify-center gap-1 px-3 text-sm text-muted-foreground">
+          <MapPinIcon aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{location}</span>
+        </p>
+      )}
+      <div className="mt-3 flex min-h-8 flex-wrap justify-center gap-2 px-3">
+        {supplier.verification_status === 'verified' && (
+          <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-semibold text-success">
+            <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified
+          </span>
+        )}
+        {category && <span className="inline-flex items-center rounded-md border border-border px-2 py-1 text-xs font-semibold text-brand-strong">{category}</span>}
+      </div>
+      <dl className="mt-4 flex min-h-11 justify-center divide-x divide-border px-3">
+        {stats.map(([n, label]) => (
+          <div key={label} className="flex flex-col-reverse items-center px-4 text-center">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="font-semibold">{compactCount(n)}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 px-3">
+        {supplier.contact.messenger_url
+          ? <button type="button" className={button} onClick={() => setMessageOpen(true)}>Message {supplier.name}</button>
+          : <Link to={profile} className={button}>View {supplier.name}</Link>}
+      </div>
+      {messageOpen && full.data && <SupplierInquiryDialog supplier={full.data} onClose={() => setMessageOpen(false)} />}
+    </article>
+  )
 }

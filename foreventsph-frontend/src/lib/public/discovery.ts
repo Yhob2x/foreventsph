@@ -13,7 +13,10 @@ export const supplierSchema = z.object({
   slug: z.string(), name: z.string(), tagline: z.string().nullable().optional(), description: z.string().nullable().optional(),
   years_in_business: z.number().nullable().optional(), verification_status: z.string().nullable().optional(),
   published_at: z.string().nullable().optional(), min_package_price: z.union([z.string(), z.number()]).nullable().optional(),
-  public_portfolio_count: z.number().int().default(0), base_location: placeSchema.nullable().optional(),
+  public_portfolio_count: z.number().int().default(0),
+  // Real totals and four photos for the card (WP-2.3); display only, never ranking.
+  appreciations: z.number().int().nonnegative().default(0), saves: z.number().int().nonnegative().default(0),
+  views: z.number().int().nonnegative().default(0), preview_photos: z.array(z.object({ url: z.string() })).default([]), base_location: placeSchema.nullable().optional(),
   service_areas: z.array(placeSchema).default([]), categories: z.array(categorySchema).default([]),
   event_types: z.array(z.object({ slug: z.string(), name: z.string() })).default([]),
   services: z.array(z.object({ name: z.string(), description: z.string().nullable().optional(), category: categorySchema.nullable().optional(), price_from: z.union([z.string(), z.number()]).nullable().optional(), price_to: z.union([z.string(), z.number()]).nullable().optional(), price_unit: z.string().nullable().optional() })).default([]),
