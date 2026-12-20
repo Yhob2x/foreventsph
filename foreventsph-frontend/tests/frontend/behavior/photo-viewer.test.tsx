@@ -173,3 +173,30 @@ describe('Home feed photo viewer', () => {
     expect(screen.queryByRole('dialog', { name: /Photo by/ })).toBeNull()
   })
 })
+
+describe('PhotoViewer under StrictMode', () => {
+  it('keeps focus on Close after opening (no focus stolen by the double mount)', async () => {
+    const { StrictMode } = await import('react')
+    const { render } = await import('@testing-library/react')
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+    const { createMemoryRouter, RouterProvider } = await import('react-router')
+    const { PhotoViewer } = await import('@/components/public/photo-viewer')
+    vi.mocked(authApi.fetchMe).mockResolvedValue(null)
+    vi.mocked(discovery.getSupplier).mockResolvedValue(bloom)
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const photos = [{ id: 'p1', url: 'https://example.test/a.webp', alt: 'Garden wedding', caption: null, supplier: { slug: 'bloom-studio', name: 'Bloom Studio', category: null } }]
+    const router = createMemoryRouter([{ path: '*', element: <PhotoViewer photos={photos} index={0} onIndex={() => {}} onClose={() => {}} /> }])
+    render(
+      <StrictMode>
+        <QueryClientProvider client={new QueryClient()}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </StrictMode>,
+    )
+    const close = await screen.findByRole('button', { name: 'Close' })
+    await waitFor(() => expect(document.activeElement).toBe(close))
+    opener.remove()
+  })
+})

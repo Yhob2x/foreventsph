@@ -40,9 +40,13 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = ''
-      opener?.focus()
     }
-  }, [opener])
+  }, [])
+  // Restore focus here, not in an effect cleanup: StrictMode's test unmount would steal focus on open.
+  const close = () => {
+    onClose()
+    opener?.focus()
+  }
   // Keep Tab inside the viewer (WCAG 2.4.3 / 2.4.11): wrap from the last control to the first and back.
   const trapTab = (e: React.KeyboardEvent) => {
     const focusables = [...(dialogRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])].filter((el) => el.tabIndex >= 0)
@@ -89,7 +93,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
       onKeyDown={(e) => {
         if (inquiryOpen) return
         if (e.key === 'Tab') trapTab(e)
-        if (e.key === 'Escape') onClose()
+        if (e.key === 'Escape') close()
         if (e.key === 'ArrowRight' && photos.length > 1) step(1)
         if (e.key === 'ArrowLeft' && photos.length > 1) step(-1)
       }}
@@ -104,7 +108,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
             <Link to={`/suppliers/${slug}`} className="font-semibold text-white hover:underline">{name}</Link>
           </p>
         </div>
-        <button type="button" autoFocus aria-label="Close" onClick={onClose} className={`${railButton} size-11`}>
+        <button type="button" autoFocus aria-label="Close" onClick={close} className={`${railButton} size-11`}>
           <CloseIcon aria-hidden="true" />
         </button>
       </header>
