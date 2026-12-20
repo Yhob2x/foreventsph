@@ -8,7 +8,11 @@ use Illuminate\Foundation\Http\FormRequest;
 /** Logo and cover uploads (M09). Authorization is checked in the controller through SupplierPolicy. */
 class StoreSupplierImageRequest extends FormRequest
 {
-    /** Shared with portfolio uploads: real JPEG/PNG/WebP, 10 MB, 8,000 px per side, 24 MP. */
+    /**
+     * Shared with portfolio uploads: real JPEG/PNG/WebP up to 50 MB and 100 megapixels. Any phone photo
+     * fits; the queue job compresses it to WebP and deletes the original. The pixel cap stops
+     * decompression bombs from exhausting the worker's memory.
+     */
     public static function imageRules(): array
     {
         return [
@@ -17,12 +21,11 @@ class StoreSupplierImageRequest extends FormRequest
             'image',
             'mimes:jpeg,jpg,png,webp',
             'mimetypes:image/jpeg,image/png,image/webp',
-            'max:10240',
-            'dimensions:max_width=8000,max_height=8000',
+            'max:51200',
             function (string $attribute, mixed $value, Closure $fail): void {
                 $dimensions = @getimagesize($value->getRealPath());
-                if ($dimensions === false || ($dimensions[0] * $dimensions[1]) > 24_000_000) {
-                    $fail('The image must not exceed 24 megapixels.');
+                if ($dimensions === false || ($dimensions[0] * $dimensions[1]) > 100_000_000) {
+                    $fail('The image must not exceed 100 megapixels.');
                 }
             },
         ];

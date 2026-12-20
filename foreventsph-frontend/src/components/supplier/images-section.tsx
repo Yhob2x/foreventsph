@@ -39,7 +39,7 @@ export function ImagesSection({ business }: { business: Business }) {
   }
 
   return (
-    <SectionCard id="images" title="Logo and cover photo" description="JPEG, PNG or WebP, up to 10 MB. Uploading a new image replaces the old one.">
+    <SectionCard id="images" title="Logo and cover photo" description="JPEG, PNG or WebP, up to 50 MB. We compress it automatically. Uploading a new image replaces the old one.">
       <FormAlert error={error} />
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1 size-4" />

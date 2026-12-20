@@ -73,6 +73,7 @@ class SupplierBusinessImageApiTest extends TestCase
 
         (new ProcessPortfolioImage($asset->id))->handle();
         Storage::disk('public')->assertExists("suppliers/{$this->supplier->ulid}/logo/{$asset->ulid}/card.webp");
+        Storage::disk('local')->assertMissing($asset->path);
         $this->getJson('/api/v1/supplier/businesses/'.$this->supplier->ulid)
             ->assertJsonPath('data.logo.processing_status', 'ready')
             ->assertJsonPath('data.logo.url', fn ($url) => str_ends_with($url, '/logo/'.$asset->ulid.'/card.webp'));

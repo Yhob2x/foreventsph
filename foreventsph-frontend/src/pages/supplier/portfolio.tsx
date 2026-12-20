@@ -14,7 +14,7 @@ import {
 } from '@/lib/supplier/portfolio-api'
 import { usePageTitle } from '@/hooks/use-page-title'
 
-const MAX_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = 50 * 1024 * 1024
 const accepted = ['image/jpeg', 'image/png', 'image/webp']
 const formatBytes = (bytes: number) => bytes < 1024 * 1024
   ? `${(bytes / 1024).toFixed(0)} KB`
@@ -74,7 +74,7 @@ export function SupplierPortfolioPage() {
       setLocalError('Choose a JPEG, PNG or WebP image.')
       setFile(null)
     } else if (next && next.size > MAX_BYTES) {
-      setLocalError('The image must be 10 MB or smaller.')
+      setLocalError('The image must be 50 MB or smaller.')
       setFile(null)
     } else setFile(next)
     event.target.value = ''
@@ -114,7 +114,7 @@ export function SupplierPortfolioPage() {
         <p className="mt-1 text-sm text-muted-foreground">Showcase your event work with optimized images. Your original uploads stay private.</p>
       </header>
 
-      <SectionCard id="portfolio-upload" title="Add portfolio photo" description="JPEG, PNG or WebP · up to 10 MB · maximum 8,000 px per side and 24 megapixels total.">
+      <SectionCard id="portfolio-upload" title="Add portfolio photo" description="JPEG, PNG or WebP, up to 50 MB. We compress it for the web automatically.">
         <div className="mb-4 flex flex-wrap gap-4 text-sm">
           <span><strong>{used}</strong> of {max === 0 ? '—' : max} photos used</span>
           <span><strong>{formatBytes(storageBytes)}</strong> original storage used</span>

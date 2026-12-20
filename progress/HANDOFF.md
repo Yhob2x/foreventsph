@@ -49,7 +49,8 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 - XAMPP MariaDB 10.11.20 on 127.0.0.1:3306, database `foreventsph`. All 30 migrations have run. Do not use the MySQL 8 service on port 3307.
 - API: `php artisan serve` from `foreventsph-api/` (http://localhost:8000). Frontend: `npm run dev` from `foreventsph-frontend/` (http://localhost:5173). Use `localhost` for both, not `127.0.0.1`: Google sign-in needs an authorized origin, and the Sanctum session cookie needs the SPA and API on the same host.
-- `QUEUE_CONNECTION=database`. Run `php artisan queue:listen` to process portfolio, logo and cover images. No worker is left running.
+- `QUEUE_CONNECTION=database`. Run `php artisan queue:listen` to process portfolio, logo and cover images. No worker is left running. Uploads accept up to 50 MB / 100 MP; the worker compresses to WebP and deletes the original.
+- The local php.ini (find it with `php --ini`) was raised to `upload_max_filesize = 50M`, `post_max_size = 55M` on 2026-12-20. Restart `php artisan serve` after php.ini changes.
 - `public/storage` is a Windows junction to `storage/app/public`. Private originals stay in `storage/app/private`.
 - PHP 8.4 with GD and intl. The EXIF extension is absent; the pipeline parses JPEG orientation itself.
 - Run the frontend tests from PowerShell. Git Bash Vitest once failed to find the suite.

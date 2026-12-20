@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Larger photo uploads, originals deleted after compression
+
+### Changed
+- Portfolio, logo and cover uploads: limit raised from 10 MB / 8,000 px per side / 24 MP to 50 MB / 100 MP (no per-side limit), so any normal phone photo is accepted. The 100 MP cap stays as protection against decompression bombs.
+- `ProcessPortfolioImage` raises its memory limit to 1024M, and deletes the private original once the WebP variants (400/800/1600 px) are saved. Only compressed images are kept.
+- Supplier upload copy and the client-side size check now say 50 MB.
+- Local PHP: `upload_max_filesize = 50M`, `post_max_size = 55M` (machine php.ini, not in the repo). Hosting needs the same, plus the web server body limit.
+
+### Verification
+- API: `php artisan test` 144 passed (930 assertions); `vendor/bin/pint --test` passed.
+- Frontend: lint clean; typecheck passed; `npm test` 73 passed (14 files).
+- Not run: a real large phone photo through a live queue worker.
+
 ## 2026-12-20 - Google-only supplier sign-in (ADR-0004)
 
 ### Changed

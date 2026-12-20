@@ -83,7 +83,7 @@ class SupplierPortfolioApiTest extends TestCase
         $this->assertNotNull($asset->exif_stripped_at);
         $this->assertSame('image/webp', $asset->variants['card']['mime_type']);
         Storage::disk('public')->assertExists($asset->variants['card']['path']);
-        Storage::disk('local')->assertExists($asset->path);
+        Storage::disk('local')->assertMissing($asset->path);
         $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.portfolio.uploaded']);
     }
 
@@ -119,7 +119,7 @@ class SupplierPortfolioApiTest extends TestCase
 
         $this->postJson($this->url(), $this->uploadPayload(UploadedFile::fake()->create('fake.jpg', 50, 'application/pdf')))
             ->assertUnprocessable();
-        $this->postJson($this->url(), $this->uploadPayload(UploadedFile::fake()->image('oversized.jpg')->size(10241)))
+        $this->postJson($this->url(), $this->uploadPayload(UploadedFile::fake()->image('oversized.jpg')->size(51201)))
             ->assertUnprocessable();
 
         $this->assertDatabaseCount('portfolio_items', 0);

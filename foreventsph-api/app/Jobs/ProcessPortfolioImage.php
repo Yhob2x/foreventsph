@@ -12,7 +12,10 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
-/** Builds public WebP variants for any supplier image collection (portfolio, logo, cover). */
+/**
+ * Builds public WebP variants (thumb 400, card 800, large 1600 px wide) for any supplier image
+ * collection (portfolio, logo, cover), then deletes the private original to save storage.
+ */
 class ProcessPortfolioImage implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -29,6 +32,9 @@ class ProcessPortfolioImage implements ShouldQueue
         if ($asset === null || $asset->processing_status === MediaProcessingStatus::Ready) {
             return;
         }
+
+        // A 100 MP upload decodes to ~400 MB in GD, plus a copy when it is rotated.
+        ini_set('memory_limit', '1024M');
 
         $asset->forceFill([
             'processing_status' => MediaProcessingStatus::Processing,
@@ -94,6 +100,9 @@ class ProcessPortfolioImage implements ShouldQueue
                 'processing_error' => null,
                 'exif_stripped_at' => now(),
             ])->save();
+
+            // Only the compressed WebP variants are kept (owner decision 2026-12-20).
+            Storage::disk($asset->disk)->delete($asset->path);
         } catch (Throwable $exception) {
             foreach ($written as $path) {
                 Storage::disk('public')->delete($path);
