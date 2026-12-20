@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
+import { MoreLikeThis } from '@/components/public/more-like-this'
 import { SaveButton } from '@/components/public/save-button'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,14 @@ export function SupplierPage() {
   const setTab = (next: Tab) => setParams(next === 'work' ? {} : { tab: next }, { replace: true })
   const [activeImage, setActiveImage] = useState<number | null>(null)
   const [inquiryOpen, setInquiryOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  // A More Like This link opens another profile on this same page component: close the viewer.
+  const [viewedSlug, setViewedSlug] = useState(slug)
+  if (viewedSlug !== slug) {
+    setViewedSlug(slug)
+    setActiveImage(null)
+    setMoreOpen(false)
+  }
   const query = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug), enabled: !!slug })
   usePublicSeo(
     query.data?.name ?? 'Supplier profile',
@@ -77,6 +86,7 @@ export function SupplierPage() {
   ] as const
   const step = (delta: number) => setActiveImage((i) => (i === null ? null : (i + delta + portfolio.length) % portfolio.length))
   const web = supplier.contact.website ?? supplier.contact.facebook
+  const mainCategory = supplier.categories[0]?.slug
 
   const side = (
     <>
@@ -224,14 +234,27 @@ export function SupplierPage() {
           }}
         >
           <div className="absolute top-5 right-5 flex gap-2">
+            {mainCategory && (
+              <Button variant="outline" aria-expanded={moreOpen} aria-controls="more-like-this" onClick={() => setMoreOpen((open) => !open)}>
+                More Like This
+              </Button>
+            )}
             <SaveButton slug={supplier.slug} variant="viewer" />
             <Button autoFocus variant="outline" onClick={() => setActiveImage(null)}>Close</Button>
           </div>
           <Button variant="outline" className="absolute left-3" onClick={() => step(-1)}>Previous</Button>
-          <figure className="max-h-[85vh] max-w-5xl">
-            <img src={portfolio[activeImage].image_url} alt={portfolio[activeImage].alt_text ?? supplier.name} className="max-h-[78vh] max-w-full object-contain" />
-            <figcaption className="mt-3 text-center text-sm text-white">{portfolio[activeImage].caption}</figcaption>
-          </figure>
+          <div className="flex max-h-full w-full max-w-5xl flex-col items-center gap-4">
+            <figure className="min-h-0">
+              <img src={portfolio[activeImage].image_url} alt={portfolio[activeImage].alt_text ?? supplier.name} className={`${moreOpen ? 'max-h-[55vh]' : 'max-h-[78vh]'} max-w-full object-contain`} />
+              <figcaption className="mt-3 text-center text-sm text-white">{portfolio[activeImage].caption}</figcaption>
+            </figure>
+            {moreOpen && mainCategory && (
+              <section id="more-like-this" aria-label="More Like This" className="w-full">
+                <h2 className="mb-2 text-sm font-semibold text-white">More Like This</h2>
+                <MoreLikeThis category={mainCategory} excludeSlug={supplier.slug} />
+              </section>
+            )}
+          </div>
           <Button variant="outline" className="absolute right-3" onClick={() => step(1)}>Next</Button>
         </div>
       )}

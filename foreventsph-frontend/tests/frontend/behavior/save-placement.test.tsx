@@ -5,6 +5,7 @@ import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import * as favoritesApi from '@/lib/public/favorites'
+import * as feed from '@/lib/public/feed'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -23,6 +24,10 @@ vi.mock('@/lib/public/favorites', async (importOriginal) => {
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
   return { ...actual, listCategories: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
+})
+vi.mock('@/lib/public/feed', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/public/feed')>()
+  return { ...actual, getFeed: vi.fn(async () => ({ data: [], meta: { next_cursor: null, per_page: 12 } })) }
 })
 vi.mock('@/lib/system/health', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/system/health')>()
@@ -63,6 +68,40 @@ describe('Save placement', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Garden' }))
     const viewer = await screen.findByRole('dialog', { name: 'Portfolio image viewer' })
     expect(within(viewer).getByRole('button', { name: 'Save' })).toBeInTheDocument()
+  })
+
+  it('viewer More Like This opens the similar-work strip', async () => {
+    renderRoute('/suppliers/bloom-studio')
+    await userEvent.click(await screen.findByRole('button', { name: 'Garden' }))
+    const viewer = await screen.findByRole('dialog', { name: 'Portfolio image viewer' })
+    const toggle = within(viewer).getByRole('button', { name: 'More Like This' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(await within(viewer).findByRole('region', { name: 'More Like This' })).toBeInTheDocument()
+  })
+
+  it('opening a similar photo closes the viewer on the other profile', async () => {
+    vi.mocked(feed.getFeed).mockResolvedValue({
+      data: [{ id: '01jfake00000000000000000a1', caption: 'Hall', alt_text: 'Hall', image: { url: 'https://example.test/h.webp', width: 800, height: 600, large_url: 'https://example.test/h-l.webp' }, supplier: { slug: 'other-studio', name: 'Other Studio', category: null } }],
+      meta: { next_cursor: null, per_page: 12 },
+    })
+    disc.getSupplier.mockImplementation(async (slug) => (slug === 'other-studio' ? { ...supplier, slug: 'other-studio', name: 'Other Studio', portfolio: [] } : supplier))
+    const { router } = renderRoute('/suppliers/bloom-studio')
+    await userEvent.click(await screen.findByRole('button', { name: 'Garden' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'More Like This' }))
+    await userEvent.click(await screen.findByRole('link', { name: /Hall by Other Studio/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/suppliers/other-studio'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Other Studio' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Portfolio image viewer' })).toBeNull()
+  })
+
+  it('viewer hides More Like This when the supplier has no category', async () => {
+    disc.getSupplier.mockResolvedValue({ ...supplier, categories: [] })
+    renderRoute('/suppliers/bloom-studio')
+    await userEvent.click(await screen.findByRole('button', { name: 'Garden' }))
+    const viewer = await screen.findByRole('dialog', { name: 'Portfolio image viewer' })
+    expect(within(viewer).queryByRole('button', { name: 'More Like This' })).toBeNull()
   })
 
   it('supplier card has a Save icon button outside the link', async () => {
