@@ -42,7 +42,7 @@ test('E2E-03 supplier can reach verification and the admin can reach the review 
 test('E2E-04 guest searches on Home, switches to Suppliers, opens a profile and its gallery', async ({ page }) => {
   await open(page, 'guest', '/')
   await page.getByLabel('Search work and suppliers').fill('photographer')
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByLabel('Search work and suppliers').press('Enter')
   await expect(page).toHaveURL(/\/\?q=photographer$/)
   await page.getByRole('radio', { name: 'Suppliers' }).click()
   await expect(page).toHaveURL(/view=suppliers/)

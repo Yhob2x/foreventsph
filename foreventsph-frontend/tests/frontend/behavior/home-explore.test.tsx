@@ -122,4 +122,18 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     renderRoute('/?q=bloom&verified=1')
     expect(await screen.findByRole('link', { name: 'For you' })).toHaveAttribute('href', '/')
   })
+
+  it('sort on Suppliers writes the address', async () => {
+    const { router } = renderRoute('/?view=suppliers')
+    await userEvent.selectOptions(await screen.findByLabelText('Sort'), 'price_low')
+    await waitFor(() => expect(search(router.state.location.search).get('sort')).toBe('price_low'))
+    await waitFor(() => expect(discovery.listSuppliers).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'price_low' })))
+  })
+
+  it('sort on Work offers only Newest', async () => {
+    renderRoute('/')
+    const sort = await screen.findByLabelText('Sort')
+    expect(sort).toBeDisabled()
+    expect(within(sort).getAllByRole('option').map((o) => o.textContent)).toEqual(['Newest'])
+  })
 })

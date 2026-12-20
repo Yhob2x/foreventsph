@@ -92,11 +92,11 @@ export function HomePage() {
     sort: (params.get('sort') ?? 'relevance') as Sort,
   }
   const applyFilters = (next: FilterValues) => {
-    setParams(withParams({ location: next.location, event: next.event, max_price: next.max_price, verified: next.verified, sort: view === 'suppliers' && next.sort !== 'relevance' ? next.sort : '' }))
+    setParams(withParams({ location: next.location, event: next.event, max_price: next.max_price, verified: next.verified }))
     closeFilters()
   }
   const clearFilters = () => {
-    setParams(withParams({ location: '', event: '', max_price: '', verified: '', sort: '' }))
+    setParams(withParams({ location: '', event: '', max_price: '', verified: '' }))
     closeFilters()
   }
 
@@ -121,36 +121,14 @@ export function HomePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
-      <section className="flex flex-col gap-5 py-8 lg:flex-row lg:items-end lg:justify-between">
+      <section className="pt-6 pb-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
           <p className="mt-2 text-lg text-muted-foreground">Real work from event suppliers around Kabankalan City.</p>
         </div>
-        <form role="search" aria-label="Search foreventsPh" onSubmit={search} className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:max-w-2xl">
-          <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
-          <div className="relative flex-1">
-            <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Photographer, catering, lights…" className="h-11 w-full rounded-full border border-border bg-white pr-4 pl-11 text-base focus:border-ring" />
-          </div>
-          <div role="radiogroup" aria-label="Show" className="flex shrink-0 rounded-full bg-muted p-1">
-            {(['work', 'suppliers'] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={view === option}
-                onClick={() => showView(option)}
-                className={cn('min-h-11 rounded-full px-4 text-sm font-semibold', view === option ? 'bg-white shadow-sm' : 'text-muted-foreground hover:text-foreground')}
-              >
-                {option === 'work' ? 'Work' : 'Suppliers'}
-              </button>
-            ))}
-          </div>
-          <Button type="submit" size="lg" className="h-11">Search</Button>
-        </form>
       </section>
 
-      <div className="flex items-start gap-2 pb-6">
+      <div className="flex flex-wrap items-center gap-2 pb-4 md:flex-nowrap">
         <Button
           type="button"
           variant="outline"
@@ -162,6 +140,48 @@ export function HomePage() {
         >
           {activeFilters > 0 ? `Filter (${activeFilters})` : 'Filter'}
         </Button>
+        <form role="search" aria-label="Search foreventsPh" onSubmit={search} className="order-last w-full md:order-none md:w-auto md:flex-1">
+          <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
+          <div className="flex h-12 items-center gap-2 rounded-full border border-border bg-white pr-1 pl-4 focus-within:border-ring">
+            <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base outline-none" />
+            <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-1">
+              {(['work', 'suppliers'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={view === option}
+                  onClick={() => showView(option)}
+                  className={cn('min-h-10 rounded-full px-3 text-sm font-semibold sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
+                >
+                  {option === 'work' ? 'Work' : 'Suppliers'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </form>
+        <label htmlFor="home-sort" className="sr-only">Sort</label>
+        <select
+          id="home-sort"
+          value={view === 'work' ? 'newest' : (params.get('sort') ?? 'relevance')}
+          disabled={view === 'work'}
+          onChange={(e) => setParams(withParams({ sort: e.target.value === 'relevance' ? '' : e.target.value }))}
+          className="ml-auto h-11 shrink-0 rounded-full border border-border bg-white px-4 text-sm font-semibold disabled:opacity-100 md:ml-0"
+        >
+          {view === 'work' ? (
+            <option value="newest">Newest</option>
+          ) : (
+            <>
+              <option value="relevance">Recommended</option>
+              <option value="newest">Recently published</option>
+              <option value="price_low">Price: low to high</option>
+              <option value="price_high">Price: high to low</option>
+            </>
+          )}
+        </select>
+      </div>
+      <div className="flex items-start gap-2 pb-6">
         {withWork.length > 0 && (
           <nav aria-label="Filter by category" className="-mr-4 flex min-w-0 gap-2 overflow-x-auto pr-4 sm:mr-0 sm:pr-0">
             {interests.length > 0 && view === 'work' && (
@@ -184,7 +204,7 @@ export function HomePage() {
       </div>
       {filtersOpen && (
         <div id="home-filters" ref={panelRef} className="pb-6">
-          <DiscoveryFilters values={panelValues} onChange={applyFilters} showKeyword={false} showCategory={false} showSort={view === 'suppliers'} />
+          <DiscoveryFilters values={panelValues} onChange={applyFilters} showKeyword={false} showCategory={false} showSort={false} />
           {activeFilters > 0 && (
             <button type="button" onClick={clearFilters} className="mt-2 min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline">Clear filters</button>
           )}

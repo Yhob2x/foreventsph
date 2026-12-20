@@ -38,8 +38,7 @@ describe('public homepage',()=>{
  it('keeps the Home search on Home with URL filters',async()=>{
   const user=userEvent.setup()
   const {router}=renderRoute('/?location=kabankalan-city')
-  await user.type(screen.getByLabelText('Search work and suppliers'),'photographer')
-  await user.click(screen.getByRole('button',{name:'Search'}))
+  await user.type(screen.getByLabelText('Search work and suppliers'),'photographer{Enter}')
   await waitFor(()=>expect(router.state.location.search).toBe('?location=kabankalan-city&q=photographer'))
  })
  it('shows categories only when they have published suppliers',async()=>{
