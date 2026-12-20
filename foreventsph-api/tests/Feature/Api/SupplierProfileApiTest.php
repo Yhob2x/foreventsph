@@ -259,6 +259,7 @@ class SupplierProfileApiTest extends TestCase
             'description' => str_repeat('We cover events across southern Negros. ', 3),
             'base_location' => 'kabankalan-city',
             'public_phone' => '09171234567',
+            'facebook_url' => 'https://www.facebook.com/testsupplier',
         ])->assertOk();
         $this->actingAs($this->owner)->putJson($this->url('/categories'), ['categories' => ['photography']])->assertOk();
         $this->actingAs($this->owner)->putJson($this->url('/service-areas'), ['service_areas' => ['kabankalan-city']])->assertOk();
@@ -328,5 +329,17 @@ class SupplierProfileApiTest extends TestCase
         $this->assertSoftDeleted($this->supplier);
         $this->actingAs($this->owner)->getJson($this->url())->assertNotFound();
         $this->assertSame(1, AuditLog::where('action', 'supplier.deleted')->count());
+    }
+
+    public function test_a_published_business_cannot_remove_its_facebook_page(): void
+    {
+        $this->supplier->forceFill([
+            'status' => SupplierStatus::Published, 'published_at' => now(),
+            'facebook_url' => 'https://www.facebook.com/testsupplier',
+        ])->save();
+
+        $this->actingAs($this->owner)->patchJson($this->url(), ['facebook_url' => ''])
+            ->assertUnprocessable()->assertJsonValidationErrors('facebook_url', 'error.details');
+        $this->assertSame('https://www.facebook.com/testsupplier', $this->supplier->fresh()->facebook_url);
     }
 }

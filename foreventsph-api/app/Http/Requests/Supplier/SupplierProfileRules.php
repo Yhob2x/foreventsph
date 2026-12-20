@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Supplier;
 
+use App\Enums\SupplierStatus;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Support\Suppliers\FacebookMessengerUrl;
@@ -21,6 +22,15 @@ trait SupplierProfileRules
         'instagram_url' => ['instagram.com'],
         'tiktok_url' => ['tiktok.com'],
     ];
+
+    /** The Messenger inquiry channel must stay available while a business is under review or public. */
+    private function facebookPageRequired(): bool
+    {
+        $supplier = $this instanceof FormRequest ? $this->route('supplier') : null;
+
+        return $supplier instanceof Supplier
+            && in_array($supplier->status, [SupplierStatus::PendingReview, SupplierStatus::Published], true);
+    }
 
     protected function normaliseProfileInput(FormRequest $request): void
     {
@@ -92,7 +102,8 @@ trait SupplierProfileRules
             'show_address' => ['sometimes', 'boolean'],
             'public_email' => ['sometimes', 'nullable', 'email:rfc', 'max:255'],
             'public_phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+63\d{9,10}$/'],
-            'facebook_url' => ['sometimes', 'nullable', 'url:https', 'max:255', $this->hostRule('facebook_url'), function (string $attribute, mixed $value, Closure $fail) {
+            // Owner decision 2026-12-20: a Facebook Page is required once the business is submitted or published.
+            'facebook_url' => ['sometimes', $this->facebookPageRequired() ? 'required' : 'nullable', 'url:https', 'max:255', $this->hostRule('facebook_url'), function (string $attribute, mixed $value, Closure $fail) {
                 if (is_string($value) && FacebookMessengerUrl::fromFacebookUrl($value) === null) {
                     $fail('Use a Facebook Page URL with a page username. Personal profile and numeric-only links cannot be converted reliably to Messenger.');
                 }

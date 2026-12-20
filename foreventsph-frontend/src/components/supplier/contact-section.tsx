@@ -181,7 +181,7 @@ export function ContactSection({ business, places }: { business: Business; place
           error={errors.public_phone?.message}
           {...register('public_phone')}
         />
-        <FormField id="biz-facebook" label="Facebook page (optional)" type="url" hint="Enter your Facebook Page URL. ForeventsPH derives the Messenger link automatically; personal profile and numeric-only links may not convert." error={errors.facebook_url?.message} {...register('facebook_url')} />
+        <FormField id="biz-facebook" label="Facebook Page (required to publish)" type="url" hint="Customers message you through Messenger. Enter your Page link, e.g. https://www.facebook.com/yourpage. foreventsPh turns it into a Messenger link; personal profiles and numeric-only links do not work." error={errors.facebook_url?.message} {...register('facebook_url')} />
         <FormField id="biz-instagram" label="Instagram (optional)" type="url" error={errors.instagram_url?.message} {...register('instagram_url')} />
         <FormField id="biz-tiktok" label="TikTok (optional)" type="url" error={errors.tiktok_url?.message} {...register('tiktok_url')} />
         <FormField id="biz-website" label="Website (optional)" type="url" error={errors.website_url?.message} {...register('website_url')} />

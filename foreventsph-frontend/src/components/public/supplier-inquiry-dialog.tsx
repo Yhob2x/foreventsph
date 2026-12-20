@@ -53,20 +53,20 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
         `Hello ${result.supplier_name}, I would like to inquire about your services.`,
         '',
         `Name: ${value('contact_name')}`,
-        value('contact_email') ? `Email: ${value('contact_email')}` : '',
-        value('contact_mobile') ? `Mobile: ${value('contact_mobile')}` : '',
-        value('event_type') ? `Event: ${supplier.event_types.find((item) => item.slug === value('event_type'))?.name ?? value('event_type')}` : '',
-        value('event_date') ? `Event date: ${value('event_date')}` : '',
-        value('location') ? `Event location: ${supplier.service_areas.find((item) => item.slug === value('location'))?.name ?? value('location')}` : '',
-        value('guest_count') ? `Estimated guests: ${value('guest_count')}` : '',
-        value('budget') ? `Budget: PHP ${Number(value('budget')).toLocaleString('en-PH')}` : '',
+        value('contact_email') ? `Email: ${value('contact_email')}` : null,
+        value('contact_mobile') ? `Mobile: ${value('contact_mobile')}` : null,
+        value('event_type') ? `Event: ${supplier.event_types.find((item) => item.slug === value('event_type'))?.name ?? value('event_type')}` : null,
+        value('event_date') ? `Event date: ${value('event_date')}` : null,
+        value('location') ? `Event location: ${supplier.service_areas.find((item) => item.slug === value('location'))?.name ?? value('location')}` : null,
+        value('guest_count') ? `Estimated guests: ${value('guest_count')}` : null,
+        value('budget') ? `Budget: PHP ${Number(value('budget')).toLocaleString('en-PH')}` : null,
         '',
         'Message:',
         value('message'),
         '',
         `Inquiry reference: ${result.id}`,
         'Sent via foreventsPh',
-      ].filter((line, index, all) => line !== '' || (index > 0 && all[index - 1] !== ''))
+      ].filter((line): line is string => line !== null) // skipped optional fields leave no blank line
       const formatted = details.join('\n')
       setMessageToCopy(formatted)
       setMessengerUrl(result.messenger_url)

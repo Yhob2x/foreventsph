@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Decision: Facebook Page required (Direct Inquiry Workflow)
+
+The owner confirmed the **Direct Inquiry Workflow – Facebook Messenger Deep Link + Clipboard API** (already built in WP-1.10: "Message supplier" → inquiry form with consent → saved with spam screening and rate limits → inquiry copied with `navigator.clipboard.writeText` → supplier's `m.me` link opens; the customer pastes and sends) and decided every supplier **must** have a Facebook Page.
+
+### Changed
+- API: submit-for-review returns `422` on `facebook_url` without a Page URL that converts to Messenger; public eligibility (BR-001) requires `facebook_url`; a submitted/published business cannot clear it; the profile checklist item is now "Add your Facebook Page link (required …)".
+- SPA: profile shows a required "Add your Facebook Page" row (website is its own row); the field reads "Facebook Page (required to publish)"; brand spelling fixed in its hint; the copied Messenger message no longer has blank lines for skipped fields.
+
+### Verification
+- API: `php artisan test` 147 passed; `vendor/bin/pint --test` passed.
+- Frontend: lint clean; typecheck passed; `npm test` 79 passed; build passed.
+- Browser (mocked API, 1440 and 390 px): Message supplier → form → submit → Messenger tab opened at `https://m.me/…`, clipboard holds the formatted inquiry.
+
 ## 2026-12-20 - UX audit fixes and installable PWA (owner request)
 
 ### Fixed (end-to-end UI sweep at 360/390/1440 px, UI_UX_GUIDELINES)

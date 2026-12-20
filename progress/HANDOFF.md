@@ -24,7 +24,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 ### Open UI gaps found in the 2026-12-20 sweep (not fixed yet)
 
-1. **No inquiry path without Messenger:** the public profile shows "Message supplier" only when the supplier has a Messenger link, so a supplier without a Facebook page gets no inquiries. Needs an owner decision (WP-1.10 is Messenger handoff only).
+1. ~~No inquiry path without Messenger~~ **Decided 2026-12-20:** a Facebook Page is required to submit and to be public (BR-001); the Direct Inquiry Workflow (Messenger deep link + Clipboard API) stays the only inquiry channel.
 2. Home lacks the §9 "What + Where" search in the intro and the "For suppliers" band before the footer.
 3. Phones: no search and no About link in the top bar (§8 asks for a search icon and a menu Sheet).
 4. Error states show "Unexpected error." with no retry button or error reference (§14).

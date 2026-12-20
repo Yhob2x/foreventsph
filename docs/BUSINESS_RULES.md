@@ -23,7 +23,7 @@
 
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
-| BR-001 | A supplier is **publicly eligible** only when `status = published`, it is not soft-deleted, it has no active suspension, and it has at least one active category and at least one active service location. Only eligible suppliers appear in search, category and location pages, rankings, sitemaps, featured slots and matching. (§7.2) | [R] | Service (shared query scope), Policy | 1 |
+| BR-001 | A supplier is **publicly eligible** only when `status = published`, it is not soft-deleted, it has no active suspension, it has at least one active category and at least one active service location, and it has a Facebook Page URL (`facebook_url`; Messenger is the inquiry channel, owner decision 2026-12-20). Submission for review is refused without a convertible Page URL, and a submitted or published business cannot clear it. Only eligible suppliers appear in search, category and location pages, rankings, sitemaps, featured slots and matching. (§7.2) | [R] | Service (shared query scope), Policy | 1 |
 | BR-002 | Supplier status changes follow `draft` → `pending_review` → `published` ⇄ `unpublished`, plus `suspended` and `rejected`. Any other transition is refused. (§4.4) | [R] | Service (state machine), Validation | 1 |
 | BR-003 | Only users linked to the supplier through `supplier_users` may edit it, its services, packages and portfolio; admins have oversight. (§3.2, §13, §15) | [C]/[R] | Policy | 1 |
 | BR-004 | No placeholder or sample suppliers on public pages. A category or location page with no eligible supplier is not promoted, not linked from navigation and not indexed. (§19; ADR-0002 carried-forward SEO rules) | [R] | Service (sitemap, listings), UI | 1 |

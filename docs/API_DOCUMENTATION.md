@@ -424,7 +424,7 @@ Test coverage: `tests/Feature/Api/SupplierPortfolioApiTest.php` covers private o
 
 ### 5.10 Public supplier discovery — implemented (WP-1.8)
 
-All endpoints are public and use published supplier slugs. A supplier is discoverable only when its status is `published`, it is not soft-deleted, it has at least one active category, and it has at least one active service area. Verification is displayed as a trust attribute and is not a publication prerequisite (OD-02); `verified=1` can be used as an explicit filter.
+All endpoints are public and use published supplier slugs. A supplier is discoverable only when its status is `published`, it is not soft-deleted, it has at least one active category, it has at least one active service area, and it has a `facebook_url` (owner decision 2026-12-20). Verification is displayed as a trust attribute and is not a publication prerequisite (OD-02); `verified=1` can be used as an explicit filter.
 
 | Method | Path | Query / behaviour | Success |
 |---|---|---|---|
@@ -581,7 +581,7 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | GET / PUT | `/supplier/businesses/{supplier}/unavailable-dates` | Explicit unavailable dates (search & matching) [R] | supplier-member | M09 / M21 | 1 |
 | GET | `/supplier/businesses/{supplier}/verification` | Latest verification status, evidence metadata and admin feedback — **implemented** | supplier-member | M12 | 1 |
 | POST | `/supplier/businesses/{supplier}/verification` | Submit up to 10 business-evidence items (PDF/JPEG/PNG/WebP upload or HTTPS link; no government ID; private storage; upload throttle) — **implemented** | supplier-owner | M12 | 1 |
-| POST | `/supplier/businesses/{supplier}/submit-for-review` | Submit a complete draft/rejected business for publication review (`draft` / `rejected` → `pending_review`); independent of verification — **implemented** | supplier-owner | M12 | 1 |
+| POST | `/supplier/businesses/{supplier}/submit-for-review` | Submit a complete draft/rejected business for publication review (`draft` / `rejected` → `pending_review`); independent of verification. `422` on `facebook_url` when the business has no Facebook Page URL that converts to Messenger. `PATCH` profile returns `422` when a `pending_review`/`published` business clears `facebook_url` — **implemented** | supplier-owner | M12 | 1 |
 | GET | `/supplier/businesses/{supplier}/inquiries` | Inquiry inbox (`?status=`) | supplier-member | M07 / M18 | 1 |
 | GET | `/supplier/businesses/{supplier}/inquiries/{inquiry}` | Inquiry detail incl. contact the customer chose to send (marks `viewed`) | supplier-member | M07 / M18 | 1 |
 | PATCH | `/supplier/businesses/{supplier}/inquiries/{inquiry}` | Status (`responded`, `closed`) + outcome | supplier-member | M18 | 1 |

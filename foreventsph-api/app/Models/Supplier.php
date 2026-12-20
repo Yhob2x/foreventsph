@@ -53,6 +53,7 @@ class Supplier extends Model
     public function scopePubliclyEligible(Builder $query): void
     {
         $query->where('status', SupplierStatus::Published)
+            ->whereNotNull('facebook_url') // Messenger inquiry channel (owner decision 2026-12-20)
             ->whereHas('categories', fn (Builder $q) => $q->where('supplier_categories.is_active', true))
             ->whereHas('serviceAreas', fn (Builder $q) => $q->where('locations.is_active', true));
     }

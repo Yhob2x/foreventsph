@@ -14,6 +14,7 @@ use App\Models\SupplierVerificationEvidence;
 use App\Models\User;
 use App\Policies\SupplierPolicy;
 use App\Support\Audit\AuditLogger;
+use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -225,6 +226,10 @@ final class SupplierVerificationService
             }
             if (! $locked->serviceAreas()->exists()) {
                 throw ValidationException::withMessages(['service_areas' => 'Add at least one service area before submitting.']);
+            }
+            // Inquiries go to the supplier through Messenger (WP-1.10); owner decision 2026-12-20.
+            if (FacebookMessengerUrl::fromFacebookUrl($locked->facebook_url) === null) {
+                throw ValidationException::withMessages(['facebook_url' => 'Add your Facebook Page link. Customers message you through Messenger, so it is required to publish.']);
             }
 
             $before = $locked->status->value;

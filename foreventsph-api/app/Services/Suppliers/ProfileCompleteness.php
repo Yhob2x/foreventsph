@@ -3,6 +3,7 @@
 namespace App\Services\Suppliers;
 
 use App\Models\Supplier;
+use App\Support\Suppliers\FacebookMessengerUrl;
 
 /**
  * Profile completeness (REQ-M09-05, §7.4). Each item says what is missing so the supplier knows
@@ -19,7 +20,7 @@ final class ProfileCompleteness
         'base_location' => ['label' => 'Choose where your business is based', 'weight' => 8],
         'categories' => ['label' => 'Choose at least one category', 'weight' => 16],
         'service_areas' => ['label' => 'Choose at least one service area', 'weight' => 16],
-        'contact' => ['label' => 'Add a public email, phone number or social page', 'weight' => 8],
+        'contact' => ['label' => 'Add your Facebook Page link (required: customers message you on Messenger)', 'weight' => 8],
         'event_types' => ['label' => 'Choose the events you serve', 'weight' => 8],
         'services' => ['label' => 'Add at least one active service', 'weight' => 10],
         'packages' => ['label' => 'Add at least one active package', 'weight' => 10],
@@ -36,8 +37,7 @@ final class ProfileCompleteness
             'base_location' => $supplier->base_location_id !== null,
             'categories' => $supplier->categories()->where('supplier_categories.is_active', true)->exists(),
             'service_areas' => $supplier->serviceAreas()->where('locations.is_active', true)->exists(),
-            'contact' => collect(['public_email', 'public_phone', 'facebook_url', 'instagram_url', 'tiktok_url', 'website_url'])
-                ->contains(fn (string $field) => filled($supplier->{$field})),
+            'contact' => FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url) !== null,
             'event_types' => $supplier->eventTypes()->where('event_types.is_active', true)->exists(),
             'services' => $supplier->services()->where('is_active', true)->exists(),
             'packages' => $supplier->packages()->where('is_active', true)->exists(),

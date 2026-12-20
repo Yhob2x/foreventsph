@@ -143,7 +143,7 @@ describe('supplier business profile', () => {
     const user = userEvent.setup()
     await openEditor(user)
 
-    await user.type(await screen.findByLabelText('Facebook page (optional)'), 'facebook.com/test')
+    await user.type(await screen.findByLabelText('Facebook Page (required to publish)'), 'facebook.com/test')
     await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
 
     expect(await screen.findByText('Enter the full link to your Facebook page, starting with https://.')).toBeInTheDocument()

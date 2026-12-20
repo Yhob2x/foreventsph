@@ -242,6 +242,11 @@ class SupplierVerificationApiTest extends TestCase
         $this->supplier->categories()->attach($category->id, ['is_primary' => true, 'sort_order' => 0]);
         $this->supplier->serviceAreas()->attach($location->id);
 
+        // Owner decision 2026-12-20: no Facebook Page, no publication (Messenger is the inquiry channel).
+        $this->actingAs($this->owner)->postJson($this->supplierUrl('/submit-for-review'))
+            ->assertUnprocessable()->assertJsonValidationErrors('facebook_url', 'error.details');
+        $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/test.event.page'])->save();
+
         $this->actingAs($this->owner)->postJson($this->supplierUrl('/submit-for-review'))
             ->assertOk()->assertJsonPath('data.status', 'pending_review');
 

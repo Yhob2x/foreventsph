@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Camera, Globe, ImageUp, MapPin, Navigation, Plus, ShieldCheck, Tag, Upload } from 'lucide-react'
+import { BadgeCheck, Camera, Globe, ImageUp, MapPin, MessageCircle, Navigation, Plus, ShieldCheck, Tag, Upload } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useNavigate, useOutlet, useParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -97,7 +97,7 @@ export function SupplierProfilePage() {
   const data: Business = business.data
   const edit = (anchor: string) => setEditAt(anchor)
   const main = data.categories.find((c) => c.is_primary) ?? data.categories[0]
-  const web = data.website_url ?? data.facebook_url
+  const web = data.website_url
   const items = portfolio.data ?? []
   const published = data.status === 'published'
 
@@ -122,10 +122,15 @@ export function SupplierProfilePage() {
         ) : (
           <AddRow icon={<Navigation />} label="Add service areas" onClick={() => edit('service-areas')} />
         )}
+        {data.facebook_url ? (
+          <InfoRow icon={<MessageCircle />}>{data.facebook_url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
+        ) : (
+          <AddRow icon={<MessageCircle />} label="Add your Facebook Page (required: customers message you there)" onClick={() => edit('contact')} />
+        )}
         {web ? (
           <InfoRow icon={<Globe />}>{web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
         ) : (
-          <AddRow icon={<Globe />} label="Add website or Facebook page" onClick={() => edit('contact')} />
+          <AddRow icon={<Globe />} label="Add website" onClick={() => edit('contact')} />
         )}
       </ul>
       <div className="mt-6 grid gap-3">

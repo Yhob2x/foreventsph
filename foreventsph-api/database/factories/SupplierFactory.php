@@ -35,9 +35,11 @@ class SupplierFactory extends Factory
 
     public function published(): static
     {
-        return $this->state(fn () => [
+        return $this->state(fn (array $attributes) => [
             'status' => SupplierStatus::Published,
             'published_at' => now(),
+            // Public suppliers need a Facebook Page for Messenger inquiries (owner decision 2026-12-20).
+            'facebook_url' => 'https://www.facebook.com/'.str_replace('-', '.', $attributes['slug']),
         ]);
     }
 }
