@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Enums\UserStatus;
+use App\Models\User;
+use App\Support\Audit\AuditLogger;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Anonymizes accounts 30 days after their owner asked to delete them (REQ-M15-02), then soft-deletes them.
+ * Audit rows keep only the anonymized user id.
+ */
+class PurgeDeletedAccounts extends Command
+{
+    protected $signature = 'account:purge-deleted';
+
+    protected $description = 'Anonymize accounts whose deletion was requested 30 or more days ago';
+
+    public function handle(AuditLogger $audit): int
+    {
+        $purged = 0;
+
+        User::query()
+            ->where('status', UserStatus::Deactivated)
+            ->whereNotNull('deletion_requested_at')
+            ->where('deletion_requested_at', '<=', now()->subDays(30))
+            ->orderBy('id')
+            ->chunkById(50, function ($users) use (&$purged, $audit): void {
+                foreach ($users as $user) {
+                    DB::transaction(function () use ($user, $audit): void {
+                        $user->profile()->delete();
+                        $user->syncRoles([]);
+                        $user->forceFill([
+                            'name' => 'Deleted user',
+                            'email' => "deleted-{$user->ulid}@deleted.invalid",
+                            'google_id' => null,
+                            'password' => null,
+                            'remember_token' => null,
+                        ])->save();
+                        $user->delete();
+                        $audit->record('account.purged', null, $user);
+                    });
+                    $purged++;
+                }
+            });
+
+        $this->info("Anonymized {$purged} deleted account(s).");
+
+        return self::SUCCESS;
+    }
+}

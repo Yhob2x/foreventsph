@@ -2,6 +2,29 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-2.1: customer accounts (Google only)
+
+Owner decision: customers sign in with Google only, like suppliers (ADR-0006, amends REQ-M15-01).
+
+### Added
+- API:
+  - `POST /auth/google` takes `account_type: "customer"`. First sign-in needs Terms/Privacy consent and creates a customer-only account (audit `account.registered`, `account_type: customer`).
+  - One account can hold both roles (REQ-M15-03): a supplier signing in as customer gets the `customer` role; a customer signing in as supplier is asked for a business name and gets a draft business.
+  - Deactivated (deleted) accounts get `403 ACCOUNT_DELETED` on Google sign-in.
+  - `PATCH /me` (name, Philippine mobile number in `user_profiles`), `GET /me/export` (JSON download, audited), `DELETE /me` (confirm; blocked with `409` for supplier members and admins).
+  - `account:purge-deleted`, scheduled daily: anonymizes and soft-deletes accounts 30 days after the deletion request.
+  - `Me` adds `mobile_number`. The frozen `user_profiles` table now has its owning feature (only `mobile_number` is used).
+- SPA:
+  - Customer sign-in page `/sign-in` (Google button, consent step for new accounts, link to supplier sign-in).
+  - Account settings page `/account`: profile form, "Download my data", delete account with a confirmation dialog.
+  - Header: guest "Sign in" goes to `/sign-in`. Signed-in customers get an account menu (Account settings, Sign out). The supplier menu adds "Account settings".
+  - The Terms/Privacy checkbox is now a shared `TermsCheckbox` component.
+
+### Verification
+- API: `php artisan test` 163 passed (8 new in `CustomerAccountApiTest`); `vendor/bin/pint --test` passed.
+- Frontend: lint clean; typecheck passed; `npx vitest run` 95 passed (5 new in `customer-account.test.tsx`); build passed; `npx playwright test` 32 passed.
+- Not yet checked in a browser with a real Google account.
+
 ## 2026-12-20 - Launch prep: admin two-factor sign-in (TOTP)
 
 Owner request (launch preparation). MASTER_BLUEPRINT §13 requires TOTP for admins in production.

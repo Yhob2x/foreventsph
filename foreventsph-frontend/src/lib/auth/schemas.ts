@@ -12,6 +12,16 @@ export const businessSchema = z.object({
   accept_terms: z.boolean().refine((value) => value, 'Please agree to the Terms of Use and Privacy Notice.'),
 })
 
+export const consentSchema = businessSchema.pick({ accept_terms: true })
+
+export const accountSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your name.').max(100, 'Keep this under 100 characters.'),
+  mobile_number: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^(09|\+639)\d{9}$/.test(value.replace(/[\s-]/g, '')), 'Enter a Philippine mobile number, like 09171234567.'),
+})
+
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, 'Enter your password.'),
@@ -31,6 +41,8 @@ export const resetPasswordSchema = z
   })
 
 export type BusinessValues = z.infer<typeof businessSchema>
+export type ConsentValues = z.infer<typeof consentSchema>
+export type AccountValues = z.infer<typeof accountSchema>
 export type LoginValues = z.infer<typeof loginSchema>
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>

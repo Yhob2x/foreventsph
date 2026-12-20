@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\Admin\AuditLogController as AdminAuditLogController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
@@ -81,6 +82,9 @@ Route::prefix('v1')
 
         Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::get('/me', MeController::class)->name('me');
+            Route::patch('/me', [AccountController::class, 'update'])->name('me.update');
+            Route::get('/me/export', [AccountController::class, 'export'])->name('me.export');
+            Route::delete('/me', [AccountController::class, 'destroy'])->name('me.destroy');
         });
 
         // Supplier business profile (M09). Members only, enforced by SupplierPolicy (non-members get 404).

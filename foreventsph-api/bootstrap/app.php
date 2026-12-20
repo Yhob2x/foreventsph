@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('verification:evidence-purge')->daily()->withoutOverlapping();
+        $schedule->command('account:purge-deleted')->daily()->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Correlation id on every request (web + api).

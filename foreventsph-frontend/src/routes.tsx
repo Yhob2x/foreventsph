@@ -27,6 +27,8 @@ export const routes: RouteObject[] = [
     { path: 'categories/:slug', lazy: async () => { const m = await import('@/pages/public/category'); return { Component: m.CategoryPage } } },
     { path: 'locations/:slug', lazy: async () => { const m = await import('@/pages/public/location'); return { Component: m.LocationPage } } },
     { path: 'suppliers/:slug', lazy: async () => { const m = await import('@/pages/public/supplier'); return { Component: m.SupplierPage } } },
+    { path: 'sign-in', ...page(() => import('@/pages/auth/sign-in'), 'SignInPage') },
+    { path: 'account', ...page(() => import('@/pages/account'), 'AccountPage') },
     { path: 'supplier/register', element: <SupplierLoginPage /> },
     { path: 'supplier/login', element: <SupplierLoginPage /> },
     { path: 'admin/login', element: <AdminLoginPage /> },

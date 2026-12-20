@@ -26,6 +26,7 @@ class MeResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'email_verified' => $this->email_verified_at !== null,
+            'mobile_number' => $this->resource->loadMissing('profile')->profile?->mobile_number,
             'roles' => $this->getRoleNames()->values()->all(),
             'two_factor_enabled' => app(AdminTwoFactor::class)->enabled($this->resource),
             'two_factor_setup_required' => app(AdminTwoFactor::class)->setupRequired($this->resource),

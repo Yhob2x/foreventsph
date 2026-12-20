@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Enums\UserStatus;
+use App\Exceptions\ApiException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\Account\DeleteAccountRequest;
+use App\Http\Requests\Api\Account\UpdateAccountRequest;
+use App\Http\Resources\MeResource;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Support\Audit\AuditLogger;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The signed-in user's own account (REQ-M15-02): edit profile, export my data, delete account.
+ */
+class AccountController extends Controller
+{
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    public function update(UpdateAccountRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        DB::transaction(function () use ($request, $user): void {
+            $user->forceFill(['name' => $request->validated('name')])->save();
+            $profile = $user->profile()->firstOrNew();
+            if ($profile->mobile_number !== $request->validated('mobile_number')) {
+                $profile->forceFill(['mobile_number' => $request->validated('mobile_number'), 'mobile_verified_at' => null]);
+            }
+            $profile->save();
+        });
+
+        return MeResource::make($user->load(['roles', 'suppliers', 'profile']))->response();
+    }
+
+    public function export(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user()->load(['roles', 'suppliers', 'profile']);
+        $this->audit->record('account.data_exported', $user, $user);
+
+        $data = [
+            'exported_at' => now()->toIso8601String(),
+            'account' => [
+                'id' => $user->ulid,
+                'name' => $user->name,
+                'email' => $user->email,
+                'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+                'roles' => $user->getRoleNames()->values()->all(),
+                'created_at' => $user->created_at?->toIso8601String(),
+                'last_login_at' => $user->last_login_at?->toIso8601String(),
+            ],
+            'profile' => [
+                'mobile_number' => $user->profile?->mobile_number,
+                'locale' => $user->profile?->locale,
+            ],
+            'businesses' => $user->suppliers->map(fn (Supplier $supplier) => [
+                'id' => $supplier->ulid,
+                'name' => $supplier->name,
+                'role' => $supplier->pivot->role->value,
+            ])->values()->all(),
+        ];
+
+        return response()->json(['data' => $data])
+            ->header('Content-Disposition', 'attachment; filename="foreventsph-my-data.json"');
+    }
+
+    /**
+     * Deactivates the account now; account:purge-deleted anonymizes it after 30 days (REQ-M15-02).
+     */
+    public function destroy(DeleteAccountRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        if ($user->suppliers()->exists()) {
+            throw new ApiException(409, 'SUPPLIER_ACCOUNT', 'This account manages a supplier business. Contact foreventsPh support to close a supplier account.');
+        }
+        if ($user->hasAnyRole(['admin', 'super_admin'])) {
+            throw new ApiException(409, 'ADMIN_ACCOUNT', 'Admin accounts cannot be deleted here.');
+        }
+
+        $user->forceFill(['status' => UserStatus::Deactivated, 'deletion_requested_at' => now()])->save();
+        $this->audit->record('account.deletion_requested', $user, $user);
+
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return response()->json(null, 204);
+    }
+}

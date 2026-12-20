@@ -11,3 +11,8 @@ export function safeSupplierRedirect(value: string | null): string {
 export function safeAdminRedirect(value: string | null): string {
   return value && isSafePath(value, '/admin') && !value.startsWith('/admin/login') ? value : '/admin'
 }
+
+/** Customers return to any same-app page except the supplier and admin areas. */
+export function safeCustomerRedirect(value: string | null): string {
+  return value && isSafePath(value, '/') && !value.startsWith('/admin') && !value.startsWith('/supplier') ? value : '/'
+}

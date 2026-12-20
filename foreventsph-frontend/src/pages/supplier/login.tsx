@@ -2,12 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { SubmitButton } from '@/components/auth/submit-button'
+import { TermsCheckbox } from '@/components/auth/terms-checkbox'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError } from '@/lib/api'
 import { googleSignIn, meQueryKey, type GoogleSignInInput } from '@/lib/auth/api'
@@ -100,34 +101,7 @@ export function SupplierLoginPage() {
                 error={errors.business_name?.message}
                 {...register('business_name')}
               />
-              <div className="grid gap-2">
-                <div className="flex items-start gap-3">
-                  <input
-                    id="accept_terms"
-                    type="checkbox"
-                    className="mt-0.5 size-5 shrink-0 accent-primary"
-                    aria-invalid={errors.accept_terms ? true : undefined}
-                    aria-describedby={errors.accept_terms ? 'accept_terms-error' : undefined}
-                    {...register('accept_terms')}
-                  />
-                  <label htmlFor="accept_terms" className="text-sm leading-6">
-                    I agree to the{' '}
-                    <Link to="/terms" className="text-brand-strong underline underline-offset-4">
-                      Terms of Use
-                    </Link>{' '}
-                    and the{' '}
-                    <Link to="/privacy" className="text-brand-strong underline underline-offset-4">
-                      Privacy Notice
-                    </Link>
-                    .
-                  </label>
-                </div>
-                {errors.accept_terms && (
-                  <p id="accept_terms-error" className="text-sm text-destructive">
-                    {errors.accept_terms.message}
-                  </p>
-                )}
-              </div>
+              <TermsCheckbox error={errors.accept_terms?.message} {...register('accept_terms')} />
               <div className="flex justify-end">
                 <SubmitButton pending={mutation.isPending} label="Create account" pendingLabel="Creating your account…" />
               </div>

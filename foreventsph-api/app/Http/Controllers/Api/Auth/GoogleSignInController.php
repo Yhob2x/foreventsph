@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Auth;
 
+use App\Actions\Auth\RegisterCustomer;
 use App\Actions\Auth\RegisterSupplier;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
@@ -15,12 +16,17 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Suppliers sign in and sign up with Google only (ADR-0004). Admins use password sign-in.
+ * Suppliers (ADR-0004) and customers (ADR-0006) sign in and sign up with Google only.
+ * Admins use password sign-in. One account may hold both the customer and supplier roles.
  */
 class GoogleSignInController extends Controller
 {
-    public function __invoke(GoogleSignInRequest $request, GoogleIdToken $tokens, RegisterSupplier $register): JsonResponse
-    {
+    public function __invoke(
+        GoogleSignInRequest $request,
+        GoogleIdToken $tokens,
+        RegisterSupplier $registerSupplier,
+        RegisterCustomer $registerCustomer,
+    ): JsonResponse {
         $google = $tokens->verify($request->string('credential')->toString());
         if ($google === null) {
             throw new ApiException(401, 'GOOGLE_TOKEN_INVALID', 'Google sign-in failed. Please try again.');
@@ -30,33 +36,53 @@ class GoogleSignInController extends Controller
             ?? User::where('email', $google['email'])->first();
         $created = false;
 
-        if ($user === null) {
+        if ($user !== null) {
+            if ($user->hasAnyRole(['admin', 'super_admin'])) {
+                // Admin accounts never sign in through Google.
+                throw ValidationException::withMessages(['credential' => 'Use the admin sign-in page for this account.']);
+            }
+            if ($user->status === UserStatus::Deactivated) {
+                throw new ApiException(403, 'ACCOUNT_DELETED', 'This account was deleted. Contact foreventsPh support if you think this is a mistake.');
+            }
+            if ($user->status !== UserStatus::Active) {
+                throw ApiException::accountSuspended();
+            }
+            if ($user->google_id === null) {
+                // Google has verified that this person owns the email address.
+                $user->forceFill(['google_id' => $google['sub'], 'email_verified_at' => $user->email_verified_at ?? now()])->save();
+            } elseif ($user->google_id !== $google['sub']) {
+                throw ValidationException::withMessages(['credential' => 'This email is linked to a different Google account.']);
+            }
+        }
+
+        $registration = [
+            'name' => $google['name'],
+            'email' => $google['email'],
+            'google_id' => $google['sub'],
+        ];
+
+        if ($request->input('account_type') === 'customer') {
+            if ($user === null) {
+                if (! $request->boolean('accept_terms')) {
+                    throw new ApiException(422, 'REGISTRATION_REQUIRED', 'Accept the Terms and Privacy Policy to create your account.', [
+                        'name' => $google['name'],
+                        'email' => $google['email'],
+                    ]);
+                }
+                $user = $registerCustomer->handle($registration);
+                $created = true;
+            } elseif (! $user->hasRole('customer')) {
+                $user->assignRole('customer');
+            }
+        } elseif ($user === null || ! $user->hasRole('supplier')) {
             if (! $request->filled('business_name') || ! $request->boolean('accept_terms')) {
                 throw new ApiException(422, 'REGISTRATION_REQUIRED', 'Tell us your business name to create your supplier account.', [
                     'name' => $google['name'],
                     'email' => $google['email'],
                 ]);
             }
-
-            $user = $register->handle([
-                'name' => $google['name'],
-                'email' => $google['email'],
-                'google_id' => $google['sub'],
-                'business_name' => $request->string('business_name')->toString(),
-            ]);
-            $created = true;
-        } elseif (! $user->hasRole('supplier')) {
-            // Admin accounts never sign in through Google.
-            throw ValidationException::withMessages(['credential' => 'Use the admin sign-in page for this account.']);
-        } elseif ($user->google_id === null) {
-            // Google has verified that this person owns the email address.
-            $user->forceFill(['google_id' => $google['sub'], 'email_verified_at' => $user->email_verified_at ?? now()])->save();
-        } elseif ($user->google_id !== $google['sub']) {
-            throw ValidationException::withMessages(['credential' => 'This email is linked to a different Google account.']);
-        }
-
-        if ($user->status !== UserStatus::Active) {
-            throw ApiException::accountSuspended();
+            $created = $user === null;
+            $user = $registerSupplier->handle([...$registration, 'business_name' => $request->string('business_name')->toString()], $user);
         }
 
         Auth::guard('web')->login($user, true);

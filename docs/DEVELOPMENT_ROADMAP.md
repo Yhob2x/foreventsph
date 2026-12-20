@@ -94,7 +94,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 | WP | Work package | Modules | Status | Depends on |
 |---|---|---|---|---|
-| WP-2.1 | Customer registration, login, profile, settings, account deletion, data export | M15 | Not started | Phase 1 exit |
+| WP-2.1 | Customer registration, login, profile, settings, account deletion, data export | M15 | Done 2026-12-20 (Google only, ADR-0006); awaiting owner check with a real Google account | Phase 1 exit |
 | WP-2.2 | Favorites | M16 | Not started | WP-2.1 |
 | WP-2.3 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |
 | WP-2.4 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Not started | WP-2.1 |

@@ -84,6 +84,7 @@ function SupplierAccount() {
           ))}
           <Link to={active ? `/supplier/${active.slug}/photos` : '/supplier/portfolio'} className={menuItem}>Manage photos</Link>
           <hr className="my-2 border-border" />
+          <Link to="/account" className={menuItem}>Account settings</Link>
           <Link to="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
           <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
             <LogOut aria-hidden="true" className="size-4" />
@@ -92,6 +93,43 @@ function SupplierAccount() {
         </div>
       </details>
     </>
+  )
+}
+
+/** Signed-in customer: avatar menu with account settings and sign out (WP-2.1). */
+function CustomerAccount({ name }: { name: string }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const signOut = useMutation({
+    mutationFn: () => logout(),
+    onSettled: () => {
+      queryClient.setQueryData(meQueryKey, null)
+      void navigate('/', { replace: true })
+    },
+  })
+
+  return (
+    <details className="relative">
+      <summary
+        aria-label="Account menu"
+        className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full bg-brand-subtle text-sm font-bold text-brand-strong [&::-webkit-details-marker]:hidden"
+      >
+        {name.charAt(0).toUpperCase()}
+      </summary>
+      <div
+        onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
+        className="absolute right-0 z-40 mt-2 w-64 rounded-lg border border-border bg-white p-2 shadow-md"
+      >
+        <p className="truncate px-3 py-2 font-semibold">{name}</p>
+        <hr className="my-2 border-border" />
+        <Link to="/account" className={menuItem}>Account settings</Link>
+        <Link to="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
+        <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
+          <LogOut aria-hidden="true" className="size-4" />
+          {signOut.isPending ? 'Signing out…' : 'Sign out'}
+        </button>
+      </div>
+    </details>
   )
 }
 
@@ -123,16 +161,18 @@ export function SiteHeader() {
             <SupplierAccount />
           ) : isAdmin ? (
             <Link to="/admin" className={`inline-flex ${pill}`}>Admin</Link>
+          ) : me ? (
+            <CustomerAccount name={me.name} />
           ) : (
             <>
-              <Link to="/supplier/login" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong sm:inline-flex">Sign in</Link>
+              <Link to="/sign-in" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong sm:inline-flex">Sign in</Link>
               <Link to="/supplier/register" className={`inline-flex ${pill}`}>For suppliers</Link>
               <details className="relative sm:hidden">
                 <summary aria-label="Menu" className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-muted [&::-webkit-details-marker]:hidden">
                   <Menu aria-hidden="true" className="size-5" />
                 </summary>
                 <div onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')} className="absolute right-0 z-40 mt-2 w-56 rounded-lg border border-border bg-white p-2 shadow-md">
-                  <Link to="/supplier/login" className={menuItem}>Sign in</Link>
+                  <Link to="/sign-in" className={menuItem}>Sign in</Link>
                   <Link to="/about" className={menuItem}>About foreventsPh</Link>
                   <Link to="/contact" className={menuItem}>Contact</Link>
                 </div>

@@ -268,7 +268,7 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 ### PHASE 2 — Customer and supplier workflows
 
 #### M15 Customer registration, login, profile, settings
-- REQ-M15-01 Customer self-registration, email verification, login/logout, password reset, same throttling as M08. Refs §3.1, §13.
+- REQ-M15-01 Customer self-registration, email verification, login/logout, password reset, same throttling as M08. Refs §3.1, §13. **Amended by ADR-0006 (2026-12-20):** customers sign up and sign in with Google only; no password, email verification or password reset.
 - REQ-M15-02 Account settings: edit profile, contact preferences, **delete account**, **export my data**. Refs §4.1, §14.3, BR-296.
 - REQ-M15-03 One account may hold both customer and supplier roles. Refs §3.1 [R].
 - **US-M15-01** *Given* I request account deletion, *then* my account is deactivated immediately and my personal data is deleted or anonymized within account lifetime + 30 days. *(Handling of inquiries already shared with suppliers: Q-05.)*

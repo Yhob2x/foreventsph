@@ -23,19 +23,23 @@ class RegisterSupplier
     public function __construct(private readonly AuditLogger $audit) {}
 
     /**
+     * Pass $user to add a business to an existing (customer) account (REQ-M15-03).
+     *
      * @param  array{name: string, email: string, google_id: string, business_name: string}  $data
      */
-    public function handle(array $data): User
+    public function handle(array $data, ?User $user = null): User
     {
-        return DB::transaction(function () use ($data) {
-            $user = new User;
-            $user->forceFill([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'google_id' => $data['google_id'],
-                'email_verified_at' => now(),
-                'status' => UserStatus::Active,
-            ])->save();
+        return DB::transaction(function () use ($data, $user) {
+            if ($user === null) {
+                $user = new User;
+                $user->forceFill([
+                    'name' => $data['name'],
+                    'email' => $data['email'],
+                    'google_id' => $data['google_id'],
+                    'email_verified_at' => now(),
+                    'status' => UserStatus::Active,
+                ])->save();
+            }
             $user->assignRole('supplier');
 
             $supplier = new Supplier;

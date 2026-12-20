@@ -8,6 +8,7 @@ export const meSchema = z.object({
   name: z.string(),
   email: z.string(),
   email_verified: z.boolean(),
+  mobile_number: z.string().nullable().default(null),
   roles: z.array(z.string()),
   two_factor_enabled: z.boolean().default(false),
   two_factor_setup_required: z.boolean().default(false),
@@ -48,9 +49,14 @@ export async function fetchMe(): Promise<Me | null> {
   }
 }
 
-export type GoogleSignInInput = { credential: string; business_name?: string; accept_terms?: boolean }
+export type GoogleSignInInput = {
+  credential: string
+  account_type?: 'customer' | 'supplier'
+  business_name?: string
+  accept_terms?: boolean
+}
 
-/** Supplier sign-in and sign-up with a Google ID token (ADR-0004). */
+/** Supplier (ADR-0004) and customer (ADR-0006) sign-in and sign-up with a Google ID token. */
 export async function googleSignIn(input: GoogleSignInInput): Promise<Me> {
   await ensureCsrfCookie()
   return (await call(() => api.post('/auth/google', input), meEnvelope)).data
@@ -78,6 +84,25 @@ export async function confirmTwoFactorSetup(code: string): Promise<string[]> {
 export async function logout(): Promise<void> {
   try {
     await api.post('/auth/logout')
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** The signed-in user's own profile (REQ-M15-02). */
+export async function updateAccount(input: { name: string; mobile_number: string | null }): Promise<Me> {
+  return (await call(() => api.patch('/me', input), meEnvelope)).data
+}
+
+/** Everything the account holds, as JSON, for the "Download my data" button. */
+export async function exportAccount(): Promise<unknown> {
+  return (await call(() => api.get('/me/export'), z.object({ data: z.unknown() }))).data
+}
+
+/** Deactivates the account now; the API anonymizes it after 30 days. */
+export async function deleteAccount(): Promise<void> {
+  try {
+    await api.delete('/me', { data: { confirm: true } })
   } catch (error) {
     throw toApiError(error)
   }
