@@ -33,7 +33,8 @@ function patchFeed(old: unknown, id: string, next: Appreciation): unknown {
   return old
 }
 
-const railButton = 'flex size-12 items-center justify-center rounded-full bg-white text-foreground hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+const railShape = 'flex size-12 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+const railButton = `${railShape} bg-white text-foreground hover:bg-white/90`
 const pill = 'inline-flex h-11 items-center gap-2 rounded-full bg-black/60 px-4 text-sm font-semibold text-white backdrop-blur-sm hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
 const navButton = 'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white'
 
@@ -221,7 +222,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
           </div>
           {photo.id && (
             <div className="flex flex-col items-center gap-1 text-xs font-semibold">
-              <button type="button" aria-pressed={appreciation.on} aria-label={appreciateLabel} onClick={() => void appreciate()} className={`${railButton} ${appreciation.on ? 'bg-brand text-white hover:bg-brand/90' : ''}`}>
+              <button type="button" aria-pressed={appreciation.on} aria-label={appreciateLabel} onClick={() => void appreciate()} className={appreciation.on ? `${railShape} bg-brand text-white hover:bg-brand/90` : railButton}>
                 <ThumbsUpIcon aria-hidden="true" variant={appreciation.on ? 'solid' : 'line'} />
               </button>
               <span aria-hidden="true">{appreciation.count > 0 ? compactCount(appreciation.count) : 'Appreciate'}</span>

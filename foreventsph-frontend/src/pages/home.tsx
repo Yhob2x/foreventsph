@@ -161,7 +161,8 @@ export function HomePage() {
           value={view === 'work' ? 'newest' : (params.get('sort') ?? 'relevance')}
           disabled={view === 'work'}
           onChange={(e) => setParams(withParams({ sort: e.target.value === 'relevance' ? '' : e.target.value }))}
-          className="ml-auto h-11 shrink-0 rounded-full border border-border bg-white px-4 text-sm font-semibold disabled:opacity-100 md:ml-0"
+          // One fixed width for both tabs ("Newest" vs "Recently published"), so the search pill does not jump.
+          className="ml-auto h-11 w-48 shrink-0 rounded-full border border-border bg-white px-4 text-sm font-semibold disabled:opacity-100 md:ml-0"
         >
           {view === 'work' ? (
             <option value="newest">Newest</option>

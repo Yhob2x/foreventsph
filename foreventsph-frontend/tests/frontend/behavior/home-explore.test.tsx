@@ -113,6 +113,15 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     await waitFor(() => expect(discovery.listSuppliers).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'price_low' })))
   })
 
+  it('the Sort menu keeps one fixed width on both tabs, so the toolbar does not shift', async () => {
+    renderRoute('/')
+    const work = (await screen.findByLabelText('Sort')).className
+    await userEvent.click(screen.getByRole('radio', { name: 'Suppliers' }))
+    await waitFor(() => expect(screen.getByLabelText('Sort')).not.toBeDisabled())
+    expect(screen.getByLabelText('Sort').className).toBe(work)
+    expect(work).toMatch(/\bw-48\b/)
+  })
+
   it('sort on Work offers only Newest', async () => {
     renderRoute('/')
     const sort = await screen.findByLabelText('Sort')
