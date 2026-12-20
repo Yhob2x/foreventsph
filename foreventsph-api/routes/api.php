@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Auth\GoogleSignInController;
 use App\Http\Controllers\Api\Auth\PasswordResetController;
 use App\Http\Controllers\Api\Auth\SessionController;
 use App\Http\Controllers\Api\Auth\TwoFactorChallengeController;
+use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InterestController;
 use App\Http\Controllers\Api\MeController;
@@ -87,6 +88,9 @@ Route::prefix('v1')
             Route::get('/me/export', [AccountController::class, 'export'])->name('me.export');
             Route::delete('/me', [AccountController::class, 'destroy'])->name('me.destroy');
             Route::put('/me/interests', InterestController::class)->name('me.interests');
+            Route::get('/me/favorites', [FavoriteController::class, 'index'])->name('me.favorites.index');
+            Route::put('/me/favorites/{supplier:slug}', [FavoriteController::class, 'update'])->middleware('throttle:favorites')->name('me.favorites.update');
+            Route::delete('/me/favorites/{supplier:slug}', [FavoriteController::class, 'destroy'])->middleware('throttle:favorites')->name('me.favorites.destroy');
         });
 
         // Supplier business profile (M09). Members only, enforced by SupplierPolicy (non-members get 404).

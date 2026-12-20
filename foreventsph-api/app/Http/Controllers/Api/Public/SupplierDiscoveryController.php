@@ -93,14 +93,7 @@ class SupplierDiscoveryController extends Controller
 
     private function results(array $filters)
     {
-        $query = Supplier::query()->publiclyEligible()->with([
-            'baseLocation' => fn ($q) => $q->where('locations.is_active', true)->with('parent'),
-            'categories' => fn ($q) => $q->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
-            'serviceAreas' => fn ($q) => $q->where('locations.is_active', true)->orderBy('locations.name')->with('parent'),
-            'logo', 'cover',
-        ])->withCount(['portfolioItems as public_portfolio_count' => fn ($q) => $q
-            ->where('visibility', 'visible')->where('moderation_status', 'approved')
-            ->whereHas('mediaAsset', fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))]);
+        $query = Supplier::query()->publiclyEligible()->withPublicCard();
 
         if (! empty($filters['category'])) {
             $query->whereHas('categories', fn (Builder $q) => $q

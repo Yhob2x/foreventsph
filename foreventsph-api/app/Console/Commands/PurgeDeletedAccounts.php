@@ -32,6 +32,7 @@ class PurgeDeletedAccounts extends Command
                     DB::transaction(function () use ($user, $audit): void {
                         $user->profile()->delete();
                         $user->interests()->detach();
+                        $user->favoriteSuppliers()->detach();
                         $user->syncRoles([]);
                         $user->forceFill([
                             'name' => 'Deleted user',

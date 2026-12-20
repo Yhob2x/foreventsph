@@ -59,6 +59,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)
             ->by('uploads:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
 
+        RateLimiter::for('favorites', fn (Request $request) => Limit::perMinute(60)
+            ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
+
         // Direct inquiries use independent IP and per-supplier contact buckets. All identifiers
         // are hashed before becoming cache keys; the raw contact values never enter the cache.
         RateLimiter::for('inquiries', function (Request $request) {
