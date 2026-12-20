@@ -464,7 +464,7 @@ Public guest submission is now implemented at `POST /suppliers/{slug}/inquiries`
 
 | Method | Path | Body | Success |
 |---|---|---|---|
-| POST | `/suppliers/{slug}/inquiries` | `contact_name` (required); optional `contact_email`, `contact_mobile`, `event_type` (active slug), `event_date`, `location` (active slug), `guest_count`, `budget`; `message` (required); `consent: true` | `201` with inquiry ULID, `spam_flagged` status and derived Messenger URL |
+| POST | `/suppliers/{slug}/inquiries` | `contact_name` (required); optional `contact_email`, `contact_mobile`, `event_type` (active slug), `event_date`, `location` (active slug), `guest_count`, `budget`; `interest` (optional; must exactly match one of the supplier's active service or package names, else 422 on `interest`; stored as an "Interested in: …" first line of the message); `message` (optional, max 5000); `consent: true` | `201` with inquiry ULID, `spam_flagged` status and derived Messenger URL |
 
 The route accepts guests, but only for publicly eligible suppliers with a convertible Facebook Page URL. The existing `facebook_url` field is reused; a Page vanity URL such as `https://www.facebook.com/pageusername` is converted to `https://m.me/pageusername`. Personal `profile.php` links, legacy `/pages/` paths and other unsupported formats are not guessed. The public supplier resource includes the derived URL as `contact.messenger_url`; no separate Messenger field or migration is required.
 

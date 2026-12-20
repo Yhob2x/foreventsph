@@ -2,6 +2,26 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-1.10: inquiry form picks a service, message optional, Messenger pre-filled (owner request)
+
+### Changed
+- API `POST /suppliers/{slug}/inquiries`:
+  - `message` is optional (max 5000).
+  - New optional `interest` must match one of the supplier's active service or package names; otherwise 422.
+  - The stored message starts with "Interested in: …". No migration.
+- Inquiry form:
+  - New "Service or package (optional)" select lists the supplier's services and packages with prices.
+  - The message is optional.
+  - The prepared text adds "Interested in" and drops the empty "Message:" section.
+- Messenger:
+  - The link carries the prepared text as `?text=` (`https://m.me/{page}?text=…`, capped at 1500 characters), both in the tab that opens after saving and in the **Open Messenger** `href`.
+  - The text is still copied to the clipboard as a fallback.
+  - Not verified on real Messenger: whether Messenger honours `?text=` varies by app and device. The copy tells the customer to paste if the box is empty.
+
+### Verification
+- API: `php artisan test` 148 passed (new test: optional message and a validated service); `vendor/bin/pint --test` passed.
+- Frontend: lint clean; typecheck passed; `npx vitest run` 85 passed; build passed; `npx playwright test` 32 passed (E2E-05 now checks the `?text=` link).
+
 ## 2026-12-20 - Fix: one price wording on supplier and public pages (owner report)
 
 ### Fixed

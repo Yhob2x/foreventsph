@@ -65,6 +65,29 @@ class SupplierPublicInquiryApiTest extends TestCase
         ]);
     }
 
+    public function test_message_is_optional_and_a_listed_service_is_recorded(): void
+    {
+        $this->supplier->services()->create([
+            'supplier_category_id' => SupplierCategory::where('slug', 'photography')->value('id'),
+            'name' => 'Wedding photography',
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload([
+            'message' => null,
+            'interest' => 'Wedding photography',
+        ]))->assertCreated();
+
+        $this->assertDatabaseHas('supplier_inquiries', [
+            'supplier_id' => $this->supplier->id,
+            'message' => 'Interested in: Wedding photography',
+        ]);
+
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload(['interest' => 'Something else']))
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.interest.0', 'Choose a service or package this supplier offers.');
+    }
+
     public function test_guest_inquiry_captures_versioned_consent_and_optional_contact_details(): void
     {
         $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload([

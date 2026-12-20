@@ -70,8 +70,8 @@ test('E2E-05 guest sends an inquiry with consent and Messenger opens with the co
 
   const messenger = context.waitForEvent('page')
   await form.getByRole('button', { name: 'Save and open Messenger' }).click()
-  await expect(await messenger).toHaveURL(/^https:\/\/m\.me\/example/)
-  await expect(page.getByText(/Your message was copied|Copy the prepared message/)).toBeVisible()
+  await expect(await messenger).toHaveURL(/^https:\/\/m\.me\/example\?text=.*Sample%20Customer/)
+  await expect(page.getByText(/with your message filled in|If the message box is empty/)).toBeVisible()
   const copied = await page.evaluate(() => navigator.clipboard.readText())
   expect(copied).toContain('Sample Customer')
   expect(copied).not.toMatch(/\n\n\n/)

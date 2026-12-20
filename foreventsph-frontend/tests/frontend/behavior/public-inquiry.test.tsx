@@ -16,6 +16,8 @@ const supplier={
  name:'Sample Supplier',
  event_types:[{slug:'wedding',name:'Wedding'}],
  service_areas:[{slug:'kabankalan-city',name:'Kabankalan City'}],
+ services:[{name:'Wedding photography',price_from:'15000.00',price_to:'30000.00',price_unit:'per_event'}],
+ packages:[{name:'Full-day package',price_type:'fixed',price_from:'50000.00',price_to:null,inclusions:[]}],
  contact:{messenger_url:'https://m.me/samplepage'},
 } as unknown as PublicSupplier
 
@@ -34,14 +36,14 @@ describe('public supplier inquiry handoff',()=>{
   vi.spyOn(window,'open').mockReturnValue(null)
  })
 
- it('saves a guest inquiry, copies the formatted message and provides a Messenger fallback',async()=>{
+ it('saves an inquiry without a message, records the service and pre-fills Messenger',async()=>{
   const user=userEvent.setup()
   render(<SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/>)
 
   await user.type(screen.getByLabelText('Your name *'),'Jamie Customer')
   await user.selectOptions(screen.getByLabelText('Event type'),'wedding')
   await user.selectOptions(screen.getByLabelText('Event location'),'kabankalan-city')
-  await user.type(screen.getByLabelText('Your message *'),'Please send your wedding packages and rates.')
+  await user.selectOptions(screen.getByLabelText('Service or package (optional)'),'Wedding photography')
   await user.click(screen.getByRole('checkbox'))
   await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
 
@@ -50,11 +52,19 @@ describe('public supplier inquiry handoff',()=>{
    preferred_contact_method:'messenger',
    event_type:'wedding',
    location:'kabankalan-city',
+   interest:'Wedding photography',
    consent:true,
   })))
+  expect(vi.mocked(submitPublicInquiry).mock.calls[0][1]).not.toHaveProperty('message')
   expect(await screen.findByRole('heading',{name:'Your inquiry has been saved'})).toBeInTheDocument()
-  expect(screen.getByText(/Your message was copied/)).toBeInTheDocument()
-  expect(screen.getByRole('link',{name:'Open Messenger'})).toHaveAttribute('href','https://m.me/samplepage')
+  expect(screen.getByText(/with your message filled in/)).toBeInTheDocument()
+  const href=screen.getByRole('link',{name:'Open Messenger'}).getAttribute('href') ?? ''
+  expect(href.startsWith('https://m.me/samplepage?text=')).toBe(true)
+  expect(decodeURIComponent(href.split('text=')[1])).toContain('Interested in: Wedding photography')
+  // userEvent.setup() installs its own clipboard, so read back what the dialog copied.
+  const copied=await navigator.clipboard.readText()
+  expect(copied).toContain('Interested in: Wedding photography')
+  expect(copied).not.toContain('Message:')
   expect(screen.getByText(/tap Send in Messenger/)).toBeInTheDocument()
  })
 
@@ -69,7 +79,7 @@ describe('public supplier inquiry handoff',()=>{
   const user=userEvent.setup()
   render(<SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/>)
   await user.type(screen.getByLabelText('Your name *'),'Jamie Customer')
-  await user.type(screen.getByLabelText('Your message *'),'Please send your wedding packages and rates.')
+  await user.type(screen.getByLabelText('Message (optional)'),'Please send your wedding packages and rates.')
   await user.click(screen.getByRole('checkbox'))
   await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
   expect(await screen.findByRole('heading',{name:'Message blocked by spam protection'})).toBeInTheDocument()

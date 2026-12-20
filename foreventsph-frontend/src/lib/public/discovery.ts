@@ -64,7 +64,8 @@ export type PublicInquiryInput = {
   location?: string
   guest_count?: number
   budget?: number
-  message: string
+  interest?: string
+  message?: string
   consent: true
 }
 export async function submitPublicInquiry(slug: string, input: PublicInquiryInput) {

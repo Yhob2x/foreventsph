@@ -32,7 +32,8 @@ class SupplierInquiryController extends Controller
             'location' => ['nullable', 'string', 'max:160'],
             'guest_count' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'budget' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
-            'message' => ['required', 'string', 'min:10', 'max:5000'],
+            'interest' => ['nullable', 'string', 'max:160'],
+            'message' => ['nullable', 'string', 'max:5000'],
             'consent' => ['accepted'],
         ]);
 
@@ -59,10 +60,21 @@ class SupplierInquiryController extends Controller
             }
         }
 
-        $spamScore = $this->spamScore($data['message']);
+        // The service or package the customer picked must be one this supplier lists publicly.
+        $interest = trim((string) ($data['interest'] ?? ''));
+        if ($interest !== '') {
+            $offered = $supplier->services()->where('is_active', true)->pluck('name')
+                ->merge($supplier->packages()->where('is_active', true)->pluck('name'));
+            if (! $offered->contains($interest)) {
+                throw ValidationException::withMessages(['interest' => 'Choose a service or package this supplier offers.']);
+            }
+        }
+        $message = trim(($interest !== '' ? "Interested in: {$interest}\n\n" : '').trim((string) ($data['message'] ?? '')));
+
+        $spamScore = $this->spamScore($message);
         $isSpam = $spamScore >= 60;
 
-        $inquiry = DB::transaction(function () use ($supplier, $data, $consent, $eventTypeId, $locationId, $request, $spamScore, $isSpam) {
+        $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $request, $spamScore, $isSpam) {
             $inquiry = new SupplierInquiry;
             $inquiry->forceFill([
                 'supplier_id' => $supplier->id,
@@ -75,7 +87,7 @@ class SupplierInquiryController extends Controller
                 'location_id' => $locationId,
                 'guest_count' => $data['guest_count'] ?? null,
                 'budget' => $data['budget'] ?? null,
-                'message' => trim($data['message']),
+                'message' => $message,
                 'status' => InquiryStatus::New,
                 'consent_text_id' => $consent->id,
                 'consent_given_at' => now(),

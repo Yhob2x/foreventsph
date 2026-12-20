@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
+import { packagePrice, servicePrice } from '@/lib/format/price'
 
 type Props = { supplier: PublicSupplier; onClose: () => void }
 
@@ -10,7 +11,16 @@ const labelClass = 'block text-sm font-medium'
 const currentDate = new Date()
 const minimumEventDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`
 
+/** m.me link that pre-fills the message (`?text=`). Messenger may ignore it, so the text is also copied. */
+function messengerLinkWithText(url: string, text: string) {
+  return `${url}${url.includes('?') ? '&' : '?'}text=${encodeURIComponent(text.slice(0, 1500))}`
+}
+
 export function SupplierInquiryDialog({ supplier, onClose }: Props) {
+  const offers = [
+    ...supplier.services.map((item) => ({ name: item.name, price: servicePrice(item) })),
+    ...supplier.packages.map((item) => ({ name: item.name, price: packagePrice(item) })),
+  ].filter((item, index, all) => all.findIndex((other) => other.name === item.name) === index)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
@@ -39,7 +49,8 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
         ...(value('location') ? { location: value('location') } : {}),
         ...(value('guest_count') ? { guest_count: Number(value('guest_count')) } : {}),
         ...(value('budget') ? { budget: Number(value('budget')) } : {}),
-        message: value('message'),
+        ...(value('interest') ? { interest: value('interest') } : {}),
+        ...(value('message') ? { message: value('message') } : {}),
         consent: true,
       })
 
@@ -52,6 +63,7 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
       const details = [
         `Hello ${result.supplier_name}, I would like to inquire about your services.`,
         '',
+        value('interest') ? `Interested in: ${value('interest')}` : null,
         `Name: ${value('contact_name')}`,
         value('contact_email') ? `Email: ${value('contact_email')}` : null,
         value('contact_mobile') ? `Mobile: ${value('contact_mobile')}` : null,
@@ -60,16 +72,15 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
         value('location') ? `Event location: ${supplier.service_areas.find((item) => item.slug === value('location'))?.name ?? value('location')}` : null,
         value('guest_count') ? `Estimated guests: ${value('guest_count')}` : null,
         value('budget') ? `Budget: PHP ${Number(value('budget')).toLocaleString('en-PH')}` : null,
-        '',
-        'Message:',
-        value('message'),
+        ...(value('message') ? ['', 'Message:', value('message')] : []),
         '',
         `Inquiry reference: ${result.id}`,
         'Sent via foreventsPh',
       ].filter((line): line is string => line !== null) // skipped optional fields leave no blank line
       const formatted = details.join('\n')
+      const messengerLink = messengerLinkWithText(result.messenger_url, formatted)
       setMessageToCopy(formatted)
-      setMessengerUrl(result.messenger_url)
+      setMessengerUrl(messengerLink)
 
       try {
         await navigator.clipboard.writeText(formatted)
@@ -79,7 +90,7 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
       }
 
       if (popup) {
-        popup.location.replace(result.messenger_url)
+        popup.location.replace(messengerLink)
       }
     } catch (cause) {
       popup?.close()
@@ -119,7 +130,7 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
           <div className="mt-6 space-y-4">
             <div className="rounded-lg border border-border bg-muted/40 p-4">
               <h3 className="font-semibold">Your inquiry has been saved</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{copied ? 'Your message was copied. Messenger should have opened in a new tab.' : 'Copy the prepared message, then open Messenger and paste it into the conversation.'} You still need to tap Send in Messenger.</p>
+              <p className="mt-2 text-sm text-muted-foreground">{copied ? 'Messenger opened in a new tab with your message filled in. If the message box is empty, paste it: it is already copied.' : 'Open Messenger. If the message box is empty, copy the message below and paste it.'} You still need to tap Send in Messenger.</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={copyAgain} className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">{copied ? 'Copy again' : 'Copy message'}</button>
                 <a href={messengerUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium">Open Messenger</a>
@@ -163,8 +174,16 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
                 <input name="budget" type="number" min="0" step="0.01" className={fieldClass} />
               </label>
             </div>
-            <label className={labelClass}>Your message *
-              <textarea name="message" required minLength={10} maxLength={5000} rows={4} className={fieldClass} placeholder="Tell the supplier what you need…" />
+            {offers.length > 0 && (
+              <label className={labelClass}>Service or package (optional)
+                <select name="interest" defaultValue="" className={fieldClass}>
+                  <option value="">Not sure yet</option>
+                  {offers.map((item) => <option key={item.name} value={item.name}>{item.name} · {item.price}</option>)}
+                </select>
+              </label>
+            )}
+            <label className={labelClass}>Message (optional)
+              <textarea name="message" maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
             </label>
             <label className="flex items-start gap-3 text-sm text-muted-foreground">
               <input name="consent" type="checkbox" required className="mt-1 size-4 accent-primary" />
@@ -174,7 +193,7 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
               <button type="button" onClick={onClose} className="min-h-11 rounded-md px-4 text-sm">Cancel</button>
               <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60">{busy ? 'Saving inquiry…' : 'Save and open Messenger'}</button>
             </div>
-            <p className="text-xs text-muted-foreground">No customer email verification is required. Messenger will not send automatically; you will paste the copied message and tap Send.</p>
+            <p className="text-xs text-muted-foreground">No customer email verification is required. Messenger opens with your message filled in; nothing is sent until you tap Send.</p>
           </form>
         )}
       </section>
