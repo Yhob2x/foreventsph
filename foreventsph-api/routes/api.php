@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\InterestController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
+use App\Http\Controllers\Api\Public\PortfolioViewController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
@@ -70,6 +71,7 @@ Route::prefix('v1')
         // Public supplier discovery (M02-M05). Public resources expose an explicit field allowlist.
         Route::get('/suppliers', [SupplierDiscoveryController::class, 'index'])->name('suppliers.index');
         Route::get('/portfolio', PortfolioFeedController::class)->name('portfolio.feed');
+        Route::post('/portfolio/{item:ulid}/views', PortfolioViewController::class)->middleware('throttle:views')->name('portfolio.views.store');
         Route::get('/categories/{category:slug}/suppliers', [SupplierDiscoveryController::class, 'byCategory'])->name('categories.suppliers');
         Route::get('/locations/{location:slug}/suppliers', [SupplierDiscoveryController::class, 'byLocation'])->name('locations.suppliers');
         Route::get('/suppliers/{supplier:slug}', [SupplierDiscoveryController::class, 'show'])->name('suppliers.show');

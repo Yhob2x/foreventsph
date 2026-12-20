@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Controllers\Api\Public;
+
+use App\Http\Controllers\Controller;
+use App\Models\PortfolioItem;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Count a photo view when the photo viewer opens it (WP-2.3): at most one per visitor, per photo,
+ * per day. Visitors are a keyed daily hash (user id, or IP + user agent for guests); nothing raw is
+ * stored. The supplier's own members are not counted. Display only, never ranking.
+ */
+class PortfolioViewController extends Controller
+{
+    public function __invoke(Request $request, PortfolioItem $item): Response
+    {
+        abort_unless(PortfolioItem::query()->publiclyVisible()->whereKey($item->id)->exists(), 404);
+        $user = $request->user('sanctum');
+        if ($user && $item->supplier->members()->whereKey($user->id)->exists()) {
+            return response()->noContent();
+        }
+
+        $today = now()->toDateString();
+        $visitor = $user ? 'u'.$user->id : $request->ip().'|'.$request->userAgent();
+        $hash = hash('sha256', config('app.key').'|'.$today.'|'.$visitor);
+
+        DB::transaction(function () use ($item, $hash, $today) {
+            $inserted = DB::table('portfolio_views')->insertOrIgnore([
+                'portfolio_item_id' => $item->id, 'visitor_hash' => $hash, 'viewed_on' => $today, 'created_at' => now(),
+            ]);
+            if ($inserted === 1) {
+                PortfolioItem::whereKey($item->id)->increment('views_count');
+            }
+        });
+
+        return response()->noContent();
+    }
+}
