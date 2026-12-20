@@ -101,6 +101,20 @@ describe('Home feed photo viewer', () => {
     expect(await screen.findByRole('dialog', { name: 'Photo by Lens Co' })).toBeInTheDocument()
   })
 
+  it('locks page scroll while open and the round Close button closes it', async () => {
+    const { viewer } = await openFirst()
+    expect(document.body.style.overflow).toBe('hidden')
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog', { name: /Photo by/ })).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('photo actions sit on the photo', async () => {
+    const { viewer } = await openFirst()
+    const stage = within(viewer).getByRole('img', { name: 'Garden wedding' }).parentElement as HTMLElement
+    expect(within(stage).getByRole('toolbar', { name: 'Photo actions' })).toBeInTheDocument()
+  })
+
   it('Escape closes the viewer', async () => {
     await openFirst()
     await userEvent.keyboard('{Escape}')
