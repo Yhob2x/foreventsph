@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - `composer dev` also runs the queue worker
+
+### Changed
+- `composer dev` now runs `scripts/dev.php`. It starts `php artisan serve --port=8000` and `php artisan queue:listen --tries=1` together, with `[server]`/`[queue]` prefixes. If one stops, the other stops too; Ctrl+C stops both. It needs no new dependency (Symfony Process ships with Laravel).
+- Publishing is unchanged. Uploaded photos appear in Explore and the Home feed only after an admin publishes the business (BR-001).
+
+### Verification
+- `php scripts/dev.php` started both processes, and nothing was left running after it stopped. `vendor/bin/pint --test` passed.
+
 ## 2026-12-20 - Fix: uploads failed on Windows with `php artisan serve`
 
 ### Fixed

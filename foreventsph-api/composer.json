@@ -42,7 +42,7 @@
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
-            "@php artisan serve --port=8000"
+            "@php scripts/dev.php"
         ],
         "lint": [
             "pint --test"
