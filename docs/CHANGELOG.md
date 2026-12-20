@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Fix: uploads failed on Windows with `php artisan serve`
+
+### Fixed
+- `php artisan serve` passes only a short list of environment variables to its PHP server. Windows `TEMP`/`TMP` were missing, so PHP could not store any uploaded file ("unable to create a temporary file"). It answered with an HTML warning and no CORS headers, and the SPA showed "Cannot reach the foreventsPh server". `AppServiceProvider` now adds `TEMP` and `TMP` to the list. This affects local development only.
+
+### Verification
+- A 6 MB multipart request to a temporary `artisan serve` reached Laravel (JSON 401 without sign-in) instead of the PHP warning.
+- `php artisan test` 147 passed; `vendor/bin/pint --test` passed.
+- Photos still need `php artisan queue:listen` running to finish processing.
+
 ## 2026-12-20 - WP-1.12: Phase 1 browser checks (Playwright)
 
 Owner decision: start WP-1.12 now and keep QA light. The admin judges supplier identity by hand during verification, so no extra identity checks were added.

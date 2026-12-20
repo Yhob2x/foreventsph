@@ -9,6 +9,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -24,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Entitlement lookups are cached for one request or queued job only (MASTER_BLUEPRINT §10.3).
         $this->app->scoped(EntitlementService::class);
+
+        // `php artisan serve` drops TEMP/TMP, so on Windows PHP cannot store uploads
+        // ("unable to create a temporary file") and the browser reports a lost connection.
+        ServeCommand::$passthroughVariables = [...ServeCommand::$passthroughVariables, 'TEMP', 'TMP'];
     }
 
     /**
