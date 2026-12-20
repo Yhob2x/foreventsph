@@ -3,13 +3,14 @@ import { SearchIcon } from 'dafyn'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
-import { Masonry } from '@/components/profile/profile-layout'
 import type { FilterValues } from '@/components/public/discovery-filters'
+import { CategoryChip } from '@/components/public/category-chip'
 import { FeedCard } from '@/components/public/feed-card'
 import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
 import { PhotoViewer } from '@/components/public/photo-viewer'
 import { SupplierResults } from '@/components/public/supplier-results'
 import { Button } from '@/components/ui/button'
+import { useLoadMoreOnScroll } from '@/hooks/use-load-more-on-scroll'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
@@ -29,7 +30,7 @@ function chipClass(active: boolean) {
   )
 }
 
-/** Home: Behance-style masonry feed of real portfolio work (ADR-0005, UI_UX_GUIDELINES §9). */
+/** Home: Behance-style grid of real portfolio work with endless scroll (ADR-0005, UI_UX_GUIDELINES §9, WP-2.2c). */
 export function HomePage() {
   usePublicSeo('', 'Discover local event suppliers, explore their portfolios, and compare services for your celebration in Kabankalan City.')
   const [params, setParams] = useSearchParams()
@@ -48,7 +49,8 @@ export function HomePage() {
   }
   const activeFilters = PANEL_KEYS.filter((key) => filters[key]).length
   // Signed-in users with topics see "For you" first (WP-2.1); any search or filter shows matches from everyone.
-  const interests = useMe().data?.interests ?? []
+  const me = useMe().data
+  const interests = me?.interests ?? []
   const forYou = interests.length > 0 && view === 'work' && !category && params.get('feed') !== 'all' && !q && activeFilters === 0
   const followed = forYou ? interests : []
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
@@ -105,6 +107,7 @@ export function HomePage() {
     getNextPageParam: (last) => last.meta.next_cursor,
   })
   const items = feed.data?.pages.flatMap((page) => page.data) ?? []
+  const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), view === 'work' && feed.hasNextPage && !feed.isFetchingNextPage, feed.data?.pages.length ?? 0)
   // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
   const [openId, setOpenId] = useState<string | null>(null)
   const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
@@ -193,9 +196,7 @@ export function HomePage() {
               All
             </Link>
             {withWork.map((c) => (
-              <Link key={c.slug} to={href({ category: c.slug, feed: '' })} aria-current={category === c.slug ? 'true' : undefined} className={chipClass(category === c.slug)}>
-                {c.name}
-              </Link>
+              <CategoryChip key={c.slug} category={c} to={href({ category: c.slug, feed: '' })} active={category === c.slug} />
             ))}
           </nav>
         )}
@@ -223,7 +224,14 @@ export function HomePage() {
         </section>
       ) : (
       <section aria-labelledby="feed-heading" className="pb-16">
-        <h2 id="feed-heading" className="sr-only">{forYou ? 'Work for you' : 'Latest work'}</h2>
+        <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
+          <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : 'Latest work'}</h2>
+          {me && (
+            <Button asChild variant="outline" className="h-11 rounded-full px-4">
+              <Link to="/topics">Personalize your feed</Link>
+            </Button>
+          )}
+        </div>
         {feed.isPending ? (
           <p role="status" className="py-16 text-center text-muted-foreground">Loading work…</p>
         ) : feed.isError ? (
@@ -250,7 +258,9 @@ export function HomePage() {
           </div>
         ) : (
           <>
-            <Masonry wide>{items.map((item) => <FeedCard key={item.id} item={item} onOpen={() => setOpenId(item.id)} />)}</Masonry>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+              {items.map((item) => <FeedCard key={item.id} item={item} variant="grid" onOpen={() => setOpenId(item.id)} />)}
+            </div>
             {openPhoto >= 0 && (
               <PhotoViewer
                 photos={items.map((item) => ({
@@ -265,10 +275,14 @@ export function HomePage() {
                 onClose={() => setOpenId(null)}
               />
             )}
-            {feed.hasNextPage && (
-              <div className="mt-8 flex justify-center">
+            <div ref={loadMore.ref} aria-hidden="true" />
+            <p role="status" className="mt-8 text-center text-sm text-muted-foreground">
+              {feed.isFetchingNextPage ? 'Loading more work…' : !feed.hasNextPage ? "You've seen all the work." : ''}
+            </p>
+            {feed.hasNextPage && !loadMore.supported && (
+              <div className="mt-4 flex justify-center">
                 <Button variant="outline" size="lg" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
-                  {feed.isFetchingNextPage ? 'Loading…' : 'Load more'}
+                  Load more
                 </Button>
               </div>
             )}

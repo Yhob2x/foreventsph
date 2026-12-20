@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
 import * as feed from '@/lib/public/feed'
@@ -40,7 +40,9 @@ const photo = {
   image: { url: 'https://example.test/1.webp', width: 800, height: 600, large_url: 'https://example.test/1-l.webp' },
   supplier: { slug: 'bloom-studio', name: 'Bloom Studio', category: { slug: 'photography', name: 'Photography' } },
 }
-const lastFeedFilters = () => vi.mocked(feed.getFeed).mock.calls.at(-1)?.[2]?.filters ?? {}
+// Home's own feed calls carry `filters`; the category chips' photo requests do not.
+const homeFeedCalls = () => vi.mocked(feed.getFeed).mock.calls.filter((call) => call[2]?.filters)
+const lastFeedFilters = () => homeFeedCalls().at(-1)?.[2]?.filters ?? {}
 const search = (location: string) => new URLSearchParams(location.split('?')[1] ?? '')
 
 describe('Home search, Work | Suppliers switch and Filter panel', () => {
@@ -86,7 +88,7 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     renderRoute('/?q=bloom')
     const forYou = await screen.findByRole('link', { name: 'For you' })
     expect(forYou).not.toHaveAttribute('aria-current')
-    await waitFor(() => expect(vi.mocked(feed.getFeed).mock.calls.at(-1)?.[2]?.followed).toEqual([]))
+    await waitFor(() => expect(homeFeedCalls().at(-1)?.[2]?.followed).toEqual([]))
   })
 
   it('invalid filter values in the address are ignored, not sent', async () => {
@@ -149,5 +151,95 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     const panel = document.getElementById('home-filters') as HTMLElement
     await userEvent.selectOptions(within(panel).getByLabelText('Category'), await within(panel).findByRole('option', { name: 'Photography' }))
     await waitFor(() => expect(search(router.state.location.search).get('category')).toBe('photography'))
+  })
+
+  describe('grid and endless scroll', () => {
+    const second = { ...photo, id: '01jfeed000000000000000002', alt_text: 'Church baptism' }
+    let observed: IntersectionObserverCallback | null = null
+    beforeEach(() => {
+      vi.mocked(feed.getFeed).mockImplementation(async (_category, cursor, options) =>
+        options?.perPage === 3
+          ? { data: [], meta: { next_cursor: null, per_page: 3 } }
+          : cursor === 'c2'
+            ? { data: [second], meta: { next_cursor: null, per_page: 24 } }
+            : { data: [photo], meta: { next_cursor: 'c2', per_page: 24 } },
+      )
+    })
+    afterEach(() => {
+      observed = null
+      vi.unstubAllGlobals()
+    })
+
+    it('loads the next page when the end of the grid comes into view', async () => {
+      vi.stubGlobal('IntersectionObserver', class {
+        constructor(callback: IntersectionObserverCallback) { observed = callback }
+        observe() {}
+        disconnect() {}
+      })
+      renderRoute('/')
+      await screen.findByRole('link', { name: /Garden wedding/ })
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
+      await waitFor(() => expect(observed).not.toBeNull())
+      observed?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+      expect(await screen.findByRole('link', { name: /Church baptism/ })).toBeInTheDocument()
+      expect(homeFeedCalls().some((call) => call[1] === 'c2')).toBe(true)
+      expect(await screen.findByText("You've seen all the work.")).toBeInTheDocument()
+    })
+
+    it('keeps loading while the end of the grid stays in view', async () => {
+      vi.mocked(feed.getFeed).mockImplementation(async (_category, cursor, options) =>
+        options?.perPage === 3
+          ? { data: [], meta: { next_cursor: null, per_page: 3 } }
+          : cursor === 'c3'
+            ? { data: [{ ...photo, id: '01jfeed000000000000000003', alt_text: 'Debut lights' }], meta: { next_cursor: null, per_page: 24 } }
+            : cursor === 'c2'
+              ? { data: [second], meta: { next_cursor: 'c3', per_page: 24 } }
+              : { data: [photo], meta: { next_cursor: 'c2', per_page: 24 } },
+      )
+      vi.stubGlobal('IntersectionObserver', class {
+        constructor(callback: IntersectionObserverCallback) { observed = callback }
+        observe() {}
+        disconnect() {}
+      })
+      renderRoute('/')
+      await screen.findByRole('link', { name: /Garden wedding/ })
+      await waitFor(() => expect(observed).not.toBeNull())
+      observed?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+      expect(await screen.findByRole('link', { name: /Debut lights/ })).toBeInTheDocument()
+    })
+
+    it('falls back to a Load more button without IntersectionObserver', async () => {
+      vi.stubGlobal('IntersectionObserver', undefined)
+      renderRoute('/')
+      await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+      expect(await screen.findByRole('link', { name: /Church baptism/ })).toBeInTheDocument()
+    })
+
+    it('a chip with no photos shows just its name', async () => {
+      renderRoute('/')
+      const chip = await screen.findByRole('link', { name: 'Photography' })
+      await waitFor(() => expect(vi.mocked(feed.getFeed).mock.calls.some((call) => call[2]?.perPage === 3)).toBe(true))
+      expect(chip.querySelector('img')).toBeNull()
+    })
+
+    it('a chip shows a real photo of its category', async () => {
+      vi.mocked(feed.getFeed).mockResolvedValue({ data: [photo], meta: { next_cursor: null, per_page: 24 } })
+      renderRoute('/')
+      const chip = await screen.findByRole('link', { name: 'Photography' })
+      await waitFor(() => expect(chip.querySelector('img')).toHaveAttribute('src', photo.image.url))
+    })
+
+    it('heading says Latest work for guests, with no Personalize link', async () => {
+      renderRoute('/')
+      expect(await screen.findByRole('heading', { level: 2, name: 'Latest work' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Personalize your feed' })).toBeNull()
+    })
+
+    it('signed-in users with topics see For you and Personalize your feed', async () => {
+      vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [], interests: ['photography'] }))
+      renderRoute('/')
+      expect(await screen.findByRole('heading', { level: 2, name: 'For you' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Personalize your feed' })).toHaveAttribute('href', '/topics')
+    })
   })
 })
