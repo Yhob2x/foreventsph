@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Negros locations imported (KI-008)
+
+### Added
+- `database/seeders/data/psgc-negros.csv`: 60 locations extracted from the official PSA PSGC 3Q 2026 Publication Datafile with `php artisan locations:import-psgc --release=2026-Q3` (Negros Island Region, 2 provinces, 19 cities, 38 municipalities). No code changes.
+- Seeded locally with `LocationSeeder`; only Kabankalan City is active.
+- Checked and rejected `github.com/bkintanar/psgc-api` as a source: its newest data is June 2021, uses 9-digit codes and predates the Negros Island Region.
+
 ## 2026-12-19 - Supplier logo and cover upload (KI-015)
 
 ### Added

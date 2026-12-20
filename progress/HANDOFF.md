@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-19 after KI-015 (supplier logo and cover upload)._
+_Last updated 2026-12-20: KI-015 committed; Negros locations imported (KI-008 resolved); Google sign-in proposed._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
@@ -23,21 +23,19 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is 
 | WP-1.10 guest inquiry, Messenger handoff, supplier inbox | Code and synthetic browser QA done. Open: OD-11 legal sign-off and owner approval of rate limits | c12239c, 66b1a5b |
 | Scope audit | Lazy-loaded private routes, frozen unused schema, rules 7–10 | 8aa68f0 |
 | WP-1.11 About, Contact, Terms, Privacy | Partial: `/about` and `/contact` done; Terms and Privacy wait for OD-11 | 0db457f |
-| KI-015 supplier logo and cover upload | Done (API, profile section, tests) | **uncommitted, see §2** |
+| KI-015 supplier logo and cover upload | Done (API, profile section, tests) | 51eb2e7 |
 | WP-1.12 Phase 1 QA (Playwright E2E, accessibility, leakage) | Not started. It waits for the real-data run (§5) | — |
 
-Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c` and `66b1a5b` have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
+Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
 
-## 2. Uncommitted work (KI-015)
-
-The working tree holds the logo/cover upload, ready to commit as `KI-015: supplier logo and cover upload`. The owner had not yet approved this commit.
+## 2. KI-015 notes (committed in 51eb2e7)
 
 - API: `POST /api/v1/supplier/businesses/{supplier}/logo` and `/cover` (`BusinessImageController`, `StoreSupplierImageRequest`, `PortfolioService::replaceBusinessImage`). The image rules are shared with portfolio uploads through `StoreSupplierImageRequest::imageRules()`. `ProcessPortfolioImage` now writes variants under the asset's collection folder; portfolio paths are unchanged.
 - The business resource returns `logo` and `cover` (`null` or `{ processing_status, url }`).
 - Frontend: `src/components/supplier/images-section.tsx` on `/supplier/profile`. The uploads stay disabled until the supplier confirms image rights.
 - Known limit: after a replacement, public pages show no logo or cover until the new image is processed (a few seconds with a worker running).
 
-## 3. Latest verification (2026-12-19, with KI-015 in the working tree)
+## 3. Latest verification (2026-12-19, KI-015 code)
 
 - API: `php artisan test` **143 passed (909 assertions)**; `vendor/bin/pint --test` passed.
 - Frontend: `npm run lint` 0 warnings; `npm run typecheck` passed; `npm test` **75 passed (14 files)**; `npm run build` + prerender passed. Prerender produced `/`, `/explore` and `/about`; local data is empty (KI-008).
@@ -54,26 +52,23 @@ The working tree holds the logo/cover upload, ready to commit as `KI-015: suppli
 - PHP 8.4 with GD and intl. The EXIF extension is absent; the pipeline parses JPEG orientation itself.
 - Run the frontend tests from PowerShell. Git Bash Vitest once failed to find the suite.
 - No admin account exists. The owner approved creating one: the owner runs `php artisan app:create-admin <email> --super`, which asks for the password interactively. Never create accounts or set passwords for them.
-- Locations are empty until the official PSGC file is imported (KI-008). Only Kabankalan City is active at launch.
+- Locations: 60 Negros rows from the official PSGC 3Q 2026 datafile are seeded (`database/seeders/data/psgc-negros.csv`, KI-008 resolved). Only Kabankalan City is active.
 
 ## 5. Next steps (in order)
 
-1. **Commit KI-015** after owner approval (§2).
-2. **Real-data run of the Phase 1 loop** (CLAUDE.md rule 10). It is required before WP-1.12. The owner deferred it because the PSGC file is not available yet. It needs the owner to:
-   - download the official PSA PSGC 3Q 2026 Publication Datafile as UTF-8 CSV, then run `php artisan locations:import-psgc <file.csv> --release=2026-Q3` and `php artisan db:seed --class=LocationSeeder` (KI-008);
+1. **Real-data run of the Phase 1 loop** (CLAUDE.md rule 10). It is required before WP-1.12. Locations are loaded. It needs the owner to:
    - create the admin account (see §4);
-   - approve one real test supplier.
+   - register one real supplier (the owner registers it).
 
    Then walk the loop by hand once: the supplier registers, builds a profile (logo, cover, portfolio, services, packages) and submits evidence. The admin verifies and publishes. A guest finds the supplier by category and location and sends an inquiry. The supplier sees the inquiry in the inbox. Log each defect as a KI entry.
-3. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
-4. **WP-1.11 remainder**: when OD-11 is decided, replace the Terms and Privacy pending pages with the approved text and add the support/DPO contact to `/contact`.
+2. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
+3. **WP-1.11 remainder**: when OD-11 is decided, replace the Terms and Privacy pending pages with the approved text and add the support/DPO contact to `/contact`.
 
 ## 6. Waiting on the owner
 
-- Approval to commit KI-015.
-- PSGC CSV file and release label (KI-008).
+- Decision on Google sign-in for suppliers (proposed 2026-12-20, not decided): Google only, or Google beside email and password. It needs an ADR and a Google OAuth client the owner creates.
 - Admin email, and running `app:create-admin` yourself.
-- One approved test supplier.
+- Registering the one real test supplier (owner does it).
 - OD-11: legal sign-off on the consent, Terms and Privacy wording, plus the DPO/privacy contact.
 - Approval of the provisional inquiry rate limits: 5/hour per IP, 3/day per contact per supplier.
 - Review of the `/about` copy (built only from confirmed blueprint wording).
