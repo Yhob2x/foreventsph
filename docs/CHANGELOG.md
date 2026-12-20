@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-1.10: professional Messenger inquiry text (owner request)
+
+### Changed
+- The prepared Messenger message, built in `src/lib/public/inquiry-message.ts`, now reads as a polite note:
+  - a greeting, then one opening line naming the chosen service and event and asking about availability and rates;
+  - grouped **Event details** (long date, ₱ budget), **Notes** (only if written) and **Contact details**;
+  - a closing line, the customer's name, then `Ref: … (sent via foreventsPh)`.
+- Empty fields and sections are left out. What the API stores is unchanged.
+
+### Verification
+- Frontend: lint clean; typecheck passed; `npx vitest run` 87 passed (new `inquiry-message.test.ts`); build passed; `npx playwright test` 32 passed.
+
 ## 2026-12-20 - WP-1.10: inquiry form picks a service, message optional, Messenger pre-filled (owner request)
 
 ### Changed

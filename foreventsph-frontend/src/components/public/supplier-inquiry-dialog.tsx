@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
 import { packagePrice, servicePrice } from '@/lib/format/price'
+import { buildInquiryMessage } from '@/lib/public/inquiry-message'
 
 type Props = { supplier: PublicSupplier; onClose: () => void }
 
@@ -60,24 +61,20 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
         return
       }
 
-      const details = [
-        `Hello ${result.supplier_name}, I would like to inquire about your services.`,
-        '',
-        value('interest') ? `Interested in: ${value('interest')}` : null,
-        `Name: ${value('contact_name')}`,
-        value('contact_email') ? `Email: ${value('contact_email')}` : null,
-        value('contact_mobile') ? `Mobile: ${value('contact_mobile')}` : null,
-        value('event_type') ? `Event: ${supplier.event_types.find((item) => item.slug === value('event_type'))?.name ?? value('event_type')}` : null,
-        value('event_date') ? `Event date: ${value('event_date')}` : null,
-        value('location') ? `Event location: ${supplier.service_areas.find((item) => item.slug === value('location'))?.name ?? value('location')}` : null,
-        value('guest_count') ? `Estimated guests: ${value('guest_count')}` : null,
-        value('budget') ? `Budget: PHP ${Number(value('budget')).toLocaleString('en-PH')}` : null,
-        ...(value('message') ? ['', 'Message:', value('message')] : []),
-        '',
-        `Inquiry reference: ${result.id}`,
-        'Sent via foreventsPh',
-      ].filter((line): line is string => line !== null) // skipped optional fields leave no blank line
-      const formatted = details.join('\n')
+      const formatted = buildInquiryMessage({
+        supplierName: result.supplier_name,
+        reference: result.id.toUpperCase(),
+        contactName: value('contact_name'),
+        email: value('contact_email'),
+        mobile: value('contact_mobile'),
+        interest: value('interest'),
+        eventType: supplier.event_types.find((item) => item.slug === value('event_type'))?.name ?? value('event_type'),
+        eventDate: value('event_date'),
+        location: supplier.service_areas.find((item) => item.slug === value('location'))?.name ?? value('location'),
+        guests: value('guest_count'),
+        budget: value('budget'),
+        message: value('message'),
+      })
       const messengerLink = messengerLinkWithText(result.messenger_url, formatted)
       setMessageToCopy(formatted)
       setMessengerUrl(messengerLink)

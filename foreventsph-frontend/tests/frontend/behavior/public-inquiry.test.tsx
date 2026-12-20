@@ -60,11 +60,11 @@ describe('public supplier inquiry handoff',()=>{
   expect(screen.getByText(/with your message filled in/)).toBeInTheDocument()
   const href=screen.getByRole('link',{name:'Open Messenger'}).getAttribute('href') ?? ''
   expect(href.startsWith('https://m.me/samplepage?text=')).toBe(true)
-  expect(decodeURIComponent(href.split('text=')[1])).toContain('Interested in: Wedding photography')
+  expect(decodeURIComponent(href.split('text=')[1])).toContain('"Wedding photography" offer')
   // userEvent.setup() installs its own clipboard, so read back what the dialog copied.
   const copied=await navigator.clipboard.readText()
-  expect(copied).toContain('Interested in: Wedding photography')
-  expect(copied).not.toContain('Message:')
+  expect(copied).toContain('"Wedding photography" offer')
+  expect(copied).not.toContain('Notes')
   expect(screen.getByText(/tap Send in Messenger/)).toBeInTheDocument()
  })
 
