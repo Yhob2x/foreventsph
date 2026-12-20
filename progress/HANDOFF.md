@@ -28,7 +28,10 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is 
 | ADR-0004 Google-only supplier sign-in | Done in code and tests; client id configured locally; first real sign-in not yet confirmed | 3445e9e |
 | Uploads 50 MB / 100 MP, originals deleted; HEIC via browser conversion | Done | 3f4bedc, 2b2b315 |
 | Behance-style onboarding (account card → category tiles) | Done | cff4dc7 |
-| ADR-0005 Behance-style look, feed and profile editor | Docs only: guidelines v1.1.0, WP-1.13…1.15 planned | uncommitted |
+| ADR-0005 Behance-style look, feed and profile editor (docs) | Done: guidelines v1.1.0 | f3360f2 |
+| WP-1.13 Behance visual refresh (blue, Source Sans 3, pill buttons, header) | Done | 54f6a8a |
+| WP-1.14 Behance-style supplier profile and own-profile editor | Done in code and tests; not yet seen with a real supplier | 6055787 |
+| WP-1.15 masonry portfolio feed on Home (`GET /portfolio`) | Done; Explore still shows the supplier directory | see git log |
 | WP-1.12 Phase 1 QA (Playwright E2E, accessibility, leakage) | Not started. It waits for the real-data run (§5) | — |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
@@ -67,13 +70,13 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
    - set the Google client id (§6), then register one real supplier with Google (the owner does it).
 
    Then walk the loop by hand once: the supplier registers, builds a profile (logo, cover, portfolio, services, packages) and submits evidence. The admin verifies and publishes. A guest finds the supplier by category and location and sends an inquiry. The supplier sees the inquiry in the inbox. Log each defect as a KI entry.
-2. **WP-1.13 → WP-1.14 → WP-1.15** (ADR-0005, owner-requested before QA): blue Behance look, Behance-style supplier profile/editor, masonry feed. Specs: `docs/UI_UX_GUIDELINES.md` §1–3, §9, §11.1.
-3. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
-4. **WP-1.11 remainder**: when OD-11 is decided, replace the Terms and Privacy pending pages with the approved text and add the support/DPO contact to `/contact`.
+2. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
+3. **WP-1.11 remainder**: when OD-11 is decided, replace the Terms and Privacy pending pages with the approved text and add the support/DPO contact to `/contact`.
 
 ## 6. Waiting on the owner
 
 - A Google OAuth client id (Google Cloud Console → Credentials → OAuth client ID → Web application; authorized JavaScript origin `http://localhost:5173`). Put it in `foreventsph-api/.env` as `GOOGLE_CLIENT_ID` and `foreventsph-frontend/.env` as `VITE_GOOGLE_CLIENT_ID`. Open the SPA at `localhost`, not `127.0.0.1`.
+- **Google currently rejects the sign-in button** with "The given origin is not allowed for the given client ID": add `http://localhost:5173` (and `http://localhost`) under Authorized JavaScript origins on that OAuth client; it can take a few minutes to apply.
 - Admin email, and running `app:create-admin` yourself.
 - Registering the one real test supplier (owner does it).
 - OD-11: legal sign-off on the consent, Terms and Privacy wording, plus the DPO/privacy contact.

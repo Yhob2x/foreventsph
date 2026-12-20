@@ -1,0 +1,34 @@
+import { Link } from 'react-router'
+import type { FeedItem } from '@/lib/public/feed'
+
+/**
+ * FeedCard (UI_UX_GUIDELINES §9): photo at its natural ratio, then supplier name and main
+ * category. The caption shows on hover but nothing is hover-only. No counts of any kind.
+ */
+export function FeedCard({ item }: { item: FeedItem }) {
+  const profile = `/suppliers/${item.supplier.slug}`
+  return (
+    <article>
+      <Link to={profile} className="group relative block overflow-hidden rounded bg-muted">
+        <img
+          src={item.image.url}
+          alt={item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`}
+          width={item.image.width ?? undefined}
+          height={item.image.height ?? undefined}
+          loading="lazy"
+          decoding="async"
+          className="h-auto w-full"
+        />
+        {item.caption && (
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-10 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+            {item.caption}
+          </span>
+        )}
+      </Link>
+      <div className="mt-2 flex items-baseline justify-between gap-3">
+        <Link to={profile} className="truncate font-bold hover:underline">{item.supplier.name}</Link>
+        {item.supplier.category && <span className="shrink-0 text-sm text-muted-foreground">{item.supplier.category.name}</span>}
+      </div>
+    </article>
+  )
+}

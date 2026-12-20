@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-1.15 Masonry portfolio feed on Home
+
+### Added
+- API `GET /api/v1/portfolio` (`PortfolioFeedController`): ready, approved, visible portfolio photos of published suppliers, newest first, cursor pagination (`per_page` 1–48, default 24), optional `category` slug. Explicit field allowlist: photo ULID, caption, alt text, card/large WebP URLs and size, supplier slug/name/first category.
+- Home: headline, Explore suppliers / List your business pills, category chips (only categories with published suppliers), masonry `FeedCard`s linking to the supplier profile, **Load more**, honest empty state.
+
+### Verification
+- API: `php artisan test` 146 passed; `vendor/bin/pint --test` passed.
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npm test` 78 passed (15 files); `npm run build` passed (prerender 3 routes).
+- Home seen in a browser at 1440 px with the live API (empty state; no published supplier yet).
+
 ## 2026-12-20 - WP-1.14 Behance-style supplier profile and editor
 
 ### Changed

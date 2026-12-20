@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Http\Controllers\Api\Public;
+
+use App\Enums\MediaProcessingStatus;
+use App\Http\Controllers\Controller;
+use App\Models\PortfolioItem;
+use App\Models\Supplier;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Behance-style discovery feed (ADR-0005, WP-1.15): visible, approved, processed portfolio photos
+ * of publicly eligible suppliers, newest first. Organic order only; no counts are exposed.
+ */
+class PortfolioFeedController extends Controller
+{
+    public function __invoke(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'category' => ['sometimes', 'string', 'max:160'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:48'],
+            'cursor' => ['sometimes', 'string', 'max:500'],
+        ]);
+
+        $page = PortfolioItem::query()
+            ->where('visibility', 'visible')
+            ->where('moderation_status', 'approved')
+            ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))
+            ->whereHas('supplier', function (Builder $q) use ($filters) {
+                $q->publiclyEligible();
+                if (! empty($filters['category'])) {
+                    $q->whereHas('categories', fn (Builder $c) => $c
+                        ->where('supplier_categories.slug', $filters['category'])->where('supplier_categories.is_active', true));
+                }
+            })
+            ->with([
+                'mediaAsset',
+                'supplier' => fn ($q) => $q->with([
+                    'categories' => fn ($c) => $c->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
+                ]),
+            ])
+            ->orderByDesc('id')
+            ->cursorPaginate((int) ($filters['per_page'] ?? 24));
+
+        $data = collect($page->items())->map(function (PortfolioItem $item): ?array {
+            $variants = $item->mediaAsset?->variants ?? [];
+            $card = $variants['card'] ?? null;
+            $large = $variants['large'] ?? $card;
+            if (! is_array($card) || ! isset($card['path'])) {
+                return null;
+            }
+            /** @var Supplier $supplier */
+            $supplier = $item->supplier;
+            $category = $supplier->categories->first();
+
+            return [
+                'id' => $item->ulid,
+                'caption' => $item->caption,
+                'alt_text' => $item->alt_text,
+                'image' => [
+                    'url' => Storage::disk($card['disk'] ?? 'public')->url($card['path']),
+                    'width' => $card['width'] ?? null,
+                    'height' => $card['height'] ?? null,
+                    'large_url' => Storage::disk($large['disk'] ?? 'public')->url($large['path']),
+                ],
+                'supplier' => [
+                    'slug' => $supplier->slug,
+                    'name' => $supplier->name,
+                    'category' => $category ? ['slug' => $category->slug, 'name' => $category->name] : null,
+                ],
+            ];
+        })->filter()->values();
+
+        return response()->json([
+            'data' => $data,
+            'meta' => ['next_cursor' => $page->nextCursor()?->encode(), 'per_page' => $page->perPage()],
+        ]);
+    }
+}
