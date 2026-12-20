@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\UserStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,30 @@ class PortfolioAppreciationsApiTest extends TestCase
 
         $this->actingAs($this->memberOf($supplier))->putJson("/api/v1/me/appreciations/{$photo->ulid}")
             ->assertUnprocessable()->assertJsonPath('error.code', 'OWN_BUSINESS');
+        $this->assertSame(0, $photo->fresh()->appreciations_count);
+    }
+
+    public function test_export_lists_my_appreciations(): void
+    {
+        $photo = $this->publicPhoto($this->publicSupplier());
+        $user = User::factory()->create();
+        $this->actingAs($user)->putJson("/api/v1/me/appreciations/{$photo->ulid}")->assertNoContent();
+
+        $this->actingAs($user->fresh())->getJson('/api/v1/me/export')->assertOk()
+            ->assertJsonPath('data.appreciations.0.photo_id', $photo->ulid)
+            ->assertJsonPath('data.appreciations.0.supplier', $photo->supplier->name);
+    }
+
+    public function test_purge_removes_appreciations_and_their_counts(): void
+    {
+        $photo = $this->publicPhoto($this->publicSupplier());
+        $user = User::factory()->create();
+        $this->actingAs($user)->putJson("/api/v1/me/appreciations/{$photo->ulid}")->assertNoContent();
+        $user->forceFill(['status' => UserStatus::Deactivated, 'deletion_requested_at' => now()->subDays(31)])->save();
+
+        $this->artisan('account:purge-deleted')->assertSuccessful();
+
+        $this->assertSame(0, DB::table('portfolio_appreciations')->count());
         $this->assertSame(0, $photo->fresh()->appreciations_count);
     }
 

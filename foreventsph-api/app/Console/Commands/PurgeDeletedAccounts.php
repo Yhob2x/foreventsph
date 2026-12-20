@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\UserStatus;
+use App\Models\PortfolioItem;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Console\Command;
@@ -33,6 +34,10 @@ class PurgeDeletedAccounts extends Command
                         $user->profile()->delete();
                         $user->interests()->detach();
                         $user->favoriteSuppliers()->detach();
+                        // Appreciations go with the account and stop counting (WP-2.3, data minimization).
+                        $photoIds = DB::table('portfolio_appreciations')->where('user_id', $user->id)->pluck('portfolio_item_id');
+                        DB::table('portfolio_appreciations')->where('user_id', $user->id)->delete();
+                        PortfolioItem::withTrashed()->whereIn('id', $photoIds)->where('appreciations_count', '>', 0)->decrement('appreciations_count');
                         $user->syncRoles([]);
                         $user->forceFill([
                             'name' => 'Deleted user',

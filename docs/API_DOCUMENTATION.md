@@ -328,7 +328,7 @@ All under `/api/v1`, JSON, Sanctum cookie session. Call `GET /sanctum/csrf-cooki
 | GET | `/auth/email/verify/{user}/{hash}` | signed query (`expires`, `signature`) | `200` `{ message, already_verified }`; no session needed | `403` (bad signature or hash), `404` |
 | GET | `/me` | — | `200` `{ data: Me }` | `401`, `403 ACCOUNT_SUSPENDED` |
 | PATCH | `/me` | `name` (2–100), `mobile_number?` (`09XXXXXXXXX` or `+639XXXXXXXXX`; spaces and dashes removed; empty clears it). Email is not editable (comes from Google) | `200` `{ data: Me }` (WP-2.1) | `401`, `422` |
-| GET | `/me/export` | — | `200` `{ data: { exported_at, account, profile, businesses } }` with `Content-Disposition: attachment`; audit `account.data_exported` (WP-2.1) | `401` |
+| GET | `/me/export` | — | `200` `{ data: { exported_at, account, profile, interests, favorites, appreciations: [{ photo_id, supplier, appreciated_at }], businesses } }` with `Content-Disposition: attachment`; audit `account.data_exported` (WP-2.1; appreciations WP-2.3). The 30-day purge deletes the user's appreciations and lowers the photos' counts | `401` |
 | PUT | `/me/interests` | `categories: string[]` (active category slugs, max 20; `[]` clears) | `200` `{ data: Me }`; replaces the set. Targets only the user's own "For you" feed (WP-2.1) | `401`, `422` |
 | DELETE | `/me` | `confirm: true` | `204`; status `deactivated`, `deletion_requested_at` set, signed out; audit `account.deletion_requested`. `account:purge-deleted` (daily) anonymizes and soft-deletes the account 30 days later; audit `account.purged` (WP-2.1) | `401`, `409 SUPPLIER_ACCOUNT` (member of a supplier business), `409 ADMIN_ACCOUNT`, `422` |
 

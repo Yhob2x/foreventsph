@@ -87,8 +87,8 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 ## 3. Latest verification (2026-12-21, WP-2.3)
 
-- API: `php artisan test` **198 passed**; `vendor/bin/pint --test` passed. Two new migrations ran on the local DB with `php artisan migrate` (no reset).
-- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **174 passed (28 files)**; `npm run build` + prerender passed; `npx playwright test` **44 passed** (E2E-06 also appreciates a photo).
+- API: `php artisan test` **200 passed**; `vendor/bin/pint --test` passed. Two new migrations ran on the local DB with `php artisan migrate` (no reset).
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **176 passed (28 files)**; `npm run build` + prerender passed; `npx playwright test` **44 passed** (E2E-06 also appreciates a photo).
 - Browser: Home Work and Suppliers tabs checked in screenshots at 1440 and 360 px with the mocked API.
 
 ### Earlier (WP-2.2c)

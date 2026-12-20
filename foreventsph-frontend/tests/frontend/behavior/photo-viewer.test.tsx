@@ -105,6 +105,24 @@ describe('Home feed photo viewer', () => {
     expect(vi.mocked(appreciations.recordView).mock.calls.map((c) => c[0])).toEqual(['01jfeed000000000000000001', '01jfeed000000000000000002'])
   })
 
+  it('keeps an appreciation on the profile page after the viewer closes and reopens', async () => {
+    // First load only; later refetches stay pending so the test sees the cached profile, not a fresh server answer.
+    vi.mocked(discovery.getSupplier).mockResolvedValueOnce(discovery.supplierSchema.parse({
+      slug: 'bloom-studio', name: 'Bloom Studio', contact: { messenger_url: 'https://m.me/bloom' },
+      portfolio: [{ id: '01jfake0000000000000000099', caption: 'Garden', alt_text: 'Garden', image_url: 'https://example.test/a.webp', appreciations: 5 }],
+    })).mockImplementation(() => new Promise(() => {}))
+    renderRoute('/suppliers/bloom-studio')
+    const open = async () => {
+      await userEvent.click((await screen.findByRole('img', { name: 'Garden' })).closest('button') as HTMLElement)
+      return screen.findByRole('dialog', { name: 'Photo by Bloom Studio' })
+    }
+    let viewer = await open()
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Appreciate, 5' }))
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Close' }))
+    viewer = await open()
+    expect(within(viewer).getByRole('button', { name: 'Appreciated, 6' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('opens on Home without leaving the page', async () => {
     const { router, viewer } = await openFirst()
     expect(router.state.location.pathname).toBe('/')

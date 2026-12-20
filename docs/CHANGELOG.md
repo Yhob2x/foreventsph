@@ -10,6 +10,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - SPA: Appreciate button in the photo viewer; views counted when a photo opens. Work card shows the supplier logo and the photo's appreciations and views. Supplier card copies Behance's People card: four photos, large logo, town, Verified and category badges, Appreciations · Saves · Photo views, and Message.
 
 ### Changed
+- Account: `GET /me/export` lists the photos the user appreciated; the 30-day purge deletes the user's appreciations and lowers the photos' counts (Data Privacy Act).
 - Supplier save totals are shown on supplier cards (aggregate only; owner decision 2026-12-20). The supplier card no longer shows a price.
 - Header: Explore, the wordmark and the phone search icon scroll to the top and reload the first page of work, even on Home. The photo viewer shows the supplier logo and puts the action rail beside the photo.
 

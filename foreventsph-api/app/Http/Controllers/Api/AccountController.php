@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -67,6 +68,18 @@ class AccountController extends Controller
                     'name' => $supplier->name,
                     'slug' => $supplier->slug,
                     'saved_at' => $supplier->pivot->created_at?->toIso8601String(),
+                ])->values()->all(),
+            // Photos the user appreciated (WP-2.3), newest first.
+            'appreciations' => DB::table('portfolio_appreciations')
+                ->join('portfolio_items', 'portfolio_items.id', '=', 'portfolio_appreciations.portfolio_item_id')
+                ->join('suppliers', 'suppliers.id', '=', 'portfolio_items.supplier_id')
+                ->where('portfolio_appreciations.user_id', $user->id)
+                ->orderByDesc('portfolio_appreciations.id')
+                ->get(['portfolio_items.ulid', 'suppliers.name', 'portfolio_appreciations.created_at'])
+                ->map(fn ($row) => [
+                    'photo_id' => $row->ulid,
+                    'supplier' => $row->name,
+                    'appreciated_at' => $row->created_at ? Carbon::parse($row->created_at)->toIso8601String() : null,
                 ])->values()->all(),
             'businesses' => $user->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,

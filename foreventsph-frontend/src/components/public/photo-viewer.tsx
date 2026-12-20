@@ -9,7 +9,7 @@ import { useMe } from '@/hooks/use-me'
 import { env } from '@/lib/env'
 import { compactCount } from '@/lib/format/count'
 import { recordView, setAppreciated } from '@/lib/public/appreciations'
-import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
+import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
 
 export type ViewerPhoto = {
   id?: string
@@ -117,6 +117,11 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
   const showAppreciation = (id: string, next: Appreciation) => {
     setChanged((all) => ({ ...all, [id]: next }))
     queryClient.setQueriesData({ queryKey: ['public-feed'] }, (old: unknown) => patchFeed(old, id, next))
+    // The profile page builds its viewer photos from the cached profile; keep it in step too.
+    queryClient.setQueryData<PublicSupplier>(discoveryKeys.detail(slug), (old) => old && {
+      ...old,
+      portfolio: old.portfolio.map((item) => (item.id === id ? { ...item, appreciations: next.count, appreciated: next.on } : item)),
+    })
   }
   const appreciate = async () => {
     const id = photo.id

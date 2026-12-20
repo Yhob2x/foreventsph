@@ -18,6 +18,11 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
   // The list payload has no services or packages; the form gets the full profile when opened.
   const full = useQuery({ queryKey: discoveryKeys.detail(supplier.slug), queryFn: () => getSupplier(supplier.slug), enabled: messageOpen })
   const profile = `/suppliers/${supplier.slug}`
+  // A second click after a failed load tries again.
+  const openMessage = () => {
+    if (messageOpen && full.isError) void full.refetch()
+    setMessageOpen(true)
+  }
   const category = supplier.categories[0]?.name
   const location = supplier.base_location?.name ?? supplier.service_areas[0]?.name
   const photos = supplier.preview_photos.slice(0, 4)
@@ -65,8 +70,11 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
       </dl>
       <div className="mt-4 px-3">
         {supplier.contact.messenger_url
-          ? <button type="button" className={button} onClick={() => setMessageOpen(true)}>Message {supplier.name}</button>
+          ? <button type="button" className={button} aria-busy={messageOpen && full.isFetching} onClick={openMessage}>Message {supplier.name}</button>
           : <Link to={profile} className={button}>View {supplier.name}</Link>}
+        {messageOpen && full.isError && !full.isFetching && (
+          <p role="alert" className="mt-2 text-center text-sm text-destructive">Couldn't open the message form. Try again, or open the profile.</p>
+        )}
       </div>
       {messageOpen && full.data && <SupplierInquiryDialog supplier={full.data} onClose={() => setMessageOpen(false)} />}
     </article>

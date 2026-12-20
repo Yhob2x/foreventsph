@@ -64,6 +64,16 @@ describe('SupplierCard (WP-2.3)', () => {
     expect(await screen.findByRole('heading', { name: 'Message Bloom Studio' })).toBeInTheDocument()
   })
 
+  it('says so and lets the visitor retry when the form cannot load', async () => {
+    vi.mocked(discovery.getSupplier).mockRejectedValueOnce(new Error('offline'))
+    show()
+    await userEvent.click(screen.getByRole('button', { name: 'Message Bloom Studio' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't open the message form.")
+    await userEvent.click(screen.getByRole('button', { name: 'Message Bloom Studio' }))
+    expect(await screen.findByRole('heading', { name: 'Message Bloom Studio' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('without Messenger the button opens the profile instead', () => {
     show(supplier({ contact: {} }))
     expect(screen.queryByRole('button', { name: /Message/ })).toBeNull()
