@@ -273,6 +273,10 @@ Public, `web` middleware group, not throttled by `api`. No HTML.
 
 `api` is built with `url('/api/v1')` from `APP_URL`/request host. Because it is a `web` route, the response also sets the session and `XSRF-TOKEN` cookies.
 
+### 5.2a `GET /share/suppliers/{slug}?photo={ulid}` — share link preview (`routes/web.php`)
+
+Public, `web` group, `throttle:60,1`. The only HTML the API returns: a page without a UI for link crawlers (Facebook, Messenger, X). Crawlers do not run the SPA, so this page carries Open Graph tags (`og:title`, `og:description`, `og:image`, `og:image:alt`, `og:url`, `twitter:card`) and then uses JavaScript to send people to `FRONTEND_URL/suppliers/{slug}#photo-{ulid}`. Data comes from the public supplier detail (§5.10), so only publicly visible fields and photos appear. A `photo` that is not public falls back to the cover or first photo. 404 when the supplier is not publicly visible. The SPA's Share button sends this URL.
+
 ### 5.3 `GET /up` — Laravel liveness (framework `HealthCheck`)
 
 Registered by `withRouting(health: '/up')`; excluded from maintenance mode. It dispatches the `DiagnosingHealth` event; no listeners are registered, so **it does not check the database** — use `/api/v1/health` for dependency checks.

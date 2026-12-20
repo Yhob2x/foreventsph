@@ -84,6 +84,18 @@ describe('Home feed photo viewer', () => {
     expect(within(side).getByRole('button', { name: 'Share' })).toBeInTheDocument()
   })
 
+  it('Share sends the API preview page that carries Open Graph tags', async () => {
+    const shareSpy = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'share', { configurable: true, value: shareSpy })
+    const { viewer } = await openFirst()
+    await userEvent.click(await within(viewer).findByRole('button', { name: 'Share' }))
+    expect(shareSpy).toHaveBeenCalledWith({
+      title: 'Bloom Studio on foreventsPh',
+      url: 'http://localhost:8000/share/suppliers/bloom-studio?photo=01jfeed000000000000000001',
+    })
+    Reflect.deleteProperty(navigator, 'share')
+  })
+
   it('Message opens the inquiry form for that supplier', async () => {
     const { viewer } = await openFirst()
     await userEvent.click(await within(viewer).findByRole('button', { name: 'Message' }))
