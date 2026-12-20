@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-20: real-data run complete. **Phase 1 is ready for owner sign-off.** Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
+_Last updated 2026-12-20: **Phase 1 signed off by the owner.** Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
@@ -8,7 +8,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
 
-**Now:** Phase 1 is ready for owner sign-off (real-data run passed 2026-12-20). **Next is not more features:** sign off Phase 1, then the launch decisions in §6 (OD-11 legal, domain, hosting, mail). Phase 2 starts only when the owner approves it.
+**Now:** Phase 1 signed off by the owner (2026-12-20). **Next:** the owner chooses between launch preparation (OD-11 legal, domain, hosting, mail; §6) and starting Phase 2 (WP-2.1 customer accounts). Phase 2 starts only when the owner approves it.
 
 **Behance reference (copy patterns, never name/logo/assets/text):** the owner's Behance screenshots (2026-12-20) are the reference. The mapping lives in `docs/UI_UX_GUIDELINES.md` §9 (feed, profile) and §11.1 (own-profile editor table). In short:
 
@@ -35,7 +35,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 ## 1. Current state
 
-Phase 1 MVP (Kabankalan City). The code is complete through WP-1.12; WP-1.11's Terms and Privacy are drafts waiting for OD-11. The real-data run passed on 2026-12-20. **Ready for owner sign-off.** No push or deployment has been made.
+Phase 1 MVP (Kabankalan City). The code is complete through WP-1.12; WP-1.11's Terms and Privacy are drafts waiting for OD-11. The real-data run passed and the owner **signed off Phase 1** on 2026-12-20. No push or deployment has been made.
 
 | WP | State | Commit |
 |---|---|---|
@@ -96,7 +96,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 ## 5. Next steps (in order)
 
-1. **Owner sign-off of Phase 1.** The real-data run passed on 2026-12-20 with the owner's real supplier and a local admin:
+1. **Phase 1 signed off (2026-12-20).** The real-data run passed on 2026-12-20 with the owner's real supplier and a local admin:
    - Google sign-in, then the profile was built (logo, cover, portfolio, services, packages).
    - Submitted for review; the admin published the business. Evidence was submitted and the admin verified it (audit `supplier.verification.verified`).
    - A guest search by Photography + City of Kabankalan, with and without `verified=1`, finds the business.

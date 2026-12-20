@@ -2,6 +2,10 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Decision: Phase 1 signed off
+
+The owner signed off Phase 1 (MVP marketplace, Kabankalan City). This is not a deploy: going live still needs OD-11, OD-01, OD-09, OD-12 and a push/deploy approval. Phase 2 has not started; it waits for owner approval.
+
 ## 2026-12-20 - Phase 1 real-data run passed; ready for owner sign-off
 
 - Real-data run (CLAUDE.md rule 10) with the owner's real supplier and a local admin:
