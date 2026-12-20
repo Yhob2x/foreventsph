@@ -71,6 +71,7 @@ class PublicSupplierResource extends JsonResource
                 $variant = $variants['large'] ?? $variants['card'] ?? null;
 
                 return [
+                    'id' => $item->ulid, // same id as the public feed, so a feed card can open this photo
                     'caption' => $item->caption,
                     'alt_text' => $item->alt_text,
                     'image_url' => is_array($variant) && isset($variant['path'])

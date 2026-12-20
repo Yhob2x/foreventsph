@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { waitFor, screen } from '@testing-library/react'
 import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { renderRoute } from '../support/render-with-providers'
 import { listCategories,listLocations } from '@/lib/taxonomy/public'
@@ -35,6 +35,15 @@ describe('public homepage',()=>{
   expect(screen.getAllByRole('link',{name:'Explore suppliers'})[0]).toHaveAttribute('href','/explore')
   expect(screen.getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
  })
+ it('sends the What + Where search to the directory with URL filters',async()=>{
+  const user=userEvent.setup()
+  locationMock.mockResolvedValue([{slug:'kabankalan-city',name:'City of Kabankalan',type:'city',psgc_code:null,parent:null}])
+  const {router}=renderRoute('/')
+  await user.type(screen.getByLabelText('What do you need?'),'photographer')
+  await user.selectOptions(await screen.findByLabelText('Where is your event?'),await screen.findByRole('option',{name:'City of Kabankalan'}))
+  await user.click(screen.getByRole('button',{name:'Search'}))
+  await waitFor(()=>expect(router.state.location.search).toBe('?q=photographer&location=kabankalan-city'))
+ })
  it('shows categories only when they have published suppliers',async()=>{
   renderRoute('/')
   expect(await screen.findByRole('link',{name:'Photography'})).toHaveAttribute('href','/?category=photography')
@@ -52,6 +61,8 @@ describe('public homepage',()=>{
   renderRoute('/')
   expect(await screen.findByRole('link',{name:'Lens Studio'})).toHaveAttribute('href','/suppliers/lens-studio')
   expect(screen.getByRole('img',{name:'Couple under trees'})).toHaveAttribute('width','800')
+  // The photo opens the supplier profile at that photo (UI_UX_GUIDELINES §9).
+  expect(screen.getByRole('img',{name:'Couple under trees'}).closest('a')).toHaveAttribute('href','/suppliers/lens-studio#photo-01jfeed000000000000000001')
   await user.click(screen.getByRole('button',{name:'Load more'}))
   expect(await screen.findByRole('link',{name:'Second Studio'})).toBeInTheDocument()
   expect(feedMock).toHaveBeenLastCalledWith('','abc')

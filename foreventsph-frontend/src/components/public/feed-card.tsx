@@ -7,9 +7,10 @@ import type { FeedItem } from '@/lib/public/feed'
  */
 export function FeedCard({ item }: { item: FeedItem }) {
   const profile = `/suppliers/${item.supplier.slug}`
+  const photo = `${profile}#photo-${item.id}`
   return (
     <article>
-      <Link to={profile} className="group relative block overflow-hidden rounded bg-muted">
+      <Link to={photo} className="group relative block overflow-hidden rounded bg-muted">
         <img
           src={item.image.url}
           alt={item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`}

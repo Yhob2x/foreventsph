@@ -1,16 +1,20 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router'
+import { Search } from 'lucide-react'
+import type { FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { FormAlert } from '@/components/auth/form-alert'
 import { Masonry } from '@/components/profile/profile-layout'
 import { FeedCard } from '@/components/public/feed-card'
 import { Button } from '@/components/ui/button'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { feedKey, getFeed } from '@/lib/public/feed'
 import { cn } from '@/lib/utils'
-import { listCategories, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { toApiError } from '@/lib/api'
+import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 function chipClass(active: boolean) {
   return cn(
-    'inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap',
+    'inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap',
     active ? 'border-foreground bg-foreground text-white' : 'border-border bg-white hover:border-foreground',
   )
 }
@@ -20,7 +24,21 @@ export function HomePage() {
   usePublicSeo('', 'Discover local event suppliers, explore their portfolios, and compare services for your celebration in Kabankalan City.')
   const [params] = useSearchParams()
   const category = params.get('category') ?? ''
+  const navigate = useNavigate()
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
+  const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
+  const places = locations.data?.filter((l) => l.type === 'city' || l.type === 'municipality') ?? []
+  // "What + Where" search (UI_UX_GUIDELINES §9): hands off to the directory with URL filters.
+  const search = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const next = new URLSearchParams()
+    const q = String(form.get('q') ?? '').trim()
+    const where = String(form.get('location') ?? '')
+    if (q) next.set('q', q)
+    if (where) next.set('location', where)
+    void navigate(`/explore${next.size ? `?${next}` : ''}`)
+  }
   const feed = useInfiniteQuery({
     queryKey: feedKey(category),
     queryFn: ({ pageParam }) => getFeed(category, pageParam),
@@ -32,15 +50,24 @@ export function HomePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
-      <section className="flex flex-col gap-4 py-8 sm:flex-row sm:items-end sm:justify-between">
+      <section className="flex flex-col gap-5 py-8 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
           <p className="mt-2 text-lg text-muted-foreground">Real work from event suppliers around Kabankalan City.</p>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-3">
-          <Button asChild size="lg"><Link to="/explore">Explore suppliers</Link></Button>
-          <Button asChild size="lg" variant="outline"><Link to="/supplier/register">List your business</Link></Button>
-        </div>
+        <form role="search" aria-label="Find suppliers" onSubmit={search} className="flex w-full flex-col gap-2 sm:flex-row lg:max-w-2xl">
+          <label htmlFor="home-what" className="sr-only">What do you need?</label>
+          <div className="relative flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input id="home-what" name="q" type="search" placeholder="Photographer, catering, lights…" className="h-11 w-full rounded-full border border-border bg-white pr-4 pl-11 text-base focus:border-ring" />
+          </div>
+          <label htmlFor="home-where" className="sr-only">Where is your event?</label>
+          <select id="home-where" name="location" defaultValue="" className="h-11 rounded-full border border-border bg-white px-4 text-base sm:w-56">
+            <option value="">Anywhere in Negros</option>
+            {places.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
+          </select>
+          <Button type="submit" size="lg" className="h-11">Search</Button>
+        </form>
       </section>
 
       {withWork.length > 0 && (
@@ -59,7 +86,7 @@ export function HomePage() {
         {feed.isPending ? (
           <p role="status" className="py-16 text-center text-muted-foreground">Loading work…</p>
         ) : feed.isError ? (
-          <p role="alert" className="py-16 text-center">We could not load the latest work. Refresh the page to try again.</p>
+          <div className="py-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.refetch()} /></div>
         ) : items.length === 0 ? (
           <div className="rounded-lg bg-muted px-6 py-16 text-center">
             <p className="text-lg font-semibold">No published work here yet.</p>
@@ -78,6 +105,15 @@ export function HomePage() {
             )}
           </>
         )}
+      </section>
+
+      {/* "For suppliers" band before the footer (UI_UX_GUIDELINES §9). */}
+      <section aria-labelledby="for-suppliers-heading" className="mb-16 flex flex-col items-start gap-4 rounded-lg bg-brand-subtle px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10">
+        <div>
+          <h2 id="for-suppliers-heading" className="text-2xl font-bold tracking-tight">Do you run an event business in Kabankalan City?</h2>
+          <p className="mt-2 text-muted-foreground">Show your work, get found by people planning events, and receive inquiries on Messenger. Free to start.</p>
+        </div>
+        <Button asChild size="lg" className="h-11 shrink-0"><Link to="/supplier/register">List your business</Link></Button>
       </section>
     </div>
   )

@@ -44,10 +44,12 @@ export const routes: RouteObject[] = [
     { path: 'profile', ...page(() => import('@/pages/supplier/profile'), 'SupplierProfilePage') },
     { path: 'inquiries', element: <SupplierTabRedirect tab="inquiries" /> },
     { path: 'services-packages', element: <SupplierTabRedirect tab="services" /> },
-    { path: 'portfolio', ...page(() => import('@/pages/supplier/portfolio'), 'SupplierPortfolioPage') },
+    { path: 'portfolio', element: <SupplierTabRedirect tab="photos" /> },
     { path: 'verification', element: <SupplierTabRedirect tab="verification" /> },
     // The supplier's own profile lives at their business slug; /supplier/profile redirects there.
     { path: ':slug', ...page(() => import('@/pages/supplier/profile'), 'SupplierProfilePage'), children: [
+      // Photo uploads open under the Work tab, so the supplier never leaves their profile.
+      { path: 'photos', ...page(() => import('@/pages/supplier/portfolio'), 'SupplierPortfolioPage') },
       { path: 'services', ...page(() => import('@/pages/supplier/services-packages'), 'SupplierServicesPackagesPage') },
       { path: 'inquiries', ...page(() => import('@/pages/supplier/inquiries'), 'SupplierInquiriesPage') },
       { path: 'verification', ...page(() => import('@/pages/supplier/verification'), 'SupplierVerificationPage') },

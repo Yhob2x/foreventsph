@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Camera, Globe, ImageUp, MapPin, MessageCircle, Navigation, Plus, ShieldCheck, Tag, Upload } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, Navigate, NavLink, useNavigate, useOutlet, useParams } from 'react-router'
+import { Link, Navigate, NavLink, useLocation, useNavigate, useOutlet, useParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
@@ -45,7 +45,7 @@ const ANCHOR: Record<string, string> = {
 function AddRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
     <InfoRow icon={icon}>
-      <button type="button" onClick={onClick} className="text-muted-foreground hover:text-brand-strong hover:underline">
+      <button type="button" onClick={onClick} className="text-left text-muted-foreground hover:text-brand-strong hover:underline">
         {label}
       </button>
     </InfoRow>
@@ -61,6 +61,7 @@ export function SupplierProfilePage() {
   const { active } = useActiveBusiness()
   const { slug } = useParams()
   const outlet = useOutlet()
+  const { pathname } = useLocation()
   usePageTitle(active?.name ?? 'Business profile')
   const business = useBusiness(active?.id)
   const entitlements = useEntitlements(active?.id)
@@ -88,7 +89,7 @@ export function SupplierProfilePage() {
   if (failed)
     return (
       <div className="px-4 py-8 sm:px-6">
-        <FormAlert error={toApiError(failed.error)} />
+        <FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} />
       </div>
     )
   if (!business.data || !categories.data || !eventTypes.data || !places.data)
@@ -125,7 +126,7 @@ export function SupplierProfilePage() {
         {data.facebook_url ? (
           <InfoRow icon={<MessageCircle />}>{data.facebook_url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
         ) : (
-          <AddRow icon={<MessageCircle />} label="Add your Facebook Page (required: customers message you there)" onClick={() => edit('contact')} />
+          <AddRow icon={<MessageCircle />} label="Add Facebook Page (required)" onClick={() => edit('contact')} />
         )}
         {web ? (
           <InfoRow icon={<Globe />}>{web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
@@ -175,14 +176,14 @@ export function SupplierProfilePage() {
             <Camera aria-hidden="true" className="size-5" />
           </button>
         }
-        side={side}
+        side={outlet ? <div className="hidden lg:block">{side}</div> : side}
       >
         <ProfileTabs label="Your profile">
           {TABS.map((tab) =>
             tab.divider ? (
               <span key={tab.label} aria-hidden="true" className="my-3 w-px shrink-0 bg-border" />
             ) : (
-              <NavLink key={tab.label} role="tab" end to={`/supplier/${data.slug}${tab.path}`} className={({ isActive }) => tabClass(isActive)}>
+              <NavLink key={tab.label} role="tab" end to={`/supplier/${data.slug}${tab.path}`} className={({ isActive }) => tabClass(isActive || (tab.label === 'Work' && pathname.endsWith('/photos')))}>
                 {tab.label}
               </NavLink>
             ),
@@ -202,12 +203,12 @@ export function SupplierProfilePage() {
                 <Upload aria-hidden="true" className="size-12 text-brand" />
                 <h3 className="mt-4 text-xl font-semibold">Upload your first photos</h3>
                 <p className="mt-2 max-w-md text-muted-foreground">Show your best event work. Customers choose suppliers by their photos.</p>
-                <Button variant="outline" size="lg" className="mt-6" onClick={() => void navigate('/supplier/portfolio')}>Add photos</Button>
+                <Button variant="outline" size="lg" className="mt-6" onClick={() => void navigate(`/supplier/${data.slug}/photos`)}>Add photos</Button>
               </div>
             ) : (
               <>
                 <div className="mb-5 flex justify-end">
-                  <Button asChild variant="outline"><Link to="/supplier/portfolio">Add or manage photos</Link></Button>
+                  <Button asChild variant="outline"><Link to={`/supplier/${data.slug}/photos`}>Add or manage photos</Link></Button>
                 </div>
                 <Masonry>
                   {items.map((item) => {

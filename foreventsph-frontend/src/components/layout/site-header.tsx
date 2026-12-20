@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LogOut, Search } from 'lucide-react'
+import { LogOut, Menu, Search } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
@@ -18,7 +18,7 @@ const MENU = [
 const menuItem = 'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm hover:bg-muted'
 // No display class here: callers add `inline-flex` or `hidden sm:inline-flex`, else `hidden` is overridden.
 const navLink = 'min-h-11 items-center px-2 text-base font-bold hover:text-brand-strong'
-const pill = 'h-10 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-brand-hover sm:px-5'
+const pill = 'h-11 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-brand-hover sm:px-5'
 
 function HeaderSearch() {
   const navigate = useNavigate()
@@ -62,11 +62,11 @@ function SupplierAccount() {
 
   return (
     <>
-      <Link to="/supplier/portfolio" className={`hidden sm:inline-flex ${pill}`}>Share work</Link>
+      <Link to={active ? `/supplier/${active.slug}/photos` : '/supplier/portfolio'} className={`hidden sm:inline-flex ${pill}`}>Share work</Link>
       <details className="relative">
         <summary
           aria-label="Account menu"
-          className="flex size-10 cursor-pointer list-none items-center justify-center overflow-hidden rounded-full bg-brand-subtle text-sm font-bold text-brand-strong [&::-webkit-details-marker]:hidden"
+          className="flex size-11 cursor-pointer list-none items-center justify-center overflow-hidden rounded-full bg-brand-subtle text-sm font-bold text-brand-strong [&::-webkit-details-marker]:hidden"
         >
           {logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}
         </summary>
@@ -82,8 +82,9 @@ function SupplierAccount() {
           {active && MENU.map((item) => (
             <Link key={item.to} to={`/supplier/${active.slug}${item.to}`} className={menuItem}>{item.label}</Link>
           ))}
-          <Link to="/supplier/portfolio" className={menuItem}>Manage photos</Link>
+          <Link to={active ? `/supplier/${active.slug}/photos` : '/supplier/portfolio'} className={menuItem}>Manage photos</Link>
           <hr className="my-2 border-border" />
+          <Link to="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
           <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
             <LogOut aria-hidden="true" className="size-4" />
             {signOut.isPending ? 'Signing out…' : 'Sign out'}
@@ -108,11 +109,16 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:gap-8 lg:px-8">
         <Link to="/" aria-label="foreventsPh home" className="shrink-0 rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
         <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-4">
-          <Link to="/explore" className={`inline-flex ${navLink}`}>Explore</Link>
+          {/* Phones use the search icon for Explore, which keeps the bar inside 360 px. */}
+          <Link to="/explore" className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
           <Link to="/about" className={`hidden sm:inline-flex ${navLink}`}>About</Link>
         </nav>
         <HeaderSearch />
-        <div className="ml-auto flex shrink-0 items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+          {/* Phones: the search pill is hidden, so offer a search icon (UI_UX_GUIDELINES §8). */}
+          <Link to="/explore" aria-label="Search suppliers" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
+            <Search aria-hidden="true" className="size-5" />
+          </Link>
           {isSupplier ? (
             <SupplierAccount />
           ) : isAdmin ? (
@@ -121,6 +127,16 @@ export function SiteHeader() {
             <>
               <Link to="/supplier/login" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong sm:inline-flex">Sign in</Link>
               <Link to="/supplier/register" className={`inline-flex ${pill}`}>For suppliers</Link>
+              <details className="relative sm:hidden">
+                <summary aria-label="Menu" className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-muted [&::-webkit-details-marker]:hidden">
+                  <Menu aria-hidden="true" className="size-5" />
+                </summary>
+                <div onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')} className="absolute right-0 z-40 mt-2 w-56 rounded-lg border border-border bg-white p-2 shadow-md">
+                  <Link to="/supplier/login" className={menuItem}>Sign in</Link>
+                  <Link to="/about" className={menuItem}>About foreventsPh</Link>
+                  <Link to="/contact" className={menuItem}>Contact</Link>
+                </div>
+              </details>
             </>
           )}
         </div>

@@ -22,15 +22,16 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 | Onboarding: account card → interests tiles | Google account card → category tiles | `src/pages/supplier/welcome.tsx` |
 | Not copied | PRO upsells, Adobe Stock, Moodboards, Appreciations, Jobs, likes/views counters | — |
 
-### Open UI gaps found in the 2026-12-20 sweep (not fixed yet)
+### UI gaps found in the 2026-12-20 sweep (all closed 2026-12-20)
 
 1. ~~No inquiry path without Messenger~~ **Decided 2026-12-20:** a Facebook Page is required to submit and to be public (BR-001); the Direct Inquiry Workflow (Messenger deep link + Clipboard API) stays the only inquiry channel.
-2. Home lacks the §9 "What + Where" search in the intro and the "For suppliers" band before the footer.
-3. Phones: no search and no About link in the top bar (§8 asks for a search icon and a menu Sheet).
-4. Error states show "Unexpected error." with no retry button or error reference (§14).
-5. Public profile tabs are not in the URL (§7), and a feed card does not open the profile scrolled to that photo (§9).
-6. Phones: on a profile tab (Services, Inquiries…) the user scrolls past the whole info column first.
-7. Some controls are 40 px tall (category chips, footer links); §13 asks for 44 px.
+2. ~~Home "What + Where" search and "For suppliers" band~~ Fixed: hero search sends `/explore?q=&location=`; band sits before the footer.
+3. ~~Phones: no search or About~~ Fixed: search icon (to Explore) and a Menu with Sign in, About, Contact; signed-in menu has About.
+4. ~~"Unexpected error." with no retry~~ Fixed: `FormAlert` shows the error reference and a **Try again** button on query errors.
+5. ~~Public tabs not in URL; feed card not scrolled to photo~~ Fixed: `/suppliers/{slug}?tab=services|about`; feed cards open `#photo-{id}` (public portfolio items now carry `id`).
+6. ~~Phones scroll past the info column on a tab~~ Fixed: the info column is hidden below `lg` while a tab is open.
+7. ~~40 px controls~~ Fixed: category chips and footer links are 44 px.
+8. Photo upload no longer leaves the profile: **Manage photos** is the Work tab at `/supplier/{slug}/photos`; `/supplier/portfolio` redirects there.
 
 ## 1. Current state
 

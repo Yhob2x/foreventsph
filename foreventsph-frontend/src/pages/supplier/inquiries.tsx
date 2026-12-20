@@ -40,7 +40,7 @@ export function SupplierInquiriesPage() {
 
   if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
   if (query.isPending) return <p role="status" className="px-4 py-8 text-muted-foreground sm:px-6">Loading inquiries…</p>
-  if (query.isError) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(query.error)} /></div>
+  if (query.isError) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
 
   const inquiries = query.data.data
 

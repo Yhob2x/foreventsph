@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Globe, MapPin, Navigation, Tag } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
@@ -21,7 +21,11 @@ const money = (value: string | number | null | undefined) =>
 /** Public supplier profile, Behance profile layout (ADR-0005, UI_UX_GUIDELINES §9). */
 export function SupplierPage() {
   const { slug = '' } = useParams()
-  const [tab, setTab] = useState<Tab>('work')
+  const [params, setParams] = useSearchParams()
+  const { hash } = useLocation()
+  // Tabs live in the URL so a shared link opens the same tab (UI_UX_GUIDELINES §7).
+  const tab: Tab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as Tab) : 'work'
+  const setTab = (next: Tab) => setParams(next === 'work' ? {} : { tab: next }, { replace: true })
   const [activeImage, setActiveImage] = useState<number | null>(null)
   const [inquiryOpen, setInquiryOpen] = useState(false)
   const query = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug), enabled: !!slug })
@@ -29,6 +33,11 @@ export function SupplierPage() {
     query.data?.name ?? 'Supplier profile',
     query.data?.tagline ?? query.data?.description ?? 'View this event supplier profile, services, packages, and portfolio.',
   )
+
+  // A feed card links to #photo-{id}: bring that photo into view once the profile has loaded.
+  useEffect(() => {
+    if (query.data && hash.startsWith('#photo-')) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' })
+  }, [query.data, hash])
 
   if (query.isPending) return <div role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading supplier profile…</div>
   if (query.isError)
@@ -102,7 +111,7 @@ export function SupplierPage() {
           {portfolio.length ? (
             <Masonry>
               {portfolio.map((item, index) => (
-                <button key={item.image_url} type="button" onClick={() => setActiveImage(index)} className="block w-full overflow-hidden rounded bg-muted">
+                <button key={item.image_url} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setActiveImage(index)} className="block w-full scroll-mt-24 overflow-hidden rounded bg-muted">
                   <img
                     src={item.image_url}
                     alt={item.alt_text ?? item.caption ?? supplier.name}

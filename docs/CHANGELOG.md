@@ -2,6 +2,22 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - UI gaps closed; photo uploads inside the profile (owner request)
+
+### Fixed (HANDOFF §0 gaps 2–7, UI_UX_GUIDELINES §7–§14)
+- Home: "What + Where" search in the intro (`/explore?q=&location=`) and a "For suppliers" band before the footer.
+- Phones: top bar has a search icon and a Menu (Sign in, About, Contact) and fits at 360 px; Explore text shows from `sm`.
+- Errors: `FormAlert` shows the error reference and a **Try again** button (profile, tabs, Home feed, admin queues, audit log).
+- Public profile tab is in the URL (`?tab=services|about`); feed cards open the profile scrolled to the photo (`#photo-{id}`).
+- Phones: the profile info column is hidden while a tab is open; category chips and footer links are 44 px.
+- Photo uploads stay inside the profile: **Manage photos** is the Work tab at `/supplier/{slug}/photos`; `/supplier/portfolio` redirects there.
+- API: public portfolio items include `id` (item ULID).
+
+### Verification
+- Frontend: lint clean; typecheck passed; `npx vitest run` 80 passed; build passed (precache 52 entries).
+- API: `php artisan test` 147 passed; `vendor/bin/pint --test` passed.
+- Browser (mocked API): 360/390/1440 px, no sideways scroll on Home; `?tab=services` opens Services; photos page renders inside the profile.
+
 ## 2026-12-20 - Decision: Facebook Page required (Direct Inquiry Workflow)
 
 The owner confirmed the **Direct Inquiry Workflow – Facebook Messenger Deep Link + Clipboard API** (already built in WP-1.10: "Message supplier" → inquiry form with consent → saved with spam screening and rate limits → inquiry copied with `navigator.clipboard.writeText` → supplier's `m.me` link opens; the customer pastes and sends) and decided every supplier **must** have a Facebook Page.

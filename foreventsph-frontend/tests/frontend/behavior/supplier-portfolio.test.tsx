@@ -28,6 +28,11 @@ vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   }
 })
 
+vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
+  return { ...actual, listCategories: vi.fn(async () => []), listEventTypes: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
+})
+
 const auth = vi.mocked(authApi)
 const supplier = vi.mocked(supplierApi)
 const portfolio = vi.mocked(portfolioApi)
@@ -68,7 +73,9 @@ describe('supplier portfolio', () => {
   it('shows image variants, processing state and portfolio usage', async () => {
     renderRoute('/supplier/portfolio')
 
-    expect(await screen.findByRole('heading', { name: 'Portfolio' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Manage photos' })).toBeInTheDocument()
+    // Opens inside the profile under the Work tab, not on a separate page.
+    expect(screen.getByRole('heading', { level: 1, name: 'Test Supplier' })).toBeInTheDocument()
     expect(await screen.findByAltText('Wedding reception under a canopy')).toBeInTheDocument()
     expect(screen.getByText((_, element) => element?.textContent === '1 of 6 photos used')).toBeInTheDocument()
     expect(screen.getByText(/Ready/)).toBeInTheDocument()

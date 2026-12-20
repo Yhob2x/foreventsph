@@ -48,7 +48,7 @@ export function AdminVerificationQueuePage() {
             </select>
           </label>
           {list.isPending && <p className="text-sm text-muted-foreground">Loading submissions…</p>}
-          {list.isError && <FormAlert error={toApiError(list.error)} />}
+          {list.isError && <FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} />}
           {list.data?.data.length === 0 && <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted-foreground">No submissions in this queue.</p>}
           {list.data?.data.map((item) => (
             <button key={item.id} type="button" onClick={() => { setSelected(item.id); setReason('') }} className={'grid gap-1 rounded-lg border p-4 text-left transition-colors ' + (selected === item.id ? 'border-primary bg-muted/50' : 'border-border hover:bg-muted/30')}>

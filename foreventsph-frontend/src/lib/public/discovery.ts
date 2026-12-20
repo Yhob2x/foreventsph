@@ -18,7 +18,7 @@ export const supplierSchema = z.object({
   event_types: z.array(z.object({ slug: z.string(), name: z.string() })).default([]),
   services: z.array(z.object({ name: z.string(), description: z.string().nullable().optional(), category: categorySchema.nullable().optional(), price_from: z.union([z.string(), z.number()]).nullable().optional(), price_to: z.union([z.string(), z.number()]).nullable().optional(), price_unit: z.string().nullable().optional() })).default([]),
   packages: z.array(z.object({ name: z.string(), description: z.string().nullable().optional(), category: categorySchema.nullable().optional(), service: z.string().nullable().optional(), price_type: z.string().nullable().optional(), price_from: z.union([z.string(), z.number()]).nullable().optional(), price_to: z.union([z.string(), z.number()]).nullable().optional(), min_guests: z.number().nullable().optional(), max_guests: z.number().nullable().optional(), inclusions: z.array(z.string()).default([]) })).default([]),
-  portfolio: z.array(z.object({ caption: z.string().nullable().optional(), alt_text: z.string().nullable().optional(), image_url: z.string().url(), width: z.number().nullable().optional(), height: z.number().nullable().optional() })).default([]),
+  portfolio: z.array(z.object({ id: z.string().optional(), caption: z.string().nullable().optional(), alt_text: z.string().nullable().optional(), image_url: z.string().url(), width: z.number().nullable().optional(), height: z.number().nullable().optional() })).default([]),
   logo_url: z.string().url().nullable().optional(), cover_url: z.string().url().nullable().optional(), contact: contactSchema.default({}),
 })
 export type PublicSupplier = z.infer<typeof supplierSchema>

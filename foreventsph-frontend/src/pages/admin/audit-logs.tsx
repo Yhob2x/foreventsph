@@ -20,7 +20,7 @@ export function AdminAuditLogsPage() {
         <button type="submit" className="h-11 rounded-md border border-border px-4 text-sm font-medium">Search</button>
       </form>
       {query.isPending && <p className="text-sm text-muted-foreground">Loading audit events…</p>}
-      {query.isError && <FormAlert error={toApiError(query.error)} />}
+      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data && (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[900px] text-sm">

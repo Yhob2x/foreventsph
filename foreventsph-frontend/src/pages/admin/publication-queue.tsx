@@ -45,7 +45,7 @@ export function AdminPublicationQueuePage() {
       </label>
       {decision.isError && <FormAlert error={toApiError(decision.error)} />}
       {query.isPending && <p className="text-sm text-muted-foreground">Loading suppliers…</p>}
-      {query.isError && <FormAlert error={toApiError(query.error)} />}
+      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data?.data.length === 0 && <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted-foreground">No suppliers in this queue.</p>}
       {query.data && query.data.data.length > 0 && (
         <div className="overflow-x-auto rounded-lg border border-border">

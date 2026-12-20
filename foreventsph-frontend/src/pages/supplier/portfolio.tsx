@@ -1,7 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { ArrowLeft } from 'lucide-react'
-import { Link } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
@@ -111,14 +109,9 @@ export function SupplierPortfolioPage() {
   if (!active) return <p className="py-8 text-sm text-muted-foreground">Select a business to manage its portfolio.</p>
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="grid gap-6">
       <header>
-        {active && (
-          <Link to={`/supplier/${active.slug}`} className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
-            <ArrowLeft aria-hidden="true" className="size-4" /> Back to profile
-          </Link>
-        )}
-        <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
+        <h2 className="text-2xl font-semibold tracking-tight">Manage photos</h2>
         <p className="mt-1 text-sm text-muted-foreground">Showcase your event work with optimized images. Your original uploads stay private.</p>
       </header>
 
@@ -153,7 +146,7 @@ export function SupplierPortfolioPage() {
       </SectionCard>
 
       <SectionCard id="portfolio-gallery" title="Your photos" description="Reorder photos, update visibility or remove an item. Pending images appear after processing finishes.">
-        {itemsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading portfolio…</p> : itemsQuery.isError ? <FormAlert error={toApiError(itemsQuery.error)} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No portfolio photos yet.</p> : (
+        {itemsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading portfolio…</p> : itemsQuery.isError ? <FormAlert error={toApiError(itemsQuery.error)} onRetry={() => void itemsQuery.refetch()} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No portfolio photos yet.</p> : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((item, index) => (
               <article key={item.id} className="overflow-hidden rounded-lg border border-border">
