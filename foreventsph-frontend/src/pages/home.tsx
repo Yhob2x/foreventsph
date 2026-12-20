@@ -3,12 +3,14 @@ import { SearchIcon } from 'dafyn'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
-import { Masonry } from '@/components/profile/profile-layout'
-import { DiscoveryFilters, type FilterValues } from '@/components/public/discovery-filters'
+import type { FilterValues } from '@/components/public/discovery-filters'
+import { CategoryChip } from '@/components/public/category-chip'
 import { FeedCard } from '@/components/public/feed-card'
+import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
 import { PhotoViewer } from '@/components/public/photo-viewer'
 import { SupplierResults } from '@/components/public/supplier-results'
 import { Button } from '@/components/ui/button'
+import { useLoadMoreOnScroll } from '@/hooks/use-load-more-on-scroll'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
@@ -28,7 +30,7 @@ function chipClass(active: boolean) {
   )
 }
 
-/** Home: Behance-style masonry feed of real portfolio work (ADR-0005, UI_UX_GUIDELINES §9). */
+/** Home: Behance-style grid of real portfolio work with endless scroll (ADR-0005, UI_UX_GUIDELINES §9, WP-2.2c). */
 export function HomePage() {
   usePublicSeo('', 'Discover local event suppliers, explore their portfolios, and compare services for your celebration in Kabankalan City.')
   const [params, setParams] = useSearchParams()
@@ -47,7 +49,8 @@ export function HomePage() {
   }
   const activeFilters = PANEL_KEYS.filter((key) => filters[key]).length
   // Signed-in users with topics see "For you" first (WP-2.1); any search or filter shows matches from everyone.
-  const interests = useMe().data?.interests ?? []
+  const me = useMe().data
+  const interests = me?.interests ?? []
   const forYou = interests.length > 0 && view === 'work' && !category && params.get('feed') !== 'all' && !q && activeFilters === 0
   const followed = forYou ? interests : []
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
@@ -73,7 +76,7 @@ export function HomePage() {
   const showView = (next: 'work' | 'suppliers') => setParams(withParams({ view: next === 'suppliers' ? 'suppliers' : '', sort: '' }))
 
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const panelRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
   const filterButtonRef = useRef<HTMLButtonElement>(null)
   const closeFilters = () => {
     setFiltersOpen(false)
@@ -82,22 +85,12 @@ export function HomePage() {
   useEffect(() => {
     if (filtersOpen) panelRef.current?.querySelector<HTMLElement>('select, input')?.focus()
   }, [filtersOpen])
-  const panelValues: FilterValues = {
-    q: rawQ,
+  const sidebarValues: SidebarValues = {
     category,
     location: params.get('location') ?? '',
     event: params.get('event') ?? '',
     max_price: params.get('max_price') ?? '',
     verified: params.get('verified') ?? '',
-    sort: (params.get('sort') ?? 'relevance') as Sort,
-  }
-  const applyFilters = (next: FilterValues) => {
-    setParams(withParams({ location: next.location, event: next.event, max_price: next.max_price, verified: next.verified, sort: view === 'suppliers' && next.sort !== 'relevance' ? next.sort : '' }))
-    closeFilters()
-  }
-  const clearFilters = () => {
-    setParams(withParams({ location: '', event: '', max_price: '', verified: '', sort: '' }))
-    closeFilters()
   }
 
   const supplierFilters = { ...filters, category: category || undefined, sort: (params.get('sort') || undefined) as Sort | undefined, page: Number(params.get('page') ?? 1) }
@@ -114,6 +107,7 @@ export function HomePage() {
     getNextPageParam: (last) => last.meta.next_cursor,
   })
   const items = feed.data?.pages.flatMap((page) => page.data) ?? []
+  const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), view === 'work' && feed.hasNextPage && !feed.isFetchingNextPage, feed.data?.pages.length ?? 0)
   // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
   const [openId, setOpenId] = useState<string | null>(null)
   const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
@@ -121,36 +115,14 @@ export function HomePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
-      <section className="flex flex-col gap-5 py-8 lg:flex-row lg:items-end lg:justify-between">
+      <section className="pt-6 pb-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
           <p className="mt-2 text-lg text-muted-foreground">Real work from event suppliers around Kabankalan City.</p>
         </div>
-        <form role="search" aria-label="Search foreventsPh" onSubmit={search} className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:max-w-2xl">
-          <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
-          <div className="relative flex-1">
-            <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Photographer, catering, lights…" className="h-11 w-full rounded-full border border-border bg-white pr-4 pl-11 text-base focus:border-ring" />
-          </div>
-          <div role="radiogroup" aria-label="Show" className="flex shrink-0 rounded-full bg-muted p-1">
-            {(['work', 'suppliers'] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={view === option}
-                onClick={() => showView(option)}
-                className={cn('min-h-11 rounded-full px-4 text-sm font-semibold', view === option ? 'bg-white shadow-sm' : 'text-muted-foreground hover:text-foreground')}
-              >
-                {option === 'work' ? 'Work' : 'Suppliers'}
-              </button>
-            ))}
-          </div>
-          <Button type="submit" size="lg" className="h-11">Search</Button>
-        </form>
       </section>
 
-      <div className="flex items-start gap-2 pb-6">
+      <div className="flex flex-wrap items-center gap-2 pb-4 md:flex-nowrap">
         <Button
           type="button"
           variant="outline"
@@ -162,8 +134,57 @@ export function HomePage() {
         >
           {activeFilters > 0 ? `Filter (${activeFilters})` : 'Filter'}
         </Button>
+        <form role="search" aria-label="Search foreventsPh" onSubmit={search} className="order-last w-full md:order-none md:w-auto md:flex-1">
+          <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
+          <div className="flex h-12 items-center gap-2 rounded-full border border-border bg-white pr-1 pl-4 focus-within:border-ring">
+            <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base outline-none" />
+            <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-1">
+              {(['work', 'suppliers'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={view === option}
+                  onClick={() => showView(option)}
+                  className={cn('min-h-10 rounded-full px-3 text-sm font-semibold sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
+                >
+                  {option === 'work' ? 'Work' : 'Suppliers'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </form>
+        <label htmlFor="home-sort" className="sr-only">Sort</label>
+        <select
+          id="home-sort"
+          value={view === 'work' ? 'newest' : (params.get('sort') ?? 'relevance')}
+          disabled={view === 'work'}
+          onChange={(e) => setParams(withParams({ sort: e.target.value === 'relevance' ? '' : e.target.value }))}
+          className="ml-auto h-11 shrink-0 rounded-full border border-border bg-white px-4 text-sm font-semibold disabled:opacity-100 md:ml-0"
+        >
+          {view === 'work' ? (
+            <option value="newest">Newest</option>
+          ) : (
+            <>
+              <option value="relevance">Recommended</option>
+              <option value="newest">Recently published</option>
+              <option value="price_low">Price: low to high</option>
+              <option value="price_high">Price: high to low</option>
+            </>
+          )}
+        </select>
+      </div>
+      <div className="lg:flex lg:gap-8">
+        {filtersOpen && (
+          <aside id="home-filters" ref={panelRef} aria-label="Filters" className="pb-6 lg:w-[280px] lg:shrink-0">
+            <FilterSidebar values={sidebarValues} onChange={(changes) => setParams(withParams(changes))} onClose={closeFilters} />
+          </aside>
+        )}
+        <div className="min-w-0 lg:flex-1">
+      <div className="flex items-start gap-2 pb-6">
         {withWork.length > 0 && (
-          <nav aria-label="Filter by category" className="-mr-4 flex min-w-0 gap-2 overflow-x-auto pr-4 sm:mr-0 sm:pr-0">
+          <nav aria-label="Filter by category" className="-mr-4 flex min-w-0 gap-2 overflow-x-auto py-1 pr-4 pl-1 sm:mr-0 sm:pr-0">
             {interests.length > 0 && view === 'work' && (
               <Link to={href({ category: '', feed: '', q: '', location: '', event: '', max_price: '', verified: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
             )}
@@ -175,21 +196,11 @@ export function HomePage() {
               All
             </Link>
             {withWork.map((c) => (
-              <Link key={c.slug} to={href({ category: c.slug, feed: '' })} aria-current={category === c.slug ? 'true' : undefined} className={chipClass(category === c.slug)}>
-                {c.name}
-              </Link>
+              <CategoryChip key={c.slug} category={c} to={href({ category: c.slug, feed: '' })} active={category === c.slug} />
             ))}
           </nav>
         )}
       </div>
-      {filtersOpen && (
-        <div id="home-filters" ref={panelRef} className="pb-6">
-          <DiscoveryFilters values={panelValues} onChange={applyFilters} showKeyword={false} showCategory={false} showSort={view === 'suppliers'} />
-          {activeFilters > 0 && (
-            <button type="button" onClick={clearFilters} className="mt-2 min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline">Clear filters</button>
-          )}
-        </div>
-      )}
 
       {view === 'suppliers' ? (
         <section aria-labelledby="suppliers-heading" className="pb-16">
@@ -213,7 +224,14 @@ export function HomePage() {
         </section>
       ) : (
       <section aria-labelledby="feed-heading" className="pb-16">
-        <h2 id="feed-heading" className="sr-only">{forYou ? 'Work for you' : 'Latest work'}</h2>
+        <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
+          <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : 'Latest work'}</h2>
+          {me && (
+            <Button asChild variant="outline" className="h-11 rounded-full px-4">
+              <Link to="/topics">Personalize your feed</Link>
+            </Button>
+          )}
+        </div>
         {feed.isPending ? (
           <p role="status" className="py-16 text-center text-muted-foreground">Loading work…</p>
         ) : feed.isError ? (
@@ -240,7 +258,9 @@ export function HomePage() {
           </div>
         ) : (
           <>
-            <Masonry wide>{items.map((item) => <FeedCard key={item.id} item={item} onOpen={() => setOpenId(item.id)} />)}</Masonry>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+              {items.map((item) => <FeedCard key={item.id} item={item} variant="grid" onOpen={() => setOpenId(item.id)} />)}
+            </div>
             {openPhoto >= 0 && (
               <PhotoViewer
                 photos={items.map((item) => ({
@@ -255,10 +275,14 @@ export function HomePage() {
                 onClose={() => setOpenId(null)}
               />
             )}
-            {feed.hasNextPage && (
-              <div className="mt-8 flex justify-center">
+            <div ref={loadMore.ref} aria-hidden="true" />
+            <p role="status" className="mt-8 text-center text-sm text-muted-foreground">
+              {feed.isFetchingNextPage ? 'Loading more work…' : !feed.hasNextPage ? "You've seen all the work." : ''}
+            </p>
+            {feed.hasNextPage && !loadMore.supported && (
+              <div className="mt-4 flex justify-center">
                 <Button variant="outline" size="lg" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
-                  {feed.isFetchingNextPage ? 'Loading…' : 'Load more'}
+                  Load more
                 </Button>
               </div>
             )}
@@ -267,14 +291,9 @@ export function HomePage() {
       </section>
       )}
 
-      {/* "For suppliers" band before the footer (UI_UX_GUIDELINES §9). */}
-      <section aria-labelledby="for-suppliers-heading" className="mb-16 flex flex-col items-start gap-4 rounded-lg bg-brand-subtle px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10">
-        <div>
-          <h2 id="for-suppliers-heading" className="text-2xl font-bold tracking-tight">Do you run an event business in Kabankalan City?</h2>
-          <p className="mt-2 text-muted-foreground">Show your work, get found by people planning events, and receive inquiries on Messenger. Free to start.</p>
         </div>
-        <Button asChild size="lg" className="h-11 shrink-0"><Link to="/supplier/register">List your business</Link></Button>
-      </section>
+      </div>
+
     </div>
   )
 }

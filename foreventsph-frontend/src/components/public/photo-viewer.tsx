@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { MoreLikeThis } from '@/components/public/more-like-this'
 import { SaveButton } from '@/components/public/save-button'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
+import { env } from '@/lib/env'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
 
 export type ViewerPhoto = {
@@ -77,8 +78,10 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
       setCopyNote('Copy failed')
     }
   }
+  // Shared apps get the API's preview page: it carries Open Graph tags (Facebook does not run this SPA) and redirects to the permalink.
+  const shareUrl = `${env.VITE_API_ORIGIN}/share/suppliers/${encodeURIComponent(slug)}${photo.id ? `?photo=${encodeURIComponent(photo.id)}` : ''}`
   const share = async () => {
-    if (navigator.share) await navigator.share({ title: `${name} on foreventsPh`, url: permalink }).catch(() => undefined)
+    if (navigator.share) await navigator.share({ title: `${name} on foreventsPh`, url: shareUrl }).catch(() => undefined)
     else await copy()
   }
 

@@ -1,4 +1,4 @@
-import { waitFor, screen } from '@testing-library/react'
+import { waitFor, screen, within } from '@testing-library/react'
 import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { renderRoute } from '../support/render-with-providers'
 import { listCategories,listLocations } from '@/lib/taxonomy/public'
@@ -32,14 +32,17 @@ describe('public homepage',()=>{
  it('shows the public discovery hero and supplier onboarding path',()=>{
   renderRoute('/')
   expect(screen.getByRole('heading',{level:1,name:'Find the people behind your best celebrations.'})).toBeInTheDocument()
-  expect(screen.getAllByRole('link',{name:'Explore suppliers'})[0]).toHaveAttribute('href','/?view=suppliers')
-  expect(screen.getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
+  // Home's footer is a slim bar fixed at the bottom (WP-2.2c); the supplier band is gone.
+  const footer=screen.getByRole('contentinfo')
+  expect(footer).toHaveClass('fixed')
+  expect(within(footer).getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
+  expect(within(footer).getByRole('link',{name:'Privacy'})).toHaveAttribute('href','/privacy')
+  expect(screen.queryByRole('heading',{name:'Do you run an event business in Kabankalan City?'})).toBeNull()
  })
  it('keeps the Home search on Home with URL filters',async()=>{
   const user=userEvent.setup()
   const {router}=renderRoute('/?location=kabankalan-city')
-  await user.type(screen.getByLabelText('Search work and suppliers'),'photographer')
-  await user.click(screen.getByRole('button',{name:'Search'}))
+  await user.type(screen.getByLabelText('Search work and suppliers'),'photographer{Enter}')
   await waitFor(()=>expect(router.state.location.search).toBe('?location=kabankalan-city&q=photographer'))
  })
  it('shows categories only when they have published suppliers',async()=>{
@@ -52,10 +55,12 @@ describe('public homepage',()=>{
   expect(await screen.findByText('No published work here yet.')).toBeInTheDocument()
   expect(screen.queryByRole('article')).not.toBeInTheDocument()
  })
- it('shows the masonry feed of real work and loads more with the cursor',async()=>{
+ it('shows the grid of real work and loads more with the cursor',async()=>{
   const user=userEvent.setup()
-  feedMock.mockResolvedValueOnce({data:[photo('01jfeed000000000000000001','Lens Studio')],meta:{next_cursor:'abc',per_page:24}})
-   .mockResolvedValueOnce({data:[photo('01jfeed000000000000000002','Second Studio')],meta:{next_cursor:null,per_page:24}})
+  // Keyed by cursor: the category chips also ask the feed for a photo.
+  feedMock.mockImplementation(async(_category:string,cursor:string|null)=>cursor==='abc'
+   ?{data:[photo('01jfeed000000000000000002','Second Studio')],meta:{next_cursor:null,per_page:24}}
+   :{data:[photo('01jfeed000000000000000001','Lens Studio')],meta:{next_cursor:'abc',per_page:24}})
   renderRoute('/')
   expect(await screen.findByRole('link',{name:'Lens Studio'})).toHaveAttribute('href','/suppliers/lens-studio')
   expect(screen.getByRole('img',{name:'Couple under trees'})).toHaveAttribute('width','800')

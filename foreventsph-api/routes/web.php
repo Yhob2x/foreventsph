@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\SharePreviewController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -17,3 +18,8 @@ Route::get('/', fn () => response()->json([
     'service' => 'foreventsPh API',
     'api' => url('/api/v1'),
 ]));
+
+// Link previews for social sharing: Open Graph tags for crawlers, then a redirect to the React page.
+Route::get('/share/suppliers/{supplier:slug}', [SharePreviewController::class, 'supplier'])
+    ->middleware('throttle:60,1')
+    ->name('share.supplier');
