@@ -65,6 +65,39 @@ class PortfolioCountsApiTest extends TestCase
         $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk()->assertJsonPath('data.portfolio.0.appreciated', false);
     }
 
+    public function test_feed_sorts_by_most_appreciated_or_most_viewed_only_when_asked(): void
+    {
+        $supplier = $this->publicSupplier();
+        $quiet = $this->publicPhoto($supplier, ['appreciations_count' => 1, 'views_count' => 90]);
+        $loved = $this->publicPhoto($supplier, ['appreciations_count' => 9, 'views_count' => 10]);
+        $newest = $this->publicPhoto($supplier);
+
+        $ids = fn (string $query) => collect($this->getJson('/api/v1/portfolio'.$query)->assertOk()->json('data'))->pluck('id')->all();
+        $this->assertSame([$newest->ulid, $loved->ulid, $quiet->ulid], $ids(''));
+        $this->assertSame([$loved->ulid, $quiet->ulid, $newest->ulid], $ids('?sort=appreciated'));
+        $this->assertSame([$quiet->ulid, $loved->ulid, $newest->ulid], $ids('?sort=viewed'));
+        $this->getJson('/api/v1/portfolio?sort=price_low')->assertUnprocessable();
+    }
+
+    public function test_sorted_feed_pages_with_the_cursor_without_repeats(): void
+    {
+        $supplier = $this->publicSupplier();
+        foreach ([3, 3, 3, 1, 0] as $count) {
+            $this->publicPhoto($supplier, ['appreciations_count' => $count]);
+        }
+
+        $first = $this->getJson('/api/v1/portfolio?sort=appreciated&per_page=2')->assertOk();
+        $seen = collect($first->json('data'))->pluck('id');
+        $cursor = $first->json('meta.next_cursor');
+        while ($cursor) {
+            $page = $this->getJson('/api/v1/portfolio?sort=appreciated&per_page=2&cursor='.urlencode($cursor))->assertOk();
+            $seen = $seen->merge(collect($page->json('data'))->pluck('id'));
+            $cursor = $page->json('meta.next_cursor');
+        }
+        $this->assertCount(5, $seen);
+        $this->assertCount(5, $seen->unique());
+    }
+
     public function test_supplier_order_ignores_counts(): void
     {
         $complete = $this->publicSupplier(attributes: ['completeness_score' => 90, 'name' => 'Alpha']);

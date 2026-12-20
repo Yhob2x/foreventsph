@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { SearchIcon } from 'dafyn'
+import { SearchIcon, SortIcon } from 'dafyn'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -14,7 +14,8 @@ import { useLoadMoreOnScroll } from '@/hooks/use-load-more-on-scroll'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
-import { feedKey, getFeed, type FeedFilters } from '@/lib/public/feed'
+import { feedKey, getFeed, type FeedFilters, type WorkSort } from '@/lib/public/feed'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { toApiError } from '@/lib/api'
 import { listCategories, publicTaxonomyKeys } from '@/lib/taxonomy/public'
@@ -48,6 +49,15 @@ export function HomePage() {
     filters[key] = value && valid(key, value) ? value : undefined
   }
   const activeFilters = PANEL_KEYS.filter((key) => filters[key]).length
+  // Work tab sort (Behance's menu, owner 2026-12-21): only values the feed API accepts; anything else means newest.
+  const rawSort = params.get('sort') ?? ''
+  const workSort: WorkSort | undefined = view === 'work' && (rawSort === 'appreciated' || rawSort === 'viewed') ? rawSort : undefined
+  filters.sort = workSort
+  const sortOptions = view === 'work'
+    ? [['newest', 'Most recent'], ['appreciated', 'Most appreciated'], ['viewed', 'Most viewed']]
+    : [['relevance', 'Recommended'], ['newest', 'Recently published'], ['price_low', 'Price: low to high'], ['price_high', 'Price: high to low']]
+  const sortDefault = view === 'work' ? 'newest' : 'relevance'
+  const sortValue = view === 'work' ? (workSort ?? 'newest') : (sortOptions.some(([value]) => value === rawSort) ? rawSort : 'relevance')
   // Signed-in users with topics see "For you" first (WP-2.1); any search or filter shows matches from everyone.
   const me = useMe().data
   const interests = me?.interests ?? []
@@ -155,26 +165,20 @@ export function HomePage() {
             </div>
           </div>
         </form>
-        <label htmlFor="home-sort" className="sr-only">Sort</label>
-        <select
-          id="home-sort"
-          value={view === 'work' ? 'newest' : (params.get('sort') ?? 'relevance')}
-          disabled={view === 'work'}
-          onChange={(e) => setParams(withParams({ sort: e.target.value === 'relevance' ? '' : e.target.value }))}
-          // One fixed width for both tabs ("Newest" vs "Recently published"), so the search pill does not jump.
-          className="ml-auto h-11 w-48 shrink-0 rounded-full border border-border bg-white px-4 text-sm font-semibold disabled:opacity-100 md:ml-0"
-        >
-          {view === 'work' ? (
-            <option value="newest">Newest</option>
-          ) : (
-            <>
-              <option value="relevance">Recommended</option>
-              <option value="newest">Recently published</option>
-              <option value="price_low">Price: low to high</option>
-              <option value="price_high">Price: high to low</option>
-            </>
-          )}
-        </select>
+        <Select value={sortValue} onValueChange={(value) => setParams(withParams({ sort: value === sortDefault ? '' : value }))}>
+          {/* One fixed width for both tabs, so the search pill does not jump when switching. */}
+          <SelectTrigger aria-label="Sort" className="ml-auto h-11 w-48 shrink-0 gap-2 rounded-full border-border bg-white px-4 text-sm font-semibold hover:bg-muted data-[size=default]:h-11 md:ml-0">
+            <SortIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-left"><SelectValue /></span>
+          </SelectTrigger>
+          <SelectContent position="popper" align="end" sideOffset={6} className="min-w-52 rounded-xl border border-border bg-white p-1.5 shadow-lg ring-0">
+            {sortOptions.map(([value, label]) => (
+              <SelectItem key={value} value={value} className="min-h-10 rounded-lg px-3 py-2 text-sm font-semibold data-[state=checked]:text-brand-strong! data-[state=checked]:**:text-brand-strong! focus:bg-muted">
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="lg:flex lg:gap-8">
         {filtersOpen && (
@@ -226,7 +230,7 @@ export function HomePage() {
       ) : (
       <section aria-labelledby="feed-heading" className="pb-16">
         <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
-          <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : 'Latest work'}</h2>
+          <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : 'Latest work'}</h2>
           {me && (
             <Button asChild variant="outline" className="h-11 rounded-full px-4">
               <Link to="/topics">Personalize your feed</Link>

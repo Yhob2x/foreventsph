@@ -27,7 +27,10 @@ export type FeedItem = z.infer<typeof feedItemSchema>
 export type FeedPage = z.infer<typeof feedPageSchema>
 
 /** Home search and Filter panel (WP-2.2b): a photo matches when its supplier matches. */
-export type FeedFilters = { q?: string; location?: string; event?: string; max_price?: string; verified?: string }
+export type FeedFilters = { q?: string; location?: string; event?: string; max_price?: string; verified?: string; sort?: WorkSort }
+
+/** Work tab order a visitor may choose; newest first when unset (owner decision 2026-12-21). */
+export type WorkSort = 'appreciated' | 'viewed'
 
 /** `followed`: the signed-in user's interests, for the "For you" feed (WP-2.1). */
 export const feedKey = (category: string, followed: string[] = [], filters: FeedFilters = {}) =>
@@ -54,6 +57,7 @@ export async function getFeed(
       event: filters.event || undefined,
       max_price: filters.max_price || undefined,
       verified: filters.verified || undefined,
+      sort: filters.sort,
       cursor: cursor ?? undefined,
       per_page: perPage,
     }

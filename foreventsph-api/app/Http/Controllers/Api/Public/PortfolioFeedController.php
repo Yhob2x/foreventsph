@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Behance-style discovery feed (ADR-0005, WP-1.15): visible, approved, processed portfolio photos
- * of publicly eligible suppliers, newest first. Organic order only; counts are shown (WP-2.3) but never used for ordering.
+ * of publicly eligible suppliers, newest first. Newest first by default; a visitor may choose Most appreciated or Most viewed (`sort`). The default order never reads counts.
  */
 class PortfolioFeedController extends Controller
 {
@@ -32,6 +32,8 @@ class PortfolioFeedController extends Controller
             'event' => ['sometimes', 'string', 'max:160'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
+            // Visitor-chosen order (owner decision 2026-12-21, Behance's sort menu). The default stays newest first.
+            'sort' => ['sometimes', 'string', 'in:newest,appreciated,viewed'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:48'],
             'cursor' => ['sometimes', 'string', 'max:500'],
         ]);
@@ -58,6 +60,8 @@ class PortfolioFeedController extends Controller
                     'categories' => fn ($c) => $c->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
                 ]),
             ])
+            ->when(($filters['sort'] ?? 'newest') === 'appreciated', fn (Builder $q) => $q->orderByDesc('appreciations_count'))
+            ->when(($filters['sort'] ?? 'newest') === 'viewed', fn (Builder $q) => $q->orderByDesc('views_count'))
             ->orderByDesc('id')
             ->cursorPaginate((int) ($filters['per_page'] ?? 24));
 

@@ -108,17 +108,18 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
 
   it('sort on Suppliers writes the address', async () => {
     const { router } = renderRoute('/?view=suppliers')
-    await userEvent.selectOptions(await screen.findByLabelText('Sort'), 'price_low')
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Sort' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Price: low to high' }))
     await waitFor(() => expect(search(router.state.location.search).get('sort')).toBe('price_low'))
     await waitFor(() => expect(discovery.listSuppliers).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'price_low' })))
   })
 
   it('the Sort menu keeps one fixed width on both tabs, so the toolbar does not shift', async () => {
     renderRoute('/')
-    const work = (await screen.findByLabelText('Sort')).className
+    const work = (await screen.findByRole('combobox', { name: 'Sort' })).className
     await userEvent.click(screen.getByRole('radio', { name: 'Suppliers' }))
-    await waitFor(() => expect(screen.getByLabelText('Sort')).not.toBeDisabled())
-    expect(screen.getByLabelText('Sort').className).toBe(work)
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Recommended'))
+    expect(screen.getByRole('combobox', { name: 'Sort' }).className).toBe(work)
     expect(work).toMatch(/\bw-48\b/)
   })
 
@@ -129,11 +130,21 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     expect(pill.className).toContain('has-[input:focus]:border-ring')
   })
 
-  it('sort on Work offers only Newest', async () => {
-    renderRoute('/')
-    const sort = await screen.findByLabelText('Sort')
-    expect(sort).toBeDisabled()
-    expect(within(sort).getAllByRole('option').map((o) => o.textContent)).toEqual(['Newest'])
+  it('sort on Work offers Most recent, Most appreciated and Most viewed, and sorts the feed', async () => {
+    const { router } = renderRoute('/?feed=all')
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Sort' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Most recent', 'Most appreciated', 'Most viewed'])
+    await userEvent.click(screen.getByRole('option', { name: 'Most appreciated' }))
+    await waitFor(() => expect(search(router.state.location.search).get('sort')).toBe('appreciated'))
+    await waitFor(() => expect(homeFeedCalls().at(-1)?.[2]?.filters).toMatchObject({ sort: 'appreciated' }))
+    expect(screen.getByRole('heading', { name: 'Most appreciated' })).toBeInTheDocument()
+  })
+
+  it('a Suppliers sort in the address is ignored on Work', async () => {
+    renderRoute('/?feed=all&sort=price_low')
+    await waitFor(() => expect(homeFeedCalls().length).toBeGreaterThan(0))
+    expect(homeFeedCalls().at(-1)?.[2]?.filters?.sort).toBeUndefined()
+    expect(screen.getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Most recent')
   })
 
   it('the Filter panel applies a change at once', async () => {

@@ -8,3 +8,7 @@ afterEach(() => {
 
 // jsdom has no layout, so scrollIntoView is missing; the profile editor calls it.
 Element.prototype.scrollIntoView = function scrollIntoView() {}
+
+// jsdom lacks pointer capture; Radix Select (shadcn) calls these when it opens.
+Element.prototype.hasPointerCapture = function hasPointerCapture() { return false }
+Element.prototype.releasePointerCapture = function releasePointerCapture() {}

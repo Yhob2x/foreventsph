@@ -86,6 +86,17 @@ test('E2E-05 guest sends an inquiry with consent and Messenger opens with the co
   await expect(page.getByText('Sample Customer')).toBeVisible()
 })
 
+test('opening the Sort menu does not move the page', async ({ page }) => {
+  await open(page, 'guest', '/?view=suppliers')
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 500 }) // tall enough content, so the page scrolls
+  // A handle, because Radix hides the rest of the page from the accessibility tree while the menu is open.
+  const filter = (await page.getByRole('button', { name: /^Filter/ }).elementHandle())!
+  const before = (await filter.boundingBox())!.x
+  await page.getByRole('combobox', { name: 'Sort' }).click()
+  await expect(page.getByRole('option', { name: 'Recommended' })).toBeVisible()
+  expect((await filter.boundingBox())!.x).toBe(before)
+})
+
 // Responsive and basic accessibility checks for the Phase 1 pages (UI_UX_GUIDELINES §13–§15).
 test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed photo, then finds the supplier in Saved', async ({ page }) => {
   await open(page, 'customer', '/?feed=all')
