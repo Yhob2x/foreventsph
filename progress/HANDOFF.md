@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-20: **Phase 1 signed off. Phase 2: WP-2.1 checked by the owner; WP-2.2 favorites + Behance-style photo viewer done in code on branch `wp-2-2-favorites` (owner check pending).** Icons switched to Dafyn. Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
+_Last updated 2026-12-20: **Phase 1 signed off. Phase 2: WP-2.1 checked by the owner; WP-2.2 favorites + Behance-style photo viewer done in code and merged into local `main` (not pushed; owner check pending).** Icons switched to Dafyn. Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
@@ -8,7 +8,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
 
-**Now:** Phase 1 signed off (2026-12-20). Launch preparation (§6) waits on owner decisions; admin two-factor sign-in is done. The owner then started **Phase 2**: WP-2.1 customer accounts passed the owner's check (2026-12-20). WP-2.2 is done in code on branch `wp-2-2-favorites` (not merged, not pushed) and waits for the owner's check (§5 step 0). **Next WPs:** WP-2.3 appreciations and view counts, WP-2.4 "Best of foreventsPh" admin picks. **Open owner question:** merge Explore into Home as one feed (does search filter the photo feed, or keep a supplier list?).
+**Now:** Phase 1 signed off (2026-12-20). Launch preparation (§6) waits on owner decisions; admin two-factor sign-in is done. The owner then started **Phase 2**: WP-2.1 customer accounts passed the owner's check (2026-12-20). WP-2.2 is done in code and merged into local `main` (not pushed) and waits for the owner's check (§5 step 0). **Next WPs:** WP-2.3 appreciations and view counts, WP-2.4 "Best of foreventsPh" admin picks. **Open owner question:** merge Explore into Home as one feed (does search filter the photo feed, or keep a supplier list?).
 
 **Behance reference (copy patterns, never name/logo/assets/text):** the owner's Behance screenshots (2026-12-20) are the reference. The mapping lives in `docs/UI_UX_GUIDELINES.md` §9 (feed, profile) and §11.1 (own-profile editor table). In short:
 
@@ -74,7 +74,7 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.12; WP-1.11's T
 | WP-2.1 customer accounts | Done in code and tests: Google-only customer sign-in (ADR-0006), `/sign-in` onboarding (welcome card → planner/business/both → topics), `/topics` + "For you" feed (`user_category_interests`, `GET /portfolio?categories=`), `/account` (profile, topics, data export, delete), daily `account:purge-deleted`. Not yet tried with a real Google account | bbb0043, acf7d96 |
 | Icons: Dafyn replaces Lucide (owner decision) | Done; `dafyn` 0.4.0 pinned, `lucide-react` removed. New shadcn components bring a Lucide import: swap it | 71ff500 |
 | Admin two-factor sign-in (launch prep) | Done; the owner set it up on the local admin | c670f2f |
-| WP-2.2 favorites, photo viewer, More Like This | Done in code and tests on branch `wp-2-2-favorites`: `/me/favorites` API, Save under Message supplier, `/account/saved`, Behance-style `PhotoViewer` from Home feed and profile (More Like This, Copy link, Message, Save, Share), hover details on profile work, `exclude_supplier` feed filter. Spec/plan in `docs/superpowers/` | 8cc4b85…this change |
+| WP-2.2 favorites, photo viewer, More Like This | Done in code and tests (merged into local `main`): `/me/favorites` API, Save under Message supplier, `/account/saved`, Behance-style `PhotoViewer` from Home feed and profile (More Like This, Copy link, Message, Save, Share), hover details on profile work, `exclude_supplier` feed filter. Spec/plan in `docs/superpowers/` | 8cc4b85…this change |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
 
@@ -88,8 +88,9 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 ## 3. Latest verification (2026-12-20, WP-2.2)
 
 - API: `php artisan test` **175 passed**; `vendor/bin/pint --test` passed. Local DB migrated (`favorites`, additive; 37 migrations).
-- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **125 passed (24 files)**; `npm run build` + prerender passed; `npx playwright test` **44 passed** (E2E-06 save flow, `/account/saved` layout).
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **135 passed (24 files)**; `npm run build` + prerender passed; `npx playwright test` **44 passed** (E2E-06 save flow, `/account/saved` layout).
 - Browser: viewer checked in screenshots at 1440 and 360 px against the real local API.
+- Review fixes: guest Save now survives sign-in and onboarding (`safeCustomerRedirect` had refused `/suppliers/…`), viewer focus trap and focus return, honest Copy link, Home viewer keyed by photo id. Deferred minors: concurrent PUT may 500 (`insertOrIgnore`), overlapping save/unsave flicker, soft-deleted saved supplier hidden from Saved, Save button double state for screen readers, `/me/favorites` unpaginated.
 - Browser: topic picker, "Building your feed" overlay, For you chip and supplier profiles checked in screenshots at 1440/360 px with the mocked API.
 - Real data (Phase 1 run): Google sign-in, uploads with the queue worker, admin publish/verify and a guest inquiry all worked. Never run: a customer sign-in with a real Google account.
 - Dev tip: if a page goes blank or loses its header after edits, Vite served a stale module; touch the file or hard-refresh (Ctrl+F5).
@@ -108,7 +109,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 ## 5. Next steps (in order)
 
-0. **WP-2.2 owner check:** on branch `wp-2-2-favorites`, sign in as a customer, click a Home feed photo: the viewer opens in place. Try More Like This, Copy link, Message, Save, Share. Open **Saved** from the avatar menu. On a profile, check Save under Message supplier and the hover details on Work. Then decide on merging the branch into `main`.
+0. **WP-2.2 owner check:** sign in as a customer, click a Home feed photo: the viewer opens in place. Try More Like This, Copy link, Message, Save, Share. Open **Saved** from the avatar menu. On a profile, check Save under Message supplier and the hover details on Work.
 0a. ~~**WP-2.1 owner check:**~~ passed 2026-12-20. with `composer dev` and Vite running, open http://localhost:5173/sign-in in a private window and sign in with a Google account that is not the supplier account. Accept the terms, choose "I'm planning an event", pick topics, and check the **For you** feed. Then try **Account settings** (save a mobile number, Download my data). Deleting a test account is safe; it cannot sign in again and is anonymized after 30 days. Supplier accounts cannot be deleted from the page. Next WP after the check: WP-2.2 favorites.
 1. **Phase 1 signed off (2026-12-20).** The real-data run passed on 2026-12-20 with the owner's real supplier and a local admin:
    - Google sign-in, then the profile was built (logo, cover, portfolio, services, packages).
