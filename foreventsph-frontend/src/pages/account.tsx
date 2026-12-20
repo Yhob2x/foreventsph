@@ -42,6 +42,13 @@ export function AccountPage() {
           <Button asChild variant="outline" className="h-11 px-6"><Link to="/topics">Edit topics</Link></Button>
         </div>
       </div>
+      <div className="mt-10 grid gap-3 border-t border-border pt-8">
+        <h2 className="text-xl font-semibold">Saved suppliers</h2>
+        <p className="text-muted-foreground">Suppliers you saved while browsing. Only you can see them.</p>
+        <div>
+          <Button asChild variant="outline" className="h-11 px-6"><Link to="/account/saved">View saved</Link></Button>
+        </div>
+      </div>
       <ExportData />
       <DeleteAccount me={me} />
     </section>

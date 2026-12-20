@@ -1,0 +1,45 @@
+import { Link, Navigate } from 'react-router'
+import { SupplierCard } from '@/components/public/supplier-card'
+import { Button } from '@/components/ui/button'
+import { useFavorites } from '@/hooks/use-favorites'
+import { useMe } from '@/hooks/use-me'
+import { usePageTitle } from '@/hooks/use-page-title'
+
+/** The signed-in user's saved suppliers, newest first (M16, WP-2.2). */
+export function AccountSavedPage() {
+  usePageTitle('Saved suppliers')
+  const { data: me, isPending } = useMe()
+  const { favorites, isLoading, toggle } = useFavorites()
+
+  if (isPending) return <p role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading…</p>
+  if (!me) return <Navigate to="/sign-in?redirect=%2Faccount%2Fsaved" replace />
+
+  return (
+    <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:py-16">
+      <h1 className="text-3xl font-semibold tracking-tight">Saved</h1>
+      <p className="mt-2 text-muted-foreground">Suppliers you saved. Only you can see this list.</p>
+      {isLoading ? (
+        <p role="status" className="mt-8 text-muted-foreground">Loading your saved suppliers…</p>
+      ) : favorites.length === 0 ? (
+        <div className="mt-8 rounded-lg bg-muted p-8 text-center">
+          <p>You haven't saved any suppliers yet.</p>
+          <Button asChild className="mt-4 h-11 px-6"><Link to="/explore">Explore suppliers</Link></Button>
+        </div>
+      ) : (
+        <div className="mt-8 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {favorites.map((favorite) =>
+            favorite.available ? (
+              <SupplierCard key={favorite.slug} supplier={favorite.supplier} />
+            ) : (
+              <div key={favorite.slug} className="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-lg bg-muted p-4 text-center">
+                <p className="font-semibold">No longer available</p>
+                <p className="text-sm text-muted-foreground">This supplier is not listed on foreventsPh right now.</p>
+                <Button variant="outline" className="h-11 px-6" onClick={() => toggle(favorite.slug)}>Remove</Button>
+              </div>
+            ),
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
