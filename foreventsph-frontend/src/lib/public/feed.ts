@@ -21,19 +21,34 @@ const feedPageSchema = z.object({
 export type FeedItem = z.infer<typeof feedItemSchema>
 export type FeedPage = z.infer<typeof feedPageSchema>
 
+/** Home search and Filter panel (WP-2.2b): a photo matches when its supplier matches. */
+export type FeedFilters = { q?: string; location?: string; event?: string; max_price?: string; verified?: string }
+
 /** `followed`: the signed-in user's interests, for the "For you" feed (WP-2.1). */
-export const feedKey = (category: string, followed: string[] = []) => ['public-feed', category, followed.join(',')] as const
+export const feedKey = (category: string, followed: string[] = [], filters: FeedFilters = {}) =>
+  ['public-feed', category, followed.join(','), filters] as const
 
 export async function getFeed(
   category: string,
   cursor: string | null,
-  { followed = [], perPage = 24, excludeSupplier }: { followed?: string[]; perPage?: number; excludeSupplier?: string } = {},
+  {
+    followed = [],
+    perPage = 24,
+    excludeSupplier,
+    filters = {},
+  }: { followed?: string[]; perPage?: number; excludeSupplier?: string; filters?: FeedFilters } = {},
 ): Promise<FeedPage> {
   try {
     const params = {
       category: category || undefined,
       categories: !category && followed.length ? followed.join(',') : undefined,
       exclude_supplier: excludeSupplier,
+      // The API rejects a search shorter than 2 characters.
+      q: (filters.q ?? '').trim().length >= 2 ? filters.q?.trim() : undefined,
+      location: filters.location || undefined,
+      event: filters.event || undefined,
+      max_price: filters.max_price || undefined,
+      verified: filters.verified || undefined,
       cursor: cursor ?? undefined,
       per_page: perPage,
     }

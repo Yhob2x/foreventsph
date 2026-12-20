@@ -35,14 +35,12 @@ describe('public homepage',()=>{
   expect(screen.getAllByRole('link',{name:'Explore suppliers'})[0]).toHaveAttribute('href','/explore')
   expect(screen.getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
  })
- it('sends the What + Where search to the directory with URL filters',async()=>{
+ it('keeps the Home search on Home with URL filters',async()=>{
   const user=userEvent.setup()
-  locationMock.mockResolvedValue([{slug:'kabankalan-city',name:'City of Kabankalan',type:'city',psgc_code:null,parent:null}])
-  const {router}=renderRoute('/')
-  await user.type(screen.getByLabelText('What do you need?'),'photographer')
-  await user.selectOptions(await screen.findByLabelText('Where is your event?'),await screen.findByRole('option',{name:'City of Kabankalan'}))
+  const {router}=renderRoute('/?location=kabankalan-city')
+  await user.type(screen.getByLabelText('Search work and suppliers'),'photographer')
   await user.click(screen.getByRole('button',{name:'Search'}))
-  await waitFor(()=>expect(router.state.location.search).toBe('?q=photographer&location=kabankalan-city'))
+  await waitFor(()=>expect(router.state.location.search).toBe('?location=kabankalan-city&q=photographer'))
  })
  it('shows categories only when they have published suppliers',async()=>{
   renderRoute('/')
@@ -65,7 +63,7 @@ describe('public homepage',()=>{
   expect(screen.getByRole('img',{name:'Couple under trees'}).closest('a')).toHaveAttribute('href','/suppliers/lens-studio#photo-01jfeed000000000000000001')
   await user.click(screen.getByRole('button',{name:'Load more'}))
   expect(await screen.findByRole('link',{name:'Second Studio'})).toBeInTheDocument()
-  expect(feedMock).toHaveBeenLastCalledWith('','abc',{followed:[]})
+  expect(feedMock).toHaveBeenLastCalledWith('','abc',{followed:[],filters:{}})
   expect(screen.queryByRole('button',{name:'Load more'})).not.toBeInTheDocument()
  })
 })

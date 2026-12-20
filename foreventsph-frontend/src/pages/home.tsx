@@ -1,18 +1,25 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { SearchIcon } from 'dafyn'
-import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Masonry } from '@/components/profile/profile-layout'
+import { DiscoveryFilters, type FilterValues } from '@/components/public/discovery-filters'
 import { FeedCard } from '@/components/public/feed-card'
 import { PhotoViewer } from '@/components/public/photo-viewer'
+import { SupplierResults } from '@/components/public/supplier-results'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
-import { feedKey, getFeed } from '@/lib/public/feed'
+import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
+import { feedKey, getFeed, type FeedFilters } from '@/lib/public/feed'
 import { cn } from '@/lib/utils'
 import { toApiError } from '@/lib/api'
-import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { listCategories, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+
+// Filter panel keys (WP-2.2b); `sort` and `page` belong to the Suppliers tab only.
+const PANEL_KEYS = ['location', 'event', 'max_price', 'verified'] as const
+type Sort = FilterValues['sort']
 
 function chipClass(active: boolean) {
   return cn(
@@ -24,30 +31,74 @@ function chipClass(active: boolean) {
 /** Home: Behance-style masonry feed of real portfolio work (ADR-0005, UI_UX_GUIDELINES §9). */
 export function HomePage() {
   usePublicSeo('', 'Discover local event suppliers, explore their portfolios, and compare services for your celebration in Kabankalan City.')
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'suppliers' ? 'suppliers' : 'work'
   const category = params.get('category') ?? ''
-  // Signed-in users with topics see "For you" first (WP-2.1); "All" stays one tap away.
+  const rawQ = params.get('q') ?? ''
+  // The API rejects a search shorter than 2 characters, so it is ignored instead.
+  const q = rawQ.trim().length >= 2 ? rawQ.trim() : ''
+  const filters: FeedFilters = { q: q || undefined }
+  for (const key of PANEL_KEYS) filters[key] = params.get(key) || undefined
+  const activeFilters = PANEL_KEYS.filter((key) => params.get(key)).length
+  // Signed-in users with topics see "For you" first (WP-2.1); any search or filter shows matches from everyone.
   const interests = useMe().data?.interests ?? []
-  const forYou = interests.length > 0 && !category && params.get('feed') !== 'all'
+  const forYou = interests.length > 0 && view === 'work' && !category && params.get('feed') !== 'all' && !q && activeFilters === 0
   const followed = forYou ? interests : []
-  const navigate = useNavigate()
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
-  const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
-  const places = locations.data?.filter((l) => l.type === 'city' || l.type === 'municipality') ?? []
-  // "What + Where" search (UI_UX_GUIDELINES §9): hands off to the directory with URL filters.
+
+  /** Same address with `changes` applied; an empty value removes the key, and paging always resets. */
+  const withParams = (changes: Record<string, string>) => {
+    const next = new URLSearchParams(params)
+    next.delete('page')
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    return next
+  }
+  const href = (changes: Record<string, string>) => {
+    const next = withParams(changes).toString()
+    return next ? `/?${next}` : '/'
+  }
   const search = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const next = new URLSearchParams()
-    const q = String(form.get('q') ?? '').trim()
-    const where = String(form.get('location') ?? '')
-    if (q) next.set('q', q)
-    if (where) next.set('location', where)
-    void navigate(`/explore${next.size ? `?${next}` : ''}`)
+    setParams(withParams({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() }))
   }
+  const showView = (next: 'work' | 'suppliers') => setParams(withParams({ view: next === 'suppliers' ? 'suppliers' : '', sort: '' }))
+
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (filtersOpen) panelRef.current?.querySelector<HTMLElement>('select, input')?.focus()
+  }, [filtersOpen])
+  const panelValues: FilterValues = {
+    q: rawQ,
+    category,
+    location: params.get('location') ?? '',
+    event: params.get('event') ?? '',
+    max_price: params.get('max_price') ?? '',
+    verified: params.get('verified') ?? '',
+    sort: (params.get('sort') ?? 'relevance') as Sort,
+  }
+  const applyFilters = (next: FilterValues) => {
+    setParams(withParams({ location: next.location, event: next.event, max_price: next.max_price, verified: next.verified, sort: view === 'suppliers' && next.sort !== 'relevance' ? next.sort : '' }))
+    setFiltersOpen(false)
+  }
+  const clearFilters = () => {
+    setParams(withParams({ location: '', event: '', max_price: '', verified: '', sort: '' }))
+    setFiltersOpen(false)
+  }
+
+  const supplierFilters = { ...filters, category: category || undefined, sort: (params.get('sort') || undefined) as Sort | undefined, page: Number(params.get('page') ?? 1) }
+  const suppliers = useQuery({
+    queryKey: discoveryKeys.list(supplierFilters),
+    queryFn: () => listSuppliers(supplierFilters),
+    enabled: view === 'suppliers',
+  })
   const feed = useInfiniteQuery({
-    queryKey: feedKey(category, followed),
-    queryFn: ({ pageParam }) => getFeed(category, pageParam, { followed }),
+    queryKey: feedKey(category, followed, filters),
+    queryFn: ({ pageParam }) => getFeed(category, pageParam, { followed, filters }),
+    enabled: view === 'work',
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.meta.next_cursor,
   })
@@ -64,41 +115,91 @@ export function HomePage() {
           <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
           <p className="mt-2 text-lg text-muted-foreground">Real work from event suppliers around Kabankalan City.</p>
         </div>
-        <form role="search" aria-label="Find suppliers" onSubmit={search} className="flex w-full flex-col gap-2 sm:flex-row lg:max-w-2xl">
-          <label htmlFor="home-what" className="sr-only">What do you need?</label>
+        <form role="search" aria-label="Search foreventsPh" onSubmit={search} className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:max-w-2xl">
+          <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
           <div className="relative flex-1">
             <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input id="home-what" name="q" type="search" placeholder="Photographer, catering, lights…" className="h-11 w-full rounded-full border border-border bg-white pr-4 pl-11 text-base focus:border-ring" />
+            <input key={rawQ} id="home-search" name="q" type="search" defaultValue={rawQ} placeholder="Photographer, catering, lights…" className="h-11 w-full rounded-full border border-border bg-white pr-4 pl-11 text-base focus:border-ring" />
           </div>
-          <label htmlFor="home-where" className="sr-only">Where is your event?</label>
-          <select id="home-where" name="location" defaultValue="" className="h-11 rounded-full border border-border bg-white px-4 text-base sm:w-56">
-            <option value="">Anywhere in Negros</option>
-            {places.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
-          </select>
+          <div role="radiogroup" aria-label="Show" className="flex shrink-0 rounded-full bg-muted p-1">
+            {(['work', 'suppliers'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={view === option}
+                onClick={() => showView(option)}
+                className={cn('min-h-11 rounded-full px-4 text-sm font-semibold', view === option ? 'bg-white shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+              >
+                {option === 'work' ? 'Work' : 'Suppliers'}
+              </button>
+            ))}
+          </div>
           <Button type="submit" size="lg" className="h-11">Search</Button>
         </form>
       </section>
 
-      {withWork.length > 0 && (
-        <nav aria-label="Filter work by category" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-6 sm:mx-0 sm:px-0">
-          {interests.length > 0 && (
-            <Link to="/" aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
-          )}
-          <Link
-            to={interests.length > 0 ? '/?feed=all' : '/'}
-            aria-current={category === '' && !forYou ? 'true' : undefined}
-            className={chipClass(category === '' && !forYou)}
-          >
-            All
-          </Link>
-          {withWork.map((c) => (
-            <Link key={c.slug} to={`/?category=${c.slug}`} aria-current={category === c.slug ? 'true' : undefined} className={chipClass(category === c.slug)}>
-              {c.name}
+      <div className="flex items-start gap-2 pb-6">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 shrink-0 rounded-full px-4"
+          aria-expanded={filtersOpen}
+          aria-controls="home-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          {activeFilters > 0 ? `Filter (${activeFilters})` : 'Filter'}
+        </Button>
+        {withWork.length > 0 && (
+          <nav aria-label="Filter by category" className="-mr-4 flex min-w-0 gap-2 overflow-x-auto pr-4 sm:mr-0 sm:pr-0">
+            {interests.length > 0 && view === 'work' && (
+              <Link to={href({ category: '', feed: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
+            )}
+            <Link
+              to={href({ category: '', feed: interests.length > 0 && view === 'work' ? 'all' : '' })}
+              aria-current={category === '' && !forYou ? 'true' : undefined}
+              className={chipClass(category === '' && !forYou)}
+            >
+              All
             </Link>
-          ))}
-        </nav>
+            {withWork.map((c) => (
+              <Link key={c.slug} to={href({ category: c.slug, feed: '' })} aria-current={category === c.slug ? 'true' : undefined} className={chipClass(category === c.slug)}>
+                {c.name}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </div>
+      {filtersOpen && (
+        <div id="home-filters" ref={panelRef} className="pb-6">
+          <DiscoveryFilters values={panelValues} onChange={applyFilters} showKeyword={false} showCategory={false} showSort={view === 'suppliers'} />
+          {activeFilters > 0 && (
+            <button type="button" onClick={clearFilters} className="mt-2 min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline">Clear filters</button>
+          )}
+        </div>
       )}
 
+      {view === 'suppliers' ? (
+        <section aria-labelledby="suppliers-heading" className="pb-16">
+          <h2 id="suppliers-heading" className="sr-only">Suppliers</h2>
+          {suppliers.isPending ? (
+            <p role="status" className="py-16 text-center text-muted-foreground">Loading suppliers…</p>
+          ) : suppliers.isError ? (
+            <div className="py-8"><FormAlert error={toApiError(suppliers.error)} onRetry={() => void suppliers.refetch()} /></div>
+          ) : (
+            <>
+              <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total} suppliers found</p>
+              <SupplierResults
+                result={suppliers.data}
+                onPage={(page) => {
+                  setParams(withParams({ page: String(page) }))
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+              />
+            </>
+          )}
+        </section>
+      ) : (
       <section aria-labelledby="feed-heading" className="pb-16">
         <h2 id="feed-heading" className="sr-only">{forYou ? 'Work for you' : 'Latest work'}</h2>
         {feed.isPending ? (
@@ -113,6 +214,11 @@ export function HomePage() {
               <Button asChild><Link to="/?feed=all">See all work</Link></Button>
               <Button asChild variant="outline"><Link to="/topics">Change topics</Link></Button>
             </div>
+          </div>
+        ) : items.length === 0 && (q || activeFilters > 0) ? (
+          <div className="rounded-lg bg-muted px-6 py-16 text-center">
+            <p className="text-lg font-semibold">No work matches your search.</p>
+            <p className="mt-2 text-muted-foreground">Try other words, or remove a filter.</p>
           </div>
         ) : items.length === 0 ? (
           <div className="rounded-lg bg-muted px-6 py-16 text-center">
@@ -147,6 +253,7 @@ export function HomePage() {
           </>
         )}
       </section>
+      )}
 
       {/* "For suppliers" band before the footer (UI_UX_GUIDELINES §9). */}
       <section aria-labelledby="for-suppliers-heading" className="mb-16 flex flex-col items-start gap-4 rounded-lg bg-brand-subtle px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10">
