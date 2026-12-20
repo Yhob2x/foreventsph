@@ -8,11 +8,11 @@ import { ImagesSection } from '@/components/supplier/images-section'
 import { SelectionSection } from '@/components/supplier/selection-section'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
+import { MAX_CATEGORIES } from '@/lib/supplier/api'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
-const MAX_CATEGORIES = 5
 
 /** Business profile editor (M09): details, logo and cover, location and contact, categories, service areas, event types. */
 export function SupplierProfilePage() {

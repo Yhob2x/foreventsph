@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
+import * as supplierApiModule from '@/lib/supplier/api'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -30,12 +31,29 @@ vi.mock('@/components/auth/google-sign-in-button', () => ({
   ),
 }))
 
+vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
+  return {
+    ...actual,
+    listCategories: vi.fn(async () => [
+      { slug: 'photography', name: 'Photography', description: null, icon_key: 'camera', published_supplier_count: 0 },
+      { slug: 'catering', name: 'Catering', description: null, icon_key: 'utensils', published_supplier_count: 0 },
+    ]),
+  }
+})
+
+vi.mock('@/lib/supplier/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
+  return { ...actual, replaceSelection: vi.fn() }
+})
+
 vi.mock('@/lib/system/health', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/system/health')>()
   return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
 })
 
 const api = vi.mocked(authApi)
+const supplierApi = vi.mocked(supplierApiModule)
 
 const registrationRequired = new ApiError({
   message: 'Tell us your business name to create your supplier account.',
@@ -75,17 +93,37 @@ describe('supplier Google sign-in', () => {
     await user.click(screen.getByRole('button', { name: 'Continue with Google' }))
     expect(await screen.findByText(/Signed in with Google as owner@example.test/)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Create supplier account' }))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
     expect(await screen.findByText('Enter the name of your business.')).toBeInTheDocument()
     expect(screen.getByText('Please agree to the Terms of Use and Privacy Notice.')).toBeInTheDocument()
     expect(api.googleSignIn).toHaveBeenCalledTimes(1)
 
     await user.type(screen.getByLabelText('Business name'), 'Test Supplier')
     await user.click(screen.getByRole('checkbox'))
-    await user.click(screen.getByRole('button', { name: 'Create supplier account' }))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByRole('heading', { name: 'Test Supplier' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'What does your business offer?' })).toBeInTheDocument()
     expect(api.googleSignIn).toHaveBeenLastCalledWith({ credential: 'google-token', business_name: 'Test Supplier', accept_terms: true })
+  })
+
+  it('saves the picked categories in order and opens the dashboard', async () => {
+    const user = userEvent.setup()
+    api.fetchMe.mockResolvedValue(createMe())
+    supplierApi.replaceSelection.mockResolvedValue({ id: createMe().suppliers[0].id } as never)
+    renderRoute('/supplier/welcome')
+
+    const continueButton = await screen.findByRole('button', { name: 'Continue to my dashboard' })
+    expect(continueButton).toBeDisabled()
+
+    await user.click(await screen.findByRole('button', { name: /Catering/ }))
+    await user.click(screen.getByRole('button', { name: /Photography/ }))
+    expect(screen.getByRole('button', { name: /Catering/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('2 selected. Nice work!')).toBeInTheDocument()
+
+    await user.click(continueButton)
+    await waitFor(() =>
+      expect(supplierApi.replaceSelection).toHaveBeenCalledWith(createMe().suppliers[0].id, 'categories', ['catering', 'photography']),
+    )
   })
 
   it('shows a suspended account message with an error reference', async () => {

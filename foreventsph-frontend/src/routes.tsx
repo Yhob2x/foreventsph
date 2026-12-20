@@ -38,7 +38,7 @@ export const routes: RouteObject[] = [
     { path: 'privacy', element: <LegalPendingPage title="Privacy Notice" /> },
     { path: '*', element: <NotFoundPage /> },
   ] },
-  { path: 'supplier', element: <RequireSupplier />, children: [{ ...page(() => import('@/layouts/supplier-layout'), 'SupplierLayout'), children: [
+  { path: 'supplier', element: <RequireSupplier />, children: [{ path: 'welcome', ...page(() => import('@/pages/supplier/welcome'), 'SupplierWelcomePage') }, { ...page(() => import('@/layouts/supplier-layout'), 'SupplierLayout'), children: [
     { index: true, ...page(() => import('@/pages/supplier/overview'), 'SupplierOverviewPage') },
     { path: 'profile', ...page(() => import('@/pages/supplier/profile'), 'SupplierProfilePage') },
     { path: 'inquiries', ...page(() => import('@/pages/supplier/inquiries'), 'SupplierInquiriesPage') },

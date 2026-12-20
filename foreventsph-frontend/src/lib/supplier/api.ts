@@ -166,6 +166,9 @@ export type PackageInput = {
 
 export type SelectionKind = 'categories' | 'service-areas' | 'event-types'
 
+/** Categories per business (mirrors the API rule). */
+export const MAX_CATEGORIES = 5
+
 export const businessKey = (id: string) => ['supplier', 'business', id] as const
 export const entitlementsKey = (id: string) => ['supplier', 'business', id, 'entitlements'] as const
 export const servicesKey = (id: string) => ['supplier', 'business', id, 'services'] as const

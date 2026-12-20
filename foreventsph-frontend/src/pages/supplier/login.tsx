@@ -25,7 +25,7 @@ export function SupplierLoginPage() {
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<ApiError | null>(null)
   // Set when Google confirmed the person but no account exists yet.
-  const [pending, setPending] = useState<{ credential: string; email: string } | null>(null)
+  const [pending, setPending] = useState<{ credential: string; name: string; email: string } | null>(null)
 
   const {
     register,
@@ -39,14 +39,16 @@ export function SupplierLoginPage() {
 
   const mutation = useMutation({
     mutationFn: (input: GoogleSignInInput) => googleSignIn(input),
-    onSuccess: (me) => {
+    onSuccess: (me, input) => {
       queryClient.setQueryData(meQueryKey, me)
-      void navigate(safeSupplierRedirect(params.get('redirect')), { replace: true })
+      // A new account continues onboarding with the category step.
+      const next = input.business_name ? '/supplier/welcome' : safeSupplierRedirect(params.get('redirect'))
+      void navigate(next, { replace: true })
     },
     onError: (error, input) => {
       if (error instanceof ApiError && error.code === 'REGISTRATION_REQUIRED' && !input.business_name) {
-        const details = error.details as { email?: string } | null
-        setPending({ credential: input.credential, email: details?.email ?? '' })
+        const details = error.details as { name?: string; email?: string } | null
+        setPending({ credential: input.credential, name: details?.name ?? '', email: details?.email ?? '' })
         return
       }
       setFormError(applyServerErrors(error, setError, FIELDS))
@@ -66,51 +68,73 @@ export function SupplierLoginPage() {
 
   if (pending) {
     return (
-      <AuthPage
-        title="List your business on foreventsPh"
-        intro={<p>Signed in with Google as {pending.email}. You can build your profile and portfolio before it goes public.</p>}
-      >
-        <form noValidate onSubmit={onSubmit} className="grid gap-5">
-          <FormAlert error={formError} />
-          <FormField
-            id="business_name"
-            label="Business name"
-            autoComplete="organization"
-            hint="The name customers will see. You can change it later."
-            error={errors.business_name?.message}
-            {...register('business_name')}
-          />
-          <div className="grid gap-2">
-            <div className="flex items-start gap-3">
-              <input
-                id="accept_terms"
-                type="checkbox"
-                className="mt-0.5 size-5 shrink-0 accent-primary"
-                aria-invalid={errors.accept_terms ? true : undefined}
-                aria-describedby={errors.accept_terms ? 'accept_terms-error' : undefined}
-                {...register('accept_terms')}
-              />
-              <label htmlFor="accept_terms" className="text-sm leading-6">
-                I agree to the{' '}
-                <Link to="/terms" className="text-brand-strong underline underline-offset-4">
-                  Terms of Use
-                </Link>{' '}
-                and the{' '}
-                <Link to="/privacy" className="text-brand-strong underline underline-offset-4">
-                  Privacy Notice
-                </Link>
-                .
-              </label>
-            </div>
-            {errors.accept_terms && (
-              <p id="accept_terms-error" className="text-sm text-destructive">
-                {errors.accept_terms.message}
-              </p>
-            )}
+      <div className="grid min-h-[calc(100dvh-4rem)] bg-muted lg:grid-cols-2">
+        <div className="hidden items-center justify-center bg-foreground p-12 text-white lg:flex">
+          <div className="max-w-sm">
+            <p className="text-4xl font-semibold tracking-tight">foreventsPh</p>
+            <p className="mt-4 text-lg text-white/80">Show your work to people planning events in Kabankalan City.</p>
           </div>
-          <SubmitButton pending={mutation.isPending} label="Create supplier account" pendingLabel="Creating your account…" />
-        </form>
-      </AuthPage>
+        </div>
+        <div className="flex items-center justify-center px-4 py-10">
+          <section className="w-full max-w-md rounded-xl bg-white p-8 shadow-xl sm:p-10">
+            <h1 className="text-3xl font-semibold tracking-tight">Welcome to foreventsPh</h1>
+            <p className="mt-2 text-muted-foreground">Please take a moment to complete your account.</p>
+
+            <div className="mt-8 flex items-center gap-4">
+              <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-semibold text-white">
+                {(pending.name || pending.email).charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-lg font-semibold">{pending.name}</p>
+                <p className="truncate text-sm text-muted-foreground">Signed in with Google as {pending.email}</p>
+              </div>
+            </div>
+
+            <form noValidate onSubmit={onSubmit} className="mt-8 grid gap-5">
+              <FormAlert error={formError} />
+              <FormField
+                id="business_name"
+                label="Business name"
+                autoComplete="organization"
+                hint="The name customers will see. You can change it later."
+                error={errors.business_name?.message}
+                {...register('business_name')}
+              />
+              <div className="grid gap-2">
+                <div className="flex items-start gap-3">
+                  <input
+                    id="accept_terms"
+                    type="checkbox"
+                    className="mt-0.5 size-5 shrink-0 accent-primary"
+                    aria-invalid={errors.accept_terms ? true : undefined}
+                    aria-describedby={errors.accept_terms ? 'accept_terms-error' : undefined}
+                    {...register('accept_terms')}
+                  />
+                  <label htmlFor="accept_terms" className="text-sm leading-6">
+                    I agree to the{' '}
+                    <Link to="/terms" className="text-brand-strong underline underline-offset-4">
+                      Terms of Use
+                    </Link>{' '}
+                    and the{' '}
+                    <Link to="/privacy" className="text-brand-strong underline underline-offset-4">
+                      Privacy Notice
+                    </Link>
+                    .
+                  </label>
+                </div>
+                {errors.accept_terms && (
+                  <p id="accept_terms-error" className="text-sm text-destructive">
+                    {errors.accept_terms.message}
+                  </p>
+                )}
+              </div>
+              <div className="flex justify-end">
+                <SubmitButton pending={mutation.isPending} label="Create account" pendingLabel="Creating your account…" />
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
     )
   }
 

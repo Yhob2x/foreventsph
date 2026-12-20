@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Supplier onboarding in two steps (Behance-style pattern)
+
+### Changed
+- First Google sign-in now shows a "Welcome to foreventsPh — complete your account" card (Google name and email, business name, Terms/Privacy consent) beside a brand panel, then a new **category picker** at `/supplier/welcome`: large tiles with the category icon, multi-select (up to 5; the first pick is the main category), a live count, "Skip for now" and "Continue to my dashboard". It saves through the existing `PUT /supplier/businesses/{supplier}/categories`. No API changes.
+- The layout follows the owner's Behance onboarding screenshots as a UX pattern only; no Behance code, images or branding are used.
+- `MAX_CATEGORIES` moved to `src/lib/supplier/api.ts` (shared by profile and onboarding); category icons come from a small `icon_key` → Lucide map.
+
+### Verification
+- Frontend: lint clean; typecheck passed; `npm test` 77 passed (15 files).
+- Not run: the flow in a real browser with Google.
+
 ## 2026-12-20 - HEIC/HEIF photo uploads (iPhone)
 
 ### Added
