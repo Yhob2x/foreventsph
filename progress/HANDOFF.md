@@ -8,7 +8,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
 
-**Now:** Phase 1 signed off by the owner (2026-12-20). **Next:** the owner chooses between launch preparation (OD-11 legal, domain, hosting, mail; §6) and starting Phase 2 (WP-2.1 customer accounts). Phase 2 starts only when the owner approves it.
+**Now:** Phase 1 signed off by the owner (2026-12-20). **Next: launch preparation** (owner choice 2026-12-20; checklist in §6). Phase 2 starts only when the owner approves it.
 
 **Behance reference (copy patterns, never name/logo/assets/text):** the owner's Behance screenshots (2026-12-20) are the reference. The mapping lives in `docs/UI_UX_GUIDELINES.md` §9 (feed, profile) and §11.1 (own-profile editor table). In short:
 
@@ -106,14 +106,22 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 2. **WP-1.12 (done, light by owner choice):** `npm run test:e2e` runs E2E-01…E2E-05 and layout checks in Edge at 1440 and 360 px with a mocked API (`tests/e2e/`). Server-side steps and leakage are covered by `php artisan test`. Owner decision 2026-12-20: keep QA light; the admin judges supplier identity by hand during verification. Add to `tests/e2e/phase1.pw.ts`, not new per-WP scripts.
 3. **WP-1.11 remainder**: when OD-11 is decided, replace the draft text in `src/pages/legal.tsx` with the approved text, remove the draft notice, and add the privacy (DPO) contact to `/contact`, Terms and Privacy.
 
-## 6. Waiting on the owner
+## 6. Launch preparation (owner chose this over Phase 2, 2026-12-20)
 
-- A real admin email before launch (a local admin exists for development).
-- Filling the real test supplier profile with real photos, services and packages for the real-data run (queue worker running).
-- OD-11: legal sign-off on the consent, Terms and Privacy wording, plus the DPO/privacy contact.
-- Approval of the provisional inquiry rate limits: 5/hour per IP, 3/day per contact per supplier.
-- Review of the `/about` copy (built only from confirmed blueprint wording).
-- Still open: OD-01 domain, OD-09 hosting, OD-12 monitoring, OD-13 final font and logo, OD-16 mail provider (KI-013), KI-009 breached-password check, KI-010 `IDENTIFIER_HASH_KEY`.
+Already done and launch-ready: Google sign-in, profiles, uploads with the queue worker, admin publish/verify with audit, public discovery and feed, the Messenger inquiry flow, installable PWA, draft legal pages, and the daily evidence purge (`bootstrap/app.php`).
+
+**Owner decisions needed first (they unblock the build work):**
+1. **OD-09 hosting + OD-01 domain.** Needs PHP 8.4 with `gd`/`intl`, MySQL 8 or MariaDB, a long-running queue worker, a cron for `schedule:run`, HTTPS, and storage for images (local disk or S3-compatible). A small VPS fits; plain shared hosting struggles with the queue worker.
+2. **OD-11 legal.** A lawyer reviews `/terms`, `/privacy` and the consent text (`draft-v1`). Name a privacy (DPO) contact.
+3. **OD-16 mail provider.** Only admin password reset uses email at launch (suppliers use Google; inquiries use Messenger).
+4. **Approvals:** inquiry limits (5/hour per IP, 3/day per contact per supplier), `/about` copy, and the real admin email.
+5. **KI-009:** allow the Have I Been Pwned password check (external call; it only affects admin passwords).
+
+**Build work Claude can do once approved:**
+- **Admin two-factor sign-in (TOTP).** Required before production (MASTER_BLUEPRINT §13). It uses the frozen `users.two_factor_*` columns, so it is the owning work package. Ready to start on approval.
+- **Production setup for the chosen host:** env template, `IDENTIFIER_HASH_KEY` and other secrets set on the server (KI-010), Sanctum/CORS/session domain, queue worker and cron, backups, `/api/v1/health` monitoring (OD-12).
+- **Swap in the approved legal text** and the privacy contact (WP-1.11 remainder).
+- **First real suppliers:** onboard a few Kabankalan suppliers with real data; never seed fabricated ones.
 
 ## 7. Rules that matter most
 
