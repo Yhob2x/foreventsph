@@ -29,3 +29,7 @@ dist-ssr
 !.env.example
 /.claude/settings.local.json
 coverage
+
+# Playwright output
+/test-results
+/playwright-report

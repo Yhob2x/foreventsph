@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-20: Behance-style UI built (WP-1.13–1.15 plus supplier top bar and profile tabs). Next: the real-data run, then WP-1.12 QA._
+_Last updated 2026-12-20: WP-1.12 browser checks added (Playwright, mocked API). Next: the owner's real-data run and Phase 1 sign-off._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
@@ -8,7 +8,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
 
-**Now building:** the Behance-style UX (ADR-0005) on top of the finished Phase 1 code. Done: blue look, supplier profile/editor, masonry feed, shared top bar, profile tabs. **Next is not more UI:** run the Phase 1 loop once with the owner's real test supplier and a real admin (§5), log defects, then WP-1.12 QA.
+**Now building:** the Behance-style UX (ADR-0005) on top of the finished Phase 1 code. Done: blue look, supplier profile/editor, masonry feed, shared top bar, profile tabs. **Next is not more UI:** run the Phase 1 loop once with the owner's real test supplier and a real admin (§5), log defects, then Phase 1 sign-off.
 
 **Behance reference (copy patterns, never name/logo/assets/text):** the owner's Behance screenshots (2026-12-20) are the reference. The mapping lives in `docs/UI_UX_GUIDELINES.md` §9 (feed, profile) and §11.1 (own-profile editor table). In short:
 
@@ -35,7 +35,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 ## 1. Current state
 
-Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is partly done. WP-1.12 (Phase 1 QA) has not started. No push or deployment has been made.
+Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 has drafts waiting for OD-11. WP-1.12 browser checks are in place; the real-data run and owner sign-off remain. No push or deployment has been made.
 
 | WP | State | Commit |
 |---|---|---|
@@ -63,7 +63,7 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is 
 | WP-1.15 masonry portfolio feed on Home (`GET /portfolio`) | Done; Explore still shows the supplier directory | bf6977a |
 | WP-1.14 follow-up: shared top bar, profile at `/supplier/{slug}`, sections as profile tabs, sign-in lands on profile | Done; owner signed in with Google and created a real test business | bda6cbd |
 | UX sweep fixes (mobile header overflow, portfolio container, one H1, 4-column feed) and installable PWA | Done; PWA moved forward from WP-5.3 by the owner | see git log |
-| WP-1.12 Phase 1 QA (Playwright E2E, accessibility, leakage) | Not started. It waits for the real-data run (§5) | — |
+| WP-1.12 Phase 1 QA (Playwright E2E, accessibility, leakage) | Browser checks done (2026-12-20, owner override: started before the real-data run, kept light). Exit gate still needs the real-data run and owner sign-off | this change |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
 
@@ -96,11 +96,11 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 ## 5. Next steps (in order)
 
-1. **Real-data run of the Phase 1 loop** (CLAUDE.md rule 10). It is required before WP-1.12. Locations are loaded. It needs the owner to:
+1. **Real-data run of the Phase 1 loop** (CLAUDE.md rule 10). It is the last step before Phase 1 sign-off. Locations are loaded. It needs the owner to:
    - create the admin account (see §4).
 
    Google sign-in works and the owner's real test supplier exists (2026-12-20). Walk the loop by hand once: the supplier builds a profile (logo, cover, portfolio, services, packages) and submits evidence. The admin verifies and publishes. A guest finds the supplier by category and location and sends an inquiry. The supplier sees the inquiry in the inbox. Log each defect as a KI entry.
-2. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
+2. **WP-1.12 (done, light by owner choice):** `npm run test:e2e` runs E2E-01…E2E-05 and layout checks in Edge at 1440 and 360 px with a mocked API (`tests/e2e/`). Server-side steps and leakage are covered by `php artisan test`. Owner decision 2026-12-20: keep QA light; the admin judges supplier identity by hand during verification. Add to `tests/e2e/phase1.pw.ts`, not new per-WP scripts.
 3. **WP-1.11 remainder**: when OD-11 is decided, replace the draft text in `src/pages/legal.tsx` with the approved text, remove the draft notice, and add the privacy (DPO) contact to `/contact`, Terms and Privacy.
 
 ## 6. Waiting on the owner

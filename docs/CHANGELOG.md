@@ -2,6 +2,29 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-1.12: Phase 1 browser checks (Playwright)
+
+Owner decision: start WP-1.12 now and keep QA light. The admin judges supplier identity by hand during verification, so no extra identity checks were added.
+
+### Added
+- `@playwright/test` (dev dependency), `playwright.config.ts` and `npm run test:e2e`. The checks run in the installed Microsoft Edge at 1440 and 360 px. The API is mocked in the browser with synthetic fixtures (`tests/e2e/support/mock-api.ts`), so nothing reaches Laravel or the database.
+- `tests/e2e/phase1.pw.ts`:
+  - **E2E-01:** a signed-in supplier lands on `/supplier/{slug}`.
+  - **E2E-02:** profile tabs work, `/supplier/portfolio` redirects to Photos, and the Free limit shows.
+  - **E2E-03:** the supplier's verification tab and the admin's publication and verification queues load.
+  - **E2E-04:** a guest searches What + Where, opens the profile and the photo viewer; an unpublished supplier shows "Supplier not found".
+  - **E2E-05:** a guest sends an inquiry with consent, Messenger opens, the copied message has no blank-line gaps, and the supplier inbox lists the inquiry.
+  - Layout checks on 11 pages: no sideways scroll, one H1, every image has alt text.
+- Server-side steps (Google sign-in, uploads, admin decisions with audit) and API leakage stay covered by the existing `php artisan test` suites.
+
+### Verification
+- `npx playwright test`: 32 passed (16 per viewport).
+- Frontend: lint clean; typecheck passed; `npx vitest run` 82 passed; build passed.
+
+### Not done
+- Full-stack E2E against a real API and test database, and automated axe accessibility scans (left out to keep QA light).
+- Exit gate: the real-data run and owner sign-off.
+
 ## 2026-12-20 - WP-1.11: draft Terms of Use and Privacy Notice (owner decision)
 
 The owner chose to show draft legal pages now; the privacy (DPO) contact stays TBD (OD-11).

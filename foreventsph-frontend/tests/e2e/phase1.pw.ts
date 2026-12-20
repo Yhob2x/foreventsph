@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test'
+import { mockApi, type Role } from './support/mock-api'
+
+// Phase 1 browser checks E2E-01…E2E-05 (DEVELOPMENT_ROADMAP §6) at the UI level, with a mocked API.
+// Google sign-in, uploads, the admin decision and stored data are proven server-side by `php artisan test`.
+
+async function open(page: Page, role: Role, path: string) {
+  await mockApi(page, role)
+  await page.goto(path)
+}
+
+test('E2E-01 a signed-in supplier lands on the profile named after the business', async ({ page }) => {
+  await open(page, 'supplier', '/supplier/profile')
+  await expect(page).toHaveURL(/\/supplier\/sample-studio$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Sample Studio' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add Facebook Page (required)' })).toBeVisible()
+})
+
+test('E2E-02 services, photos and limits open as tabs inside the profile', async ({ page }) => {
+  await open(page, 'supplier', '/supplier/sample-studio')
+  await page.getByRole('tab', { name: 'Services' }).click()
+  await expect(page).toHaveURL(/\/supplier\/sample-studio\/services$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Sample Studio' })).toBeAttached()
+
+  await page.goto('/supplier/portfolio')
+  await expect(page).toHaveURL(/\/supplier\/sample-studio\/photos$/)
+  await expect(page.getByRole('heading', { level: 2, name: 'Manage photos' })).toBeVisible()
+  await expect(page.getByText(/3 of 6/)).toBeVisible()
+})
+
+test('E2E-03 supplier can reach verification and the admin can reach the review queues', async ({ page }) => {
+  await open(page, 'supplier', '/supplier/sample-studio/verification')
+  await expect(page.getByRole('heading', { level: 2, name: /verification/i }).first()).toBeVisible()
+
+  await mockApi(page, 'admin')
+  await page.goto('/admin/publication-review')
+  await expect(page.getByRole('heading', { level: 1, name: 'Publication review' })).toBeVisible()
+  await page.goto('/admin/verifications')
+  await expect(page.getByRole('heading', { level: 1, name: 'Verification review' })).toBeVisible()
+})
+
+test('E2E-04 guest searches by what and where, opens a profile and its gallery', async ({ page }) => {
+  await open(page, 'guest', '/')
+  await page.getByLabel('What do you need?').fill('photographer')
+  await page.getByLabel('Where is your event?').selectOption('kabankalan-city')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page).toHaveURL(/\/explore\?q=photographer&location=kabankalan-city/)
+
+  await page.getByRole('link', { name: /Sample Studio/ }).first().click()
+  await expect(page).toHaveURL(/\/suppliers\/sample-studio-0/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Sample Studio' })).toBeVisible()
+  await page.locator('[id^="photo-"]').first().click()
+  await expect(page.getByRole('dialog', { name: 'Portfolio image viewer' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+
+  await page.goto('/suppliers/hidden-draft')
+  await expect(page.getByRole('heading', { level: 1, name: 'Supplier not found' })).toBeVisible()
+})
+
+test('E2E-05 guest sends an inquiry with consent and Messenger opens with the copied message', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await open(page, 'guest', '/suppliers/sample-studio-0')
+  await page.getByRole('button', { name: 'Message supplier' }).click()
+  const form = page.getByRole('dialog', { name: 'Message Sample Studio' })
+  await form.locator('input[name=contact_name]').fill('Sample Customer')
+  await form.locator('input[name=contact_mobile]').fill('09170000001')
+  await form.locator('textarea[name=message]').fill('Sample inquiry for a wedding in June, about 100 guests.')
+  await form.locator('input[name=consent]').check()
+
+  const messenger = context.waitForEvent('page')
+  await form.getByRole('button', { name: 'Save and open Messenger' }).click()
+  await expect(await messenger).toHaveURL(/^https:\/\/m\.me\/example/)
+  await expect(page.getByText(/Your message was copied|Copy the prepared message/)).toBeVisible()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied).toContain('Sample Customer')
+  expect(copied).not.toMatch(/\n\n\n/)
+
+  await mockApi(page, 'supplier')
+  await page.goto('/supplier/sample-studio/inquiries')
+  await expect(page.getByText('Sample Customer')).toBeVisible()
+})
+
+// Responsive and basic accessibility checks for the Phase 1 pages (UI_UX_GUIDELINES §13–§15).
+const pages: [Role, string][] = [
+  ['guest', '/'], ['guest', '/explore'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
+  ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
+  ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'],
+]
+for (const [role, path] of pages) {
+  test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {
+    await open(page, role, path)
+    await expect(page.locator('h1')).toHaveCount(1)
+    const info = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      missingAlt: document.querySelectorAll('img:not([alt])').length,
+    }))
+    expect(info).toEqual({ overflow: false, missingAlt: 0 })
+  })
+}
