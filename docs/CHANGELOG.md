@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-1.13 Behance visual refresh
+
+### Changed
+- Tokens (`src/index.css`): brand and primary blue `#0057FF` (hover `#0046CC`), blue focus ring and washes, neutral greys, 8px base radius. Olive removed.
+- Font: Source Sans 3 Variable (`@fontsource-variable/source-sans-3`) replaces Geist (package removed).
+- `Button`: pill shape, semibold, 40px default height (44px `lg`), blue primary with darker hover.
+- Public header: bold wordmark and links (Explore, About), search pill that opens `/explore?q=…`, "Sign in" and blue "For suppliers" pill. Footer restyled.
+- Frontend `CLAUDE.md` rule updated to the ADR-0005 look.
+
+### Verification
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npm test` 77 passed (15 files); `npm run build` passed. Home and sign-in checked in Edge at 1440px (screenshots).
+- Found: Google reports "The given origin is not allowed for the given client ID" on `http://localhost:5173`; the owner must add that origin to the OAuth client.
+
 ## 2026-12-20 - Decision: Behance-style look, feed and supplier profile (ADR-0005)
 
 ### Changed (docs only)

@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * Text wordmark. Exact brand casing: "foreventsPh".
- * Final logo artwork is pending owner approval (documentation/design.md §1).
+ * Final logo artwork is pending owner approval (UI_UX_GUIDELINES §1, OD-13).
  */
 export function BrandWordmark({ className }: { className?: string }) {
   return (

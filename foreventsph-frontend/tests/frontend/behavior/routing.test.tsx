@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, within, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -29,7 +29,7 @@ describe('routing and layout', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'About foreventsPh' })).toBeInTheDocument()
     expect(screen.getByText(/does not take bookings or payments/)).toBeInTheDocument()
     expect(screen.getByText(/not a guarantee of service quality/)).toBeInTheDocument()
-    expect(screen.getByRole('contentinfo')).toContainElement(screen.getByRole('link', { name: 'About' }))
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'About' })).toBeInTheDocument()
     await waitFor(() => expect(document.title).toBe('About · foreventsPh'))
   })
 

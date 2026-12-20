@@ -1,18 +1,18 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* PROVISIONAL typeface — final font families need owner approval (documentation/design.md §3). */
-@import "@fontsource-variable/geist";
+/* PROVISIONAL typeface (ADR-0005): Source Sans 3, SIL OFL. Final fonts need owner approval (OD-13). */
+@import "@fontsource-variable/source-sans-3";
 
 /*
- * foreventsPh design tokens — single source of truth: documentation/design.md
- * Light theme only in Phase 0 (dark mode deferred; see design.md §2.4).
+ * foreventsPh design tokens — single source of truth: docs/UI_UX_GUIDELINES.md (v1.1.0, ADR-0005)
+ * Light theme only (dark mode deferred; see UI_UX_GUIDELINES §2.4).
  * Contrast ratios below were computed against WCAG 2.2 formulas.
  */
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Source Sans 3 Variable", ui-sans-serif, system-ui, sans-serif;
 
   /* shadcn semantic colors */
   --color-ring: var(--ring);
@@ -74,21 +74,21 @@
   --popover: #ffffff;
   --popover-foreground: #20231d;
 
-  /* Primary action = charcoal (max contrast); olive stays a restrained accent */
-  --primary: #20231d;
+  /* Primary action = brand blue pill (ADR-0005) */
+  --primary: #0057ff;               /* white text on it 5.52:1 */
   --primary-foreground: #ffffff;
-  --secondary: #f8f9f5;             /* surface-muted */
+  --secondary: #f5f5f5;             /* neutral surface */
   --secondary-foreground: #20231d;
-  --muted: #f8f9f5;
-  --muted-foreground: #646961;      /* 5.62:1 on white, ≥4.5:1 on muted */
-  --accent: #f1f4e8;                /* hover/selected wash (olive-tinted) */
+  --muted: #f5f5f5;
+  --muted-foreground: #5f6368;      /* 6.04:1 on white, ≥4.5:1 on muted */
+  --accent: #ebf1ff;                /* hover/selected wash (blue-tinted) */
   --accent-foreground: #20231d;
 
-  /* Brand olive */
-  --brand: #829b27;                 /* Bright Olive — fills, icons, indicators (3.15:1 on white: non-text only) */
-  --brand-hover: #657a1e;           /* pressed/hover fill */
-  --brand-strong: #56691a;          /* olive TEXT & links — 6.12:1 on white */
-  --brand-subtle: #f1f4e8;          /* tinted background */
+  /* Brand blue (replaces Bright Olive, 2026-12-20) */
+  --brand: #0057ff;                 /* fills, links, indicators — 5.52:1 on white */
+  --brand-hover: #0046cc;           /* pressed/hover fill — white text 7.64:1 */
+  --brand-strong: #0046cc;          /* blue TEXT & links — 7.64:1 on white */
+  --brand-subtle: #ebf1ff;          /* tinted background */
 
   /* Status (text-safe on white) */
   --destructive: #b42318;           /* 6.57:1 */
@@ -97,28 +97,28 @@
   --info: #2b5c8a;
 
   /* Lines & focus */
-  --border: #e8ebe4;
-  --input: #d9ddd3;
-  --ring: #829b27;                  /* focus ring, ≥3:1 against white */
+  --border: #e8e8e8;
+  --input: #d6d6d6;
+  --ring: #0057ff;                  /* focus ring, 5.52:1 against white */
 
-  --radius: 0.75rem;                /* 12px base radius */
+  --radius: 0.5rem;                 /* 8px base radius; cards use rounded (4px), buttons rounded-full */
 
-  /* Charts (sequential olive → charcoal) */
-  --chart-1: #829b27;
-  --chart-2: #56691a;
-  --chart-3: #b7c77a;
+  /* Charts (sequential blue → charcoal) */
+  --chart-1: #0057ff;
+  --chart-2: #0046cc;
+  --chart-3: #8fb0ff;
   --chart-4: #646961;
   --chart-5: #20231d;
 
   /* Dashboard sidebar */
-  --sidebar: #f8f9f5;
+  --sidebar: #f5f5f5;
   --sidebar-foreground: #20231d;
-  --sidebar-primary: #20231d;
+  --sidebar-primary: #0057ff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f4e8;
+  --sidebar-accent: #ebf1ff;
   --sidebar-accent-foreground: #20231d;
-  --sidebar-border: #e8ebe4;
-  --sidebar-ring: #829b27;
+  --sidebar-border: #e8e8e8;
+  --sidebar-ring: #0057ff;
 }
 
 @layer base {
