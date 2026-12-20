@@ -51,6 +51,20 @@ class PortfolioCountsApiTest extends TestCase
         $this->assertSame([10, 120, 2], [$detail['appreciations'], $detail['views'], $detail['saves']]);
     }
 
+    public function test_profile_portfolio_items_carry_counts_and_appreciated_flag(): void
+    {
+        $supplier = $this->publicSupplier();
+        $photo = $this->publicPhoto($supplier);
+        $fan = User::factory()->create();
+        $this->actingAs($fan)->putJson("/api/v1/me/appreciations/{$photo->ulid}")->assertNoContent();
+
+        $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk()
+            ->assertJsonPath('data.portfolio.0.appreciations', 1)
+            ->assertJsonPath('data.portfolio.0.appreciated', true);
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk()->assertJsonPath('data.portfolio.0.appreciated', false);
+    }
+
     public function test_supplier_order_ignores_counts(): void
     {
         $complete = $this->publicSupplier(attributes: ['completeness_score' => 90, 'name' => 'Alpha']);

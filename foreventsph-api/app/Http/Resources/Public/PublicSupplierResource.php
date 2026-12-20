@@ -5,6 +5,7 @@ namespace App\Http\Resources\Public;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -16,6 +17,12 @@ class PublicSupplierResource extends JsonResource
     public function toArray(Request $request): array
     {
         $supplier = $this->resource;
+        // Which profile photos the signed-in visitor appreciated (WP-2.3); one query, detail only.
+        $user = $request->user('sanctum');
+        $appreciated = $user && $supplier->relationLoaded('portfolioItems')
+            ? DB::table('portfolio_appreciations')->where('user_id', $user->id)
+                ->whereIn('portfolio_item_id', $supplier->portfolioItems->pluck('id'))->pluck('portfolio_item_id')->flip()
+            : collect();
 
         return [
             'slug' => $supplier->slug,
@@ -66,12 +73,15 @@ class PublicSupplierResource extends JsonResource
                 'max_guests' => $package->max_guests,
                 'inclusions' => $package->inclusions,
             ])->values()),
-            'portfolio' => $this->whenLoaded('portfolioItems', fn () => $supplier->portfolioItems->map(function ($item) {
+            'portfolio' => $this->whenLoaded('portfolioItems', fn () => $supplier->portfolioItems->map(function ($item) use ($appreciated) {
                 $variants = $item->mediaAsset?->variants ?? [];
                 $variant = $variants['large'] ?? $variants['card'] ?? null;
 
                 return [
                     'id' => $item->ulid, // same id as the public feed, so a feed card can open this photo
+                    'appreciations' => (int) $item->appreciations_count,
+                    'views' => (int) $item->views_count,
+                    'appreciated' => $appreciated->has($item->id),
                     'caption' => $item->caption,
                     'alt_text' => $item->alt_text,
                     'image_url' => is_array($variant) && isset($variant['path'])

@@ -88,6 +88,8 @@ export function SupplierPage() {
     url: item.image_url,
     alt: item.alt_text ?? item.caption ?? supplier.name,
     caption: item.caption ?? null,
+    appreciations: item.appreciations,
+    appreciated: item.appreciated,
     supplier: { slug: supplier.slug, name: supplier.name, category: supplier.categories[0]?.slug ?? null },
   }))
 

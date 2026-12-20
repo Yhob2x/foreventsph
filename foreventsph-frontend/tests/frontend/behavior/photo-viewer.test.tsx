@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
+import * as appreciations from '@/lib/public/appreciations'
 import * as discovery from '@/lib/public/discovery'
 import * as feed from '@/lib/public/feed'
 import { createMe } from '../fixtures/me'
@@ -15,6 +16,7 @@ vi.mock('@/lib/public/discovery', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/discovery')>()
   return { ...actual, getSupplier: vi.fn(), listSuppliers: vi.fn() }
 })
+vi.mock('@/lib/public/appreciations', () => ({ setAppreciated: vi.fn(async () => {}), recordView: vi.fn(async () => {}) }))
 vi.mock('@/lib/public/favorites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/favorites')>()
   return { ...actual, listFavorites: vi.fn(async () => []), saveFavorite: vi.fn(async () => {}), removeFavorite: vi.fn() }
@@ -66,6 +68,42 @@ describe('Home feed photo viewer', () => {
     const viewer = await screen.findByRole('dialog', { name: 'Photo by Bloom Studio' })
     return { ...view, viewer }
   }
+
+  it('appreciates a photo and takes it back (WP-2.3)', async () => {
+    const { viewer } = await openFirst()
+    const side = within(viewer).getByRole('toolbar', { name: 'Supplier actions' })
+    const button = within(side).getByRole('button', { name: 'Appreciate' })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(button)
+    expect(appreciations.setAppreciated).toHaveBeenLastCalledWith('01jfeed000000000000000001', true)
+    expect(within(side).getByRole('button', { name: 'Appreciated, 1' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(side).getByRole('button', { name: 'Appreciated, 1' }))
+    expect(appreciations.setAppreciated).toHaveBeenLastCalledWith('01jfeed000000000000000001', false)
+    expect(within(side).getByRole('button', { name: 'Appreciate' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('sends guests to sign in to appreciate', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(null)
+    const { viewer, router } = await openFirst()
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Appreciate' }))
+    expect(appreciations.setAppreciated).not.toHaveBeenCalled()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
+  })
+
+  it('rolls back when appreciating fails', async () => {
+    vi.mocked(appreciations.setAppreciated).mockRejectedValueOnce(new Error('down'))
+    const { viewer } = await openFirst()
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Appreciate' }))
+    await waitFor(() => expect(within(viewer).getByRole('button', { name: 'Appreciate' })).toHaveAttribute('aria-pressed', 'false'))
+  })
+
+  it('records one view per photo while it is open', async () => {
+    const { viewer } = await openFirst()
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Next photo' }))
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Previous photo' }))
+    await waitFor(() => expect(appreciations.recordView).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(appreciations.recordView).mock.calls.map((c) => c[0])).toEqual(['01jfeed000000000000000001', '01jfeed000000000000000002'])
+  })
 
   it('opens on Home without leaving the page', async () => {
     const { router, viewer } = await openFirst()

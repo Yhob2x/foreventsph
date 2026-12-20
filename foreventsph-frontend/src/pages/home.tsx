@@ -268,6 +268,8 @@ export function HomePage() {
                   url: item.image.large_url,
                   alt: item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`,
                   caption: item.caption,
+                  appreciations: item.appreciations,
+                  appreciated: item.appreciated,
                   supplier: { slug: item.supplier.slug, name: item.supplier.name, category: item.supplier.category?.slug ?? null },
                 }))}
                 index={openPhoto}

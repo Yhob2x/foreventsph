@@ -1,11 +1,14 @@
-import { useQuery } from '@tanstack/react-query'
-import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImagesIcon, LinkIcon, ShareIcon } from 'dafyn'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImagesIcon, LinkIcon, ShareIcon, ThumbsUpIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { MoreLikeThis } from '@/components/public/more-like-this'
 import { SaveButton } from '@/components/public/save-button'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
+import { useMe } from '@/hooks/use-me'
 import { env } from '@/lib/env'
+import { compactCount } from '@/lib/format/count'
+import { recordView, setAppreciated } from '@/lib/public/appreciations'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
 
 export type ViewerPhoto = {
@@ -13,7 +16,21 @@ export type ViewerPhoto = {
   url: string
   alt: string
   caption: string | null
+  // Real counts (WP-2.3); photos without them start at 0, not appreciated.
+  appreciations?: number
+  appreciated?: boolean
   supplier: { slug: string; name: string; category: string | null }
+}
+
+type Appreciation = { count: number; on: boolean }
+type FeedLike = { data: { id: string; appreciations: number; appreciated: boolean }[] }
+
+// Keep the feed cards' counts in step with the viewer: infinite feed pages and single preview pages.
+function patchFeed(old: unknown, id: string, next: Appreciation): unknown {
+  const patchPage = (page: FeedLike) => ({ ...page, data: page.data.map((item) => (item.id === id ? { ...item, appreciations: next.count, appreciated: next.on } : item)) })
+  if (old && typeof old === 'object' && 'pages' in old) return { ...old, pages: (old as { pages: FeedLike[] }).pages.map(patchPage) }
+  if (old && typeof old === 'object' && 'data' in old) return patchPage(old as FeedLike)
+  return old
 }
 
 const railButton = 'flex size-12 items-center justify-center rounded-full bg-white text-foreground hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
@@ -30,6 +47,20 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
   const [moreOpen, setMoreOpen] = useState(false)
   const [inquiryOpen, setInquiryOpen] = useState(false)
   const [copyNote, setCopyNote] = useState('')
+  const me = useMe()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const queryClient = useQueryClient()
+  // Appreciations changed in this viewer, by photo id; the photo's own counts otherwise.
+  const [changed, setChanged] = useState<Record<string, Appreciation>>({})
+  const appreciation: Appreciation = (photo.id && changed[photo.id]) || { count: photo.appreciations ?? 0, on: photo.appreciated ?? false }
+  // One view per photo while this viewer is open; the server also de-duplicates per visitor per day.
+  const viewed = useRef(new Set<string>())
+  useEffect(() => {
+    if (!photo.id || viewed.current.has(photo.id)) return
+    viewed.current.add(photo.id)
+    void recordView(photo.id)
+  }, [photo.id])
   // The full profile carries the Messenger link; on a profile page it is already cached.
   const supplier = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug) })
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -83,6 +114,27 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
   // The supplier's logo when it has one; its initial otherwise.
   const logo = supplier.data?.logo_url
   const avatar = logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()
+  const showAppreciation = (id: string, next: Appreciation) => {
+    setChanged((all) => ({ ...all, [id]: next }))
+    queryClient.setQueriesData({ queryKey: ['public-feed'] }, (old: unknown) => patchFeed(old, id, next))
+  }
+  const appreciate = async () => {
+    const id = photo.id
+    if (!id) return
+    if (!me.data) {
+      void navigate(`/sign-in?redirect=${encodeURIComponent(location.pathname + location.search + location.hash)}`)
+      return
+    }
+    const before = appreciation
+    const next = { on: !before.on, count: Math.max(0, before.count + (before.on ? -1 : 1)) }
+    showAppreciation(id, next)
+    try {
+      await setAppreciated(id, next.on)
+    } catch {
+      showAppreciation(id, before)
+    }
+  }
+  const appreciateLabel = appreciation.on ? `Appreciated, ${appreciation.count}` : appreciation.count > 0 ? `Appreciate, ${appreciation.count}` : 'Appreciate'
   const share = async () => {
     if (navigator.share) await navigator.share({ title: `${name} on foreventsPh`, url: shareUrl }).catch(() => undefined)
     else await copy()
@@ -162,6 +214,14 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
             </Link>
             <span aria-hidden="true">Profile</span>
           </div>
+          {photo.id && (
+            <div className="flex flex-col items-center gap-1 text-xs font-semibold">
+              <button type="button" aria-pressed={appreciation.on} aria-label={appreciateLabel} onClick={() => void appreciate()} className={`${railButton} ${appreciation.on ? 'bg-brand text-white hover:bg-brand/90' : ''}`}>
+                <ThumbsUpIcon aria-hidden="true" variant={appreciation.on ? 'solid' : 'line'} />
+              </button>
+              <span aria-hidden="true">{appreciation.count > 0 ? compactCount(appreciation.count) : 'Appreciate'}</span>
+            </div>
+          )}
           {supplier.data?.contact.messenger_url && (
             <div className="flex flex-col items-center gap-1 text-xs font-semibold">
               <button ref={messageRef} type="button" aria-label="Message" onClick={() => setInquiryOpen(true)} className={railButton}>
