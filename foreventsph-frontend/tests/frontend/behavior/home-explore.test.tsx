@@ -99,4 +99,27 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     expect(forYou).not.toHaveAttribute('aria-current')
     await waitFor(() => expect(vi.mocked(feed.getFeed).mock.calls.at(-1)?.[2]?.followed).toEqual([]))
   })
+
+  it('focus returns to the Filter button after Apply', async () => {
+    renderRoute('/')
+    const button = await screen.findByRole('button', { name: 'Filter' })
+    await userEvent.click(button)
+    await userEvent.click(within(document.getElementById('home-filters') as HTMLElement).getByRole('button', { name: 'Apply filters' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Filter/ })))
+  })
+
+  it('invalid filter values in the address are ignored, not sent', async () => {
+    renderRoute(`/?max_price=abc&verified=x&q=${'a'.repeat(101)}`)
+    expect(await screen.findByRole('link', { name: /Garden wedding/ })).toBeInTheDocument()
+    expect(lastFeedFilters()).toEqual(expect.not.objectContaining({ max_price: expect.anything() }))
+    expect(lastFeedFilters().verified).toBeUndefined()
+    expect(lastFeedFilters().q).toBeUndefined()
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
+  })
+
+  it('For you leaves the search, so it can be picked while searching', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [], interests: ['photography'] }))
+    renderRoute('/?q=bloom&verified=1')
+    expect(await screen.findByRole('link', { name: 'For you' })).toHaveAttribute('href', '/')
+  })
 })

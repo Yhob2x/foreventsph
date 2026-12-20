@@ -35,6 +35,7 @@ function HeaderSearch() {
         <input
           id="header-search"
           name="q"
+          maxLength={100}
           type="search"
           placeholder="Search photographers, caterers, venues…"
           className="h-10 w-full rounded-full border border-transparent bg-muted pr-4 pl-11 text-sm placeholder:text-muted-foreground focus:border-ring focus:bg-white"

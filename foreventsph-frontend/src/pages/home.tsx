@@ -36,10 +36,16 @@ export function HomePage() {
   const category = params.get('category') ?? ''
   const rawQ = params.get('q') ?? ''
   // The API rejects a search shorter than 2 characters, so it is ignored instead.
-  const q = rawQ.trim().length >= 2 ? rawQ.trim() : ''
+  const q = rawQ.trim().length >= 2 && rawQ.trim().length <= 100 ? rawQ.trim() : ''
+  // Values the API would reject (422) are ignored, so a bad link or a typo never breaks the page.
+  const valid = (key: (typeof PANEL_KEYS)[number], value: string) =>
+    key === 'max_price' ? /^\d+(\.\d+)?$/.test(value) : key === 'verified' ? value === '1' || value === '0' : value.length <= 160
   const filters: FeedFilters = { q: q || undefined }
-  for (const key of PANEL_KEYS) filters[key] = params.get(key) || undefined
-  const activeFilters = PANEL_KEYS.filter((key) => params.get(key)).length
+  for (const key of PANEL_KEYS) {
+    const value = params.get(key) ?? ''
+    filters[key] = value && valid(key, value) ? value : undefined
+  }
+  const activeFilters = PANEL_KEYS.filter((key) => filters[key]).length
   // Signed-in users with topics see "For you" first (WP-2.1); any search or filter shows matches from everyone.
   const interests = useMe().data?.interests ?? []
   const forYou = interests.length > 0 && view === 'work' && !category && params.get('feed') !== 'all' && !q && activeFilters === 0
@@ -68,6 +74,11 @@ export function HomePage() {
 
   const [filtersOpen, setFiltersOpen] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
+  const filterButtonRef = useRef<HTMLButtonElement>(null)
+  const closeFilters = () => {
+    setFiltersOpen(false)
+    filterButtonRef.current?.focus()
+  }
   useEffect(() => {
     if (filtersOpen) panelRef.current?.querySelector<HTMLElement>('select, input')?.focus()
   }, [filtersOpen])
@@ -82,11 +93,11 @@ export function HomePage() {
   }
   const applyFilters = (next: FilterValues) => {
     setParams(withParams({ location: next.location, event: next.event, max_price: next.max_price, verified: next.verified, sort: view === 'suppliers' && next.sort !== 'relevance' ? next.sort : '' }))
-    setFiltersOpen(false)
+    closeFilters()
   }
   const clearFilters = () => {
     setParams(withParams({ location: '', event: '', max_price: '', verified: '', sort: '' }))
-    setFiltersOpen(false)
+    closeFilters()
   }
 
   const supplierFilters = { ...filters, category: category || undefined, sort: (params.get('sort') || undefined) as Sort | undefined, page: Number(params.get('page') ?? 1) }
@@ -119,7 +130,7 @@ export function HomePage() {
           <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
           <div className="relative flex-1">
             <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input key={rawQ} id="home-search" name="q" type="search" defaultValue={rawQ} placeholder="Photographer, catering, lights…" className="h-11 w-full rounded-full border border-border bg-white pr-4 pl-11 text-base focus:border-ring" />
+            <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Photographer, catering, lights…" className="h-11 w-full rounded-full border border-border bg-white pr-4 pl-11 text-base focus:border-ring" />
           </div>
           <div role="radiogroup" aria-label="Show" className="flex shrink-0 rounded-full bg-muted p-1">
             {(['work', 'suppliers'] as const).map((option) => (
@@ -146,6 +157,7 @@ export function HomePage() {
           className="h-11 shrink-0 rounded-full px-4"
           aria-expanded={filtersOpen}
           aria-controls="home-filters"
+          ref={filterButtonRef}
           onClick={() => setFiltersOpen((open) => !open)}
         >
           {activeFilters > 0 ? `Filter (${activeFilters})` : 'Filter'}
@@ -153,7 +165,7 @@ export function HomePage() {
         {withWork.length > 0 && (
           <nav aria-label="Filter by category" className="-mr-4 flex min-w-0 gap-2 overflow-x-auto pr-4 sm:mr-0 sm:pr-0">
             {interests.length > 0 && view === 'work' && (
-              <Link to={href({ category: '', feed: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
+              <Link to={href({ category: '', feed: '', q: '', location: '', event: '', max_price: '', verified: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
             )}
             <Link
               to={href({ category: '', feed: interests.length > 0 && view === 'work' ? 'all' : '' })}
