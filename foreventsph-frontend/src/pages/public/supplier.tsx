@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheckIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, TagIcon } from 'dafyn'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
+import { SaveButton } from '@/components/public/save-button'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import { Button } from '@/components/ui/button'
+import { useFavorites } from '@/hooks/use-favorites'
+import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { PRICE_ON_REQUEST, packagePrice, peso, servicePrice } from '@/lib/format/price'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
@@ -37,6 +40,20 @@ export function SupplierPage() {
   useEffect(() => {
     if (query.data && hash.startsWith('#photo-')) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' })
   }, [query.data, hash])
+
+  // Back from sign-in with ?save=1 (guest tapped Save): save once, then drop the param.
+  const me = useMe()
+  const { isSaved, isLoading: favoritesLoading, toggle } = useFavorites()
+  const autoSaved = useRef(false)
+  useEffect(() => {
+    if (params.get('save') !== '1' || !query.data || me.isLoading || favoritesLoading || autoSaved.current) return
+    autoSaved.current = true
+    const own = me.data?.suppliers.some((s) => s.slug === slug)
+    if (me.data && !own && !isSaved(slug)) toggle(slug)
+    const next = new URLSearchParams(params)
+    next.delete('save')
+    setParams(next, { replace: true })
+  }, [params, query.data, me.isLoading, me.data, favoritesLoading, slug, isSaved, toggle, setParams])
 
   if (query.isPending) return <div role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading supplier profile…</div>
   if (query.isError)
@@ -91,6 +108,7 @@ export function SupplierPage() {
           Message supplier
         </Button>
       )}
+      <SaveButton slug={supplier.slug} variant="block" className="mt-3" />
     </>
   )
 
@@ -205,7 +223,10 @@ export function SupplierPage() {
             if (e.key === 'ArrowLeft') step(-1)
           }}
         >
-          <Button autoFocus variant="outline" className="absolute top-5 right-5" onClick={() => setActiveImage(null)}>Close</Button>
+          <div className="absolute top-5 right-5 flex gap-2">
+            <SaveButton slug={supplier.slug} variant="viewer" />
+            <Button autoFocus variant="outline" onClick={() => setActiveImage(null)}>Close</Button>
+          </div>
           <Button variant="outline" className="absolute left-3" onClick={() => step(-1)}>Previous</Button>
           <figure className="max-h-[85vh] max-w-5xl">
             <img src={portfolio[activeImage].image_url} alt={portfolio[activeImage].alt_text ?? supplier.name} className="max-h-[78vh] max-w-full object-contain" />
