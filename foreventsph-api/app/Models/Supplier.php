@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A supplier business. Status, verification, scores and denormalized ranking fields are
@@ -60,6 +61,69 @@ class Supplier extends Model
     }
 
     /** Relations and counts a public supplier card needs (discovery lists, saved suppliers). */
+    /**
+     * Discovery filters shared by the supplier list and the portfolio feed (WP-2.2b):
+     * category, location (a province includes its towns), event, verified, max_price and q.
+     * WHERE conditions only; ranking stays with the caller.
+     */
+    public function scopeMatchingDiscovery(Builder $query, array $filters): void
+    {
+        if (! empty($filters['category'])) {
+            $query->whereHas('categories', fn (Builder $q) => $q
+                ->where('supplier_categories.slug', $filters['category'])->where('supplier_categories.is_active', true));
+        }
+
+        if (! empty($filters['location'])) {
+            $location = Location::query()->active()->where('slug', $filters['location'])->first();
+            if ($location === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $ids = [$location->id];
+                if ($location->type->value === 'province') {
+                    $ids = array_merge($ids, $location->children()->active()->pluck('id')->all());
+                }
+                $query->whereHas('serviceAreas', fn (Builder $q) => $q
+                    ->whereIn('locations.id', $ids)->where('locations.is_active', true));
+            }
+        }
+
+        if (! empty($filters['event'])) {
+            $query->whereHas('eventTypes', fn (Builder $q) => $q
+                ->where('event_types.slug', $filters['event'])->where('event_types.is_active', true));
+        }
+
+        if (isset($filters['verified'])) {
+            if ($filters['verified']) {
+                $query->where('verification_status', 'verified');
+            } else {
+                $query->where('verification_status', '!=', 'verified');
+            }
+        }
+
+        if (isset($filters['max_price'])) {
+            $max = $filters['max_price'];
+            $query->where(fn (Builder $q) => $q->whereNull('min_package_price')->orWhere('min_package_price', '<=', $max));
+        }
+
+        $term = trim((string) ($filters['q'] ?? ''));
+        if ($term !== '') {
+            if (DB::connection()->getDriverName() === 'mysql' && mb_strlen($term) >= 3) {
+                $query->where(function (Builder $q) use ($term) {
+                    $q->whereRaw('MATCH(suppliers.name, suppliers.tagline, suppliers.description) AGAINST (? IN NATURAL LANGUAGE MODE)', [$term])
+                        ->orWhere('suppliers.name', 'like', $term.'%')
+                        ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)
+                            ->whereRaw('MATCH(supplier_services.name, supplier_services.description) AGAINST (? IN NATURAL LANGUAGE MODE)', [$term]));
+                });
+            } else {
+                $like = '%'.$term.'%';
+                $query->where(fn (Builder $q) => $q->where('suppliers.name', 'like', $like)
+                    ->orWhere('suppliers.tagline', 'like', $like)
+                    ->orWhere('suppliers.description', 'like', $like)
+                    ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('name', 'like', $like)));
+            }
+        }
+    }
+
     public function scopeWithPublicCard(Builder $query): void
     {
         $query->with([
