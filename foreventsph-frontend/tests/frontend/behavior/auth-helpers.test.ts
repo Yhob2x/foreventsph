@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isTrustedVerifyUrl } from '@/lib/auth/api'
-import { safeAdminRedirect, safeSupplierRedirect } from '@/lib/auth/redirect'
+import { safeAdminRedirect, safeCustomerRedirect, safeSupplierRedirect } from '@/lib/auth/redirect'
 import { isAdmin } from '@/lib/auth/roles'
 import { createMe } from '../fixtures/me'
 
@@ -43,5 +43,15 @@ describe('isTrustedVerifyUrl', () => {
     expect(isTrustedVerifyUrl('http://localhost:8000.evil.example/api/v1/auth/email/verify/a/b')).toBe(false)
     expect(isTrustedVerifyUrl('http://localhost:8000/api/v1/auth/email/verify/../../me')).toBe(false)
     expect(isTrustedVerifyUrl(null)).toBe(false)
+  })
+})
+
+describe('safeCustomerRedirect', () => {
+  it('allows public supplier profiles but not the supplier or admin areas', () => {
+    expect(safeCustomerRedirect('/suppliers/bloom-studio?save=1')).toBe('/suppliers/bloom-studio?save=1')
+    expect(safeCustomerRedirect('/supplier')).toBe('/')
+    expect(safeCustomerRedirect('/supplier/profile')).toBe('/')
+    expect(safeCustomerRedirect('/admin')).toBe('/')
+    expect(safeCustomerRedirect('//evil.example')).toBe('/')
   })
 })

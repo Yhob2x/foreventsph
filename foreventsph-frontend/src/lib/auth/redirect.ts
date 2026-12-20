@@ -14,5 +14,7 @@ export function safeAdminRedirect(value: string | null): string {
 
 /** Customers return to any same-app page except the supplier and admin areas. */
 export function safeCustomerRedirect(value: string | null): string {
-  return value && isSafePath(value, '/') && !value.startsWith('/admin') && !value.startsWith('/supplier') ? value : '/'
+  // `/suppliers/…` public profiles are allowed (Save after sign-in returns there, WP-2.2).
+  const area = (value ?? '').split(/[/?#]/)[1]
+  return value && isSafePath(value, '/') && area !== 'admin' && area !== 'supplier' ? value : '/'
 }

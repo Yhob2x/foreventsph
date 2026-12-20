@@ -12,6 +12,7 @@ import { meQueryKey, setInterests, type Me } from '@/lib/auth/api'
 import { feedKey, getFeed, type FeedPage } from '@/lib/public/feed'
 import { listCategories, publicTaxonomyKeys, type PublicCategory } from '@/lib/taxonomy/public'
 import { cn } from '@/lib/utils'
+import { safeCustomerRedirect } from '@/lib/auth/redirect'
 
 /**
  * Pick the event topics you care about (onboarding, WP-2.1). The picks are saved on the account and
@@ -36,6 +37,7 @@ function TopicPicker({ me }: { me: Me }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const welcome = params.get('welcome') === '1'
+  const done = safeCustomerRedirect(params.get('redirect'))
   const queryClient = useQueryClient()
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, staleTime: 300_000 })
   const [selected, setSelected] = useState<string[]>(me.interests)
@@ -54,7 +56,7 @@ function TopicPicker({ me }: { me: Me }) {
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(meQueryKey, updated)
-      void navigate('/', { replace: true })
+      void navigate(done, { replace: true })
     },
   })
 
@@ -90,7 +92,7 @@ function TopicPicker({ me }: { me: Me }) {
           <p aria-live="polite" className="mr-auto text-sm text-muted-foreground">
             {selected.length === 0 ? 'Pick at least one topic to continue.' : `${selected.length} selected.`}
           </p>
-          <Link to={welcome ? '/' : '/account'} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4">
+          <Link to={welcome ? done : '/account'} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4">
             {welcome ? 'Skip for now' : 'Cancel'}
           </Link>
           <Button size="lg" disabled={selected.length === 0 || save.isPending} onClick={() => save.mutate()}>

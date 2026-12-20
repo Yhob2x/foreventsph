@@ -54,7 +54,9 @@ export function SignInPage() {
     mutationFn: (credential: string) => googleSignIn({ credential, account_type: 'customer', accept_terms: true }),
     onSuccess: (me) => {
       signedIn(me)
-      void navigate('/topics?welcome=1', { replace: true })
+      // Keep where they came from (e.g. a Save tap) so onboarding ends there.
+      const redirect = params.get('redirect')
+      void navigate(`/topics?welcome=1${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''}`, { replace: true })
     },
   })
 

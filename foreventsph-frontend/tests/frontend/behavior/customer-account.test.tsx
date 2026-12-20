@@ -95,6 +95,32 @@ describe('customer accounts (WP-2.1)', () => {
     expect(feedApi.getFeed).toHaveBeenLastCalledWith('', null, { followed: ['photography'] })
   })
 
+  it('new planner who tapped Save goes back to that profile after topics, also when skipping', async () => {
+    const user = userEvent.setup()
+    api.fetchMe.mockResolvedValue(null)
+    api.googleSignIn.mockRejectedValueOnce(registrationRequired).mockResolvedValueOnce(customer)
+    api.setInterests.mockResolvedValue({ ...customer, interests: ['photography'] })
+    const back = '/suppliers/bloom-studio?save=1'
+    const { router } = renderRoute(`/sign-in?redirect=${encodeURIComponent(back)}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    await user.click(await screen.findByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await user.click(await screen.findByRole('button', { name: /I’m planning an event/ }))
+
+    expect(await screen.findByRole('heading', { name: 'What are you planning?' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Skip for now' })).toHaveAttribute('href', back))
+    await user.click(await screen.findByRole('button', { name: /Photography/ }))
+    await user.click(screen.getByRole('button', { name: 'Show my feed' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/suppliers/bloom-studio'))
+  })
+
+  it('topics never redirect outside the customer area', async () => {
+    api.fetchMe.mockResolvedValue(customer)
+    renderRoute('/topics?welcome=1&redirect=%2F%2Fevil.example')
+    expect(await screen.findByRole('link', { name: 'Skip for now' })).toHaveAttribute('href', '/')
+  })
+
   it('new supplier who also plans events names the business and gets both roles', async () => {
     const user = userEvent.setup()
     api.fetchMe.mockResolvedValue(null)
