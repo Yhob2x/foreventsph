@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { SiteHeader } from '@/components/layout/site-header'
 import { cn } from '@/lib/utils'
@@ -8,6 +9,13 @@ const footerLink = 'inline-flex min-h-11 shrink-0 items-center hover:text-foregr
 export function PublicLayout() {
   // Home scrolls without end (WP-2.2c), so its footer is a slim bar fixed at the bottom, as on Behance.
   const home = useLocation().pathname === '/'
+  // Keyboard focus scrolls cards into view above the fixed bar, not under it (WCAG 2.4.11).
+  useEffect(() => {
+    document.documentElement.style.scrollPaddingBottom = home ? '4rem' : ''
+    return () => {
+      document.documentElement.style.scrollPaddingBottom = ''
+    }
+  }, [home])
   const links = <>
     <Link to="/about" className={footerLink}>About</Link>
     <Link to="/contact" className={footerLink}>Contact</Link>

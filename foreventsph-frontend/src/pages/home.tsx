@@ -184,7 +184,7 @@ export function HomePage() {
         <div className="min-w-0 lg:flex-1">
       <div className="flex items-start gap-2 pb-6">
         {withWork.length > 0 && (
-          <nav aria-label="Filter by category" className="-mr-4 flex min-w-0 gap-2 overflow-x-auto pr-4 sm:mr-0 sm:pr-0">
+          <nav aria-label="Filter by category" className="-mr-4 flex min-w-0 gap-2 overflow-x-auto py-1 pr-4 pl-1 sm:mr-0 sm:pr-0">
             {interests.length > 0 && view === 'work' && (
               <Link to={href({ category: '', feed: '', q: '', location: '', event: '', max_price: '', verified: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
             )}

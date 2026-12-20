@@ -153,6 +153,37 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     await waitFor(() => expect(search(router.state.location.search).get('category')).toBe('photography'))
   })
 
+  it('Home keeps focused cards clear of the fixed footer bar', async () => {
+    const { router } = renderRoute('/')
+    await screen.findByRole('link', { name: /Garden wedding/ })
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('4rem')
+    await router.navigate('/about')
+    await waitFor(() => expect(document.documentElement.style.scrollPaddingBottom).toBe(''))
+  })
+
+  it('a budget written as 5,000 or ₱5000 is applied as 5000', async () => {
+    const { router } = renderRoute('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    await userEvent.type(screen.getByLabelText('Price up to (₱)'), '₱5,000{Enter}')
+    await waitFor(() => expect(search(router.state.location.search).get('max_price')).toBe('5000'))
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
+  })
+
+  it('a budget that is not a number says so and is not applied', async () => {
+    const { router } = renderRoute('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    const input = screen.getByLabelText('Price up to (₱)')
+    await userEvent.type(input, 'cheap{Enter}')
+    expect(input).toHaveAccessibleDescription('Enter a number, e.g. 5000')
+    expect(search(router.state.location.search).get('max_price')).toBeNull()
+  })
+
+  it('the chip row leaves room for the active ring and focus outlines', async () => {
+    renderRoute('/')
+    const nav = await screen.findByRole('navigation', { name: 'Filter by category' })
+    expect(nav).toHaveClass('py-1', 'pl-1')
+  })
+
   describe('grid and endless scroll', () => {
     const second = { ...photo, id: '01jfeed000000000000000002', alt_text: 'Church baptism' }
     let observed: IntersectionObserverCallback | null = null

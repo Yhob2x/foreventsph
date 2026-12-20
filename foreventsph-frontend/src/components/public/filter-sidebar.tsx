@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDownIcon } from 'dafyn'
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 export type SidebarValues = { category: string; location: string; event: string; max_price: string; verified: string }
@@ -32,8 +32,13 @@ export function FilterSidebar({ values, onChange, onClose }: { values: SidebarVa
     if (e.key === 'Escape') onClose()
   }
   // Budget applies on blur or Enter, so typing does not fire a request per key.
+  // "₱5,000" and "5 000" mean 5000; anything else is not applied and says so.
+  const [budgetError, setBudgetError] = useState(false)
   const applyBudget = (value: string) => {
-    if (value.trim() !== values.max_price) onChange({ max_price: value.trim() })
+    const amount = value.replace(/[₱,\s]/g, '')
+    const ok = amount === '' || /^\d+(\.\d+)?$/.test(amount)
+    setBudgetError(!ok)
+    if (ok && amount !== values.max_price) onChange({ max_price: amount })
   }
 
   return (
@@ -76,12 +81,15 @@ export function FilterSidebar({ values, onChange, onClose }: { values: SidebarVa
           inputMode="decimal"
           defaultValue={values.max_price}
           placeholder="Any budget"
+          aria-invalid={budgetError || undefined}
+          aria-describedby={budgetError ? 'filter-budget-error' : undefined}
           onBlur={(e) => applyBudget(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') applyBudget(e.currentTarget.value)
           }}
           className={field}
         />
+        {budgetError && <p id="filter-budget-error" className="mt-1 text-sm text-destructive">Enter a number, e.g. 5000</p>}
       </Section>
       <Section title="Verified">
         <label className="flex min-h-11 items-center gap-2 text-sm">
