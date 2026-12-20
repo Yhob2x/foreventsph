@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Decision: Behance-style look, feed and supplier profile (ADR-0005)
+
+### Changed (docs only)
+- ADR-0005 accepted: copy Behance's UX patterns and visual style (never its name, logo, assets, text, Adobe fonts or code). Accent blue `#0057FF` replaces Bright Olive; Source Sans 3 replaces Geist (provisional, OD-13).
+- `UI_UX_GUIDELINES.md` v1.1.0: new tokens and button rules (§1–3), masonry feed and FeedCard (§9), Behance-style supplier profile (§9), supplier profile editor mapped from Behance's own-profile page with what is and is not applicable (§11.1), onboarding (§11.2).
+- `DEVELOPMENT_ROADMAP.md`: WP-1.13 visual refresh, WP-1.14 supplier profile and editor, WP-1.15 masonry feed (`GET /api/v1/portfolio`).
+- CLAUDE.md / AGENTS.md product rule updated to the new colors.
+- No code changes; the app still shows the olive v1.0.0 tokens until WP-1.13.
+
 ## 2026-12-20 - Supplier onboarding in two steps (Behance-style pattern)
 
 ### Changed

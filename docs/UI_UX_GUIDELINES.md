@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 1.0.0 · 2026-12-19 |
-| Status | **Foundation baseline — awaiting owner review** |
+| Version | 1.1.0 · 2026-12-20 |
+| Status | **Behance-style direction accepted (ADR-0005)**; code still uses v1.0.0 tokens until WP-1.13 |
 | Governs | Every frontend visual standard, layout, reusable component and UX behavior in `foreventsph-frontend` |
 | Implementation | Tokens live in `foreventsph-frontend/src/index.css` (Tailwind v4 `@theme`, shadcn/ui CSS variables). Components live in `src/components/ui` (shadcn) and `src/components/*` (foreventsPh) |
 | Rule | Page-specific styling that departs from this document needs a documented exception (§20.3) |
@@ -17,10 +17,10 @@ Decision tags: **[C]** confirmed by owner · **[R]** recommended · **[TBD]** op
 
 - **Personality:** trustworthy, warm, local, professional. A curated showcase of real event work, not a crowded classifieds directory and not a generic SaaS landing page [C].
 - **Portfolio-first [C]:** supplier photography is the hero. The interface recedes: white space, quiet lines, few colors.
-- **Inspiration, not imitation [C]:** creative-portfolio platforms (Behance-like editorial grids) inform the *principles* (image-led discovery, generous whitespace, editorial hierarchy). Never copy their layouts, assets or branding.
-- **Brand name [C]:** `foreventsPh`. The wordmark renders `forevents` in charcoal and `Ph` in accessible olive (`--brand-strong`). Final logo artwork [TBD OD-13]; until then use the text wordmark (`<BrandWordmark />`) and the provisional favicon.
+- **Behance-style [C] (ADR-0005, 2026-12-20):** copy Behance's UX patterns and visual style: masonry image feed, top navigation, pill buttons, profile page with banner, overlapping avatar, left info column and tabs, edit-in-place on the supplier's own profile, onboarding modal, profile checklist. **Never copy** the Behance/Adobe name, logo, icons, illustrations, images, marketing text, Adobe fonts or code, and no Pro/Adobe upsells.
+- **Brand name [C]:** `foreventsPh`. The wordmark renders `forevents` in charcoal and `Ph` in brand blue (`--brand-strong`). Final logo artwork [TBD OD-13]; until then use the text wordmark (`<BrandWordmark />`) and the provisional favicon.
 - **Avoid [C]:** gradients, glassmorphism, heavy shadows, decorative blobs, oversized rounded cards, saturated competing colors, stock-photo heroes, fake statistics or testimonials, decorative elements without a function.
-- **Composition guideline:** about 80% white, 15% neutrals, 5% olive.
+- **Composition guideline:** about 80% white, 15% neutrals, 5% blue. Photos carry the color.
 
 ## 2. Color palette and semantic tokens
 
@@ -33,10 +33,12 @@ Decision tags: **[C]** confirmed by owner · **[R]** recommended · **[TBD]** op
 | `--muted-foreground` → `text-muted-foreground` | `#646961` | Secondary text, helper text, metadata | 5.62:1 on white · ≥ 4.5:1 on muted |
 | `--border` → `border-border` | `#E8EBE4` | Dividers, card outlines | decorative |
 | `--input` → `border-input` | `#D9DDD3` | Form control borders | paired with label + focus ring |
-| `--brand` → `bg-brand` / `text-brand` | `#829B27` | Bright Olive: icons, active indicators, small fills, focus ring | 3.15:1 on white: **non-text only** |
-| `--brand-hover` → `bg-brand-hover` | `#657A1E` | Hover/pressed olive fills | 4.82:1 white text on it |
-| `--brand-strong` → `text-brand-strong` | `#56691A` | Olive **text**, links, wordmark "Ph" | 6.12:1 on white |
-| `--brand-subtle` / `--accent` → `bg-brand-subtle` / `bg-accent` | `#F1F4E8` | Selected rows, hover washes, active nav background | — |
+| `--brand` → `bg-brand` / `text-brand` | `#0057FF` | Brand blue: primary buttons, selected tiles, links, focus ring | 5.52:1 on white; white text on it 5.52:1 |
+| `--brand-hover` → `bg-brand-hover` | `#0046CC` | Hover/pressed blue fills | 7.64:1 white text on it |
+| `--brand-strong` → `text-brand-strong` | `#0046CC` | Blue text and links where extra contrast helps, wordmark "Ph" | 7.64:1 on white |
+| `--brand-subtle` / `--accent` → `bg-brand-subtle` / `bg-accent` | `#EBF1FF` | Selected rows, hover washes, active nav background | — |
+
+Retired 2026-12-20: Bright Olive `#829B27` / `#657A1E` / `#56691A` / `#F1F4E8` (v1.0.0).
 
 ### 2.2 Status colors
 | Token | HEX | Use | Contrast on white |
@@ -47,9 +49,9 @@ Decision tags: **[C]** confirmed by owner · **[R]** recommended · **[TBD]** op
 | `--info` | `#2B5C8A` | Neutral information | ≥ 4.5:1 |
 
 ### 2.3 Semantic mapping rules
-- **Primary action** (`variant="default"`) = charcoal background with white text, for maximum contrast and calm.
-- **Brand action** (rare: the single hero CTA on a page, e.g. "Send inquiry") = `bg-brand text-foreground hover:bg-brand-hover hover:text-white`. Charcoal on Bright Olive is 5.05:1.
-- Never use `#829B27` for text or body links. Use `text-brand-strong`.
+- **Primary action** (`variant="default"`) = blue pill: `bg-brand text-white hover:bg-brand-hover rounded-full`. One per view (e.g. "Edit profile info", "Send inquiry").
+- **Secondary action** = white pill with border (`border-border bg-white text-foreground rounded-full`), e.g. "Share work", "Create a project".
+- **Top navigation** = white bar, charcoal links, bold; on the supplier's own profile the bar may sit over the banner (dark scrim behind white text, contrast ≥ 4.5:1).
 - Color is never the only signal: pair every status with an icon or text label.
 
 ### 2.4 Theming
@@ -57,7 +59,7 @@ Light theme only [R]. Dark mode is deferred: the portfolio-first white canvas is
 
 ## 3. Typography
 
-- **Family:** `Geist Variable` (self-hosted via `@fontsource-variable/geist`). **Provisional** until OD-13; a change means editing `--font-sans` only. An editorial serif may later be approved for display headings.
+- **Family:** `Source Sans 3 Variable` (self-hosted via `@fontsource-variable/source-sans-3`, SIL OFL), the closest free match to Behance's type (ADR-0005). Headings bold (700), body regular. **Provisional** until OD-13; a change means editing `--font-sans` only. Geist (v1.0.0) is retired when WP-1.13 lands.
 - **Fallback:** `ui-sans-serif, system-ui, sans-serif`.
 - **Scale (Tailwind classes):**
 
@@ -143,12 +145,14 @@ All built on shadcn/ui (Radix primitives, `radix-nova` style) and restyled only 
 
 | Page | Structure |
 |---|---|
-| Home | Short editorial hero (headline + one-line value proposition) → **What + Where search** (category/keyword + location, event type optional) → compact category row (icon + label chips or small image tiles) → portfolio-led supplier sections (e.g. "Recently added in Kabankalan"), each with an honest data source → "For suppliers" band → footer. No metric cards, no fake numbers. |
+| Home / Explore (Behance feed, ADR-0005) | Slim intro line + **What + Where search** → horizontal **category chips** (All · Photography · Catering …) that filter the feed, kept in URL params → **masonry feed** of portfolio photos from published suppliers (see FeedCard) with "Load more" (not infinite scroll, so the footer stays reachable) → "For suppliers" band → footer. Organic order = newest first. No metric cards, no fake numbers. |
 | Directory / search | Sticky filter bar (desktop: left column 280px; mobile: "Filters" button → bottom Sheet with "Show N results") → result count + sort → supplier grid → pagination. All filters live in URL params. |
 | Category / Location page | H1 with real context ("Photographers serving Kabankalan City") → short helpful intro (only when real content exists) → grid → related categories/locations. No page is generated when it has zero suppliers. |
-| Supplier profile `/suppliers/{slug}` | Cover image (16:6 desktop, 4:3 mobile) → identity row (logo, name, verified badge, categories, base location, service areas) → primary CTA **Message Supplier** when a Messenger destination can be derived from the Facebook Page URL → Tabs: **Portfolio** (default) · Packages · About → contact & social section. |
-| Portfolio gallery | Uniform-ratio responsive grid (4:3 crops via `object-cover`). A masonry layout is allowed only if reading order and keyboard order are preserved. Click opens a lightbox Dialog with arrow keys, swipe and `Esc`, plus caption and alt text. |
+| Supplier profile `/suppliers/{slug}` (Behance profile) | Full-width **banner** (the cover; ~310px desktop, 160px mobile; blurred brand-blue gradient placeholder when empty) → two columns on desktop: **left info column** (320px): round **logo** overlapping the banner (128px), business name (H1), Verified badge, info list with icons (tagline, main category, base location, service areas, website/socials), primary pill **Message supplier** (when a Messenger link exists) and secondary **Send inquiry**; **right column**: underline **tabs** Work (portfolio masonry, default) · Services (packages) · About. Mobile: banner → avatar + name → info → buttons → tabs. |
+| Portfolio gallery | **Masonry** grid (CSS columns: 1 / 2 / 3 / 4 at <640 / 640 / 1024 / 1280px; 20px gap; images at natural ratio from the processed variant's width/height). DOM order = newest-first reading order, so keyboard order is preserved. Click opens a lightbox Dialog with arrow keys, swipe and `Esc`, plus caption and alt text. |
 | Inquiry form | Dialog on desktop, full-screen Sheet on mobile. Short: name, contact, event type, date, location, guests, budget (optional), message, consent. Success state confirms the inquiry was saved, says Messenger is opening, and instructs the customer to paste the copied message and tap Send; never imply automatic sending (§16). |
+
+**FeedCard [C] (ADR-0005):** image at natural ratio, `rounded` (4px), no border → below it: supplier **name** (bold, 1 line) linking to the profile, then main category (`text-sm text-muted-foreground`). Hover (desktop): slight dark scrim with the caption; the same info is always visible below the image, so nothing is hover-only. The image opens the supplier profile on the Work tab, scrolled to that photo. No view, like or appreciation counts.
 
 **SupplierCard [R]:** image (4:3, `rounded-lg`) → name (H3, truncate to 1 line) → category · location (`text-sm text-muted-foreground`) → optional "From ₱X" → at most one badge (Verified or Featured). No descriptions, stats or multiple badges. The whole card is one link, with secondary actions (save) as separate buttons that have their own labels.
 
@@ -166,6 +170,30 @@ Sidebar: **Overview · Business profile · Portfolio · Services & packages · I
 - Portfolio manager: upload dropzone (with the limit visible: "8 of 12 photos used"), drag-to-reorder grid with a keyboard alternative (move up/down buttons), caption and visibility per item, storage indicator. Items over the plan limit show a "Hidden by plan" badge.
 - Inbox pattern (inquiries and leads): list on the left with status filters, detail on the right (stacked on mobile). Status shown as text badges.
 - Forms: sectioned with headings, autosave not used; explicit "Save changes" with dirty-state warning on leave.
+
+### 11.1 Supplier profile editor (Behance own-profile pattern, ADR-0005)
+
+The supplier edits on a **preview of their public profile** at `/supplier/profile`: same banner, avatar, left column and tabs as `/suppliers/{slug}`, plus edit controls. Mapping from the Behance own-profile page (owner screenshot 2026-12-20):
+
+| Behance element | foreventsPh equivalent | Status |
+|---|---|---|
+| Banner + "Upload a banner image" pill (bottom-right, with optimal size) | Cover photo upload pill: "Upload a cover photo · best at 3200 × 600 px, JPEG/PNG/WebP/HEIC up to 50 MB" | Data exists (KI-015) |
+| Round avatar overlapping banner, click to change | Logo upload on the avatar (camera icon button) | Data exists |
+| Name | Business name | Exists |
+| Grey "+ Add …" info rows (Set availability, Add headline, Add company, location, Add website, Add LinkedIn verification) | Grey "+ Add …" rows that open the edit dialog at that field: **Add tagline**, **Add main category**, **base location** (filled rows show the value), **Add service areas**, **Add website / Facebook page**, **Get verified** | Data exists; availability, company and LinkedIn are not applicable |
+| "Edit Profile Info" primary pill | **Edit profile info** primary pill → Dialog with the existing profile sections (details, contact, categories, service areas, event types) | Data exists |
+| "Customize Profile PRO", "Try Adobe Portfolio PRO" | — | Not copied (paid upsells) |
+| "Add a verification badge" card with "Verify Now" | **Get the Verified badge** card: "Show customers your business is real. An admin reviews your documents." → **Start verification** (→ `/supplier/verification`) | Data exists (WP-1.7) |
+| Tabs: Work · Services · Adobe Stock · Moodboards · Appreciations · Your Stats · Drafts | Tabs: **Work** (portfolio) · **Services** (services & packages) · **Inquiries** (owner only) | Stock, Moodboards, Appreciations, Stats, Drafts not applicable |
+| Empty Work tab: icon, "Upload your first project", "Create a Project" | Empty Work tab: icon, **"Upload your first photos"**, "Show your best event work. Customers choose suppliers by their photos." → **Add photos** | New UI |
+| "Share Work" pill in the header | **Add photos** pill in the header for signed-in suppliers | New UI |
+| Floating **Profile checklist** (ring "1/5", collapsible, dismissible) | Floating **Profile checklist** bottom-right with a progress ring "n/6": logo · cover photo · tagline and description · at least one category · at least 3 portfolio photos · verification submitted. Each item links to its control. Computed from real data; hidden when complete | New UI |
+
+Rules: the edit controls appear only on `/supplier/profile` (never on the public page); every edit saves through the existing API; changes after publication still follow the moderation rules of WP-1.7.
+
+### 11.2 Supplier onboarding (Behance onboarding pattern)
+
+Implemented 2026-12-20 (`cff4dc7`): Google sign-in → "Welcome to foreventsPh — complete your account" card (Google name/email, business name, consent) → "What does your business offer?" category tiles at `/supplier/welcome` (multi-select up to 5, first pick = main) → dashboard. WP-1.13 restyles it to the blue look.
 
 ## 12. Admin dashboard
 
@@ -304,7 +332,7 @@ Rules: maximum three clicks from home to any supplier. Every page has a single c
 - [ ] Tests updated (role-based queries).
 
 ### 20.2 Anti-patterns that fail review
-Generic SaaS gradients · stacked oversized rounded cards · decorative metric cards on public pages · multiple badges per card · olive-heavy backgrounds · placeholder-only form labels · hover-only actions · infinite spinners without text · claims of bookings or replies the system can't know.
+Generic SaaS gradients · stacked oversized rounded cards · decorative metric cards on public pages · multiple badges per card · blue-heavy backgrounds · Behance/Adobe names, logos or assets · placeholder-only form labels · hover-only actions · infinite spinners without text · claims of bookings or replies the system can't know.
 
 ### 20.3 Exceptions
 Document any justified deviation here: component, reason, approver, date.
@@ -317,3 +345,4 @@ Document any justified deviation here: component, reason, approver, date.
 | Version | Date | Change |
 |---|---|---|
 | 1.0.0 | 2026-12-19 | Initial design system for the Laravel + React/Vite architecture; tokens implemented in `src/index.css` |
+| 1.1.0 | 2026-12-20 | ADR-0005: Behance-style look (blue `#0057FF`, Source Sans 3, pill buttons), masonry feed (§9), Behance-style supplier profile and editor (§11.1), onboarding (§11.2). Olive retired |

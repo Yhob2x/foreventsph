@@ -36,7 +36,7 @@ foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (
 ## Product rules to keep
 
 - Exact brand spelling **foreventsPh** in every user-facing string, title, email and manifest.
-- White-dominant, portfolio-first design with restrained Bright Olive `#829B27` accent and charcoal `#20231D` text, per `UI_UX_GUIDELINES.md`. Final fonts/logo pending approval.
+- Behance-style, portfolio-first design (ADR-0005): white canvas, blue `#0057FF` accent, charcoal `#20231D` text, Source Sans 3, per `UI_UX_GUIDELINES.md`. Copy Behance patterns, never its name, logo, assets, text or code. Final logo pending (OD-13).
 - Never fabricate supplier data, reviews, ratings, statistics or testimonials. Paid promotion must be labeled and must not change organic ranking.
 - Supplier verification is based on flexible evidence that the business is real; an admin manually reviews and decides. Do not request or collect PhilSys, passport, driver's license or other government-ID data (OD-02 approved 2026-12-19).
 - Customer contact details and event details are private; share with suppliers only per customer consent and platform rules (Philippine Data Privacy Act).

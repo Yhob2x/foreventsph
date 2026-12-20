@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-20: Negros locations imported (KI-008); Google-only supplier sign-in built (ADR-0004)._
+_Last updated 2026-12-20: Google-only sign-in (ADR-0004), two-step onboarding, Behance-style direction accepted (ADR-0005)._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
@@ -25,7 +25,10 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is 
 | WP-1.11 About, Contact, Terms, Privacy | Partial: `/about` and `/contact` done; Terms and Privacy wait for OD-11 | 0db457f |
 | KI-015 supplier logo and cover upload | Done (API, profile section, tests) | 51eb2e7 |
 | KI-008 Negros locations (PSGC 3Q 2026) | Done: 60 rows seeded, only Kabankalan City active | e7c26ba |
-| ADR-0004 Google-only supplier sign-in | Done in code and tests; never run against real Google (no client id yet) | uncommitted |
+| ADR-0004 Google-only supplier sign-in | Done in code and tests; client id configured locally; first real sign-in not yet confirmed | 3445e9e |
+| Uploads 50 MB / 100 MP, originals deleted; HEIC via browser conversion | Done | 3f4bedc, 2b2b315 |
+| Behance-style onboarding (account card → category tiles) | Done | cff4dc7 |
+| ADR-0005 Behance-style look, feed and profile editor | Docs only: guidelines v1.1.0, WP-1.13…1.15 planned | uncommitted |
 | WP-1.12 Phase 1 QA (Playwright E2E, accessibility, leakage) | Not started. It waits for the real-data run (§5) | — |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
@@ -64,8 +67,9 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
    - set the Google client id (§6), then register one real supplier with Google (the owner does it).
 
    Then walk the loop by hand once: the supplier registers, builds a profile (logo, cover, portfolio, services, packages) and submits evidence. The admin verifies and publishes. A guest finds the supplier by category and location and sends an inquiry. The supplier sees the inquiry in the inbox. Log each defect as a KI entry.
-2. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
-3. **WP-1.11 remainder**: when OD-11 is decided, replace the Terms and Privacy pending pages with the approved text and add the support/DPO contact to `/contact`.
+2. **WP-1.13 → WP-1.14 → WP-1.15** (ADR-0005, owner-requested before QA): blue Behance look, Behance-style supplier profile/editor, masonry feed. Specs: `docs/UI_UX_GUIDELINES.md` §1–3, §9, §11.1.
+3. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
+4. **WP-1.11 remainder**: when OD-11 is decided, replace the Terms and Privacy pending pages with the approved text and add the support/DPO contact to `/contact`.
 
 ## 6. Waiting on the owner
 
