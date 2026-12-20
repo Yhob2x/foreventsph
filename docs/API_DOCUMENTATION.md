@@ -277,6 +277,13 @@ Public, `web` middleware group, not throttled by `api`. No HTML.
 
 Public, `web` group, `throttle:60,1`. The only HTML the API returns: a page without a UI for link crawlers (Facebook, Messenger, X). Crawlers do not run the SPA, so this page carries Open Graph tags (`og:title`, `og:description`, `og:image`, `og:image:alt`, `og:url`, `twitter:card`) and then uses JavaScript to send people to `FRONTEND_URL/suppliers/{slug}#photo-{ulid}`. Data comes from the public supplier detail (§5.10), so only publicly visible fields and photos appear. A `photo` that is not public falls back to the cover or first photo. 404 when the supplier is not publicly visible. The SPA's Share button sends this URL.
 
+Previews only work when crawlers can reach the API, never on `localhost`. Production needs:
+- API `.env`: `APP_URL` = the public HTTPS API origin (`og:url` and photo URLs are built from it), `FRONTEND_URL` = the public SPA origin (redirect target).
+- SPA build: `VITE_API_ORIGIN` = the same public API origin (the Share button builds the link from it).
+- `php artisan storage:link` (or a public S3-compatible disk), so `og:image` loads without signing in.
+- If nginx serves the SPA and the API on one domain, send `/share/` to Laravel, not to the SPA's `index.html`.
+- After deploy, check a link in Facebook's Sharing Debugger (developers.facebook.com/tools/debug) and use **Scrape Again** after changes.
+
 ### 5.3 `GET /up` — Laravel liveness (framework `HealthCheck`)
 
 Registered by `withRouting(health: '/up')`; excluded from maintenance mode. It dispatches the `DiagnosingHealth` event; no listeners are registered, so **it does not check the database** — use `/api/v1/health` for dependency checks.

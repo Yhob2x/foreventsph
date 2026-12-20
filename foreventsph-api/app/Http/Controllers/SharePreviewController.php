@@ -27,7 +27,8 @@ class SharePreviewController extends Controller
         $title = ($photo['caption'] ?? null) ? "{$photo['caption']} · {$data['name']} on foreventsPh" : "{$data['name']} on foreventsPh";
         $description = Str::limit(trim((string) ($data['tagline'] ?: $data['description'] ?: 'Event supplier in Negros on foreventsPh.')), 200);
         $target = rtrim((string) config('app.frontend_url'), '/').'/suppliers/'.rawurlencode($data['slug']).($photo ? '#photo-'.rawurlencode($photo['id']) : '');
-        $shareUrl = $request->fullUrl();
+        // Built from APP_URL, not the request: behind a proxy the request can read as http or an internal host.
+        $shareUrl = rtrim((string) config('app.url'), '/').'/share/suppliers/'.rawurlencode($data['slug']).($photo ? '?photo='.rawurlencode($photo['id']) : '');
 
         $meta = [
             'og:type' => 'website',

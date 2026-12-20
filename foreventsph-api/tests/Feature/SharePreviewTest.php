@@ -38,7 +38,7 @@ class SharePreviewTest extends TestCase
 
     public function test_share_page_has_open_graph_tags_for_the_shared_photo_and_redirects_people(): void
     {
-        config(['app.frontend_url' => 'https://foreventsph.test']);
+        config(['app.frontend_url' => 'https://foreventsph.test', 'app.url' => 'https://api.foreventsph.test']);
         $supplier = Supplier::factory()->published()->create(['name' => 'Sulyap <Studio>', 'tagline' => 'Weddings in Kabankalan']);
         $this->seed(SupplierCategorySeeder::class);
         $supplier->categories()->attach(SupplierCategory::where('slug', 'photography')->firstOrFail()->id, ['is_primary' => true, 'sort_order' => 0]);
@@ -56,6 +56,7 @@ class SharePreviewTest extends TestCase
         $this->assertStringContainsString("p/{$photo->mediaAsset->ulid}/large.webp", $html);
         $this->assertStringContainsString('<meta property="og:image:alt" content="Couple under trees">', $html);
         $this->assertStringContainsString("https://foreventsph.test/suppliers/{$supplier->slug}#photo-{$photo->ulid}", $html);
+        $this->assertStringContainsString("<meta property=\"og:url\" content=\"https://api.foreventsph.test/share/suppliers/{$supplier->slug}?photo={$photo->ulid}\">", $html);
         $this->assertStringNotContainsString('<Studio>', $html);
 
         // A hidden photo's id falls back to the supplier preview, never exposing that photo.
