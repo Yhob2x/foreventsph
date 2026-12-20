@@ -66,6 +66,7 @@ export async function mockApi(page: Page, role: Role) {
   })
   await page.context().route('https://m.me/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Messenger stub</h1>' }))
   await page.route('https://accounts.google.com/**', (route) => route.abort())
+  const saved = new Set<string>() // favorites behave like the server for this page (WP-2.2)
   await page.route('**/api/v1/**', (route: Route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname.replace('/api/v1', '')
@@ -73,6 +74,10 @@ export async function mockApi(page: Page, role: Role) {
     if (request.method() === 'POST' && /^\/suppliers\/[^/]+\/inquiries$/.test(path)) {
       return json({ data: { id: inquiry.id, saved: true, spam_flagged: false, supplier_name: 'Sample Studio', messenger_url: 'https://m.me/example' } }, 201)
     }
+    const favorite = path.match(/^\/me\/favorites\/([^/]+)$/)
+    if (favorite && request.method() === 'PUT') return void saved.add(favorite[1]), route.fulfill({ status: 204 })
+    if (favorite && request.method() === 'DELETE') return void saved.delete(favorite[1]), route.fulfill({ status: 204 })
+    if (path === '/me/favorites') return json({ data: [...saved].reverse().map((slug) => ({ slug, saved_at: '2026-12-20T00:00:00Z', available: true, supplier: publicSupplier(slug) })) })
     if (request.method() !== 'GET') return json({ data: {} })
     if (path === '/me') return role === 'guest' ? json({ error: { code: 'UNAUTHENTICATED', message: 'Unauthenticated.' } }, 401) : json(me(role))
     if (path === '/portfolio') return json({ data: feed, meta: { next_cursor: null, per_page: 24 } })
