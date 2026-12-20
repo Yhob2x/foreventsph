@@ -33,6 +33,17 @@ describe('routing and layout', () => {
     await waitFor(() => expect(document.title).toBe('About · foreventsPh'))
   })
 
+  it.each([
+    ['/terms', 'foreventsPh Terms of Use'],
+    ['/privacy', 'foreventsPh Privacy Notice'],
+  ])('renders %s as a labeled draft with no invented contact address', (path, heading) => {
+    renderRoute(path)
+
+    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('Draft, pending legal review.')
+    expect(screen.getByRole('main')).not.toHaveTextContent('@')
+  })
+
   it('renders the Contact page without an invented contact address', async () => {
     renderRoute('/contact')
 

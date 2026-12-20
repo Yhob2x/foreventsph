@@ -11,7 +11,7 @@ import { VerifyEmailPage } from '@/pages/auth/verify-email'
 import { HomePage } from '@/pages/home'
 import { AboutPage } from '@/pages/about'
 import { ContactPage } from '@/pages/contact'
-import { LegalPendingPage } from '@/pages/legal-pending'
+import { PrivacyPage, TermsPage } from '@/pages/legal'
 import { NotFoundPage } from '@/pages/not-found'
 import { SupplierLoginPage } from '@/pages/supplier/login'
 
@@ -35,8 +35,8 @@ export const routes: RouteObject[] = [
     { path: 'verify-email', element: <VerifyEmailPage /> },
     { path: 'about', element: <AboutPage /> },
     { path: 'contact', element: <ContactPage /> },
-    { path: 'terms', element: <LegalPendingPage title="Terms of Use" /> },
-    { path: 'privacy', element: <LegalPendingPage title="Privacy Notice" /> },
+    { path: 'terms', element: <TermsPage /> },
+    { path: 'privacy', element: <PrivacyPage /> },
     { path: '*', element: <NotFoundPage /> },
   ] },
   { path: 'supplier', element: <RequireSupplier />, children: [{ path: 'welcome', ...page(() => import('@/pages/supplier/welcome'), 'SupplierWelcomePage') }, { ...page(() => import('@/layouts/supplier-layout'), 'SupplierLayout'), children: [

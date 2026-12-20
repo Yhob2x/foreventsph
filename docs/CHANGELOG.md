@@ -2,6 +2,22 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-1.11: draft Terms of Use and Privacy Notice (owner decision)
+
+The owner chose to show draft legal pages now; the privacy (DPO) contact stays TBD (OD-11).
+
+### Added
+- `/terms` and `/privacy` replace the "being finalised" page. Each shows a visible **"Draft, pending legal review"** notice.
+- The text is based on MASTER_BLUEPRINT §14, BUSINESS_RULES and the data the API actually collects: Google sign-in data, business profiles, verification evidence (deleted 90 days after the decision), inquiry fields, consent with its wording version, and the hashed IP. It covers RA 10173 rights and NPC breach notice within 72 hours. Retention periods are marked proposed.
+- No contact address is shown. The pages say the privacy contact will be published before launch.
+
+### Still gated
+- OD-11 legal review and a named privacy contact are still required before real users (BR-294, BR-298). The consent wording stays `draft-v1`.
+
+### Verification
+- Frontend: lint clean; typecheck passed; `npx vitest run` 82 passed (2 new legal-page tests); build passed.
+- Browser: `/privacy` at 360 px and `/terms` at 1440 px; no sideways scroll.
+
 ## 2026-12-20 - UI gaps closed; photo uploads inside the profile (owner request)
 
 ### Fixed (HANDOFF §0 gaps 2–7, UI_UX_GUIDELINES §7–§14)

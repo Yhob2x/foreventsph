@@ -51,7 +51,7 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is 
 | WP-1.9 public SPA pages and prerender | Done | 810d27b, 026a50c |
 | WP-1.10 guest inquiry, Messenger handoff, supplier inbox | Code and synthetic browser QA done. Open: OD-11 legal sign-off and owner approval of rate limits | c12239c, 66b1a5b |
 | Scope audit | Lazy-loaded private routes, frozen unused schema, rules 7–10 | 8aa68f0 |
-| WP-1.11 About, Contact, Terms, Privacy | Partial: `/about` and `/contact` done; Terms and Privacy wait for OD-11 | 0db457f |
+| WP-1.11 About, Contact, Terms, Privacy | Draft complete: `/about`, `/contact`; `/terms` and `/privacy` show labeled drafts (2026-12-20). Final text and privacy contact wait for OD-11 | 0db457f + this change |
 | KI-015 supplier logo and cover upload | Done (API, profile section, tests) | 51eb2e7 |
 | KI-008 Negros locations (PSGC 3Q 2026) | Done: 60 rows seeded, only Kabankalan City active | e7c26ba |
 | ADR-0004 Google-only supplier sign-in | Done in code and tests; client id configured locally; first real sign-in not yet confirmed | 3445e9e |
@@ -101,7 +101,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
    Google sign-in works and the owner's real test supplier exists (2026-12-20). Walk the loop by hand once: the supplier builds a profile (logo, cover, portfolio, services, packages) and submits evidence. The admin verifies and publishes. A guest finds the supplier by category and location and sends an inquiry. The supplier sees the inquiry in the inbox. Log each defect as a KI entry.
 2. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
-3. **WP-1.11 remainder**: when OD-11 is decided, replace the Terms and Privacy pending pages with the approved text and add the support/DPO contact to `/contact`.
+3. **WP-1.11 remainder**: when OD-11 is decided, replace the draft text in `src/pages/legal.tsx` with the approved text, remove the draft notice, and add the privacy (DPO) contact to `/contact`, Terms and Privacy.
 
 ## 6. Waiting on the owner
 
