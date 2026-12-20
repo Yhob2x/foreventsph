@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - Fix: website pasted into the profile-link field (owner report)
+
+### Fixed
+- The slug field was labelled "Web address", so a supplier pasted their website there and got a regex error.
+  - It is now **foreventsPh profile link**. The hint shows the full profile URL and says the website goes under Contact and links.
+  - Input containing `.`, `/` or `:` gets the message "This is your foreventsPh profile link, not your website. Add your website under Contact and links." and is not saved.
+
+### Verification
+- Frontend: lint clean; typecheck passed; `npx vitest run` 88 passed (new test for a pasted website); build passed.
+
 ## 2026-12-20 - WP-1.10: professional Messenger inquiry text (owner request)
 
 ### Changed

@@ -22,8 +22,10 @@ const schema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .min(1, 'Enter a web address.')
-    .max(160, 'Keep the web address under 160 characters.')
+    .min(1, 'Enter a profile link name.')
+    .max(160, 'Keep the profile link under 160 characters.')
+    // People paste their own website here; send them to the right field instead of a regex error.
+    .refine((v) => !/[./:]/.test(v), 'This is your foreventsPh profile link, not your website. Add your website under Contact and links.')
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and single hyphens only, for example lens-and-light.'),
   tagline: z.string().trim().max(160, 'Keep the tagline under 160 characters.'),
   description: z.string().trim().max(DESCRIPTION_MAX, 'Keep the description under 5,000 characters.'),
@@ -92,11 +94,11 @@ export function DetailsSection({ business }: { business: Business }) {
         <FormField id="biz-name" label="Business name" error={errors.name?.message} {...register('name')} />
         <FormField
           id="biz-slug"
-          label="Web address"
+          label="foreventsPh profile link"
           hint={
             slugChanged
               ? 'Links to your old address will keep working and send visitors to the new one.'
-              : 'Your profile link ends with this. Lowercase letters, numbers and hyphens.'
+              : `Your page on foreventsPh: ${window.location.origin}/suppliers/${business.slug}. Lowercase letters, numbers and hyphens. Your own website goes under Contact and links.`
           }
           error={errors.slug?.message}
           {...register('slug')}

@@ -105,7 +105,7 @@ describe('supplier business profile', () => {
     )
     await openEditor(user)
 
-    const slug = await screen.findByLabelText('Web address')
+    const slug = await screen.findByLabelText('foreventsPh profile link')
     await user.clear(slug)
     await user.type(slug, 'lens-and-light')
     expect(screen.getByText(/Links to your old address will keep working/)).toBeInTheDocument()
@@ -120,6 +120,19 @@ describe('supplier business profile', () => {
       description: null,
       years_in_business: null,
     })
+  })
+
+  it('points a pasted website to the Contact section instead of saving it as the profile link', async () => {
+    const user = userEvent.setup()
+    await openEditor(user)
+
+    const slug = await screen.findByLabelText('foreventsPh profile link')
+    await user.clear(slug)
+    await user.type(slug, 'https://sample-studio.example.test/')
+    await user.click(screen.getByRole('button', { name: 'Save details' }))
+
+    expect(await screen.findByText(/not your website\. Add your website under Contact and links/)).toBeInTheDocument()
+    expect(supplier.updateBusiness).not.toHaveBeenCalled()
   })
 
   it('saves contact details, sending empty fields as null', async () => {
