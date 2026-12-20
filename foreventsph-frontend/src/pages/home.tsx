@@ -1,10 +1,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { SearchIcon } from 'dafyn'
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Masonry } from '@/components/profile/profile-layout'
 import { FeedCard } from '@/components/public/feed-card'
+import { PhotoViewer } from '@/components/public/photo-viewer'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
@@ -51,6 +52,7 @@ export function HomePage() {
     getNextPageParam: (last) => last.meta.next_cursor,
   })
   const items = feed.data?.pages.flatMap((page) => page.data) ?? []
+  const [openPhoto, setOpenPhoto] = useState<number | null>(null)
   const withWork = categories.data?.filter((c) => c.published_supplier_count > 0) ?? []
 
   return (
@@ -118,7 +120,21 @@ export function HomePage() {
           </div>
         ) : (
           <>
-            <Masonry wide>{items.map((item) => <FeedCard key={item.id} item={item} />)}</Masonry>
+            <Masonry wide>{items.map((item, index) => <FeedCard key={item.id} item={item} onOpen={() => setOpenPhoto(index)} />)}</Masonry>
+            {openPhoto !== null && items[openPhoto] && (
+              <PhotoViewer
+                photos={items.map((item) => ({
+                  id: item.id,
+                  url: item.image.large_url,
+                  alt: item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`,
+                  caption: item.caption,
+                  supplier: { slug: item.supplier.slug, name: item.supplier.name, category: item.supplier.category?.slug ?? null },
+                }))}
+                index={openPhoto}
+                onIndex={setOpenPhoto}
+                onClose={() => setOpenPhoto(null)}
+              />
+            )}
             {feed.hasNextPage && (
               <div className="mt-8 flex justify-center">
                 <Button variant="outline" size="lg" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>

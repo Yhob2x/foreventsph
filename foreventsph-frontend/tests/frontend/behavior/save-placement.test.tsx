@@ -63,17 +63,26 @@ describe('Save placement', () => {
     expect(message.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('profile work tiles show the caption and supplier name as hover details', async () => {
+    renderRoute('/suppliers/bloom-studio')
+    const tile = await screen.findByRole('button', { name: 'Garden' })
+    const details = tile.querySelector('[data-hover-details]') as HTMLElement
+    expect(details).not.toBeNull()
+    expect(within(details).getByText('Garden')).toBeInTheDocument()
+    expect(within(details).getByText('Bloom Studio')).toBeInTheDocument()
+  })
+
   it('photo viewer shows Save', async () => {
     renderRoute('/suppliers/bloom-studio')
     await userEvent.click(await screen.findByRole('button', { name: 'Garden' }))
-    const viewer = await screen.findByRole('dialog', { name: 'Portfolio image viewer' })
+    const viewer = await screen.findByRole('dialog', { name: 'Photo by Bloom Studio' })
     expect(within(viewer).getByRole('button', { name: 'Save' })).toBeInTheDocument()
   })
 
   it('viewer More Like This opens the similar-work strip', async () => {
     renderRoute('/suppliers/bloom-studio')
     await userEvent.click(await screen.findByRole('button', { name: 'Garden' }))
-    const viewer = await screen.findByRole('dialog', { name: 'Portfolio image viewer' })
+    const viewer = await screen.findByRole('dialog', { name: 'Photo by Bloom Studio' })
     const toggle = within(viewer).getByRole('button', { name: 'More Like This' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(toggle)
@@ -93,22 +102,21 @@ describe('Save placement', () => {
     await userEvent.click(await screen.findByRole('link', { name: /Hall by Other Studio/ }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/suppliers/other-studio'))
     expect(await screen.findByRole('heading', { level: 1, name: 'Other Studio' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'Portfolio image viewer' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: /Photo by/ })).toBeNull()
   })
 
   it('viewer hides More Like This when the supplier has no category', async () => {
     disc.getSupplier.mockResolvedValue({ ...supplier, categories: [] })
     renderRoute('/suppliers/bloom-studio')
     await userEvent.click(await screen.findByRole('button', { name: 'Garden' }))
-    const viewer = await screen.findByRole('dialog', { name: 'Portfolio image viewer' })
+    const viewer = await screen.findByRole('dialog', { name: 'Photo by Bloom Studio' })
     expect(within(viewer).queryByRole('button', { name: 'More Like This' })).toBeNull()
   })
 
-  it('supplier card has a Save icon button outside the link', async () => {
+  it('supplier cards have no Save button (saving happens in the profile and the viewer)', async () => {
     renderRoute('/explore')
-    const link = await screen.findByRole('link', { name: /Bloom Studio/ })
-    const save = await screen.findByRole('button', { name: 'Save' })
-    expect(link.contains(save)).toBe(false)
+    await screen.findByRole('link', { name: /Bloom Studio/ })
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
   it('saves after sign-in when save=1', async () => {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
-import { MoreLikeThis } from '@/components/public/more-like-this'
+import { PhotoViewer, type ViewerPhoto } from '@/components/public/photo-viewer'
 import { SaveButton } from '@/components/public/save-button'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import { Button } from '@/components/ui/button'
@@ -31,13 +31,11 @@ export function SupplierPage() {
   const setTab = (next: Tab) => setParams(next === 'work' ? {} : { tab: next }, { replace: true })
   const [activeImage, setActiveImage] = useState<number | null>(null)
   const [inquiryOpen, setInquiryOpen] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
   // A More Like This link opens another profile on this same page component: close the viewer.
   const [viewedSlug, setViewedSlug] = useState(slug)
   if (viewedSlug !== slug) {
     setViewedSlug(slug)
     setActiveImage(null)
-    setMoreOpen(false)
   }
   const query = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug), enabled: !!slug })
   usePublicSeo(
@@ -84,9 +82,14 @@ export function SupplierPage() {
     ['TikTok', supplier.contact.tiktok],
     ['Website', supplier.contact.website],
   ] as const
-  const step = (delta: number) => setActiveImage((i) => (i === null ? null : (i + delta + portfolio.length) % portfolio.length))
   const web = supplier.contact.website ?? supplier.contact.facebook
-  const mainCategory = supplier.categories[0]?.slug
+  const viewerPhotos: ViewerPhoto[] = portfolio.map((item) => ({
+    id: item.id,
+    url: item.image_url,
+    alt: item.alt_text ?? item.caption ?? supplier.name,
+    caption: item.caption ?? null,
+    supplier: { slug: supplier.slug, name: supplier.name, category: supplier.categories[0]?.slug ?? null },
+  }))
 
   const side = (
     <>
@@ -138,7 +141,7 @@ export function SupplierPage() {
           {portfolio.length ? (
             <Masonry>
               {portfolio.map((item, index) => (
-                <button key={item.image_url} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setActiveImage(index)} className="block w-full scroll-mt-24 overflow-hidden rounded bg-muted">
+                <button key={item.image_url} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setActiveImage(index)} className="group relative block w-full scroll-mt-24 overflow-hidden rounded bg-muted">
                   <img
                     src={item.image_url}
                     alt={item.alt_text ?? item.caption ?? supplier.name}
@@ -148,6 +151,11 @@ export function SupplierPage() {
                     decoding="async"
                     className="h-auto w-full transition-opacity hover:opacity-90"
                   />
+                  {/* Hover details (Behance pattern); the viewer shows the same caption, so nothing is hover-only. */}
+                  <span data-hover-details aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-4 pt-12 text-left text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    {item.caption && <span className="block truncate font-semibold">{item.caption}</span>}
+                    <span className="block truncate text-sm text-white/85">{supplier.name}</span>
+                  </span>
                 </button>
               ))}
             </Masonry>
@@ -220,43 +228,13 @@ export function SupplierPage() {
         </section>
       )}
 
-      {activeImage !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Portfolio image viewer"
-          tabIndex={-1}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setActiveImage(null)
-            if (e.key === 'ArrowRight') step(1)
-            if (e.key === 'ArrowLeft') step(-1)
-          }}
-        >
-          <div className="absolute top-5 right-5 flex gap-2">
-            {mainCategory && (
-              <Button variant="outline" aria-expanded={moreOpen} aria-controls="more-like-this" onClick={() => setMoreOpen((open) => !open)}>
-                More Like This
-              </Button>
-            )}
-            <SaveButton slug={supplier.slug} variant="viewer" />
-            <Button autoFocus variant="outline" onClick={() => setActiveImage(null)}>Close</Button>
-          </div>
-          <Button variant="outline" className="absolute left-3" onClick={() => step(-1)}>Previous</Button>
-          <div className="flex max-h-full w-full max-w-5xl flex-col items-center gap-4">
-            <figure className="min-h-0">
-              <img src={portfolio[activeImage].image_url} alt={portfolio[activeImage].alt_text ?? supplier.name} className={`${moreOpen ? 'max-h-[55vh]' : 'max-h-[78vh]'} max-w-full object-contain`} />
-              <figcaption className="mt-3 text-center text-sm text-white">{portfolio[activeImage].caption}</figcaption>
-            </figure>
-            {moreOpen && mainCategory && (
-              <section id="more-like-this" aria-label="More Like This" className="w-full">
-                <h2 className="mb-2 text-sm font-semibold text-white">More Like This</h2>
-                <MoreLikeThis category={mainCategory} excludeSlug={supplier.slug} />
-              </section>
-            )}
-          </div>
-          <Button variant="outline" className="absolute right-3" onClick={() => step(1)}>Next</Button>
-        </div>
+      {activeImage !== null && portfolio[activeImage] && (
+        <PhotoViewer
+          photos={viewerPhotos}
+          index={activeImage}
+          onIndex={setActiveImage}
+          onClose={() => setActiveImage(null)}
+        />
       )}
       {inquiryOpen && supplier.contact.messenger_url && <SupplierInquiryDialog supplier={supplier} onClose={() => setInquiryOpen(false)} />}
     </ProfileLayout>

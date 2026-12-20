@@ -1,11 +1,10 @@
 import { Link } from 'react-router'
-import { SaveButton } from '@/components/public/save-button'
 import { peso } from '@/lib/format/price'
 import type { PublicSupplier } from '@/lib/public/discovery'
 export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
   const category = supplier.categories[0]?.name
   const location = supplier.base_location?.name ?? supplier.service_areas[0]?.name
-  return <div className="relative"><Link to={`/suppliers/${supplier.slug}`} className="group block rounded-xl focus-visible:outline-offset-4">
+  return <Link to={`/suppliers/${supplier.slug}`} className="group block rounded-xl focus-visible:outline-offset-4">
     <div className="aspect-[4/3] overflow-hidden rounded-lg bg-muted">
       {supplier.cover_url || supplier.logo_url ? <img src={supplier.cover_url ?? supplier.logo_url ?? ''} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Portfolio coming soon</div>}
     </div>
@@ -14,5 +13,5 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
       <p className="mt-1 text-sm text-muted-foreground">{[category, location].filter(Boolean).join(' · ') || 'Event supplier'}</p>
       {peso(supplier.min_package_price) && <p className="mt-2 text-sm font-medium">From {peso(supplier.min_package_price)}</p>}
     </div>
-  </Link><SaveButton slug={supplier.slug} variant="icon" className="absolute top-2 right-2" /></div>
+  </Link>
 }

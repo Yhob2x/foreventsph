@@ -4,13 +4,22 @@ import type { FeedItem } from '@/lib/public/feed'
 /**
  * FeedCard (UI_UX_GUIDELINES §9): photo at its natural ratio, then supplier name and main
  * category. The caption shows on hover but nothing is hover-only. No counts of any kind.
+ * A plain click opens the photo viewer in place (WP-2.2); the link still works for new tabs.
  */
-export function FeedCard({ item }: { item: FeedItem }) {
+export function FeedCard({ item, onOpen }: { item: FeedItem; onOpen?: () => void }) {
   const profile = `/suppliers/${item.supplier.slug}`
   const photo = `${profile}#photo-${item.id}`
   return (
     <article>
-      <Link to={photo} className="group relative block overflow-hidden rounded bg-muted">
+      <Link
+        to={photo}
+        className="group relative block overflow-hidden rounded bg-muted"
+        onClick={(e) => {
+          if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+          e.preventDefault()
+          onOpen()
+        }}
+      >
         <img
           src={item.image.url}
           alt={item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`}

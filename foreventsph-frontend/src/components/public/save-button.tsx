@@ -1,11 +1,11 @@
-import { HeartIcon } from 'dafyn'
+import { BookmarkIcon } from 'dafyn'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { cn } from '@/lib/utils'
 
-type Variant = 'block' | 'icon' | 'viewer'
+type Variant = 'block' | 'rail'
 
 /**
  * Save a supplier to the signed-in user's Saved list (WP-2.2). Guests go to sign-in and come back
@@ -29,19 +29,23 @@ export function SaveButton({ slug, variant, className }: { slug: string; variant
     }
     toggle(slug)
   }
-  const icon = <HeartIcon variant={saved ? 'solid' : 'line'} className={cn(saved && 'text-brand-strong')} />
+  const icon = <BookmarkIcon aria-hidden="true" variant={saved ? 'solid' : 'line'} className={cn(saved && 'text-brand-strong')} />
 
-  if (variant === 'icon') {
+  // Photo viewer side rail: round white button with the label under it (Behance pattern).
+  if (variant === 'rail') {
     return (
-      <button
-        type="button"
-        aria-pressed={saved}
-        aria-label={label}
-        onClick={onClick}
-        className={cn('flex size-11 items-center justify-center rounded-full bg-background/95 text-foreground shadow-sm hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2', className)}
-      >
-        {icon}
-      </button>
+      <div className={cn('flex flex-col items-center gap-1 text-xs font-semibold', className)}>
+        <button
+          type="button"
+          aria-pressed={saved}
+          aria-label={label}
+          onClick={onClick}
+          className="flex size-12 items-center justify-center rounded-full bg-white text-foreground hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          {icon}
+        </button>
+        <span aria-hidden="true">{label}</span>
+      </div>
     )
   }
 
@@ -49,10 +53,10 @@ export function SaveButton({ slug, variant, className }: { slug: string; variant
     <Button
       type="button"
       variant="outline"
-      size={variant === 'block' ? 'lg' : 'default'}
+      size="lg"
       aria-pressed={saved}
       onClick={onClick}
-      className={cn(variant === 'block' && 'w-full', className)}
+      className={cn('w-full', className)}
     >
       {icon}
       {label}
