@@ -68,7 +68,7 @@ export function SupplierPage() {
       <div className="mx-auto max-w-7xl px-4 py-16">
         <h1 className="text-2xl font-semibold">Supplier not found</h1>
         <p className="mt-2 text-muted-foreground">This profile is unavailable or is no longer published.</p>
-        <Link to="/explore" className="mt-4 inline-block underline">Back to suppliers</Link>
+        <Link to="/?view=suppliers" className="mt-4 inline-block underline">Back to suppliers</Link>
       </div>
     )
 

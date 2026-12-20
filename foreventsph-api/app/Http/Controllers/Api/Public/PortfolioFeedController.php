@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -25,6 +26,12 @@ class PortfolioFeedController extends Controller
             'categories' => ['sometimes', 'string', 'max:2000'],
             // "More Like This" in the photo viewer leaves out the supplier being viewed (WP-2.2).
             'exclude_supplier' => ['sometimes', 'string', 'max:160'],
+            // Home search and Filter panel (WP-2.2b): same rules as GET /suppliers; a photo matches when its supplier does.
+            'q' => ['sometimes', 'string', 'min:2', 'max:100'],
+            'location' => ['sometimes', 'string', 'max:160'],
+            'event' => ['sometimes', 'string', 'max:160'],
+            'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
+            'verified' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:48'],
             'cursor' => ['sometimes', 'string', 'max:500'],
         ]);
@@ -34,7 +41,7 @@ class PortfolioFeedController extends Controller
             ->where('moderation_status', 'approved')
             ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))
             ->whereHas('supplier', function (Builder $q) use ($filters) {
-                $q->publiclyEligible();
+                $q->publiclyEligible()->matchingDiscovery(Arr::only($filters, ['q', 'location', 'event', 'max_price', 'verified']));
                 if (! empty($filters['exclude_supplier'])) {
                     $q->where('slug', '!=', $filters['exclude_supplier']);
                 }

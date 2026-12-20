@@ -25,16 +25,17 @@ function HeaderSearch() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const q = String(new FormData(event.currentTarget).get('q') ?? '').trim()
-    void navigate(q ? `/explore?q=${encodeURIComponent(q)}` : '/explore')
+    void navigate(q ? `/?q=${encodeURIComponent(q)}` : '/')
   }
   return (
     <form role="search" onSubmit={submit} className="hidden flex-1 md:block md:max-w-xl">
-      <label htmlFor="header-search" className="sr-only">Search suppliers</label>
+      <label htmlFor="header-search" className="sr-only">Search foreventsPh</label>
       <div className="relative">
         <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
           id="header-search"
           name="q"
+          maxLength={100}
           type="search"
           placeholder="Search photographers, caterers, venues…"
           className="h-10 w-full rounded-full border border-transparent bg-muted pr-4 pl-11 text-sm placeholder:text-muted-foreground focus:border-ring focus:bg-white"
@@ -149,14 +150,14 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:gap-8 lg:px-8">
         <Link to="/" aria-label="foreventsPh home" className="shrink-0 rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
         <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-4">
-          {/* Phones use the search icon for Explore, which keeps the bar inside 360 px. */}
-          <Link to="/explore" className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
+          {/* Explore is Home since WP-2.2b; phones use the search icon, which keeps the bar inside 360 px. */}
+          <Link to="/" className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
           <Link to="/about" className={`hidden sm:inline-flex ${navLink}`}>About</Link>
         </nav>
         <HeaderSearch />
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
           {/* Phones: the search pill is hidden, so offer a search icon (UI_UX_GUIDELINES §8). */}
-          <Link to="/explore" aria-label="Search suppliers" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
+          <Link to="/" aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
             <SearchIcon aria-hidden="true" className="size-5" />
           </Link>
           {isSupplier ? (

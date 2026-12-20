@@ -96,6 +96,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 |---|---|---|---|---|
 | WP-2.1 | Customer registration, login, profile, settings, account deletion, data export | M15 | Done 2026-12-20 (Google only, ADR-0006); awaiting owner check with a real Google account | Phase 1 exit |
 | WP-2.2 | Favorites, Behance-style photo viewer and More Like This | M16 | Done in code 2026-12-20; owner check pending | WP-2.1 |
+| WP-2.2b | Explore merged into Home: search pill with a Work \| Suppliers switch, Filter panel, `GET /portfolio` filters by the supplier search filters; `/explore` redirects to `/?view=suppliers` | — | Done in code 2026-12-20; owner check pending (owner decision 2026-12-20) | WP-2.2 |
 | WP-2.3 | Portfolio appreciations and view counts (real counts only, display only, never change ranking) | — | Not started (owner decision 2026-12-20) | WP-2.2 |
 | WP-2.4 | "Best of foreventsPh": admins hand-pick portfolio photos for a curated Home section. Picks are never sold; paid "Featured" slots stay WP-4.4 | — | Not started (owner decision 2026-12-20) | WP-2.3 |
 | WP-2.5 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |

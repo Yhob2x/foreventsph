@@ -3,11 +3,14 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\LocationType;
+use App\Enums\VerificationStatus;
+use App\Models\EventType;
 use App\Models\Location;
 use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -22,18 +25,23 @@ class PortfolioFeedApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(SupplierCategorySeeder::class);
+        $this->seed([SupplierCategorySeeder::class, EventTypeSeeder::class]);
+        $province = new Location;
+        $province->forceFill([
+            'name' => 'Negros Occidental', 'slug' => 'negros-occidental', 'type' => LocationType::Province,
+            'is_active' => true, 'psgc_code' => '9910000000',
+        ])->save();
         $this->city = new Location;
         $this->city->forceFill([
             'name' => 'City of Kabankalan', 'slug' => 'kabankalan-city', 'type' => LocationType::City,
-            'is_active' => true, 'psgc_code' => '9920000000',
+            'is_active' => true, 'psgc_code' => '9920000000', 'parent_id' => $province->id, 'province_id' => $province->id,
         ])->save();
     }
 
-    private function supplier(string $category = 'photography', bool $published = true): Supplier
+    private function supplier(string $category = 'photography', bool $published = true, array $attributes = []): Supplier
     {
         $factory = Supplier::factory();
-        $supplier = ($published ? $factory->published() : $factory)->create();
+        $supplier = ($published ? $factory->published() : $factory)->create($attributes);
         $supplier->categories()->attach(SupplierCategory::where('slug', $category)->firstOrFail()->id, ['is_primary' => true, 'sort_order' => 0]);
         $supplier->serviceAreas()->attach($this->city->id);
 
@@ -125,5 +133,50 @@ class PortfolioFeedApiTest extends TestCase
 
         $this->getJson('/api/v1/portfolio?categories=catering,photography')->assertOk()->assertJsonCount(2, 'data');
         $this->getJson('/api/v1/portfolio?categories=catering')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_feed_filters_by_supplier_search_words(): void
+    {
+        $bloom = $this->supplier(attributes: ['name' => 'Bloom Studio']);
+        $this->photo($bloom);
+        $this->photo($this->supplier('catering', attributes: ['name' => 'Lechon House']));
+
+        $this->getJson('/api/v1/portfolio?q=Bloom')->assertOk()
+            ->assertJsonPath('data.*.supplier.slug', [$bloom->slug]);
+    }
+
+    public function test_feed_filters_by_location_including_province_towns(): void
+    {
+        $local = $this->supplier();
+        $this->photo($local);
+        $elsewhere = $this->supplier();
+        $other = new Location;
+        $other->forceFill(['name' => 'Cebu City', 'slug' => 'cebu-city', 'type' => LocationType::City, 'is_active' => true, 'psgc_code' => '0720000000'])->save();
+        $elsewhere->serviceAreas()->sync([$other->id]);
+        $this->photo($elsewhere);
+
+        $this->getJson('/api/v1/portfolio?location=kabankalan-city')->assertOk()
+            ->assertJsonPath('data.*.supplier.slug', [$local->slug]);
+        $this->getJson('/api/v1/portfolio?location=negros-occidental')->assertOk()
+            ->assertJsonPath('data.*.supplier.slug', [$local->slug]);
+        $this->getJson('/api/v1/portfolio?location=nowhere')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_feed_filters_by_event_price_and_verified(): void
+    {
+        $match = $this->supplier(attributes: ['min_package_price' => '3500.00', 'verification_status' => VerificationStatus::Verified]);
+        $match->eventTypes()->attach(EventType::where('slug', 'wedding')->value('id'));
+        $this->photo($match);
+        $this->photo($this->supplier(attributes: ['min_package_price' => '8500.00']));
+
+        foreach (['event=wedding', 'max_price=5000', 'verified=1'] as $filter) {
+            $this->getJson("/api/v1/portfolio?{$filter}")->assertOk()
+                ->assertJsonPath('data.*.supplier.slug', [$match->slug]);
+        }
+    }
+
+    public function test_feed_rejects_a_one_character_search(): void
+    {
+        $this->getJson('/api/v1/portfolio?q=a')->assertUnprocessable();
     }
 }

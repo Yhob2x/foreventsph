@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-2.2b Explore merged into Home
+
+### Added
+- API: `GET /portfolio` accepts `q`, `location`, `event`, `max_price`, `verified` with the same rules as `GET /suppliers`. `Supplier::scopeMatchingDiscovery` holds those conditions for both endpoints, so a photo matches when its supplier matches.
+- SPA: Home search pill with a **Work | Suppliers** switch, a **Filter** button (location, event type, budget, verified; sort on Suppliers) and the category chips, all in URL params. The Suppliers tab shows the supplier list and its total. For you pauses while a search or filter is active.
+
+### Changed
+- `/explore` redirects to `/?view=suppliers` with its filters; the directory page and its prerendered page are removed. The header search and links point to Home. `UI_UX_GUIDELINES.md` Home row updated (owner decision 2026-12-20).
+
+### Verification
+- See `progress/HANDOFF.md` §3.
+
 ## 2026-12-20 - WP-2.2 favorites, photo viewer and More Like This
 
 ### Added

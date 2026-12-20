@@ -1,0 +1,125 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as authApi from '@/lib/auth/api'
+import * as discovery from '@/lib/public/discovery'
+import * as feed from '@/lib/public/feed'
+import { createMe } from '../fixtures/me'
+import { renderRoute } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/auth/api')>()
+  return { ...actual, fetchMe: vi.fn() }
+})
+vi.mock('@/lib/public/discovery', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/public/discovery')>()
+  return { ...actual, listSuppliers: vi.fn() }
+})
+vi.mock('@/lib/public/feed', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/public/feed')>()
+  return { ...actual, getFeed: vi.fn() }
+})
+vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
+  return {
+    ...actual,
+    listCategories: vi.fn(async () => [{ slug: 'photography', name: 'Photography', published_supplier_count: 1 }]),
+    listLocations: vi.fn(async () => []),
+    listEventTypes: vi.fn(async () => []),
+  }
+})
+vi.mock('@/lib/system/health', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/system/health')>()
+  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
+})
+
+const photo = {
+  id: '01jfeed000000000000000001',
+  caption: null,
+  alt_text: 'Garden wedding',
+  image: { url: 'https://example.test/1.webp', width: 800, height: 600, large_url: 'https://example.test/1-l.webp' },
+  supplier: { slug: 'bloom-studio', name: 'Bloom Studio', category: { slug: 'photography', name: 'Photography' } },
+}
+const lastFeedFilters = () => vi.mocked(feed.getFeed).mock.calls.at(-1)?.[2]?.filters ?? {}
+const search = (location: string) => new URLSearchParams(location.split('?')[1] ?? '')
+
+describe('Home search, Work | Suppliers switch and Filter panel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(authApi.fetchMe).mockResolvedValue(null)
+    vi.mocked(feed.getFeed).mockResolvedValue({ data: [photo], meta: { next_cursor: null, per_page: 24 } })
+    vi.mocked(discovery.listSuppliers).mockResolvedValue({
+      data: [{ slug: 'bloom-studio', name: 'Bloom Studio', tagline: 'Garden weddings', verification_status: 'verified', public_portfolio_count: 1, categories: [{ slug: 'photography', name: 'Photography' }], base_location: { slug: 'kabankalan-city', name: 'Kabankalan City' }, service_areas: [], event_types: [], services: [], packages: [], portfolio: [], contact: {} }],
+      meta: { current_page: 1, last_page: 1, per_page: 12, total: 1 },
+    } as unknown as Awaited<ReturnType<typeof discovery.listSuppliers>>)
+  })
+
+  it('searching on Work filters the photo feed', async () => {
+    const { router } = renderRoute('/')
+    await userEvent.type(await screen.findByLabelText('Search work and suppliers'), 'bloom{Enter}')
+    await waitFor(() => expect(router.state.location.search).toBe('?q=bloom'))
+    await waitFor(() => expect(lastFeedFilters()).toMatchObject({ q: 'bloom' }))
+  })
+
+  it('a one-letter search is not sent', async () => {
+    renderRoute('/?q=a')
+    expect(await screen.findByRole('link', { name: /Garden wedding/ })).toBeInTheDocument()
+    expect(lastFeedFilters().q).toBeUndefined()
+  })
+
+  it('the Suppliers switch shows the supplier list with the same filters', async () => {
+    const { router } = renderRoute('/?q=bloom&location=kabankalan-city')
+    await userEvent.click(await screen.findByRole('radio', { name: 'Suppliers' }))
+    await waitFor(() => {
+      const params = search(router.state.location.pathname + router.state.location.search)
+      expect(params.get('view')).toBe('suppliers')
+      expect(params.get('q')).toBe('bloom')
+      expect(params.get('location')).toBe('kabankalan-city')
+    })
+    expect(await screen.findByRole('link', { name: /Bloom Studio/ })).toBeInTheDocument()
+    expect(discovery.listSuppliers).toHaveBeenCalledWith(expect.objectContaining({ q: 'bloom', location: 'kabankalan-city' }))
+    expect(screen.getByRole('status')).toHaveTextContent('1 suppliers found')
+  })
+
+  it('the Filter panel writes filters to the address', async () => {
+    const { router } = renderRoute('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    const panel = document.getElementById('home-filters') as HTMLElement
+    expect(within(panel).queryByLabelText('Sort by')).toBeNull()
+    await userEvent.click(within(panel).getByLabelText('Verified suppliers'))
+    await userEvent.click(within(panel).getByRole('button', { name: 'Apply filters' }))
+    await waitFor(() => expect(search(router.state.location.search).get('verified')).toBe('1'))
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
+  })
+
+  it('For you turns off while searching', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [], interests: ['photography'] }))
+    renderRoute('/?q=bloom')
+    const forYou = await screen.findByRole('link', { name: 'For you' })
+    expect(forYou).not.toHaveAttribute('aria-current')
+    await waitFor(() => expect(vi.mocked(feed.getFeed).mock.calls.at(-1)?.[2]?.followed).toEqual([]))
+  })
+
+  it('focus returns to the Filter button after Apply', async () => {
+    renderRoute('/')
+    const button = await screen.findByRole('button', { name: 'Filter' })
+    await userEvent.click(button)
+    await userEvent.click(within(document.getElementById('home-filters') as HTMLElement).getByRole('button', { name: 'Apply filters' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Filter/ })))
+  })
+
+  it('invalid filter values in the address are ignored, not sent', async () => {
+    renderRoute(`/?max_price=abc&verified=x&q=${'a'.repeat(101)}`)
+    expect(await screen.findByRole('link', { name: /Garden wedding/ })).toBeInTheDocument()
+    expect(lastFeedFilters()).toEqual(expect.not.objectContaining({ max_price: expect.anything() }))
+    expect(lastFeedFilters().verified).toBeUndefined()
+    expect(lastFeedFilters().q).toBeUndefined()
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
+  })
+
+  it('For you leaves the search, so it can be picked while searching', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [], interests: ['photography'] }))
+    renderRoute('/?q=bloom&verified=1')
+    expect(await screen.findByRole('link', { name: 'For you' })).toHaveAttribute('href', '/')
+  })
+})

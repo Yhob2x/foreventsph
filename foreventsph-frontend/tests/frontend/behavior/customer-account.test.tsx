@@ -92,7 +92,7 @@ describe('customer accounts (WP-2.1)', () => {
     await user.click(show)
     await waitFor(() => expect(api.setInterests).toHaveBeenCalledWith(['photography']))
     expect(await screen.findByRole('link', { name: 'For you' })).toHaveAttribute('aria-current', 'true')
-    expect(feedApi.getFeed).toHaveBeenLastCalledWith('', null, { followed: ['photography'] })
+    expect(feedApi.getFeed).toHaveBeenLastCalledWith('', null, { followed: ['photography'], filters: {} })
   })
 
   it('new planner who tapped Save goes back to that profile after topics, also when skipping', async () => {

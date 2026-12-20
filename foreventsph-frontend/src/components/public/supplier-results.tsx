@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { SupplierCard } from '@/components/public/supplier-card'
 import type { SupplierPage } from '@/lib/public/discovery'
 export function SupplierResults({ result, onPage }: { result: SupplierPage; onPage: (page: number) => void }) {
-  if (!result.data.length) return <div className="rounded-xl border border-border bg-muted/40 px-6 py-12 text-center"><h2 className="text-lg font-semibold">No suppliers found</h2><p className="mt-2 text-sm text-muted-foreground">Try another search or remove a filter.</p><Link to="/explore" className="mt-4 inline-flex min-h-11 items-center font-medium text-brand-strong underline underline-offset-4">Clear filters</Link></div>
+  if (!result.data.length) return <div className="rounded-xl border border-border bg-muted/40 px-6 py-12 text-center"><h2 className="text-lg font-semibold">No suppliers found</h2><p className="mt-2 text-sm text-muted-foreground">Try another search or remove a filter.</p><Link to="/?view=suppliers" className="mt-4 inline-flex min-h-11 items-center font-medium text-brand-strong underline underline-offset-4">Clear filters</Link></div>
   return <>
     <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{result.data.map(supplier => <SupplierCard key={supplier.slug} supplier={supplier} />)}</div>
     <nav aria-label="Supplier result pages" className="mt-10 flex items-center justify-between gap-4">

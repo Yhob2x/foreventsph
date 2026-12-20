@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-20: **Phase 1 signed off. Phase 2: WP-2.1 checked by the owner; WP-2.2 favorites + Behance-style photo viewer done in code and merged into local `main` (not pushed; owner check pending).** Icons switched to Dafyn. Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
+_Last updated 2026-12-20: **Phase 1 signed off. Phase 2: WP-2.1 checked by the owner; WP-2.2 favorites + Behance-style photo viewer on `main` (pushed; owner check pending); WP-2.2b Explore merged into Home done in code on branch `wp-2-2b-explore-on-home` (owner check pending).** Icons switched to Dafyn. Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
@@ -8,14 +8,14 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
 
-**Now:** Phase 1 signed off (2026-12-20). Launch preparation (§6) waits on owner decisions; admin two-factor sign-in is done. The owner then started **Phase 2**: WP-2.1 customer accounts passed the owner's check (2026-12-20). WP-2.2 is done in code and merged into local `main` (not pushed) and waits for the owner's check (§5 step 0). **Next WPs:** WP-2.3 appreciations and view counts, WP-2.4 "Best of foreventsPh" admin picks. **Open owner question:** merge Explore into Home as one feed (does search filter the photo feed, or keep a supplier list?).
+**Now:** Phase 1 signed off (2026-12-20). Launch preparation (§6) waits on owner decisions; admin two-factor sign-in is done. The owner then started **Phase 2**: WP-2.1 customer accounts passed the owner's check (2026-12-20). WP-2.2 is on `main` and waits for the owner's check (§5 step 0). WP-2.2b (Explore merged into Home: search pill with a Work | Suppliers switch, Filter panel, `/explore` redirects to `/?view=suppliers`) is done in code on branch `wp-2-2b-explore-on-home` and waits for the owner's check (§5 step 0b). **Next WPs:** WP-2.3 appreciations and view counts, WP-2.4 "Best of foreventsPh" admin picks.
 
 **Behance reference (copy patterns, never name/logo/assets/text):** the owner's Behance screenshots (2026-12-20) are the reference. The mapping lives in `docs/UI_UX_GUIDELINES.md` §9 (feed, profile) and §11.1 (own-profile editor table). In short:
 
 | Behance | foreventsPh | Where |
 |---|---|---|
 | Top bar: logo, Explore, search pill, Share Work, avatar | Wordmark, Explore, About, search, **Share work**, avatar menu (one `SiteHeader` for all pages) | `src/components/layout/site-header.tsx` |
-| Home/Explore masonry project feed | Home masonry feed of real portfolio photos, category chips, Load more | `src/pages/home.tsx`, `GET /api/v1/portfolio` |
+| Home/Explore masonry project feed, search pill with Projects/People, Filter | Home masonry feed of real portfolio photos, search pill with **Work \| Suppliers**, **Filter** panel, category chips, Load more (`/explore` redirects here, WP-2.2b) | `src/pages/home.tsx`, `GET /api/v1/portfolio` |
 | Profile: banner, round avatar, name, grey "+ Add …" rows, Edit Profile Info, verification card | Same, for the business (cover, logo, tagline, category, location, service areas, website, Verified badge) | `src/pages/supplier/profile.tsx`, `src/components/profile/` |
 | Profile tabs Work · Services · … · Your Stats · Drafts | Work · Services · Inquiries │ Verification · Dashboard, all under the same header | `/supplier/{slug}/…` |
 | Floating Profile Checklist | Floating checklist from the API completeness score | `src/components/profile/profile-checklist.tsx` |
@@ -85,7 +85,13 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 - Frontend: `src/components/supplier/images-section.tsx` on `/supplier/profile`. The uploads stay disabled until the supplier confirms image rights.
 - Known limit: after a replacement, public pages show no logo or cover until the new image is processed (a few seconds with a worker running).
 
-## 3. Latest verification (2026-12-20, WP-2.2)
+## 3. Latest verification (2026-12-20, WP-2.2b)
+
+- API: `php artisan test` **179 passed**; `vendor/bin/pint --test` passed. No migration.
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **141 passed (25 files)**; `npm run build` + prerender passed (6 routes, no `/explore`); `npx playwright test` **44 passed** (E2E-04 now searches on Home and switches to Suppliers).
+
+### Earlier (WP-2.2)
+
 
 - API: `php artisan test` **175 passed**; `vendor/bin/pint --test` passed. Local DB migrated (`favorites`, additive; 37 migrations).
 - Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **135 passed (24 files)**; `npm run build` + prerender passed; `npx playwright test` **44 passed** (E2E-06 save flow, `/account/saved` layout).
@@ -110,6 +116,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 ## 5. Next steps (in order)
 
 0. **WP-2.2 owner check:** sign in as a customer, click a Home feed photo: the viewer opens in place. Try More Like This, Copy link, Message, Save, Share. Open **Saved** from the avatar menu. On a profile, check Save under Message supplier and the hover details on Work.
+0b. **WP-2.2b owner check:** on branch `wp-2-2b-explore-on-home`, open http://localhost:5173/. Search "photo": the photo feed narrows. Click **Suppliers**: the supplier list shows with the same search. Open **Filter**, pick a location or tick Verified, Apply: the button shows the count. Open http://localhost:5173/explore: it lands on the Suppliers tab. Then decide on merging the branch into `main`.
 0a. ~~**WP-2.1 owner check:**~~ passed 2026-12-20. with `composer dev` and Vite running, open http://localhost:5173/sign-in in a private window and sign in with a Google account that is not the supplier account. Accept the terms, choose "I'm planning an event", pick topics, and check the **For you** feed. Then try **Account settings** (save a mobile number, Download my data). Deleting a test account is safe; it cannot sign in again and is anonymized after 30 days. Supplier accounts cannot be deleted from the page. Next WP after the check: WP-2.2 favorites.
 1. **Phase 1 signed off (2026-12-20).** The real-data run passed on 2026-12-20 with the owner's real supplier and a local admin:
    - Google sign-in, then the profile was built (logo, cover, portfolio, services, packages).
