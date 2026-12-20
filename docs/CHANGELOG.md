@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-20 - WP-1.14 follow-up: supplier top bar replaces the sidebar
+
+### Changed
+- Supplier area uses the public Behance-style top bar (Explore, About, search) plus a **Share work** pill and an avatar menu (business name → own profile, Services and packages, Manage photos, Inquiries, Verification, Dashboard, Sign out) instead of the dashboard sidebar. The supplier's sections are profile tabs: Work · Services · Inquiries | Verification · Dashboard. The admin area keeps the sidebar.
+- One shared top bar (`SiteHeader`) for public and supplier pages: a signed-in supplier now sees their avatar menu and **Share work** on Home, Explore and About instead of "Sign in" (the session was never lost; the public header just ignored it). Admins see an Admin link.
+- Supplier sections open as tabs inside the own profile (banner and info column stay): `/supplier/{slug}/services`, `/inquiries`, `/verification`, `/dashboard`. Old addresses (`/supplier`, `/supplier/services-packages`, `/supplier/inquiries`, `/supplier/verification`) redirect to the matching tab.
+- The supplier's own profile lives at `/supplier/{business-slug}` (e.g. `/supplier/my-business`); `/supplier/profile` and `?business=` links redirect there. Sign-in and onboarding now land on it instead of the dashboard. Page title is the business name.
+
+### Verification
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npm test` 78 passed (15 files); `npm run build` passed.
+- Seen in a browser at 1440 px and 390 px with a mocked API (no real supplier account yet).
+
 ## 2026-12-20 - WP-1.15 Masonry portfolio feed on Home
 
 ### Added

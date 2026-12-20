@@ -4,7 +4,7 @@ function isSafePath(value: string, area: string): boolean {
 
 /** Only same-app supplier paths are accepted as a post-login redirect (no open redirects). */
 export function safeSupplierRedirect(value: string | null): string {
-  return value && isSafePath(value, '/supplier') ? value : '/supplier'
+  return value && isSafePath(value, '/supplier') ? value : '/supplier/profile'
 }
 
 /** Only same-app admin paths (never /admin/login itself) are accepted after an admin signs in. */

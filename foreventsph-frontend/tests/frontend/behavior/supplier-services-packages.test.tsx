@@ -28,6 +28,15 @@ vi.mock('@/lib/supplier/api', async (importOriginal) => {
   }
 })
 
+vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
+  return { ...actual, listCategories: vi.fn(async () => []), listEventTypes: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
+})
+vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
+  return { ...actual, getPortfolio: vi.fn(async () => []) }
+})
+
 const auth = vi.mocked(authApi)
 const supplier = vi.mocked(supplierApi)
 const businessId = '01jfake0000000000000000001'
@@ -74,9 +83,13 @@ beforeEach(() => {
 
 describe('supplier services and packages', () => {
   it('shows separate service and package catalogues with empty states', async () => {
-    renderRoute('/supplier/services-packages')
+    const { router } = renderRoute('/supplier/services-packages')
 
     expect(await screen.findByRole('heading', { name: 'Services and packages' })).toBeInTheDocument()
+    // Opens as a tab of the supplier's own profile, under the same header.
+    expect(router.state.location.pathname).toBe('/supplier/test-supplier/services')
+    expect(screen.getByRole('heading', { level: 1, name: 'Test Supplier' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Services' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText(/No services added yet/)).toBeInTheDocument()
     expect(screen.getByText(/No packages added yet/)).toBeInTheDocument()
   })

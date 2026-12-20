@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { useMe } from '@/hooks/use-me'
 
 /**
@@ -8,9 +8,13 @@ import { useMe } from '@/hooks/use-me'
 export function useActiveBusiness() {
   const { data: me } = useMe()
   const [params, setParams] = useSearchParams()
+  const { slug } = useParams()
   const businesses = me?.suppliers ?? []
   const requested = params.get('business')
-  const active = businesses.find((business) => business.id === requested) ?? businesses[0] ?? null
+  const active = businesses.find((business) => business.id === requested) ??
+    businesses.find((business) => business.slug === slug) ??
+    businesses[0] ??
+    null
 
   const select = (id: string) => {
     const next = new URLSearchParams(params)

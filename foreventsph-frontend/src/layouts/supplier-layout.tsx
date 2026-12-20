@@ -1,14 +1,17 @@
-import { DashboardShell } from '@/components/layout/dashboard-shell'
+import { Outlet } from 'react-router'
+import { SiteHeader } from '@/components/layout/site-header'
 
-const NAV = [
-  { to: '/supplier', label: 'Overview', end: true },
-  { to: '/supplier/profile', label: 'Business profile' },
-  { to: '/supplier/services-packages', label: 'Services and packages' },
-  { to: '/supplier/portfolio', label: 'Portfolio' },
-  { to: '/supplier/inquiries', label: 'Inquiries' },
-  { to: '/supplier/verification', label: 'Verification' },
-]
-
+/** Supplier area (ADR-0005): the site's top bar; the supplier's sections are tabs on their profile. */
 export function SupplierLayout() {
-  return <DashboardShell area="Supplier" homeTo="/supplier" signInPath="/supplier/login" nav={NAV} />
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow">
+        Skip to content
+      </a>
+      <SiteHeader />
+      <main id="main" className="min-w-0 flex-1">
+        <Outlet />
+      </main>
+    </div>
+  )
 }

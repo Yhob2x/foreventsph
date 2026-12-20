@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { SupplierTabRedirect } from '@/components/supplier/tab-redirect'
 import { RequireAdmin } from '@/components/auth/require-admin'
 import { RequireSupplier } from '@/components/auth/require-supplier'
 import { PublicLayout } from '@/layouts/public-layout'
@@ -39,12 +40,19 @@ export const routes: RouteObject[] = [
     { path: '*', element: <NotFoundPage /> },
   ] },
   { path: 'supplier', element: <RequireSupplier />, children: [{ path: 'welcome', ...page(() => import('@/pages/supplier/welcome'), 'SupplierWelcomePage') }, { ...page(() => import('@/layouts/supplier-layout'), 'SupplierLayout'), children: [
-    { index: true, ...page(() => import('@/pages/supplier/overview'), 'SupplierOverviewPage') },
+    { index: true, element: <SupplierTabRedirect tab="dashboard" /> },
     { path: 'profile', ...page(() => import('@/pages/supplier/profile'), 'SupplierProfilePage') },
-    { path: 'inquiries', ...page(() => import('@/pages/supplier/inquiries'), 'SupplierInquiriesPage') },
-    { path: 'services-packages', ...page(() => import('@/pages/supplier/services-packages'), 'SupplierServicesPackagesPage') },
+    { path: 'inquiries', element: <SupplierTabRedirect tab="inquiries" /> },
+    { path: 'services-packages', element: <SupplierTabRedirect tab="services" /> },
     { path: 'portfolio', ...page(() => import('@/pages/supplier/portfolio'), 'SupplierPortfolioPage') },
-    { path: 'verification', ...page(() => import('@/pages/supplier/verification'), 'SupplierVerificationPage') },
+    { path: 'verification', element: <SupplierTabRedirect tab="verification" /> },
+    // The supplier's own profile lives at their business slug; /supplier/profile redirects there.
+    { path: ':slug', ...page(() => import('@/pages/supplier/profile'), 'SupplierProfilePage'), children: [
+      { path: 'services', ...page(() => import('@/pages/supplier/services-packages'), 'SupplierServicesPackagesPage') },
+      { path: 'inquiries', ...page(() => import('@/pages/supplier/inquiries'), 'SupplierInquiriesPage') },
+      { path: 'verification', ...page(() => import('@/pages/supplier/verification'), 'SupplierVerificationPage') },
+      { path: 'dashboard', ...page(() => import('@/pages/supplier/overview'), 'SupplierOverviewPage') },
+    ] },
   ] }] },
   { path: 'admin', element: <RequireAdmin />, children: [{ ...page(() => import('@/layouts/admin-layout'), 'AdminLayout'), children: [
     { index: true, ...page(() => import('@/pages/admin/overview'), 'AdminOverviewPage') },

@@ -25,7 +25,7 @@ export function SupplierWelcomePage() {
     mutationFn: () => replaceSelection(active!.id, 'categories', selected),
     onSuccess: (business) => {
       saved(business)
-      void navigate('/supplier', { replace: true })
+      void navigate('/supplier/profile', { replace: true })
     },
   })
 
@@ -94,7 +94,7 @@ export function SupplierWelcomePage() {
                 ? `${selected.length} selected. That is the maximum.`
                 : `${selected.length} selected. Nice work!`}
           </p>
-          <Link to="/supplier" className="text-sm text-muted-foreground underline underline-offset-4">
+          <Link to="/supplier/profile" className="text-sm text-muted-foreground underline underline-offset-4">
             Skip for now
           </Link>
           <Button size="lg" disabled={selected.length === 0 || mutation.isPending || !active} onClick={() => mutation.mutate()}>

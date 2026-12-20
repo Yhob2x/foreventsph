@@ -1,8 +1,26 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-20: Google-only sign-in (ADR-0004), two-step onboarding, Behance-style direction accepted (ADR-0005)._
+_Last updated 2026-12-20: Behance-style UI built (WP-1.13–1.15 plus supplier top bar and profile tabs). Next: the real-data run, then WP-1.12 QA._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
+
+## 0. Goal and what we are building now
+
+**Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
+
+**Now building:** the Behance-style UX (ADR-0005) on top of the finished Phase 1 code. Done: blue look, supplier profile/editor, masonry feed, shared top bar, profile tabs. **Next is not more UI:** run the Phase 1 loop once with the owner's real test supplier and a real admin (§5), log defects, then WP-1.12 QA.
+
+**Behance reference (copy patterns, never name/logo/assets/text):** the owner's Behance screenshots (2026-12-20) are the reference. The mapping lives in `docs/UI_UX_GUIDELINES.md` §9 (feed, profile) and §11.1 (own-profile editor table). In short:
+
+| Behance | foreventsPh | Where |
+|---|---|---|
+| Top bar: logo, Explore, search pill, Share Work, avatar | Wordmark, Explore, About, search, **Share work**, avatar menu (one `SiteHeader` for all pages) | `src/components/layout/site-header.tsx` |
+| Home/Explore masonry project feed | Home masonry feed of real portfolio photos, category chips, Load more | `src/pages/home.tsx`, `GET /api/v1/portfolio` |
+| Profile: banner, round avatar, name, grey "+ Add …" rows, Edit Profile Info, verification card | Same, for the business (cover, logo, tagline, category, location, service areas, website, Verified badge) | `src/pages/supplier/profile.tsx`, `src/components/profile/` |
+| Profile tabs Work · Services · … · Your Stats · Drafts | Work · Services · Inquiries │ Verification · Dashboard, all under the same header | `/supplier/{slug}/…` |
+| Floating Profile Checklist | Floating checklist from the API completeness score | `src/components/profile/profile-checklist.tsx` |
+| Onboarding: account card → interests tiles | Google account card → category tiles | `src/pages/supplier/welcome.tsx` |
+| Not copied | PRO upsells, Adobe Stock, Moodboards, Appreciations, Jobs, likes/views counters | — |
 
 ## 1. Current state
 
@@ -31,7 +49,8 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.10. WP-1.11 is 
 | ADR-0005 Behance-style look, feed and profile editor (docs) | Done: guidelines v1.1.0 | f3360f2 |
 | WP-1.13 Behance visual refresh (blue, Source Sans 3, pill buttons, header) | Done | 54f6a8a |
 | WP-1.14 Behance-style supplier profile and own-profile editor | Done in code and tests; not yet seen with a real supplier | 6055787 |
-| WP-1.15 masonry portfolio feed on Home (`GET /portfolio`) | Done; Explore still shows the supplier directory | see git log |
+| WP-1.15 masonry portfolio feed on Home (`GET /portfolio`) | Done; Explore still shows the supplier directory | bf6977a |
+| WP-1.14 follow-up: shared top bar, profile at `/supplier/{slug}`, sections as profile tabs, sign-in lands on profile | Done; owner signed in with Google and created a real test business | see git log |
 | WP-1.12 Phase 1 QA (Playwright E2E, accessibility, leakage) | Not started. It waits for the real-data run (§5) | — |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
@@ -43,13 +62,13 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 - Frontend: `src/components/supplier/images-section.tsx` on `/supplier/profile`. The uploads stay disabled until the supplier confirms image rights.
 - Known limit: after a replacement, public pages show no logo or cover until the new image is processed (a few seconds with a worker running).
 
-## 3. Latest verification (2026-12-19, KI-015 code)
+## 3. Latest verification (2026-12-20, supplier top bar and profile tabs)
 
-- API: `php artisan test` **143 passed (909 assertions)**; `vendor/bin/pint --test` passed.
-- Frontend: `npm run lint` 0 warnings; `npm run typecheck` passed; `npm test` **75 passed (14 files)**; `npm run build` + prerender passed. Prerender produced `/`, `/explore` and `/about`; local data is empty (KI-008).
-- Main JS bundle 616.37 kB (193.87 kB gzip). The remainder is shared libraries. KI-004 stays open.
-- Live local server: the new logo/cover routes are registered, and an unauthenticated POST returns 401. `GET /api/v1/health` returns 200.
-- Never run: any authenticated flow in a browser. There is no admin account and no approved test supplier. No real upload was processed by a live queue worker.
+- API (WP-1.15): `php artisan test` **146 passed**; `vendor/bin/pint --test` passed.
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npm test` **79 passed (15 files)**, two full runs; `npm run build` + prerender passed.
+- Browser: Home with the live API (empty state); supplier profile and Services tab at 1440/390 px with a mocked API (Playwright route interception, no DB writes). The owner's real Google sign-in works and the profile shows the real business.
+- Never run: admin verification/publication with a real admin, a real upload through a live queue worker, a guest inquiry to a real supplier.
+- Dev tip: if a page goes blank or loses its header after edits, Vite served a stale module; touch the file or hard-refresh (Ctrl+F5).
 
 ## 4. Local environment
 
@@ -66,19 +85,16 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 ## 5. Next steps (in order)
 
 1. **Real-data run of the Phase 1 loop** (CLAUDE.md rule 10). It is required before WP-1.12. Locations are loaded. It needs the owner to:
-   - create the admin account (see §4);
-   - set the Google client id (§6), then register one real supplier with Google (the owner does it).
+   - create the admin account (see §4).
 
-   Then walk the loop by hand once: the supplier registers, builds a profile (logo, cover, portfolio, services, packages) and submits evidence. The admin verifies and publishes. A guest finds the supplier by category and location and sends an inquiry. The supplier sees the inquiry in the inbox. Log each defect as a KI entry.
+   Google sign-in works and the owner's real test supplier exists (2026-12-20). Walk the loop by hand once: the supplier builds a profile (logo, cover, portfolio, services, packages) and submits evidence. The admin verifies and publishes. A guest finds the supplier by category and location and sends an inquiry. The supplier sees the inquiry in the inbox. Log each defect as a KI entry.
 2. **WP-1.12**: Playwright E2E-01…E2E-05, accessibility, responsive and API-leakage checks. Fold in the existing synthetic browser scripts; do not add one script per WP.
 3. **WP-1.11 remainder**: when OD-11 is decided, replace the Terms and Privacy pending pages with the approved text and add the support/DPO contact to `/contact`.
 
 ## 6. Waiting on the owner
 
-- A Google OAuth client id (Google Cloud Console → Credentials → OAuth client ID → Web application; authorized JavaScript origin `http://localhost:5173`). Put it in `foreventsph-api/.env` as `GOOGLE_CLIENT_ID` and `foreventsph-frontend/.env` as `VITE_GOOGLE_CLIENT_ID`. Open the SPA at `localhost`, not `127.0.0.1`.
-- **Google currently rejects the sign-in button** with "The given origin is not allowed for the given client ID": add `http://localhost:5173` (and `http://localhost`) under Authorized JavaScript origins on that OAuth client; it can take a few minutes to apply.
 - Admin email, and running `app:create-admin` yourself.
-- Registering the one real test supplier (owner does it).
+- Filling the real test supplier profile with real photos, services and packages for the real-data run (queue worker running).
 - OD-11: legal sign-off on the consent, Terms and Privacy wording, plus the DPO/privacy contact.
 - Approval of the provisional inquiry rate limits: 5/hour per IP, 3/day per contact per supplier.
 - Review of the `/about` copy (built only from confirmed blueprint wording).

@@ -1,0 +1,129 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { LogOut, Search } from 'lucide-react'
+import type { FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { BrandWordmark } from '@/components/layout/brand-wordmark'
+import { useActiveBusiness } from '@/hooks/use-active-business'
+import { useBusiness } from '@/hooks/use-business'
+import { useMe } from '@/hooks/use-me'
+import { logout, meQueryKey } from '@/lib/auth/api'
+
+const MENU = [
+  { to: '/services', label: 'Services and packages' },
+  { to: '/inquiries', label: 'Inquiries' },
+  { to: '/verification', label: 'Verification' },
+  { to: '/dashboard', label: 'Dashboard' },
+]
+
+const menuItem = 'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm hover:bg-muted'
+const navLink = 'inline-flex min-h-11 items-center px-2 text-base font-bold hover:text-brand-strong'
+const pill = 'inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-brand-hover'
+
+function HeaderSearch() {
+  const navigate = useNavigate()
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const q = String(new FormData(event.currentTarget).get('q') ?? '').trim()
+    void navigate(q ? `/explore?q=${encodeURIComponent(q)}` : '/explore')
+  }
+  return (
+    <form role="search" onSubmit={submit} className="hidden flex-1 md:block md:max-w-xl">
+      <label htmlFor="header-search" className="sr-only">Search suppliers</label>
+      <div className="relative">
+        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          id="header-search"
+          name="q"
+          type="search"
+          placeholder="Search photographers, caterers, venues…"
+          className="h-10 w-full rounded-full border border-transparent bg-muted pr-4 pl-11 text-sm placeholder:text-muted-foreground focus:border-ring focus:bg-white"
+        />
+      </div>
+    </form>
+  )
+}
+
+/** Signed-in supplier: "Share work" pill and avatar menu (business name, sections, sign out). */
+function SupplierAccount() {
+  const { active } = useActiveBusiness()
+  const business = useBusiness(active?.id)
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const signOut = useMutation({
+    mutationFn: () => logout(),
+    onSettled: () => {
+      queryClient.setQueryData(meQueryKey, null)
+      void navigate('/supplier/login', { replace: true })
+    },
+  })
+  const name = active?.name ?? 'My profile'
+  const logo = business.data?.logo?.url
+
+  return (
+    <>
+      <Link to="/supplier/portfolio" className={`hidden sm:inline-flex ${pill}`}>Share work</Link>
+      <details className="relative">
+        <summary
+          aria-label="Account menu"
+          className="flex size-10 cursor-pointer list-none items-center justify-center overflow-hidden rounded-full bg-brand-subtle text-sm font-bold text-brand-strong [&::-webkit-details-marker]:hidden"
+        >
+          {logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}
+        </summary>
+        <div
+          onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
+          className="absolute right-0 z-40 mt-2 w-64 rounded-lg border border-border bg-white p-2 shadow-md"
+        >
+          <Link to={active ? `/supplier/${active.slug}` : '/supplier/profile'} className="block rounded-md px-3 py-2 hover:bg-muted">
+            <span className="block truncate font-semibold">{name}</span>
+            <span className="text-sm text-muted-foreground">View your profile</span>
+          </Link>
+          <hr className="my-2 border-border" />
+          {active && MENU.map((item) => (
+            <Link key={item.to} to={`/supplier/${active.slug}${item.to}`} className={menuItem}>{item.label}</Link>
+          ))}
+          <Link to="/supplier/portfolio" className={menuItem}>Manage photos</Link>
+          <hr className="my-2 border-border" />
+          <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
+            <LogOut aria-hidden="true" className="size-4" />
+            {signOut.isPending ? 'Signing out…' : 'Sign out'}
+          </button>
+        </div>
+      </details>
+    </>
+  )
+}
+
+/**
+ * One Behance-style top bar for the whole site (ADR-0005): wordmark, Explore, About, search, and
+ * on the right either the guest links or the signed-in account.
+ */
+export function SiteHeader() {
+  const { data: me } = useMe()
+  const isSupplier = !!me?.roles.includes('supplier')
+  const isAdmin = !!me && (me.roles.includes('admin') || me.roles.includes('super_admin'))
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-border bg-white">
+      <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-4 px-4 sm:px-6 lg:gap-8 lg:px-8">
+        <Link to="/" aria-label="foreventsPh home" className="shrink-0 rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
+        <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-4">
+          <Link to="/explore" className={navLink}>Explore</Link>
+          <Link to="/about" className={`hidden sm:inline-flex ${navLink}`}>About</Link>
+        </nav>
+        <HeaderSearch />
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          {isSupplier ? (
+            <SupplierAccount />
+          ) : isAdmin ? (
+            <Link to="/admin" className={pill}>Admin</Link>
+          ) : (
+            <>
+              <Link to="/supplier/login" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong sm:inline-flex">Sign in</Link>
+              <Link to="/supplier/register" className={pill}>For suppliers</Link>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  )
+}

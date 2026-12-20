@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Camera, Globe, ImageUp, MapPin, Navigation, Plus, ShieldCheck, Tag, Upload } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, Navigate, NavLink, useNavigate, useOutlet, useParams } from 'react-router'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
@@ -20,6 +20,16 @@ import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
 import { getPortfolio, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+
+/** Profile tabs (Behance-style): each opens under the same banner and info column. */
+const TABS = [
+  { label: 'Work', path: '' },
+  { label: 'Services', path: '/services' },
+  { label: 'Inquiries', path: '/inquiries' },
+  { label: '|', path: '', divider: true },
+  { label: 'Verification', path: '/verification' },
+  { label: 'Dashboard', path: '/dashboard' },
+]
 
 /** Section anchors inside the edit dialog, keyed by completeness item (ProfileCompleteness.php). */
 const ANCHOR: Record<string, string> = {
@@ -47,9 +57,11 @@ function AddRow({ icon, label, onClick }: { icon: ReactNode; label: string; onCl
  * Behance-style edit controls. Every change saves through the existing profile endpoints.
  */
 export function SupplierProfilePage() {
-  usePageTitle('Business profile')
   const navigate = useNavigate()
   const { active } = useActiveBusiness()
+  const { slug } = useParams()
+  const outlet = useOutlet()
+  usePageTitle(active?.name ?? 'Business profile')
   const business = useBusiness(active?.id)
   const entitlements = useEntitlements(active?.id)
   const portfolio = useQuery({ queryKey: portfolioKey(active?.id ?? ''), queryFn: () => getPortfolio(active!.id), enabled: !!active })
@@ -67,8 +79,12 @@ export function SupplierProfilePage() {
   }, [editAt])
 
   if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
+  // Keep the URL on the business slug (e.g. /supplier/yobiii), including after a business switch.
+  if (slug !== active.slug) return <Navigate to={`/supplier/${active.slug}`} replace />
 
   const failed = [business, categories, eventTypes, places].find((q) => q.isError)
+  // A tab still works on its own when the profile header cannot load.
+  if (failed && outlet) return <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">{outlet}</div>
   if (failed)
     return (
       <div className="px-4 py-8 sm:px-6">
@@ -157,42 +173,53 @@ export function SupplierProfilePage() {
         side={side}
       >
         <ProfileTabs label="Your profile">
-          <span role="tab" aria-selected="true" className={tabClass(true)}>Work</span>
-          <Link role="tab" aria-selected="false" to="/supplier/services-packages" className={tabClass(false)}>Services</Link>
-          <Link role="tab" aria-selected="false" to="/supplier/inquiries" className={tabClass(false)}>Inquiries</Link>
+          {TABS.map((tab) =>
+            tab.divider ? (
+              <span key={tab.label} aria-hidden="true" className="my-3 w-px shrink-0 bg-border" />
+            ) : (
+              <NavLink key={tab.label} role="tab" end to={`/supplier/${data.slug}${tab.path}`} className={({ isActive }) => tabClass(isActive)}>
+                {tab.label}
+              </NavLink>
+            ),
+          )}
         </ProfileTabs>
 
+        {outlet ? (
+          // Tab pages keep their own layout; drop their page padding inside the profile column.
+          <div className="pt-6 [&>div]:mx-0 [&>div]:max-w-none [&>div]:px-0 [&>div]:py-0 sm:[&>div]:px-0">{outlet}</div>
+        ) : (
         <section className="pt-6">
-          <h2 className="sr-only">Your portfolio</h2>
-          {portfolio.isPending ? (
-            <p role="status" className="text-muted-foreground">Loading your photos…</p>
-          ) : items.length === 0 ? (
-            <div className="flex flex-col items-center rounded-lg border border-dashed border-border bg-muted/50 px-6 py-20 text-center">
-              <Upload aria-hidden="true" className="size-12 text-brand" />
-              <h3 className="mt-4 text-xl font-semibold">Upload your first photos</h3>
-              <p className="mt-2 max-w-md text-muted-foreground">Show your best event work. Customers choose suppliers by their photos.</p>
-              <Button variant="outline" size="lg" className="mt-6" onClick={() => void navigate('/supplier/portfolio')}>Add photos</Button>
-            </div>
-          ) : (
-            <>
-              <div className="mb-5 flex justify-end">
-                <Button asChild variant="outline"><Link to="/supplier/portfolio">Add or manage photos</Link></Button>
+            <h2 className="sr-only">Your portfolio</h2>
+            {portfolio.isPending ? (
+              <p role="status" className="text-muted-foreground">Loading your photos…</p>
+            ) : items.length === 0 ? (
+              <div className="flex flex-col items-center rounded-lg border border-dashed border-border bg-muted/50 px-6 py-20 text-center">
+                <Upload aria-hidden="true" className="size-12 text-brand" />
+                <h3 className="mt-4 text-xl font-semibold">Upload your first photos</h3>
+                <p className="mt-2 max-w-md text-muted-foreground">Show your best event work. Customers choose suppliers by their photos.</p>
+                <Button variant="outline" size="lg" className="mt-6" onClick={() => void navigate('/supplier/portfolio')}>Add photos</Button>
               </div>
-              <Masonry>
-                {items.map((item) => {
-                  const image = item.image.card ?? item.image.thumb
-                  return image ? (
-                    <img key={item.id} src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full rounded" />
-                  ) : (
-                    <p key={item.id} className="flex aspect-[4/3] items-center justify-center rounded bg-muted text-sm text-muted-foreground">
-                      {item.processing_status === 'failed' ? 'Could not process' : 'Processing…'}
-                    </p>
-                  )
-                })}
-              </Masonry>
-            </>
-          )}
-        </section>
+            ) : (
+              <>
+                <div className="mb-5 flex justify-end">
+                  <Button asChild variant="outline"><Link to="/supplier/portfolio">Add or manage photos</Link></Button>
+                </div>
+                <Masonry>
+                  {items.map((item) => {
+                    const image = item.image.card ?? item.image.thumb
+                    return image ? (
+                      <img key={item.id} src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full rounded" />
+                    ) : (
+                      <p key={item.id} className="flex aspect-[4/3] items-center justify-center rounded bg-muted text-sm text-muted-foreground">
+                        {item.processing_status === 'failed' ? 'Could not process' : 'Processing…'}
+                      </p>
+                    )
+                  })}
+                </Masonry>
+              </>
+            )}
+          </section>
+        )}
       </ProfileLayout>
 
       <ProfileChecklist

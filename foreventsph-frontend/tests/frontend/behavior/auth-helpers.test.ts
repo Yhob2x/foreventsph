@@ -7,10 +7,10 @@ import { createMe } from '../fixtures/me'
 describe('safeSupplierRedirect', () => {
   it.each([
     ['/supplier/profile', '/supplier/profile'],
-    [null, '/supplier'],
-    ['https://evil.example/supplier', '/supplier'],
-    ['//evil.example', '/supplier'],
-    ['/admin', '/supplier'],
+    [null, '/supplier/profile'],
+    ['https://evil.example/supplier', '/supplier/profile'],
+    ['//evil.example', '/supplier/profile'],
+    ['/admin', '/supplier/profile'],
   ])('%s -> %s', (input, expected) => {
     expect(safeSupplierRedirect(input)).toBe(expected)
   })

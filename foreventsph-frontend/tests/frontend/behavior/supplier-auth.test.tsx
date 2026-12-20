@@ -72,15 +72,23 @@ describe('supplier Google sign-in', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in to your supplier account' })).toBeInTheDocument()
   })
 
-  it('opens the dashboard for a returning supplier', async () => {
+  it('keeps a signed-in supplier signed in on public pages', async () => {
+    api.fetchMe.mockResolvedValue(createMe())
+    renderRoute('/about')
+
+    expect(await screen.findByLabelText('Account menu')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('opens the business profile for a returning supplier', async () => {
     const user = userEvent.setup()
     api.googleSignIn.mockResolvedValue(createMe())
     api.fetchMe.mockResolvedValue(createMe())
-    renderRoute('/supplier/login')
+    const { router } = renderRoute('/supplier/login')
 
     await user.click(screen.getByRole('button', { name: 'Continue with Google' }))
 
-    expect(await screen.findByRole('heading', { name: 'Test Supplier' })).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/supplier/test-supplier'))
     expect(api.googleSignIn).toHaveBeenCalledWith({ credential: 'google-token' })
   })
 

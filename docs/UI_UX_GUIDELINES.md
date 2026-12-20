@@ -165,7 +165,7 @@ Layout: public header + account sub-navigation (tabs on mobile, left list on des
 
 ## 11. Supplier dashboard (Phases 1–3)
 
-Sidebar: **Overview · Business profile · Portfolio · Services & packages · Inquiries · Leads · Proposals · Analytics · Subscription · Settings**.
+**No sidebar** (owner decision 2026-12-20). The supplier uses the site's top bar (Explore, About, search, **Share work** pill, avatar menu) and works inside their own profile at `/supplier/{business-slug}`. Sections are profile tabs: **Work · Services · Inquiries | Verification · Dashboard** (later: Leads, Proposals, Analytics, Subscription as more tabs or avatar-menu items). Sign-in lands on the profile.
 - Overview: profile completeness checklist (actionable), publication/verification status banner, new inquiries and leads counts, recent activity. Numbers are real, or the card is hidden.
 - Portfolio manager: upload dropzone (with the limit visible: "8 of 12 photos used"), drag-to-reorder grid with a keyboard alternative (move up/down buttons), caption and visibility per item, storage indicator. Items over the plan limit show a "Hidden by plan" badge.
 - Inbox pattern (inquiries and leads): list on the left with status filters, detail on the right (stacked on mobile). Status shown as text badges.
@@ -173,7 +173,7 @@ Sidebar: **Overview · Business profile · Portfolio · Services & packages · I
 
 ### 11.1 Supplier profile editor (Behance own-profile pattern, ADR-0005)
 
-The supplier edits on a **preview of their public profile** at `/supplier/profile`: same banner, avatar, left column and tabs as `/suppliers/{slug}`, plus edit controls. Mapping from the Behance own-profile page (owner screenshot 2026-12-20):
+The supplier edits on a **preview of their public profile** at `/supplier/{business-slug}` (`/supplier/profile` redirects there): same banner, avatar, left column and tabs as `/suppliers/{slug}`, plus edit controls. Mapping from the Behance own-profile page (owner screenshot 2026-12-20):
 
 | Behance element | foreventsPh equivalent | Status |
 |---|---|---|
@@ -184,12 +184,12 @@ The supplier edits on a **preview of their public profile** at `/supplier/profil
 | "Edit Profile Info" primary pill | **Edit profile info** primary pill → Dialog with the existing profile sections (details, contact, categories, service areas, event types) | Data exists |
 | "Customize Profile PRO", "Try Adobe Portfolio PRO" | — | Not copied (paid upsells) |
 | "Add a verification badge" card with "Verify Now" | **Get the Verified badge** card: "Show customers your business is real. An admin reviews your documents." → **Start verification** (→ `/supplier/verification`) | Data exists (WP-1.7) |
-| Tabs: Work · Services · Adobe Stock · Moodboards · Appreciations · Your Stats · Drafts | Tabs: **Work** (portfolio) · **Services** (services & packages) · **Inquiries** (owner only) | Stock, Moodboards, Appreciations, Stats, Drafts not applicable |
+| Tabs: Work · Services · Adobe Stock · Moodboards · Appreciations · Your Stats · Drafts | Tabs: **Work** · **Services** · **Inquiries** │ **Verification** · **Dashboard** (owner only after the divider, like Your Stats · Drafts). Each tab opens under the same banner and info column (`/supplier/{slug}/services` …) | Done 2026-12-20; Stock, Moodboards, Appreciations not applicable |
 | Empty Work tab: icon, "Upload your first project", "Create a Project" | Empty Work tab: icon, **"Upload your first photos"**, "Show your best event work. Customers choose suppliers by their photos." → **Add photos** | New UI |
-| "Share Work" pill in the header | **Add photos** pill in the header for signed-in suppliers | New UI |
+| "Share Work" pill + avatar menu in the header | **Share work** pill (→ photo manager) and avatar menu (business name → profile, sections, Sign out) on every page while signed in | Done 2026-12-20 |
 | Floating **Profile checklist** (ring "1/5", collapsible, dismissible) | Floating **Profile checklist** bottom-right with a progress ring "n/6": logo · cover photo · tagline and description · at least one category · at least 3 portfolio photos · verification submitted. Each item links to its control. Computed from real data; hidden when complete | New UI |
 
-Rules: the edit controls appear only on `/supplier/profile` (never on the public page); every edit saves through the existing API; changes after publication still follow the moderation rules of WP-1.7.
+Rules: the edit controls appear only on the supplier's own profile (never on the public page); every edit saves through the existing API; changes after publication still follow the moderation rules of WP-1.7.
 
 ### 11.2 Supplier onboarding (Behance onboarding pattern)
 
