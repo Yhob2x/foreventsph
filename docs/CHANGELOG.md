@@ -2,6 +2,34 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-22 - WP-2.3a UX and trust fixes
+
+### Added
+- Public profile: "N years in business" and "Events: …" in the info column; a **Share** button next to Save (Web Share, else copies the `/share/suppliers/{slug}` link and says "Link copied" or "Copy failed").
+- Supplier inbox: status chips (All · New · Viewed · Responded · Closed) and Previous/Next paging over the existing paginated API; each card shows its own "Updating…" state.
+- Admin publication review shows thumbnails of every photo (hidden ones included) and asks for reasons in a dialog with a text box instead of browser prompts. The admin overview links to both review queues.
+- Supplier photos: several files can be chosen at once; they upload one after another with a status per file. Captions and alternative text are edited in place; delete asks in a dialog.
+- API (additive): `srcset` on feed `image`, profile `portfolio[]` and `preview_photos[]`, built from the real widths of the `thumb`/`card`/`large` variants; admin `GET /admin/suppliers/{supplier}` `portfolio[]` adds `id` and `thumb_url`.
+
+### Changed
+- Photo cap (owner decision 2026-12-22): photos the supplier hid no longer count toward `portfolio.max_photos`; visible and hidden-by-plan photos still do. Showing a hidden photo again re-checks the cap under the supplier row lock and returns 422 when the plan is full. The usage shown to the supplier uses the same count.
+- The inquiry dialog uses the Radix dialog: focus stays inside, Escape closes it, focus returns to the button that opened it, and it fills the screen on phones. The Messenger handoff is unchanged.
+- Header account menus close on Escape and on a click outside; admins get a Sign out on public pages. Header search, checklist buttons, viewer avatar and photo-manager buttons are at least 44 px.
+- Category and location pages use Home's toolbar (Filter panel, search with Work | Suppliers, Sort) with their own category or location fixed. A real location with no suppliers says "No suppliers serve {name} yet." instead of "Location not available".
+- Home names the open area from the active locations (one active city or municipality, else "Negros") instead of a fixed "Kabankalan City".
+- Images: `srcset` and `sizes` on Home cards, supplier-card strips, profile Work tiles, More Like This and the photo viewer (which also gets width, height and `decoding="async"`); the feed-card logo loads lazily.
+- Supplier dashboard shows the active business; profile links go straight to the slug URLs; the tagline row shows the Plus icon only while empty.
+
+### Removed
+- `components/public/discovery-filters.tsx` (replaced by Home's Filter panel), `components/system/api-status.tsx` (unused), the unused `masonry` FeedCard variant, and the unused `listCategorySuppliers`/`listLocationSuppliers` client calls. The Home tests formerly in `api-status.test.tsx` now live in `home-page.test.tsx`.
+
+### Fixed
+- The inbox empty state no longer mentions a "contact verification" step that does not exist (OD-03).
+- Profile Work tiles use the photo id as their React key.
+
+### Verification
+- `php artisan test` 216 passed; `vendor/bin/pint --test` passed; `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` 181 passed (28 files); `npm run build` passed; `npm run test:e2e` 46 passed.
+
 ## 2026-12-22 - One Laravel app with React through Inertia (ADR-0007)
 
 ### Changed
