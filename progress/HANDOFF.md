@@ -1,6 +1,6 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-22: **foreventsPh is now one Laravel app with React pages through Inertia (ADR-0007), merged into `main` and pushed (`1bcab60`).** Before that: Phase 1 signed off; Phase 2 WP-2.1 checked; WP-2.2, WP-2.2b, WP-2.2c and WP-2.3 are on `main` and wait for the owner's check (§5). **WP-2.3a** (UX and trust fixes from the 2026-12-22 audit) is done in code on branch `audit-fixes` and waits for the owner's check (§5 step 0e). Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
+_Last updated 2026-12-22: **foreventsPh is now one Laravel app with React pages through Inertia (ADR-0007), merged into `main` and pushed (`1bcab60`).** Before that: Phase 1 signed off; Phase 2 WP-2.1 checked; WP-2.2, WP-2.2b, WP-2.2c and WP-2.3 are on `main` and wait for the owner's check (§5). **WP-2.3a** (UX and trust fixes from the 2026-12-22 audit) is done in code on branch `audit-fixes` and waits for the owner's check (§5 step 0e). **WP-2.4** ("Best of foreventsPh" admin picks) is done in code on the same branch (§5 step 0f, needs `php artisan migrate`). Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
@@ -17,7 +17,7 @@ The owner approved converting the two apps into one traditional Laravel app (ADR
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
 
-**Now:** Phase 1 signed off (2026-12-20). Launch preparation (§6) waits on owner decisions; admin two-factor sign-in is done. The owner then started **Phase 2**: WP-2.1 customer accounts passed the owner's check (2026-12-20). WP-2.2 is on `main` and waits for the owner's check (§5 step 0). WP-2.2b (Explore merged into Home: search pill with a Work | Suppliers switch, Filter panel, `/explore` redirects to `/?view=suppliers`) is on `main` and waits for the owner's check (§5 step 0b). WP-2.2c (Filter side panel, switch inside the search pill, sort, photo chips, uniform grid with endless scroll, fixed footer bar on Home) and WP-2.3 (appreciations and view counts) are on `main` and wait for the owner's check (§5 steps 0c, 0d). WP-2.3a is on branch `audit-fixes` (§5 step 0e). **Next WP:** WP-2.4 "Best of foreventsPh" admin picks.
+**Now:** Phase 1 signed off (2026-12-20). Launch preparation (§6) waits on owner decisions; admin two-factor sign-in is done. The owner then started **Phase 2**: WP-2.1 customer accounts passed the owner's check (2026-12-20). WP-2.2 is on `main` and waits for the owner's check (§5 step 0). WP-2.2b (Explore merged into Home: search pill with a Work | Suppliers switch, Filter panel, `/explore` redirects to `/?view=suppliers`) is on `main` and waits for the owner's check (§5 step 0b). WP-2.2c (Filter side panel, switch inside the search pill, sort, photo chips, uniform grid with endless scroll, fixed footer bar on Home) and WP-2.3 (appreciations and view counts) are on `main` and wait for the owner's check (§5 steps 0c, 0d). WP-2.3a and WP-2.4 ("Best of foreventsPh" admin picks) are on branch `audit-fixes` (§5 steps 0e, 0f).
 
 **Behance reference (copy patterns, never name/logo/assets/text):** the owner's Behance screenshots (2026-12-20) are the reference. The mapping lives in `docs/UI_UX_GUIDELINES.md` §9 (feed, profile) and §11.1 (own-profile editor table). In short:
 
@@ -85,7 +85,8 @@ Phase 1 MVP (Kabankalan City). The code is complete through WP-1.12; WP-1.11's T
 | Admin two-factor sign-in (launch prep) | Done; the owner set it up on the local admin | c670f2f |
 | WP-2.2 favorites, photo viewer, More Like This | Done in code and tests (on `main`): `/me/favorites` API, Save under Message supplier, `/account/saved`, Behance-style `PhotoViewer` from Home feed and profile (More Like This, Copy link, Message, Save, Share), hover details on profile work, `exclude_supplier` feed filter. Spec/plan in `docs/superpowers/` | 8cc4b85…this change |
 | WP-2.2b, WP-2.2c, WP-2.3 | Explore merged into Home; Behance Explore layout; appreciations and view counts. On `main` | see git log |
-| WP-2.3a UX and trust fixes (2026-12-22 audit) | Done in code and tests on branch `audit-fixes`; owner check pending (§5 step 0e). Supplier-hidden photos no longer count toward the photo cap (owner decision 2026-12-22) | this change |
+| WP-2.3a UX and trust fixes (2026-12-22 audit) | Done in code and tests on branch `audit-fixes`; owner check pending (§5 step 0e). Supplier-hidden photos no longer count toward the photo cap (owner decision 2026-12-22) | see git log |
+| WP-2.4 "Best of foreventsPh" | Done in code and tests on branch `audit-fixes`; owner check pending (§5 step 0f). Migration `2026_12_22_130000_add_curation_to_portfolio_items` (additive) | this change |
 
 Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2e7` (KI-015) and `95d33a4` (HANDOFF rewrite) have empty messages. The table above maps them to work packages. New commits must name the WP (CLAUDE.md rule 7).
 
@@ -96,7 +97,13 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 - Frontend: `resources/js/components/supplier/images-section.tsx` on `/supplier/profile`. The uploads stay disabled until the supplier confirms image rights.
 - Known limit: after a replacement, public pages show no logo or cover until the new image is processed (a few seconds with a worker running).
 
-## 3. Latest verification (2026-12-22, WP-2.3a)
+## 3. Latest verification (2026-12-22, WP-2.4)
+
+- API: `php artisan test` **224 passed**; `vendor/bin/pint --test` passed. One additive migration, run on the local DB.
+- Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **188 passed (29 files)**; `npm run build` passed; `npm run test:e2e` **48 passed**.
+- Not done: no browser screenshot pass and no real-data run (owner check §5 step 0f).
+
+### Earlier (2026-12-22, WP-2.3a)
 
 - API: `php artisan test` **216 passed**; `vendor/bin/pint --test` passed. No migration.
 - Frontend: `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` **181 passed (28 files)**; `npm run build` passed; `npm run test:e2e` **46 passed**.
@@ -132,7 +139,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 ## 4. Local environment
 
-- XAMPP MariaDB 10.11.20 on 127.0.0.1:3306, database `foreventsph`. All 40 migrations have run (the latest, `2026_12_22_120000_convert_two_factor_secrets_for_fortify`, is additive). WP-2.3a adds none. Do not use the MySQL 8 service on port 3307.
+- XAMPP MariaDB 10.11.20 on 127.0.0.1:3306, database `foreventsph`. All 41 migrations have run (the latest, `2026_12_22_130000_add_curation_to_portfolio_items` from WP-2.4, is additive). Do not use the MySQL 8 service on port 3307.
 - One app at the repo root: `composer dev` runs the server (http://localhost:8000), the queue worker and Vite together; open http://localhost:8000. Use `localhost`, not `127.0.0.1`: Google sign-in needs an authorized origin.
 - `QUEUE_CONNECTION=database`. `composer dev` starts the app on port 8000, Vite **and** the queue worker that processes portfolio, logo and cover images; Ctrl+C stops all three. Without the worker, photos stay "Processing". Restart `php artisan serve` after pulling 2026-12-20: it now keeps Windows `TEMP`/`TMP`, without which every upload failed with "Cannot reach the foreventsPh server". No worker is left running. Uploads accept up to 50 MB / 100 MP; the worker compresses to WebP and deletes the original.
 - The local php.ini (find it with `php --ini`) was raised to `upload_max_filesize = 50M`, `post_max_size = 55M` on 2026-12-20. Restart `php artisan serve` after php.ini changes.
@@ -149,6 +156,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 0c. **WP-2.2c owner check:** on `main`, open http://localhost:8000/. Click **Filter**: the left panel opens; pick a category or tick Verified and the grid changes at once; Escape closes it. Check the photo chips, the Sort menu (Suppliers tab), Personalize your feed (signed in), and scroll down: more work loads by itself and the footer bar stays at the bottom. 
 0d. **WP-2.3 owner check:** on `main` (its two tables and counters are migrated). Sign in as a customer, open a Home photo and click **Appreciate**: the button turns blue and the count shows on the card. Open the **Suppliers** tab: each card shows four photos, the logo, badges, the real totals and **Message**.
 0e. **WP-2.3a owner check:** on branch `audit-fixes`, run `composer dev` (no migration). (1) Open a supplier profile: years in business and Events show when set; **Share** opens the share sheet or copies the link. (2) Click **Message supplier**: Tab stays in the form, Escape closes it; on a phone it fills the screen; the Messenger flow is unchanged. (3) As the supplier, choose several photos at once on Manage photos and watch each upload; edit a caption in place; Delete asks in a dialog. Hide a photo: the "photos used" count drops; at the limit, **Show** on a hidden photo is refused. (4) In Inquiries, try the status chips. (5) As admin, open Publication review: photo thumbnails show, and Reject/Unpublish ask for a reason in a dialog; the admin overview links to both queues. (6) Open `/categories/photography` and `/locations/kabankalan-city`: Home's toolbar with the category or location fixed. (7) The avatar menu closes on Escape or a click outside. Then decide on merging `audit-fixes` into `main`.
+0f. **WP-2.4 owner check:** on branch `audit-fixes`, run `php artisan migrate` (adds `portfolio_items.curated_at` and `curated_by_user_id`, additive), then `composer dev`. (1) Open http://localhost:8000/: no Best of row while there are no picks. (2) As admin, open Publication review, status Published, Inspect a supplier: each public photo has **Add to Best of**; click it (it turns to **In Best of**). (3) Home now shows **Best of foreventsPh** above the Work grid; a click opens the photo viewer. A search, filter, category or sort hides the row; the Latest work order is unchanged. (4) Open **Best of foreventsPh** in the admin menu: the pick is listed; **Remove** takes it off Home. (5) Suspend or unpublish that supplier: its picks leave Home by themselves.
 0a. ~~**WP-2.1 owner check:**~~ passed 2026-12-20. with `composer dev` and Vite running, open http://localhost:8000/sign-in in a private window and sign in with a Google account that is not the supplier account. Accept the terms, choose "I'm planning an event", pick topics, and check the **For you** feed. Then try **Account settings** (save a mobile number, Download my data). Deleting a test account is safe; it cannot sign in again and is anonymized after 30 days. Supplier accounts cannot be deleted from the page. Next WP after the check: WP-2.2 favorites.
 1. **Phase 1 signed off (2026-12-20).** The real-data run passed on 2026-12-20 with the owner's real supplier and a local admin:
    - Google sign-in, then the profile was built (logo, cover, portfolio, services, packages).

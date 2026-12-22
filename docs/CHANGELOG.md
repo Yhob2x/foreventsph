@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-22 - WP-2.4 "Best of foreventsPh"
+
+### Added
+- Admins pick portfolio photos for a labeled **Best of foreventsPh** row on Home, above the Work grid. The row shows only on the plain Work tab (no search, filter, category or sort) and only when at least one pick exists; it never says "Featured" (reserved for paid placement, BR-251, BR-253). Picks are never sold and do not change the default feed order or any ranking.
+- Migration `2026_12_22_130000_add_curation_to_portfolio_items` (additive): `portfolio_items.curated_at` (nullable, indexed) and `curated_by_user_id` (nullable FK users, null on delete).
+- API: `POST` / `DELETE /api/v1/admin/portfolio/{item}/curate` (`suppliers.moderate`, admin 2FA), idempotent, audited as `portfolio.curated` / `portfolio.uncurated` (ids only). Picking a photo that is not publicly visible returns `422 PHOTO_NOT_PUBLIC`. `GET /api/v1/portfolio?curated=1` lists picks that are still publicly visible, newest pick first; a pick whose supplier is no longer public drops out by itself. Admin supplier detail `portfolio[]` adds `publicly_visible` and `curated`.
+- Admin: an **Add to Best of** / **In Best of** toggle on each public photo in Publication review, and a new **Best of foreventsPh** page (`/admin/best-of`) listing current picks with Remove.
+
+### Verification
+- `php artisan test` 224 passed; `vendor/bin/pint --test` passed; `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` 188 passed (29 files); `npm run build` passed; `npm run test:e2e` 48 passed.
+
 ## 2026-12-22 - WP-2.3a UX and trust fixes
 
 ### Added
