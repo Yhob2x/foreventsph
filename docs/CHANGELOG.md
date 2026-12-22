@@ -2,6 +2,27 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-3.1 Matching engine and lead distribution
+
+### Decided
+- Owner started Phase 3 before the Phase 2 owner check and exit gate (owner override of rule 10). WP-3.1 is done in code; owner real-data check pending.
+- **OD-15 (owner, 2026-12-23):** at most 5 suppliers per requested category per event request; each supplier at most 20 matched leads per calendar month (Asia/Manila); both admin-editable in the database. MASTER_BLUEPRINT §21 still lists OD-15 as open; this entry records the decision.
+- Owner approved using the frozen `platform_settings` table and `PlatformSetting` for these values (rule 8). Keys: `lead_max_suppliers_per_category` (already seeded, 5) and new `lead_monthly_cap_per_supplier` (20). No daily cap (BR-153's daily cap not set by the owner).
+- One lead per (request, supplier), per §8.3.6 "not already holding this request" and BR-157: a supplier offering two requested services receives the request once, under the first requested category it matches.
+- No match: the request goes back to `submitted` with `matched_at` set, stays in the admins' Submitted list, and the customer gets the FUNCTIONAL_REQUIREMENTS §5.2 wording per unmatched service (BR-158).
+
+### Added
+- `lead_distributions` table and `event_requests.matched_at` (migration `2026_12_23_130000_create_lead_distributions_table`, additive).
+- `LeadMatchingService`, queued `MatchEventRequest` job (dispatched on submit, unique per request) and `php artisan event-requests:match {ulid?}`. §8.3 criteria: category; town or its whole province; budget (cheapest package ≤ budget × `lead_budget_tolerance` when both have prices); published, Facebook Page, not suspended, verified (`matching_require_verified`); `leads.matching` entitlement; monthly cap; not already holding the request. Availability is unknown for everyone (`supplier_unavailable_dates` not built). Guests mirror discovery.
+- Ranking per §7.4 (no keyword): guests fit, priced within budget, exact town before province-wide, completeness, verified, last activity (by day); ties → fewest leads in the last 7 days, then a stable per-request hash. Paid plans do not change order.
+- In-app notices: matched supplier members "New event request lead for {category} in {town}." linking to `/supplier/leads?business=` (redirects to the dashboard until WP-3.2); customer "Suppliers found…" with the real count or the honest no-match text. No contact data.
+- Admin: event request detail lists matched suppliers and has **Run matching again**; super admins edit **Matching limits** on the Event requests page (`settings.manage`, audited).
+- Customer copy: "Suppliers can't see it yet" replaced; Account shows "Shared with N suppliers" and unmatched services.
+- Tests: `LeadMatchingApiTest` (16); E2E-07 extended with E2E-09's matching part (supplier sees the notice).
+
+### Not built
+- `lead_matches` (every candidate with score and reason, BR-156/REQ-M21-03), daily caps, supplier lead inbox (WP-3.2).
+
 ## 2026-12-23 - WP-2.9 Phase 2 QA
 
 ### Decided
