@@ -134,6 +134,11 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* Menus (Radix scroll lock) add body margin for the scrollbar; the stable gutter above already keeps that room, so the page would shift left. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+    --removed-body-scroll-bar-size: 0px !important;
+  }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
