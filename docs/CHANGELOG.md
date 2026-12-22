@@ -2,7 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
-## 2026-12-22 - WP-2.7a Admin email to suppliers
+## 2026-12-22 - WP-2.11 Content reports
+
+### Added
+- **Report** in the photo viewer rail and **Report this profile** on the profile About tab open a dialog: reason (copyright, impersonation, inappropriate, spam, fraud, something else), details (required for "something else"), optional email for guests. Signed-in users are recorded by account. The answer is "Thanks — an admin will review this."; no email is sent.
+- `POST /api/v1/reports` (public, new `reports` limiter 5/hour per IP and per signed-in user, HMAC IP hash). Only publicly visible photos/videos and profiles can be reported (404 otherwise). A repeat from the same reporter on a target with an unresolved report adds no second row.
+- Admin page **Reports** (`/admin/reports`, admin menu; open count on the admin overview): status filter, cards with thumbnail, supplier link, reason, details, reporter email and the number of open reports on the same target; **Dismiss**, **Remove photo** and **Suspend supplier**, each needing a note. Resolving one report resolves every unresolved report on the same target with the same outcome.
+- API (`suppliers.moderate`): `GET /api/v1/admin/reports`, `POST /api/v1/admin/reports/{ulid}/dismiss`, `POST /api/v1/admin/reports/{ulid}/action`. Remove sets the item's `moderation_status = removed` (it leaves the feed and profile through the existing scope); Suspend reuses the existing suspend transition. Audited with ids only (`content_report.dismissed` / `content_report.actioned`, `portfolio.removed`, `supplier.suspended`).
+- Supplier Manage photos shows a removed item as "Removed by foreventsPh"; it still uses a slot until the supplier deletes it.
+
+### Decided
+- Owner: build R-6 content reports and unfreeze `content_reports` for it (CLAUDE.md rule 8). No migration: the Phase 1 table is used as is. `platform_settings` stays frozen.
+
 
 ### Added
 - Admin page **Message suppliers** (`/admin/messages`, admin menu): send a plain-text service notice to all suppliers, those with verification pending (`pending`, `needs_info`), verified suppliers, those whose profile is not submitted (`draft`), or one supplier found by name. A group can be narrowed by **Category** and **Area** (where the supplier serves; a province includes its towns). **Send** first shows "This will email N suppliers." and needs **Confirm send**. Owner request; first slice of WP-2.7, taken ahead of WP-2.6.

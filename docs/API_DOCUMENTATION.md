@@ -149,7 +149,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `verification-resend` | user | 6/hour | 1 |
 | `inquiries` | IP **and** contact (email/mobile) [R] | Proposed: 5/hour per IP, 3/day per contact per supplier; configured, pending route attachment and owner confirmation | 1 |
 | `uploads` | authenticated user id (IP fallback) | 10/min [implemented WP-1.6] | 1 |
-| `reports` | IP / user | 10/day | 1 |
+| `reports` | IP **and** signed-in user | 5/hour each [implemented WP-2.11] | 2 |
 | `contact` (site contact form) | IP | 5/hour | 1 |
 | `inquiry-messages` | user | 30/hour | 2 |
 | `event-requests` | user | 5/day | 2 |
@@ -510,6 +510,23 @@ The route accepts guests, but only for publicly eligible suppliers with a conver
 
 The endpoint validates and stores consent against the current `inquiry.share_with_supplier` consent version, keeps `contact_verified_at` null, hashes the request IP with the application key, applies the named `inquiries` limiter and flags suspicious submissions as spam. Spam-flagged rows are excluded from the supplier inbox; no manual spam-review queue is part of this increment. No customer email verification or email notification is used. The client copies a formatted summary and opens Messenger; the customer manually pastes and sends. Clipboard and popup failures have a visible manual fallback. The seeded consent wording remains draft pending OD-11 legal/DPO review; do not enable real customer use until that gate is approved.
 
+### 5.13 Content reports — implemented (WP-2.11)
+
+| Method | Path | Access | Body / query | Success |
+|---|---|---|---|---|
+| POST | `/reports` | public (optional session user), `throttle:reports` | `target_type` (`portfolio_item` \| `supplier`), `target` (item ULID or supplier slug), `reason` (`copyright`, `impersonation`, `inappropriate`, `spam`, `fraud`, `other`), `details` (max 1000; required when `reason=other`), `reporter_email` (optional) | `202` `{ data: { message: "Thanks — an admin will review this." } }` |
+| GET | `/admin/reports?status=open\|in_review\|actioned\|dismissed&page=` | `suppliers.moderate` | default `open`; 20 per page, newest first | `200` list + `meta` |
+| POST | `/admin/reports/{report:ulid}/dismiss` | `suppliers.moderate` | `note` (5–2000) | `200` `{ data: { resolved_count } }` |
+| POST | `/admin/reports/{report:ulid}/action` | `suppliers.moderate` | `action` (`remove_item` \| `suspend_supplier`), `note` (5–2000) | `200` `{ data: { resolved_count } }` |
+
+- Only publicly visible targets can be reported (`PortfolioItem::publiclyVisible`, `Supplier::publiclyEligible`); anything else is `404`.
+- A signed-in active user is stored as `reporter_user_id` and, without `reporter_email`, their account email. The IP is stored as an HMAC (app key), like inquiries.
+- A repeat from the same reporter (user id or IP hash) on a target that still has an unresolved report returns `202` without a second row. No email is sent.
+- List rows: `id` (ULID), `status`, `reason`, `details`, `reporter_email` (admins only), `created_at`, `resolved_at`, `resolution_note`, `open_reports_on_target`, `target { type, supplier { id, name, slug, status }, item { id, type, caption, thumb_url, moderation_status } | null }`. No sequential ids, no IP hash.
+- Resolving sets `status`, `resolved_by_user_id`, `resolved_at`, `resolution_note` on this report **and every other unresolved report on the same target**, in one transaction. `remove_item` (photo/video reports only, else `422 NOT_A_PORTFOLIO_ITEM`) sets the item's `moderation_status = removed`, so it leaves the feed and profile. `suspend_supplier` calls the existing suspend transition (`SupplierVerificationService::publicationDecision`) with the note as reason; an already suspended supplier is left as is. A resolved report returns `409 REPORT_ALREADY_RESOLVED`.
+- Audit: `content_report.dismissed` / `content_report.actioned` (action, target type, supplier id, item id, resolved report ids), `portfolio.removed`, and `supplier.suspended` from the existing flow. No reporter email.
+- The supplier's own portfolio list already returns `moderation_status`; a removed item shows "Removed by foreventsPh" and keeps its cap slot until deleted. Suppliers never see reports or reporters.
+
 ---
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
@@ -532,7 +549,7 @@ All paths are relative to `/api/v1`. Each work package must confirm the final sh
 | GET | `/suppliers/{slug}/portfolio` | Visible portfolio items with variant URLs (`thumb`, `card`, `large`) and allowed external video links | public | M06 | 1 |
 | POST | `/suppliers/{slug}/inquiries` | Direct guest inquiry, versioned consent, active `inquiries` throttle, spam review and derived Messenger handoff — **implemented, §5.12** | guest | M07 | 1 |
 | POST | `/suppliers/{slug}/events` | Record profile view / contact-click events for analytics (hashed IP, bot filtering) [R] | public | M25 | 1 (capture) / 3 (reporting) |
-| POST | `/reports` | Report a supplier, portfolio item or (Phase 5) review: reason + details | guest+ (throttled) | M33 | 1 |
+| POST | `/reports` | Report a supplier or portfolio item — **implemented, §5.13**; reviews (Phase 5) later | guest+ (throttled) | M33 | 2 |
 | POST | `/contact-messages` | Site contact form (M14 Contact page) [R] | public (throttled) | M14 | 1 |
 | GET | `/seo/sitemap-entries` | Published supplier, category and location slugs with `updated_at`, for sitemap/prerender (OD-08) [R] | public | M31 | 1 |
 | GET | `/plans` | Public plan comparison (prices from DB) | public | M26 | 4 |
@@ -670,8 +687,8 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | GET / POST / PATCH / DELETE | `/admin/locations[/{location}]` | Location CRUD and activation — **implemented as list + activation only (§5.6)** (Negros only, §1.3) | admin | M13 | 1 |
 | GET | `/admin/portfolio-items` | Moderation list (`?reported=1`) | admin | M33 | 1 |
 | POST | `/admin/portfolio-items/{portfolioItem}/hide`, `/restore` | Takedown / restore with reason | admin | M33 | 1 |
-| GET | `/admin/reports` | Abuse/takedown reports | admin | M33 | 1 |
-| POST | `/admin/reports/{report}/resolve` | Resolve with action and note | admin | M33 | 1 |
+| GET | `/admin/reports` | Content reports — **implemented, §5.13** | admin | M33 | 2 |
+| POST | `/admin/reports/{report}/dismiss`, `/action` | Resolve with a note — **implemented, §5.13** (replaces the planned `/resolve`) | admin | M33 | 2 |
 | GET | `/admin/inquiries` | Inquiry oversight (audited) | admin | M18 | 1 |
 | POST | `/admin/inquiries/{inquiry}/mark-spam` | Spam flag | admin | M18 | 1 |
 | GET | `/admin/users`, `/admin/users/{user}` | User list / detail (audited) | admin | M33 | 1 |

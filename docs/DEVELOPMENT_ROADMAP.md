@@ -108,6 +108,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-2.7a | Admin email to suppliers (one supplier or a status group), queued, audited. Taken ahead of WP-2.6 by owner request | M19 | Done in code 2026-12-22 with the `log` mailer; real delivery waits for OD-16; owner check pending | WP-1.7 |
 | WP-2.8 | Supplier dashboard (status, completeness, counts per analytics level). Moved ahead of WP-2.5–2.7 by the owner (AUD-3); daily rollups kept 13 months (AUD-4) | M20 | Done in code 2026-12-22; owner check pending | WP-2.3 |
 | WP-2.10 | Event albums and video links: albums (event type, town, month, category, service, cover, order) in Manage photos and as album cards on the profile Work tab; YouTube/Vimeo/Facebook video links as portfolio items that count toward the cap; feed `event` filter per photo; Free plan seed 6 → 12 (owner decisions AUD-1, AUD-2, CAT-3) | M11 | Done in code 2026-12-22; owner check pending | WP-2.3a |
+| WP-2.11 | Content reports: visitors report a public photo or profile (reason, details, optional email; 5/hour); admin Reports page to dismiss, remove the photo or suspend the supplier with a note; resolving one report resolves the others on the same target (R-6) | M33 | Done in code 2026-12-22; owner check pending | WP-2.3a |
 | WP-2.9 | Phase 2 QA: E2E-06…E2E-08, privacy review, leakage tests, docs | — | Not started | WP-2.1…WP-2.8, OD-10 (if staff accounts), OD-11 |
 
 **Exit gate:** E2E customer flows pass; privacy review completed.
