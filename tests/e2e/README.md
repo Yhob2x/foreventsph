@@ -6,5 +6,5 @@ Run from the repository root: `npm run build` (skip it while `npm run dev` runs)
 - `support/fixtures.php` rebuilds that database on every run: reference seeders plus clearly synthetic users and suppliers. It prints one signed-in session cookie per role (`supplier`, `admin`, one `customer` per browser project). There is no test-only sign-in route.
 - Only what lives outside the app is stubbed (`support/browser.ts`): fixture photo files, Messenger (m.me) and Google sign-in.
 - Uses the installed Microsoft Edge (`channel: 'msedge'`), at 1440 and 360 px.
-- `phase1.pw.ts` covers E2E-01…E2E-06 plus layout checks. Google sign-in and uploads are covered by `php artisan test`.
+- `phase1.pw.ts` covers E2E-01…E2E-08 plus layout checks. E2E-06 deletes a separate `leaver-*` fixture customer per project. Google sign-in and uploads are covered by `php artisan test`.
 - Add new flows to the existing spec files (`<flow>.pw.ts`); do not add one script per work package.

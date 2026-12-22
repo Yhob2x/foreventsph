@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Account\DeleteAccountRequest;
 use App\Http\Requests\Api\Account\UpdateAccountRequest;
 use App\Http\Resources\MeResource;
+use App\Models\ContentReport;
 use App\Models\EventRequest;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -120,6 +122,29 @@ class AccountController extends Controller
                     'status' => ($eventRequest->status === EventRequestStatus::RejectedSpam ? EventRequestStatus::Closed : $eventRequest->status)->value,
                     'consent_given_at' => $eventRequest->consent_given_at?->toIso8601String(),
                     'submitted_at' => $eventRequest->created_at?->toIso8601String(),
+                ])->values()->all(),
+            // In-app notifications (WP-2.7): the same display-safe fields as the notifications page.
+            'notifications' => $user->notifications()->get()->map(fn (DatabaseNotification $n) => [
+                'type' => (string) ($n->data['type'] ?? ''),
+                'title' => (string) ($n->data['title'] ?? ''),
+                'body' => (string) ($n->data['body'] ?? ''),
+                'read_at' => $n->read_at?->toIso8601String(),
+                'created_at' => $n->created_at?->toIso8601String(),
+            ])->values()->all(),
+            // Content reports the user filed while signed in (WP-2.11): what they entered and the status; never the admin's note.
+            'content_reports' => ContentReport::query()->where('reporter_user_id', $user->id)
+                ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed()])
+                ->orderByDesc('created_at')->orderByDesc('id')->get()
+                ->map(fn (ContentReport $report) => [
+                    'id' => $report->ulid,
+                    'target_type' => $report->target_type->value,
+                    'supplier' => $report->supplier?->name,
+                    'photo_id' => $report->portfolioItem?->ulid,
+                    'reason' => $report->reason->value,
+                    'details' => $report->details,
+                    'reporter_email' => $report->reporter_email,
+                    'status' => $report->status->value,
+                    'reported_at' => $report->created_at?->toIso8601String(),
                 ])->values()->all(),
             'businesses' => $user->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,

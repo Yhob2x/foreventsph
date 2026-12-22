@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { signIn, stubExternal, type Role } from './support/browser'
 
@@ -148,13 +149,68 @@ test('E2E-07 (WP-2.5) customer sends a multi-category event request and sees it 
   // Expiry after the event date is proven by `php artisan test` (EventRequestsApiTest).
 })
 
+test('E2E-06 (WP-2.1) customer edits settings, downloads their data and deletes the account', async ({ page }) => {
+  // A separate fixture customer per browser project, because this test deletes it. Google sign-in itself is proven by `php artisan test`.
+  await open(page, 'leaver', '/account')
+  await page.getByLabel('Name', { exact: true }).fill('Test Leaver Renamed')
+  await page.getByLabel('Mobile number (optional)').fill('09171234567')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download my data' }).click()
+  const data = JSON.parse(await readFile((await (await download).path())!, 'utf8'))
+  expect(data.account).toMatchObject({ name: 'Test Leaver Renamed', email: expect.stringMatching(/^leaver-.*@example\.test$/) })
+  expect(data.profile.mobile_number).toBe('09171234567')
+  for (const key of ['interests', 'favorites', 'appreciations', 'inquiries', 'event_requests', 'notifications', 'content_reports']) expect(data).toHaveProperty(key)
+
+  await page.getByRole('button', { name: 'Delete my account' }).click()
+  await page.getByRole('dialog', { name: 'Delete your account?' }).getByRole('button', { name: 'Delete account' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goto('/account')
+  await expect(page).toHaveURL(/\/sign-in\?redirect=/)
+})
+
+test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: supplier marks it viewed and replied, customer sees the status and notifications', async ({ page, context }) => {
+  // Inquiry messages are not built (WP-2.6), so this covers the inquiry status loop and in-app notifications instead.
+  const name = `E2E-08 ${test.info().project.name}`
+  await open(page, 'customer', '/suppliers/sample-studio-0')
+  await page.getByRole('button', { name: 'Message supplier' }).click()
+  const form = page.getByRole('dialog', { name: 'Message Sample Studio' })
+  await form.locator('input[name=contact_name]').fill(name)
+  await form.locator('input[name=contact_mobile]').fill('09170000008')
+  await form.locator('textarea[name=message]').fill('Sample inquiry from a signed-in customer for a debut in July.')
+  await form.locator('input[name=consent]').check()
+  const messenger = context.waitForEvent('page')
+  await form.getByRole('button', { name: 'Save and open Messenger' }).click()
+  await (await messenger).close()
+  await expect(page.getByText(/with your message filled in|If the message box is empty/)).toBeVisible()
+
+  await signIn(page, 'supplier')
+  await page.goto('/supplier/sample-studio-0/inquiries')
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) })
+  await card.getByRole('button', { name: 'Mark as viewed' }).click()
+  await card.getByRole('button', { name: 'Mark as responded' }).click()
+  await expect(card.getByText('Responded', { exact: true })).toBeVisible()
+
+  await signIn(page, 'customer')
+  await page.goto('/account/inquiries')
+  await expect(page.getByText('Supplier marked as replied').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Notifications, [1-9]\d* unread$/ }).filter({ visible: true })).toBeVisible()
+  await page.goto('/account/notifications')
+  await expect(page.getByText('Supplier marked your inquiry as replied').first()).toBeVisible()
+  await expect(page.getByText('Supplier saw your inquiry').first()).toBeVisible()
+})
+
 const pages: [Role, string][] = [
   ['guest', '/'], ['guest', '/?view=suppliers'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
   ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'], ['admin', '/admin/best-of'], ['admin', '/admin/reports'],
   ['guest', '/sign-in'], ['customer', '/'], ['customer', '/topics?welcome=1'], ['customer', '/account'], ['customer', '/account/saved'],
   ['customer', '/account/inquiries'], ['customer', '/account/event-requests'], ['customer', '/account/event-requests/new'],
-  ['admin', '/admin/event-requests'],
+  ['admin', '/admin/event-requests'], ['customer', '/account/notifications'], ['guest', '/categories/photography'],
+  ['guest', '/locations/kabankalan-city'], ['supplier', '/supplier/sample-studio/dashboard'], ['admin', '/admin/messages'],
+  ['admin', '/admin/taxonomy/categories'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {

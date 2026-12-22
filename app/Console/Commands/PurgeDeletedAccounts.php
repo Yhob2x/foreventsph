@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\UserStatus;
+use App\Models\ContentReport;
 use App\Models\EventRequest;
 use App\Models\PortfolioItem;
 use App\Models\SupplierInquiry;
@@ -45,6 +46,8 @@ class PurgeDeletedAccounts extends Command
                         // Event requests (WP-2.5) are seen by no supplier yet, so they go with the account (BR-291).
                         // shortcut: the 12-months-after-event anonymization of live accounts is not built; add it with Phase 3 matching.
                         EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
+                        // Reports the user filed stay for moderation history, without who filed them (WP-2.9).
+                        ContentReport::query()->where('reporter_user_id', $user->id)->update(['reporter_user_id' => null, 'reporter_email' => null]);
                         $user->notifications()->delete();
                         $user->syncRoles([]);
                         $user->forceFill([
