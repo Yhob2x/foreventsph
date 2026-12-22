@@ -591,7 +591,7 @@ Category architecture §5.3–§5.4, §6, §7. Tests: `tests/Feature/Api/Catalog
 ---
 ### 5.16 Event requests — implemented (WP-2.5)
 
-Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers have no API for requests yet (WP-3.2); they get an in-app notice only. All bodies are JSON; dates are `Y-m-d`.
+Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers never read requests; since WP-3.2 they read their own leads (§5.16b, limited fields). All bodies are JSON; dates are `Y-m-d`.
 
 | Method | Path | Access | Body / query | Success |
 |---|---|---|---|---|
@@ -600,11 +600,11 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers hav
 | GET | `/me/event-requests/{ulid}` | owner | — | `200`; another customer's request is `404` |
 | POST | `/me/event-requests/{ulid}/cancel` | owner | — | `200`; not live → `409 EVENT_REQUEST_NOT_OPEN` |
 | GET | `/admin/event-requests` | `event-requests.moderate` | `status`, `category` (slug), `location` (slug), `date_from`, `date_to`, `page` | `200` list + `meta` (no customer data) |
-| GET | `/admin/event-requests/{ulid}` | `event-requests.moderate` | — | `200` list row + `admin_note`, `consent_given_at`, `customer { name, email, mobile_number }`, `matched_at`, `leads [{ supplier { name, slug }, category, status, distributed_at }]`; audited `event_request.contact_viewed` |
+| GET | `/admin/event-requests/{ulid}` | `event-requests.moderate` | — | `200` list row + `admin_note`, `consent_given_at`, `customer { name, email, mobile_number }`, `matched_at`, `leads [{ supplier { name, slug }, category, status, distributed_at }]`, `matches [{ supplier { name, slug }, category, is_selected, rank_position, reason }]` (WP-3.2, `lead_matches`, admins only); audited `event_request.contact_viewed` |
 | POST | `/admin/event-requests/{ulid}/close` | `event-requests.moderate` | `note` (5–2000, admin only) | `200` list row; not live → `409` |
 | POST | `/admin/event-requests/{ulid}/reject-spam` | `event-requests.moderate` | `note` (5–2000, admin only) | `200` list row; not live → `409` |
 
-- `EventRequest` (customer): `id` (ULID), `status` (`submitted`, `matching`, `open`, `closed`, `expired`, `cancelled`; `rejected_spam` reads as `closed`), `can_cancel`, `event_type { slug, name }`, `event_date`, `location { slug, name }`, `guest_count`, `budget_total` (string or null), `categories [{ slug, name }]`, `notes`, `suppliers_found` (real leads, WP-3.1), `unmatched_categories` (names; empty until matching ran), `created_at`. Never the admin note, consent ids, sequential ids or which suppliers got it.
+- `EventRequest` (customer): `id` (ULID), `status` (`submitted`, `matching`, `open`, `closed`, `expired`, `cancelled`; `rejected_spam` reads as `closed`), `can_cancel`, `event_type { slug, name }`, `event_date`, `location { slug, name }`, `guest_count`, `budget_total` (string or null), `categories [{ slug, name }]`, `notes`, `suppliers_found` (real leads, WP-3.1), `suppliers_declined` (a count, WP-3.2), `unmatched_categories` (names; empty until matching ran), `created_at`. Never the admin note, consent ids, sequential ids or which suppliers got it.
 - Admin list row: `id`, `status` (all states), `event_type`, `event_date`, `location`, `guest_count`, `budget_total`, `categories` (names), `notes`, `created_at`.
 - Consent: the current `event_request.share_with_matched_suppliers` wording is stored as `consent_text_id` with `consent_given_at`. Missing wording → `422` on `consent`.
 - `event-requests:expire` (daily) moves `submitted`/`matching`/`open` requests with `event_date` before today to `expired`.
@@ -623,8 +623,21 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers hav
 - States: `submitted` → `matching` → `open` (≥1 lead). No match → back to `submitted` with `matched_at` set, so it stays in the admins' Submitted list (BR-158).
 - Settings (`platform_settings`, OD-15): `lead_max_suppliers_per_category` (5), `lead_monthly_cap_per_supplier` (20, calendar month in Asia/Manila); also read: `matching_require_verified` (true), `lead_budget_tolerance` (1.2).
 - One `lead_distributions` row per (request, supplier), unique; a supplier offering two requested services gets the request once.
-- Notices (in-app): supplier members `lead.new` "New event request lead for {category} in {town}." → `/supplier/leads?business={ulid}` (redirects to the dashboard until WP-3.2); customer `event_request.matched` (real count) or `event_request.no_match` (FUNCTIONAL_REQUIREMENTS §5.2 wording). No contact data, notes or budget.
+- Notices (in-app): supplier members `lead.new` "New event request lead for {category} in {town}." → `/supplier/leads?business={ulid}` (the Leads tab since WP-3.2); customer `event_request.matched` (real count) or `event_request.no_match` (FUNCTIONAL_REQUIREMENTS §5.2 wording). No contact data, notes or budget.
 - Audit: `event_request.matched` (status and lead count before/after; actor = admin or system).
+- `lead_matches` (WP-3.2, BR-156): one row per supplier offering a requested category, upserted on every run (unique request + category + supplier). `reason` (first failed criterion, in §8.3 order): `location`, `budget`, `guests`, `not_published`, `not_verified`, `entitlement`, `already_holding`, `lead_cap` (monthly), `cap_reached` (category already has N); `null` with `is_selected` true when the supplier holds that category's lead. `rank_position` among eligible candidates; `criteria` (rank inputs) is stored but not served. Deleted with the request (cascade).
+
+### 5.16b Supplier lead inbox — implemented (WP-3.2)
+
+| Method | Path | Access | Body / query | Success |
+|---|---|---|---|---|
+| GET | `/supplier/businesses/{supplier}/leads` | member (SupplierPolicy `view`; non-members `404`) | `status` (`delivered`, `viewed`, `declined`, `expired`), `per_page` (1–50, default 20), `page` | `200` `{ data: Lead[], meta }`, newest first |
+| GET | `/supplier/businesses/{supplier}/leads/{ulid}` | member | — | `200` `{ data: Lead }`; first open moves `delivered` → `viewed`; another supplier's lead or a deleted request → `404` |
+| POST | `/supplier/businesses/{supplier}/leads/{ulid}/decline` | member (`update`) | `reason` (optional): `not_available`, `outside_area`, `budget_too_low`, `not_a_fit`, `other` | `200` `{ data: Lead }`; declined or expired → `409 LEAD_NOT_OPEN`; audited `lead.declined` (status before/after). Free: no charge or credit change |
+
+- `Lead` (§8.5, BR-170): `id`, `status`, `category` (the service it was matched for), `event_type`, `event_date` (`Y-m-d`), `location` (town name), `guest_count`, `budget_band` (e.g. `₱30,000–₱49,999`; bands TBD by the owner, BR-172), `requested_services` (names), `notes`, `received_at`, `viewed_at`, `declined_at`, `decline_reason`. Never the customer's name, email, phone, user id, the exact budget or other recipients.
+- When a request becomes `cancelled`, `closed`, `expired`, `rejected_spam` or is deleted, its `delivered`/`viewed` leads become `expired` (a decline is kept). Leads of deleted requests are hidden.
+- No customer notice for viewed or declined; the customer's request shows `suppliers_declined` as a count.
 
 ### 5.17 In-app notifications — implemented (WP-2.7)
 
@@ -813,7 +826,7 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | GET / PATCH | `/admin/settings` | Platform settings (e.g. `lead_max_suppliers_per_category`) | super_admin | M33 | 1–4 |
 | GET | `/admin/event-requests` | Monitor requests, incl. unmatched ones | admin | M17 | 2 |
 | POST | `/admin/event-requests/{eventRequest}/reject-spam` | `rejected_spam` | admin | M17 | 2 |
-| GET | `/admin/event-requests/{eventRequest}/matches` | `lead_matches` with score and reason (audit). **Not built in WP-3.1** (see §5.16a: detail lists the leads) | admin | M21 | 3 |
+| GET | `/admin/event-requests/{eventRequest}/matches` | `lead_matches` with score and reason (audit). **Not built as a separate endpoint:** since WP-3.2 the detail's `matches` carries them (§5.16a) | admin | M21 | 3 |
 | POST | `/admin/event-requests/{eventRequest}/rematch` | Re-run matching (idempotent per request+supplier) | admin | M21 | 3 |
 | POST | `/admin/lead-distributions/{leadDistribution}/invalidate` | Mark lead invalid/duplicate (auto-refund credits in Phase 4) | admin | M21 / M29 | 3 |
 | GET | `/admin/analytics` | Platform KPIs (blueprint §20) | admin | M25 | 3 |

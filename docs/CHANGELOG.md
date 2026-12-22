@@ -2,6 +2,29 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-3.2 Lead inbox and status tracking
+
+### Decided
+- Owner override of rule 10: WP-3.2 is done in code; owner real-data check pending.
+- Lead states use the DATABASE_DESIGN names: `delivered` (was `sent` in WP-3.1; the migration renames existing rows), `viewed`, `declined`, `expired`. `responded` waits for proposals (WP-3.3), `invalidated` for the refund rule (Phase 4). No "interested" state (not in the docs).
+- What a supplier sees follows §8.5 / BR-170 exactly: event type, full event date, town, guest count, budget band, requested services and notes. Budget bands are placeholders until the owner sets them (BR-172 TBD): under ₱10,000, ₱10,000–₱29,999, ₱30,000–₱49,999, ₱50,000–₱99,999, ₱100,000–₱199,999, ₱200,000 and up.
+- Decline reasons (optional): not available, outside area, budget too low, not a fit, other. Declining is free.
+- A request that is cancelled, closed, expired, rejected as spam or deleted expires its open leads; a supplier's decline is kept.
+- The customer sees how many suppliers declined (a count, never which). No customer notice on view or decline (none in the docs).
+- `lead_matches` keys on (request, category, supplier) instead of `event_request_service_id`, matching `lead_distributions`; no scalar `score` column (ranking is an ordered tuple, stored in `criteria`).
+
+### Added
+- Migration `2026_12_23_150000_create_lead_matches_and_lead_inbox_columns`: `lead_matches`; `lead_distributions.viewed_at`, `declined_at`, `decline_reason`, index (supplier, status); status default `delivered`.
+- `LeadMatchingService` upserts one `lead_matches` row per supplier offering each requested category, with the first failed criterion (`location`, `budget`, `guests`, `not_published`, `not_verified`, `entitlement`, `already_holding`, `lead_cap`, `cap_reached`) or selected, in the matching transaction.
+- Supplier API: `GET /supplier/businesses/{ulid}/leads`, `GET …/leads/{ulid}` (marks viewed), `POST …/leads/{ulid}/decline`. `LeadInboxService`, `SupplierLeadResource` (allowlist), `DeclineLeadRequest`.
+- Supplier profile **Leads** tab (`/supplier/{slug}/leads`; `/supplier/leads` now opens it): list with status filters, detail, Decline dialog, "Customer contact details are shared only if the customer chooses you."
+- Admin event request detail: lead status and a **Candidates considered** table.
+- Event request form: notes hint "Matched suppliers see these notes. Don't add your name, phone or email here."
+- Tests: `LeadInboxApiTest` (6), `Phase3LeakageApiTest` (1), shared `Tests\Concerns\MatchingFixtures`; Vitest `supplier-leads.test.tsx` (4); E2E-07/E2E-09 extended (supplier opens the lead from the notice and declines).
+
+### Not built
+- Daily lead cap (OD-15 set none), availability (`unavailable`), proposals (`responded`, WP-3.3), contact reveal (WP-3.4), admin invalidate.
+
 ## 2026-12-23 - WP-3.1 Matching engine and lead distribution
 
 ### Decided
