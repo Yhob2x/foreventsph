@@ -2,6 +2,30 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-3.4 Proposal comparison, acceptance and "Share my contact"
+
+### Decided
+- Owner override of rule 10: WP-3.4 is done in code; owner real-data check pending.
+- **BR-188 provisional default (owner to confirm):** at most one accepted proposal per requested service per event request. Accepting a second one for the same service is refused (`409 CATEGORY_ALREADY_ACCEPTED`); there is no undo.
+- **BR-187 provisional default (owner to confirm):** once accepted, the supplier cannot withdraw the proposal (`409 PROPOSAL_ACCEPTED`); accepted proposals do not expire.
+- The contact share follows DATABASE_DESIGN: it is stored on the supplier's lead (`lead_distributions.contact_shared_at`, `contact_shared_via` = `proposal_accepted` | `customer_shared`, `contact_shared_by_user_id`) plus `contact_share_consent_text_id` for the consent wording version (BR-171, §14.3). One per request and supplier (the lead's unique key). The first share is kept; it cannot be undone.
+- No contact data is copied. While a share exists, the supplier sees the customer's current account name, email and mobile number (`user_profiles.mobile_number`). Nothing is shown once the customer asks to delete the account, and the 30-day purge deletes the request with its leads, so the share goes too.
+- New consent wording `proposal.share_contact_with_supplier` (`draft-v1`, legal review OD-11) shown in the Accept and Share dialogs; the box must be ticked (`consent` accepted).
+- Accept needs a `sent`/`viewed` proposal, valid until today or later (BR-184) and a live request (BR-189). Share needs a live lead for that supplier on the customer's own request (not declined or expired).
+- Copy: Accept dialog says "This is not a booking or payment. You and the supplier agree the details directly."; after accepting, "You accepted {Supplier}'s proposal. This is not a booking or payment — confirm details and payment directly with the supplier." (FUNCTIONAL_REQUIREMENTS copy). Never "Book".
+- Notices (in-app only, no contact data): supplier `proposal.accepted` ("Your proposal for {service} was accepted — the customer shared their contact details."), supplier `lead.contact_shared`.
+
+### Added
+- Migration `2026_12_23_170000_add_contact_share_and_proposal_acceptance` (additive; MySQL CHECK pairing the share columns) and `supplier_proposals.accepted_at`.
+- `ProposalStatus::Accepted`, `ContactShareReason`, `ContactShareService` (row locks: request, lead, proposal), `AcceptProposalRequest`, `ShareContactRequest`; audit `proposal.accepted`, `lead.contact_shared` (ids only).
+- Customer API: `POST /me/proposals/{ulid}/accept`, `POST /me/event-requests/{ulid}/share-contact`; `MyProposal` gains `can_accept`, `can_share_contact`, `contact_shared_at`, `accepted_at`. Supplier `Lead` gains `shared_contact` (null until shared); `SupplierProposal` gains `accepted_at`.
+- `/me/export` gains `contact_shares` (request, supplier, reason, time, consent version).
+- Customer: Account → Event requests compares proposals per service (one column per proposal, three fit, more scroll sideways; rows supplier, total, inclusions, validity, status, actions) with **Accept** and **Share my contact**; the proposal page has both too. Supplier: Leads detail shows a **Contact details** card once shared; withdraw is hidden after acceptance.
+- Tests: `ContactShareApiTest` (8), `Phase3LeakageApiTest` +2 (contact-harvesting checks); Vitest `customer-proposals.test.tsx` +2, `supplier-leads.test.tsx` +2; E2E-10 completed (two suppliers, compare, accept, contact for that supplier only). E2E fixtures add a second matched supplier "Rival Studio" with its own owner.
+
+### Not built
+- Undoing an acceptance or a share; choosing which contact fields to share (the account contact is shared as a whole); proposals for direct inquiries; email notices (OD-16).
+
 ## 2026-12-23 - WP-3.3 Proposals and proposal items
 
 ### Decided

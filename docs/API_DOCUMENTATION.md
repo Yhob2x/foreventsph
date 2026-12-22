@@ -658,6 +658,20 @@ Supplier routes: `auth:sanctum`, `active`, `role:supplier`, member (SupplierPoli
 - `line_total` = quantity × unit price, half-up to centavos; `total_amount` = sum of lines (BR-183).
 - `php artisan proposals:expire` (daily, without overlapping): `sent`/`viewed` proposals with `valid_until` before today become `expired` (BR-184). A request that stops being live expires its `draft`/`sent`/`viewed` proposals and its live leads (BR-189).
 
+### 5.16d Accept a proposal and "Share my contact" — implemented (WP-3.4)
+
+Customer routes: `auth:sanctum`, `active`, `role:customer`, own event requests only (others `404`). Both actions share the customer's contact with **that supplier only** (BR-171), need `consent: true` (current `proposal.share_contact_with_supplier` wording, shown on `/account/event-requests` and `/account/proposals/{ulid}` as the Inertia prop `contactConsent`) and are irreversible. Accepting is not a booking or payment (BR-185).
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| POST | `/me/proposals/{ulid}/accept` | `consent` (accepted) | `200 { data: MyProposal }` with `status = accepted`; the supplier's lead gets the contact share (`proposal_accepted`) in the same transaction unless one exists; supplier notice `proposal.accepted`; audited `proposal.accepted`, `lead.contact_shared` (ids only) | `409 PROPOSAL_NOT_PENDING`, `409 PROPOSAL_EXPIRED` (past `valid_until`), `409 REQUEST_NOT_OPEN` (BR-189), `409 CATEGORY_ALREADY_ACCEPTED` (BR-188 provisional default), `422 consent`, `404` |
+| POST | `/me/event-requests/{ulid}/share-contact` | `consent` (accepted), `supplier` (slug) | `200 { data: { supplier, contact_shared_at } }`; share `customer_shared`; supplier notice `lead.contact_shared`. Repeating it keeps the first record | `422 supplier` (no lead for that supplier on this request), `409 LEAD_NOT_OPEN` (lead declined or expired), `422 consent`, `404` |
+
+- `MyProposal` adds `can_accept` (pending, valid, request live, no accepted proposal for the same service), `can_share_contact`, `contact_shared_at` (when this supplier was allowed to see the contact; never the contact), `accepted_at`. `status` may be `accepted`.
+- Supplier `Lead` adds `shared_contact`: `null`, or `{ name, email, mobile, shared_at, shared_via }` read from the customer's account at request time, only while a share exists for this lead and the account is active (not deactivated or deleted). Other suppliers on the same request always get `null`.
+- `SupplierProposal` adds `accepted_at`; `POST …/proposal/withdraw` on an accepted proposal is `409 PROPOSAL_ACCEPTED` (BR-187 provisional default). `proposals:expire` never touches accepted proposals.
+- `/me/export` adds `contact_shares [{ event_request_id, supplier, reason, shared_at, consent_version }]`.
+
 ### 5.17 In-app notifications — implemented (WP-2.7)
 
 Database channel on the existing `notifications` table; **no email** (OD-16 open; the admin supplier email of WP-2.7a is separate). All routes: `auth:sanctum` + `active`, any role, own rows only.
@@ -741,7 +755,7 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 | POST | `/me/inquiries/{inquiry}/outcome` | Self-report outcome (`booked`, `not_booked`, …) for analytics | customer (party) | M18 | 2 |
 | GET | `/me/event-requests/{eventRequest}/proposals` | Side-by-side comparison per category | customer (owner) | M24 | 3 |
 | GET | `/me/proposals/{proposal}` | Proposal detail (marks `viewed`) | customer (recipient) | M23 | 3 |
-| POST | `/me/proposals/{proposal}/accept` | Accept: records intent, reveals contact per consent — **not** a booking/payment | customer (recipient) | M23 | 3 |
+| POST | `/me/proposals/{proposal}/accept` | Accept: records intent, reveals contact per consent — **not** a booking/payment. **Built in WP-3.4, §5.16d** (plus `POST /me/event-requests/{ulid}/share-contact`) | customer (recipient) | M23 | 3 |
 | POST | `/me/proposals/{proposal}/decline` | Decline | customer (recipient) | M23 | 3 |
 | POST | `/me/reviews` | Create review when eligible [TBD OD-14] | customer | M30 | 5 |
 | PATCH / DELETE | `/me/reviews/{review}` | Edit / delete own review | customer (author) | M30 | 5 |

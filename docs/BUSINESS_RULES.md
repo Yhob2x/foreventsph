@@ -168,8 +168,8 @@
 | BR-184 | A proposal not accepted by its validity date becomes `expired` and cannot be accepted. | [C] (state) / [R] (automation) | Job (scheduler), Service | 3 |
 | BR-185 | **Accepting a proposal is not a booking or a payment.** It records the customer's intent and reveals the customer's contact details to that supplier per consent (BR-171); the UI says so. (§9.4) | [R] | Service, UI | 3 |
 | BR-186 | Payment and contract happen directly between customer and supplier; foreventsPh does not collect them. (§2.2, §9.4) | [R] | Process, UI | 3 |
-| BR-187 | A supplier may withdraw a `sent` or `viewed` proposal. Withdrawal after acceptance is [TBD, new]. | [C] (state) | Service | 3 |
-| BR-188 | Whether a customer may accept more than one proposal per requested category is [TBD, new]. | [TBD, new] | Service | 3 |
+| BR-187 | A supplier may withdraw a `sent` or `viewed` proposal. Withdrawal after acceptance: **refused** (an accepted proposal can't be withdrawn) — provisional default (owner to confirm 2026-12-23), built in WP-3.4. | [C] (state) / provisional default | Service | 3 |
+| BR-188 | A customer may accept **at most one proposal per requested category per event request**; accepting another in the same category is refused, with no undo — provisional default (owner to confirm 2026-12-23), built in WP-3.4. | provisional default (owner to confirm) | Service | 3 |
 | BR-189 | Proposals for a `cancelled`, `expired` or `rejected_spam` request cannot be accepted. | [R]† — follows from those states ending the request | Service | 3 |
 
 ## 12. Lead credits *(Phase 4, only if validated)*
