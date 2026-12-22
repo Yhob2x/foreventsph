@@ -99,7 +99,7 @@ Route::prefix('v1')
             Route::put('/me/interests', InterestController::class)->name('me.interests');
             Route::get('/me/favorites', [FavoriteController::class, 'index'])->name('me.favorites.index');
             Route::put('/me/favorites/{supplier:slug}', [FavoriteController::class, 'update'])->middleware('throttle:favorites')->name('me.favorites.update');
-            Route::delete('/me/favorites/{supplier:slug}', [FavoriteController::class, 'destroy'])->middleware('throttle:favorites')->name('me.favorites.destroy');
+            Route::delete('/me/favorites/{supplier:slug}', [FavoriteController::class, 'destroy'])->withTrashed()->middleware('throttle:favorites')->name('me.favorites.destroy');
             Route::put('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'update'])->middleware('throttle:appreciations')->name('me.appreciations.update');
             Route::delete('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'destroy'])->middleware('throttle:appreciations')->name('me.appreciations.destroy');
         });
