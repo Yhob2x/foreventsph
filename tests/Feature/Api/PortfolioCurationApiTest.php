@@ -40,16 +40,6 @@ class PortfolioCurationApiTest extends TestCase
         $this->assertNull($photo->fresh()->curated_at);
     }
 
-    public function test_admin_without_required_two_factor_is_blocked(): void
-    {
-        config(['auth.admin_two_factor_required' => true]);
-        $photo = $this->publicPhoto($this->publicSupplier());
-
-        $this->actingAs($this->admin)->postJson($this->url($photo->ulid))
-            ->assertForbidden()->assertJsonPath('error.code', 'TWO_FACTOR_SETUP_REQUIRED');
-        $this->assertNull($photo->fresh()->curated_at);
-    }
-
     public function test_curate_and_uncurate_are_idempotent_and_audited_once(): void
     {
         $photo = $this->publicPhoto($this->publicSupplier());

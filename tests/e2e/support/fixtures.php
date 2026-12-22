@@ -88,7 +88,6 @@ foreach ([$draft, $public] as $business) {
     $business->members()->attach($owner->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
 }
 $admin = $user('admin@example.test', 'Test Admin', 'super_admin');
-$admin->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'), 'two_factor_confirmed_at' => now()])->save();
 $users = ['supplier' => $owner, 'admin' => $admin];
 // One customer per browser project, so parallel runs do not share saved suppliers or appreciations.
 foreach (['desktop', 'phone'] as $project) {

@@ -50,8 +50,6 @@ class AppServiceProvider extends ServiceProvider
         // and IPs are not stored in the cache.
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)
             ->by('login:'.self::limiterKey(mb_strtolower((string) $request->input('email')).'|'.$request->ip())));
-        RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)
-            ->by('two-factor:'.self::limiterKey($request->session()->getId().'|'.$request->ip())));
         RateLimiter::for('google-sign-in', fn (Request $request) => Limit::perMinute(10)
             ->by('google-sign-in:'.self::limiterKey((string) $request->ip())));
         RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinutes(15, 3)

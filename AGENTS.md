@@ -31,8 +31,8 @@ foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (
 ## Non-negotiable architecture
 
 - **One Laravel application** (ADR-0007): React pages in `resources/js/pages` rendered through **Inertia** (no SSR), one MySQL database, standard Laravel MVC. No separate frontend app, no microservices, no modular monolith, no second backend, no Next.js.
-- Page loads get their data as Inertia props from web routes (`routes/web.php`); in-page actions call the same app's JSON API (`/api/v1`, same origin). Page access (signed in, role, admin 2FA) is enforced by web middleware, not by React.
-- Sign-in, two-factor and password reset go through **Laravel Fortify** (`app/Providers/FortifyServiceProvider.php`); suppliers sign in with Google.
+- Page loads get their data as Inertia props from web routes (`routes/web.php`); in-page actions call the same app's JSON API (`/api/v1`, same origin). Page access (signed in, role) is enforced by web middleware, not by React.
+- Admin sign-in and password reset go through **Laravel Fortify** (`app/Providers/FortifyServiceProvider.php`); suppliers sign in with Google.
 - Laravel owns all business logic, validation (Form Requests), authorization (Policies/Gates) and data access. Never rely on frontend-only permission checks.
 - MySQL 8 InnoDB with foreign keys, indexes and transactions for critical operations. No image binaries in MySQL; store files via Laravel Filesystem (local → S3-compatible).
 - Session-cookie auth (Sanctum stateful API on the same origin). No secrets in `VITE_*` variables.

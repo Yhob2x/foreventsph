@@ -8,7 +8,7 @@ Event supplier discovery and lead-generation marketplace for **Kabankalan City f
 
 ## Workspace
 
-One Laravel application (ADR-0007) at the repository root: Laravel 13, React 19 + TypeScript pages rendered through Inertia (no SSR), Fortify for sign-in and two-factor, Sanctum session cookies for the same-origin JSON API (`/api/v1`), MySQL 8.
+One Laravel application (ADR-0007) at the repository root: Laravel 13, React 19 + TypeScript pages rendered through Inertia (no SSR), Fortify for admin sign-in, Sanctum session cookies for the same-origin JSON API (`/api/v1`), MySQL 8.
 
 | Folder | What |
 |---|---|

@@ -62,7 +62,7 @@ class CreateAdmin extends Command
             return $user;
         });
 
-        $this->info("Created {$role} {$user->email}. Two-factor sign-in for admins is required before production (MASTER_BLUEPRINT §13).");
+        $this->info("Created {$role} {$user->email}.");
 
         return self::SUCCESS;
     }

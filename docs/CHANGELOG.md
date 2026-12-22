@@ -40,6 +40,16 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 ### Verification
 - `php artisan test` 248 passed; `vendor/bin/pint --test` passed; `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` 198 passed (31 files); `npm run build` passed; `npm run test:e2e` 48 passed.
 
+## 2026-12-22 - WP-2.7a Admin email to suppliers
+
+### Added
+- Admin page **Message suppliers** (`/admin/messages`, admin menu): send a plain-text service notice to all suppliers, those with verification pending (`pending`, `needs_info`), verified suppliers, those whose profile is not submitted (`draft`), or one supplier found by name. A group can be narrowed by **Category** and **Area** (where the supplier serves; a province includes its towns). **Send** first shows "This will email N suppliers." and needs **Confirm send**. Owner request; first slice of WP-2.7, taken ahead of WP-2.6.
+- Recipients are the active member accounts of non-deleted suppliers in the audience, at their Google-verified sign-in email; a person who belongs to several matching suppliers gets one email. Each person gets their own queued `SupplierMessage` email (no shared To/CC). Each send is audited as `suppliers.messaged` with audience, category/area when used, subject and recipient count only (no addresses, no body).
+- API (`suppliers.moderate`): `GET /api/v1/admin/supplier-messages/suppliers?q=`, `GET /api/v1/admin/supplier-messages/count`, `POST /api/v1/admin/supplier-messages`.
+
+### Not changed
+- Mail still uses the `log` mailer (owner decision 2026-12-22): emails are written to `storage/logs/laravel.log`, not delivered, until OD-16 picks a provider. No in-app notifications, no push, no promotional mail (needs a supplier opt-in first). No new tables.
+
 ## 2026-12-22 - WP-2.8 Supplier dashboard numbers
 
 ### Added
@@ -51,10 +61,12 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 ### Not changed
 - `suppliers.views_30d` stays unused until the Phase 3 "Most viewed" sort. No traffic `source` column (Phase 4, WP-4.4).
 
-## 2026-12-22 - Admin two-factor no longer required
+## 2026-12-22 - Admin two-factor sign-in removed
 
-### Changed
-- Owner decision: admins no longer must set up two-factor sign-in, in any environment (MASTER_BLUEPRINT §13 updated). `ADMIN_TWO_FACTOR_REQUIRED` now defaults to `false` everywhere, including production; set it to `true` to restore the gate. Password sign-in and role checks are unchanged. An admin who already set up two-factor is still asked for a code at sign-in; `php artisan app:reset-admin-two-factor` turns it off for that account.
+### Removed
+- Owner decision: admin two-factor sign-in is gone (MASTER_BLUEPRINT §13 updated). Admins sign in with email and password only; role and permission checks are unchanged. An admin who had set up two-factor is no longer asked for a code.
+- Removed: Fortify's two-factor feature, `POST /two-factor-challenge`, `POST /api/v1/admin/two-factor` and `/confirm`, the `admin.2fa` / `admin.2fa.page` middleware, the `two-factor` rate limiter, the `/admin/two-factor` page and nav item, the code step on `/admin/login`, `php artisan app:reset-admin-two-factor`, the `ADMIN_TWO_FACTOR_REQUIRED` setting, and `two_factor_enabled` / `two_factor_setup_required` from `Me`.
+- Kept: the `users.two_factor_*` columns (frozen schema, CLAUDE.md rule 8) and the `2026_12_22_120000_convert_two_factor_secrets_for_fortify` migration (history).
 
 ## 2026-12-22 - WP-2.4 "Best of foreventsPh"
 

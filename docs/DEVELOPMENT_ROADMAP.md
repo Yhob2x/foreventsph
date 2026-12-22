@@ -105,6 +105,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-2.5 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |
 | WP-2.6 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Done in code 2026-12-22 (customer inquiry history; inquiry messages not built); owner check pending | WP-2.1 |
 | WP-2.7 | Notifications (in-app + email) | M19 | Not started | WP-2.6, OD-16 |
+| WP-2.7a | Admin email to suppliers (one supplier or a status group), queued, audited. Taken ahead of WP-2.6 by owner request | M19 | Done in code 2026-12-22 with the `log` mailer; real delivery waits for OD-16; owner check pending | WP-1.7 |
 | WP-2.8 | Supplier dashboard (status, completeness, counts per analytics level). Moved ahead of WP-2.5–2.7 by the owner (AUD-3); daily rollups kept 13 months (AUD-4) | M20 | Done in code 2026-12-22; owner check pending | WP-2.3 |
 | WP-2.10 | Event albums and video links: albums (event type, town, month, category, service, cover, order) in Manage photos and as album cards on the profile Work tab; YouTube/Vimeo/Facebook video links as portfolio items that count toward the cap; feed `event` filter per photo; Free plan seed 6 → 12 (owner decisions AUD-1, AUD-2, CAT-3) | M11 | Done in code 2026-12-22; owner check pending | WP-2.3a |
 | WP-2.9 | Phase 2 QA: E2E-06…E2E-08, privacy review, leakage tests, docs | — | Not started | WP-2.1…WP-2.8, OD-10 (if staff accounts), OD-11 |

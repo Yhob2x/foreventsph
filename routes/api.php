@@ -6,8 +6,8 @@ use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
+use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
-use App\Http\Controllers\Api\Admin\TwoFactorController as AdminTwoFactorController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\GoogleSignInController;
@@ -144,17 +144,9 @@ Route::prefix('v1')
                 Route::post('/{supplier:ulid}/submit-for-review', [SupplierVerificationController::class, 'submitForReview'])->name('publication.submit');
             });
 
-        // Admin two-factor setup (MASTER_BLUEPRINT §13). Not behind `admin.2fa`, so a new admin can reach it.
-        Route::prefix('admin')->name('admin.')
-            ->middleware(['auth:sanctum', 'active', 'role:admin|super_admin', 'throttle:two-factor'])
-            ->group(function () {
-                Route::post('/two-factor', [AdminTwoFactorController::class, 'store'])->name('two-factor.store');
-                Route::post('/two-factor/confirm', [AdminTwoFactorController::class, 'confirm'])->name('two-factor.confirm');
-            });
-
         // Admin taxonomy (M13): admin and super_admin via the `taxonomy.manage` permission.
         Route::prefix('admin')->name('admin.')
-            ->middleware(['auth:sanctum', 'active', 'admin.2fa', 'can:taxonomy.manage'])
+            ->middleware(['auth:sanctum', 'active', 'can:taxonomy.manage'])
             ->group(function () {
                 Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
                 Route::post('/categories', [AdminCategoryController::class, 'store'])->name('categories.store');
@@ -171,7 +163,7 @@ Route::prefix('v1')
             });
 
         Route::prefix('admin')->name('admin.')
-            ->middleware(['auth:sanctum', 'active', 'admin.2fa', 'can:suppliers.verify'])
+            ->middleware(['auth:sanctum', 'active', 'can:suppliers.verify'])
             ->group(function () {
                 Route::get('/verifications', [AdminVerificationController::class, 'index'])->name('verifications.index');
                 Route::get('/verifications/{verification}', [AdminVerificationController::class, 'show'])->name('verifications.show');
@@ -184,7 +176,7 @@ Route::prefix('v1')
             });
 
         Route::prefix('admin')->name('admin.')
-            ->middleware(['auth:sanctum', 'active', 'admin.2fa', 'can:suppliers.moderate'])
+            ->middleware(['auth:sanctum', 'active', 'can:suppliers.moderate'])
             ->group(function () {
                 Route::get('/suppliers', [AdminSupplierReviewController::class, 'index'])->name('suppliers.index');
                 Route::get('/suppliers/{supplier}', [AdminSupplierReviewController::class, 'show'])->name('suppliers.show');
@@ -193,13 +185,17 @@ Route::prefix('v1')
                 Route::post('/suppliers/{supplier}/reject', [AdminSupplierReviewController::class, 'reject'])->name('suppliers.reject');
                 Route::post('/suppliers/{supplier}/suspend', [AdminSupplierReviewController::class, 'suspend'])->name('suppliers.suspend');
                 Route::post('/suppliers/{supplier}/reinstate', [AdminSupplierReviewController::class, 'reinstate'])->name('suppliers.reinstate');
+                // Email to suppliers (WP-2.7a).
+                Route::get('/supplier-messages/suppliers', [AdminSupplierMessageController::class, 'suppliers'])->name('supplier-messages.suppliers');
+                Route::get('/supplier-messages/count', [AdminSupplierMessageController::class, 'count'])->name('supplier-messages.count');
+                Route::post('/supplier-messages', [AdminSupplierMessageController::class, 'store'])->name('supplier-messages.store');
                 // "Best of foreventsPh" picks (WP-2.4).
                 Route::post('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'store'])->name('portfolio.curate');
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');
             });
 
         Route::prefix('admin')->name('admin.')
-            ->middleware(['auth:sanctum', 'active', 'admin.2fa', 'can:audit-logs.view'])
+            ->middleware(['auth:sanctum', 'active', 'can:audit-logs.view'])
             ->group(function () {
                 Route::get('/audit-logs', [AdminAuditLogController::class, 'index'])->name('audit-logs.index');
             });
