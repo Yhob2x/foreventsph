@@ -2,6 +2,11 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-22 - Admin two-factor no longer required
+
+### Changed
+- Owner decision: admins no longer must set up two-factor sign-in, in any environment (MASTER_BLUEPRINT §13 updated). `ADMIN_TWO_FACTOR_REQUIRED` now defaults to `false` everywhere, including production; set it to `true` to restore the gate. Password sign-in and role checks are unchanged. An admin who already set up two-factor is still asked for a code at sign-in; `php artisan app:reset-admin-two-factor` turns it off for that account.
+
 ## 2026-12-22 - WP-2.4 "Best of foreventsPh"
 
 ### Added

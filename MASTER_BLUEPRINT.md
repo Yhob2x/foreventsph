@@ -442,7 +442,7 @@ Endpoint catalogue: `API_DOCUMENTATION.md`.
 
 - Sanctum SPA cookies with `HttpOnly`, `Secure` (production) and `SameSite=Lax`. A session domain shared by the app and API subdomains is required in production [TBD domain].
 - Passwords use bcrypt (Laravel default) or Argon2id [R]. Password reset, email verification and login throttling (5 attempts per minute per email+IP) are required before public launch [C].
-- [R] Admin accounts: TOTP two-factor authentication required in production, short idle timeout, created only by a super-admin.
+- [R] Admin accounts: TOTP two-factor authentication optional (owner decision 2026-12-22: not required in any environment; `ADMIN_TWO_FACTOR_REQUIRED=true` turns the requirement back on), short idle timeout, created only by a super-admin.
 - Authorization: a Policy for every model (`SupplierPolicy`, `PortfolioItemPolicy`, `SupplierPackagePolicy`, `SupplierServicePolicy`, `SupplierInquiryPolicy`, `EventRequestPolicy`, `LeadDistributionPolicy`, `SupplierProposalPolicy`, `SupplierSubscriptionPolicy`, …; full list in the roles and permissions document). Gates for admin capabilities. Ownership checks go through `supplier_users`.
 - Audit: `audit_logs` records actor, action, auditable type and id, redacted changes, IP hash, user agent, request id and timestamp for all admin actions, verification decisions, plan changes, payment adjustments and data exports.
 - Details: `SECURITY_GUIDELINES.md`.
