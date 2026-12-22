@@ -17,6 +17,7 @@ vi.mock('@/lib/public/event-requests', async (importOriginal) => ({
 vi.mock('@/lib/admin/event-requests-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/event-requests-api')>()),
   listAdminEventRequests: vi.fn(), getAdminEventRequest: vi.fn(), decideEventRequest: vi.fn(),
+  rematchEventRequest: vi.fn(), getMatchingSettings: vi.fn(), updateMatchingSettings: vi.fn(),
 }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()),
@@ -43,6 +44,8 @@ const row = (overrides: Partial<MyEventRequest> = {}): MyEventRequest => ({
   budget_total: '30000.00',
   categories: [{ slug: 'catering', name: 'Catering' }, { slug: 'photography', name: 'Photography' }],
   notes: null,
+  suppliers_found: 0,
+  unmatched_categories: [],
   created_at: '2026-12-23T08:00:00+08:00',
   ...overrides,
 })
@@ -76,7 +79,7 @@ describe('Plan an event form', () => {
       location: 'kabankalan-city', guest_count: 100, consent: true,
     })
     expect(await screen.findByRole('heading', { name: 'Request received' })).toBeInTheDocument()
-    expect(screen.getByText("Suppliers can't see it yet; our team may follow up.")).toBeInTheDocument()
+    expect(screen.getByText("We're sharing your event details with matching suppliers. They don't see your name, phone or email.")).toBeInTheDocument()
     expect(screen.queryByText(/notified|sent to suppliers|booked/i)).toBeNull()
     expect(screen.getByRole('link', { name: 'View your requests' })).toHaveAttribute('href', '/account/event-requests')
   })
@@ -97,16 +100,23 @@ describe('Event requests list', () => {
 
   it('shows status badges and cancels a live request', async () => {
     vi.mocked(eventRequests.listMyEventRequests).mockResolvedValue({
-      data: [row(), row({ id: '2', status: 'expired', can_cancel: false })],
-      meta: { ...meta, total: 2 },
+      data: [
+        row({ unmatched_categories: ['Catering'] }),
+        row({ id: '2', status: 'expired', can_cancel: false }),
+        row({ id: '3', status: 'open', suppliers_found: 3 }),
+      ],
+      meta: { ...meta, total: 3 },
     })
     vi.mocked(eventRequests.cancelEventRequest).mockResolvedValue(row({ status: 'cancelled', can_cancel: false }))
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderRoute('/account/event-requests')
     expect(await screen.findByText('Request received')).toBeInTheDocument()
     expect(screen.getByText('Expired')).toBeInTheDocument()
+    // WP-3.1: real lead counts and the honest no-match line (BR-158).
+    expect(screen.getByText('Shared with 3 suppliers')).toBeInTheDocument()
+    expect(screen.getByText("We couldn't find a matching supplier for Catering yet. Our team can see your request and may follow up.")).toBeInTheDocument()
     const cancel = screen.getAllByRole('button', { name: 'Cancel request' })
-    expect(cancel).toHaveLength(1)
+    expect(cancel).toHaveLength(2)
     await userEvent.click(cancel[0])
     await waitFor(() => expect(vi.mocked(eventRequests.cancelEventRequest).mock.calls[0][0]).toBe('01jrequest0000000000000001'))
   })
@@ -131,6 +141,7 @@ describe('Admin event requests', () => {
     vi.mocked(adminApi.getAdminEventRequest).mockResolvedValue({
       id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: null, categories: ['Catering'], notes: null, created_at: null,
       admin_note: null, consent_given_at: null, customer: { name: 'Bea Santos', email: 'bea@example.test', mobile_number: '09171234567' },
+      matched_at: '2026-12-23T08:01:00+08:00', leads: [{ supplier: { name: 'Bloom Studio', slug: 'bloom-studio' }, category: 'Catering', status: 'sent', distributed_at: '2026-12-23T08:01:00+08:00' }],
     })
   })
 
@@ -151,6 +162,33 @@ describe('Admin event requests', () => {
 
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'expired')
     await waitFor(() => expect(adminApi.listAdminEventRequests).toHaveBeenLastCalledWith({ status: 'expired' }, 1))
+  })
+
+  it('shows matched suppliers and runs matching again', async () => {
+    vi.mocked(adminApi.rematchEventRequest).mockResolvedValue({ data: { ...(await adminApi.getAdminEventRequest('x')) }, meta: { new_leads: 0 } })
+    renderRoute('/admin/event-requests')
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow up' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('Bloom Studio · Catering')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Run matching again' }))
+    expect(await within(dialog).findByText('No new suppliers.')).toBeInTheDocument()
+    expect(adminApi.rematchEventRequest).toHaveBeenCalledWith('01jrequest0000000000000001')
+    // Plain admins do not get the limits form (super admin only).
+    expect(screen.queryByRole('heading', { name: 'Matching limits' })).toBeNull()
+  })
+
+  it('lets a super admin edit the matching limits', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['super_admin'], suppliers: [] }))
+    vi.mocked(adminApi.getMatchingSettings).mockResolvedValue({ suppliers_per_category: 5, monthly_lead_cap: 20 })
+    vi.mocked(adminApi.updateMatchingSettings).mockResolvedValue({ suppliers_per_category: 4, monthly_lead_cap: 20 })
+    renderRoute('/admin/event-requests')
+    const perService = await screen.findByLabelText(/Suppliers per service/)
+    expect(perService).toHaveValue(5)
+    await userEvent.clear(perService)
+    await userEvent.type(perService, '4')
+    await userEvent.click(screen.getByRole('button', { name: 'Save limits' }))
+    await waitFor(() => expect(vi.mocked(adminApi.updateMatchingSettings).mock.calls[0][0]).toEqual({ suppliers_per_category: 4, monthly_lead_cap: 20 }))
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
   })
 
   it('has a nav entry', async () => {

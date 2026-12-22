@@ -2,11 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
+import { SavedNote } from '@/components/supplier/section-card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import {
-  adminEventRequestsKey, decideEventRequest, getAdminEventRequest, listAdminEventRequests,
+  adminEventRequestsKey, decideEventRequest, getAdminEventRequest, getMatchingSettings, listAdminEventRequests,
+  matchingSettingsKey, rematchEventRequest, updateMatchingSettings,
   type AdminEventRequestStatus, type EventRequestDecision, type EventRequestFilters,
 } from '@/lib/admin/event-requests-api'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
@@ -19,10 +22,46 @@ const LIVE: AdminEventRequestStatus[] = ['submitted', 'matching', 'open']
 const selectClass = 'h-11 rounded-md border border-input bg-background px-3'
 const formatDate = (value: string | null) => (value ? new Date(value.length === 10 ? `${value}T00:00:00` : value).toLocaleDateString() : '')
 
-/** Event requests (WP-2.5): customers' requests for manual follow-up. Suppliers never see them in Phase 2. */
+/** OD-15 matching limits (WP-3.1). Super admins only; the server enforces `settings.manage`. */
+function MatchingSettingsCard() {
+  const client = useQueryClient()
+  const settings = useQuery({ queryKey: matchingSettingsKey, queryFn: getMatchingSettings })
+  const save = useMutation({
+    mutationFn: updateMatchingSettings,
+    onSuccess: (data) => client.setQueryData(matchingSettingsKey, data),
+  })
+  if (!settings.data) return settings.isError ? <FormAlert error={toApiError(settings.error)} /> : null
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    save.mutate({ suppliers_per_category: Number(form.get('suppliers_per_category')), monthly_lead_cap: Number(form.get('monthly_lead_cap')) })
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-3 rounded-lg border border-border p-4 text-sm" aria-labelledby="matching-limits">
+      <h2 id="matching-limits" className="text-base font-semibold">Matching limits</h2>
+      <p className="text-muted-foreground">Apply to the next matching run. Requests already matched keep their leads.</p>
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="grid gap-1.5"><span className="font-medium">Suppliers per service (1–50)</span>
+          <input name="suppliers_per_category" type="number" min={1} max={50} required defaultValue={settings.data.suppliers_per_category} className={selectClass} />
+        </label>
+        <label className="grid gap-1.5"><span className="font-medium">Leads per supplier per month (1–500)</span>
+          <input name="monthly_lead_cap" type="number" min={1} max={500} required defaultValue={settings.data.monthly_lead_cap} className={selectClass} />
+        </label>
+        <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save limits'}</Button>
+        <SavedNote show={save.isSuccess} />
+      </div>
+      {save.isError && <FormAlert error={toApiError(save.error)} />}
+    </form>
+  )
+}
+
+/** Event requests (WP-2.5): customers' requests for follow-up; since WP-3.1 also the suppliers each was matched with. */
 export function AdminEventRequestsPage() {
   usePageTitle('Event requests')
   const client = useQueryClient()
+  const { data: me } = useMe()
   const [filters, setFilters] = useState<EventRequestFilters>({ status: 'submitted' })
   const [page, setPage] = useState(1)
   const query = useQuery({ queryKey: [...adminEventRequestsKey, filters, page], queryFn: () => listAdminEventRequests(filters, page) })
@@ -38,6 +77,10 @@ export function AdminEventRequestsPage() {
       void client.invalidateQueries({ queryKey: adminEventRequestsKey })
     },
   })
+  const rematch = useMutation({
+    mutationFn: () => rematchEventRequest(openId as string),
+    onSuccess: () => void client.invalidateQueries({ queryKey: adminEventRequestsKey }),
+  })
   const filter = (key: keyof EventRequestFilters, value: string) => {
     setFilters({ ...filters, [key]: value })
     setPage(1)
@@ -45,6 +88,7 @@ export function AdminEventRequestsPage() {
   const open = (id: string) => {
     setNote('')
     decide.reset()
+    rematch.reset()
     setOpenId(id)
   }
   const submit = (decision: EventRequestDecision) => (event?: FormEvent) => {
@@ -57,8 +101,9 @@ export function AdminEventRequestsPage() {
     <div className="grid gap-6 px-4 py-8 sm:px-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Event requests</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Customers' event requests for manual follow-up. No supplier can see them until matching exists. Customer contact details are for admins only.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Customers' event requests. Matched suppliers get the event details only; customer contact details are for admins only. Follow up by hand when nothing matched.</p>
       </header>
+      {me?.roles.includes('super_admin') && <MatchingSettingsCard />}
       <div className="flex flex-wrap gap-4">
         <label className="grid gap-1.5 text-sm"><span className="font-medium">Status</span>
           <select value={filters.status ?? ''} onChange={(event) => filter('status', event.target.value)} className={selectClass}>
@@ -125,6 +170,23 @@ export function AdminEventRequestsPage() {
                 {request.customer?.mobile_number && <p>{request.customer.mobile_number}</p>}
                 <p className="text-muted-foreground">Status: {STATUS_LABEL[request.status]}</p>
                 {request.admin_note && <p className="text-muted-foreground">Note: {request.admin_note}</p>}
+                <h3 className="mt-3 font-medium">Matched suppliers</h3>
+                {request.leads.length === 0 ? (
+                  <p className="text-muted-foreground">{request.matched_at ? 'No supplier matched. Follow up by hand.' : 'Matching has not run yet.'}</p>
+                ) : (
+                  <ul className="grid gap-1">
+                    {request.leads.map((lead) => <li key={`${lead.supplier.slug}-${lead.distributed_at}`}>{lead.supplier.name ?? 'Removed supplier'} · {lead.category}</li>)}
+                  </ul>
+                )}
+                {LIVE.includes(request.status) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <Button type="button" variant="outline" size="sm" disabled={rematch.isPending} onClick={() => rematch.mutate()}>
+                      {rematch.isPending ? 'Matching…' : 'Run matching again'}
+                    </Button>
+                    {rematch.isSuccess && <span role="status" className="text-muted-foreground">{rematch.data.meta.new_leads === 0 ? 'No new suppliers.' : `${rematch.data.meta.new_leads} new.`}</span>}
+                  </div>
+                )}
+                {rematch.isError && <FormAlert error={toApiError(rematch.error)} />}
               </div>
             )}
             {request && LIVE.includes(request.status) && (

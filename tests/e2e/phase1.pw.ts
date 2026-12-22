@@ -129,7 +129,7 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   await expect(page.getByRole('heading', { level: 1, name: 'Inquiries' })).toBeVisible()
 })
 
-test('E2E-07 (WP-2.5) customer sends a multi-category event request and sees it received in Account', async ({ page }) => {
+test('E2E-07/E2E-09 (WP-2.5, WP-3.1) customer sends a multi-category request; matching shares it with the eligible supplier', async ({ page }) => {
   await open(page, 'customer', '/account/event-requests/new')
   await expect(page.getByRole('heading', { level: 1, name: 'Plan an event' })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Catering' }).check()
@@ -142,11 +142,18 @@ test('E2E-07 (WP-2.5) customer sends a multi-category event request and sees it 
   await page.getByRole('checkbox', { name: /I agree/ }).check()
   await page.getByRole('button', { name: 'Send request' }).click()
   await expect(page.getByRole('heading', { name: 'Request received' })).toBeVisible()
-  await expect(page.getByText("Suppliers can't see it yet; our team may follow up.")).toBeVisible()
+  await expect(page.getByText("We're sharing your event details with matching suppliers. They don't see your name, phone or email.")).toBeVisible()
   await page.getByRole('link', { name: 'View your requests' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Event requests' })).toBeVisible()
-  await expect(page.getByText('Request received').first()).toBeVisible()
-  // Expiry after the event date is proven by `php artisan test` (EventRequestsApiTest).
+  // The sync queue matched it at once: the verified Photography fixture serves Kabankalan; no caterer exists (BR-158).
+  await expect(page.getByText('Shared with 1 supplier').first()).toBeVisible()
+  await expect(page.getByText(/couldn't find a matching supplier for Catering yet/).first()).toBeVisible()
+
+  // E2E-09: the matched supplier gets an in-app notice without customer contact.
+  await signIn(page, 'supplier')
+  await page.goto('/account/notifications')
+  await expect(page.getByText('New event request lead for Photography in City of Kabankalan.').first()).toBeVisible()
+  // Expiry, caps, fairness and idempotency are proven by `php artisan test` (EventRequestsApiTest, LeadMatchingApiTest).
 })
 
 test('E2E-06 (WP-2.1) customer edits settings, downloads their data and deletes the account', async ({ page }) => {

@@ -48,7 +48,7 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
   if (create.isSuccess) {
     return wrap(<div role="status" className="rounded-lg border border-border bg-muted/40 p-6">
       <h1 className="text-2xl font-semibold tracking-tight">Request received</h1>
-      <p className="mt-2 text-muted-foreground">Suppliers can't see it yet; our team may follow up.</p>
+      <p className="mt-2 text-muted-foreground">We're sharing your event details with matching suppliers. They don't see your name, phone or email.</p>
       <p className="mt-2 text-sm text-muted-foreground">You can follow its status in your account.</p>
       <div className="mt-5 flex flex-wrap gap-3">
         <Button asChild className="h-11 px-6"><Link href="/account/event-requests">View your requests</Link></Button>
@@ -79,7 +79,7 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
 
   return wrap(<>
     <h1 className="text-3xl font-semibold tracking-tight">Plan an event</h1>
-    <p className="mt-2 text-muted-foreground">Tell us about your event and the services you need. Suppliers can't see requests yet; our team may follow up with you.</p>
+    <p className="mt-2 text-muted-foreground">Tell us about your event and the services you need. We share the event details, not your name, phone or email, with a few matching suppliers per service.</p>
     {loadError ? (
       <p role="alert" className="mt-8 text-destructive">We could not load the form. Please try again.</p>
     ) : !consent ? (

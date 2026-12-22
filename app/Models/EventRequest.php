@@ -7,11 +7,13 @@ use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * A customer's multi-category event request (WP-2.5). Event details and the customer's contact are
- * private (BR-138): only the customer and admins see them. No supplier sees a request in Phase 2.
+ * private (BR-138): only the customer and admins see them. Since WP-3.1 matched suppliers receive a
+ * lead (`leadDistributions`); they never see the customer's contact through it (§8.5).
  */
 class EventRequest extends Model
 {
@@ -24,6 +26,7 @@ class EventRequest extends Model
             'budget_total' => 'decimal:2',
             'status' => EventRequestStatus::class,
             'consent_given_at' => 'datetime',
+            'matched_at' => 'datetime',
         ];
     }
 
@@ -54,6 +57,12 @@ class EventRequest extends Model
     /** Requested service categories. @return BelongsToMany<SupplierCategory, $this> */
     public function categories(): BelongsToMany
     {
-        return $this->belongsToMany(SupplierCategory::class, 'event_request_services')->withTimestamps();
+        return $this->belongsToMany(SupplierCategory::class, 'event_request_services')->withTimestamps()->orderBy('event_request_services.id');
+    }
+
+    /** Suppliers this request was sent to (WP-3.1). @return HasMany<LeadDistribution, $this> */
+    public function leadDistributions(): HasMany
+    {
+        return $this->hasMany(LeadDistribution::class);
     }
 }

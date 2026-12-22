@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
 
-/** Mirrors App\Http\Controllers\Api\Admin\EventRequestController (WP-2.5). */
+/** Mirrors App\Http\Controllers\Api\Admin\EventRequestController (WP-2.5) and MatchingSettingsController (WP-3.1). */
 const STATUSES = ['draft', 'submitted', 'matching', 'open', 'closed', 'expired', 'cancelled', 'rejected_spam'] as const
 const summarySchema = z.object({
   id: z.string(),
@@ -15,7 +15,17 @@ const summarySchema = z.object({
   notes: z.string().nullable(),
   created_at: z.string().nullable(),
 })
+const leadsSchema = {
+  matched_at: z.string().nullable(),
+  leads: z.array(z.object({
+    supplier: z.object({ name: z.string().nullable(), slug: z.string().nullable() }),
+    category: z.string().nullable(),
+    status: z.string(),
+    distributed_at: z.string(),
+  })),
+}
 const detailSchema = summarySchema.extend({
+  ...leadsSchema,
   admin_note: z.string().nullable(),
   consent_given_at: z.string().nullable(),
   customer: z.object({ name: z.string(), email: z.string(), mobile_number: z.string().nullable() }).nullable(),
@@ -45,6 +55,37 @@ export async function listAdminEventRequests(filters: EventRequestFilters, page 
 export async function getAdminEventRequest(id: string): Promise<AdminEventRequestDetail> {
   try {
     return z.object({ data: detailSchema }).parse((await api.get(`/admin/event-requests/${encodeURIComponent(id)}`)).data).data
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** "Run matching again": idempotent; returns the request with its leads and how many were new. */
+export async function rematchEventRequest(id: string) {
+  try {
+    return z.object({ data: summarySchema.extend(leadsSchema), meta: z.object({ new_leads: z.number() }) })
+      .parse((await api.post(`/admin/event-requests/${encodeURIComponent(id)}/match`)).data)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+const matchingSettingsSchema = z.object({ suppliers_per_category: z.number(), monthly_lead_cap: z.number() })
+export type MatchingSettings = z.infer<typeof matchingSettingsSchema>
+export const matchingSettingsKey = ['admin', 'matching-settings'] as const
+
+/** OD-15 limits; super admins only (`settings.manage`), others get 403. */
+export async function getMatchingSettings(): Promise<MatchingSettings> {
+  try {
+    return z.object({ data: matchingSettingsSchema }).parse((await api.get('/admin/matching-settings')).data).data
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+export async function updateMatchingSettings(input: MatchingSettings): Promise<MatchingSettings> {
+  try {
+    return z.object({ data: matchingSettingsSchema }).parse((await api.put('/admin/matching-settings', input)).data).data
   } catch (error) {
     throw toApiError(error)
   }

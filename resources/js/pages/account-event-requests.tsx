@@ -9,16 +9,20 @@ import { toApiError } from '@/lib/api'
 import type { MyEventRequest } from '@/lib/public/event-requests'
 import { cancelEventRequest, listMyEventRequests, myEventRequestsKey } from '@/lib/public/event-requests'
 
-// Never implies a supplier saw the request: in Phase 2 none does (PRD Q-03).
-const STATUS_LABEL: Record<MyEventRequest['status'], string> = {
+// "Shared" never claims a supplier read it; counts are real leads only (WP-3.1).
+const STATUS_LABEL: Record<Exclude<MyEventRequest['status'], 'open'>, string> = {
   draft: 'Draft',
   submitted: 'Request received',
   matching: 'Finding suppliers',
-  open: 'Shared with suppliers',
   closed: 'Closed',
   expired: 'Expired',
   cancelled: 'Cancelled',
 }
+
+const statusLabel = (request: MyEventRequest) =>
+  request.status === 'open'
+    ? `Shared with ${request.suppliers_found} ${request.suppliers_found === 1 ? 'supplier' : 'suppliers'}`
+    : STATUS_LABEL[request.status]
 
 const formatDate = (value: string | null) =>
   value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value)) : null
@@ -51,7 +55,7 @@ export function AccountEventRequestsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Event requests</h1>
-          <p className="mt-2 text-muted-foreground">Only you and the foreventsPh team can see these. Suppliers can't see requests yet.</p>
+          <p className="mt-2 text-muted-foreground">We share your event details with a few matching suppliers per service. They never see your name, phone or email.</p>
         </div>
         {isCustomer && <Button asChild className="h-11 px-6"><Link href="/account/event-requests/new">Plan an event</Link></Button>}
       </div>
@@ -77,9 +81,12 @@ export function AccountEventRequestsPage() {
                     {[request.location?.name, `${request.guest_count} guests`, request.categories.map((item) => item.name).join(', ')].filter(Boolean).join(' · ')}
                   </p>
                   <p className="text-sm text-muted-foreground">Sent {formatDate(request.created_at)}</p>
+                  {request.can_cancel && request.unmatched_categories.length > 0 && (
+                    <p className="mt-1 text-sm">We couldn't find a matching supplier for {request.unmatched_categories.join(' and ')} yet. Our team can see your request and may follow up.</p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <span className="rounded-full border border-border px-3 py-1 text-sm">{STATUS_LABEL[request.status]}</span>
+                  <span className="rounded-full border border-border px-3 py-1 text-sm">{statusLabel(request)}</span>
                   {request.can_cancel && (
                     <Button variant="outline" className="h-11 px-4" disabled={cancel.isPending} onClick={() => { if (window.confirm('Cancel this event request? This can\'t be undone.')) cancel.mutate(request.id) }}>
                       Cancel request

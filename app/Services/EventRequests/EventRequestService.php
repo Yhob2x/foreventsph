@@ -4,6 +4,7 @@ namespace App\Services\EventRequests;
 
 use App\Enums\EventRequestStatus;
 use App\Exceptions\ApiException;
+use App\Jobs\MatchEventRequest;
 use App\Models\ConsentText;
 use App\Models\EventRequest;
 use App\Models\EventType;
@@ -16,8 +17,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Event request state machine for Phase 2 (WP-2.5, BR-133..BR-136). Requests are captured and
- * followed up by admins by hand; no supplier sees them until Phase 3 matching (PRD Q-03).
+ * Event request state machine (WP-2.5, BR-133..BR-136). Since WP-3.1 a submitted request is queued for
+ * matching (LeadMatchingService); admins still follow up by hand, e.g. when nothing matched (BR-158).
  * Audit entries carry ids and states only, never event details or contact data.
  */
 class EventRequestService
@@ -34,7 +35,7 @@ class EventRequestService
             throw ValidationException::withMessages(['consent' => 'Event requests are temporarily unavailable. Please try again later.']);
         }
 
-        return DB::transaction(function () use ($customer, $data, $consent) {
+        $request = DB::transaction(function () use ($customer, $data, $consent) {
             $request = new EventRequest;
             $request->forceFill([
                 'customer_user_id' => $customer->id,
@@ -53,6 +54,9 @@ class EventRequestService
 
             return $request;
         });
+        MatchEventRequest::dispatch($request->id);
+
+        return $request->refresh();
     }
 
     public function cancel(EventRequest $request, User $customer): EventRequest

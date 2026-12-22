@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReport
 use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
+use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSettingsController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
@@ -240,6 +241,16 @@ Route::prefix('v1')
                 Route::get('/event-requests/{eventRequest:ulid}', [AdminEventRequestController::class, 'show'])->name('event-requests.show');
                 Route::post('/event-requests/{eventRequest:ulid}/close', [AdminEventRequestController::class, 'close'])->name('event-requests.close');
                 Route::post('/event-requests/{eventRequest:ulid}/reject-spam', [AdminEventRequestController::class, 'rejectSpam'])->name('event-requests.reject-spam');
+                // Matching (WP-3.1).
+                Route::post('/event-requests/{eventRequest:ulid}/match', [AdminEventRequestController::class, 'match'])->name('event-requests.match');
+            });
+
+        // OD-15 matching limits (WP-3.1).
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:settings.manage'])
+            ->group(function () {
+                Route::get('/matching-settings', [AdminMatchingSettingsController::class, 'show'])->name('matching-settings.show');
+                Route::put('/matching-settings', [AdminMatchingSettingsController::class, 'update'])->name('matching-settings.update');
             });
 
         Route::prefix('admin')->name('admin.')

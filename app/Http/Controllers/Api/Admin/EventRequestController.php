@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\EventRequestStatus;
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\EventRequest;
+use App\Models\LeadDistribution;
 use App\Models\SupplierCategory;
 use App\Services\EventRequests\EventRequestService;
+use App\Services\EventRequests\LeadMatchingService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +18,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Admin follow-up of event requests (WP-2.5, PRD Q-03): list, detail with the customer's contact for
- * manual follow-up, close or reject as spam. Admins only (`event-requests.moderate`); never suppliers.
+ * manual follow-up, close or reject as spam. Since WP-3.1 the detail lists the matched suppliers and
+ * admins can run matching again (idempotent). Admins only (`event-requests.moderate`); never suppliers.
  */
 class EventRequestController extends Controller
 {
@@ -60,7 +64,7 @@ class EventRequestController extends Controller
         $this->audit->record('event_request.contact_viewed', $request->user(), $eventRequest);
         $customer = $eventRequest->customer;
 
-        return response()->json(['data' => $this->summary($eventRequest) + [
+        return response()->json(['data' => $this->summary($eventRequest) + $this->leads($eventRequest) + [
             'admin_note' => $eventRequest->admin_note,
             'consent_given_at' => $eventRequest->consent_given_at?->toIso8601String(),
             'customer' => $customer === null ? null : [
@@ -69,6 +73,19 @@ class EventRequestController extends Controller
                 'mobile_number' => $customer->profile?->mobile_number,
             ],
         ]]);
+    }
+
+    /** "Run matching again" (WP-3.1): sends leads only where caps and eligibility now allow; never duplicates. */
+    public function match(Request $request, EventRequest $eventRequest, LeadMatchingService $matching): JsonResponse
+    {
+        if (! $eventRequest->status->isLive()) {
+            throw new ApiException(409, 'EVENT_REQUEST_NOT_OPEN', 'This request is no longer open.');
+        }
+        $this->audit->record('event_request.match_requested', $request->user(), $eventRequest);
+        $new = $matching->match($eventRequest, $request->user());
+        $eventRequest->refresh()->load(self::WITH);
+
+        return response()->json(['data' => $this->summary($eventRequest) + $this->leads($eventRequest), 'meta' => ['new_leads' => $new]]);
     }
 
     public function close(Request $request, EventRequest $eventRequest): JsonResponse
@@ -87,6 +104,22 @@ class EventRequestController extends Controller
         $updated = $this->requests->decide($eventRequest, $request->user(), $to, trim($data['note']));
 
         return response()->json(['data' => $this->summary($updated->load(self::WITH))]);
+    }
+
+    /** Matched suppliers (names and category only). @return array<string, mixed> */
+    private function leads(EventRequest $eventRequest): array
+    {
+        $leads = $eventRequest->leadDistributions()->with(['supplier' => fn ($q) => $q->withTrashed(), 'category'])->orderBy('id')->get();
+
+        return [
+            'matched_at' => $eventRequest->matched_at?->toIso8601String(),
+            'leads' => $leads->map(fn (LeadDistribution $lead) => [
+                'supplier' => ['name' => $lead->supplier?->name, 'slug' => $lead->supplier?->slug],
+                'category' => $lead->category?->name,
+                'status' => $lead->status->value,
+                'distributed_at' => $lead->distributed_at->toIso8601String(),
+            ])->all(),
+        ];
     }
 
     /** @return array<string, mixed> */

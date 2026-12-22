@@ -310,7 +310,7 @@ class Phase2LeakageApiTest extends TestCase
         $this->assertSame('SECRET-EVENT-DETAILS', $data['inquiries'][0]['message']);
         $this->assertSame('SECRET-REQUEST-NOTES', $data['event_requests'][0]['notes']);
         // Notifications (inquiry seen, request closed) and the report the customer filed; not the guest's report.
-        $this->assertEqualsCanonicalizing(['inquiry.seen', 'event_request.closed'], array_column($data['notifications'], 'type'));
+        $this->assertEqualsCanonicalizing(['inquiry.seen', 'event_request.no_match', 'event_request.closed'], array_column($data['notifications'], 'type'));
         $this->assertCount(1, $data['content_reports']);
         $this->assertSame(['portfolio_item', $this->photo->ulid, 'copyright', 'customer-secret@example.test', 'open'], [
             $data['content_reports'][0]['target_type'], $data['content_reports'][0]['photo_id'], $data['content_reports'][0]['reason'],

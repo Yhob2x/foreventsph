@@ -67,6 +67,8 @@ Route::prefix('supplier')->middleware('role.page:supplier,/supplier/login')->gro
     Route::inertia('/profile', 'supplier/profile')->name('supplier.profile');
     Route::get('/', [PageController::class, 'supplierTab'])->defaults('tab', 'dashboard');
     Route::get('/inquiries', [PageController::class, 'supplierTab'])->defaults('tab', 'inquiries');
+    // Lead notices link here (WP-3.1). shortcut: opens the dashboard until WP-3.2 builds the lead inbox; then point it at that tab.
+    Route::get('/leads', [PageController::class, 'supplierTab'])->defaults('tab', 'dashboard');
     Route::get('/services-packages', [PageController::class, 'supplierTab'])->defaults('tab', 'services');
     Route::get('/portfolio', [PageController::class, 'supplierTab'])->defaults('tab', 'photos');
     Route::get('/verification', [PageController::class, 'supplierTab'])->defaults('tab', 'verification');

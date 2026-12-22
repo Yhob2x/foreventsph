@@ -13,11 +13,11 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
  * The signed-in customer's event requests (WP-2.5). Own rows only: another customer's request is a 404.
- * No supplier sees a request in Phase 2 (PRD Q-03).
+ * Matched suppliers get a lead without the customer's contact (WP-3.1, §8.5).
  */
 class MyEventRequestController extends Controller
 {
-    private const WITH = ['eventType', 'location', 'categories'];
+    private const WITH = ['eventType', 'location', 'categories', 'leadDistributions'];
 
     public function __construct(private readonly EventRequestService $requests) {}
 

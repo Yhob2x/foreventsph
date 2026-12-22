@@ -1,11 +1,11 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
 
-/** Mirrors App\Http\Resources\MyEventRequestResource (WP-2.5). */
+/** Mirrors App\Http\Resources\MyEventRequestResource (WP-2.5, WP-3.1 matching fields). */
 const named = z.object({ slug: z.string(), name: z.string() })
 const eventRequestSchema = z.object({
   id: z.string(),
-  // A spam rejection reads as closed; draft, matching and open arrive with Phase 3 matching.
+  // A spam rejection reads as closed; open = shared with matched suppliers (WP-3.1).
   status: z.enum(['draft', 'submitted', 'matching', 'open', 'closed', 'expired', 'cancelled']),
   can_cancel: z.boolean(),
   event_type: named.nullable(),
@@ -15,6 +15,10 @@ const eventRequestSchema = z.object({
   budget_total: z.string().nullable(),
   categories: z.array(named),
   notes: z.string().nullable(),
+  // Real lead count only; never which suppliers.
+  suppliers_found: z.number(),
+  // Requested services nobody matched, once matching ran (BR-158).
+  unmatched_categories: z.array(z.string()),
   created_at: z.string().nullable(),
 })
 const pageSchema = z.object({

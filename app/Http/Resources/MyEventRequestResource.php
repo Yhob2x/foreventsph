@@ -10,7 +10,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * The customer's own event request (WP-2.5). Explicit allowlist: never the admin note, consent ids
- * or internal ids. A spam rejection reads as "closed" so the spam check is not revealed.
+ * or internal ids. A spam rejection reads as "closed" so the spam check is not revealed. Since WP-3.1:
+ * how many suppliers it was shared with (real distributions only) and, once matching ran, the requested
+ * services nobody matched (BR-158). Never which suppliers.
  *
  * @mixin EventRequest
  */
@@ -32,6 +34,10 @@ class MyEventRequestResource extends JsonResource
             'budget_total' => $this->budget_total,
             'categories' => $this->categories->map(fn (SupplierCategory $category) => ['slug' => $category->slug, 'name' => $category->name])->values(),
             'notes' => $this->notes,
+            'suppliers_found' => $this->leadDistributions->count(),
+            'unmatched_categories' => $this->matched_at === null ? [] : $this->categories
+                ->reject(fn (SupplierCategory $category) => $this->leadDistributions->contains('supplier_category_id', $category->id))
+                ->pluck('name')->values(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

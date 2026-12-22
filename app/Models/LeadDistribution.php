@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\LeadDistributionStatus;
+use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * One event request sent to one matched supplier (WP-3.1, §8.4). Created only by LeadMatchingService.
+ * The supplier never sees the customer's contact through a lead (§8.5, BR-170).
+ */
+class LeadDistribution extends Model
+{
+    use HasPublicUlid;
+
+    protected function casts(): array
+    {
+        return [
+            'status' => LeadDistributionStatus::class,
+            'distributed_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<EventRequest, $this> */
+    public function eventRequest(): BelongsTo
+    {
+        return $this->belongsTo(EventRequest::class);
+    }
+
+    /** @return BelongsTo<Supplier, $this> */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    /** @return BelongsTo<SupplierCategory, $this> */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(SupplierCategory::class, 'supplier_category_id');
+    }
+}

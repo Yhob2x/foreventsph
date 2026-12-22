@@ -220,7 +220,8 @@ class NotificationsApiTest extends TestCase
         $requests->cancel($submit(), $customer);
 
         $notices = $this->notices($customer);
-        $this->assertEqualsCanonicalizing(['event_request.closed', 'event_request.closed', 'event_request.expired'], array_column($notices, 'type'));
+        // No supplier exists here, so each submission also gets the honest no-match notice (WP-3.1).
+        $this->assertEqualsCanonicalizing(['event_request.closed', 'event_request.closed', 'event_request.expired', ...array_fill(0, 4, 'event_request.no_match')], array_column($notices, 'type'));
         $json = json_encode($notices);
         $this->assertStringNotContainsStringIgnoringCase('spam', $json);
         $this->assertStringNotContainsString('SECRET-NOTES', $json);
