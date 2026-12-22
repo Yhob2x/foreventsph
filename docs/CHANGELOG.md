@@ -2,6 +2,21 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-2.9 Phase 2 QA
+
+### Decided
+- Owner override of rule 10: WP-2.9 is recorded as done in code; owner real-data check and the OD-11 privacy sign-off are pending. Phase 2 exit gate: code complete, those two pending.
+
+### Fixed
+- `/me/export` now includes `notifications` (in-app notices) and `content_reports` (reports the user filed while signed in; never the admin's resolution note).
+- `account:purge-deleted` clears `reporter_user_id` and `reporter_email` on the content reports the account filed; the reports stay for moderation history.
+- Part 1 (merged earlier into `main`): favorites idempotency, deleted suppliers in Saved, Save/Unsave flicker.
+
+### Added
+- `Phase2LeakageApiTest` covers reports, contact clicks, category details and `guests`/`attr` filters, album tags (feed and supplier list), videos, service specs, the public write endpoints and the customer's own `/me` lists; more private keys (`reporter_email`, `reporter_ip_hash`, `resolution_note`, `visitor_hash`, spam fields, `outcome`, budgets).
+- E2E: E2E-06 settings, data download and account deletion (separate `leaver-*` fixture customers); E2E-08 signed-in inquiry, supplier marks viewed and responded, customer sees the status and notifications (inquiry messages are not built). Layout checks for notifications, category, location, supplier dashboard, admin messages and admin categories pages.
+- `docs/qa/PHASE_2_QA.md`: results, privacy review and open findings for the owner and OD-11 (inquiry and event-request retention, Q-05 vs BR-291, out-of-date privacy doc §4, no retention for content reports, upload consent wording).
+
 ## 2026-12-23 - WP-2.7 In-app notifications
 
 ### Decided
