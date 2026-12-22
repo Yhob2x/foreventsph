@@ -8,6 +8,7 @@ use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Support\Discovery\AttributeFilter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -23,6 +24,8 @@ class SupplierDiscoveryController extends Controller
             'event' => ['sometimes', 'string', 'max:160'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
+            'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
+            'attr' => ['sometimes', 'string', 'max:500'],
             'sort' => ['sometimes', Rule::in(['relevance', 'newest', 'price_low', 'price_high'])],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'page' => ['sometimes', 'integer', 'min:1'],
@@ -40,6 +43,8 @@ class SupplierDiscoveryController extends Controller
             'event' => ['sometimes', 'string', 'max:160'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
+            'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
+            'attr' => ['sometimes', 'string', 'max:500'],
             'sort' => ['sometimes', Rule::in(['relevance', 'newest', 'price_low', 'price_high'])],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'page' => ['sometimes', 'integer', 'min:1'],
@@ -58,6 +63,8 @@ class SupplierDiscoveryController extends Controller
             'event' => ['sometimes', 'string', 'max:160'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
+            'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
+            'attr' => ['sometimes', 'string', 'max:500'],
             'sort' => ['sometimes', Rule::in(['relevance', 'newest', 'price_low', 'price_high'])],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'page' => ['sometimes', 'integer', 'min:1'],
@@ -88,7 +95,8 @@ class SupplierDiscoveryController extends Controller
                 ->with(['eventType' => fn ($e) => $e->where('is_active', true), 'location', 'category' => fn ($c) => $c->where('is_active', true)]),
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
-        ])->loadPublicCounts();
+            'attributeValues' => Supplier::publicAttributeValues(...),
+        ])->loadPublicCounts()->loadMax(['packages as guest_capacity' => fn ($q) => $q->where('is_active', true)], 'max_guests');
 
         return new PublicSupplierResource($supplier);
     }
@@ -97,6 +105,8 @@ class SupplierDiscoveryController extends Controller
     {
         $query = Supplier::query()->publiclyEligible()->withPublicCard();
 
+        // Category details need exactly one category (WP-2.12, §6).
+        $filters['attributes'] = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
         $query->matchingDiscovery($filters);
 
         // Rank full-text matches first; the WHERE part lives in Supplier::scopeMatchingDiscovery.
@@ -119,6 +129,10 @@ class SupplierDiscoveryController extends Controller
             $query->orderByRaw('CASE WHEN min_package_price IS NULL THEN 1 ELSE 0 END')
                 ->orderByDesc('min_package_price')->orderBy('name');
         } else {
+            // Guests (§6): suppliers whose packages fit come before those without guest data.
+            if (isset($filters['guests'])) {
+                $query->orderByRaw('CASE WHEN '.Supplier::GUESTS_MATCH_SQL.' THEN 0 ELSE 1 END', [(int) $filters['guests'], (int) $filters['guests']]);
+            }
             if ($fullText) {
                 $query->orderByDesc('search_score');
             }

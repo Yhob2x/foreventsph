@@ -6,6 +6,7 @@ use App\Enums\PortfolioItemType;
 use App\Support\Media\ImageSrcset;
 use App\Support\Media\VideoLink;
 use App\Support\Suppliers\FacebookMessengerUrl;
+use App\Support\Suppliers\SupplierDetails;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
@@ -54,6 +55,10 @@ class PublicSupplierResource extends JsonResource
             'categories' => $this->whenLoaded('categories', fn () => $supplier->categories->map(fn ($category) => [
                 'slug' => $category->slug, 'name' => $category->name, 'icon_key' => $category->icon_key,
             ])->values()),
+            // Profile emphasis from the primary category, and supplier-declared details (WP-2.12, §7).
+            'presentation' => $this->whenLoaded('categories', fn () => $supplier->categories->first()?->presentation?->value ?? 'gallery'),
+            'highlights' => $this->whenLoaded('categories', fn () => SupplierDetails::highlights($supplier)),
+            'attributes' => $this->whenLoaded('categories', fn () => SupplierDetails::grouped($supplier)),
             'event_types' => $this->whenLoaded('eventTypes', fn () => $supplier->eventTypes->map(fn ($event) => [
                 'slug' => $event->slug, 'name' => $event->name,
             ])->values()),
@@ -107,7 +112,7 @@ class PublicSupplierResource extends JsonResource
 
     /**
      * Public portfolio items keyed by row id (internal only): photos with a public variant, and video
-     * links (an embed, never a third-party thumbnail, UI_UX �19). Album details only for visible albums.
+     * links (an embed, never a third-party thumbnail, UI_UX §19). Album details only for visible albums.
      *
      * @return Collection<int, array<string, mixed>>
      */

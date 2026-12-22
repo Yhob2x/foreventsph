@@ -6,6 +6,7 @@ use App\Enums\PortfolioItemType;
 use App\Http\Controllers\Controller;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
+use App\Support\Discovery\AttributeFilter;
 use App\Support\Media\ImageSrcset;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -34,6 +35,9 @@ class PortfolioFeedController extends Controller
             'event' => ['sometimes', 'string', 'max:160'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
+            // Category details and guests (WP-2.12, §6): supplier-level, like the other supplier filters; `attr` needs `category`.
+            'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
+            'attr' => ['sometimes', 'string', 'max:500'],
             // Visitor-chosen order (owner decision 2026-12-21, Behance's sort menu). The default stays newest first.
             'sort' => ['sometimes', 'string', 'in:newest,appreciated,viewed'],
             // "Best of foreventsPh" (WP-2.4): admin picks only, newest pick first. Never changes the default order.
@@ -41,6 +45,7 @@ class PortfolioFeedController extends Controller
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:48'],
             'cursor' => ['sometimes', 'string', 'max:500'],
         ]);
+        $filters['attributes'] = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
         $curated = $request->boolean('curated');
         $sort = $curated ? 'newest' : ($filters['sort'] ?? 'newest');
 
@@ -58,7 +63,7 @@ class PortfolioFeedController extends Controller
                     ->orWhere(fn (Builder $loose) => $loose->whereDoesntHave('album', $tagged)->whereHas('supplier.eventTypes', $event)));
             })
             ->whereHas('supplier', function (Builder $q) use ($filters) {
-                $q->matchingDiscovery(Arr::only($filters, ['q', 'location', 'max_price', 'verified']));
+                $q->matchingDiscovery(Arr::only($filters, ['q', 'location', 'max_price', 'verified', 'guests', 'attributes']));
                 if (! empty($filters['exclude_supplier'])) {
                     $q->where('slug', '!=', $filters['exclude_supplier']);
                 }

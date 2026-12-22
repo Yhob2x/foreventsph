@@ -36,6 +36,7 @@ function category(overrides: Partial<AdminCategory> = {}): AdminCategory {
     name: 'Photography',
     description: null,
     icon_key: 'camera',
+    presentation: 'gallery',
     is_active: true,
     sort_order: 0,
     supplier_count: 0,
@@ -144,6 +145,7 @@ describe('admin categories', () => {
       sort_order: 0,
       description: null,
       icon_key: null,
+      presentation: 'gallery',
     })
   })
 
@@ -185,6 +187,7 @@ describe('admin categories', () => {
         sort_order: 0,
         description: null,
         icon_key: 'camera',
+        presentation: 'gallery',
       }),
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

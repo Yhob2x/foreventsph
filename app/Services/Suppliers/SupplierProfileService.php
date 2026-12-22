@@ -7,6 +7,7 @@ use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Exceptions\ApiException;
+use App\Models\CategoryAttribute;
 use App\Models\EventType;
 use App\Models\Location;
 use App\Models\Supplier;
@@ -153,7 +154,15 @@ class SupplierProfileService
             $sync[$ids[$slug]] = ['is_primary' => $position === 0, 'sort_order' => $position];
         }
 
-        return $this->replace($supplier, $user, 'categories', fn () => $supplier->categories()->sync($sync), $slugs);
+        return $this->replace($supplier, $user, 'categories', function () use ($supplier, $sync, $removedIds) {
+            // Same transaction (WP-2.12, §5.2): a removed category takes its declared details with it.
+            Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->first();
+            if ($removedIds !== []) {
+                $supplier->attributeValues()->whereIn('category_attribute_id',
+                    CategoryAttribute::query()->whereIn('supplier_category_id', $removedIds)->select('id'))->delete();
+            }
+            $supplier->categories()->sync($sync);
+        }, $slugs);
     }
 
     /**

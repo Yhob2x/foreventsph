@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   auth.fetchMe.mockResolvedValue(createMe())
   supplier.getBusiness.mockResolvedValue(createBusiness({
-    categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true }],
+    categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true, presentation: 'gallery' }],
   }))
   supplier.getServices.mockResolvedValue([])
   supplier.getPackages.mockResolvedValue([])

@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             SupplierCategorySeeder::class,
+            CategoryAttributeSeeder::class,
             EventTypeSeeder::class,
             LocationSeeder::class,
             ConsentTextSeeder::class,

@@ -39,7 +39,7 @@ abstract class TaxonomyRequest extends FormRequest
             'name.required' => 'Enter a name.',
             'slug.regex' => 'Use lowercase letters, numbers and single hyphens only, for example event-styling.',
             'slug.unique' => 'This URL name is already used. Choose another one.',
-            'icon_key.regex' => 'Use a Lucide icon name in lowercase with hyphens, for example flower-2.',
+            'icon_key.regex' => 'Use an icon name in lowercase with hyphens, for example flower-2.',
         ];
     }
 }

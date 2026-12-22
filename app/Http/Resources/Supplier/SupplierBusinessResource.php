@@ -63,6 +63,7 @@ class SupplierBusinessResource extends JsonResource
                     'name' => $category->name,
                     'is_primary' => (bool) $category->pivot->is_primary,
                     'is_active' => $category->is_active,
+                    'presentation' => $category->presentation?->value ?? 'gallery',
                 ]),
             'service_areas' => $this->serviceAreas->sortBy('name')->values()->map(fn ($location) => [
                 'slug' => $location->slug,

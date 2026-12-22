@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { meQueryKey } from '@/lib/auth/api'
+import { attributesKey } from '@/lib/supplier/attributes-api'
 import { businessKey, entitlementsKey, getBusiness, getEntitlements, type Business } from '@/lib/supplier/api'
 
 export function useBusiness(id: string | undefined) {
@@ -24,5 +25,7 @@ export function useBusinessSaved() {
     queryClient.setQueryData(businessKey(business.id), business)
     void queryClient.invalidateQueries({ queryKey: entitlementsKey(business.id) })
     void queryClient.invalidateQueries({ queryKey: meQueryKey })
+    // Category changes add or remove "Details for …" sections (WP-2.12).
+    void queryClient.invalidateQueries({ queryKey: attributesKey(business.id) })
   }
 }

@@ -80,7 +80,7 @@ class TaxonomyApiTest extends TestCase
         $response = $this->getJson('/api/v1/categories')->assertOk();
 
         $slugs = collect($response->json('data'))->pluck('slug');
-        $this->assertCount(9, $slugs);
+        $this->assertCount(10, $slugs);
         $this->assertNotContains('catering', $slugs);
         $this->assertSame(1, collect($response->json('data'))->firstWhere('slug', 'photography')['published_supplier_count']);
         $this->assertSame(0, collect($response->json('data'))->firstWhere('slug', 'videography')['published_supplier_count']);
@@ -137,7 +137,7 @@ class TaxonomyApiTest extends TestCase
         $this->actingAs($this->userWithRole('supplier'))
             ->postJson('/api/v1/admin/categories', ['name' => 'Drones'])->assertForbidden();
 
-        $this->actingAs($this->userWithRole('admin'))->getJson('/api/v1/admin/categories')->assertOk()->assertJsonCount(10, 'data');
+        $this->actingAs($this->userWithRole('admin'))->getJson('/api/v1/admin/categories')->assertOk()->assertJsonCount(11, 'data');
         $this->actingAs($this->userWithRole('super_admin'))->getJson('/api/v1/admin/locations')->assertOk()->assertJsonCount(3, 'data');
     }
 
@@ -202,7 +202,7 @@ class TaxonomyApiTest extends TestCase
         $this->assertSame(['name' => 'Photo & Film', 'is_active' => false], $log->changes['after']);
 
         // Inactive categories are still listed for admins.
-        $this->actingAs($admin)->getJson('/api/v1/admin/categories')->assertJsonCount(10, 'data');
+        $this->actingAs($admin)->getJson('/api/v1/admin/categories')->assertJsonCount(11, 'data');
     }
 
     public function test_admin_cannot_delete_a_category_in_use_but_can_delete_an_unused_one(): void

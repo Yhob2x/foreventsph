@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\Admin\AuditLogController as AdminAuditLogController;
+use App\Http\Controllers\Api\Admin\CategoryAttributeController as AdminCategoryAttributeController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Api\Public\PortfolioViewController;
 use App\Http\Controllers\Api\Public\SupplierActivityController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
+use App\Http\Controllers\Api\Supplier\AttributeController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
 use App\Http\Controllers\Api\Supplier\BusinessImageController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
@@ -117,6 +119,9 @@ Route::prefix('v1')
                     ->defaults('selection', 'service_areas')->name('service-areas');
                 Route::put('/{supplier:ulid}/event-types', BusinessSelectionController::class)
                     ->defaults('selection', 'event_types')->name('event-types');
+                // Category details (WP-2.12).
+                Route::get('/{supplier:ulid}/attributes', [AttributeController::class, 'show'])->name('attributes.show');
+                Route::put('/{supplier:ulid}/attributes', [AttributeController::class, 'update'])->name('attributes.update');
                 Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
                 Route::get('/{supplier:ulid}/stats', StatsController::class)->name('stats');
                 Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
@@ -156,6 +161,14 @@ Route::prefix('v1')
                 Route::post('/categories', [AdminCategoryController::class, 'store'])->name('categories.store');
                 Route::patch('/categories/{category:slug}', [AdminCategoryController::class, 'update'])->name('categories.update');
                 Route::delete('/categories/{category:slug}', [AdminCategoryController::class, 'destroy'])->name('categories.destroy');
+                // Category details (WP-2.12): definitions and choices; deactivate, never delete.
+                Route::scopeBindings()->group(function () {
+                    Route::get('/categories/{category:slug}/attributes', [AdminCategoryAttributeController::class, 'index'])->name('categories.attributes.index');
+                    Route::post('/categories/{category:slug}/attributes', [AdminCategoryAttributeController::class, 'store'])->name('categories.attributes.store');
+                    Route::patch('/categories/{category:slug}/attributes/{categoryAttribute}', [AdminCategoryAttributeController::class, 'update'])->name('categories.attributes.update');
+                    Route::post('/categories/{category:slug}/attributes/{categoryAttribute}/options', [AdminCategoryAttributeController::class, 'storeOption'])->name('categories.attributes.options.store');
+                    Route::patch('/categories/{category:slug}/attributes/{categoryAttribute}/options/{option}', [AdminCategoryAttributeController::class, 'updateOption'])->name('categories.attributes.options.update');
+                });
 
                 Route::get('/event-types', [AdminEventTypeController::class, 'index'])->name('event-types.index');
                 Route::post('/event-types', [AdminEventTypeController::class, 'store'])->name('event-types.store');

@@ -1,5 +1,5 @@
 import {
-  BuildingsIcon, CakeIcon, CameraIcon, ClipboardListIcon, FlowerIcon, MicrophoneIcon, SpeakerIcon, StarsIcon, TagsIcon, UtensilsIcon, VideoIcon,
+  BuildingsIcon, CakeIcon, CameraIcon, ChairIcon, ClipboardListIcon, FlowerIcon, MicrophoneIcon, SpeakerIcon, StarsIcon, TagsIcon, UtensilsIcon, VideoIcon,
   type DafynIcon,
 } from 'dafyn'
 
@@ -15,6 +15,7 @@ const ICONS: Record<string, DafynIcon> = {
   speaker: SpeakerIcon,
   mic: MicrophoneIcon,
   cake: CakeIcon,
+  chair: ChairIcon,
 }
 
 export function CategoryIcon({ iconKey, className }: { iconKey: string | null; className?: string }) {

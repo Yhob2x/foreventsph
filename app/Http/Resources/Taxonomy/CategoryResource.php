@@ -22,6 +22,15 @@ class CategoryResource extends JsonResource
             'description' => $this->description,
             'icon_key' => $this->icon_key,
             'published_supplier_count' => (int) ($this->published_suppliers_count ?? 0),
+            'presentation' => $this->presentation?->value ?? 'gallery',
+            // Category page only (WP-2.12, §6): the guests filter and the filterable details with active options.
+            'guest_filter' => $this->when($this->relationLoaded('categoryAttributes'), fn () => $this->offersGuestFilter()),
+            'filters' => $this->whenLoaded('categoryAttributes', fn () => $this->categoryAttributes->map(fn ($attribute) => [
+                'key' => $attribute->key,
+                'label' => $attribute->label,
+                'value_type' => $attribute->value_type->value,
+                'options' => $attribute->options->map(fn ($option) => ['key' => $option->key, 'label' => $option->label])->values(),
+            ])->values()),
         ];
     }
 }

@@ -28,7 +28,7 @@ export type FeedItem = z.infer<typeof feedItemSchema>
 export type FeedPage = z.infer<typeof feedPageSchema>
 
 /** Home search and Filter panel (WP-2.2b): a photo matches when its supplier matches. */
-export type FeedFilters = { q?: string; location?: string; event?: string; max_price?: string; verified?: string; sort?: WorkSort }
+export type FeedFilters = { q?: string; location?: string; event?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: WorkSort }
 
 /** Work tab order a visitor may choose; newest first when unset (owner decision 2026-12-21). */
 export type WorkSort = 'appreciated' | 'viewed'
@@ -59,6 +59,9 @@ export async function getFeed(
       event: filters.event || undefined,
       max_price: filters.max_price || undefined,
       verified: filters.verified || undefined,
+      // Category details (WP-2.12): the API accepts `attr` only with one category.
+      guests: filters.guests || undefined,
+      attr: category ? filters.attr || undefined : undefined,
       sort: filters.sort,
       // "Best of foreventsPh" admin picks, newest pick first (WP-2.4).
       curated: curated ? 1 : undefined,

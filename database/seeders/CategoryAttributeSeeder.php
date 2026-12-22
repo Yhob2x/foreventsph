@@ -1,0 +1,136 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\CategoryAttribute;
+use App\Models\SupplierCategory;
+use Illuminate\Database\Seeder;
+
+/**
+ * Category detail definitions (WP-2.12, category architecture §2 and §6; owner decision CAT-4: the proposed
+ * lists are admin-editable seeds). Definitions only: never values for suppliers. Rows are matched by key
+ * with firstOrCreate, so admin edits (labels, order, deactivation) are never overwritten; categories that
+ * do not exist are skipped. At most 3 filterable attributes per category.
+ *
+ * Shape: category slug => [attribute key => [label, value_type, filterable, unit, [option key => label]]].
+ */
+class CategoryAttributeSeeder extends Seeder
+{
+    public const ATTRIBUTES = [
+        'photography' => [
+            'specialty' => ['Specialty', 'multi', true, null, [
+                'wedding-prenup' => 'Wedding and prenup', 'debut-portrait' => 'Debut and portrait',
+                'kids-family' => 'Kids and family', 'corporate' => 'Corporate events',
+            ]],
+            'style' => ['Style', 'multi', true, null, ['candid' => 'Candid', 'traditional' => 'Traditional', 'cinematic' => 'Cinematic']],
+            'drone' => ['Drone coverage', 'boolean', true, null, []],
+        ],
+        'videography' => [
+            'specialty' => ['Specialty', 'multi', true, null, [
+                'same-day-edit' => 'Same-day edit', 'highlights' => 'Highlights film',
+                'documentary' => 'Documentary', 'livestream' => 'Livestream',
+            ]],
+            'drone' => ['Drone coverage', 'boolean', true, null, []],
+        ],
+        'catering' => [
+            'cuisine' => ['Cuisine', 'multi', true, null, [
+                'filipino' => 'Filipino', 'negrense-ilonggo' => 'Negrense and Ilonggo',
+                'chinese' => 'Chinese', 'international' => 'International',
+            ]],
+            'service-style' => ['Service style', 'multi', true, null, [
+                'buffet' => 'Buffet', 'plated' => 'Plated', 'packed-meals' => 'Packed meals',
+            ]],
+            'specialty' => ['Specialty', 'multi', false, null, ['lechon' => 'Lechon', 'grazing-table' => 'Grazing table']],
+        ],
+        'venues' => [
+            'setting' => ['Setting', 'multi', true, null, [
+                'indoor' => 'Indoor', 'outdoor' => 'Outdoor', 'garden' => 'Garden', 'beach-resort' => 'Beach or resort',
+            ]],
+            'facilities' => ['Facilities', 'multi', true, null, [
+                'parking' => 'Parking', 'air-conditioned' => 'Air-conditioned', 'bridal-room' => 'Bridal room',
+                'kitchen' => 'Kitchen', 'rooms-for-guests' => 'Rooms for guests', 'generator' => 'Generator',
+            ]],
+            'specialty' => ['Venue type', 'multi', false, null, [
+                'function-hall' => 'Function hall', 'restaurant' => 'Restaurant', 'resort' => 'Resort',
+                'church-adjacent-hall' => 'Church-adjacent hall',
+            ]],
+        ],
+        'event-styling-florists' => [
+            'specialty' => ['Specialty', 'multi', true, null, [
+                'stage-backdrop' => 'Stage and backdrop', 'floral' => 'Floral', 'balloon' => 'Balloon',
+                'kiddie-theme' => 'Kiddie theme', 'ceiling-draping' => 'Ceiling and draping',
+            ]],
+        ],
+        'sounds-lights' => [
+            'specialty' => ['Specialty', 'multi', true, null, [
+                'sound-system' => 'Sound system', 'lighting' => 'Lighting', 'led-wall' => 'LED wall',
+                'stage-truss' => 'Stage and truss', 'effects' => 'Effects (smoke, sparkler)',
+            ]],
+            'event-scale' => ['Event scale', 'single', true, null, [
+                'small' => 'Up to 100 guests', 'medium' => '100 to 300 guests', 'large' => 'Over 300 guests',
+            ]],
+        ],
+        'hair-makeup' => [
+            'specialty' => ['Specialty', 'multi', true, null, [
+                'bridal' => 'Bridal', 'debut' => 'Debut', 'airbrush' => 'Airbrush',
+                'hair-styling' => 'Hair styling', 'groom-entourage' => 'Groom and entourage',
+            ]],
+            'travels-to-venue' => ['Travels to the venue', 'boolean', false, null, []],
+        ],
+        'hosts-entertainment' => [
+            'specialty' => ['Act type', 'multi', true, null, [
+                'host' => 'Host or emcee', 'band' => 'Band', 'dj' => 'DJ', 'dancers' => 'Dancers',
+                'magician-clown' => 'Magician or clown', 'mascot' => 'Mascot',
+            ]],
+            'language' => ['Language', 'multi', true, null, [
+                'hiligaynon' => 'Hiligaynon', 'cebuano' => 'Cebuano', 'filipino' => 'Filipino', 'english' => 'English',
+            ]],
+        ],
+        'event-coordinators' => [
+            'specialty' => ['Scope', 'multi', true, null, [
+                'full-planning' => 'Full planning', 'on-the-day' => 'On-the-day coordination', 'kids-parties' => 'Kids parties',
+            ]],
+            'team-size' => ['Team size', 'integer', false, 'people', []],
+        ],
+        'cakes-desserts' => [
+            'specialty' => ['Specialty', 'multi', true, null, [
+                'wedding-cake' => 'Wedding cake', 'kids-cake' => 'Kids cake', 'cupcakes' => 'Cupcakes', 'dessert-table' => 'Dessert table',
+            ]],
+        ],
+        'rentals' => [
+            'specialty' => ['Item type', 'multi', true, null, [
+                'tables-chairs' => 'Tables and chairs', 'tents' => 'Tents', 'tableware' => 'Tableware',
+                'gowns-attire' => 'Gowns and attire', 'photo-booth' => 'Photo booth',
+            ]],
+            'delivery-setup' => ['Delivery and set-up', 'boolean', false, null, []],
+        ],
+    ];
+
+    public function run(): void
+    {
+        $categories = SupplierCategory::query()->whereIn('slug', array_keys(self::ATTRIBUTES))->get()->keyBy('slug');
+
+        foreach (self::ATTRIBUTES as $slug => $attributes) {
+            $category = $categories->get($slug);
+            if ($category === null) {
+                continue;
+            }
+            $position = 0;
+            foreach ($attributes as $key => [$label, $type, $filterable, $unit, $options]) {
+                $position += 10;
+                /** @var CategoryAttribute $attribute */
+                $attribute = $category->categoryAttributes()->firstOrCreate(['key' => $key], [
+                    'label' => $label, 'scope' => 'supplier', 'value_type' => $type, 'unit' => $unit,
+                    'is_filterable' => $filterable, 'sort_order' => $position, 'is_active' => true,
+                ]);
+                $optionPosition = 0;
+                foreach ($options as $optionKey => $optionLabel) {
+                    $optionPosition += 10;
+                    $attribute->options()->firstOrCreate(['key' => $optionKey], [
+                        'label' => $optionLabel, 'sort_order' => $optionPosition, 'is_active' => true,
+                    ]);
+                }
+            }
+        }
+    }
+}

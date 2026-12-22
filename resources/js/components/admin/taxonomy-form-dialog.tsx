@@ -13,6 +13,7 @@ import { applyServerErrors } from '@/lib/auth/form-errors'
 import {
   adminTaxonomyKey,
   createTaxonomy,
+  PRESENTATIONS,
   updateTaxonomy,
   type AdminCategory,
   type AdminEventType,
@@ -32,15 +33,16 @@ const schema = z.object({
     }),
   description: optionalText(1000, 'Keep the description under 1,000 characters.'),
   icon_key: optionalText(64, 'Keep the icon name under 64 characters.').refine((value) => value === '' || /^[a-z0-9-]+$/.test(value), {
-    message: 'Use a Lucide icon name in lowercase with hyphens, for example flower-2.',
+    message: 'Use an icon name in lowercase with hyphens, for example flower-2.',
   }),
+  presentation: z.enum(['gallery', 'menu', 'venue', 'catalog', 'performer']),
   sort_order: z.coerce.number<string>().int('Use a whole number.').min(0, 'Use 0 or more.').max(100000, 'Use 100,000 or less.'),
 })
 
 type FormValues = z.input<typeof schema>
 type Item = AdminCategory | AdminEventType
 
-const FIELDS = ['name', 'slug', 'description', 'icon_key', 'sort_order'] as const
+const FIELDS = ['name', 'slug', 'description', 'icon_key', 'presentation', 'sort_order'] as const
 
 type Props = {
   kind: TaxonomyKind
@@ -69,6 +71,7 @@ export function TaxonomyFormDialog({ kind, noun, item, open, onOpenChange }: Pro
       slug: item?.slug ?? '',
       description: category?.description ?? '',
       icon_key: category?.icon_key ?? '',
+      presentation: category?.presentation ?? 'gallery',
       sort_order: String(item?.sort_order ?? 0),
     },
   })
@@ -78,7 +81,7 @@ export function TaxonomyFormDialog({ kind, noun, item, open, onOpenChange }: Pro
       const payload = {
         name: values.name,
         sort_order: values.sort_order,
-        ...(isCategory ? { description: values.description || null, icon_key: values.icon_key || null } : {}),
+        ...(isCategory ? { description: values.description || null, icon_key: values.icon_key || null, presentation: values.presentation } : {}),
       }
       return item
         ? updateTaxonomy(kind, item.slug, payload)
@@ -154,10 +157,22 @@ export function TaxonomyFormDialog({ kind, noun, item, open, onOpenChange }: Pro
               <FormField
                 id="tx-icon"
                 label="Icon name (optional)"
-                hint="A Lucide icon name, for example camera."
+                hint="An icon name, for example camera."
                 error={errors.icon_key?.message}
                 {...register('icon_key')}
               />
+              <div className="grid gap-2">
+                <Label htmlFor="tx-presentation">Profile emphasis</Label>
+                <select
+                  id="tx-presentation"
+                  aria-describedby="tx-presentation-hint"
+                  className="h-11 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  {...register('presentation')}
+                >
+                  {PRESENTATIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+                <p id="tx-presentation-hint" className="text-sm text-muted-foreground">How profiles whose main category is this one open.</p>
+              </div>
             </>
           )}
           <FormField

@@ -25,6 +25,8 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
     setMessageOpen(true)
   }
   const category = supplier.categories[0]?.name
+  // Main category plus at most one highlight, so cards stay comparable (WP-2.12, §7).
+  const categoryLine = [category, supplier.highlights?.[0]].filter(Boolean).join(' · ')
   const location = supplier.base_location?.name ?? supplier.service_areas[0]?.name
   const photos = supplier.preview_photos.slice(0, 4)
   const stats = [
@@ -59,7 +61,7 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
             <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified
           </span>
         )}
-        {category && <span className="inline-flex items-center rounded-md border border-border px-2 py-1 text-xs font-semibold text-brand-strong">{category}</span>}
+        {categoryLine && <span className="inline-flex max-w-full items-center truncate rounded-md border border-border px-2 py-1 text-xs font-semibold text-brand-strong">{categoryLine}</span>}
       </div>
       <dl className="mt-4 flex min-h-11 justify-center divide-x divide-border px-3">
         {stats.map(([n, label]) => (

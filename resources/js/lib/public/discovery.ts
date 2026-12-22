@@ -25,9 +25,19 @@ export const supplierSchema = z.object({
   portfolio: z.array(z.object({ id: z.string().optional(), type: z.enum(['image', 'video_link']).default('image'), video: z.object({ provider: z.string(), embed_url: z.string().url() }).nullable().default(null), album: z.object({ id: z.string(), title: z.string() }).nullable().default(null), appreciations: z.number().int().nonnegative().default(0), views: z.number().int().nonnegative().default(0), appreciated: z.boolean().default(false), caption: z.string().nullable().optional(), alt_text: z.string().nullable().optional(), image_url: z.string().url().nullable(), srcset: z.string().nullable().optional(), width: z.number().nullable().optional(), height: z.number().nullable().optional() })).default([]),
   albums: z.array(z.object({ id: z.string(), title: z.string(), description: z.string().nullable(), event_type: z.object({ slug: z.string(), name: z.string() }).nullable(), location: z.string().nullable(), event_month: z.string().nullable(), category: z.object({ slug: z.string(), name: z.string() }).nullable(), cover: z.object({ url: z.string().url(), srcset: z.string().nullable() }).nullable(), items: z.array(z.string()), count: z.number().int() })).default([]),
   logo_url: z.string().url().nullable().optional(), cover_url: z.string().url().nullable().optional(), contact: contactSchema.default({}),
+  // WP-2.12: profile emphasis from the primary category, and details as stated by the supplier.
+  presentation: z.enum(['gallery', 'menu', 'venue', 'catalog', 'performer']).catch('gallery').default('gallery'),
+  highlights: z.array(z.string()).default([]),
+  attributes: z.array(z.object({ category: z.object({ slug: z.string(), name: z.string() }), items: z.array(z.object({ key: z.string(), label: z.string(), values: z.array(z.string()) })) })).default([]),
 })
 export type PublicSupplier = z.infer<typeof supplierSchema>
-export const categorySchemaPublic = z.object({ slug: z.string(), name: z.string(), description: z.string().nullable(), icon_key: z.string().nullable(), published_supplier_count: z.number().int() })
+export const categorySchemaPublic = z.object({
+  slug: z.string(), name: z.string(), description: z.string().nullable(), icon_key: z.string().nullable(), published_supplier_count: z.number().int(),
+  presentation: z.string().default('gallery'),
+  // Category page only (WP-2.12, §6): the guests filter and the filterable details.
+  guest_filter: z.boolean().default(false),
+  filters: z.array(z.object({ key: z.string(), label: z.string(), value_type: z.string(), options: z.array(z.object({ key: z.string(), label: z.string() })) })).default([]),
+})
 export type PublicCategory = z.infer<typeof categorySchemaPublic>
 export type PublicLocation = { slug: string; name: string; type: string; parent?: { slug: string; name: string } | null }
 const pageSchema = z.object({
@@ -36,7 +46,7 @@ const pageSchema = z.object({
   meta: z.object({ current_page: z.number(), last_page: z.number(), per_page: z.number(), total: z.number() }),
 })
 export type SupplierPage = z.infer<typeof pageSchema>
-export type DiscoveryFilters = { q?: string; category?: string; location?: string; event?: string; max_price?: string; verified?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high'; page?: number }
+export type DiscoveryFilters = { q?: string; category?: string; location?: string; event?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high'; page?: number }
 
 async function get<T>(path: string, schema: z.ZodType<T>, params?: Record<string, string | number | boolean | undefined>) {
   try { return schema.parse((await api.get(path, { params })).data) } catch (error) { throw toApiError(error) }
@@ -49,7 +59,7 @@ export const discoveryKeys = {
 }
 const cleanFilters = (filters: DiscoveryFilters) => ({
   q: filters.q || undefined, category: filters.category || undefined, location: filters.location || undefined, event: filters.event || undefined,
-  max_price: filters.max_price || undefined,
+  max_price: filters.max_price || undefined, guests: filters.guests || undefined, attr: filters.attr || undefined,
   verified: filters.verified === '' ? undefined : filters.verified, sort: filters.sort || undefined,
   page: filters.page ?? 1, per_page: 12,
 })

@@ -24,7 +24,7 @@ const businessSchema = z.object({
   status: z.string(),
   verification_status: z.string(),
   role: z.string().nullable(),
-  categories: z.array(z.object({ slug: z.string(), name: z.string(), is_primary: z.boolean(), is_active: z.boolean() })),
+  categories: z.array(z.object({ slug: z.string(), name: z.string(), is_primary: z.boolean(), is_active: z.boolean(), presentation: z.string().default('gallery') })),
   service_areas: z.array(
     z.object({ slug: z.string(), name: z.string(), type: z.string(), province: z.string().nullable(), is_active: z.boolean() }),
   ),

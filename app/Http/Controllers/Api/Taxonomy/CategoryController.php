@@ -32,6 +32,8 @@ class CategoryController extends Controller
 
         $category->loadCount(['suppliers as published_suppliers_count' => fn (Builder $q) => $q->publiclyEligible()]);
         abort_if($category->published_suppliers_count === 0, 404);
+        $category->load(['categoryAttributes' => fn ($q) => $q->where('is_active', true)->where('is_filterable', true)
+            ->where('scope', 'supplier')->with(['options' => fn ($o) => $o->where('is_active', true)])]);
 
         return new CategoryResource($category);
     }

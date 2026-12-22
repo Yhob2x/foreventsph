@@ -25,6 +25,8 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'services', label: 'Services' },
   { key: 'about', label: 'About' },
 ]
+/** Menu and catalog suppliers open on their offer (WP-2.12, §7); the tab keeps its own name elsewhere. */
+const SERVICES_LABEL: Record<string, string> = { menu: 'Menus & packages', catalog: 'Catalog' }
 
 const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : null
 
@@ -33,9 +35,6 @@ export function SupplierPage({ slug }: { slug: string }) {
   const [params, setParams] = useSearchParams()
   // The server never sees the #photo-… fragment, so read it from the browser.
   const { hash } = window.location
-  // Tabs live in the URL so a shared link opens the same tab (UI_UX_GUIDELINES §7).
-  const tab: Tab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as Tab) : 'work'
-  const setTab = (next: Tab) => setParams(next === 'work' ? {} : { tab: next }, { replace: true })
   // The open viewer: an album's items, or the loose "More work" items (album null).
   const [viewer, setViewer] = useState<{ album: string | null; index: number } | null>(null)
   const [inquiryOpen, setInquiryOpen] = useState(false)
@@ -48,6 +47,11 @@ export function SupplierPage({ slug }: { slug: string }) {
     setViewer(null)
   }
   const query = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug), enabled: !!slug })
+  // Tabs live in the URL so a shared link opens the same tab (UI_UX_GUIDELINES §7); the default follows the presentation.
+  const presentation = query.data?.presentation ?? 'gallery'
+  const defaultTab: Tab = SERVICES_LABEL[presentation] ? 'services' : 'work'
+  const tab: Tab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as Tab) : defaultTab
+  const setTab = (next: Tab) => setParams(next === defaultTab ? {} : { tab: next }, { replace: true })
   usePublicSeo(
     query.data?.name ?? 'Supplier profile',
     query.data?.tagline ?? query.data?.description ?? 'View this event supplier profile, services, packages, and portfolio.',
@@ -133,6 +137,16 @@ export function SupplierPage({ slug }: { slug: string }) {
         </p>
       )}
       {supplier.tagline && <p className="mt-3 text-muted-foreground">{supplier.tagline}</p>}
+      {supplier.highlights?.length > 0 && (
+        <div className="mt-4">
+          <ul aria-label="Highlights" className="flex flex-wrap gap-2">
+            {supplier.highlights.map((highlight) => (
+              <li key={highlight} className="rounded-full border border-border px-3 py-1 text-sm">{highlight}</li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs text-muted-foreground">As stated by the supplier.</p>
+        </div>
+      )}
       <ul className="mt-5 grid gap-1">
         {supplier.categories.length > 0 && <InfoRow icon={<TagIcon />}>{supplier.categories.map((c) => c.name).join(', ')}</InfoRow>}
         {supplier.base_location && <InfoRow icon={<MapPinIcon />}>{supplier.base_location.name}</InfoRow>}
@@ -184,7 +198,7 @@ export function SupplierPage({ slug }: { slug: string }) {
       <ProfileTabs label="Supplier information">
         {TABS.map((item) => (
           <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} onClick={() => setTab(item.key)} className={tabClass(tab === item.key)}>
-            {item.label}
+            {item.key === 'services' ? (SERVICES_LABEL[presentation] ?? item.label) : item.label}
           </button>
         ))}
       </ProfileTabs>
@@ -293,6 +307,25 @@ export function SupplierPage({ slug }: { slug: string }) {
           <div>
             <h2 className="text-lg font-semibold">About {supplier.name}</h2>
             <p className="mt-3 whitespace-pre-line text-muted-foreground">{supplier.description || 'More information about this supplier will be added soon.'}</p>
+            {supplier.attributes?.length > 0 && (
+              <div className="mt-6">
+                <h3 className="font-semibold">Details</h3>
+                <p className="text-sm text-muted-foreground">As stated by the supplier. The Verified badge does not cover these.</p>
+                {supplier.attributes.map((group) => (
+                  <div key={group.category.slug} className="mt-4">
+                    {supplier.attributes.length > 1 && <h4 className="text-sm font-semibold">{group.category.name}</h4>}
+                    <dl className="mt-1 grid gap-1 text-sm">
+                      {group.items.map((item) => (
+                        <div key={item.key} className="flex flex-wrap gap-x-2">
+                          <dt className="text-muted-foreground">{item.label}:</dt>
+                          <dd>{item.values.join(', ')}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                ))}
+              </div>
+            )}
             <button type="button" onClick={() => setReportOpen(true)} className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground underline hover:text-foreground">
               <FlagIcon aria-hidden="true" className="size-4" /> Report this profile
             </button>
