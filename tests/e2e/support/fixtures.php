@@ -1,0 +1,111 @@
+<?php
+
+/**
+ * Browser-test fixtures (tests/e2e). Rebuilds the throwaway SQLite database named in DB_DATABASE
+ * with reference data plus clearly synthetic users and suppliers, then prints one signed-in
+ * session cookie per role as JSON. Run by tests/e2e/support/global-setup.ts; never against MySQL.
+ */
+
+use App\Enums\SupplierMemberRole;
+use App\Models\Location;
+use App\Models\MediaAsset;
+use App\Models\PortfolioItem;
+use App\Models\Supplier;
+use App\Models\SupplierCategory;
+use App\Models\User;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Session\Store;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Str;
+
+$root = dirname(__DIR__, 3);
+require $root.'/vendor/autoload.php';
+$app = require $root.'/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+
+// Refuse to wipe anything but the browser-test database.
+if (config('database.default') !== 'sqlite' || ! str_ends_with((string) config('database.connections.sqlite.database'), 'e2e.sqlite')) {
+    fwrite(STDERR, "fixtures.php only runs against database/e2e.sqlite\n");
+    exit(1);
+}
+touch(config('database.connections.sqlite.database'));
+Artisan::call('migrate:fresh', ['--force' => true, '--seed' => true]);
+
+$photography = SupplierCategory::where('slug', 'photography')->firstOrFail();
+$city = Location::where('slug', 'kabankalan-city')->firstOrFail();
+
+$supplier = function (array $attributes, bool $published) use ($photography, $city): Supplier {
+    $factory = Supplier::factory();
+    $supplier = ($published ? $factory->published() : $factory)->create($attributes + ['base_location_id' => $city->id]);
+    $supplier->categories()->attach($photography->id, ['is_primary' => true, 'sort_order' => 0]);
+    $supplier->serviceAreas()->attach($city->id);
+
+    return $supplier;
+};
+$photo = function (Supplier $supplier, int $n): void {
+    $ulid = (string) Str::ulid();
+    $variant = fn (string $name, int $w) => ['disk' => 'public', 'path' => "suppliers/{$supplier->ulid}/portfolio/{$ulid}/{$name}.webp", 'width' => $w, 'height' => (int) ($w * [1.25, 0.75, 1][$n % 3]), 'mime_type' => 'image/webp'];
+    $asset = MediaAsset::forceCreate([
+        'ulid' => $ulid, 'supplier_id' => $supplier->id, 'collection' => 'portfolio', 'disk' => 'local',
+        'path' => "suppliers/{$supplier->ulid}/portfolio/{$ulid}/original.jpg", 'visibility' => 'public',
+        'mime_type' => 'image/jpeg', 'size_bytes' => 120000, 'checksum_sha256' => str_repeat('a', 64),
+        'variants' => ['thumb' => $variant('thumb', 400), 'card' => $variant('card', 800), 'large' => $variant('large', 1600)],
+        'processing_status' => 'ready',
+    ]);
+    PortfolioItem::forceCreate([
+        'ulid' => (string) Str::ulid(), 'supplier_id' => $supplier->id, 'media_asset_id' => $asset->id,
+        'item_type' => 'image', 'caption' => 'Sample event photo '.($n + 1), 'alt_text' => 'Sample photo',
+        'visibility' => 'visible', 'moderation_status' => 'approved', 'rights_attested_at' => now(), 'sort_order' => $n,
+    ]);
+};
+
+// The owner's draft business comes first, so it is the one /supplier/profile opens.
+$draft = $supplier(['slug' => 'sample-studio', 'name' => 'Sample Studio', 'tagline' => 'Wedding and debut photography'], false);
+$public = $supplier([
+    'slug' => 'sample-studio-0', 'name' => 'Sample Studio', 'tagline' => 'Wedding and debut photographer (sample data)',
+    'description' => 'Synthetic description for browser tests only.', 'verification_status' => 'verified',
+    'facebook_url' => 'https://www.facebook.com/example',
+], true);
+$supplier(['slug' => 'hidden-draft', 'name' => 'Hidden Draft'], false);
+foreach ([0, 1, 2] as $n) {
+    $photo($draft, $n);
+}
+foreach (range(0, 7) as $n) {
+    $photo($public, $n);
+}
+
+$user = function (string $email, string $name, string $role): User {
+    $user = User::factory()->create(['email' => $email, 'name' => $name]);
+    $user->assignRole($role);
+
+    return $user;
+};
+$owner = $user('owner@example.test', 'Test Owner', 'supplier');
+foreach ([$draft, $public] as $business) {
+    $business->members()->attach($owner->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+}
+$admin = $user('admin@example.test', 'Test Admin', 'super_admin');
+$admin->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'), 'two_factor_confirmed_at' => now()])->save();
+$users = ['supplier' => $owner, 'admin' => $admin];
+// One customer per browser project, so parallel runs do not share saved suppliers or appreciations.
+foreach (['desktop', 'phone'] as $project) {
+    $users["customer-{$project}"] = $user("customer-{$project}@example.test", 'Test Customer', 'customer');
+    $users["customer-{$project}"]->interests()->attach($photography->id);
+}
+
+// A signed-in session per role, stored like a real sign-in, and its cookie as the browser would hold it.
+$cookie = config('session.cookie');
+$sessions = [];
+$handler = app('session')->driver()->getHandler();
+foreach ($users as $role => $account) {
+    // A fresh handler each time: the database handler only inserts a row on its first write.
+    $session = new Store($cookie, clone $handler, serialization: config('session.serialization', 'php'));
+    $session->start();
+    $session->put('login_web_'.sha1(SessionGuard::class), $account->id);
+    $session->save();
+    $sessions[$role] = Crypt::encrypt(CookieValuePrefix::create($cookie, Crypt::getKey()).$session->getId(), false);
+}
+echo json_encode(['cookie' => $cookie, 'sessions' => $sessions]);

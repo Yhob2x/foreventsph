@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mockApi, type Role } from './support/mock-api'
+import { signIn, stubExternal, type Role } from './support/browser'
 
-// Phase 1 browser checks E2E-01…E2E-05 (DEVELOPMENT_ROADMAP §6) at the UI level, with a mocked API.
-// Google sign-in, uploads, the admin decision and stored data are proven server-side by `php artisan test`.
+// Phase 1 browser checks E2E-01…E2E-05 (DEVELOPMENT_ROADMAP §6) against the real app and synthetic fixtures
+// (support/fixtures.php). Google sign-in and uploads are proven server-side by `php artisan test`.
 
 async function open(page: Page, role: Role, path: string) {
-  await mockApi(page, role)
+  await stubExternal(page)
+  await signIn(page, role)
   await page.goto(path)
 }
 
@@ -32,7 +33,7 @@ test('E2E-03 supplier can reach verification and the admin can reach the review 
   await open(page, 'supplier', '/supplier/sample-studio/verification')
   await expect(page.getByRole('heading', { level: 2, name: /verification/i }).first()).toBeVisible()
 
-  await mockApi(page, 'admin')
+  await signIn(page, 'admin')
   await page.goto('/admin/publication-review')
   await expect(page.getByRole('heading', { level: 1, name: 'Publication review' })).toBeVisible()
   await page.goto('/admin/verifications')
@@ -60,7 +61,8 @@ test('E2E-04 guest searches on Home, switches to Suppliers, opens a profile and 
   await expect(page.getByRole('dialog')).toBeHidden()
 
   await page.goto('/suppliers/hidden-draft')
-  await expect(page.getByRole('heading', { level: 1, name: 'Supplier not found' })).toBeVisible()
+  // Unpublished suppliers are a 404 from Laravel, with the app's not-found page.
+  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
 })
 
 test('E2E-05 guest sends an inquiry with consent and Messenger opens with the copied message', async ({ page, context }) => {
@@ -81,9 +83,9 @@ test('E2E-05 guest sends an inquiry with consent and Messenger opens with the co
   expect(copied).toContain('Sample Customer')
   expect(copied).not.toMatch(/\n\n\n/)
 
-  await mockApi(page, 'supplier')
-  await page.goto('/supplier/sample-studio/inquiries')
-  await expect(page.getByText('Sample Customer')).toBeVisible()
+  await signIn(page, 'supplier')
+  await page.goto('/supplier/sample-studio-0/inquiries')
+  await expect(page.getByText('Sample Customer').first()).toBeVisible()
 })
 
 test('opening the Sort menu does not move the page', async ({ page }) => {
@@ -108,9 +110,12 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   await expect(viewer.getByRole('region', { name: 'More Like This' })).toBeVisible()
   await viewer.getByRole('button', { name: 'Save' }).click()
   await expect(viewer.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true')
-  // WP-2.3: appreciate the photo; the count goes from 3 to 4.
-  await viewer.getByRole('button', { name: 'Appreciate, 3' }).click()
-  await expect(viewer.getByRole('button', { name: 'Appreciated, 4' })).toHaveAttribute('aria-pressed', 'true')
+  // WP-2.3: appreciate the photo; the count goes up by one.
+  // The other browser project may appreciate the same photo, so read the count rather than assume it.
+  const appreciate = viewer.getByRole('button', { name: /^Appreciate(, \d+)?$/ })
+  const count = Number((await appreciate.getAttribute('aria-label'))!.match(/\d+/)?.[0] ?? 0)
+  await appreciate.click()
+  await expect(viewer.getByRole('button', { name: `Appreciated, ${count + 1}` })).toHaveAttribute('aria-pressed', 'true')
   await viewer.getByRole('button', { name: 'Close' }).click()
 
   await page.getByLabel('Account menu').click()

@@ -77,6 +77,8 @@ class FavoritesApiTest extends TestCase
             ->assertJsonPath('data.0.supplier.slug', $supplier->slug)
             ->assertJsonPath('data.0.supplier.name', $supplier->name)
             ->assertJsonMissingPath('data.0.supplier.id')
+            // Card relations that are not loaded are left out, not sent as {} (the app's schema expects lists).
+            ->assertJsonMissingPath('data.0.supplier.services')
             ->assertJsonMissingPath('data.0.id');
 
         $this->deleteJson("/api/v1/me/favorites/{$supplier->slug}")->assertNoContent();

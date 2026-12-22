@@ -30,7 +30,7 @@ class FavoriteController extends Controller
             $card = $public->get($supplier->id);
 
             return $card
-                ? $row + ['available' => true, 'supplier' => (new PublicSupplierResource($card))->toArray($request)]
+                ? $row + ['available' => true, 'supplier' => (new PublicSupplierResource($card))->resolve($request)]
                 : $row + ['available' => false];
         })->values();
 
