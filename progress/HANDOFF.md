@@ -281,6 +281,31 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 - A local admin exists (created with owner approval); admins sign in with email and password only (two-factor removed 2026-12-22). More admins: the owner runs `php artisan app:create-admin <email> --super`, which asks for the password interactively. Never print or commit passwords.
 - Locations: 60 Negros rows from the official PSGC 3Q 2026 datafile are seeded (`database/seeders/data/psgc-negros.csv`, KI-008 resolved). Only Kabankalan City is active.
 
+## 4a. Working from another computer
+
+Code is on GitHub; the database, uploaded photos, `.env` and Claude's memory are not. Do this once per computer.
+
+**On this computer, before leaving:** commit and push (`git status` clean, `main...origin/main` not ahead). If the other computer must have the same data, also take:
+- a database dump: `mysqldump -u root -p foreventsph > foreventsph-YYYY-MM-DD.sql` (XAMPP MariaDB on port 3306);
+- `storage/app/public` and `storage/app/private` (photos, logos, covers);
+- the `.env` file (same `APP_KEY` and `IDENTIFIER_HASH_KEY`, or encrypted values and hashed IPs in the dump stop matching).
+Move these on a USB drive or private cloud folder only. Never commit or email them: they hold personal data and secrets.
+
+**On the other computer:**
+1. Install PHP 8.3+ (with `pdo_mysql`, `gd`, `intl`), Composer 2, Node 22+, Git, and MySQL 8 or XAMPP MariaDB.
+2. `git clone https://github.com/Yhob2x/foreventsph.git`, then in the folder:
+   `git config user.name Yhob2x` and `git config user.email Yhob2x@users.noreply.github.com`.
+3. Raise php.ini limits (`php --ini` shows the file): `upload_max_filesize = 50M`, `post_max_size = 55M`.
+4. Follow README "Quick start (local)". With the copied `.env`, skip `php artisan key:generate` and fix `DB_*` for that machine.
+5. Data, pick one:
+   - **Same data:** create the empty database, import the dump (`mysql -u root -p foreventsph < foreventsph-YYYY-MM-DD.sql`), run `php artisan migrate`, copy the two `storage/app` folders back in place.
+   - **Fresh data:** `php artisan migrate --seed`, then `php artisan app:create-admin <email> --super` (asks for the password).
+6. `php artisan storage:link`, then `composer dev` and open http://localhost:8000 (not 127.0.0.1). Google sign-in works because the origin is the same.
+7. Checks: `php artisan test`, `npm test`, `npm run typecheck`. For browser tests also run `npx playwright install chromium` once.
+8. Optional: copy Claude Code's project memory folder (`~/.claude/projects/<this-project>/memory/`) so the agent keeps its notes. `CLAUDE.md` and this file already come with git.
+
+**Every session, on either computer:** `git pull` first, `git push` at the end (owner approval per CLAUDE.md rule 6). Never work on the same branch on two computers without pulling first.
+
 ## 5. Next steps (in order)
 
 0. **WP-2.2 owner check:** sign in as a customer, click a Home feed photo: the viewer opens in place. Try More Like This, Copy link, Message, Save, Share. Open **Saved** from the avatar menu. On a profile, check Save under Message supplier and the hover details on Work.
