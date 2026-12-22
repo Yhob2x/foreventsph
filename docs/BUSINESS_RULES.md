@@ -241,8 +241,8 @@
 | BR-272 | A **contact click** is a click on a supplier's public contact channel. **A contact click is not an inquiry**, and the two are counted separately. | [R] (§9.5) | Service, UI | 1 |
 | BR-273 | An **inquiry** is a stored `supplier_inquiries` record that passed validation. Inquiries with outcome `spam` are excluded from KPIs. **An inquiry is not a booking.** | [R] (§9.2, §9.5) | Service | 1 |
 | BR-274 | `outcome = booked` is self-reported and always presented as "self-reported bookings", never as confirmed bookings or revenue. | [R] (§9.2, §9.5) | UI, Service | 1 |
-| BR-275 | Response rate = share of inquiries/leads that reached `responded` or received a proposal; measurement window and minimum sample [TBD, new]. | [R] (§7.4) | Service | 2–3 |
-| BR-276 | Raw analytics events are kept 90 days, then only rollups remain; IPs are stored hashed or truncated. (§14.2) | [R] | Job | 1 |
+| BR-275 | Response rate = share of inquiries/leads that reached `responded` or received a proposal; measurement window **90 days** and minimum sample **5 inquiries + leads** — provisional default (owner to confirm 2026-12-23; OD-21). | [R] (§7.4) | Service | 2–3 |
+| BR-276 | Raw analytics events are kept 90 days, then only rollups remain; IPs are stored hashed or truncated. (§14.2) `search_logs` kept 90 days — provisional default (owner to confirm 2026-12-23). | [R] | Job | 1 |
 | BR-277 | MRR is reported as revenue, never as profit. (§20.3) | [C] | UI | 4 |
 | BR-278 | Dashboards show only real recorded data; no invented benchmarks or projections. | [C] (ADR-0002) | UI | 2 |
 | BR-279 | No external analytics tool is enabled without owner approval. | [C] (ADR-0002 approval gates) | Process | All |

@@ -2,6 +2,26 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-3.5 Lead and profile analytics; admin KPI report
+
+### Decided
+- Owner override of rule 10: WP-3.5 is done in code; owner real-data check pending.
+- **BR-275 provisional default (owner to confirm, OD-21):** response rate over the trailing 90 days, shown and used in ranking only from a sample of 5 inquiries + leads. Formula: (inquiries marked responded, also when closed afterwards, + leads with a sent proposal) / (non-spam inquiries received + leads delivered).
+- **BR-276 provisional default (owner to confirm):** `search_logs` kept 90 days.
+- "Most viewed" (§7.4, BR-096/BR-271) uses `suppliers.views_30d`, the trailing 30 days of profile views (Asia/Manila), refreshed nightly. The default order is unchanged; response rate joins relevance (§7.4 step 5) only for suppliers over the minimum sample.
+- KPI report shows real recorded data only (BR-278): no targets, benchmarks or projections; a figure with nothing to count shows "Not enough data". Search → profile click-through is not measured (search logs carry no visitor link). No external analytics (BR-279).
+
+### Added
+- Migration `2026_12_23_180000_add_response_rate_and_search_logs` (additive): `suppliers.response_rate`, `suppliers.response_sample`, index on `views_30d`; `search_logs`.
+- `php artisan suppliers:refresh-views` (daily 00:15 Asia/Manila, `withoutOverlapping`); `App\Services\Analytics\ResponseRate`; `SearchLog` (Prunable, 90 days).
+- `GET /suppliers?sort=most_viewed` (and the category/location listings); Home Suppliers sort menu "Most viewed".
+- Supplier dashboard: lead cards for the last 30 days (Leads received, Leads viewed, Leads declined, Proposals sent, Proposals accepted, Contact shares; hidden when zero in both periods, comparison only with a previous number) and "Response rate N% · last 90 days · based on N inquiries and leads" once the sample is met.
+- Admin **KPI report** at `/admin/kpis` (`GET /api/v1/admin/kpis?days=30|90`, permission `analytics.platform`): supply, demand and lead quality, discovery (§20.1–20.2).
+- Tests: `AnalyticsApiTest` (11), `SupplierStatsApiTest` updated; Vitest `admin-kpis.test.tsx` (3), `supplier-dashboard-stats.test.tsx` +2, `home-explore.test.tsx` +1; E2E layout check for `/admin/kpis`.
+
+### Not built
+- CSV export; search → profile click-through; monthly unique visitors (§20.2) and business KPIs (§20.3, Phase 4); Pro analytics levels.
+
 ## 2026-12-23 - WP-3.4 Proposal comparison, acceptance and "Share my contact"
 
 ### Decided
