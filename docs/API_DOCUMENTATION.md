@@ -565,9 +565,9 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
-| GET | `/me/favorites` | **Implemented (WP-2.2).** Saved suppliers, newest first: `{ data: [{ slug, saved_at, available: true, supplier: PublicSupplier } \| { slug, saved_at, available: false }] }`. A supplier that is no longer public shows no details (US-M16-01) | any signed-in user | M16 | 2 |
+| GET | `/me/favorites` | **Implemented (WP-2.2).** Saved suppliers, newest first: `{ data: [{ slug, saved_at, available: true, supplier: PublicSupplier } \| { slug, saved_at, available: false }] }`. A supplier that is no longer public, or was deleted, shows no details (US-M16-01; deleted ones listed since WP-2.9) | any signed-in user | M16 | 2 |
 | PUT / DELETE | `/me/appreciations/{item}` | **Implemented (WP-2.3).** Appreciate / take back a portfolio photo by its ULID (idempotent, `204`, throttle `appreciations` 60/min per user). PUT: `404` unless the photo is publicly visible, `422 OWN_BUSINESS` for a member of its supplier. Counts are display only and never change ranking | any signed-in user | — | 2 |
-| PUT / DELETE | `/me/favorites/{slug}` | **Implemented (WP-2.2).** Save / unsave (idempotent, `204`, throttle `favorites` 60/min per user). Save: `404` unless publicly eligible, `422 OWN_BUSINESS` for a member of that supplier. Unsave works for unavailable suppliers too | any signed-in user | M16 | 2 |
+| PUT / DELETE | `/me/favorites/{slug}` | **Implemented (WP-2.2).** Save / unsave (idempotent, `204`, throttle `favorites` 60/min per user). Save: `404` unless publicly eligible, `422 OWN_BUSINESS` for a member of that supplier. Unsave works for unavailable and deleted suppliers too. Two saves at once never fail on the unique key (WP-2.9) | any signed-in user | M16 | 2 |
 | GET / POST | `/me/event-requests` | List / create draft (event type, date, location, guests, budget, services[], notes) | customer | M17 | 2 |
 | GET / PATCH / DELETE | `/me/event-requests/{eventRequest}` | Read / edit / delete **draft** only | customer (owner) | M17 | 2 |
 | POST | `/me/event-requests/{eventRequest}/submit` | Submit with consent (`consent: true`, wording version); queues matching in Phase 3 | customer (owner, throttle `event-requests`) | M17 / M21 | 2 |
