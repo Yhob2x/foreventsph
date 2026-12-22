@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
 use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
+use App\Http\Controllers\Api\Admin\KpiController as AdminKpiController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSettingsController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
@@ -275,6 +276,13 @@ Route::prefix('v1')
             ->group(function () {
                 Route::get('/matching-settings', [AdminMatchingSettingsController::class, 'show'])->name('matching-settings.show');
                 Route::put('/matching-settings', [AdminMatchingSettingsController::class, 'update'])->name('matching-settings.update');
+            });
+
+        // KPI report (WP-3.5, §20): aggregates only.
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:analytics.platform'])
+            ->group(function () {
+                Route::get('/kpis', AdminKpiController::class)->name('kpis');
             });
 
         Route::prefix('admin')->name('admin.')

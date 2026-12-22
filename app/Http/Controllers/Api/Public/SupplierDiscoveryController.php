@@ -6,6 +6,7 @@ use App\Enums\MediaProcessingStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\Location;
+use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Support\Discovery\AttributeFilter;
@@ -15,6 +16,9 @@ use Illuminate\Validation\Rule;
 
 class SupplierDiscoveryController extends Controller
 {
+    /** `most_viewed` (WP-3.5, BR-096/BR-271): `views_30d`, refreshed nightly by `suppliers:refresh-views`. */
+    private const SORTS = ['relevance', 'newest', 'price_low', 'price_high', 'most_viewed'];
+
     public function index(Request $request)
     {
         $filters = $request->validate([
@@ -26,12 +30,18 @@ class SupplierDiscoveryController extends Controller
             'verified' => ['sometimes', 'boolean'],
             'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
             'attr' => ['sometimes', 'string', 'max:500'],
-            'sort' => ['sometimes', Rule::in(['relevance', 'newest', 'price_low', 'price_high'])],
+            'sort' => ['sometimes', Rule::in(self::SORTS)],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        return $this->results($filters);
+        $results = $this->results($filters);
+        // Admin search insights (WP-3.5): first page only, never the next pages of the same search.
+        if ((int) ($filters['page'] ?? 1) === 1) {
+            SearchLog::record('suppliers', $filters, fn () => $results->resource->total());
+        }
+
+        return $results;
     }
 
     public function byCategory(Request $request, SupplierCategory $category)
@@ -45,7 +55,7 @@ class SupplierDiscoveryController extends Controller
             'verified' => ['sometimes', 'boolean'],
             'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
             'attr' => ['sometimes', 'string', 'max:500'],
-            'sort' => ['sometimes', Rule::in(['relevance', 'newest', 'price_low', 'price_high'])],
+            'sort' => ['sometimes', Rule::in(self::SORTS)],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
@@ -65,7 +75,7 @@ class SupplierDiscoveryController extends Controller
             'verified' => ['sometimes', 'boolean'],
             'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
             'attr' => ['sometimes', 'string', 'max:500'],
-            'sort' => ['sometimes', Rule::in(['relevance', 'newest', 'price_low', 'price_high'])],
+            'sort' => ['sometimes', Rule::in(self::SORTS)],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
@@ -125,6 +135,8 @@ class SupplierDiscoveryController extends Controller
         $sort = $filters['sort'] ?? 'relevance';
         if ($sort === 'newest') {
             $query->orderByDesc('published_at')->orderByDesc('id');
+        } elseif ($sort === 'most_viewed') {
+            $query->orderByDesc('views_30d')->orderBy('id');
         } elseif ($sort === 'price_low') {
             $query->orderByRaw('CASE WHEN min_package_price IS NULL THEN 1 ELSE 0 END')
                 ->orderBy('min_package_price')->orderBy('name');
@@ -141,6 +153,9 @@ class SupplierDiscoveryController extends Controller
             }
             $query->orderByDesc('completeness_score')
                 ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 1 ELSE 0 END DESC")
+                // §7.4 step 5: response rate is null until its sample reaches the minimum (BR-275), so with no
+                // supplier over the minimum this line changes nothing; a measured rate ranks above "no data".
+                ->orderByRaw('CASE WHEN response_rate IS NULL THEN 1 ELSE 0 END')->orderByDesc('response_rate')
                 ->orderByDesc('last_activity_at')->orderBy('name');
         }
 

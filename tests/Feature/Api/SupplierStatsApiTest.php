@@ -196,15 +196,19 @@ class SupplierStatsApiTest extends TestCase
 
         $response = $this->actingAs($this->owner($supplier))
             ->getJson("/api/v1/supplier/businesses/{$supplier->ulid}/stats?days=30")->assertOk();
+        $noLeads = ['received' => 0, 'viewed' => 0, 'declined' => 0, 'proposals_sent' => 0, 'proposals_accepted' => 0, 'contact_shares' => 0];
 
         $response->assertExactJson(['data' => [
             'days' => 30,
             'current' => ['profile_views' => 5, 'photo_views' => 5, 'contact_clicks' => 1,
-                'inquiries' => ['total' => 2, 'new' => 1, 'viewed' => 0, 'responded' => 1, 'closed' => 0]],
+                'inquiries' => ['total' => 2, 'new' => 1, 'viewed' => 0, 'responded' => 1, 'closed' => 0],
+                'leads' => $noLeads],
             'previous' => ['profile_views' => 4, 'photo_views' => 1, 'contact_clicks' => 2,
-                'inquiries' => ['total' => 1, 'new' => 0, 'viewed' => 0, 'responded' => 0, 'closed' => 1]],
+                'inquiries' => ['total' => 1, 'new' => 0, 'viewed' => 0, 'responded' => 0, 'closed' => 1],
+                'leads' => $noLeads],
             'saves' => 2,
             'appreciations' => 7,
+            'response_rate' => null,
         ]]);
     }
 

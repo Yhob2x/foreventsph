@@ -1,0 +1,184 @@
+<?php
+
+namespace App\Http\Controllers\Api\Admin;
+
+use App\Enums\EventRequestStatus;
+use App\Enums\InquiryOutcome;
+use App\Enums\VerificationStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Supplier;
+use App\Services\Analytics\ResponseRate;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+/**
+ * Admin KPI report (WP-3.5, MASTER_BLUEPRINT §20.1–20.2). Real recorded data only (BR-278): counts, rates and
+ * medians over the chosen period, no benchmarks or projections. A rate or median whose denominator is 0 is null
+ * ("Not enough data"). Aggregates and business names only: no customer, contact or visitor data.
+ */
+class KpiController extends Controller
+{
+    public function __invoke(Request $request): JsonResponse
+    {
+        $days = (int) ($request->validate(['days' => ['sometimes', 'integer', Rule::in([30, 90])]])['days'] ?? 30);
+        $since = Carbon::today()->subDays($days - 1);
+        $until = Carbon::now();
+
+        return response()->json(['data' => [
+            'days' => $days,
+            'from' => $since->toDateString(),
+            'to' => $until->toDateString(),
+            'supply' => $this->supply($since, $until),
+            'demand' => $this->demand($since, $until),
+            'discovery' => $this->discovery($since, $until),
+        ]]);
+    }
+
+    /** §20.1: current published suppliers, plus registration → publication time for those published in the period. */
+    private function supply(Carbon $since, Carbon $until): array
+    {
+        $published = Supplier::query()->publiclyEligible()->get(['id', 'verification_status', 'completeness_score', 'base_location_id']);
+        $ids = $published->pluck('id');
+
+        $byCategoryArea = DB::table('supplier_category_assignments as a')
+            ->join('supplier_categories as c', 'c.id', '=', 'a.supplier_category_id')
+            ->join('suppliers as s', 's.id', '=', 'a.supplier_id')
+            ->leftJoin('locations as l', 'l.id', '=', 's.base_location_id')
+            ->whereIn('a.supplier_id', $ids)->where('c.is_active', true)
+            ->groupBy('c.name', 'l.name')
+            ->selectRaw('c.name AS category, l.name AS area, COUNT(*) AS suppliers')
+            ->orderBy('c.name')->orderBy('l.name')
+            ->get()->map(fn ($row) => ['category' => $row->category, 'area' => $row->area, 'suppliers' => (int) $row->suppliers]);
+
+        $daysToPublish = DB::table('suppliers')->whereNull('deleted_at')->whereBetween('published_at', [$since, $until])
+            ->get(['created_at', 'published_at'])
+            ->map(fn ($row) => Carbon::parse($row->created_at)->diffInHours(Carbon::parse($row->published_at)) / 24)->all();
+
+        return [
+            'published' => $published->count(),
+            'by_category_area' => $byCategoryArea,
+            'verified_share' => self::ratio($published->where('verification_status', VerificationStatus::Verified)->count(), $published->count()),
+            'median_completeness' => self::median($published->pluck('completeness_score')->map(fn ($score) => (int) $score)->all()),
+            'median_days_to_publication' => self::median($daysToPublish, 1),
+        ];
+    }
+
+    /** §20.2 demand and lead quality, all within the period. */
+    private function demand(Carbon $since, Carbon $until): array
+    {
+        $inquiries = fn () => DB::table('supplier_inquiries')->whereNull('deleted_at')->whereBetween('created_at', [$since, $until]);
+        $notSpam = fn (Builder $q) => $q->where('is_spam_flagged', false)
+            ->where(fn ($o) => $o->whereNull('outcome')->orWhere('outcome', '!=', InquiryOutcome::Spam->value));
+        $requests = fn () => DB::table('event_requests')->whereNull('deleted_at')->whereBetween('created_at', [$since, $until])
+            ->where('status', '!=', EventRequestStatus::Draft->value);
+
+        $inquiryDates = $notSpam($inquiries())->pluck('created_at');
+        $requestDates = $requests()->pluck('created_at');
+        $months = [];
+        // shortcut: months grouped in PHP (portable across MySQL and the SQLite test DB); fine at Negros scale.
+        foreach (['inquiries' => $inquiryDates, 'event_requests' => $requestDates] as $key => $dates) {
+            foreach ($dates as $date) {
+                $month = Carbon::parse($date)->format('Y-m');
+                $months[$month] ??= ['month' => $month, 'inquiries' => 0, 'event_requests' => 0];
+                $months[$month][$key]++;
+            }
+        }
+        ksort($months);
+
+        $matchedRequests = $requests()->whereNotNull('matched_at')->pluck('id');
+        $leadCount = DB::table('lead_distributions')->whereIn('event_request_id', $matchedRequests)->count();
+
+        $responseRate = ResponseRate::platform($since, $until);
+
+        // First response: inquiry marked responded, or the first proposal sent on a lead.
+        $hours = $notSpam($inquiries())->whereNotNull('responded_at')->get(['created_at', 'responded_at'])
+            ->map(fn ($row) => Carbon::parse($row->created_at)->diffInMinutes(Carbon::parse($row->responded_at)) / 60)
+            ->merge(DB::table('lead_distributions as l')->whereBetween('l.distributed_at', [$since, $until])
+                ->selectRaw('l.distributed_at, (SELECT MIN(p.sent_at) FROM supplier_proposals p WHERE p.lead_distribution_id = l.id AND p.deleted_at IS NULL) AS first_sent_at')
+                ->get()->whereNotNull('first_sent_at')
+                ->map(fn ($row) => Carbon::parse($row->distributed_at)->diffInMinutes(Carbon::parse($row->first_sent_at)) / 60))
+            ->all();
+
+        $proposals = DB::table('supplier_proposals')->whereNull('deleted_at')->whereBetween('sent_at', [$since, $until]);
+        $allInquiries = $inquiries()->count();
+        $allRequests = $requests()->count();
+        $spam = $inquiries()->where(fn ($q) => $q->where('is_spam_flagged', true)->orWhere('outcome', InquiryOutcome::Spam->value))->count()
+            + $requests()->where('status', EventRequestStatus::RejectedSpam->value)->count();
+
+        return [
+            'inquiries' => $inquiryDates->count(),
+            'event_requests' => $requestDates->count(),
+            'by_month' => array_values($months),
+            'matched_suppliers_per_request' => [
+                'value' => $matchedRequests->isEmpty() ? null : round($leadCount / $matchedRequests->count(), 1),
+                'requests' => $matchedRequests->count(),
+            ],
+            'response_rate' => [
+                'value' => ResponseRate::rate($responseRate['responded'], $responseRate['sample']),
+                'numerator' => $responseRate['responded'],
+                'denominator' => $responseRate['sample'],
+                'min_sample' => ResponseRate::MIN_SAMPLE,
+            ],
+            'median_first_response_hours' => self::median($hours, 1),
+            'proposal_acceptance' => self::ratio((clone $proposals)->whereNotNull('accepted_at')->count(), (clone $proposals)->count()),
+            // BR-274: self-reported by the supplier, never a confirmed booking or revenue.
+            'self_reported_bookings' => $notSpam($inquiries())->where('outcome', InquiryOutcome::Booked->value)->count(),
+            'spam_rate' => self::ratio($spam, $allInquiries + $allRequests),
+            'profile_to_inquiry' => self::ratio($inquiryDates->count(), (int) DB::table('supplier_daily_stats')
+                ->whereBetween('stat_date', [$since->toDateString(), $until->toDateString()])->sum('profile_views')),
+        ];
+    }
+
+    /** §20.2 discovery: search_logs (kept 90 days) and profile views. Search → profile click-through is not tracked. */
+    private function discovery(Carbon $since, Carbon $until): array
+    {
+        $logs = fn () => DB::table('search_logs as s')->whereBetween('s.searched_on', [$since->toDateString(), $until->toDateString()]);
+        $top = fn (Builder $q, string $label) => $q->groupBy($label)->selectRaw("{$label} AS label, COUNT(*) AS searches")
+            ->orderByDesc('searches')->orderBy($label)->limit(10)->get()
+            ->map(fn ($row) => ['label' => $row->label, 'searches' => (int) $row->searches])->all();
+
+        $mostViewed = DB::table('supplier_daily_stats as d')->join('suppliers as su', 'su.id', '=', 'd.supplier_id')
+            ->whereNull('su.deleted_at')
+            ->whereBetween('d.stat_date', [$since->toDateString(), $until->toDateString()])
+            ->groupBy('su.id', 'su.name', 'su.slug')
+            ->selectRaw('su.name, su.slug, SUM(d.profile_views) AS views')
+            ->havingRaw('SUM(d.profile_views) > 0')
+            ->orderByDesc('views')->orderBy('su.id')->limit(10)->get()
+            ->map(fn ($row) => ['name' => $row->name, 'slug' => $row->slug, 'views' => (int) $row->views])->all();
+
+        return [
+            'searches' => $logs()->count(),
+            'zero_result_searches' => $logs()->where('s.result_count', 0)->count(),
+            'top_terms' => $top($logs()->whereNotNull('s.term'), 's.term'),
+            'top_categories' => $top($logs()->join('supplier_categories as c', 'c.id', '=', 's.category_id'), 'c.name'),
+            'top_locations' => $top($logs()->join('locations as l', 'l.id', '=', 's.location_id'), 'l.name'),
+            'most_viewed_suppliers' => $mostViewed,
+        ];
+    }
+
+    /** @return array{value: ?float, numerator: int, denominator: int} */
+    private static function ratio(int $numerator, int $denominator): array
+    {
+        return ['value' => $denominator > 0 ? round($numerator / $denominator, 4) : null, 'numerator' => $numerator, 'denominator' => $denominator];
+    }
+
+    /**
+     * @param  list<int|float>  $values
+     * @return array{value: int|float|null, sample: int}
+     */
+    private static function median(array $values, int $precision = 0): array
+    {
+        if ($values === []) {
+            return ['value' => null, 'sample' => 0];
+        }
+        sort($values);
+        $middle = intdiv(count($values), 2);
+        $median = count($values) % 2 ? $values[$middle] : ($values[$middle - 1] + $values[$middle]) / 2;
+
+        return ['value' => round($median, $precision), 'sample' => count($values)];
+    }
+}

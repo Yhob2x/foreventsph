@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Public;
 use App\Enums\PortfolioItemType;
 use App\Http\Controllers\Controller;
 use App\Models\PortfolioItem;
+use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Support\Discovery\AttributeFilter;
 use App\Support\Media\ImageSrcset;
@@ -50,7 +51,7 @@ class PortfolioFeedController extends Controller
         $curated = $request->boolean('curated');
         $sort = $curated ? 'newest' : ($filters['sort'] ?? 'newest');
 
-        $page = PortfolioItem::query()
+        $feed = PortfolioItem::query()
             ->publiclyVisible()
             // The feed is photos only; video links show on the supplier's Work tab (WP-2.10).
             ->where('item_type', PortfolioItemType::Image)
@@ -95,8 +96,14 @@ class PortfolioFeedController extends Controller
             ->when($curated, fn (Builder $q) => $q->whereNotNull('curated_at')->orderByDesc('curated_at'))
             ->when($sort === 'appreciated', fn (Builder $q) => $q->orderByDesc('appreciations_count'))
             ->when($sort === 'viewed', fn (Builder $q) => $q->orderByDesc('views_count'))
-            ->orderByDesc('id')
-            ->cursorPaginate((int) ($filters['per_page'] ?? 24));
+            ->orderByDesc('id');
+        $page = $feed->cursorPaginate((int) ($filters['per_page'] ?? 24));
+
+        // Admin search insights (WP-3.5): the first page of a visitor's search or filter only; endless-scroll
+        // pages, More Like This and Best of are not searches.
+        if (! isset($filters['cursor']) && ! isset($filters['exclude_supplier']) && ! $curated) {
+            SearchLog::record('work', $filters, fn () => $feed->count());
+        }
 
         // Which of these photos the signed-in visitor appreciated: one query per page (WP-2.3).
         $user = $request->user('sanctum');

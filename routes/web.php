@@ -100,6 +100,7 @@ Route::prefix('admin')->middleware('role.page:admin|super_admin,/admin/login')->
     Route::inertia('/reports', 'admin/reports')->name('admin.reports');
     Route::inertia('/event-requests', 'admin/event-requests')->name('admin.event-requests');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
+    Route::inertia('/kpis', 'admin/kpis')->name('admin.kpis');
 });
 
 // PWA files (vite-plugin-pwa builds them into public/build); served from the root so the worker controls the whole site.
