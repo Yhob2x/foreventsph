@@ -105,7 +105,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-2.5 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |
 | WP-2.6 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Not started | WP-2.1 |
 | WP-2.7 | Notifications (in-app + email) | M19 | Not started | WP-2.6, OD-16 |
-| WP-2.8 | Supplier dashboard (status, completeness, counts per analytics level) | M20 | Not started | WP-2.6 |
+| WP-2.8 | Supplier dashboard (status, completeness, counts per analytics level). Moved ahead of WP-2.5–2.7 by the owner (AUD-3); daily rollups kept 13 months (AUD-4) | M20 | Done in code 2026-12-22; owner check pending | WP-2.3 |
 | WP-2.9 | Phase 2 QA: E2E-06…E2E-08, privacy review, leakage tests, docs | — | Not started | WP-2.1…WP-2.8, OD-10 (if staff accounts), OD-11 |
 
 **Exit gate:** E2E customer flows pass; privacy review completed.

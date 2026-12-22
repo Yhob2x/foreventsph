@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-22 - WP-2.8 Supplier dashboard numbers
+
+### Added
+- Supplier Dashboard tab: a **Last 30 days** section with Profile views, Photo views, Messenger opens and Inquiries (with a status breakdown), plus Saves and Appreciations totals. A card shows a change against the previous 30 days only when that number is above 0; a card with 0 now and 0 before is hidden; with nothing to show the section says "Numbers appear here once customers visit your profile." Real recorded data only, no benchmarks or projections (BR-278). Owner moved WP-2.8 ahead of WP-2.5–2.7 (AUD-3).
+- Profile views and Messenger opens are recorded: the public profile sends one view per load; the inquiry dialog sends a Messenger open when it opens Messenger and when **Open Messenger** is used. Each counts at most once per visitor, per supplier, per day (same keyed daily hash as photo views, nothing raw stored). Members of the supplier, platform admins and detectable bots are not counted; share-preview crawler hits never count. Photo views now also add to the supplier's daily photo-view count.
+- Migrations (additive): `2026_12_22_140000_create_supplier_profile_views_table` (de-dup rows, `kind` `view`/`contact`, pruned after 2 days) and `2026_12_22_140001_create_supplier_daily_stats_table` (daily `profile_views`, `photo_views`, `contact_clicks` per supplier, pruned after 13 months, owner decision AUD-4). Both models are picked up by the daily `model:prune`.
+- API: `POST /api/v1/suppliers/{slug}/views` (throttle `views`), `POST /api/v1/suppliers/{slug}/contact-clicks` (new limiter `contact-clicks`, 60/min), `GET /api/v1/supplier/businesses/{supplier}/stats?days=30` (members only; Free plan allows 30 days only, other values 422).
+
+### Not changed
+- `suppliers.views_30d` stays unused until the Phase 3 "Most viewed" sort. No traffic `source` column (Phase 4, WP-4.4).
+
 ## 2026-12-22 - Admin two-factor no longer required
 
 ### Changed
