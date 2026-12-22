@@ -611,6 +611,21 @@ No supplier sees an event request in Phase 2 (PRD Q-03, owner 2026-12-23). All b
 - Audit: `event_request.submitted`, `.cancelled`, `.closed`, `.rejected_spam`, `.expired` (status before/after), `.contact_viewed`. No event details, notes or contact data.
 - `GET /me/export` adds `event_requests`; `account:purge-deleted` deletes them.
 
+### 5.17 In-app notifications — implemented (WP-2.7)
+
+Database channel on the existing `notifications` table; **no email** (OD-16 open; the admin supplier email of WP-2.7a is separate). All routes: `auth:sanctum` + `active`, any role, own rows only.
+
+| Method | Path | Body / query | Success | Errors |
+|---|---|---|---|---|
+| GET | `/me/notifications` | `page?` | `200` `{ data: [{ id (UUID), type, title, body, link (relative path or null), read_at, created_at }], meta: { current_page, last_page, per_page (20), total } }`, newest first | `401`, `403 ACCOUNT_SUSPENDED` |
+| GET | `/me/notifications/unread-count` | — | `200` `{ data: { unread } }` | `401`, `403` |
+| POST | `/me/notifications/{id}/read` | — | `204` | `404` (not yours or unknown) |
+| POST | `/me/notifications/read-all` | — | `204` | `401`, `403` |
+
+- Types: supplier members (active, accepted) get `inquiry.received` (not for spam-flagged inquiries), `supplier.published|unpublished|rejected|suspended|reinstated`, `verification.verified|needs_info|rejected|revoked`, `portfolio.removed`. Linked active customers get `inquiry.seen`, `inquiry.replied`, `event_request.closed` (also for a spam rejection), `event_request.expired`.
+- `data` holds the type, display text (business name at most) and a relative link. Never contact details, messages, budgets, notes, admin reasons or IPs.
+- Retention: `model:prune` (daily) deletes read notifications older than 90 days and all older than 180 days (`App\Models\Notification`). `account:purge-deleted` deletes the user's notifications.
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.
@@ -688,9 +703,9 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
-| GET | `/me/notifications` | In-app notifications (paginated, `?unread=1`) | user | M19 | 2 |
-| POST | `/me/notifications/{notification}/read` | Mark read | user (recipient) | M19 | 2 |
-| POST | `/me/notifications/read-all` | Mark all read | user | M19 | 2 |
+| GET | `/me/notifications` | In-app notifications — **implemented (WP-2.7), see §5.17** (no `?unread` filter; use `unread-count`) | user | M19 | 2 |
+| POST | `/me/notifications/{notification}/read` | Mark read — **implemented (WP-2.7)** | user (recipient) | M19 | 2 |
+| POST | `/me/notifications/read-all` | Mark all read — **implemented (WP-2.7)** | user | M19 | 2 |
 | GET / PUT | `/me/notification-preferences` | Email/in-app preferences per type | user | M19 | 2 |
 
 Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the reading endpoints above arrive with M19 in Phase 2 [R].

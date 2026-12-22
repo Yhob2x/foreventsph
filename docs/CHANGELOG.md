@@ -2,6 +2,21 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-2.7 In-app notifications
+
+### Decided
+- Owner (2026-12-23): WP-2.7 is **in-app only, no email** (OD-16 still open; the WP-2.7a admin supplier email is unchanged). Owner override of rule 10: done in code, owner real-data check pending.
+
+### Added
+- `App\Notifications\InAppNotice` on Laravel's `database` channel and the existing `notifications` table (no migration). Sent synchronously inside the same transaction as the change. `data` = type key, display text, relative link; never contact details, messages, budgets, admin reasons or IPs.
+- Events: supplier members (active, accepted only) on a new inquiry (not spam-flagged), publication decisions (published, unpublished, rejected, suspended, reinstated; no reason, as the supplier area does not show it), verification decisions (verified, needs info, rejected, revoked) and a moderation photo removal. Linked active customers when the supplier marks their inquiry seen or replied, and when their event request is closed (a spam rejection also reads as closed) or expires.
+- API `/me/notifications` (20 per page, allowlisted), `/unread-count`, `/{id}/read`, `/read-all`; own rows only, others `404`. See `docs/API_DOCUMENTATION.md` §5.17.
+- Header bell for signed-in customers and suppliers: unread count as text ("Notifications, N unread"), menu with the latest 10, mark read on click, **Mark all as read**, **See all notifications**; count polled every 60 s only while the tab is visible. Page `/account/notifications` with paging; avatar menus link to it.
+- Retention: `App\Models\Notification` (mass-prunable via the daily `model:prune`): read notices after 90 days, all after 180. `account:purge-deleted` deletes the user's notices.
+
+### Not built
+- Email notifications (OD-16), preferences, push, realtime. Admins get no notices.
+
 ## 2026-12-23 - WP-2.5 Event requests
 
 ### Decided
