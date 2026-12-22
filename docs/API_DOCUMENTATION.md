@@ -441,12 +441,12 @@ All endpoints are under `/api/v1/supplier/businesses/{supplier}`, protected by `
 | Method | Path | Body / behaviour | Success |
 |---|---|---|---|
 | GET | `/{supplier}/albums` | All non-deleted albums, ordered by `sort_order` | `200 { data: Album[] }` |
-| POST | `/{supplier}/albums` | `title` (required, ≤150), optional `description` (≤5000), `event_type` (active event-type slug), `location` (active location slug, Negros only by data), `event_month` (`YYYY-MM`), `category` (slug of one of this business's active categories), `service` (ULID of this business's service), `visibility` (`visible`/`hidden`), `layout` (`gallery` only until WP-2.13) | `201 { data: Album }` |
+| POST | `/{supplier}/albums` | `title` (required, ≤150), optional `description` (≤5000), `event_type` (active event-type slug), `location` (active location slug, Negros only by data), `event_month` (`YYYY-MM`), `category` (slug of one of this business's active categories), `service` (ULID of this business's service), `visibility` (`visible`/`hidden`), `layout` (`gallery`\|`pairs`, WP-2.13), `tags` (WP-2.13, §5.15) | `201 { data: Album }` |
 | PATCH | `/{supplier}/albums/{album}` | Any field above, plus `cover` (ULID of an item in this album, or `null`; anything else → 422 on `cover`) | `200 { data: Album }` |
 | PATCH | `/{supplier}/albums/reorder` | `albums: [ULID, ...]`, the complete ordered list | `204` |
 | DELETE | `/{supplier}/albums/{album}` | Soft delete; its items become loose items and the cover is cleared, in one transaction | `204` |
 
-**Album resource fields:** `id`, `title`, `description`, `event_type` (slug), `location` (slug), `event_month` (`YYYY-MM`), `category` (slug), `service` (ULID), `cover` (item ULID), `layout`, `visibility`, `sort_order`, `items_count`. Moving an item out of an album, or deleting it, clears any cover that pointed at it. Tests: `tests/Feature/Api/PortfolioAlbumsApiTest.php`.
+**Album resource fields:** `id`, `title`, `description`, `event_type` (slug), `location` (slug), `event_month` (`YYYY-MM`), `category` (slug), `service` (ULID), `cover` (item ULID), `layout`, `tags` (WP-2.13), `visibility`, `sort_order`, `items_count`. Moving an item out of an album, or deleting it, clears any cover that pointed at it. Tests: `tests/Feature/Api/PortfolioAlbumsApiTest.php`.
 
 Test coverage: `tests/Feature/Api/SupplierPortfolioApiTest.php` covers private original storage, queued processing, WebP output, JPEG EXIF orientation and metadata stripping, MIME rejection, rights attestation, Free-plan cap, management, reorder, soft deletion and cross-business access.
 
@@ -529,7 +529,7 @@ The endpoint validates and stores consent against the current `inquiry.share_wit
 
 ### 5.14 Category details, guests filter and presentation — implemented (WP-2.12)
 
-Category architecture §5–§7 (`docs/audit/foreventsph-category-portfolio-architecture.md`). Only the `supplier` scope is used; album, service and package scopes are WP-2.13.
+Category architecture §5–§7 (`docs/audit/foreventsph-category-portfolio-architecture.md`). This section covers the `supplier` scope; album, service and package scopes are in §5.15 (WP-2.13).
 
 **Public**
 
@@ -568,6 +568,25 @@ Category architecture §5–§7 (`docs/audit/foreventsph-category-portfolio-arch
 - No delete: details and choices are deactivated. At most 3 active filterable details per category; `integer` details cannot be filters (`422 is_filterable`).
 - `PATCH /admin/categories/{slug}` and `POST /admin/categories` accept `presentation`; the admin category resource returns it.
 - Audit: `taxonomy.attribute.created/updated`, `taxonomy.attribute_option.created/updated` (ids and field names).
+
+### 5.15 Album tags, service/package specs, before/after — implemented (WP-2.13)
+
+Category architecture §5.3–§5.4, §6, §7. Tests: `tests/Feature/Api/CatalogSpecsAlbumTagsApiTest.php`.
+
+**Admin** (`/admin/categories/{slug}/attributes`, as §5.14)
+- `POST` accepts `scope`: `supplier` (default), `album`, `service`, `package`; fixed after creation. `value_type` adds `text` (short text). `album` allows only `single`/`multi`; `text` only `service`/`package` (else `422 value_type`).
+- `is_filterable` only for `supplier` and `album` (else `422 is_filterable`); the cap of 3 active filters per category counts both scopes. `used_count` adds album tags to supplier values.
+
+**Supplier** (`role:supplier`, `SupplierPolicy`; non-members `404`)
+- `GET /supplier/businesses/{ulid}/attributes`: each category entry adds `album_attributes[]`, `service_attributes[]`, `package_attributes[]` (`{ key, label, value_type, unit, options[] { key, label } }`, active only; no values).
+- Albums `POST`/`PATCH`: `tags` (list of `attribute-key:option-key`, ≤30, distinct; `[]` clears; left out = unchanged). Allowed: active options of active `album` details of the album's category, or of the business's active categories when the album has none (primary first; the first matching key wins). A `single` detail takes one option. Otherwise `422 tags`. Changing `category` without `tags` keeps only the tags that still apply. `layout` accepts `pairs`. Album resource returns `tags` in the same form. Audited field `tags` (no values).
+- Services and packages `POST`/`PATCH`: `specs` (object: key → value, ≤30 keys, or `null`; replaces all specs). Checked against active `service` (or `package`) details of the row's category: unknown key → `422 specs`; `integer` whole number 0–1,000,000, `boolean`, `text` 1–120 characters (trimmed), `single` option key, `multi` list of option keys → else `422 specs.{key}`. A package without a category takes no specs. Changing the category without `specs` clears them. Resources return `specs` (object or `null`).
+
+**Public**
+- `GET /suppliers/{slug}`: `services[]` add `specs[] { label, value, unit }` (active definitions only, admin order; stale or deactivated keys are left out; `unit` only for numbers) and `cover { url, srcset } | null` (cover of the first visible album linked through `portfolio_albums.supplier_service_id` that has a public photo). `packages[]` add `specs[]` and `price_unit` (the linked active service's unit, else `null`). `albums[]` add `layout` and `tags` (option labels that still apply).
+- `GET /categories/{slug}`: `filters[]` include filterable `album` details.
+- `attr` (§5.14) accepts filterable album details. `GET /portfolio`: a photo matches when its visible album carries the option (options of one detail OR, details AND). `GET /suppliers` (and category/location lists): a supplier matches when one of its visible albums carries it. Never changes the order.
+- Rights attestation `422` message for portfolio photos and video links: "Confirm that you own or may use this work and have consent from the people shown to publish it." (OD-11 wording item).
 
 ---
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**

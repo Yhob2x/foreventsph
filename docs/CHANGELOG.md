@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-2.13 Catalog specs, album tags and before/after
+
+### Added
+- Migration `2026_12_23_110000_create_album_tags_and_offering_specs` (additive): `portfolio_album_attribute_values` (album, attribute, option; unique per album/attribute/option; index option + album; the option FK is named `album_attribute_values_option_foreign` because the default name is over 64 characters) and nullable JSON `specs` on `supplier_services` and `supplier_packages`.
+- Category details now have four scopes (category architecture §4 rule 5): **business** (as in WP-2.12), **album tag** (single/multi choices only; may be a filter and counts toward the 3-filter cap), **service spec** and **package spec** (display only, never filters). New value type **short text** (≤120 characters) for service and package specs only. Admin Details dialog: "Shown on" select and the Short text type.
+- `CategoryAttributeSeeder` (firstOrCreate, never overwrites; definitions only): Event Styling album tag **Theme** (rustic, boho, classic and elegant, modern, kiddie or character, Filipiniana, garden; a filter), Hair & Makeup album tag **Look** (natural, glam, bridal, debut, airbrush; not a filter), Rentals service specs **Quantity available** (number, pcs) and **Size or dimensions** (short text), Sounds & Lights service specs **Good for up to** (number, pax) and **Power requirement** (short text), Catering package spec **Number of courses** (number).
+- Supplier: album dialog **Layout** (Gallery / Before & after) and tag chips for the album's category (or all the business's categories when the album has none); service and package forms show the category's spec fields. Changing a service's or package's category without new specs clears its specs; changing an album's category keeps only the tags that still apply.
+- Public profile: album cards show tags and "Before & after"; a before/after album opens the viewer two items at a time (1st = Before, 2nd = After, side by side on desktop, stacked on phones; an odd last item alone). **Catalog** presentation: a grid of service cards (cover from a linked visible album, name, unit price, specs) before packages. **Menu** presentation: inclusions as a "Menu" list; "per head" only when the linked service is priced per head. Specs are shown as stated, labeled from the active definitions; stale keys are hidden.
+- Filters: album tags marked as filters appear under "{Category} details"; on the Work feed a photo matches when its visible album carries the tag, on the Suppliers list a supplier matches when one of its visible albums does. Tags never change the order.
+- API: see `docs/API_DOCUMENTATION.md` §5.15.
+
+### Changed
+- Portfolio and video rights checkbox and the server message now also state consent from the people shown (category architecture §5.6). Copy only; the final wording is an **OD-11** legal item.
+
 ## 2026-12-23 - WP-2.12 Category details, filters and presentation
 
 ### Added
@@ -22,7 +36,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Owner (2026-12-23): CAT-1 gowns and attire = a Rentals specialty; CAT-2 WP-2.12 approved; CAT-3 video links count toward the cap (built in WP-2.10); CAT-4 the proposed lists are admin-editable seeds.
 
 ### Not built (WP-2.13)
-- Album-scope details (theme tags, `portfolio_album_attribute_values`), service/package `specs`, the catalog grid, before/after `pairs` layout.
+- Album-scope details (theme tags, `portfolio_album_attribute_values`), service/package `specs`, the catalog grid, before/after `pairs` layout. (Built in WP-2.13, see above.)
 
 ## 2026-12-22 - WP-2.11 Content reports
 
