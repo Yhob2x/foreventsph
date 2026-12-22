@@ -67,6 +67,32 @@ describe('SaveButton', () => {
     expect(await screen.findByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('does not refetch or flicker while a save and an unsave overlap', async () => {
+    auth.fetchMe.mockResolvedValue(customer)
+    const saved = new Set<string>()
+    favs.listFavorites.mockImplementation(async () => [...saved].map((slug) => ({ slug, saved_at: null, available: false as const })))
+    let releasePut = () => {}
+    let releaseDelete = () => {}
+    favs.saveFavorite.mockImplementation((slug) => new Promise<void>((resolve) => { releasePut = () => { saved.add(slug); resolve() } }))
+    favs.removeFavorite.mockImplementation((slug) => new Promise<void>((resolve) => { releaseDelete = () => { saved.delete(slug); resolve() } }))
+    renderButton()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Saved' }))
+    await waitFor(() => expect(favs.removeFavorite).toHaveBeenCalledWith('bloom-studio'))
+    const listCalls = favs.listFavorites.mock.calls.length
+
+    // The save finishes first: the list must not refetch the in-between state ("Saved").
+    releasePut()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(favs.listFavorites.mock.calls.length).toBe(listCalls)
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
+
+    releaseDelete()
+    await waitFor(() => expect(favs.listFavorites.mock.calls.length).toBe(listCalls + 1))
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('guest click goes to sign-in with redirect back and save=1', async () => {
     auth.fetchMe.mockResolvedValue(null)
     const router = renderButton()

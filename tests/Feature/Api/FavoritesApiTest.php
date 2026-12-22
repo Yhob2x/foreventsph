@@ -133,6 +133,24 @@ class FavoritesApiTest extends TestCase
         $this->assertSame(0, DB::table('favorites')->count());
     }
 
+    public function test_deleted_supplier_stays_listed_without_details_and_can_be_removed(): void
+    {
+        $user = $this->customer();
+        $supplier = $this->supplier();
+        $this->actingAs($user)->putJson("/api/v1/me/favorites/{$supplier->slug}")->assertNoContent();
+        $supplier->delete();
+
+        $row = $this->getJson('/api/v1/me/favorites')->assertOk()->assertJsonCount(1, 'data')->json('data.0');
+        $this->assertSame(['available', 'saved_at', 'slug'], collect($row)->keys()->sort()->values()->all());
+        $this->assertFalse($row['available']);
+        $this->getJson('/api/v1/me/export')->assertOk()->assertJsonPath('data.favorites.0.slug', $supplier->slug);
+
+        $this->deleteJson("/api/v1/me/favorites/{$supplier->slug}")->assertNoContent();
+        $this->assertSame(0, DB::table('favorites')->count());
+        // A deleted supplier cannot be saved again.
+        $this->putJson("/api/v1/me/favorites/{$supplier->slug}")->assertNotFound();
+    }
+
     public function test_list_is_newest_first_and_isolated(): void
     {
         [$bea, $carlo] = [$this->customer(), $this->customer()];

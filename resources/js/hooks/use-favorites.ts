@@ -10,6 +10,7 @@ export function useFavorites() {
   const favorites = query.data ?? []
 
   const mutation = useMutation({
+    mutationKey: favoritesKey,
     mutationFn: ({ slug, save }: { slug: string; save: boolean }) => (save ? saveFavorite(slug) : removeFavorite(slug)),
     onMutate: async ({ slug, save }) => {
       await queryClient.cancelQueries({ queryKey: favoritesKey })
@@ -20,7 +21,10 @@ export function useFavorites() {
       return { previous }
     },
     onError: (_error, _vars, context) => queryClient.setQueryData(favoritesKey, context?.previous),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: favoritesKey }),
+    // Refetch only after the last overlapping save/unsave settles, so the button never flickers back.
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: favoritesKey }) === 1) return queryClient.invalidateQueries({ queryKey: favoritesKey })
+    },
   })
 
   const isSaved = (slug: string) => favorites.some((f) => f.slug === slug)

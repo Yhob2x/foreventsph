@@ -65,7 +65,7 @@ class AccountController extends Controller
                 'locale' => $user->profile?->locale,
             ],
             'interests' => $user->interests->pluck('name')->values()->all(),
-            'favorites' => $user->favoriteSuppliers()->orderByPivot('created_at', 'desc')->get()
+            'favorites' => $user->favoriteSuppliers()->withTrashed()->orderByPivot('created_at', 'desc')->get()
                 ->map(fn (Supplier $supplier) => [
                     'name' => $supplier->name,
                     'slug' => $supplier->slug,

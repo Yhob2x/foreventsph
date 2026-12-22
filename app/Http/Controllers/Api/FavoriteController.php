@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Suppliers the signed-in user saved (M16, WP-2.2). Saving is idempotent. A saved supplier that is
@@ -21,7 +22,8 @@ class FavoriteController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $saved = $user->favoriteSuppliers()->orderByPivot('created_at', 'desc')->orderByPivot('id', 'desc')->get();
+        // Deleted suppliers stay listed as unavailable so the user can remove them.
+        $saved = $user->favoriteSuppliers()->withTrashed()->orderByPivot('created_at', 'desc')->orderByPivot('id', 'desc')->get();
         $public = Supplier::query()->publiclyEligible()->withPublicCard()
             ->whereKey($saved->modelKeys())->get()->keyBy('id');
 
@@ -45,7 +47,10 @@ class FavoriteController extends Controller
         if ($supplier->members()->whereKey($user->id)->exists()) {
             throw new ApiException(422, 'OWN_BUSINESS', 'You cannot save your own business.');
         }
-        $user->favoriteSuppliers()->syncWithoutDetaching([$supplier->id]);
+        // insertOrIgnore: two Save taps at once must not hit the unique key with a 500.
+        DB::table('favorites')->insertOrIgnore([
+            'user_id' => $user->id, 'supplier_id' => $supplier->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
         return response()->noContent();
     }
