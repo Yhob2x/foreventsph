@@ -1,7 +1,8 @@
 <?php
 
-// Local development only: runs the API server and the queue worker together (`composer dev`).
-// Ctrl+C stops both. The worker processes portfolio, logo and cover images.
+// Local development only: runs the app server, the queue worker and Vite together (`composer dev`).
+// Ctrl+C stops all three. The worker processes portfolio, logo and cover images; Vite serves the
+// React pages with hot reload (open http://localhost:8000, not Vite's own port).
 
 require __DIR__.'/../vendor/autoload.php';
 
@@ -12,6 +13,7 @@ chdir(__DIR__.'/..');
 $processes = [
     'server' => new Process([PHP_BINARY, 'artisan', 'serve', '--port=8000']),
     'queue' => new Process([PHP_BINARY, 'artisan', 'queue:listen', '--tries=1']),
+    'vite' => Process::fromShellCommandline('npm run dev'), // a shell finds npm.cmd on Windows
 ];
 
 foreach ($processes as $name => $process) {

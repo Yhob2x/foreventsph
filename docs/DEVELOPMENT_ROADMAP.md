@@ -99,6 +99,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-2.2b | Explore merged into Home: search pill with a Work \| Suppliers switch, Filter panel, `GET /portfolio` filters by the supplier search filters; `/explore` redirects to `/?view=suppliers` | — | Done in code 2026-12-20; owner check pending (owner decision 2026-12-20) | WP-2.2 |
 | WP-2.2c | Home laid out like Behance's Explore: Filter side panel, switch inside the search pill, sort menu, photo category chips, uniform grid with endless scroll, fixed footer bar on Home | — | Done in code 2026-12-20; owner check pending (owner decision 2026-12-20) | WP-2.2b |
 | WP-2.3 | Portfolio appreciations and view counts (real counts only, display only, never change ranking) | — | Done in code 2026-12-21 (branch `wp-2.3-appreciations-and-cards`); owner check pending. Includes Behance-style work and supplier cards | WP-2.2 |
+| ARCH-1 | One Laravel app with React through Inertia and Fortify (ADR-0007); no feature change | — | Done in code 2026-12-22 (branch `monolith-inertia`); owner real-data check and merge pending | —  |
 | WP-2.4 | "Best of foreventsPh": admins hand-pick portfolio photos for a curated Home section. Picks are never sold; paid "Featured" slots stay WP-4.4 | — | Not started (owner decision 2026-12-20) | WP-2.3 |
 | WP-2.5 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |
 | WP-2.6 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Not started | WP-2.1 |

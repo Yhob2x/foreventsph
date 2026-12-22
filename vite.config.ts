@@ -53,7 +53,7 @@ export default defineConfig({
     },
   },
   server: {
-    watch: { ignored: ['**/vendor/**', '**/storage/**', '**/foreventsph-frontend/**', '**/.claude/**'] },
+    watch: { ignored: ['**/vendor/**', '**/storage/**', '**/.claude/**'] },
   },
   test: {
     environment: 'jsdom',

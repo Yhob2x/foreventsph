@@ -1,9 +1,18 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-20: **Phase 1 signed off. Phase 2: WP-2.1 checked by the owner; WP-2.2 favorites + Behance-style photo viewer on `main` (pushed; owner check pending); WP-2.2b Explore merged into Home on `main` (owner check pending); WP-2.2c Home laid out like Behance's Explore done in code on branch `wp-2-2c-home-behance-layout` (owner check pending).** Icons switched to Dafyn. Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
+_Last updated 2026-12-22: **foreventsPh is now one Laravel app with React pages through Inertia (ADR-0007), on branch `monolith-inertia` (not pushed, not merged).** Before that: Phase 1 signed off; Phase 2 WP-2.1 checked; WP-2.2, WP-2.2b, WP-2.2c and WP-2.3 wait for the owner's check (§5). Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
+## Monolith migration (2026-12-22, branch `monolith-inertia`)
+
+The owner approved converting the two apps into one traditional Laravel app (ADR-0007): app at the repo root, React pages through Inertia, hybrid data loading, no SSR. Commits: stage 0 `94dfbd3` (ADR), stages 1–4 `9bfd3f9` (Laravel at root, pages through Inertia, server-side guards and meta tags), stage 5 `58c30b8` (Fortify sign-in, 2FA, password reset), stage 6 `3292f56` (PWA from Laravel), stage 7 `8b52429` (Playwright against the real app), stage 8 (old `foreventsph-frontend/` removed, CORS/`FRONTEND_URL` retired, docs).
+
+- What changed for users: nothing intended. URLs, pages and API stay; sign-in, 2FA and reset now post to Fortify's `/login`, `/two-factor-challenge`, `/forgot-password`, `/reset-password`, `/logout`. Unpublished suppliers return a real 404 ("Page not found").
+- Data: one additive migration, `2026_12_22_120000_convert_two_factor_secrets_for_fortify` (re-encrypts admin 2FA secrets in Fortify's format; ran locally, the local admin's codes still work). DB backup before the move: `foreventsph-before-monolith-2026-12-22.sql` in the local backups folder.
+- Found by running E2E for real: the Saved list sent `{}` for unloaded relations and the app showed "No longer available" (WP-2.2 bug), fixed in `FavoriteController`.
+- Rollback: `main` (`b2b1a1a`) still has the two-app layout.
+- **Owner actions:** (1) In Google Cloud console, add `http://localhost:8000` as an authorized JavaScript origin of the OAuth client (Google sign-in now runs on :8000). (2) Real-data check with `composer dev`: Google sign-in (supplier and customer), admin sign-in with the authenticator code, a photo upload processed by the worker, a guest inquiry. (3) Approve merging `monolith-inertia` into `main` and pushing.
 ## 0. Goal and what we are building now
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
@@ -14,14 +23,14 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 
 | Behance | foreventsPh | Where |
 |---|---|---|
-| Top bar: logo, Explore, search pill, Share Work, avatar | Wordmark, Explore, About, search, **Share work**, avatar menu (one `SiteHeader` for all pages) | `src/components/layout/site-header.tsx` |
-| Home/Explore masonry project feed, search pill with Projects/People, Filter | Home masonry feed of real portfolio photos, search pill with **Work \| Suppliers**, **Filter** panel, category chips, Load more (`/explore` redirects here, WP-2.2b) | `src/pages/home.tsx`, `GET /api/v1/portfolio` |
-| Profile: banner, round avatar, name, grey "+ Add …" rows, Edit Profile Info, verification card | Same, for the business (cover, logo, tagline, category, location, service areas, website, Verified badge) | `src/pages/supplier/profile.tsx`, `src/components/profile/` |
+| Top bar: logo, Explore, search pill, Share Work, avatar | Wordmark, Explore, About, search, **Share work**, avatar menu (one `SiteHeader` for all pages) | `resources/js/components/layout/site-header.tsx` |
+| Home/Explore masonry project feed, search pill with Projects/People, Filter | Home masonry feed of real portfolio photos, search pill with **Work \| Suppliers**, **Filter** panel, category chips, Load more (`/explore` redirects here, WP-2.2b) | `resources/js/pages/home.tsx`, `GET /api/v1/portfolio` |
+| Profile: banner, round avatar, name, grey "+ Add …" rows, Edit Profile Info, verification card | Same, for the business (cover, logo, tagline, category, location, service areas, website, Verified badge) | `resources/js/pages/supplier/profile.tsx`, `resources/js/components/profile/` |
 | Profile tabs Work · Services · … · Your Stats · Drafts | Work · Services · Inquiries │ Verification · Dashboard, all under the same header | `/supplier/{slug}/…` |
-| Floating Profile Checklist | Floating checklist from the API completeness score | `src/components/profile/profile-checklist.tsx` |
-| Onboarding: account card → interests tiles | Google account card → category tiles | `src/pages/supplier/welcome.tsx` |
-| Onboarding: welcome card → creative/hirer/both → topic tiles → "Creating your custom feed" | Welcome card → "I'm planning an event" / "I run an event business" / "I'll do both" → topic tiles with real photos → "Building your feed" → **For you** chip on Home | `src/pages/auth/sign-in.tsx`, `src/pages/topics.tsx`, `PUT /me/interests` |
-| Icons | Dafyn (`dafyn` npm, MIT), not Lucide | all of `src/` |
+| Floating Profile Checklist | Floating checklist from the API completeness score | `resources/js/components/profile/profile-checklist.tsx` |
+| Onboarding: account card → interests tiles | Google account card → category tiles | `resources/js/pages/supplier/welcome.tsx` |
+| Onboarding: welcome card → creative/hirer/both → topic tiles → "Creating your custom feed" | Welcome card → "I'm planning an event" / "I run an event business" / "I'll do both" → topic tiles with real photos → "Building your feed" → **For you** chip on Home | `resources/js/pages/auth/sign-in.tsx`, `resources/js/pages/topics.tsx`, `PUT /me/interests` |
+| Icons | Dafyn (`dafyn` npm, MIT), not Lucide | all of `resources/js/` |
 | Not copied | PRO upsells, Adobe Stock, Moodboards, Appreciations, Jobs, likes/views counters | — |
 
 ### UI gaps found in the 2026-12-20 sweep (all closed 2026-12-20)
@@ -82,7 +91,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 - API: `POST /api/v1/supplier/businesses/{supplier}/logo` and `/cover` (`BusinessImageController`, `StoreSupplierImageRequest`, `PortfolioService::replaceBusinessImage`). The image rules are shared with portfolio uploads through `StoreSupplierImageRequest::imageRules()`. `ProcessPortfolioImage` now writes variants under the asset's collection folder; portfolio paths are unchanged.
 - The business resource returns `logo` and `cover` (`null` or `{ processing_status, url }`).
-- Frontend: `src/components/supplier/images-section.tsx` on `/supplier/profile`. The uploads stay disabled until the supplier confirms image rights.
+- Frontend: `resources/js/components/supplier/images-section.tsx` on `/supplier/profile`. The uploads stay disabled until the supplier confirms image rights.
 - Known limit: after a replacement, public pages show no logo or cover until the new image is processed (a few seconds with a worker running).
 
 ## 3. Latest verification (2026-12-21, WP-2.3)
@@ -116,8 +125,8 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 ## 4. Local environment
 
 - XAMPP MariaDB 10.11.20 on 127.0.0.1:3306, database `foreventsph`. All 36 migrations have run (the latest, `2026_12_20_200000_create_user_category_interests_table`, is additive). Do not use the MySQL 8 service on port 3307.
-- API: `php artisan serve` from `foreventsph-api/` (http://localhost:8000). Frontend: `npm run dev` from `foreventsph-frontend/` (http://localhost:5173). Use `localhost` for both, not `127.0.0.1`: Google sign-in needs an authorized origin, and the Sanctum session cookie needs the SPA and API on the same host.
-- `QUEUE_CONNECTION=database`. `composer dev` (in `foreventsph-api/`) starts the API on port 8000 **and** the queue worker that processes portfolio, logo and cover images; Ctrl+C stops both. Without the worker, photos stay "Processing". Restart `php artisan serve` after pulling 2026-12-20: it now keeps Windows `TEMP`/`TMP`, without which every upload failed with "Cannot reach the foreventsPh server". No worker is left running. Uploads accept up to 50 MB / 100 MP; the worker compresses to WebP and deletes the original.
+- One app at the repo root: `composer dev` runs the server (http://localhost:8000), the queue worker and Vite together; open http://localhost:8000. Use `localhost`, not `127.0.0.1`: Google sign-in needs an authorized origin.
+- `QUEUE_CONNECTION=database`. `composer dev` starts the app on port 8000, Vite **and** the queue worker that processes portfolio, logo and cover images; Ctrl+C stops all three. Without the worker, photos stay "Processing". Restart `php artisan serve` after pulling 2026-12-20: it now keeps Windows `TEMP`/`TMP`, without which every upload failed with "Cannot reach the foreventsPh server". No worker is left running. Uploads accept up to 50 MB / 100 MP; the worker compresses to WebP and deletes the original.
 - The local php.ini (find it with `php --ini`) was raised to `upload_max_filesize = 50M`, `post_max_size = 55M` on 2026-12-20. Restart `php artisan serve` after php.ini changes.
 - `public/storage` is a Windows junction to `storage/app/public`. Private originals stay in `storage/app/private`.
 - PHP 8.4 with GD and intl. The EXIF extension is absent; the pipeline parses JPEG orientation itself.
@@ -128,10 +137,10 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 ## 5. Next steps (in order)
 
 0. **WP-2.2 owner check:** sign in as a customer, click a Home feed photo: the viewer opens in place. Try More Like This, Copy link, Message, Save, Share. Open **Saved** from the avatar menu. On a profile, check Save under Message supplier and the hover details on Work.
-0b. **WP-2.2b owner check:** open http://localhost:5173/. Search "photo": the photo feed narrows. Click **Suppliers**: the supplier list shows with the same search. Open **Filter**, pick a location or tick Verified, Apply: the button shows the count. Open http://localhost:5173/explore: it lands on the Suppliers tab. Then decide on merging the branch into `main`.
-0c. **WP-2.2c owner check:** on branch `wp-2-2c-home-behance-layout`, open http://localhost:5173/. Click **Filter**: the left panel opens; pick a category or tick Verified and the grid changes at once; Escape closes it. Check the photo chips, the Sort menu (Suppliers tab), Personalize your feed (signed in), and scroll down: more work loads by itself and the footer bar stays at the bottom. Then decide on merging the branch into `main`.
+0b. **WP-2.2b owner check:** open http://localhost:8000/. Search "photo": the photo feed narrows. Click **Suppliers**: the supplier list shows with the same search. Open **Filter**, pick a location or tick Verified, Apply: the button shows the count. Open http://localhost:8000/explore: it lands on the Suppliers tab. Then decide on merging the branch into `main`.
+0c. **WP-2.2c owner check:** on branch `wp-2-2c-home-behance-layout`, open http://localhost:8000/. Click **Filter**: the left panel opens; pick a category or tick Verified and the grid changes at once; Escape closes it. Check the photo chips, the Sort menu (Suppliers tab), Personalize your feed (signed in), and scroll down: more work loads by itself and the footer bar stays at the bottom. Then decide on merging the branch into `main`.
 0d. **WP-2.3 owner check:** on branch `wp-2.3-appreciations-and-cards`, run `php artisan migrate` (adds two tables and two counters; no reset). Sign in as a customer, open a Home photo and click **Appreciate**: the button turns blue and the count shows on the card. Open the **Suppliers** tab: each card shows four photos, the logo, badges, the real totals and **Message**. Then decide on merging the branch into `main`.
-0a. ~~**WP-2.1 owner check:**~~ passed 2026-12-20. with `composer dev` and Vite running, open http://localhost:5173/sign-in in a private window and sign in with a Google account that is not the supplier account. Accept the terms, choose "I'm planning an event", pick topics, and check the **For you** feed. Then try **Account settings** (save a mobile number, Download my data). Deleting a test account is safe; it cannot sign in again and is anonymized after 30 days. Supplier accounts cannot be deleted from the page. Next WP after the check: WP-2.2 favorites.
+0a. ~~**WP-2.1 owner check:**~~ passed 2026-12-20. with `composer dev` and Vite running, open http://localhost:8000/sign-in in a private window and sign in with a Google account that is not the supplier account. Accept the terms, choose "I'm planning an event", pick topics, and check the **For you** feed. Then try **Account settings** (save a mobile number, Download my data). Deleting a test account is safe; it cannot sign in again and is anonymized after 30 days. Supplier accounts cannot be deleted from the page. Next WP after the check: WP-2.2 favorites.
 1. **Phase 1 signed off (2026-12-20).** The real-data run passed on 2026-12-20 with the owner's real supplier and a local admin:
    - Google sign-in, then the profile was built (logo, cover, portfolio, services, packages).
    - Submitted for review; the admin published the business. Evidence was submitted and the admin verified it (audit `supplier.verification.verified`).
@@ -139,8 +148,8 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
    - Inquiries were sent to Messenger and appear in the supplier's Inquiries tab.
    - Defects fixed during the run: uploads on Windows (`TEMP`/`TMP`), logo/cover status not refreshing, price wording, the service picker and optional message, professional Messenger text, and the website pasted into the slug field.
    - Tip: in **Verification review**, click the submission card first. The decision buttons appear in the right-hand panel.
-2. **WP-1.12 (done, light by owner choice):** `npm run test:e2e` runs E2E-01…E2E-05 and layout checks in Edge at 1440 and 360 px with a mocked API (`tests/e2e/`). Server-side steps and leakage are covered by `php artisan test`. Owner decision 2026-12-20: keep QA light; the admin judges supplier identity by hand during verification. Add to `tests/e2e/phase1.pw.ts`, not new per-WP scripts.
-3. **WP-1.11 remainder**: when OD-11 is decided, replace the draft text in `src/pages/legal.tsx` with the approved text, remove the draft notice, and add the privacy (DPO) contact to `/contact`, Terms and Privacy.
+2. **WP-1.12 (done, light by owner choice):** `npm run test:e2e` runs E2E-01…E2E-05 and layout checks in Edge at 1440 and 360 px against the real app on :8001 with a throwaway SQLite database and synthetic fixtures (`tests/e2e/`, since the monolith migration). Run `npm run build` first. Google sign-in and uploads are covered by `php artisan test`. Owner decision 2026-12-20: keep QA light; the admin judges supplier identity by hand during verification. Add to `tests/e2e/phase1.pw.ts`, not new per-WP scripts.
+3. **WP-1.11 remainder**: when OD-11 is decided, replace the draft text in `resources/js/pages/legal.tsx` with the approved text, remove the draft notice, and add the privacy (DPO) contact to `/contact`, Terms and Privacy.
 
 ## 6. Launch preparation (owner chose this over Phase 2, 2026-12-20)
 

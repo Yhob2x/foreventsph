@@ -1,5 +1,7 @@
 # foreventsPh — Local Development and Deployment
 
+> **Local setup changed with ADR-0007 (2026-12-22):** one app at the repository root, started with `composer dev` and opened at http://localhost:8000. Follow the quick start in `README.md`; the local steps below that mention `foreventsph-frontend/`, `foreventsph-api/`, port 5173 or CORS are historical.
+
 | | |
 |---|---|
 | Date | 2026-12-19 |

@@ -7,7 +7,7 @@
 | Date | 2026-12-19 |
 | Governed by | `MASTER_BLUEPRINT.md` §12 (API), §3 (roles), §8–§9 (requests, leads, inquiries), §13–§15 (security, privacy, storage) |
 | API repository | `foreventsph-api` (Laravel 13, Sanctum 4) |
-| Client repository | `foreventsph-frontend` (React 19 + Vite, Axios, TanStack Query, Zod) |
+| Client | React 19 pages in the same Laravel app, `resources/js` (Inertia, Axios, TanStack Query, Zod; ADR-0007) |
 
 > **Status banner — read first.**
 > **Implemented (Phase 0 and WP-1.1–WP-1.9, plus WP-1.10 supplier inbox foundation):** the API foundation, supplier authentication/profile, taxonomy, services/packages, portfolio, verification/publication review, public supplier discovery and the initial supplier inquiry inbox/status API. WP-1.10 remains **in progress**: public inquiry submission, consent capture, contact verification, inquiry limiter, spam heuristic and supplier notifications are not yet implemented. Section 5 documents verified endpoints; section 6 remains planned except where explicitly marked implemented.
@@ -37,7 +37,7 @@
 | Local (implemented) | `http://localhost:8000/api/v1` | `http://localhost:8000` |
 | Staging / production | `https://api.<domain>/api/v1` [TBD OD-01] | `https://api.<domain>` [TBD OD-01] |
 
-The frontend reads these from `VITE_API_BASE_URL` and `VITE_API_ORIGIN` (`foreventsph-frontend/.env.example`). Never invent a production domain; it is pending OD-01.
+The React pages are served by the same Laravel app (ADR-0007) and call `/api/v1` on their own origin (`API_BASE` in `resources/js/lib/api.ts`). Never invent a production domain; it is pending OD-01.
 
 ### 1.2 Format [C]
 
@@ -85,20 +85,20 @@ The frontend reads these from `VITE_API_BASE_URL` and `VITE_API_ORIGIN` (`foreve
 
 ### 2.1 Flow
 
-1. The SPA calls `GET {origin}/sanctum/csrf-cookie` with credentials (`ensureCsrfCookie()` in `src/lib/api.ts`). The response is `204` and sets two cookies:
+1. The page calls `GET /sanctum/csrf-cookie` on its own origin (`ensureCsrfCookie()` in `resources/js/lib/api.ts`). The response is `204` and sets two cookies:
    - `XSRF-TOKEN` — readable by JavaScript (not `HttpOnly`, by design).
    - `foreventsph-session` — the session cookie (`HttpOnly`; name derived from `APP_NAME`).
 2. Axios (`withCredentials: true`, `withXSRFToken: true`) reads `XSRF-TOKEN` and sends it back as the `X-XSRF-TOKEN` header on every request.
-3. The SPA posts credentials to the planned `POST /api/v1/auth/login`. Laravel authenticates against the `web` session guard and **regenerates the session id** [R, required].
+3. The page posts credentials to Fortify's `POST /login` (§6.2). Laravel authenticates against the `web` session guard and **regenerates the session id** [R, required].
 4. Subsequent requests from a stateful origin are authenticated by the session cookie; state-changing requests are CSRF-checked.
-5. `POST /api/v1/auth/logout` (planned) invalidates the session and regenerates the CSRF token.
+5. `POST /logout` invalidates the session and regenerates the CSRF token.
 
 No tokens are stored in `localStorage` or `sessionStorage` (stated in `client.ts`). Sanctum personal access tokens are reserved for future native apps (blueprint §12) and are not issued to the SPA.
 
 ### 2.2 Requirements
 
-- **Same site.** Session cookies are `SameSite=Lax` (`SESSION_SAME_SITE=lax`). The SPA and API must be on the **same registrable domain** (e.g. `app.<domain>` and `api.<domain>`) or Lax cookies are not sent with XHR. Locally, `localhost:5173` and `localhost:8000` are same-site; do **not** mix `localhost` and `127.0.0.1`.
-- **Stateful domains.** The SPA host:port must be listed in `SANCTUM_STATEFUL_DOMAINS` (local default: `localhost:5173,127.0.0.1:5173`). Requests from other origins are treated as stateless (no session, no cookie auth).
+- **Same origin.** Session cookies are `SameSite=Lax` (`SESSION_SAME_SITE=lax`). Pages and API share one origin (ADR-0007); locally `http://localhost:8000`. Do **not** mix `localhost` and `127.0.0.1`.
+- **Stateful domains.** The app's host:port must be listed in `SANCTUM_STATEFUL_DOMAINS` (local default: `localhost:8000`). Requests from other origins are treated as stateless (no session, no cookie auth).
 - **Session domain.** Local: `SESSION_DOMAIN=null` (host-only). Production: the shared parent domain, e.g. `.<domain>` [TBD OD-01].
 - **Secure cookies.** `SESSION_SECURE_COOKIE=true` in staging/production (HTTPS only). `.env.example` uses `false` for local HTTP.
 - **CSRF failure** returns `419 CSRF_TOKEN_MISMATCH`; the SPA should re-fetch `/sanctum/csrf-cookie` once and retry, then ask the user to refresh.
@@ -113,7 +113,7 @@ No tokens are stored in `localStorage` or `sessionStorage` (stated in `client.ts
 | Setting | Value |
 |---|---|
 | Paths | `api/*`, `sanctum/csrf-cookie` |
-| Allowed origins | Explicit list from `CORS_ALLOWED_ORIGINS` (comma-separated); falls back to `FRONTEND_URL`, then `http://localhost:5173`. No wildcard, no patterns. |
+| Allowed origins | None by default: the app calls its own API from the same origin (ADR-0007). Only origins listed in `CORS_ALLOWED_ORIGINS` (comma-separated) are allowed. No wildcard, no patterns. The file stays so Laravel's `*` default never applies. |
 | Allowed methods | `GET, POST, PUT, PATCH, DELETE, OPTIONS` |
 | Allowed headers | `Accept, Authorization, Content-Type, X-Requested-With, X-XSRF-TOKEN, X-Request-Id` |
 | Exposed headers | `X-Request-Id` |
@@ -132,10 +132,10 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 
 | Limiter | Key | Limit | Routes |
 |---|---|---|---|
-| `login` | email + IP | 5/min | `POST /auth/login` |
-| `two-factor` | session + IP | 5/min | `POST /auth/two-factor-challenge`, `POST /admin/two-factor`, `POST /admin/two-factor/confirm` |
+| `login` | email + IP | 5/min | `POST /login` |
+| `two-factor` | session + IP | 5/min | `POST /two-factor-challenge`, `POST /admin/two-factor`, `POST /admin/two-factor/confirm` |
 | `google-sign-in` | IP | 10/min | `POST /auth/google` |
-| `password-reset` | email + IP | 3/15 min | `POST /auth/forgot-password`, `POST /auth/reset-password` |
+| `password-reset` | email + IP | 3/15 min | `POST /forgot-password`, `POST /reset-password` |
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
 | `uploads` | authenticated user id (IP fallback) | 10/min | `POST /supplier/businesses/{supplier}/portfolio` |
 
@@ -261,7 +261,7 @@ X-RateLimit-Remaining: 59
 | `time` | string | ISO-8601 server time (UTC) |
 | `checks.database` | string | `ok` \| `unavailable` |
 
-Guarantees (tested in `HealthApiTest`): no `SQLSTATE`, host, username or password appears in the body; only the exception **class** is logged (`Log::warning`), never its message. The frontend accepts both 200 and 503 and validates the body with `healthSchema` (`src/lib/system/health.ts`).
+Guarantees (tested in `HealthApiTest`): no `SQLSTATE`, host, username or password appears in the body; only the exception **class** is logged (`Log::warning`), never its message. The frontend accepts both 200 and 503 and validates the body with `healthSchema` (`resources/js/lib/system/health.ts`).
 
 ### 5.2 `GET /` — service identity (`routes/web.php`)
 
@@ -275,13 +275,12 @@ Public, `web` middleware group, not throttled by `api`. No HTML.
 
 ### 5.2a `GET /share/suppliers/{slug}?photo={ulid}` — share link preview (`routes/web.php`)
 
-Public, `web` group, `throttle:60,1`. The only HTML the API returns: a page without a UI for link crawlers (Facebook, Messenger, X). Crawlers do not run the SPA, so this page carries Open Graph tags (`og:title`, `og:description`, `og:image`, `og:image:alt`, `og:url`, `twitter:card`) and then uses JavaScript to send people to `FRONTEND_URL/suppliers/{slug}#photo-{ulid}`. Data comes from the public supplier detail (§5.10), so only publicly visible fields and photos appear. A `photo` that is not public falls back to the cover or first photo. 404 when the supplier is not publicly visible. The SPA's Share button sends this URL.
+Public, `web` group, `throttle:60,1`. The only HTML the API returns: a page without a UI for link crawlers (Facebook, Messenger, X). Crawlers do not run the SPA, so this page carries Open Graph tags (`og:title`, `og:description`, `og:image`, `og:image:alt`, `og:url`, `twitter:card`) and then uses JavaScript to send people to `APP_URL/suppliers/{slug}#photo-{ulid}`. Data comes from the public supplier detail (§5.10), so only publicly visible fields and photos appear. A `photo` that is not public falls back to the cover or first photo. 404 when the supplier is not publicly visible. The SPA's Share button sends this URL.
 
 Previews only work when crawlers can reach the API, never on `localhost`. Production needs:
-- API `.env`: `APP_URL` = the public HTTPS API origin (`og:url` and photo URLs are built from it), `FRONTEND_URL` = the public SPA origin (redirect target).
-- SPA build: `VITE_API_ORIGIN` = the same public API origin (the Share button builds the link from it).
+- `.env`: `APP_URL` = the public HTTPS origin (`og:url`, photo URLs and the redirect target are built from it; the Share button uses the page's own origin).
 - `php artisan storage:link` (or a public S3-compatible disk), so `og:image` loads without signing in.
-- If nginx serves the SPA and the API on one domain, send `/share/` to Laravel, not to the SPA's `index.html`.
+- nginx sends every path that is not a file to Laravel's `public/index.php`, `/share/` included.
 - After deploy, check a link in Facebook's Sharing Debugger (developers.facebook.com/tools/debug) and use **Scrape Again** after changes.
 
 ### 5.3 `GET /up` — Laravel liveness (framework `HealthCheck`)
@@ -295,16 +294,13 @@ Registered by `withRouting(health: '/up')`; excluded from maintenance mode. It d
 
 ### 5.4 `GET /sanctum/csrf-cookie` — Sanctum
 
-Public, `web` middleware, covered by CORS (credentials). Returns `204 No Content` (empty body) and sets `XSRF-TOKEN` and the session cookie. Call it before the first state-changing request and after logout.
+Public, `web` middleware, same origin. Returns `204 No Content` (empty body) and sets `XSRF-TOKEN` and the session cookie. Call it before the first state-changing request and after logout.
 
 ```http
 GET /sanctum/csrf-cookie HTTP/1.1
-Origin: http://localhost:5173
 Accept: application/json
 
 HTTP/1.1 204 No Content
-Access-Control-Allow-Origin: http://localhost:5173
-Access-Control-Allow-Credentials: true
 Set-Cookie: XSRF-TOKEN=eyJpdiI6…; path=/; samesite=lax
 Set-Cookie: foreventsph-session=eyJpdiI6…; path=/; httponly; samesite=lax
 X-Request-Id: 7c0b…
@@ -314,16 +310,16 @@ X-Request-Id: 7c0b…
 
 ### 5.5 Authentication — implemented (WP-1.2)
 
-All under `/api/v1`, JSON, Sanctum cookie session. Call `GET /sanctum/csrf-cookie` before the first `POST`. Tested in `tests/Feature/Api/AuthApiTest.php`.
+JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/api/v1`; sign-in, two-factor, logout and password reset are **Laravel Fortify** routes at the site root (ADR-0007), with the same messages and limits as before. Call `GET /sanctum/csrf-cookie` before the first `POST`. Tested in `tests/Feature/Api/AuthApiTest.php`.
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
 | POST | `/auth/google` | `credential` (Google ID token); `account_type?: "supplier" (default) \| "customer"` (ADR-0006). Supplier sign-up also needs `business_name`, `accept_terms: true`; customer sign-up needs `accept_terms: true` | `200` `{ data: Me }` for an existing account; `201` when a new account is created (supplier: plus a draft supplier and the `owner` membership; customer: the `customer` role only). Email verified, no password. An existing supplier signing in as customer gets the `customer` role; an existing customer signing in as supplier is asked for a business and gets the `supplier` role (REQ-M15-03). Session id regenerated | `401 GOOGLE_TOKEN_INVALID`; `422 REGISTRATION_REQUIRED` with `details: { name, email }` when the sign-up fields are missing; `422` on `details.credential` for an admin email or an email linked to another Google account; `403 ACCOUNT_DELETED` (deactivated); `403 ACCOUNT_SUSPENDED`; `429` |
-| POST | `/auth/login` | `email`, `password`, `remember?` | `200` `{ data: Me }`; session id regenerated. **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
-| POST | `/auth/two-factor-challenge` | `code` (6-digit authenticator code or a one-time recovery code) | `200` `{ data: Me }`; signs in and regenerates the session. Needs a password step in the last 5 minutes | `422` on `code` (wrong code, or "Your sign-in expired…"), `429` |
-| POST | `/auth/logout` | — | `204`; session invalidated, CSRF token regenerated | `401` |
-| POST | `/auth/forgot-password` | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
-| POST | `/auth/reset-password` | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset` | `422` (invalid/expired token on `email`) |
+| POST | `/login` (Fortify) | `email`, `password`, `remember?` | `200` `{ data: Me }`, or `200 { two_factor: true }` for an admin with two-factor on; session id regenerated. **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
+| POST | `/two-factor-challenge` (Fortify) | `code` (6-digit authenticator code or a one-time recovery code) | `200` `{ data: Me }`; signs in and regenerates the session. Needs a password step in the last 5 minutes | `422` on `code` (wrong code, or "Your sign-in expired…"), `429` |
+| POST | `/logout` (Fortify) | — | `204`; session invalidated, CSRF token regenerated | `401` |
+| POST | `/forgot-password` (Fortify) | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
+| POST | `/reset-password` (Fortify) | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset` | `422` (invalid/expired token on `email`) |
 | POST | `/auth/email/verification-notification` | — | `202` `{ message }` (`200` if already verified) | `401`, `403 ACCOUNT_SUSPENDED`, `429` |
 | GET | `/auth/email/verify/{user}/{hash}` | signed query (`expires`, `signature`) | `200` `{ message, already_verified }`; no session needed | `403` (bad signature or hash), `404` |
 | GET | `/me` | — | `200` `{ data: Me }` | `401`, `403 ACCOUNT_SUSPENDED` |
@@ -335,7 +331,7 @@ All under `/api/v1`, JSON, Sanctum cookie session. Call `GET /sanctum/csrf-cooki
 `Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (category slugs), roles: string[], two_factor_enabled, two_factor_setup_required, suppliers: [{ id (supplier ULID), name, slug, status, role }] }`. Secrets and recovery codes are never returned.
 
 **Admin two-factor sign-in (TOTP), implemented 2026-12-20 (MASTER_BLUEPRINT §13).**
-- **Login step:** when an admin has two-factor on, `POST /auth/login` returns `200 { data: { two_factor_required: true } }` and does **not** sign in. The SPA then posts the code to `/auth/two-factor-challenge`.
+- **Login step:** when an admin has two-factor on, `POST /login` returns `200 { two_factor: true }` and does **not** sign in. The page then posts the code to `/two-factor-challenge`.
 - **Setup** (`auth:sanctum`, `active`, `role:admin|super_admin`):
   - `POST /admin/two-factor` returns `200 { data: { secret, otpauth_url } }`, or `422` if it is already on.
   - `POST /admin/two-factor/confirm` takes `code` and returns `200 { data: { recovery_codes: string[8] } }`, shown once. A wrong code gets `422`.
@@ -344,7 +340,7 @@ All under `/api/v1`, JSON, Sanctum cookie session. Call `GET /sanctum/csrf-cooki
 - **Lockout:** `php artisan app:reset-admin-two-factor {email}` turns it off.
 - **Audit:** `admin.two_factor.enabled`, `admin.two_factor.recovery_code_used`, `admin.two_factor.reset`.
 
-Emails link to the SPA, never to the API directly: reset → `FRONTEND_URL/reset-password?token=…&email=…`; verification → `FRONTEND_URL/verify-email?verify_url=<signed API URL>`. The SPA only follows a `verify_url` that starts with `VITE_API_BASE_URL/auth/email/verify/`.
+Emails link to app pages: reset → `APP_URL/reset-password?token=…&email=…`; verification → `APP_URL/verify-email?verify_url=<signed API URL>`. The page only follows a `verify_url` that starts with `{its origin}/api/v1/auth/email/verify/`.
 
 Passwords: 8–72 characters (`Password::defaults()`). The breached-password check (Have I Been Pwned range API) is implemented behind `AUTH_CHECK_BREACHED_PASSWORDS`, **off** until the owner approves the external call.
 
@@ -538,13 +534,13 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
 | POST | `/auth/register` | Register; body `account_type: supplier` (Phase 1) or `customer` (Phase 2). Never accepts `admin`/`super_admin` | public (throttle `register`) | M08 / M15 | 1 / 2 |
-| POST | `/auth/login` | Session login; regenerates session id | public (throttle `login`) | M08 | 1 |
-| POST | `/auth/logout` | Invalidate session, regenerate CSRF token | user | M08 | 1 |
-| POST | `/auth/forgot-password` | Send reset link (same response whether or not the email exists) | public (throttle `password-reset`) | M08 | 1 |
-| POST | `/auth/reset-password` | Reset with token | public | M08 | 1 |
+| POST | `/login` (Fortify, site root) | Session login; regenerates session id | public (throttle `login`) | M08 | 1 |
+| POST | `/logout` (Fortify, site root) | Invalidate session, regenerate CSRF token | user | M08 | 1 |
+| POST | `/forgot-password` (Fortify, site root) | Send reset link (same response whether or not the email exists) | public (throttle `password-reset`) | M08 | 1 |
+| POST | `/reset-password` (Fortify, site root) | Reset with token | public | M08 | 1 |
 | POST | `/auth/email/verification-notification` | Resend verification email | user (throttle) | M08 | 1 |
 | GET | `/auth/email/verify/{user}/{hash}` | Signed verification link (`{user}` = user ULID) | signed URL | M08 | 1 |
-| POST | `/auth/two-factor-challenge` | Submit TOTP / recovery code after password (admins) [R] | pending-2FA session | M33 | 1 |
+| POST | `/two-factor-challenge` (Fortify) | Submit TOTP / recovery code after password (admins) [R] | pending-2FA session | M33 | 1 |
 | GET | `/me` | Current user: name, email, verified flag, roles, supplier memberships (`supplier` ULID + `role`) — **implemented, §5.5** | user | M08 | 1 |
 | PATCH | `/me` | Update name, contact preferences | user | M15 | 1 |
 | PUT | `/me/password` | Change password (requires current password); other sessions logged out | user | M15 | 1 |
@@ -727,7 +723,7 @@ All admin endpoints require `admin` (or `super_admin`), verified email and, in p
 
 1. **This document is the contract.** Every endpoint change updates its row here in the same work package (the comment in `routes/api.php` already requires this).
 2. **Server:** Form Requests define input rules; API Resources define output. No model is returned directly.
-3. **Client:** each feature has a Zod schema that mirrors the API Resource (`src/lib/<domain>/*.ts`; example: `healthSchema` in `src/lib/system/health.ts` mirrors `HealthController`). Responses are parsed with Zod; a parse failure is surfaced as a contract error, never silently ignored. Client-side Zod validation of forms is UX only; the server stays authoritative [C].
+3. **Client:** each feature has a Zod schema that mirrors the API Resource (`resources/js/lib/<domain>/*.ts`; example: `healthSchema` in `resources/js/lib/system/health.ts` mirrors `HealthController`). Responses are parsed with Zod; a parse failure is surfaced as a contract error, never silently ignored. Client-side Zod validation of forms is UX only; the server stays authoritative [C].
 4. **Contract tests [R]:**
    - API: feature tests assert exact JSON structure (`assertJsonStructure` / `assertExactJsonStructure` where available) and absence of private fields (NFR-07 leakage tests).
    - Frontend: Vitest tests feed recorded/fixture API responses through the Zod schemas and the UI (mocked HTTP).

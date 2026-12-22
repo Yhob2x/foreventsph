@@ -7,19 +7,22 @@ You are working in **foreventsPh**, a Philippine event supplier discovery and le
 **Read before planning or coding:**
 1. `MASTER_BLUEPRINT.md` — governs product scope, business rules, system behavior and technical direction.
 2. `docs/UI_UX_GUIDELINES.md` — governs all frontend visuals, layout, components and UX behavior.
-3. `docs/adr/` — accepted decisions. ADR-0002 supersedes the old `MASTER_BLUEPRINT.mb` / Next.js / Supabase direction; files in `docs/archive/` are historical only and MUST NOT be followed.
+3. `docs/adr/` — accepted decisions. ADR-0007 (one Laravel app with Inertia) supersedes ADR-0002 §2 (separate apps); ADR-0002 supersedes the old `MASTER_BLUEPRINT.mb` / Next.js / Supabase direction; files in `docs/archive/` are historical only and MUST NOT be followed.
 4. `docs/DEVELOPMENT_ROADMAP.md` — current phase and work-package status.
 
 ## Workspace layout
 
 ```
 foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (public, ADR-0003)
-├── foreventsph-frontend/       React + TypeScript + Vite SPA      (separate app)
-├── foreventsph-api/            Laravel REST API, /api/v1          (separate app)
+├── app/ bootstrap/ config/ database/ routes/ storage/   Laravel app (ADR-0007)
+├── resources/js/               React + TypeScript pages, rendered through Inertia
+├── resources/views/app.blade.php   the one HTML shell (meta tags, Vite, Inertia root)
+├── public/                     web root (index.php, built assets in public/build)
+├── tests/                      Feature/ Unit/ (PHPUnit), frontend/ (Vitest), e2e/ (Playwright)
 ├── docs/                       specs, ADRs, changelog, qa/, superpowers/{plans,specs}
 ├── progress/                   development log, implementation status, known issues
 ├── infrastructure/             backup/, deploy/, nginx/ (empty until hosting is approved)
-├── scripts/                    workspace helper scripts
+├── scripts/                    helper scripts (dev.php = `composer dev`)
 ├── MASTER_BLUEPRINT.md         governing blueprint
 ├── CLAUDE.md / AGENTS.md       agent entry points (this file)
 └── README.md
@@ -27,10 +30,12 @@ foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (
 
 ## Non-negotiable architecture
 
-- Frontend and backend are **separate applications** (one repository, ADR-0003) that communicate only through the documented REST API (`/api/v1`, JSON). Never put React code in Laravel, never use Blade/Inertia/Next.js for the UI, never add a second backend.
+- **One Laravel application** (ADR-0007): React pages in `resources/js/pages` rendered through **Inertia** (no SSR), one MySQL database, standard Laravel MVC. No separate frontend app, no microservices, no modular monolith, no second backend, no Next.js.
+- Page loads get their data as Inertia props from web routes (`routes/web.php`); in-page actions call the same app's JSON API (`/api/v1`, same origin). Page access (signed in, role, admin 2FA) is enforced by web middleware, not by React.
+- Sign-in, two-factor and password reset go through **Laravel Fortify** (`app/Providers/FortifyServiceProvider.php`); suppliers sign in with Google.
 - Laravel owns all business logic, validation (Form Requests), authorization (Policies/Gates) and data access. Never rely on frontend-only permission checks.
 - MySQL 8 InnoDB with foreign keys, indexes and transactions for critical operations. No image binaries in MySQL; store files via Laravel Filesystem (local → S3-compatible).
-- Sanctum cookie-based SPA auth for the browser app. No secrets in `VITE_*` variables.
+- Session-cookie auth (Sanctum stateful API on the same origin). No secrets in `VITE_*` variables.
 - Subscription prices, limits and entitlements live in the database, never hard-coded.
 
 ## Product rules to keep
@@ -56,9 +61,12 @@ foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (
 
 ## Commands
 
-| Task | Frontend (`foreventsph-frontend/`) | API (`foreventsph-api/`) |
-|---|---|---|
-| Dev server | `npm run dev` (http://localhost:5173) | `php artisan serve` (http://localhost:8000) |
-| Tests | `npm test` | `php artisan test` |
-| Lint / format | `npm run lint` | `vendor/bin/pint --test` |
-| Typecheck / build | `npm run typecheck` / `npm run build` | — |
+All commands run from the repository root.
+
+| Task | Command |
+|---|---|
+| Dev (server :8000 + queue worker + Vite) | `composer dev`, then open http://localhost:8000 |
+| PHP tests / style | `php artisan test` / `vendor/bin/pint --test` |
+| Frontend tests / lint / typecheck | `npm test` / `npm run lint` / `npm run typecheck` |
+| Build assets | `npm run build` |
+| Browser tests (own server :8001, throwaway SQLite) | `npm run build` then `npm run test:e2e` |

@@ -56,16 +56,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | foreventsPh frontend and API settings
+    | foreventsPh API settings
     |--------------------------------------------------------------------------
     |
-    | frontend_url: origin of the separate React application (used for links
-    | in emails such as password reset and for CORS defaults).
     | api_rate_limit: default requests per minute for the "api" limiter.
     |
     */
-
-    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 
     /*
     | Key for HMAC-hashing identifiers such as IP addresses in audit and analytics rows

@@ -16,7 +16,7 @@
 
 | Control | Where | Evidence |
 |---|---|---|
-| CORS allowlist: explicit origins from `CORS_ALLOWED_ORIGINS` → `FRONTEND_URL` → `http://localhost:5173`; no wildcard or patterns; credentials enabled; explicit allowed headers; only `X-Request-Id` exposed | `config/cors.php` | `CorsApiTest` (3 tests) |
+| CORS: no cross-origin access by default (pages and API share one origin, ADR-0007); only origins listed in `CORS_ALLOWED_ORIGINS`; no wildcard or patterns; credentials enabled; explicit allowed headers; only `X-Request-Id` exposed | `config/cors.php` | `CorsApiTest` (2 tests) |
 | Sanctum stateful SPA authentication middleware (session + CSRF for requests from `SANCTUM_STATEFUL_DOMAINS`) | `bootstrap/app.php` `statefulApi()`, `config/sanctum.php` | Configuration (no auth endpoints yet) |
 | Session cookie defaults: `HttpOnly` (`SESSION_HTTP_ONLY` default true), `SameSite=lax`, `Secure` via `SESSION_SECURE_COOKIE` (false locally; must be true in production) | `config/session.php`, `.env.example` | Configuration |
 | JSON error envelope for all API errors; fixed user-safe messages; internal exception messages returned **only** when `APP_DEBUG=true`; no stack traces | `app/Support/ApiErrorRenderer.php` | `ConventionsApiTest` (404, 405 envelopes), `ErrorRendererApiTest` (400, 429, hidden 500) |

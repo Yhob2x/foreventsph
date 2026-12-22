@@ -1,5 +1,7 @@
 # foreventsPh — System Architecture
 
+> **Superseded in part by ADR-0007 (2026-12-22).** foreventsPh is now one Laravel app at the repository root with React pages rendered through Inertia, Fortify for sign-in, and no CORS, separate Vite origin or `FRONTEND_URL`. Sections below that describe two apps, `foreventsph-frontend/`, `foreventsph-api/`, port 5173 or CORS are historical. Current layout and commands: `README.md` and `CLAUDE.md`.
+
 | | |
 |---|---|
 | Date | 2026-12-19 |

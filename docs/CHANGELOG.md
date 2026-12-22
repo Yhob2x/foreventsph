@@ -2,6 +2,22 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-22 - One Laravel app with React through Inertia (ADR-0007)
+
+### Changed
+- Architecture: the separate React SPA (`foreventsph-frontend/`) and Laravel API (`foreventsph-api/`) are now one Laravel application at the repository root. React pages live in `resources/js/pages` and render through Inertia (no SSR); page loads get their data as Inertia props, in-page actions call the same app's `/api/v1` from the same origin. Supersedes ADR-0002 §2.
+- Page access is checked by Laravel before a page renders: signed-in pages redirect to `/sign-in?redirect=…`, supplier pages to `/supplier/login`, admin pages to `/admin/login`, and admins without 2FA to `/admin/two-factor`. The React route guards are gone.
+- Page titles, descriptions, canonical and Open Graph tags are rendered by Laravel (`resources/views/app.blade.php`); the build-time prerender script is gone. Unknown pages and unpublished suppliers return HTTP 404 with the "Page not found" page.
+- Sign-in, admin two-factor and password reset use Laravel Fortify: `POST /login`, `/two-factor-challenge`, `/logout`, `/forgot-password`, `/reset-password` replace the `/api/v1/auth/…` versions. Messages and rules are unchanged. Migration `2026_12_22_120000_convert_two_factor_secrets_for_fortify` re-encrypts stored 2FA secrets (additive, reversible).
+- PWA: the service worker and manifest are built by Vite and served at `/sw.js` and `/manifest.webmanifest`.
+- Browser tests run against the real app on :8001 with a throwaway SQLite database and synthetic fixtures, not a mocked API.
+- `composer dev` runs the server, the queue worker and Vite. CORS now allows no origin by default; `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS` and `VITE_API_*` are retired.
+
+### Fixed
+- Saved suppliers showed "No longer available": the list sent unloaded supplier relations as `{}`, which the page rejected (WP-2.2).
+
+### Verification
+- `php artisan test` 209 passed; Vitest 172 passed; `npx playwright test` 46 passed; Pint, oxlint and `tsc -b` clean; `npm run build` passed.
 ## 2026-12-21 - WP-2.3 Appreciations, view counts and Behance-style cards
 
 ### Added

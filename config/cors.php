@@ -5,16 +5,16 @@
 | Cross-Origin Resource Sharing (CORS)
 |--------------------------------------------------------------------------
 |
-| Only the React frontend origin(s) listed in CORS_ALLOWED_ORIGINS may call
-| the API from a browser. Credentials are supported so that Sanctum's
-| cookie-based SPA authentication works. Never use '*' together with
-| supports_credentials.
+| The React pages are served by this app (ADR-0007), so the browser calls
+| the API from the same origin and needs no CORS. No other origin is allowed
+| unless listed in CORS_ALLOWED_ORIGINS. This file stays so Laravel's default
+| ('*') never applies. Never use '*' together with supports_credentials.
 |
 */
 
 $origins = array_values(array_filter(array_map(
     'trim',
-    explode(',', (string) env('CORS_ALLOWED_ORIGINS', env('FRONTEND_URL', 'http://localhost:5173')))
+    explode(',', (string) env('CORS_ALLOWED_ORIGINS', ''))
 )));
 
 return [

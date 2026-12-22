@@ -111,15 +111,14 @@ foreventsph-frontend:  npm run lint && npm run typecheck && npm test && npm run 
 | `test_wrong_method_returns_method_not_allowed_envelope` | `POST /api/v1/health` → 405, `error.code: METHOD_NOT_ALLOWED` |
 | `test_valid_incoming_request_id_is_echoed_back` | Request header `X-Request-Id: test-request-0001` is returned unchanged |
 | `test_malformed_incoming_request_id_is_replaced` | `X-Request-Id: <script>alert(1)</script>` is replaced by a generated UUID (`/^[0-9a-f-]{36}$/`) |
-| `test_root_url_identifies_the_api_service_without_html` | `GET /` → 200 JSON with `service: foreventsPh API` |
 
-**`CorsApiTest`** (`tests/Feature/Api/CorsApiTest.php`). Allowed origins are set to `http://localhost:5173` in `setUp()`.
+
+**`CorsApiTest`** (`tests/Feature/Api/CorsApiTest.php`). The app calls its own API from the same origin (ADR-0007).
 
 | Test | Asserts |
 |---|---|
-| `test_preflight_from_the_frontend_origin_is_allowed_with_credentials` | `OPTIONS /api/v1/health` from `http://localhost:5173` → 204, `Access-Control-Allow-Origin: http://localhost:5173`, `Access-Control-Allow-Credentials: true` |
-| `test_simple_request_from_the_frontend_origin_gets_cors_headers` | `GET /api/v1/health` with that Origin → 200 and the matching `Access-Control-Allow-Origin` |
-| `test_unknown_origin_is_not_granted_cors_access` | Preflight from `https://attacker.example`: `Access-Control-Allow-Origin` is neither that origin nor `*` |
+| `test_no_cross_origin_access_by_default` | Preflight from `http://localhost:5173` (the retired separate frontend) and `https://attacker.example`: `Access-Control-Allow-Origin` is neither that origin nor `*` |
+| `test_an_origin_listed_in_the_config_is_allowed_with_credentials` | With `cors.allowed_origins` set, a preflight from that origin → 204 with the origin and `Access-Control-Allow-Credentials: true` |
 
 **`ExampleTest`** (`tests/Unit/ExampleTest.php`)
 
