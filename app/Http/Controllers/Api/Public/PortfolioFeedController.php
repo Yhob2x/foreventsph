@@ -35,9 +35,13 @@ class PortfolioFeedController extends Controller
             'verified' => ['sometimes', 'boolean'],
             // Visitor-chosen order (owner decision 2026-12-21, Behance's sort menu). The default stays newest first.
             'sort' => ['sometimes', 'string', 'in:newest,appreciated,viewed'],
+            // "Best of foreventsPh" (WP-2.4): admin picks only, newest pick first. Never changes the default order.
+            'curated' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:48'],
             'cursor' => ['sometimes', 'string', 'max:500'],
         ]);
+        $curated = $request->boolean('curated');
+        $sort = $curated ? 'newest' : ($filters['sort'] ?? 'newest');
 
         $page = PortfolioItem::query()
             ->publiclyVisible()
@@ -61,8 +65,9 @@ class PortfolioFeedController extends Controller
                     'categories' => fn ($c) => $c->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
                 ]),
             ])
-            ->when(($filters['sort'] ?? 'newest') === 'appreciated', fn (Builder $q) => $q->orderByDesc('appreciations_count'))
-            ->when(($filters['sort'] ?? 'newest') === 'viewed', fn (Builder $q) => $q->orderByDesc('views_count'))
+            ->when($curated, fn (Builder $q) => $q->whereNotNull('curated_at')->orderByDesc('curated_at'))
+            ->when($sort === 'appreciated', fn (Builder $q) => $q->orderByDesc('appreciations_count'))
+            ->when($sort === 'viewed', fn (Builder $q) => $q->orderByDesc('views_count'))
             ->orderByDesc('id')
             ->cursorPaginate((int) ($filters['per_page'] ?? 24));
 

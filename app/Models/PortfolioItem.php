@@ -32,6 +32,7 @@ class PortfolioItem extends Model
             'rights_attested_at' => 'datetime',
             'appreciations_count' => 'integer',
             'views_count' => 'integer',
+            'curated_at' => 'datetime',
         ];
     }
 

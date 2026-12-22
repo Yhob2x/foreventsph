@@ -44,7 +44,8 @@ export async function getFeed(
     perPage = 24,
     excludeSupplier,
     filters = {},
-  }: { followed?: string[]; perPage?: number; excludeSupplier?: string; filters?: FeedFilters } = {},
+    curated,
+  }: { followed?: string[]; perPage?: number; excludeSupplier?: string; filters?: FeedFilters; curated?: boolean } = {},
 ): Promise<FeedPage> {
   try {
     const params = {
@@ -58,6 +59,8 @@ export async function getFeed(
       max_price: filters.max_price || undefined,
       verified: filters.verified || undefined,
       sort: filters.sort,
+      // "Best of foreventsPh" admin picks, newest pick first (WP-2.4).
+      curated: curated ? 1 : undefined,
       cursor: cursor ?? undefined,
       per_page: perPage,
     }

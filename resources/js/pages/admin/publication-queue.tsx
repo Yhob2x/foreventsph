@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers } from '@/lib/admin/review-api'
+import { adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, setCurated } from '@/lib/admin/review-api'
 
 type Action = 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate'
 const ACTION_LABEL: Record<Action, string> = { publish: 'Publish supplier', unpublish: 'Unpublish', reject: 'Reject submission', suspend: 'Suspend', reinstate: 'Reinstate' }
@@ -21,6 +21,15 @@ export function AdminPublicationQueuePage() {
     mutationFn: ({ id, action, reason }: { id: string; action: Action; reason?: string }) =>
       decideSupplier(id, action, reason),
     onSuccess: () => { void client.invalidateQueries({ queryKey: adminSuppliersKey }) },
+  })
+
+  // "Best of foreventsPh" pick per publicly visible photo (WP-2.4).
+  const curate = useMutation({
+    mutationFn: ({ id, curated }: { id: string; curated: boolean }) => setCurated(id, curated),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: adminSuppliersKey })
+      void client.invalidateQueries({ queryKey: adminBestOfKey })
+    },
   })
 
   // The decision opens an inline dialog; the API requires a reason for everything but publish.
@@ -107,6 +116,7 @@ export function AdminPublicationQueuePage() {
             </div>
             <div>
               <h3 className="font-medium">Photos</h3>
+              {curate.isError && <FormAlert error={toApiError(curate.error)} />}
               {detail.data.portfolio.length === 0 ? <p className="text-sm text-muted-foreground">No photos uploaded.</p> : (
                 <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
                   {detail.data.portfolio.map((photo, index) => (
@@ -118,6 +128,12 @@ export function AdminPublicationQueuePage() {
                       </div>
                       <p className="mt-1 truncate">{photo.caption || 'No caption'}</p>
                       {photo.visibility !== 'visible' && <p className="capitalize">{photo.visibility.replaceAll('_', ' ')}</p>}
+                      {photo.id && photo.publicly_visible && (
+                        <Button size="sm" variant={photo.curated ? 'default' : 'outline'} className="mt-1 w-full" aria-pressed={photo.curated}
+                          disabled={curate.isPending} onClick={() => curate.mutate({ id: photo.id!, curated: !photo.curated })}>
+                          {photo.curated ? 'In Best of' : 'Add to Best of'}
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>

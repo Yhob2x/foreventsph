@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\SupplierStatus;
 use App\Http\Controllers\Controller;
+use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
@@ -50,6 +51,8 @@ class SupplierReviewController extends Controller
         $this->audit->record('supplier.publication.review_viewed', $request->user(), $record, changes: [
             'status' => $record->status->value,
         ]);
+        // Only publicly visible photos can be picked for Best of foreventsPh (WP-2.4).
+        $public = PortfolioItem::query()->publiclyVisible()->where('supplier_id', $record->id)->pluck('id')->flip();
 
         return response()->json(['data' => [
             ...$this->summary($record),
@@ -74,6 +77,8 @@ class SupplierReviewController extends Controller
                 'visibility' => $item->visibility->value,
                 'processing_status' => $item->mediaAsset?->processing_status?->value,
                 'variants' => $item->mediaAsset?->variants ?? [],
+                'publicly_visible' => $public->has($item->id),
+                'curated' => $item->curated_at !== null,
             ]),
         ]]);
     }

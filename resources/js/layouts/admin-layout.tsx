@@ -8,6 +8,7 @@ const NAV = [
   { to: '/admin/taxonomy/locations', label: 'Locations' },
   { to: '/admin/verifications', label: 'Verification queue' },
   { to: '/admin/publication-review', label: 'Publication review' },
+  { to: '/admin/best-of', label: 'Best of foreventsPh' },
   { to: '/admin/audit-logs', label: 'Audit logs' },
   { to: '/admin/two-factor', label: 'Two-factor sign-in' },
 ]

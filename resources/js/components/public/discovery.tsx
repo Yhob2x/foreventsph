@@ -12,7 +12,8 @@ import { useLoadMoreOnScroll } from '@/hooks/use-load-more-on-scroll'
 import type { DiscoveryState } from '@/hooks/use-discovery'
 import { toApiError } from '@/lib/api'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
-import type { FeedPage } from '@/lib/public/feed'
+import { getBestOf } from '@/lib/public/best-of'
+import type { FeedItem, FeedPage } from '@/lib/public/feed'
 import { cn } from '@/lib/utils'
 
 /**
@@ -131,6 +132,50 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
   )
 }
 
+function toViewerPhoto(item: FeedItem) {
+  return {
+    id: item.id,
+    url: item.image.large_url,
+    srcset: item.image.srcset,
+    width: item.image.width,
+    height: item.image.height,
+    alt: item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`,
+    caption: item.caption,
+    appreciations: item.appreciations,
+    appreciated: item.appreciated,
+    supplier: { slug: item.supplier.slug, name: item.supplier.name, category: item.supplier.category?.slug ?? null },
+  }
+}
+
+/**
+ * "Best of foreventsPh" (WP-2.4): real admin picks above the Work grid, newest pick first.
+ * Hidden while loading, on error and when there are no picks. Never called "Featured" (BR-251, BR-253).
+ */
+export function BestOfRow() {
+  const picks = useQuery({ queryKey: ['public-feed', 'curated'], queryFn: () => getBestOf(null, 12) })
+  const items = picks.data?.data ?? []
+  const [openId, setOpenId] = useState<string | null>(null)
+  const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
+  if (items.length === 0) return null
+
+  return (
+    <section aria-labelledby="best-of-heading" className="pb-8">
+      <h2 id="best-of-heading" className="pb-4 font-bold">Best of foreventsPh</h2>
+      <p className="-mt-3 pb-4 text-sm text-muted-foreground">Hand-picked by the foreventsPh team. Picks are never paid for.</p>
+      <div className="-mr-4 flex snap-x gap-4 overflow-x-auto pr-4 pb-2 sm:mr-0 sm:gap-6 sm:pr-0">
+        {items.map((item) => (
+          <div key={item.id} className="w-[70%] shrink-0 snap-start sm:w-[calc((100%-3rem)/3)] xl:w-[calc((100%-4.5rem)/4)] 2xl:w-[calc((100%-6rem)/5)]">
+            <FeedCard item={item} onOpen={() => setOpenId(item.id)} />
+          </div>
+        ))}
+      </div>
+      {openPhoto >= 0 && (
+        <PhotoViewer photos={items.map(toViewerPhoto)} index={openPhoto} onIndex={(index) => setOpenId(items[index].id)} onClose={() => setOpenId(null)} />
+      )}
+    </section>
+  )
+}
+
 /** Work tab grid with endless scroll and the photo viewer (WP-2.2c). The caller renders the empty state. */
 export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode }) {
   const items = feed.data?.pages.flatMap((page) => page.data) ?? []
@@ -150,18 +195,7 @@ export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<Infinit
       </div>
       {openPhoto >= 0 && (
         <PhotoViewer
-          photos={items.map((item) => ({
-            id: item.id,
-            url: item.image.large_url,
-            srcset: item.image.srcset,
-            width: item.image.width,
-            height: item.image.height,
-            alt: item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`,
-            caption: item.caption,
-            appreciations: item.appreciations,
-            appreciated: item.appreciated,
-            supplier: { slug: item.supplier.slug, name: item.supplier.name, category: item.supplier.category?.slug ?? null },
-          }))}
+          photos={items.map(toViewerPhoto)}
           index={openPhoto}
           onIndex={(index) => setOpenId(items[index].id)}
           onClose={() => setOpenId(null)}

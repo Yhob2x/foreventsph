@@ -28,7 +28,7 @@ const supplierDetailSchema = supplierItemSchema.extend({
   event_types: z.array(z.string()),
   services: z.array(z.object({ name: z.string(), description: z.string().nullable(), is_active: z.boolean() })),
   packages: z.array(z.object({ name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
-  portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), processing_status: z.string().nullable(), variants: z.record(z.string(), z.unknown()) })),
+  portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), processing_status: z.string().nullable(), variants: z.record(z.string(), z.unknown()), publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
 })
 export type VerificationQueueItem = z.infer<typeof verificationItemSchema>
 export type VerificationDetail = z.infer<typeof verificationDetailSchema>
@@ -37,6 +37,7 @@ export type SupplierReviewDetail = z.infer<typeof supplierDetailSchema>
 export type PageMeta = z.infer<typeof metaSchema>
 export const adminVerificationKey = ['admin', 'verifications'] as const
 export const adminSuppliersKey = ['admin', 'suppliers'] as const
+export const adminBestOfKey = ['admin', 'best-of'] as const
 export const adminAuditLogsKey = ['admin', 'audit-logs'] as const
 
 async function parse<T>(promise: Promise<{ data: unknown }>, schema: z.ZodType<T>): Promise<T> {
@@ -75,6 +76,11 @@ export async function getSupplierReview(id: string) {
 }
 export async function decideSupplier(id: string, action: 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate', reason?: string) {
   return (await parse(api.post('/admin/suppliers/' + encodeURIComponent(id) + '/' + action, { reason }), z.object({ data: supplierItemSchema }))).data
+}
+/** Pick or unpick a photo for "Best of foreventsPh" (WP-2.4). Idempotent. */
+export async function setCurated(photoId: string, curated: boolean) {
+  const url = '/admin/portfolio/' + encodeURIComponent(photoId) + '/curate'
+  return (await parse(curated ? api.post(url) : api.delete(url), z.object({ data: z.object({ id: z.string(), curated: z.boolean() }) }))).data
 }
 export async function listAuditLogs(action = '') {
   return parse(api.get('/admin/audit-logs', { params: action ? { action } : {} }), z.object({

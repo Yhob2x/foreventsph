@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { CategoryChip } from '@/components/public/category-chip'
-import { DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
+import { BestOfRow, DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
@@ -70,37 +70,41 @@ export function HomePage() {
         {view === 'suppliers' ? (
           <SupplierSection state={state} />
         ) : (
-          <section aria-labelledby="feed-heading" className="pb-16">
-            <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
-              <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : 'Latest work'}</h2>
-              {me && (
-                <Button asChild variant="outline" className="h-11 rounded-full px-4">
-                  <Link href="/topics">Personalize your feed</Link>
-                </Button>
-              )}
-            </div>
-            <WorkGrid
-              feed={feed}
-              empty={forYou ? (
-                <EmptyPanel title="No work in your topics yet.">
-                  <p className="mt-2 text-muted-foreground">Suppliers are still adding photos. See everything for now, or change your topics.</p>
-                  <div className="mt-5 flex flex-wrap justify-center gap-3">
-                    <Button asChild><Link href="/?feed=all">See all work</Link></Button>
-                    <Button asChild variant="outline"><Link href="/topics">Change topics</Link></Button>
-                  </div>
-                </EmptyPanel>
-              ) : q || activeFilters > 0 ? (
-                <EmptyPanel title="No work matches your search.">
-                  <p className="mt-2 text-muted-foreground">Try other words, or remove a filter.</p>
-                </EmptyPanel>
-              ) : (
-                <EmptyPanel title="No published work here yet.">
-                  <p className="mt-2 text-muted-foreground">Suppliers in {area} are setting up their profiles. Are you one of them?</p>
-                  <Button asChild className="mt-5"><Link href="/supplier/register">Show your work</Link></Button>
-                </EmptyPanel>
-              )}
-            />
-          </section>
+          <>
+            {/* Only on the plain Work tab: any search, filter, category or sort shows matches instead (WP-2.4). */}
+            {!category && !q && activeFilters === 0 && !workSort && <BestOfRow />}
+            <section aria-labelledby="feed-heading" className="pb-16">
+              <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
+                <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : 'Latest work'}</h2>
+                {me && (
+                  <Button asChild variant="outline" className="h-11 rounded-full px-4">
+                    <Link href="/topics">Personalize your feed</Link>
+                  </Button>
+                )}
+              </div>
+              <WorkGrid
+                feed={feed}
+                empty={forYou ? (
+                  <EmptyPanel title="No work in your topics yet.">
+                    <p className="mt-2 text-muted-foreground">Suppliers are still adding photos. See everything for now, or change your topics.</p>
+                    <div className="mt-5 flex flex-wrap justify-center gap-3">
+                      <Button asChild><Link href="/?feed=all">See all work</Link></Button>
+                      <Button asChild variant="outline"><Link href="/topics">Change topics</Link></Button>
+                    </div>
+                  </EmptyPanel>
+                ) : q || activeFilters > 0 ? (
+                  <EmptyPanel title="No work matches your search.">
+                    <p className="mt-2 text-muted-foreground">Try other words, or remove a filter.</p>
+                  </EmptyPanel>
+                ) : (
+                  <EmptyPanel title="No published work here yet.">
+                    <p className="mt-2 text-muted-foreground">Suppliers in {area} are setting up their profiles. Are you one of them?</p>
+                    <Button asChild className="mt-5"><Link href="/supplier/register">Show your work</Link></Button>
+                  </EmptyPanel>
+                )}
+              />
+            </section>
+          </>
         )}
       </DiscoveryLayout>
     </div>
