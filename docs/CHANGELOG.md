@@ -23,10 +23,12 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 ### Not changed
 - `suppliers.views_30d` stays unused until the Phase 3 "Most viewed" sort. No traffic `source` column (Phase 4, WP-4.4).
 
-## 2026-12-22 - Admin two-factor no longer required
+## 2026-12-22 - Admin two-factor sign-in removed
 
-### Changed
-- Owner decision: admins no longer must set up two-factor sign-in, in any environment (MASTER_BLUEPRINT §13 updated). `ADMIN_TWO_FACTOR_REQUIRED` now defaults to `false` everywhere, including production; set it to `true` to restore the gate. Password sign-in and role checks are unchanged. An admin who already set up two-factor is still asked for a code at sign-in; `php artisan app:reset-admin-two-factor` turns it off for that account.
+### Removed
+- Owner decision: admin two-factor sign-in is gone (MASTER_BLUEPRINT §13 updated). Admins sign in with email and password only; role and permission checks are unchanged. An admin who had set up two-factor is no longer asked for a code.
+- Removed: Fortify's two-factor feature, `POST /two-factor-challenge`, `POST /api/v1/admin/two-factor` and `/confirm`, the `admin.2fa` / `admin.2fa.page` middleware, the `two-factor` rate limiter, the `/admin/two-factor` page and nav item, the code step on `/admin/login`, `php artisan app:reset-admin-two-factor`, the `ADMIN_TWO_FACTOR_REQUIRED` setting, and `two_factor_enabled` / `two_factor_setup_required` from `Me`.
+- Kept: the `users.two_factor_*` columns (frozen schema, CLAUDE.md rule 8) and the `2026_12_22_120000_convert_two_factor_secrets_for_fortify` migration (history).
 
 ## 2026-12-22 - WP-2.4 "Best of foreventsPh"
 

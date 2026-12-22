@@ -10,7 +10,6 @@ use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use LogicException;
 use Tests\TestCase;
 
@@ -72,19 +71,6 @@ class ModelRulesTest extends TestCase
         foreach (['status', 'verification_status', 'verified_at', 'completeness_score', 'slug', 'ulid'] as $field) {
             $this->assertNotContains($field, (new Supplier)->getFillable());
         }
-    }
-
-    public function test_user_two_factor_secret_is_encrypted_at_rest_and_hidden(): void
-    {
-        // Fortify's setup action encrypts the secret and recovery codes (ADR-0007).
-        $user = User::factory()->create();
-        app(EnableTwoFactorAuthentication::class)($user);
-        $secret = decrypt($user->fresh()->two_factor_secret);
-
-        $raw = $user->newQuery()->toBase()->where('id', $user->id)->first(['two_factor_secret', 'two_factor_recovery_codes']);
-        $this->assertStringNotContainsString($secret, $raw->two_factor_secret);
-        $this->assertStringNotContainsString($user->fresh()->recoveryCodes()[0], $raw->two_factor_recovery_codes);
-        $this->assertArrayNotHasKey('two_factor_secret', $user->fresh()->toArray());
     }
 
     public function test_audit_logs_are_append_only(): void

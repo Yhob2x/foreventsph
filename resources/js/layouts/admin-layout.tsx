@@ -11,7 +11,6 @@ const NAV = [
   { to: '/admin/best-of', label: 'Best of foreventsPh' },
   { to: '/admin/messages', label: 'Message suppliers' },
   { to: '/admin/audit-logs', label: 'Audit logs' },
-  { to: '/admin/two-factor', label: 'Two-factor sign-in' },
 ]
 
 export function AdminLayout({ children }: { children: ReactNode }) {

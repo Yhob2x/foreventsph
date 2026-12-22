@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
-use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -40,9 +39,8 @@ Route::inertia('/forgot-password', 'auth/forgot-password')->name('password.reque
 Route::inertia('/reset-password', 'auth/reset-password')->name('password.reset.page');
 Route::inertia('/verify-email', 'auth/verify-email')->name('verification.page');
 
-// Laravel Fortify (FortifyServiceProvider): admin password and two-factor sign-in, sign-out, password reset.
+// Laravel Fortify (FortifyServiceProvider): admin password sign-in, sign-out, password reset.
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login')->name('login.store');
-Route::post('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])->middleware('throttle:two-factor')->name('two-factor.login.store');
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->middleware('throttle:password-reset')->name('password.email');
 Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:password-reset')->name('password.update');
@@ -68,8 +66,8 @@ Route::prefix('supplier')->middleware('role.page:supplier,/supplier/login')->gro
         ->name('supplier.business');
 });
 
-// Admin area (MASTER_BLUEPRINT §13: locked until two-factor sign-in is set up).
-Route::prefix('admin')->middleware(['role.page:admin|super_admin,/admin/login', 'admin.2fa.page'])->group(function () {
+// Admin area.
+Route::prefix('admin')->middleware('role.page:admin|super_admin,/admin/login')->group(function () {
     Route::inertia('/', 'admin/overview')->name('admin.overview');
     Route::inertia('/taxonomy/categories', 'admin/categories')->name('admin.categories');
     Route::inertia('/taxonomy/event-types', 'admin/event-types')->name('admin.event-types');
@@ -79,7 +77,6 @@ Route::prefix('admin')->middleware(['role.page:admin|super_admin,/admin/login', 
     Route::inertia('/best-of', 'admin/best-of')->name('admin.best-of');
     Route::inertia('/messages', 'admin/messages')->name('admin.messages');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
-    Route::inertia('/two-factor', 'admin/two-factor')->name('admin.two-factor');
 });
 
 // PWA files (vite-plugin-pwa builds them into public/build); served from the root so the worker controls the whole site.

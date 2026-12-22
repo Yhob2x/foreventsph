@@ -10,8 +10,6 @@ export const meSchema = z.object({
   mobile_number: z.string().nullable().default(null),
   interests: z.array(z.string()).default([]),
   roles: z.array(z.string()),
-  two_factor_enabled: z.boolean().default(false),
-  two_factor_setup_required: z.boolean().default(false),
   suppliers: z.array(
     z.object({
       id: z.string().length(26),
@@ -65,24 +63,9 @@ export async function googleSignIn(input: GoogleSignInInput): Promise<Me> {
 /** Laravel Fortify's sign-in routes live at the app root, not under /api/v1 (ADR-0007). */
 const fortify = { baseURL: '/' }
 
-/** Admins with two-factor on get `two_factor_required` and finish with `submitTwoFactorCode`. */
-export async function login(input: { email: string; password: string; remember: boolean }): Promise<Me | { two_factor_required: true }> {
+export async function login(input: { email: string; password: string; remember: boolean }): Promise<Me> {
   await ensureCsrfCookie()
-  const twoFactorStep = z.object({ two_factor: z.literal(true) }).transform(() => ({ two_factor_required: true as const }))
-  const result = await call(() => api.post('/login', input, fortify), z.union([twoFactorStep, meEnvelope]))
-  return 'data' in result ? result.data : result
-}
-
-export async function submitTwoFactorCode(code: string): Promise<Me> {
-  return (await call(() => api.post('/two-factor-challenge', { code }, fortify), meEnvelope)).data
-}
-
-export async function startTwoFactorSetup(): Promise<{ secret: string; otpauth_url: string }> {
-  return (await call(() => api.post('/admin/two-factor'), z.object({ data: z.object({ secret: z.string(), otpauth_url: z.string() }) }))).data
-}
-
-export async function confirmTwoFactorSetup(code: string): Promise<string[]> {
-  return (await call(() => api.post('/admin/two-factor/confirm', { code }), z.object({ data: z.object({ recovery_codes: z.array(z.string()) }) }))).data.recovery_codes
+  return (await call(() => api.post('/login', input, fortify), meEnvelope)).data
 }
 
 export async function logout(): Promise<void> {

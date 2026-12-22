@@ -103,18 +103,13 @@ class PageRoutesTest extends TestCase
         $this->get("/supplier/{$supplier->slug}/nope")->assertNotFound();
     }
 
-    public function test_admin_area_needs_an_admin_with_two_factor_set_up(): void
+    public function test_admin_area_needs_a_signed_in_admin(): void
     {
         $this->get('/admin/audit-logs')->assertRedirect('/admin/login?redirect=%2Fadmin%2Faudit-logs');
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
-        config(['auth.admin_two_factor_required' => true]);
-        $this->actingAs($admin)->get('/admin/audit-logs')->assertRedirect('/admin/two-factor');
-        $this->get('/admin/two-factor')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/two-factor'));
-
-        config(['auth.admin_two_factor_required' => false]);
-        $this->get('/admin/audit-logs')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/audit-logs'));
+        $this->actingAs($admin)->get('/admin/audit-logs')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/audit-logs'));
         $this->get('/admin/best-of')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/best-of'));
         $this->get('/admin/messages')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/messages'));
     }

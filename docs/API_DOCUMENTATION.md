@@ -133,7 +133,6 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | Limiter | Key | Limit | Routes |
 |---|---|---|---|
 | `login` | email + IP | 5/min | `POST /login` |
-| `two-factor` | session + IP | 5/min | `POST /two-factor-challenge`, `POST /admin/two-factor`, `POST /admin/two-factor/confirm` |
 | `google-sign-in` | IP | 10/min | `POST /auth/google` |
 | `password-reset` | email + IP | 3/15 min | `POST /forgot-password`, `POST /reset-password` |
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
@@ -311,13 +310,12 @@ X-Request-Id: 7c0b…
 
 ### 5.5 Authentication — implemented (WP-1.2)
 
-JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/api/v1`; sign-in, two-factor, logout and password reset are **Laravel Fortify** routes at the site root (ADR-0007), with the same messages and limits as before. Call `GET /sanctum/csrf-cookie` before the first `POST`. Tested in `tests/Feature/Api/AuthApiTest.php`.
+JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/api/v1`; sign-in, logout and password reset are **Laravel Fortify** routes at the site root (ADR-0007), with the same messages and limits as before. Call `GET /sanctum/csrf-cookie` before the first `POST`. Tested in `tests/Feature/Api/AuthApiTest.php`.
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
 | POST | `/auth/google` | `credential` (Google ID token); `account_type?: "supplier" (default) \| "customer"` (ADR-0006). Supplier sign-up also needs `business_name`, `accept_terms: true`; customer sign-up needs `accept_terms: true` | `200` `{ data: Me }` for an existing account; `201` when a new account is created (supplier: plus a draft supplier and the `owner` membership; customer: the `customer` role only). Email verified, no password. An existing supplier signing in as customer gets the `customer` role; an existing customer signing in as supplier is asked for a business and gets the `supplier` role (REQ-M15-03). Session id regenerated | `401 GOOGLE_TOKEN_INVALID`; `422 REGISTRATION_REQUIRED` with `details: { name, email }` when the sign-up fields are missing; `422` on `details.credential` for an admin email or an email linked to another Google account; `403 ACCOUNT_DELETED` (deactivated); `403 ACCOUNT_SUSPENDED`; `429` |
-| POST | `/login` (Fortify) | `email`, `password`, `remember?` | `200` `{ data: Me }`, or `200 { two_factor: true }` for an admin with two-factor on; session id regenerated. **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
-| POST | `/two-factor-challenge` (Fortify) | `code` (6-digit authenticator code or a one-time recovery code) | `200` `{ data: Me }`; signs in and regenerates the session. Needs a password step in the last 5 minutes | `422` on `code` (wrong code, or "Your sign-in expired…"), `429` |
+| POST | `/login` (Fortify) | `email`, `password`, `remember?` | `200` `{ data: Me }`; session id regenerated. **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
 | POST | `/logout` (Fortify) | — | `204`; session invalidated, CSRF token regenerated | `401` |
 | POST | `/forgot-password` (Fortify) | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
 | POST | `/reset-password` (Fortify) | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset` | `422` (invalid/expired token on `email`) |
@@ -329,17 +327,9 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 | PUT | `/me/interests` | `categories: string[]` (active category slugs, max 20; `[]` clears) | `200` `{ data: Me }`; replaces the set. Targets only the user's own "For you" feed (WP-2.1) | `401`, `422` |
 | DELETE | `/me` | `confirm: true` | `204`; status `deactivated`, `deletion_requested_at` set, signed out; audit `account.deletion_requested`. `account:purge-deleted` (daily) anonymizes and soft-deletes the account 30 days later; audit `account.purged` (WP-2.1) | `401`, `409 SUPPLIER_ACCOUNT` (member of a supplier business), `409 ADMIN_ACCOUNT`, `422` |
 
-`Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (category slugs), roles: string[], two_factor_enabled, two_factor_setup_required, suppliers: [{ id (supplier ULID), name, slug, status, role }] }`. Secrets and recovery codes are never returned.
+`Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (category slugs), roles: string[], suppliers: [{ id (supplier ULID), name, slug, status, role }] }`.
 
-**Admin two-factor sign-in (TOTP), implemented 2026-12-20 (MASTER_BLUEPRINT §13).**
-- **Login step:** when an admin has two-factor on, `POST /login` returns `200 { two_factor: true }` and does **not** sign in. The page then posts the code to `/two-factor-challenge`.
-- **Setup** (`auth:sanctum`, `active`, `role:admin|super_admin`):
-  - `POST /admin/two-factor` returns `200 { data: { secret, otpauth_url } }`, or `422` if it is already on.
-  - `POST /admin/two-factor/confirm` takes `code` and returns `200 { data: { recovery_codes: string[8] } }`, shown once. A wrong code gets `422`.
-- **Storage:** the secret and recovery codes use the `encrypted` cast on `users.two_factor_*`. Each recovery code works once.
-- **Enforcement:** with `ADMIN_TWO_FACTOR_REQUIRED` on (default: `APP_ENV=production`), every admin route group returns `403 TWO_FACTOR_SETUP_REQUIRED` until setup is done (`admin.2fa` middleware).
-- **Lockout:** `php artisan app:reset-admin-two-factor {email}` turns it off.
-- **Audit:** `admin.two_factor.enabled`, `admin.two_factor.recovery_code_used`, `admin.two_factor.reset`.
+Admin two-factor sign-in was removed on 2026-12-22 (owner decision, MASTER_BLUEPRINT §13): admins sign in with email and password only.
 
 Emails link to app pages: reset → `APP_URL/reset-password?token=…&email=…`; verification → `APP_URL/verify-email?verify_url=<signed API URL>`. The page only follows a `verify_url` that starts with `{its origin}/api/v1/auth/email/verify/`.
 
@@ -547,11 +537,9 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 | POST | `/reset-password` (Fortify, site root) | Reset with token | public | M08 | 1 |
 | POST | `/auth/email/verification-notification` | Resend verification email | user (throttle) | M08 | 1 |
 | GET | `/auth/email/verify/{user}/{hash}` | Signed verification link (`{user}` = user ULID) | signed URL | M08 | 1 |
-| POST | `/two-factor-challenge` (Fortify) | Submit TOTP / recovery code after password (admins) [R] | pending-2FA session | M33 | 1 |
 | GET | `/me` | Current user: name, email, verified flag, roles, supplier memberships (`supplier` ULID + `role`) — **implemented, §5.5** | user | M08 | 1 |
 | PATCH | `/me` | Update name, contact preferences | user | M15 | 1 |
 | PUT | `/me/password` | Change password (requires current password); other sessions logged out | user | M15 | 1 |
-| POST / DELETE | `/me/two-factor` | Enable+confirm / disable TOTP [R] (required for admins in production) | user | M33 | 1 |
 | GET | `/me/data-export` | Data-subject access/export (JSON) [R] | user | M15 | 1 |
 | DELETE | `/me` | Request account deletion (password confirmation; 30-day retention per blueprint §14.2) | user | M15 | 1 |
 
@@ -639,7 +627,7 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 
 ### 6.6 Admin (`/admin/...`)
 
-All admin endpoints require `admin` (or `super_admin`), verified email and, in production, completed TOTP 2FA [R]. Every write is audited (actor, action, target, reason, before/after summary, request id).
+All admin endpoints require `admin` (or `super_admin`), verified email. Every write is audited (actor, action, target, reason, before/after summary, request id).
 
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|

@@ -92,14 +92,6 @@ return [
     |
     */
 
-    /*
-    | Admins must set up TOTP two-factor sign-in before using admin features
-    | (MASTER_BLUEPRINT §13). Off by default in every environment (owner
-    | decision 2026-12-22); an admin who has set it up is still asked for a
-    | code at sign-in, whatever this says.
-    */
-    'admin_two_factor_required' => (bool) env('ADMIN_TWO_FACTOR_REQUIRED', false),
-
     'passwords' => [
         'users' => [
             'provider' => 'users',
