@@ -213,7 +213,7 @@ class Supplier extends Model
     public function previewPhotos(): HasMany
     {
         // Newest four public photos for the supplier card strip (WP-2.3); limited per supplier when eager loaded.
-        return $this->hasMany(PortfolioItem::class)->publicWork()->with('mediaAsset')->orderByDesc('id');
+        return $this->hasMany(PortfolioItem::class)->publicWork()->where('item_type', 'image')->with('mediaAsset')->orderByDesc('id');
     }
 
     /** Users who saved this supplier (M16). Only the total is ever exposed publicly (WP-2.3). @return BelongsToMany<User, $this> */

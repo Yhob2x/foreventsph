@@ -26,7 +26,7 @@ test('E2E-02 services, photos and limits open as tabs inside the profile', async
   await page.goto('/supplier/portfolio')
   await expect(page).toHaveURL(/\/supplier\/sample-studio\/photos$/)
   await expect(page.getByRole('heading', { level: 2, name: 'Manage photos' })).toBeVisible()
-  await expect(page.getByText(/3 of 6/)).toBeVisible()
+  await expect(page.getByText(/3 of 12/)).toBeVisible()
 })
 
 test('E2E-03 supplier can reach verification and the admin can reach the review queues', async ({ page }) => {
@@ -122,6 +122,10 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   await page.getByRole('link', { name: 'Saved' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Saved' })).toBeVisible()
   await expect(page.getByRole('heading', { name: /Sample Studio/ }).first()).toBeVisible()
+  // WP-2.6: inquiry history opens from the same menu.
+  await page.getByLabel('Account menu').click()
+  await page.getByRole('link', { name: 'Inquiries' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Inquiries' })).toBeVisible()
 })
 
 const pages: [Role, string][] = [
@@ -129,6 +133,7 @@ const pages: [Role, string][] = [
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
   ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'], ['admin', '/admin/best-of'],
   ['guest', '/sign-in'], ['customer', '/'], ['customer', '/topics?welcome=1'], ['customer', '/account'], ['customer', '/account/saved'],
+  ['customer', '/account/inquiries'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {

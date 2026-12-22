@@ -23,8 +23,14 @@ The owner wants foreventsPh to look and behave like Behance, a portfolio platfor
 
 - New work packages WP-1.13 (visual refresh), WP-1.14 (Behance-style supplier profile and editor), WP-1.15 (masonry feed) in `DEVELOPMENT_ROADMAP.md`.
 - WP-1.15 needs one new public endpoint (`GET /api/v1/portfolio`) over existing tables; no new tables.
-- Project pages (grouping photos into events) were offered and not chosen; photos stay single portfolio items.
+- ~~Project pages (grouping photos into events) were offered and not chosen; photos stay single portfolio items.~~ Superseded by the 2026-12-22 amendment below.
 - The site will look close to Behance. The brand, wordmark and content must stay clearly foreventsPh to avoid confusion with Behance.
+
+## Amended 2026-12-22 (owner)
+
+- **Event albums approved** (AUD-1, WP-2.10): a supplier may group portfolio items into albums (event type, town, month, category, service, cover). The public profile's Work tab shows album cards first, then loose items under "More work"; the photo viewer opens scoped to an album with its title. Loose photos stay allowed. This supersedes the "project pages not chosen" line above.
+- **Free plan seed raised to 12 portfolio items** (AUD-2; was 6). A data migration changes the stored value only where it is still the old seed; an admin's own value is kept.
+- **Video links are portfolio items** (CAT-3, BR-068): YouTube, Vimeo and Facebook links only, no uploads. They count toward `portfolio.max_photos`, show on the profile as a branded play tile (no third-party thumbnail, UI_UX §19), play in an embed only when opened, and stay out of the photo feed.
 
 ## Rollback
 

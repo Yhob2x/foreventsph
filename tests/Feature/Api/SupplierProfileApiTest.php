@@ -237,7 +237,7 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonPath('data.plan.code', 'free')
             ->assertJsonPath('data.limits.service_areas.max', 3)
             ->assertJsonPath('data.limits.service_areas.used', 3)
-            ->assertJsonPath('data.limits.portfolio_photos.max', 6)
+            ->assertJsonPath('data.limits.portfolio_photos.max', 12)
             ->assertJsonPath('data.features.featured_eligible', false);
     }
 

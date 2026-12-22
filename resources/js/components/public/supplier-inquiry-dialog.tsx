@@ -6,6 +6,7 @@ import { packagePrice, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
 import { recordContactClick } from '@/lib/public/supplier-activity'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { useMe } from '@/hooks/use-me'
 
 type Props = { supplier: PublicSupplier; onClose: () => void }
 
@@ -20,6 +21,9 @@ function messengerLinkWithText(url: string, text: string) {
 }
 
 export function SupplierInquiryDialog({ supplier, onClose }: Props) {
+  // Signed-in customers start with their account name, email and mobile (WP-2.6); they can edit them.
+  const { data: account } = useMe()
+  const me = account?.roles.includes('customer') ? account : null
   const offers = [
     ...supplier.services.map((item) => ({ name: item.name, price: servicePrice(item) })),
     ...supplier.packages.map((item) => ({ name: item.name, price: packagePrice(item) })),
@@ -150,17 +154,17 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
             <button type="button" onClick={onClose} className="min-h-11 rounded-md px-4 text-sm text-muted-foreground hover:bg-muted">Close</button>
           </div>
         ) : (
-          <form onSubmit={submit} className="mt-6 grid gap-4">
+          <form key={me?.id ?? 'guest'} onSubmit={submit} className="mt-6 grid gap-4">
             {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>Your name *
-                <input name="contact_name" required minLength={2} maxLength={150} autoComplete="name" className={fieldClass} />
+                <input name="contact_name" required minLength={2} maxLength={150} autoComplete="name" defaultValue={me?.name ?? ''} className={fieldClass} />
               </label>
               <label className={labelClass}>Email (optional)
-                <input name="contact_email" type="email" maxLength={255} autoComplete="email" className={fieldClass} />
+                <input name="contact_email" type="email" maxLength={255} autoComplete="email" defaultValue={me?.email ?? ''} className={fieldClass} />
               </label>
               <label className={labelClass}>Mobile number (optional)
-                <input name="contact_mobile" type="tel" maxLength={20} autoComplete="tel" className={fieldClass} />
+                <input name="contact_mobile" type="tel" maxLength={20} autoComplete="tel" defaultValue={me?.mobile_number ?? ''} className={fieldClass} />
               </label>
               <label className={labelClass}>Event type
                 <select name="event_type" defaultValue="" className={fieldClass}>

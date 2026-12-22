@@ -1,0 +1,91 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as authApi from '@/lib/auth/api'
+import * as myInquiries from '@/lib/public/my-inquiries'
+import type { MyInquiry } from '@/lib/public/my-inquiries'
+import { createMe } from '../fixtures/me'
+import { renderRoute } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/auth/api')>()
+  return { ...actual, fetchMe: vi.fn() }
+})
+vi.mock('@/lib/public/my-inquiries', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/public/my-inquiries')>()
+  return { ...actual, listMyInquiries: vi.fn() }
+})
+vi.mock('@/lib/system/health', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/system/health')>()
+  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
+})
+
+const auth = vi.mocked(authApi)
+const list = vi.mocked(myInquiries.listMyInquiries)
+const meta = (overrides = {}) => ({ current_page: 1, last_page: 1, per_page: 20, total: 1, ...overrides })
+const row = (overrides: Partial<MyInquiry> = {}): MyInquiry => ({
+  id: '01jfakeinquiry000000000001',
+  supplier: { name: 'Bloom Studio', slug: 'bloom-studio', logo_url: null },
+  event_type: 'Wedding',
+  event_date: '2027-02-14',
+  created_at: '2026-12-20T08:00:00+08:00',
+  status: 'sent',
+  ...overrides,
+})
+
+describe('Customer inquiries page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.fetchMe.mockResolvedValue(createMe({ name: 'Bea', roles: ['customer'], suppliers: [] }))
+  })
+
+  it('lists inquiries with a linked supplier and a text status', async () => {
+    list.mockResolvedValue({
+      data: [
+        row(),
+        row({ id: '2', status: 'seen', supplier: { name: 'Gone Catering', slug: null, logo_url: null } }),
+        row({ id: '3', status: 'replied' }),
+      ],
+      meta: meta({ total: 3 }),
+    })
+    renderRoute('/account/inquiries')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Inquiries' })).toBeInTheDocument()
+    expect((await screen.findAllByRole('link', { name: 'Bloom Studio' }))[0]).toHaveAttribute('href', '/suppliers/bloom-studio')
+    expect(screen.getByText('Gone Catering')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Gone Catering' })).toBeNull()
+    expect(screen.getByText('Sent')).toBeInTheDocument()
+    expect(screen.getByText('Seen by supplier')).toBeInTheDocument()
+    expect(screen.getByText('Supplier marked as replied')).toBeInTheDocument()
+    expect(screen.queryByText(/booked/i)).toBeNull()
+  })
+
+  it('empty state links to Explore suppliers', async () => {
+    list.mockResolvedValue({ data: [], meta: meta({ total: 0 }) })
+    renderRoute('/account/inquiries')
+    const empty = (await screen.findByText("You haven't sent any inquiries yet.")).parentElement as HTMLElement
+    expect(within(empty).getByRole('link', { name: 'Explore suppliers' })).toHaveAttribute('href', '/?view=suppliers')
+  })
+
+  it('pages through results', async () => {
+    list.mockImplementation(async (page) => ({ data: [row({ id: String(page) })], meta: meta({ current_page: page, last_page: 2, total: 21 }) }))
+    renderRoute('/account/inquiries')
+    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('Page 2 of 2')).toBeInTheDocument()
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(2))
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('shows an error when the list cannot load', async () => {
+    list.mockRejectedValue(new Error('nope'))
+    renderRoute('/account/inquiries')
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not load your inquiries.')
+  })
+
+  it('avatar menu has Inquiries', async () => {
+    list.mockResolvedValue({ data: [], meta: meta({ total: 0 }) })
+    renderRoute('/account/inquiries')
+    await userEvent.click(await screen.findByLabelText('Account menu'))
+    expect(screen.getByRole('link', { name: 'Inquiries' })).toHaveAttribute('href', '/account/inquiries')
+  })
+})

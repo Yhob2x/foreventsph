@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { PlayIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { PortfolioAlbums, selectClass } from '@/components/supplier/portfolio-albums'
 import { SectionCard } from '@/components/supplier/section-card'
+import { VideoLinkDialog } from '@/components/supplier/video-link-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -10,7 +13,7 @@ import { useActiveBusiness } from '@/hooks/use-active-business'
 import { toApiError } from '@/lib/api'
 import { getEntitlements, entitlementsKey } from '@/lib/supplier/api'
 import {
-  deletePortfolioItem, getPortfolio, portfolioKey, reorderPortfolio, updatePortfolioItem,
+  albumsKey, deletePortfolioItem, getAlbums, getPortfolio, portfolioKey, reorderPortfolio, updatePortfolioItem,
   uploadPortfolioImage, type PortfolioItem, type PortfolioItemChanges,
 } from '@/lib/supplier/portfolio-api'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -39,6 +42,7 @@ export function SupplierPortfolioPage() {
   const [localError, setLocalError] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ id: string; caption: string; alt: string } | null>(null)
   const [deleting, setDeleting] = useState<PortfolioItem | null>(null)
+  const [videoOpen, setVideoOpen] = useState(false)
   const itemsQuery = useQuery({
     queryKey: portfolioKey(active?.id ?? ''),
     queryFn: () => getPortfolio(active!.id),
@@ -50,6 +54,8 @@ export function SupplierPortfolioPage() {
     queryFn: () => getEntitlements(active!.id),
     enabled: !!active?.id,
   })
+  const albumsQuery = useQuery({ queryKey: albumsKey(active?.id ?? ''), queryFn: () => getAlbums(active!.id), enabled: !!active?.id })
+  const albums = albumsQuery.data ?? []
   const items = itemsQuery.data ?? []
   const max = entitlementQuery.data?.limits.portfolio_photos.max ?? 0
   // The server counts visible and hidden-by-plan photos; photos the supplier hid do not count.
@@ -61,6 +67,7 @@ export function SupplierPortfolioPage() {
     if (!active?.id) return
     void queryClient.invalidateQueries({ queryKey: portfolioKey(active.id) })
     void queryClient.invalidateQueries({ queryKey: entitlementsKey(active.id) })
+    void queryClient.invalidateQueries({ queryKey: albumsKey(active.id) })
   }
   const update = useMutation({
     mutationFn: ({ item, changes }: { item: PortfolioItem; changes: PortfolioItemChanges }) =>
@@ -155,7 +162,7 @@ export function SupplierPortfolioPage() {
           <span><strong>{formatBytes(storageBytes)}</strong> original storage used</span>
         </div>
         {max > 0 && <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div>}
-        <p className="mb-5 text-xs text-muted-foreground">Photos you hide do not count toward your plan's limit.</p>
+        <p className="mb-5 text-xs text-muted-foreground">Video links count toward this limit too. Photos you hide do not count.</p>
         <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-image">Image files</Label>
@@ -191,9 +198,14 @@ export function SupplierPortfolioPage() {
             <Button type="submit" className="h-11" disabled={uploading || entitlementQuery.isLoading || full}>
               {uploading ? 'Uploading…' : waiting.length > 1 ? `Upload ${waiting.length} photos` : 'Upload photo'}
             </Button>
+            <Button type="button" variant="outline" className="ml-2 h-11" disabled={entitlementQuery.isLoading || full} onClick={() => setVideoOpen(true)}>
+              <PlayIcon aria-hidden="true" /> Add video link
+            </Button>
           </div>
         </form>
       </SectionCard>
+
+      <PortfolioAlbums businessId={active.id} items={items} />
 
       <SectionCard id="portfolio-gallery" title="Your photos" description="Reorder photos, update visibility or remove an item. Pending images appear after processing finishes.">
         {itemsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading portfolio…</p> : itemsQuery.isError ? <FormAlert error={toApiError(itemsQuery.error)} onRetry={() => void itemsQuery.refetch()} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No portfolio photos yet.</p> : (
@@ -201,11 +213,16 @@ export function SupplierPortfolioPage() {
             {items.map((item, index) => (
               <article key={item.id} className="overflow-hidden rounded-lg border border-border">
                 <div className="aspect-[4/3] bg-muted">
-                  {item.image.card?.url ? <img src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
+                  {item.type === 'video_link' ? (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 bg-foreground text-sm text-white">
+                      <PlayIcon aria-hidden="true" className="size-8" />
+                      <span className="capitalize">{item.video?.provider ?? 'Video'} video</span>
+                    </div>
+                  ) : item.image.card?.url ? <img src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
                 </div>
                 <div className="grid gap-3 p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">{item.processing_status === 'ready' ? 'Ready' : item.processing_status === 'failed' ? 'Failed' : 'Processing'} · {formatBytes(item.size_bytes)}</span>
+                    <span className="text-xs text-muted-foreground">{item.type === 'video_link' ? 'Video link' : `${item.processing_status === 'ready' ? 'Ready' : item.processing_status === 'failed' ? 'Failed' : 'Processing'} · ${formatBytes(item.size_bytes)}`}</span>
                     <span className="text-xs capitalize text-muted-foreground">{item.visibility.replaceAll('_', ' ')}</span>
                   </div>
                   {editing?.id === item.id ? (
@@ -220,7 +237,16 @@ export function SupplierPortfolioPage() {
                       </div>
                     </form>
                   ) : (
-                    <p className="line-clamp-2 text-sm font-medium">{item.caption || item.alt_text || 'Untitled photo'}</p>
+                    <p className="line-clamp-2 text-sm font-medium">{item.caption || item.alt_text || (item.type === 'video_link' ? 'Untitled video' : 'Untitled photo')}</p>
+                  )}
+                  {albums.length > 0 && (
+                    <div className="grid gap-1">
+                      <Label htmlFor={`album-${item.id}`}>Album</Label>
+                      <select id={`album-${item.id}`} className={selectClass} value={item.album ?? ''} disabled={updating(item)} onChange={(event) => update.mutate({ item, changes: { album: event.target.value || null } })}>
+                        <option value="">No album</option>
+                        {albums.map((album) => <option key={album.id} value={album.id}>{album.title}</option>)}
+                      </select>
+                    </div>
                   )}
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="outline" className={control} disabled={index === 0 || reorder.isPending} onClick={() => move(item, -1)} aria-label="Move photo up">↑</Button>
@@ -239,6 +265,8 @@ export function SupplierPortfolioPage() {
         {update.isError && <div className="mt-4"><FormAlert error={toApiError(update.error)} /></div>}
         {reorder.isError && <div className="mt-4"><FormAlert error={toApiError(reorder.error)} /></div>}
       </SectionCard>
+
+      <VideoLinkDialog businessId={active.id} open={videoOpen} onOpenChange={setVideoOpen} onAdded={refresh} />
 
       <Dialog open={!!deleting} onOpenChange={(open) => { if (!open) setDeleting(null) }}>
         <DialogContent className="sm:max-w-md">

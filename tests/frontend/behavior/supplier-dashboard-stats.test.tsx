@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
@@ -10,7 +10,7 @@ import * as supplierApi from '@/lib/supplier/api'
 import { getSupplierStats, type SupplierStats } from '@/lib/supplier/stats-api'
 import { createBusiness, createEntitlements } from '../fixtures/business'
 import { createMe } from '../fixtures/me'
-import { renderRoute } from '../support/render-with-providers'
+import { renderRoute, renderWithQueryClient } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/auth/api')>()
@@ -97,7 +97,7 @@ describe('recording profile views and Messenger opens (WP-2.8)', () => {
       id: '01JFG8Z0Q5T7N4W3K2H1M9P6RX', saved: true, spam_flagged: false, supplier_name: 'Bloom Studio', messenger_url: 'https://m.me/bloomstudio',
     })
     const user = userEvent.setup()
-    render(<SupplierInquiryDialog supplier={publicSupplier} onClose={vi.fn()} />)
+    renderWithQueryClient(<SupplierInquiryDialog supplier={publicSupplier} onClose={vi.fn()} />)
 
     await user.type(screen.getByLabelText('Your name *'), 'Jamie Customer')
     await user.click(screen.getByRole('checkbox'))

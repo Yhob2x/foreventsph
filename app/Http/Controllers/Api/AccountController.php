@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\InquiryStatus;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
@@ -9,6 +10,7 @@ use App\Http\Requests\Api\Account\DeleteAccountRequest;
 use App\Http\Requests\Api\Account\UpdateAccountRequest;
 use App\Http\Resources\MeResource;
 use App\Models\Supplier;
+use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
@@ -80,6 +82,25 @@ class AccountController extends Controller
                     'photo_id' => $row->ulid,
                     'supplier' => $row->name,
                     'appreciated_at' => $row->created_at ? Carbon::parse($row->created_at)->toIso8601String() : null,
+                ])->values()->all(),
+            // Inquiries the user sent while signed in (WP-2.6): only what they entered themselves.
+            'inquiries' => SupplierInquiry::query()->where('customer_user_id', $user->id)
+                ->with(['eventType', 'location', 'supplier' => fn ($q) => $q->withTrashed()])
+                ->orderByDesc('created_at')->orderByDesc('id')->get()
+                ->map(fn (SupplierInquiry $inquiry) => [
+                    'id' => $inquiry->ulid,
+                    'supplier' => $inquiry->supplier?->name,
+                    'contact_name' => $inquiry->contact_name,
+                    'contact_email' => $inquiry->contact_email,
+                    'contact_mobile' => $inquiry->contact_mobile,
+                    'event_type' => $inquiry->eventType?->name,
+                    'event_date' => $inquiry->event_date?->toDateString(),
+                    'location' => $inquiry->location?->name,
+                    'guest_count' => $inquiry->guest_count,
+                    'budget' => $inquiry->budget,
+                    'message' => $inquiry->message,
+                    'status' => $inquiry->is_spam_flagged ? InquiryStatus::New->value : $inquiry->status?->value,
+                    'sent_at' => $inquiry->created_at?->toIso8601String(),
                 ])->values()->all(),
             'businesses' => $user->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,

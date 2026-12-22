@@ -13,6 +13,7 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/$/, 'home', () => ({})],
   [/^\/(about|contact|terms|privacy|topics|account)$/, '', () => ({})],
   [/^\/account\/saved$/, 'account-saved', () => ({})],
+  [/^\/account\/inquiries$/, 'account-inquiries', () => ({})],
   [/^\/sign-in$/, 'auth/sign-in', () => ({})],
   [/^\/(forgot-password|reset-password|verify-email)$/, 'auth/', () => ({})],
   [/^\/supplier\/(login|register)$/, 'supplier/login', () => ({})],
@@ -58,4 +59,10 @@ export function renderRoute(path = '/') {
     </QueryClientProvider>,
   )
   return Object.assign(view, { router })
+}
+
+/** One component with a fresh TanStack Query client (components that call useMe, e.g. the inquiry dialog). */
+export function renderWithQueryClient(ui: ReactNode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
 }

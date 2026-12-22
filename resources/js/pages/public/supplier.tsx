@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, CalendarHeartIcon, ClockIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, ShareIcon, TagIcon } from 'dafyn'
+import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ClockIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
@@ -25,6 +25,8 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'about', label: 'About' },
 ]
 
+const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : null
+
 /** Public supplier profile, Behance profile layout (ADR-0005, UI_UX_GUIDELINES §9). */
 export function SupplierPage({ slug }: { slug: string }) {
   const [params, setParams] = useSearchParams()
@@ -33,14 +35,15 @@ export function SupplierPage({ slug }: { slug: string }) {
   // Tabs live in the URL so a shared link opens the same tab (UI_UX_GUIDELINES §7).
   const tab: Tab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as Tab) : 'work'
   const setTab = (next: Tab) => setParams(next === 'work' ? {} : { tab: next }, { replace: true })
-  const [activeImage, setActiveImage] = useState<number | null>(null)
+  // The open viewer: an album's items, or the loose "More work" items (album null).
+  const [viewer, setViewer] = useState<{ album: string | null; index: number } | null>(null)
   const [inquiryOpen, setInquiryOpen] = useState(false)
   const [shareNote, setShareNote] = useState('')
   // A More Like This link opens another profile on this same page component: close the viewer.
   const [viewedSlug, setViewedSlug] = useState(slug)
   if (viewedSlug !== slug) {
     setViewedSlug(slug)
-    setActiveImage(null)
+    setViewer(null)
   }
   const query = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug), enabled: !!slug })
   usePublicSeo(
@@ -48,9 +51,11 @@ export function SupplierPage({ slug }: { slug: string }) {
     query.data?.tagline ?? query.data?.description ?? 'View this event supplier profile, services, packages, and portfolio.',
   )
 
-  // A feed card links to #photo-{id}: bring that photo into view once the profile has loaded.
+  // A feed card links to #photo-{id}: bring that photo (or the album holding it) into view once the profile has loaded.
   useEffect(() => {
-    if (query.data && hash.startsWith('#photo-')) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' })
+    if (!query.data || !hash.startsWith('#photo-')) return
+    const album = query.data.albums.find((entry) => entry.items.includes(hash.slice(7)))
+    document.getElementById(album ? `album-${album.id}` : hash.slice(1))?.scrollIntoView({ block: 'center' })
   }, [query.data, hash])
 
   // One profile view per page load once the profile is shown (WP-2.8); the server skips members, admins and repeats.
@@ -96,9 +101,13 @@ export function SupplierPage({ slug }: { slug: string }) {
     ['Website', supplier.contact.website],
   ] as const
   const web = supplier.contact.website ?? supplier.contact.facebook
-  const viewerPhotos: ViewerPhoto[] = portfolio.map((item) => ({
+  const albums = supplier.albums
+  const inAlbum = new Set(albums.flatMap((album) => album.items))
+  const loose = portfolio.filter((item) => !item.id || !inAlbum.has(item.id))
+  const toViewer = (item: (typeof portfolio)[number]): ViewerPhoto => ({
     id: item.id,
-    url: item.image_url,
+    url: item.image_url ?? '',
+    video: item.video,
     srcset: item.srcset,
     width: item.width,
     height: item.height,
@@ -107,7 +116,12 @@ export function SupplierPage({ slug }: { slug: string }) {
     appreciations: item.appreciations,
     appreciated: item.appreciated,
     supplier: { slug: supplier.slug, name: supplier.name, category: supplier.categories[0]?.slug ?? null },
-  }))
+  })
+  const openAlbum = viewer?.album ? albums.find((album) => album.id === viewer.album) : undefined
+  const viewerItems = openAlbum
+    ? openAlbum.items.map((id) => portfolio.find((item) => item.id === id)).filter((item) => item !== undefined)
+    : loose
+  const viewerPhotos = viewerItems.map(toViewer)
 
   const side = (
     <>
@@ -176,12 +190,42 @@ export function SupplierPage({ slug }: { slug: string }) {
       {tab === 'work' && (
         <section className="pt-6">
           <h2 className="sr-only">Portfolio</h2>
-          {portfolio.length ? (
+          {albums.length > 0 && (
+            <ul aria-label="Albums" className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {albums.map((album) => (
+                <li key={album.id}>
+                  <button id={`album-${album.id}`} type="button" onClick={() => setViewer({ album: album.id, index: 0 })} className="group block w-full scroll-mt-24 text-left">
+                    <span className="block aspect-[4/3] overflow-hidden rounded bg-muted">
+                      {album.cover ? (
+                        <img src={album.cover.url} srcSet={album.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-opacity group-hover:opacity-90" />
+                      ) : (
+                        <span className="flex h-full items-center justify-center text-muted-foreground"><AlbumIcon aria-hidden="true" className="size-8" /></span>
+                      )}
+                    </span>
+                    <span className="mt-2 block truncate font-semibold">{album.title}</span>
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {[album.event_type?.name, monthLabel(album.event_month), `${album.count} ${album.count === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ')}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {albums.length > 0 && loose.length > 0 && <h3 className="mb-3 text-lg font-semibold">More work</h3>}
+          {loose.length ? (
             <Masonry>
-              {portfolio.map((item, index) => (
-                <button key={item.id ?? item.image_url} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setActiveImage(index)} className="group relative block w-full scroll-mt-24 overflow-hidden rounded bg-muted">
+              {loose.map((item, index) => item.video ? (
+                <button key={item.id} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ album: null, index })} aria-label={`Play video: ${item.caption ?? supplier.name}`} className="group relative block aspect-video w-full scroll-mt-24 overflow-hidden rounded bg-foreground text-white">
+                  {/* Branded placeholder: third-party thumbnails are never hotlinked (UI_UX §19). */}
+                  <span className="flex h-full flex-col items-center justify-center gap-2 p-4">
+                    <PlayIcon aria-hidden="true" className="size-10" />
+                    {item.caption && <span className="line-clamp-2 text-center text-sm font-semibold">{item.caption}</span>}
+                  </span>
+                </button>
+              ) : (
+                <button key={item.id ?? item.image_url} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ album: null, index })} className="group relative block w-full scroll-mt-24 overflow-hidden rounded bg-muted">
                   <img
-                    src={item.image_url}
+                    src={item.image_url ?? undefined}
                     srcSet={item.srcset ?? undefined}
                     sizes={IMAGE_SIZES.profile}
                     alt={item.alt_text ?? item.caption ?? supplier.name}
@@ -199,7 +243,7 @@ export function SupplierPage({ slug }: { slug: string }) {
                 </button>
               ))}
             </Masonry>
-          ) : (
+          ) : albums.length > 0 ? null : (
             <p className="py-16 text-center text-muted-foreground">No public portfolio images are available yet.</p>
           )}
         </section>
@@ -268,12 +312,13 @@ export function SupplierPage({ slug }: { slug: string }) {
         </section>
       )}
 
-      {activeImage !== null && portfolio[activeImage] && (
+      {viewer !== null && viewerPhotos[viewer.index] && (
         <PhotoViewer
           photos={viewerPhotos}
-          index={activeImage}
-          onIndex={setActiveImage}
-          onClose={() => setActiveImage(null)}
+          index={viewer.index}
+          onIndex={(index) => setViewer({ ...viewer, index })}
+          onClose={() => setViewer(null)}
+          title={openAlbum?.title}
         />
       )}
       {inquiryOpen && supplier.contact.messenger_url && <SupplierInquiryDialog supplier={supplier} onClose={() => setInquiryOpen(false)} />}

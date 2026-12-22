@@ -4,17 +4,34 @@ import { api, toApiError } from '@/lib/api'
 const variantSchema = z.object({
   disk: z.string(), path: z.string(), url: z.string(), width: z.number(), height: z.number(), mime_type: z.string(),
 })
+const videoSchema = z.object({ provider: z.enum(['youtube', 'vimeo', 'facebook']), url: z.string().url(), embed_url: z.string().url() })
 const itemSchema = z.object({
   id: z.string().length(26), caption: z.string().nullable(), alt_text: z.string().nullable(),
+  // Photos and video links (WP-2.10); a video has no processing status or image variants.
+  type: z.enum(['image', 'video_link']).default('image'), video: videoSchema.nullable().default(null),
+  album: z.string().length(26).nullable().default(null),
   visibility: z.enum(['visible', 'hidden', 'hidden_by_plan']), moderation_status: z.string(),
-  sort_order: z.number().int(), processing_status: z.enum(['pending', 'processing', 'ready', 'failed']),
+  sort_order: z.number().int(), processing_status: z.enum(['pending', 'processing', 'ready', 'failed']).nullable(),
   size_bytes: z.number().int(), image: z.object({ thumb: variantSchema.optional(), card: variantSchema.optional(), large: variantSchema.optional() }),
   created_at: z.string().nullable(),
 })
 export type PortfolioItem = z.infer<typeof itemSchema>
-export type PortfolioItemChanges = Partial<{ caption: string | null; alt_text: string | null; visibility: 'visible' | 'hidden' }>
+export type PortfolioItemChanges = Partial<{ caption: string | null; alt_text: string | null; visibility: 'visible' | 'hidden'; album: string | null }>
+
+const albumSchema = z.object({
+  id: z.string().length(26), title: z.string(), description: z.string().nullable(), event_type: z.string().nullable(),
+  location: z.string().nullable(), event_month: z.string().nullable(), category: z.string().nullable(), service: z.string().nullable(),
+  cover: z.string().nullable(), layout: z.literal('gallery'), visibility: z.enum(['visible', 'hidden']),
+  sort_order: z.number().int(), items_count: z.number().int(),
+})
+export type PortfolioAlbum = z.infer<typeof albumSchema>
+export type AlbumInput = {
+  title: string; description: string | null; event_type: string | null; location: string | null; event_month: string | null
+  category: string | null; service: string | null; visibility: 'visible' | 'hidden'; cover?: string | null
+}
 
 const base = (id: string) => `/supplier/businesses/${encodeURIComponent(id)}/portfolio`
+const albums = (id: string) => `/supplier/businesses/${encodeURIComponent(id)}/albums`
 async function call<T>(run: () => Promise<{ data: unknown }>, schema: z.ZodType<T>): Promise<T> {
   try { return z.object({ data: schema }).parse((await run()).data).data }
   catch (error) { throw toApiError(error) }
@@ -36,4 +53,18 @@ export async function deletePortfolioItem(id: string, itemId: string) {
 }
 export async function reorderPortfolio(id: string, ids: string[]) {
   try { await api.patch(`${base(id)}/reorder`, { items: ids }) } catch (error) { throw toApiError(error) }
+}
+export const addVideoLink = (id: string, url: string, caption: string, rightsAttested: boolean) =>
+  call(() => api.post(`${base(id)}/videos`, { url, caption: caption || null, rights_attested: rightsAttested }), itemSchema)
+
+export const albumsKey = (id: string) => ['supplier', 'business', id, 'albums'] as const
+export const getAlbums = (id: string) => call(() => api.get(albums(id)), z.array(albumSchema))
+export const createAlbum = (id: string, input: AlbumInput) => call(() => api.post(albums(id), input), albumSchema)
+export const updateAlbum = (id: string, albumId: string, input: Partial<AlbumInput>) =>
+  call(() => api.patch(`${albums(id)}/${encodeURIComponent(albumId)}`, input), albumSchema)
+export async function deleteAlbum(id: string, albumId: string) {
+  try { await api.delete(`${albums(id)}/${encodeURIComponent(albumId)}`) } catch (error) { throw toApiError(error) }
+}
+export async function reorderAlbums(id: string, ids: string[]) {
+  try { await api.patch(`${albums(id)}/reorder`, { albums: ids }) } catch (error) { throw toApiError(error) }
 }

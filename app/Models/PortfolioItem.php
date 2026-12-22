@@ -45,12 +45,18 @@ class PortfolioItem extends Model
         $query->publicWork()->whereHas('supplier', fn (Builder $q) => $q->publiclyEligible());
     }
 
-    /** The photo itself is public (visible, approved, public variants); the supplier is checked elsewhere. */
+    /**
+     * The item itself is public: visible and approved, and either a photo with public variants or a
+     * video link (no media asset, WP-2.10). The supplier is checked elsewhere. The feed stays photo-only.
+     */
     public function scopePublicWork(Builder $query): void
     {
         $query->where('visibility', 'visible')
             ->where('moderation_status', 'approved')
-            ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'));
+            ->where(fn (Builder $q) => $q
+                ->where(fn (Builder $image) => $image->where('item_type', PortfolioItemType::Image)
+                    ->whereHas('mediaAsset', fn (Builder $m) => $m->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public')))
+                ->orWhere(fn (Builder $video) => $video->where('item_type', PortfolioItemType::VideoLink)->whereNotNull('external_video_url')));
     }
 
     /**

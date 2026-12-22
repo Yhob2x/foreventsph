@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -14,7 +14,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
-  return { ...actual, getBusiness: vi.fn(), getEntitlements: vi.fn() }
+  return { ...actual, getBusiness: vi.fn(), getEntitlements: vi.fn(), getServices: vi.fn(async () => []) }
 })
 vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
@@ -25,12 +25,23 @@ vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
     updatePortfolioItem: vi.fn(),
     deletePortfolioItem: vi.fn(),
     reorderPortfolio: vi.fn(),
+    getAlbums: vi.fn(),
+    createAlbum: vi.fn(),
+    updateAlbum: vi.fn(),
+    deleteAlbum: vi.fn(),
+    reorderAlbums: vi.fn(),
+    addVideoLink: vi.fn(),
   }
 })
 
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
-  return { ...actual, listCategories: vi.fn(async () => []), listEventTypes: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
+  return {
+    ...actual,
+    listCategories: vi.fn(async () => []),
+    listEventTypes: vi.fn(async () => [{ slug: 'wedding', name: 'Wedding' }]),
+    listLocations: vi.fn(async () => [{ slug: 'kabankalan-city', name: 'City of Kabankalan', type: 'city' as const, psgc_code: null, parent: null }]),
+  }
 })
 
 const auth = vi.mocked(authApi)
@@ -40,6 +51,9 @@ const businessId = '01jfake0000000000000000001'
 
 const photo: portfolioApi.PortfolioItem = {
   id: '01jphoto0000000000000000001',
+  type: 'image',
+  video: null,
+  album: null,
   caption: 'Garden wedding',
   alt_text: 'Wedding reception under a canopy',
   visibility: 'visible',
@@ -51,6 +65,20 @@ const photo: portfolioApi.PortfolioItem = {
     card: { disk: 'public', path: 'card.webp', url: '/storage/card.webp', width: 800, height: 600, mime_type: 'image/webp' },
   },
   created_at: null,
+}
+const video: portfolioApi.PortfolioItem = {
+  ...photo,
+  id: '01jvideo0000000000000000001',
+  type: 'video_link',
+  caption: 'Same-day edit',
+  video: { provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', embed_url: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ' },
+  processing_status: null,
+  size_bytes: 0,
+  image: {},
+}
+const album: portfolioApi.PortfolioAlbum = {
+  id: '01jalbum0000000000000000001', title: 'Santos wedding', description: null, event_type: 'wedding', location: null,
+  event_month: '2026-11', category: null, service: null, cover: null, layout: 'gallery', visibility: 'visible', sort_order: 0, items_count: 0,
 }
 
 beforeEach(() => {
@@ -67,6 +95,10 @@ beforeEach(() => {
   portfolio.updatePortfolioItem.mockResolvedValue(photo)
   portfolio.deletePortfolioItem.mockResolvedValue()
   portfolio.reorderPortfolio.mockResolvedValue()
+  portfolio.getAlbums.mockResolvedValue([])
+  portfolio.createAlbum.mockResolvedValue(album)
+  portfolio.updateAlbum.mockResolvedValue(album)
+  portfolio.addVideoLink.mockResolvedValue(video)
 })
 
 describe('supplier portfolio', () => {
@@ -107,5 +139,65 @@ describe('supplier portfolio', () => {
     await waitFor(() => expect(portfolio.uploadPortfolioImage).toHaveBeenCalledWith(
       businessId, file, 'Garden wedding', 'Wedding reception under a canopy', true,
     ))
+  })
+
+  it('creates an event album in a dialog', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/photos')
+
+    await user.click(await screen.findByRole('button', { name: 'New album' }))
+    const dialog = await screen.findByRole('dialog', { name: 'New album' })
+    await user.type(within(dialog).getByLabelText('Title'), '  Santos wedding ')
+    await user.selectOptions(await within(dialog).findByLabelText('Event type'), await within(dialog).findByRole('option', { name: 'Wedding' }))
+    await user.selectOptions(within(dialog).getByLabelText('Town or city'), await within(dialog).findByRole('option', { name: 'City of Kabankalan' }))
+    await user.type(within(dialog).getByLabelText('Event month'), '2026-11')
+    await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
+
+    await waitFor(() => expect(portfolio.createAlbum).toHaveBeenCalledWith(businessId, {
+      title: 'Santos wedding', description: null, event_type: 'wedding', location: 'kabankalan-city', event_month: '2026-11',
+      category: null, service: null, visibility: 'visible',
+    }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('lists albums, moves a photo into one and edits the cover', async () => {
+    const user = userEvent.setup()
+    const second = { ...album, id: '01jalbum0000000000000000002', title: 'Reyes debut' }
+    portfolio.getAlbums.mockResolvedValue([{ ...album, items_count: 1 }, second])
+    portfolio.getPortfolio.mockResolvedValue([{ ...photo, album: album.id }, { ...photo, id: '01jphoto0000000000000000002', caption: 'Loose' }])
+    renderRoute('/supplier/test-supplier/photos')
+
+    const list = await screen.findByRole('list', { name: 'Albums' })
+    expect(within(list).getByText('Santos wedding')).toBeInTheDocument()
+    await user.click(within(list).getByRole('button', { name: 'Move Santos wedding down' }))
+    await waitFor(() => expect(portfolio.reorderAlbums).toHaveBeenCalledWith(businessId, [second.id, album.id]))
+
+    const selects = await screen.findAllByLabelText('Album')
+    expect(selects[0]).toHaveValue(album.id)
+    await user.selectOptions(selects[1], second.id)
+    await waitFor(() => expect(portfolio.updatePortfolioItem).toHaveBeenCalledWith(businessId, '01jphoto0000000000000000002', { album: second.id }))
+
+    await user.click(within(list).getAllByRole('button', { name: 'Edit album' })[0])
+    const dialog = await screen.findByRole('dialog', { name: 'Edit album' })
+    await user.selectOptions(within(dialog).getByLabelText('Cover photo'), photo.id)
+    await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
+    await waitFor(() => expect(portfolio.updateAlbum).toHaveBeenCalledWith(businessId, album.id, expect.objectContaining({ title: 'Santos wedding', cover: photo.id })))
+  })
+
+  it('adds a video link with rights confirmation and shows it as a video tile', async () => {
+    const user = userEvent.setup()
+    portfolio.getPortfolio.mockResolvedValue([video])
+    renderRoute('/supplier/test-supplier/photos')
+
+    expect(await screen.findByText('Video link')).toBeInTheDocument()
+    expect(screen.getByText('youtube video')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add video link' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a video link' })
+    await user.type(within(dialog).getByLabelText('Video link'), 'https://youtu.be/dQw4w9WgXcQ')
+    await user.click(within(dialog).getByRole('checkbox'))
+    await user.click(within(dialog).getByRole('button', { name: 'Add video' }))
+
+    await waitFor(() => expect(portfolio.addVideoLink).toHaveBeenCalledWith(businessId, 'https://youtu.be/dQw4w9WgXcQ', '', true))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

@@ -11,6 +11,7 @@ use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
 use App\Jobs\ProcessPortfolioImage;
 use App\Models\MediaAsset;
+use App\Models\PortfolioAlbum;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\User;
@@ -66,6 +67,42 @@ final class PortfolioService
         });
     }
 
+    /**
+     * An allowlisted video link (BR-068, WP-2.10): no media asset, and it uses a slot of the same
+     * portfolio cap as photos (owner decision CAT-3), checked under the supplier lock.
+     */
+    public function addVideo(Supplier $supplier, User $user, string $url, ?string $caption): PortfolioItem
+    {
+        return DB::transaction(function () use ($supplier, $user, $url, $caption) {
+            $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status === SupplierStatus::Suspended) {
+                throw ApiException::supplierSuspended();
+            }
+
+            $this->assertUnderPhotoCap($locked, 'url', 'Your plan allows {limit} portfolio items, and videos count too.');
+
+            $item = new PortfolioItem;
+            $item->forceFill([
+                'ulid' => (string) Str::ulid(),
+                'supplier_id' => $locked->id,
+                'item_type' => PortfolioItemType::VideoLink,
+                'external_video_url' => $url,
+                'caption' => $caption,
+                'visibility' => PortfolioItemVisibility::Visible,
+                'moderation_status' => 'approved',
+                'rights_attested_at' => now(),
+                'sort_order' => (int) $locked->portfolioItems()->max('sort_order') + 1,
+            ])->save();
+
+            $this->audit->record('supplier.portfolio.video_added', $user, $item, changes: [
+                'fields' => ['external_video_url', 'caption', 'rights_attested'],
+            ]);
+            $this->completeness->refresh($locked);
+
+            return $item;
+        });
+    }
+
     /** Replaces the logo or cover; the previous image's files are removed after commit. */
     public function replaceBusinessImage(Supplier $supplier, User $user, UploadedFile $file, MediaCollection $collection): Supplier
     {
@@ -118,6 +155,9 @@ final class PortfolioService
             }
 
             $item->fill($changes);
+            if ($item->isDirty('portfolio_album_id')) {
+                $this->clearCovers($item);
+            }
             $dirty = array_keys($item->getDirty());
             if ($dirty !== []) {
                 $item->save();
@@ -162,6 +202,7 @@ final class PortfolioService
             $asset = $item->mediaAsset;
 
             $this->audit->record('supplier.portfolio.deleted', $user, $item, changes: ['fields' => ['deleted_at']]);
+            $this->clearCovers($item);
             $item->delete();
             $asset?->delete();
             $this->completeness->refresh($locked);
@@ -170,6 +211,12 @@ final class PortfolioService
                 $this->deleteFilesAfterCommit($asset);
             }
         });
+    }
+
+    /** Soft deletes and album moves never fire the cover FK, so clear covers that point at this item. */
+    private function clearCovers(PortfolioItem $item): void
+    {
+        PortfolioAlbum::query()->where('cover_portfolio_item_id', $item->id)->update(['cover_portfolio_item_id' => null]);
     }
 
     /** Call inside the transaction, after locking the supplier row (invariant I-03). */

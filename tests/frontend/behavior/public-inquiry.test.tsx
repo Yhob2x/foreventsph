@@ -1,9 +1,17 @@
-import { fireEvent,render,screen,waitFor } from '@testing-library/react'
+import { fireEvent,screen,waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
+import { fetchMe } from '@/lib/auth/api'
+import { createMe } from '../fixtures/me'
+import { renderWithQueryClient as render } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api',async importOriginal=>{
+ const actual=await importOriginal<typeof import('@/lib/auth/api')>()
+ return {...actual,fetchMe:vi.fn()}
+})
 
 vi.mock('@/lib/public/discovery',async importOriginal=>{
  const actual=await importOriginal<typeof import('@/lib/public/discovery')>()
@@ -34,6 +42,27 @@ describe('public supplier inquiry handoff',()=>{
   })
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:clipboardWriteText}})
   vi.spyOn(window,'open').mockReturnValue(null)
+  vi.mocked(fetchMe).mockResolvedValue(null)
+ })
+
+ it('pre-fills name, email and mobile for a signed-in customer and keeps them editable',async()=>{
+  vi.mocked(fetchMe).mockResolvedValue(createMe({name:'Bea Santos',email:'bea@example.test',mobile_number:'09171234567',roles:['customer'],suppliers:[]}))
+  const user=userEvent.setup()
+  render(<SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/>)
+  await waitFor(()=>expect(screen.getByLabelText('Your name *')).toHaveValue('Bea Santos'))
+  expect(screen.getByLabelText('Email (optional)')).toHaveValue('bea@example.test')
+  expect(screen.getByLabelText('Mobile number (optional)')).toHaveValue('09171234567')
+  await user.clear(screen.getByLabelText('Your name *'))
+  await user.type(screen.getByLabelText('Your name *'),'Bea S.')
+  expect(screen.getByLabelText('Your name *')).toHaveValue('Bea S.')
+ })
+
+ it('leaves the form empty for a guest and for a supplier-only account',async()=>{
+  vi.mocked(fetchMe).mockResolvedValue(createMe({name:'Shop Owner'}))
+  render(<SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/>)
+  await waitFor(()=>expect(fetchMe).toHaveBeenCalled())
+  expect(screen.getByLabelText('Your name *')).toHaveValue('')
+  expect(screen.getByLabelText('Email (optional)')).toHaveValue('')
  })
 
  it('saves an inquiry without a message, records the service and pre-fills Messenger',async()=>{

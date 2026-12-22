@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Supplier;
 
 use App\Models\PortfolioItem;
+use App\Support\Media\VideoLink;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -11,10 +12,14 @@ class PortfolioItemResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $this->loadMissing('mediaAsset');
+        $this->loadMissing(['mediaAsset', 'album']);
+        $video = VideoLink::parse($this->external_video_url);
 
         return [
             'id' => $this->ulid,
+            'type' => $this->item_type->value,
+            'video' => $video,
+            'album' => $this->album?->ulid,
             'caption' => $this->caption,
             'alt_text' => $this->alt_text,
             'visibility' => $this->visibility->value,

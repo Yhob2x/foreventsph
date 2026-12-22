@@ -12,6 +12,44 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 ### Not changed
 - Mail still uses the `log` mailer (owner decision 2026-12-22): emails are written to `storage/logs/laravel.log`, not delivered, until OD-16 picks a provider. No in-app notifications, no push, no promotional mail (needs a supplier opt-in first). No new tables.
 
+## 2026-12-22 - WP-2.6 Customer inquiry history
+
+### Added
+- A signed-in customer's inquiry is linked to their account: `POST /suppliers/{slug}/inquiries` sets `customer_user_id` when the request has an active account with the customer role. Guests, supplier-only and admin accounts stay unlinked.
+- `GET /api/v1/me/inquiries` (signed in, active, 20 per page): own rows only; allowlisted fields (inquiry id, supplier name / slug / logo, event type, event date, sent date, status). Status is mapped `new → sent`, `viewed → seen`, `responded → replied`, `closed → closed`; a spam-flagged inquiry shows as `sent`. A supplier that is no longer listed shows by name only (no slug, no logo). Never returns the IP hash, spam score or flag, the supplier's outcome or any contact details.
+- Page `/account/inquiries` (signed in): supplier logo and name (linked while listed), event type and date, sent date and a text status badge ("Sent", "Seen by supplier", "Supplier marked as replied", "Closed"); empty state "You haven't sent any inquiries yet." with **Explore suppliers**; Previous/Next paging. Linked from Account settings and the avatar menu next to Saved ("My inquiries" in the supplier menu).
+- The inquiry dialog pre-fills name, email and mobile number from a signed-in customer's account; all stay editable.
+- `GET /me/export` adds `inquiries[]`: what the customer entered (supplier name, contact fields they typed, event type, date, location, guests, budget, message), status and sent date.
+- Migration `2026_12_22_160000_add_customer_user_id_to_supplier_inquiries` (additive): nullable FK `users`, null on delete, index `(customer_user_id, created_at)`.
+
+### Decided
+- Q-05 (owner, 2026-12-22): on account deletion the supplier keeps the inquiry; `account:purge-deleted` clears `customer_user_id`; the existing 30-day anonymization still applies. Needs OD-11 legal review before launch.
+
+### Not built
+- Inquiry messages (chat), customer inquiry detail and customer-reported outcome stay out of scope.
+
+### Verification
+- `php artisan test` 255 passed; `vendor/bin/pint --test` passed; `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` 205 passed (32 files); `npm run build` passed; `npm run test:e2e` 50 passed.
+
+## 2026-12-22 - WP-2.10 Event albums and video links
+
+### Added
+- Event albums (owner decision AUD-1; ADR-0005 amended). On Manage photos a supplier creates albums in a dialog (title, description, event type, event month, town, category, service shown, visibility), edits them (including the cover photo), reorders them with ↑/↓ and deletes them; each photo or video has an **Album** select. Deleting an album keeps its items as loose work.
+- Public profile Work tab: album cards first (4:3 cover, title, event type · month, item count), then the loose items under **More work**. A card opens the photo viewer scoped to that album with the album title in the header.
+- Video links (BR-068, owner decision CAT-3): **Add video link** accepts YouTube, Vimeo and Facebook video links with a rights confirmation. A video counts toward the plan's portfolio limit. On the profile it shows as a branded play tile (no third-party thumbnail) and plays in a lazy, titled embed (`youtube-nocookie.com`, `player.vimeo.com`, Facebook video plugin) only when opened. Videos stay out of the Home photo feed and supplier card previews.
+- API: `GET/POST /supplier/businesses/{supplier}/albums`, `PATCH/DELETE …/albums/{album}`, `PATCH …/albums/reorder`, `POST …/portfolio/videos`; `PATCH …/portfolio/{item}` accepts `album`. Profile `GET /suppliers/{slug}` adds `albums[]` and per-item `type`, `video`, `album`; feed items add `album: { title } | null`. Audit actions `supplier.portfolio.album.*` and `supplier.portfolio.video_added` (ids only).
+- Migration `2026_12_22_150000_add_category_service_layout_to_portfolio_albums` (additive): `portfolio_albums.supplier_category_id` and `supplier_service_id` (nullable FKs, null on delete), `layout` (varchar 16, default `gallery`; `pairs` comes with WP-2.13) and an index on `event_type_id`.
+
+### Changed
+- Free plan seed `portfolio.max_photos` 6 → 12 (owner decision AUD-2; OD-05 partly decided). `SubscriptionCatalogueSeeder` seeds 12, and data migration `2026_12_22_150001_raise_free_plan_portfolio_photos_to_twelve` changes the default plan's stored value only where it is still `6` (its rollback only where it is `12`). MASTER_BLUEPRINT §2.3/§10.2 still show the old seed of 6; this entry records the change.
+- Feed `event` filter is per photo: a photo in a visible album with an event type matches on that type; other photos fall back to the supplier serving the event type.
+
+### Not changed
+- No Content-Security-Policy header is set by the app today, so there is no `frame-src` to extend. When a CSP is added (hosting), allow `https://www.youtube-nocookie.com`, `https://player.vimeo.com` and `https://www.facebook.com` in `frame-src`.
+
+### Verification
+- `php artisan test` 248 passed; `vendor/bin/pint --test` passed; `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` 198 passed (31 files); `npm run build` passed; `npm run test:e2e` 48 passed.
+
 ## 2026-12-22 - WP-2.8 Supplier dashboard numbers
 
 ### Added

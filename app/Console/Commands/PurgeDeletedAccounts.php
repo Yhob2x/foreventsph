@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\UserStatus;
 use App\Models\PortfolioItem;
+use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Console\Command;
@@ -38,6 +39,8 @@ class PurgeDeletedAccounts extends Command
                         $photoIds = DB::table('portfolio_appreciations')->where('user_id', $user->id)->pluck('portfolio_item_id');
                         DB::table('portfolio_appreciations')->where('user_id', $user->id)->delete();
                         PortfolioItem::withTrashed()->whereIn('id', $photoIds)->where('appreciations_count', '>', 0)->decrement('appreciations_count');
+                        // Q-05 (owner 2026-12-22, OD-11 review pending): suppliers keep the inquiry; only the account link goes.
+                        SupplierInquiry::withTrashed()->where('customer_user_id', $user->id)->update(['customer_user_id' => null]);
                         $user->syncRoles([]);
                         $user->forceFill([
                             'name' => 'Deleted user',

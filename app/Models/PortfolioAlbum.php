@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AlbumLayout;
 use App\Enums\AlbumVisibility;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -10,16 +11,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['title', 'description', 'event_type_id', 'location_id', 'event_month', 'visibility', 'sort_order'])]
+#[Fillable(['title', 'description', 'event_type_id', 'location_id', 'supplier_category_id', 'supplier_service_id', 'event_month', 'layout', 'visibility', 'sort_order'])]
 class PortfolioAlbum extends Model
 {
     use HasPublicUlid, SoftDeletes;
+
+    /** Same as the column defaults, so a new album reads them before it is refreshed. */
+    protected $attributes = ['layout' => 'gallery', 'visibility' => 'visible', 'sort_order' => 0];
 
     protected function casts(): array
     {
         return [
             'event_month' => 'date',
             'visibility' => AlbumVisibility::class,
+            'layout' => AlbumLayout::class,
         ];
     }
 
@@ -33,6 +38,30 @@ class PortfolioAlbum extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PortfolioItem::class);
+    }
+
+    /** @return BelongsTo<EventType, $this> */
+    public function eventType(): BelongsTo
+    {
+        return $this->belongsTo(EventType::class);
+    }
+
+    /** @return BelongsTo<Location, $this> */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
+
+    /** @return BelongsTo<SupplierCategory, $this> */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(SupplierCategory::class, 'supplier_category_id');
+    }
+
+    /** @return BelongsTo<SupplierService, $this> */
+    public function service(): BelongsTo
+    {
+        return $this->belongsTo(SupplierService::class, 'supplier_service_id');
     }
 
     /** @return BelongsTo<PortfolioItem, $this> */
