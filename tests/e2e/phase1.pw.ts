@@ -147,7 +147,8 @@ test('E2E-07/E2E-09 (WP-2.5, WP-3.1, WP-3.2) customer sends a multi-category req
   await page.getByRole('link', { name: 'View your requests' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Event requests' })).toBeVisible()
   // The sync queue matched it at once: the verified Photography fixture serves Kabankalan; no caterer exists (BR-158).
-  await expect(page.getByText('Shared with 1 supplier').first()).toBeVisible()
+  // Sample Studio and Rival Studio both match (fixtures.php).
+  await expect(page.getByText('Shared with 2 suppliers').first()).toBeVisible()
   await expect(page.getByText(/couldn't find a matching supplier for Catering yet/).first()).toBeVisible()
 
   // E2E-09: the matched supplier gets an in-app notice without customer contact.
@@ -174,7 +175,7 @@ test('E2E-07/E2E-09 (WP-2.5, WP-3.1, WP-3.2) customer sends a multi-category req
 })
 
 test('E2E-10 (WP-3.3, part) supplier sends a proposal with the contact still hidden; the customer opens it and declines', async ({ page }) => {
-  // Accepting and "Share my contact" come with WP-3.4; this covers sending, viewing and declining.
+  // Accepting is the WP-3.4 test below; this covers sending, viewing and declining.
   await open(page, 'customer', '/account/event-requests/new')
   await page.getByRole('checkbox', { name: 'Photography' }).check()
   await page.getByLabel(/Event type/).selectOption({ index: 1 })
@@ -211,7 +212,11 @@ test('E2E-10 (WP-3.3, part) supplier sends a proposal with the contact still hid
 
   await signIn(page, 'customer')
   await page.goto('/account/notifications')
-  await page.getByRole('listitem').filter({ hasText: 'Sample Studio sent you a proposal for Photography.' }).first().getByRole('link', { name: 'Open' }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Sample Studio sent you a proposal for Photography.' }).first()).toBeVisible()
+  // Opened from this request's row: the WP-3.4 test below may send the same notice text at the same time.
+  await page.goto('/account/event-requests')
+  await page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
+    .getByRole('link', { name: 'View proposal' }).click()
   await expect(page.getByRole('heading', { level: 1, name: `E2E-10 coverage ${test.info().project.name}` })).toBeVisible()
   await expect(page.getByText('Viewed', { exact: true })).toBeVisible()
   await expect(page.getByText(/Confirm prices and payment directly with the supplier/)).toBeVisible()
@@ -221,6 +226,86 @@ test('E2E-10 (WP-3.3, part) supplier sends a proposal with the contact still hid
   await dialog.getByRole('button', { name: 'Decline proposal' }).click()
   await expect(page.getByText('You declined this proposal.')).toBeVisible()
   // Totals, validity, expiry, BR-189 and leakage are proven by `php artisan test` (ProposalsApiTest, Phase3LeakageApiTest).
+})
+
+/** A one-service photography request on a date unique to this test and browser project; returns the date as the pages show it. */
+async function sendPhotographyRequest(page: Page, daysAhead: number): Promise<string> {
+  await open(page, 'customer', '/account/event-requests/new')
+  await page.getByRole('checkbox', { name: 'Photography' }).check()
+  await page.getByLabel(/Event type/).selectOption({ index: 1 })
+  const date = new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel(/Event date/).fill(date)
+  await page.getByLabel(/Town or city/).selectOption('kabankalan-city')
+  await page.getByLabel(/Guests/).fill('60')
+  await page.getByRole('checkbox', { name: /I agree/ }).check()
+  await page.getByRole('button', { name: 'Send request' }).click()
+  await expect(page.getByRole('heading', { name: 'Request received' })).toBeVisible()
+  return new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
+}
+
+/** Opens the lead for that date in a supplier's Leads tab and returns its detail panel. */
+async function openLead(page: Page, role: 'supplier' | 'rival', slug: string, shown: string) {
+  await signIn(page, role)
+  await page.goto(`/supplier/${slug}/leads`)
+  await page.getByRole('button', { name: 'Hide checklist' }).click()
+  await page.getByRole('button', { name: new RegExp(`Photography · .*${shown}`) }).click()
+  return page.getByRole('region', { name: 'Lead details' })
+}
+
+async function sendProposal(page: Page, role: 'supplier' | 'rival', slug: string, shown: string, title: string) {
+  const detail = await openLead(page, role, slug, shown)
+  await detail.getByRole('button', { name: 'Send a proposal' }).click()
+  const form = detail.getByRole('form', { name: 'Proposal' })
+  await form.getByLabel('Title').fill(title)
+  await form.getByLabel('Description').fill('Photo coverage')
+  await form.getByLabel(/Unit price/).fill('9000')
+  await form.getByLabel('Valid until').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10))
+  await form.getByRole('button', { name: 'Send proposal' }).click()
+  await expect(detail.getByRole('region', { name: 'Your proposal' }).getByText(/Proposal sent · Valid until/)).toBeVisible()
+  await expect(detail.getByRole('region', { name: 'Contact details' })).toHaveCount(0)
+}
+
+test('E2E-10 (WP-3.4) customer compares two proposals and accepts one; only that supplier sees the contact; not a booking', async ({ page }) => {
+  const project = test.info().project.name
+  const shown = await sendPhotographyRequest(page, project === 'phone' ? 48 : 47)
+  await sendProposal(page, 'supplier', 'sample-studio-0', shown, `E2E-10 accept ${project}`)
+  await sendProposal(page, 'rival', 'rival-studio', shown, `E2E-10 rival ${project}`)
+
+  await signIn(page, 'customer')
+  await page.goto('/account/event-requests')
+  const row = page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
+  const table = row.getByRole('table')
+  await expect(table.getByRole('columnheader')).toHaveCount(2)
+  await expect(table.getByRole('rowheader')).toHaveText(['Supplier', 'Total', 'Inclusions', 'Valid until', 'Status', 'Actions'])
+  await expect(table).toContainText('Sample Studio')
+  await expect(table).toContainText('Rival Studio')
+  await expect(row).not.toContainText(/\bbook/i)
+  // Newest first: Rival Studio sent last, so Sample Studio is the second column.
+  await table.getByRole('button', { name: 'Accept' }).nth(1).click()
+  const dialog = page.getByRole('dialog', { name: "Accept Sample Studio's proposal?" })
+  await expect(dialog.getByText('This is not a booking or payment. You and the supplier agree the details directly.')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Accept proposal' })).toBeDisabled()
+  await dialog.getByRole('checkbox').check()
+  await dialog.getByRole('button', { name: 'Accept proposal' }).click()
+  await expect(page.getByRole('status').filter({ hasText: "You accepted Sample Studio's proposal. This is not a booking or payment" })).toBeVisible()
+  await expect(table.getByText('Accepted', { exact: true })).toBeVisible()
+  // BR-188 (provisional default): the other photography proposal can no longer be accepted.
+  await expect(table.getByRole('button', { name: 'Accept' })).toHaveCount(0)
+
+  const mine = await openLead(page, 'supplier', 'sample-studio-0', shown)
+  const card = mine.getByRole('region', { name: 'Contact details' })
+  await expect(card.getByText('Test Customer')).toBeVisible()
+  await expect(card.getByRole('link', { name: `customer-${project}@example.test` })).toBeVisible()
+  await expect(card).toContainText('This is not a booking or payment')
+  await expect(mine.getByRole('region', { name: 'Your proposal' }).getByText(/Proposal accepted/)).toBeVisible()
+  await expect(mine.getByRole('button', { name: 'Withdraw proposal' })).toHaveCount(0)
+
+  const theirs = await openLead(page, 'rival', 'rival-studio', shown)
+  await expect(theirs.getByRole('region', { name: 'Your proposal' })).toBeVisible()
+  await expect(theirs.getByRole('region', { name: 'Contact details' })).toHaveCount(0)
+  await expect(theirs).not.toContainText(`customer-${project}@example.test`)
+  await expect(theirs).not.toContainText('Test Customer')
+  // Share my contact, refusals, consent records and leakage are proven by `php artisan test` (ContactShareApiTest, Phase3LeakageApiTest).
 })
 
 test('E2E-06 (WP-2.1) customer edits settings, downloads their data and deletes the account', async ({ page }) => {
@@ -236,7 +321,7 @@ test('E2E-06 (WP-2.1) customer edits settings, downloads their data and deletes 
   const data = JSON.parse(await readFile((await (await download).path())!, 'utf8'))
   expect(data.account).toMatchObject({ name: 'Test Leaver Renamed', email: expect.stringMatching(/^leaver-.*@example\.test$/) })
   expect(data.profile.mobile_number).toBe('09171234567')
-  for (const key of ['interests', 'favorites', 'appreciations', 'inquiries', 'event_requests', 'notifications', 'content_reports']) expect(data).toHaveProperty(key)
+  for (const key of ['interests', 'favorites', 'appreciations', 'inquiries', 'event_requests', 'notifications', 'content_reports', 'contact_shares']) expect(data).toHaveProperty(key)
 
   await page.getByRole('button', { name: 'Delete my account' }).click()
   await page.getByRole('dialog', { name: 'Delete your account?' }).getByRole('button', { name: 'Delete account' }).click()

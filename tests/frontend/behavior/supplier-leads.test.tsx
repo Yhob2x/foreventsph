@@ -44,6 +44,7 @@ const lead: supplierApi.SupplierLead = {
   responded_at: null,
   declined_at: null,
   decline_reason: null,
+  shared_contact: null,
   proposal: null,
 }
 
@@ -110,7 +111,7 @@ describe('supplier lead inbox', () => {
       id: '01jprop0000000000000000001', status: 'sent', title: 'Birthday coverage', summary: null,
       items: [{ description: 'Coverage', quantity: '2.50', unit_price: '333.33', line_total: '833.33' }],
       total_amount: '833.33', currency: 'PHP', valid_until: '2027-01-31', terms_note: null,
-      sent_at: '2026-12-23T08:00:00+08:00', viewed_at: null, declined_at: null, decline_reason: null, withdrawn_at: null, expired_at: null, updated_at: null,
+      sent_at: '2026-12-23T08:00:00+08:00', viewed_at: null, accepted_at: null, declined_at: null, decline_reason: null, withdrawn_at: null, expired_at: null, updated_at: null,
     }
     supplier.saveProposal.mockResolvedValue({ ...lead, status: 'viewed', proposal: { ...proposal, status: 'draft', sent_at: null } })
     supplier.sendProposal.mockResolvedValue({ ...lead, status: 'responded', proposal })
@@ -139,5 +140,40 @@ describe('supplier lead inbox', () => {
     expect(within(sent).getByText(/Proposal sent · Valid until 2027-01-31/)).toBeInTheDocument()
     expect(within(sent).getByRole('button', { name: 'Withdraw proposal' })).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/\bbook/i)
+  })
+
+  it('shows the customer contact card only once the customer shared it (WP-3.4)', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/leads')
+    await user.click(await screen.findByRole('button', { name: /Photography · Birthday/ }))
+    await screen.findByRole('heading', { name: /Photography for a Birthday/ })
+    expect(screen.queryByRole('region', { name: 'Contact details' })).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Customer contact details are shared only if the customer chooses you/).length).toBeGreaterThan(0)
+  })
+
+  it('shows name, email and mobile with the not-a-booking line after an accept, and no withdraw', async () => {
+    const user = userEvent.setup()
+    const accepted: supplierApi.SupplierProposal = {
+      id: '01jprop0000000000000000001', status: 'accepted', title: 'Birthday coverage', summary: null,
+      items: [{ description: 'Coverage', quantity: '1.00', unit_price: '1000.00', line_total: '1000.00' }],
+      total_amount: '1000.00', currency: 'PHP', valid_until: '2027-01-31', terms_note: null,
+      sent_at: '2026-12-23T08:00:00+08:00', viewed_at: '2026-12-23T08:10:00+08:00', accepted_at: '2026-12-23T09:00:00+08:00',
+      declined_at: null, decline_reason: null, withdrawn_at: null, expired_at: null, updated_at: null,
+    }
+    supplier.getLead.mockResolvedValue({
+      ...lead, status: 'responded', proposal: accepted,
+      shared_contact: { name: 'Bea Santos', email: 'bea@example.test', mobile: '09171234567', shared_at: '2026-12-23T09:00:00+08:00', shared_via: 'proposal_accepted' },
+    })
+    renderRoute('/supplier/test-supplier/leads')
+    await user.click(await screen.findByRole('button', { name: /Photography · Birthday/ }))
+    const card = await screen.findByRole('region', { name: 'Contact details' })
+    expect(within(card).getByText('Bea Santos')).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'bea@example.test' })).toHaveAttribute('href', 'mailto:bea@example.test')
+    expect(within(card).getByRole('link', { name: '09171234567' })).toHaveAttribute('href', 'tel:09171234567')
+    expect(within(card).getByText(/The customer accepted your proposal and shared these details/)).toBeInTheDocument()
+    expect(within(card).getByText(/This is not a booking or payment/)).toBeInTheDocument()
+    const mine = screen.getByRole('region', { name: 'Your proposal' })
+    expect(within(mine).getByText(/Proposal accepted/)).toBeInTheDocument()
+    expect(within(mine).queryByRole('button', { name: 'Withdraw proposal' })).not.toBeInTheDocument()
   })
 })

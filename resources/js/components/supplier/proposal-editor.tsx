@@ -102,6 +102,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
         </ul>
         <p className="mt-2 flex justify-between font-semibold"><span>Total</span><span>{peso(proposal.total_amount)}</span></p>
         {proposal.terms_note && <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{proposal.terms_note}</p>}
+        {proposal.status === 'accepted' && <p className="mt-3 text-sm">The customer accepted this proposal. It can no longer be withdrawn.</p>}
         {proposal.status === 'declined' && <p className="mt-3 text-sm">The customer declined this proposal{proposal.decline_reason ? `: “${proposal.decline_reason}”` : '.'}</p>}
         {withdraw.isError && <div className="mt-3"><FormAlert error={toApiError(withdraw.error)} /></div>}
       </section>

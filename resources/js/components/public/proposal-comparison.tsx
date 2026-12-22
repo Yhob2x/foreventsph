@@ -1,0 +1,86 @@
+import { Link } from '@inertiajs/react'
+import type { ReactNode } from 'react'
+import { MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
+import { Button } from '@/components/ui/button'
+import { peso } from '@/lib/format/price'
+import { useContactActions } from '@/components/public/use-contact-actions'
+import type { MyProposal } from '@/lib/public/proposals'
+
+const formatDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
+
+/** The actions a customer has on one proposal: accept, share contact, or what was already done. */
+export function ProposalActions({ proposal, onAction }: { proposal: MyProposal; onAction: (mode: 'accept' | 'share', proposal: MyProposal) => void }) {
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {proposal.can_accept && <Button type="button" className="h-11" onClick={() => onAction('accept', proposal)}>Accept</Button>}
+      {proposal.can_share_contact && proposal.status !== 'accepted' && (
+        <Button type="button" variant="outline" className="h-11" onClick={() => onAction('share', proposal)}>Share my contact</Button>
+      )}
+      {proposal.contact_shared_at && <p className="text-sm text-muted-foreground">Contact shared {formatDate(proposal.contact_shared_at)}</p>}
+    </div>
+  )
+}
+
+/**
+ * Proposals for one event request compared side by side per requested service (WP-3.4, REQ-M24-01, UI_UX §10):
+ * one column per proposal, three fit the page, more scroll sideways (and on mobile). Never "Book".
+ */
+export function ProposalComparison({ proposals, consent }: { proposals: MyProposal[]; consent: string | null | undefined }) {
+  const { open, dialog, message } = useContactActions(consent)
+  const groups = new Map<string, MyProposal[]>()
+  for (const proposal of proposals) {
+    const name = proposal.category?.name ?? 'Other'
+    groups.set(name, [...(groups.get(name) ?? []), proposal])
+  }
+  const rows: [string, (p: MyProposal) => ReactNode][] = [
+    ['Total', (p) => <span className="font-semibold">{peso(p.total_amount)}</span>],
+    ['Inclusions', (p) => (
+      <ul className="list-disc pl-4">{p.items.map((item, i) => <li key={i}>{item.description}{Number(item.quantity) !== 1 ? ` × ${Number(item.quantity)}` : ''}</li>)}</ul>
+    )],
+    ['Valid until', (p) => formatDate(p.valid_until)],
+    ['Status', (p) => MY_PROPOSAL_STATUS[p.status]],
+    ['Actions', (p) => (
+      <div className="grid gap-2">
+        <Link href={`/account/proposals/${p.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold underline">View proposal</Link>
+        <ProposalActions proposal={p} onAction={open} />
+      </div>
+    )],
+  ]
+
+  return (
+    <div className="mt-3 grid gap-4">
+      {message}
+      {[...groups].map(([category, items]) => (
+        <section key={category} aria-label={`${category} proposals`}>
+          <h3 className="text-sm font-semibold">{category} proposals</h3>
+          <div className="mt-2 overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label={`Compare ${category} proposals`}>
+            <table className="w-full min-w-max table-fixed text-left text-sm">
+              <colgroup><col className="w-28" />{items.map((p) => <col key={p.id} className="w-56" />)}</colgroup>
+              <thead>
+                <tr className="border-b border-border align-top">
+                  <th scope="row" className="p-3 font-medium text-muted-foreground">Supplier</th>
+                  {items.map((p) => (
+                    <th key={p.id} scope="col" className="p-3">
+                      <span className="block font-semibold">{p.supplier.name}</span>
+                      {p.supplier.verified && <span className="text-xs font-medium text-primary">Verified</span>}
+                      <span className="mt-1 block font-normal">{p.title}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map(([label, cell]) => (
+                  <tr key={label} className="align-top">
+                    <th scope="row" className="p-3 font-medium text-muted-foreground">{label}</th>
+                    {items.map((p) => <td key={p.id} className="p-3">{cell(p)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+      {dialog}
+    </div>
+  )
+}

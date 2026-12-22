@@ -5,6 +5,7 @@ export const PROPOSAL_STATUS_LABEL: Record<SupplierProposal['status'], string> =
   draft: 'Draft proposal',
   sent: 'Proposal sent',
   viewed: 'Proposal viewed',
+  accepted: 'Proposal accepted',
   declined: 'Proposal declined',
   expired: 'Proposal expired',
   withdrawn: 'Proposal withdrawn',

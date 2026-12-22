@@ -2,7 +2,10 @@ import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { NOT_A_BOOKING } from '@/components/public/contact-consent-dialog'
+import { ProposalActions } from '@/components/public/proposal-comparison'
 import { MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
+import { useContactActions } from '@/components/public/use-contact-actions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -14,11 +17,12 @@ const formatDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateSty
 
 /**
  * One proposal on the customer's own event request (WP-3.3). Opening it marks it viewed. The customer may
- * decline; comparing and accepting come next (WP-3.4). Accepting is never a booking (BR-185).
+ * decline, accept or share their contact (WP-3.4); accepting is never a booking or payment (BR-185).
  */
-export function AccountProposalPage({ id }: { id: string }) {
+export function AccountProposalPage({ id, contactConsent }: { id: string; contactConsent?: string | null }) {
   usePageTitle('Proposal')
   const client = useQueryClient()
+  const contact = useContactActions(contactConsent)
   const [declining, setDeclining] = useState(false)
   const [reason, setReason] = useState('')
   const proposal = useQuery({ queryKey: myProposalKey(id), queryFn: () => getMyProposal(id) })
@@ -87,14 +91,21 @@ export function AccountProposalPage({ id }: { id: string }) {
           <p className="mt-1 whitespace-pre-wrap text-sm">{p.terms_note}</p>
         </div>
       )}
-      <p className="mt-6 text-sm text-muted-foreground">Your contact details stay hidden from {p.supplier.name}. Confirm prices and payment directly with the supplier; foreventsPh does not take payments.</p>
+      <p className="mt-6 text-sm text-muted-foreground">
+        {p.contact_shared_at ? `${p.supplier.name} can see your name, email address and mobile number.` : `Your contact details stay hidden from ${p.supplier.name}.`}{' '}
+        Confirm prices and payment directly with the supplier; foreventsPh does not take payments.
+      </p>
+      {p.status === 'accepted' && <p className="mt-3 text-sm font-medium">You accepted this proposal. {NOT_A_BOOKING}</p>}
       {p.status === 'declined' && <p className="mt-3 text-sm">You declined this proposal.</p>}
+      {contact.message && <div className="mt-4">{contact.message}</div>}
 
-      {p.can_decline && (
-        <div className="mt-6">
+      <div className="mt-6 flex flex-wrap items-start gap-3">
+        <ProposalActions proposal={p} onAction={contact.open} />
+        {p.can_decline && (
           <Button type="button" variant="outline" className="h-11" onClick={() => { setReason(''); decline.reset(); setDeclining(true) }}>Decline proposal</Button>
-        </div>
-      )}
+        )}
+      </div>
+      {contact.dialog}
 
       <Dialog open={declining} onOpenChange={setDeclining}>
         <DialogContent>

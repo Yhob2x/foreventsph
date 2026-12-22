@@ -160,7 +160,22 @@ export function SupplierLeadsPage() {
                     <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{lead.notes}</p>
                   </div>
                 )}
-                <p className="mt-4 text-sm text-muted-foreground">{PRIVACY}</p>
+                {lead.shared_contact ? (
+                  <section aria-label="Contact details" className="mt-4 rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
+                    <h4 className="font-semibold">Contact details</h4>
+                    <p className="mt-1 text-muted-foreground">
+                      {lead.shared_contact.shared_via === 'proposal_accepted' ? 'The customer accepted your proposal and' : 'The customer'} shared these details with you on {date(lead.shared_contact.shared_at)}.
+                      This is not a booking or payment. Agree the details with the customer directly.
+                    </p>
+                    <dl className="mt-3 grid gap-2 sm:grid-cols-3">
+                      <div><dt className="text-muted-foreground">Name</dt><dd className="font-medium">{lead.shared_contact.name}</dd></div>
+                      <div><dt className="text-muted-foreground">Email</dt><dd className="font-medium break-all"><a href={`mailto:${lead.shared_contact.email}`} className="underline">{lead.shared_contact.email}</a></dd></div>
+                      <div><dt className="text-muted-foreground">Mobile</dt><dd className="font-medium">{lead.shared_contact.mobile ? <a href={`tel:${lead.shared_contact.mobile}`} className="underline">{lead.shared_contact.mobile}</a> : 'Not provided'}</dd></div>
+                    </dl>
+                  </section>
+                ) : (
+                  <p className="mt-4 text-sm text-muted-foreground">{PRIVACY}</p>
+                )}
                 {lead.status === 'declined' && (
                   <p className="mt-3 text-sm text-muted-foreground">You declined this lead{lead.decline_reason ? `: ${REASON_LABEL[lead.decline_reason].toLowerCase()}` : ''}.</p>
                 )}

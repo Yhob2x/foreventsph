@@ -1,7 +1,7 @@
 import { test, type Page } from '@playwright/test'
 import { E2E_URL } from './env'
 
-export type Role = 'guest' | 'customer' | 'leaver' | 'supplier' | 'admin'
+export type Role = 'guest' | 'customer' | 'leaver' | 'supplier' | 'rival' | 'admin'
 
 /** Signs the page in as a fixture user (tests/e2e/support/fixtures.php), or out for 'guest'. */
 export async function signIn(page: Page, role: Role) {

@@ -102,13 +102,13 @@ const inquiryPageSchema = z.object({
   }),
 })
 
-/** Lead inbox (WP-3.2): limited fields only, never the customer's contact (§8.5). */
+/** Lead inbox (WP-3.2): limited fields only; the customer's contact only once they shared it (§8.5, WP-3.4). */
 export const LEAD_STATUSES = ['delivered', 'viewed', 'responded', 'declined', 'expired'] as const
 /** The supplier's own proposal for a lead (WP-3.3). Totals come from the server (BR-183). */
 const proposalItemSchema = z.object({ description: z.string(), quantity: z.string(), unit_price: z.string(), line_total: z.string() })
 const proposalSchema = z.object({
   id: z.string().length(26),
-  status: z.enum(['draft', 'sent', 'viewed', 'declined', 'expired', 'withdrawn']),
+  status: z.enum(['draft', 'sent', 'viewed', 'accepted', 'declined', 'expired', 'withdrawn']),
   title: z.string(),
   summary: z.string().nullable(),
   items: z.array(proposalItemSchema),
@@ -118,6 +118,7 @@ const proposalSchema = z.object({
   terms_note: z.string().nullable(),
   sent_at: z.string().nullable(),
   viewed_at: z.string().nullable(),
+  accepted_at: z.string().nullable(),
   declined_at: z.string().nullable(),
   decline_reason: z.string().nullable(),
   withdrawn_at: z.string().nullable(),
@@ -141,6 +142,14 @@ const leadSchema = z.object({
   responded_at: z.string().nullable(),
   declined_at: z.string().nullable(),
   decline_reason: z.enum(LEAD_DECLINE_REASONS).nullable(),
+  /** Filled only after the customer accepted this supplier's proposal or chose "Share my contact" (WP-3.4, BR-171). */
+  shared_contact: z.object({
+    name: z.string(),
+    email: z.string(),
+    mobile: z.string().nullable(),
+    shared_at: z.string(),
+    shared_via: z.enum(['proposal_accepted', 'customer_shared']),
+  }).nullable(),
   proposal: proposalSchema.nullable(),
 })
 const leadPageSchema = inquiryPageSchema.extend({ data: z.array(leadSchema) })
