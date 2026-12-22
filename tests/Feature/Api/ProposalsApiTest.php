@@ -11,6 +11,7 @@ use App\Models\ProposalItem;
 use App\Models\Supplier;
 use App\Models\SupplierProposal;
 use App\Models\User;
+use App\Support\LocalDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MatchingFixtures;
 use Tests\TestCase;
@@ -99,7 +100,7 @@ class ProposalsApiTest extends TestCase
             ->assertJsonValidationErrors(['items.0.quantity', 'items.0.unit_price'], 'error.details');
         $this->putJson($this->url(), $this->draft(['items' => [['description' => 'x', 'quantity' => '1.234', 'unit_price' => '1']]]))->assertJsonValidationErrors('items.0.quantity', 'error.details');
         $this->putJson($this->url(), $this->draft(['title' => str_repeat('t', 151)]))->assertJsonValidationErrors('title', 'error.details');
-        $this->putJson($this->url(), $this->draft(['valid_until' => now()->subDay()->toDateString()]))->assertJsonValidationErrors('valid_until', 'error.details');
+        $this->putJson($this->url(), $this->draft(['valid_until' => LocalDate::now()->subDay()->toDateString()]))->assertJsonValidationErrors('valid_until', 'error.details');
         // Valid no later than the event date (two months out in the fixture).
         $this->putJson($this->url(), $this->draft(['valid_until' => now()->addMonths(3)->toDateString()]))->assertJsonValidationErrors('valid_until', 'error.details');
         $this->putJson($this->url(), $this->draft(['valid_until' => $this->request->event_date->toDateString()]))->assertOk();

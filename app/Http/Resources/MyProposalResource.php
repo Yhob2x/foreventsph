@@ -8,6 +8,7 @@ use App\Enums\VerificationStatus;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Http\Resources\Supplier\SupplierProposalResource;
 use App\Models\SupplierProposal;
+use App\Support\LocalDate;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -61,7 +62,7 @@ class MyProposalResource extends JsonResource
     private function canAccept(): bool
     {
         return in_array($this->status, ProposalStatus::PENDING, true)
-            && $this->valid_until->toDateString() >= today()->toDateString()
+            && $this->valid_until->toDateString() >= LocalDate::today()
             && $this->eventRequest->status->isLive()
             && ! SupplierProposal::query()->where('event_request_id', $this->event_request_id)->where('status', ProposalStatus::Accepted)
                 ->whereHas('lead', fn ($q) => $q->where('supplier_category_id', $this->lead?->supplier_category_id))->exists();

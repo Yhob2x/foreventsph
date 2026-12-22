@@ -13,6 +13,7 @@ use App\Models\SupplierCategory;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
+use App\Support\LocalDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -81,7 +82,7 @@ class EventRequestService
     {
         $expired = 0;
         EventRequest::query()->whereIn('status', EventRequestStatus::LIVE)
-            ->whereDate('event_date', '<', today())
+            ->whereDate('event_date', '<', LocalDate::today())
             ->orderBy('id')
             ->chunkById(200, function ($requests) use (&$expired): void {
                 foreach ($requests as $request) {

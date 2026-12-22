@@ -13,6 +13,7 @@ use App\Models\Supplier;
 use App\Models\SupplierProposal;
 use App\Models\User;
 use App\Services\Proposals\ContactShareService;
+use App\Support\LocalDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MatchingFixtures;
 use Tests\TestCase;
@@ -124,7 +125,7 @@ class ContactShareApiTest extends TestCase
         $this->assertNull($this->lead($this->mine)->contact_shared_at);
 
         // Past its validity date (before the daily expiry job ran) → refused.
-        $late = $this->send($this->rival, $this->rivalOwner, now()->toDateString());
+        $late = $this->send($this->rival, $this->rivalOwner, LocalDate::today());
         $this->travel(1)->days();
         $this->accept($late)->assertStatus(409)->assertJsonPath('error.code', 'PROPOSAL_EXPIRED');
         $this->travelBack();

@@ -12,6 +12,7 @@ use App\Models\SupplierProposal;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
+use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -188,7 +189,7 @@ class ProposalService
     {
         $expired = 0;
         SupplierProposal::query()->whereIn('status', ProposalStatus::PENDING)
-            ->whereDate('valid_until', '<', today())
+            ->whereDate('valid_until', '<', LocalDate::today())
             ->chunkById(200, function ($proposals) use (&$expired): void {
                 foreach ($proposals as $proposal) {
                     DB::transaction(function () use ($proposal, &$expired): void {
@@ -242,7 +243,7 @@ class ProposalService
     /** Valid from today up to the event date (a calendar date, BR-184). */
     private function assertValidity(string $validUntil, EventRequest $request): void
     {
-        if ($validUntil < today()->toDateString()) {
+        if ($validUntil < LocalDate::today()) {
             throw ValidationException::withMessages(['valid_until' => 'The valid-until date has passed. Choose today or a later date.']);
         }
         if ($request->event_date !== null && $validUntil > $request->event_date->toDateString()) {

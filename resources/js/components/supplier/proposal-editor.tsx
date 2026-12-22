@@ -44,7 +44,8 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
   const proposal = lead.proposal
   const [form, setForm] = useState<ProposalInput>(() => fromProposal(proposal))
   const [editing, setEditing] = useState(false)
-  const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  // Manila calendar day, matching the server's valid_until rule.
+  const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
   const packages = useQuery({ queryKey: packagesKey(businessId), queryFn: () => getPackages(businessId), enabled: editing })
   const save = useMutation({
     mutationFn: async (andSend: boolean) => {

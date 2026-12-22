@@ -18,6 +18,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
 ### Added
 - `docs/qa/PHASE_3_QA.md`: matching rule → test map, contact-harvesting matrix, fixes, open owner items.
+- Fix: event-request date validation and expiry, inquiry event dates, and proposal `valid_until` validation, expiry and acceptance use the Manila calendar day (`LocalDate::today()`), not the UTC day (they ran up to 8 hours late); the proposal editor's date minimum follows.
 - Tests: `LeadMatchingApiTest` +2 (fairness spread over 20 requests; Manila month boundary of the cap), `AnalyticsApiTest` +2 (neutral ranking; new-year stat-date edge), `LeadInboxApiTest` +1 (deletion request expires leads and proposals), `Phase3LeakageApiTest` +1 (notices and both exports after a share; suspended customer); E2E-10 (WP-3.6) "Share my contact" with layout checks for the comparison, the proposal page and the Leads tab.
 
 ## 2026-12-23 - WP-3.5 Lead and profile analytics; admin KPI report

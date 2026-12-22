@@ -14,6 +14,7 @@ use App\Models\SupplierProposal;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
+use App\Support\LocalDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -50,7 +51,7 @@ class ContactShareService
             if (! in_array($proposal->status, ProposalStatus::PENDING, true)) {
                 throw new ApiException(409, 'PROPOSAL_NOT_PENDING', 'This proposal can no longer be accepted.');
             }
-            if ($proposal->valid_until->toDateString() < today()->toDateString()) {
+            if ($proposal->valid_until->toDateString() < LocalDate::today()) {
                 throw new ApiException(409, 'PROPOSAL_EXPIRED', 'This proposal is past its valid-until date and can no longer be accepted.');
             }
             if (! $request->status->isLive()) { // BR-189

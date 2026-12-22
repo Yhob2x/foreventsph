@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Supplier;
 
+use App\Support\LocalDate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 
@@ -28,7 +29,7 @@ class SaveProposalRequest extends FormRequest
         return [
             'title' => ['required', 'string', 'max:150'],
             'summary' => ['nullable', 'string', 'max:5000'],
-            'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.LocalDate::today()],
             'terms_note' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:'.self::MAX_ITEMS],
             'items.*.description' => ['required', 'string', 'max:500'],

@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\EventRequests\EventRequestService;
 use App\Services\Moderation\ContentReportService;
 use App\Services\Suppliers\SupplierVerificationService;
+use App\Support\LocalDate;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\RoleSeeder;
@@ -215,7 +216,7 @@ class NotificationsApiTest extends TestCase
 
         $requests->decide($submit(), $this->admin, EventRequestStatus::Closed, 'Handled');
         $requests->decide($submit(), $this->admin, EventRequestStatus::RejectedSpam, 'Spam');
-        $submit()->forceFill(['event_date' => now()->subDay()->toDateString()])->save();
+        $submit()->forceFill(['event_date' => LocalDate::now()->subDay()->toDateString()])->save();
         $requests->expireDue();
         $requests->cancel($submit(), $customer);
 

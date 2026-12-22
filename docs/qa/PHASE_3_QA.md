@@ -87,7 +87,7 @@ The admin KPI report (`/admin/kpis`, WP-3.5) shows the Phase 3 lead-quality figu
 7. **OD-11 consent wordings:** `proposal.share_contact_with_supplier` (draft-v1) and the event-request consent need legal review.
 8. **Masking limits.** `ContactMask` removes emails and phone numbers written in common forms in notes, decline reasons and search terms. It cannot catch everything (spelled-out numbers, social handles, "gmail dot com"). The stored text is unchanged; only the output is masked.
 9. **Deletion request cancels live requests (WP-3.6).** There is no account-restore flow, so a cancelled request stays cancelled; the customer would send a new one.
-10. **Calendar checks still on UTC (not in this WP's scope).** Event-request expiry (`event_date < today`) and proposal validity (`valid_until < today`) still use the app's UTC day, so they run up to 8 hours late in Manila. Same helper fix when the owner wants it.
+10. **Calendar checks on the Manila day (fixed 2026-12-23).** Event-request date validation and expiry, inquiry event dates, and proposal `valid_until` validation, expiry, accept and "still valid" now compare against `LocalDate::today()` (Asia/Manila), not the UTC day; the proposal editor's date minimum uses the Manila day too. Test: `EventRequestsApiTest::test_event_dates_follow_the_manila_calendar_day`.
 11. **No availability data.** §8.3 "not marked unavailable" has no data yet (`supplier_unavailable_dates` not built); every supplier is "unknown".
 
 ## 4. Verification (2026-12-23, worktree `foreventsph-wp`, branch `wp-2.11-content-reports`)

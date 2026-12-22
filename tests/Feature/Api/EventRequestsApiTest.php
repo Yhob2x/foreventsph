@@ -12,12 +12,14 @@ use App\Models\EventRequest;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Support\LocalDate;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -98,12 +100,12 @@ class EventRequestsApiTest extends TestCase
         $this->postJson($url, $this->payload(['categories' => []]))->assertUnprocessable()->assertJsonValidationErrors('categories', 'error.details');
         $this->postJson($url, $this->payload(['categories' => ['catering', 'photography', 'videography', 'sounds-and-lights', 'venues', 'hosts']]))->assertUnprocessable()->assertJsonValidationErrors('categories', 'error.details');
         $this->postJson($url, $this->payload(['categories' => ['not-a-category']]))->assertUnprocessable()->assertJsonValidationErrors('categories.0', 'error.details');
-        $this->postJson($url, $this->payload(['event_date' => now()->subDay()->toDateString()]))->assertUnprocessable()->assertJsonValidationErrors('event_date', 'error.details');
+        $this->postJson($url, $this->payload(['event_date' => LocalDate::now()->subDay()->toDateString()]))->assertUnprocessable()->assertJsonValidationErrors('event_date', 'error.details');
         $this->postJson($url, $this->payload(['location' => 'ilog']))->assertUnprocessable()->assertJsonValidationErrors('location', 'error.details');
         $this->postJson($url, $this->payload(['location' => 'negros-occidental']))->assertUnprocessable()->assertJsonValidationErrors('location', 'error.details');
         $this->postJson($url, $this->payload(['guest_count' => 0]))->assertUnprocessable()->assertJsonValidationErrors('guest_count', 'error.details');
         $this->postJson($url, $this->payload(['notes' => str_repeat('a', 2001)]))->assertUnprocessable()->assertJsonValidationErrors('notes', 'error.details');
-        $this->postJson($url, $this->payload(['event_date' => now()->toDateString(), 'budget_total' => null, 'notes' => null]))->assertCreated();
+        $this->postJson($url, $this->payload(['event_date' => LocalDate::today(), 'budget_total' => null, 'notes' => null]))->assertCreated();
         $this->assertSame(1, EventRequest::count());
     }
 
@@ -155,17 +157,30 @@ class EventRequestsApiTest extends TestCase
     public function test_expiry_command_expires_live_requests_after_the_event_date(): void
     {
         $past = $this->submit();
-        $today = $this->submit(overrides: ['event_date' => now()->toDateString()]);
+        $today = $this->submit(overrides: ['event_date' => LocalDate::today()]);
         $cancelled = $this->submit();
         $cancelled->forceFill(['status' => EventRequestStatus::Cancelled])->save();
         // Dates move into the past by hand, as time passing would.
-        EventRequest::whereKey([$past->id, $cancelled->id])->update(['event_date' => now()->subDay()->toDateString()]);
+        EventRequest::whereKey([$past->id, $cancelled->id])->update(['event_date' => LocalDate::now()->subDay()->toDateString()]);
 
         $this->artisan('event-requests:expire')->expectsOutput('Expired 1 event request(s).')->assertSuccessful();
         $this->assertSame(EventRequestStatus::Expired, $past->fresh()->status);
         $this->assertSame(EventRequestStatus::Submitted, $today->fresh()->status);
         $this->assertSame(EventRequestStatus::Cancelled, $cancelled->fresh()->status);
         $this->assertSame(['before' => 'submitted', 'after' => 'expired'], AuditLog::where('action', 'event_request.expired')->sole()->changes['status']);
+    }
+
+    public function test_event_dates_follow_the_manila_calendar_day(): void
+    {
+        // 2026-12-31 17:00 UTC is already 2027-01-01 in Manila.
+        $this->travelTo(Carbon::parse('2026-12-31 17:00:00', 'UTC'));
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload(['event_date' => '2026-12-31']))
+            ->assertStatus(422)->assertJsonValidationErrors('event_date', 'error.details');
+        $request = $this->submit(overrides: ['event_date' => '2027-01-01']);
+        EventRequest::whereKey($request->id)->update(['event_date' => '2026-12-31']);
+
+        $this->artisan('event-requests:expire')->expectsOutput('Expired 1 event request(s).')->assertSuccessful();
+        $this->assertSame(EventRequestStatus::Expired, $request->fresh()->status);
     }
 
     public function test_admin_endpoints_need_the_permission(): void
