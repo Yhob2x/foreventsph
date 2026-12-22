@@ -4,6 +4,7 @@ use App\Http\Controllers\PageController;
 use App\Http\Controllers\SharePreviewController;
 use App\Models\ConsentText;
 use App\Services\EventRequests\EventRequestService;
+use App\Services\Proposals\ContactShareService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -53,9 +54,15 @@ Route::middleware('auth')->group(function () {
     Route::inertia('/account/saved', 'account-saved')->name('account.saved');
     Route::inertia('/account/inquiries', 'account-inquiries')->name('account.inquiries');
     Route::inertia('/account/notifications', 'account-notifications')->name('account.notifications');
-    Route::inertia('/account/event-requests', 'account-event-requests')->name('account.event-requests');
+    // Both pages show the consent wording an accept or "Share my contact" is stored with (WP-3.4, BR-171).
+    Route::get('/account/event-requests', fn () => inertia('account-event-requests', [
+        'contactConsent' => ConsentText::current(ContactShareService::CONSENT_KEY)->value('body'),
+    ]))->name('account.event-requests');
     // Proposal notices link here (WP-3.3); the API checks ownership.
-    Route::get('/account/proposals/{ulid}', fn (string $ulid) => inertia('account-proposal', ['id' => $ulid]))
+    Route::get('/account/proposals/{ulid}', fn (string $ulid) => inertia('account-proposal', [
+        'id' => $ulid,
+        'contactConsent' => ConsentText::current(ContactShareService::CONSENT_KEY)->value('body'),
+    ]))
         ->where('ulid', '[0-9A-Za-z]{26}')->name('account.proposal');
     // The form shows the consent wording the request will be stored with (BR-132).
     Route::get('/account/event-requests/new', fn () => inertia('account-event-request-new', [

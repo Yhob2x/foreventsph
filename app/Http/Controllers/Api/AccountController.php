@@ -12,6 +12,7 @@ use App\Http\Requests\Api\Account\UpdateAccountRequest;
 use App\Http\Resources\MeResource;
 use App\Models\ContentReport;
 use App\Models\EventRequest;
+use App\Models\LeadDistribution;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
@@ -122,6 +123,18 @@ class AccountController extends Controller
                     'status' => ($eventRequest->status === EventRequestStatus::RejectedSpam ? EventRequestStatus::Closed : $eventRequest->status)->value,
                     'consent_given_at' => $eventRequest->consent_given_at?->toIso8601String(),
                     'submitted_at' => $eventRequest->created_at?->toIso8601String(),
+                ])->values()->all(),
+            // Contact shares (WP-3.4): which supplier can see the account contact, since when, why, and the consent wording version.
+            'contact_shares' => LeadDistribution::query()->whereNotNull('contact_shared_at')
+                ->whereHas('eventRequest', fn ($q) => $q->where('customer_user_id', $user->id))
+                ->with(['eventRequest', 'supplier' => fn ($q) => $q->withTrashed(), 'shareConsentText'])
+                ->orderByDesc('contact_shared_at')->orderByDesc('id')->get()
+                ->map(fn (LeadDistribution $lead) => [
+                    'event_request_id' => $lead->eventRequest->ulid,
+                    'supplier' => $lead->supplier?->name,
+                    'reason' => $lead->contact_shared_via->value,
+                    'shared_at' => $lead->contact_shared_at->toIso8601String(),
+                    'consent_version' => $lead->shareConsentText?->version,
                 ])->values()->all(),
             // In-app notifications (WP-2.7): the same display-safe fields as the notifications page.
             'notifications' => $user->notifications()->get()->map(fn (DatabaseNotification $n) => [

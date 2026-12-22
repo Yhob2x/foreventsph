@@ -125,14 +125,17 @@ Route::prefix('v1')
                 Route::post('/{ulid}/cancel', [MyEventRequestController::class, 'cancel'])->name('cancel');
                 // Proposals received (WP-3.3); drafts are never listed.
                 Route::get('/{ulid}/proposals', [MyProposalController::class, 'index'])->name('proposals');
+                // "Share my contact" with one supplier without accepting (WP-3.4, REQ-M24-03).
+                Route::post('/{ulid}/share-contact', [MyProposalController::class, 'shareContact'])->name('share-contact');
             });
 
-        // A proposal on the customer's own request (WP-3.3). Accepting comes with WP-3.4.
+        // A proposal on the customer's own request (WP-3.3); accepting it shares the contact (WP-3.4).
         Route::prefix('me/proposals')->name('me.proposals.')
             ->middleware(['auth:sanctum', 'active', 'role:customer'])
             ->group(function () {
                 Route::get('/{ulid}', [MyProposalController::class, 'show'])->name('show');
                 Route::post('/{ulid}/decline', [MyProposalController::class, 'decline'])->name('decline');
+                Route::post('/{ulid}/accept', [MyProposalController::class, 'accept'])->name('accept');
             });
 
         // Supplier business profile (M09). Members only, enforced by SupplierPolicy (non-members get 404).

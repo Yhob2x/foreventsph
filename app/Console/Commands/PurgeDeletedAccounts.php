@@ -43,7 +43,8 @@ class PurgeDeletedAccounts extends Command
                         PortfolioItem::withTrashed()->whereIn('id', $photoIds)->where('appreciations_count', '>', 0)->decrement('appreciations_count');
                         // Q-05 (owner 2026-12-22, OD-11 review pending): suppliers keep the inquiry; only the account link goes.
                         SupplierInquiry::withTrashed()->where('customer_user_id', $user->id)->update(['customer_user_id' => null]);
-                        // Event requests (WP-2.5) are seen by no supplier yet, so they go with the account (BR-291).
+                        // Event requests go with the account (BR-291), and with them their leads, proposals and every
+                        // contact share (WP-3.4), so no supplier can see this customer's contact afterwards.
                         // shortcut: the 12-months-after-event anonymization of live accounts is not built; add it with Phase 3 matching.
                         EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
                         // Reports the user filed stay for moderation history, without who filed them (WP-2.9).

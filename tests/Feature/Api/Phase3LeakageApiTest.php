@@ -15,7 +15,8 @@ use Tests\TestCase;
  * WP-3.2 leakage check (NFR-07, BR-170, US-M22-01): every supplier lead endpoint and the supplier's
  * notifications carry no customer contact or ids, no exact budget, nothing about other recipients and
  * nothing from `lead_matches`. WP-3.3: the same holds for the proposal endpoints, and the customer's
- * proposal endpoints show the supplier as a public card only.
+ * proposal endpoints show the supplier as a public card only. WP-3.4 (contact-harvesting gate): the customer's
+ * contact reaches a supplier only after that customer accepted its proposal or shared their contact with it.
  */
 class Phase3LeakageApiTest extends TestCase
 {
@@ -111,5 +112,86 @@ class Phase3LeakageApiTest extends TestCase
                 $this->assertStringNotContainsString($secret, (string) $response->getContent());
             }
         }
+    }
+
+    /** Every supplier-side response for its lead on this request, as one string. */
+    private function supplierView(Supplier $supplier, User $owner): string
+    {
+        $lead = LeadDistribution::where('supplier_id', $supplier->id)->where('event_request_id', $this->request->id)->sole();
+        $base = "/api/v1/supplier/businesses/{$supplier->ulid}/leads";
+        $this->actingAs($owner);
+
+        return implode("\n", [
+            (string) $this->getJson($base)->assertOk()->getContent(),
+            (string) $this->getJson("{$base}/{$lead->ulid}")->assertOk()->getContent(),
+            (string) $this->getJson('/api/v1/me/notifications')->assertOk()->getContent(),
+        ]);
+    }
+
+    private function assertSees(bool $expected, Supplier $supplier, User $owner, string $why): void
+    {
+        $json = $this->supplierView($supplier, $owner);
+        foreach (['Bea Secret', 'bea-secret@example.test', '09175550123'] as $secret) {
+            $this->assertSame($expected, str_contains($json, $secret), "{$why}: {$supplier->name} ".($expected ? 'should' : 'must not').' see '.$secret);
+        }
+    }
+
+    private function sendProposal(Supplier $supplier, User $owner): SupplierProposal
+    {
+        $lead = LeadDistribution::where('supplier_id', $supplier->id)->where('event_request_id', $this->request->id)->sole();
+        $url = "/api/v1/supplier/businesses/{$supplier->ulid}/leads/{$lead->ulid}/proposal";
+        $this->actingAs($owner)->putJson($url, ['title' => 'Coverage', 'valid_until' => now()->addWeek()->toDateString(),
+            'items' => [['description' => 'Photos', 'quantity' => 1, 'unit_price' => 1000]]])->assertOk();
+        $this->postJson("{$url}/send")->assertOk();
+
+        return SupplierProposal::where('supplier_id', $supplier->id)->latest('id')->firstOrFail();
+    }
+
+    public function test_contact_reaches_only_the_supplier_the_customer_chose(): void
+    {
+        $rival = Supplier::where('name', 'Rival Studio')->sole();
+        $rivalOwner = $this->member($rival, 'rival@example.test');
+
+        // Sending a proposal alone reveals nothing (BR-171, US-M22-03).
+        $mineProposal = $this->sendProposal($this->mine, $this->owner);
+        $this->sendProposal($rival, $rivalOwner);
+        $this->assertSees(false, $this->mine, $this->owner, 'after sending');
+        $this->assertSees(false, $rival, $rivalOwner, 'after sending');
+
+        // A refused accept (no consent) reveals nothing.
+        $this->actingAs($this->customer)->postJson("/api/v1/me/proposals/{$mineProposal->ulid}/accept")->assertUnprocessable();
+        $this->assertSees(false, $this->mine, $this->owner, 'without consent');
+
+        // Accept → that supplier only; the rival on the same request never sees it.
+        $this->actingAs($this->customer)->postJson("/api/v1/me/proposals/{$mineProposal->ulid}/accept", ['consent' => true])->assertOk();
+        $this->assertSees(true, $this->mine, $this->owner, 'after accept');
+        $this->assertSees(false, $rival, $rivalOwner, 'after another supplier was accepted');
+
+        // The share is recorded with the consent wording version and time.
+        $lead = LeadDistribution::where('supplier_id', $this->mine->id)->sole();
+        $this->assertNotNull($lead->contact_shared_at);
+        $this->assertNotNull($lead->contact_share_consent_text_id);
+
+        // The customer's proposal list still carries no supplier-private data or internal ids.
+        $customerJson = (string) $this->actingAs($this->customer)->getJson("/api/v1/me/event-requests/{$this->request->ulid}/proposals")->assertOk()->getContent();
+        foreach (['owner@example.test', 'rival@example.test', $lead->ulid, '"supplier_id', 'consent_text', '09175550123'] as $secret) {
+            $this->assertStringNotContainsString($secret, $customerJson);
+        }
+    }
+
+    public function test_declined_and_expired_leads_never_reveal(): void
+    {
+        $rival = Supplier::where('name', 'Rival Studio')->sole();
+        $rivalOwner = $this->member($rival, 'rival@example.test');
+        $lead = LeadDistribution::where('supplier_id', $this->mine->id)->sole();
+        $this->actingAs($this->owner)->postJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$lead->ulid}/decline")->assertOk();
+        $share = fn (Supplier $supplier) => $this->actingAs($this->customer)
+            ->postJson("/api/v1/me/event-requests/{$this->request->ulid}/share-contact", ['consent' => true, 'supplier' => $supplier->slug]);
+        $share($this->mine)->assertStatus(409);
+        $this->assertSees(false, $this->mine, $this->owner, 'declined lead');
+
+        $this->request->forceFill(['status' => 'cancelled'])->save();
+        $share($rival)->assertStatus(409);
+        $this->assertSees(false, $rival, $rivalOwner, 'expired lead');
     }
 }

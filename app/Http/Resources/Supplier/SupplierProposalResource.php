@@ -31,6 +31,7 @@ class SupplierProposalResource extends JsonResource
             'terms_note' => $this->terms_note,
             'sent_at' => $this->sent_at?->toIso8601String(),
             'viewed_at' => $this->viewed_at?->toIso8601String(),
+            'accepted_at' => $this->accepted_at?->toIso8601String(),
             'declined_at' => $this->declined_at?->toIso8601String(),
             'decline_reason' => ContactMask::mask($this->decline_reason),
             'withdrawn_at' => $this->withdrawn_at?->toIso8601String(),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Supplier;
 
+use App\Enums\UserStatus;
 use App\Models\LeadDistribution;
 use App\Models\SupplierCategory;
 use App\Support\Privacy\ContactMask;
@@ -12,7 +13,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * What a lead recipient sees before the customer acts (§8.5, BR-170, REQ-M22-01): event type, date,
  * town, guest count, budget band, requested services and notes. Explicit allowlist: never the customer's
  * name, phone, email or user id, never the exact budget (BR-172), never other recipients. Notes are shown
- * with emails and phone numbers masked (WP-3.3); the stored text is unchanged.
+ * with emails and phone numbers masked (WP-3.3); the stored text is unchanged. `shared_contact` (WP-3.4)
+ * is filled only after the customer accepted this supplier's proposal or chose "Share my contact" with it
+ * (BR-171), read from the customer's current account, and only while that account is active.
  *
  * @mixin LeadDistribution
  */
@@ -45,8 +48,26 @@ class SupplierLeadResource extends JsonResource
             'responded_at' => $this->responded_at?->toIso8601String(),
             'declined_at' => $this->declined_at?->toIso8601String(),
             'decline_reason' => $this->decline_reason?->value,
+            'shared_contact' => $this->sharedContact(),
             // The newest proposal for this lead, if any (WP-3.3).
             'proposal' => $this->whenLoaded('latestProposal', fn () => $this->latestProposal === null ? null : new SupplierProposalResource($this->latestProposal)),
+        ];
+    }
+
+    /** @return array{name: string, email: string, mobile: ?string, shared_at: string, shared_via: string}|null */
+    private function sharedContact(): ?array
+    {
+        $customer = $this->contact_shared_at === null ? null : $this->eventRequest->customer;
+        if ($customer === null || $customer->status !== UserStatus::Active || $customer->deletion_requested_at !== null) {
+            return null;
+        }
+
+        return [
+            'name' => $customer->name,
+            'email' => $customer->email,
+            'mobile' => $customer->profile?->mobile_number,
+            'shared_at' => $this->contact_shared_at->toIso8601String(),
+            'shared_via' => $this->contact_shared_via->value,
         ];
     }
 

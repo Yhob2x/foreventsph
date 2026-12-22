@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\LeadDistributionStatus;
 use App\Enums\ProposalStatus;
 use App\Enums\VerificationStatus;
 use App\Http\Resources\Public\PublicSupplierResource;
@@ -29,6 +30,11 @@ class MyProposalResource extends JsonResource
             'event_request_id' => $this->eventRequest->ulid,
             'status' => $this->status->value,
             'can_decline' => in_array($this->status, ProposalStatus::PENDING, true),
+            'can_accept' => $this->canAccept(),
+            // Whether this supplier can see the customer's contact (WP-3.4); never the contact itself here.
+            'contact_shared_at' => $this->lead?->contact_shared_at?->toIso8601String(),
+            'can_share_contact' => $this->lead !== null && $this->lead->contact_shared_at === null
+                && in_array($this->lead->status, LeadDistributionStatus::LIVE, true),
             'category' => $category === null ? null : ['slug' => $category->slug, 'name' => $category->name],
             'supplier' => [
                 'name' => $supplier->name,
@@ -45,8 +51,19 @@ class MyProposalResource extends JsonResource
             'terms_note' => $this->terms_note,
             'sent_at' => $this->sent_at?->toIso8601String(),
             'viewed_at' => $this->viewed_at?->toIso8601String(),
+            'accepted_at' => $this->accepted_at?->toIso8601String(),
             'declined_at' => $this->declined_at?->toIso8601String(),
             'decline_reason' => $this->decline_reason,
         ];
+    }
+
+    /** The same checks ContactShareService::accept makes (BR-184, BR-189, BR-188 provisional default). */
+    private function canAccept(): bool
+    {
+        return in_array($this->status, ProposalStatus::PENDING, true)
+            && $this->valid_until->toDateString() >= today()->toDateString()
+            && $this->eventRequest->status->isLive()
+            && ! SupplierProposal::query()->where('event_request_id', $this->event_request_id)->where('status', ProposalStatus::Accepted)
+                ->whereHas('lead', fn ($q) => $q->where('supplier_category_id', $this->lead?->supplier_category_id))->exists();
     }
 }

@@ -25,6 +25,7 @@ class SupplierProposal extends Model
             'valid_until' => 'date',
             'sent_at' => 'datetime',
             'viewed_at' => 'datetime',
+            'accepted_at' => 'datetime',
             'declined_at' => 'datetime',
             'withdrawn_at' => 'datetime',
             'expired_at' => 'datetime',

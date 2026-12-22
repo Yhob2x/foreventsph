@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ContactShareReason;
 use App\Enums\LeadDeclineReason;
 use App\Enums\LeadDistributionStatus;
 use App\Models\Concerns\HasPublicUlid;
@@ -26,6 +27,8 @@ class LeadDistribution extends Model
             'responded_at' => 'datetime',
             'declined_at' => 'datetime',
             'decline_reason' => LeadDeclineReason::class,
+            'contact_shared_at' => 'datetime',
+            'contact_shared_via' => ContactShareReason::class,
         ];
     }
 
@@ -45,6 +48,12 @@ class LeadDistribution extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(SupplierCategory::class, 'supplier_category_id');
+    }
+
+    /** The consent wording the customer agreed to when sharing their contact (WP-3.4). @return BelongsTo<ConsentText, $this> */
+    public function shareConsentText(): BelongsTo
+    {
+        return $this->belongsTo(ConsentText::class, 'contact_share_consent_text_id');
     }
 
     /** The supplier's newest proposal for this lead (WP-3.3); at most one is not withdrawn. @return HasOne<SupplierProposal, $this> */
