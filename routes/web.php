@@ -80,6 +80,15 @@ Route::prefix('admin')->middleware(['role.page:admin|super_admin,/admin/login', 
     Route::inertia('/two-factor', 'admin/two-factor')->name('admin.two-factor');
 });
 
+// PWA files (vite-plugin-pwa builds them into public/build); served from the root so the worker controls the whole site.
+Route::get('/sw.js', fn () => response()->file(public_path('build/sw.js'), [
+    'Content-Type' => 'application/javascript; charset=UTF-8',
+    'Cache-Control' => 'no-cache',
+]))->name('pwa.worker');
+Route::get('/manifest.webmanifest', fn () => response()->file(public_path('build/manifest.webmanifest'), [
+    'Content-Type' => 'application/manifest+json',
+]))->name('pwa.manifest');
+
 // Link previews for social sharing: Open Graph tags for crawlers, then a redirect to the supplier page.
 Route::get('/share/suppliers/{supplier:slug}', [SharePreviewController::class, 'supplier'])
     ->middleware('throttle:60,1')

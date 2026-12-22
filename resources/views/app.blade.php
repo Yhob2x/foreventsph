@@ -14,6 +14,7 @@
         {{-- Provisional favicon: final logo artwork pending owner approval. --}}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg">
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+        <link rel="manifest" href="/manifest.webmanifest">
         {{-- Not ready for search engines. Remove before public launch (docs/DEPLOYMENT.md). --}}
         <meta name="robots" content="noindex, nofollow">
 

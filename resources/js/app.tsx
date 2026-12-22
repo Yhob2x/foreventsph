@@ -18,3 +18,6 @@ void createInertiaApp({
   withApp: (app) => <QueryProvider>{app}</QueryProvider>,
   progress: { color: '#0057FF' },
 })
+
+// Installable app (PWA): the worker caches built assets only.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js', { scope: '/' })
