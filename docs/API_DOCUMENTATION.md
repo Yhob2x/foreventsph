@@ -458,7 +458,7 @@ All endpoints are public and use published supplier slugs. A supplier is discove
 
 | Method | Path | Query / behaviour | Success |
 |---|---|---|---|
-| GET | `/suppliers` | `q`, `category`, `location`, `event`, `max_price`, `verified`, `sort`, `page`, `per_page` | `200` paginated `data` |
+| GET | `/suppliers` | `q`, `category`, `location`, `event`, `max_price`, `verified`, `guests`, `attr` (WP-2.12, §5.14), `sort`, `page`, `per_page` | `200` paginated `data` |
 | GET | `/categories/{slug}/suppliers` | Category-scoped listing; accepts the other discovery filters | `200` paginated `data` |
 | GET | `/locations/{slug}/suppliers` | Service-area listing; a province includes its active direct city/municipality children | `200` paginated `data` |
 | GET | `/suppliers/{slug}` | Public business profile, active services/packages, service areas, event types, ready/approved/visible portfolio images and video links, and event albums | `200 { data: Supplier }`; `404` when ineligible |
@@ -526,6 +526,48 @@ The endpoint validates and stores consent against the current `inquiry.share_wit
 - Resolving sets `status`, `resolved_by_user_id`, `resolved_at`, `resolution_note` on this report **and every other unresolved report on the same target**, in one transaction. `remove_item` (photo/video reports only, else `422 NOT_A_PORTFOLIO_ITEM`) sets the item's `moderation_status = removed`, so it leaves the feed and profile. `suspend_supplier` calls the existing suspend transition (`SupplierVerificationService::publicationDecision`) with the note as reason; an already suspended supplier is left as is. A resolved report returns `409 REPORT_ALREADY_RESOLVED`.
 - Audit: `content_report.dismissed` / `content_report.actioned` (action, target type, supplier id, item id, resolved report ids), `portfolio.removed`, and `supplier.suspended` from the existing flow. No reporter email.
 - The supplier's own portfolio list already returns `moderation_status`; a removed item shows "Removed by foreventsPh" and keeps its cap slot until deleted. Suppliers never see reports or reporters.
+
+### 5.14 Category details, guests filter and presentation — implemented (WP-2.12)
+
+Category architecture §5–§7 (`docs/audit/foreventsph-category-portfolio-architecture.md`). Only the `supplier` scope is used; album, service and package scopes are WP-2.13.
+
+**Public**
+
+| Method | Path | Query / behaviour | Success |
+|---|---|---|---|
+| GET | `/categories/{slug}` | Adds `presentation` (`gallery`\|`menu`\|`venue`\|`catalog`\|`performer`), `guest_filter` (true for menu/venue presentations and `event-coordinators`) and `filters[] { key, label, value_type, options[] { key, label } }` (active, filterable, supplier-scope details with active options; booleans have no options). The list endpoint `/categories` adds `presentation` only | `200 { data }` |
+| GET | `/suppliers`, `/categories/{slug}/suppliers`, `/locations/{slug}/suppliers` | New `guests` (integer 1–65535) and `attr` (`key:option,key2:option`, max 500 chars) | `200` paginated |
+| GET | `/portfolio` | Same `guests` and `attr`, supplier-level (a photo matches when its supplier does); `attr` needs `category` | `200` |
+
+- `guests=N` keeps suppliers with an active, non-deleted package where `max_guests >= N`, or `max_guests IS NULL AND min_guests <= N`, **and** suppliers whose active packages state no guest numbers. With `sort=relevance` (default) the matches come first; other sorts keep their own order. Index `supplier_packages(supplier_id, is_active, max_guests)`.
+- `attr`: needs exactly one category (`category` param, or the category route); otherwise `422` on `attr`. At most 6 pairs. Options of one detail are OR, different details AND; a boolean detail takes `key:yes`. Unknown or inactive keys, non-filterable details and unknown options are `422` field messages on `attr`. Details only narrow the list; they never change the relevance order.
+- `PublicSupplierResource` (cards and profile) adds `presentation` (the primary category's), `highlights` (strings, primary category, admin order; for menu/venue presentations a first "Serves up to N guests" / "Up to N guests" from the largest active package `max_guests`) and `attributes[] { category { slug, name }, items[] { key, label, values[] } }` per assigned active category. Values of inactive details or options are left out. No ids. All of it is shown "as stated by the supplier"; the Verified badge does not cover it.
+
+**Supplier** (`role:supplier`, `SupplierPolicy`; non-members `404`)
+
+| Method | Path | Body | Success |
+|---|---|---|---|
+| GET | `/supplier/businesses/{ulid}/attributes` | — | `200 { data: [{ slug, name, presentation, is_primary, attributes[] { key, label, value_type, unit, options[] { key, label }, value } }] }` per assigned active category, primary first |
+| PUT | `/supplier/businesses/{ulid}/attributes` | `category` (slug of one of this business's active categories), `values` (object: detail key → value; keys left out are cleared). `single`: option key; `multi`: list of option keys; `integer`: whole number 0–1,000,000; `boolean`: `true`/`false` | `200` same as GET |
+
+- `422`: `category` (not this business's), `values` (unknown key), `values.{key}` (wrong type, inactive or foreign option, negative number). Suspended businesses `403 SUPPLIER_SUSPENDED`.
+- Runs in a transaction with a supplier row lock; audited `supplier.attributes_replaced` (`category_id`, `attribute_ids` only).
+- `PUT /categories` (selection) now deletes the removed categories' detail values in the same transaction.
+- The business resource's `categories[]` add `presentation`; `completeness.missing` may include a **non-scored** item `{ key: "attributes", label: "Add details for {main category}" }` while the main category has active details and none are set. The score is unchanged.
+
+**Admin** (`can:taxonomy.manage`; scoped bindings: a detail must belong to the category, a choice to the detail, else `404`)
+
+| Method | Path | Body | Success |
+|---|---|---|---|
+| GET | `/admin/categories/{slug}/attributes` | — | `200 { data: [{ id, key, label, scope, value_type, unit, is_filterable, is_active, sort_order, used_count, options[] { id, key, label, is_active, sort_order, used_count } }] }` |
+| POST | `/admin/categories/{slug}/attributes` | `label` (required), `value_type` (required: `single`\|`multi`\|`integer`\|`boolean`), optional `key` (slug, unique per category; generated from the label), `unit` (≤16), `is_filterable`, `is_active`, `sort_order`, `scope` (`supplier` only) | `201 { data }` |
+| PATCH | `/admin/categories/{slug}/attributes/{id}` | `label`, `unit`, `is_filterable`, `is_active`, `sort_order` (`key` and `value_type` are fixed) | `200 { data }` |
+| POST | `/admin/categories/{slug}/attributes/{id}/options` | `label` (required), optional `key`, `sort_order`, `is_active`; single/multi details only | `201 { data }` |
+| PATCH | `/admin/categories/{slug}/attributes/{id}/options/{optionId}` | `label`, `is_active`, `sort_order` | `200 { data }` |
+
+- No delete: details and choices are deactivated. At most 3 active filterable details per category; `integer` details cannot be filters (`422 is_filterable`).
+- `PATCH /admin/categories/{slug}` and `POST /admin/categories` accept `presentation`; the admin category resource returns it.
+- Audit: `taxonomy.attribute.created/updated`, `taxonomy.attribute_option.created/updated` (ids and field names).
 
 ---
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**

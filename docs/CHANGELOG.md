@@ -2,6 +2,28 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-2.12 Category details, filters and presentation
+
+### Added
+- Category **Rentals & Equipment** (`rentals`, icon `chair`, presentation `catalog`) in `SupplierCategorySeeder`; gowns and attire are a Rentals specialty (CAT-1).
+- `supplier_categories.presentation` (`gallery`, `menu`, `venue`, `catalog`, `performer`; enum `CategoryPresentation`), set for catering and cakes (menu), venues (venue), sounds-lights and rentals (catalog), hosts-entertainment (performer). Admins change it in the category dialog ("Profile emphasis").
+- Category details: `category_attributes`, `category_attribute_options`, `supplier_attribute_values` (category architecture §5.1–5.2). `CategoryAttributeSeeder` seeds the proposed specialty and filter lists for all 11 categories as admin-editable definitions (CAT-4), at most 3 filters per category; no values for any supplier. Admin **Details** button on Categories: add a detail (several choices, one choice, yes, number), rename, use as filter, deactivate; add or deactivate choices. Nothing is deleted.
+- Supplier editor: **Details for {category}** sections in Edit profile info (chips, number with unit, switch), saved per category, labelled "as stated by you"; a venue is reminded to show its address. Checklist item "Add details for {main category}" (not scored).
+- Public: profile highlights (chips in the info column, "As stated by the supplier"), a Details list on About, default tab **Menus & packages** (menu) or **Catalog** (catalog) instead of Work, supplier card line "Category · one highlight", menu and catalog category pages open on Suppliers.
+- Filters: **Guests** (menu and venue categories, coordinators) and **{Category} details** (one category selected; collapsed on phones) in the Filter panel; URL params `guests` and `attr=key:option,…` on suppliers and the feed. Suppliers without guest numbers stay listed after matches; details only narrow the list and never change the order.
+- API: see `docs/API_DOCUMENTATION.md` §5.14.
+- Migration `2026_12_23_100000_create_category_attributes_tables` (additive; adds index `supplier_packages(supplier_id, is_active, max_guests)`).
+
+### Changed
+- Removing a category from a business deletes its detail values in the same transaction.
+- Icon hints no longer say Lucide (icons are Dafyn).
+
+### Decided
+- Owner (2026-12-23): CAT-1 gowns and attire = a Rentals specialty; CAT-2 WP-2.12 approved; CAT-3 video links count toward the cap (built in WP-2.10); CAT-4 the proposed lists are admin-editable seeds.
+
+### Not built (WP-2.13)
+- Album-scope details (theme tags, `portfolio_album_attribute_values`), service/package `specs`, the catalog grid, before/after `pairs` layout.
+
 ## 2026-12-22 - WP-2.11 Content reports
 
 ### Added
