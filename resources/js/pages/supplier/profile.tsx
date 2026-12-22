@@ -23,6 +23,7 @@ import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
 import { getPortfolio, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
+import { SupplierLeadsPage } from '@/pages/supplier/leads'
 import { SupplierOverviewPage } from '@/pages/supplier/overview'
 import { SupplierPortfolioPage } from '@/pages/supplier/portfolio'
 import { SupplierServicesPackagesPage } from '@/pages/supplier/services-packages'
@@ -33,6 +34,7 @@ const TABS = [
   { label: 'Work', path: '' },
   { label: 'Services', path: '/services' },
   { label: 'Inquiries', path: '/inquiries' },
+  { label: 'Leads', path: '/leads' },
   { label: '|', path: '', divider: true },
   { label: 'Verification', path: '/verification' },
   { label: 'Dashboard', path: '/dashboard' },
@@ -43,6 +45,7 @@ const TAB_PAGES: Record<string, ComponentType> = {
   photos: SupplierPortfolioPage,
   services: SupplierServicesPackagesPage,
   inquiries: SupplierInquiriesPage,
+  leads: SupplierLeadsPage,
   verification: SupplierVerificationPage,
   dashboard: SupplierOverviewPage,
 }

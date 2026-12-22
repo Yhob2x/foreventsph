@@ -6,7 +6,7 @@ import { layoutFor } from '@/layouts/layout-for'
 
 const pages = import.meta.glob<{ default: ComponentType<Record<string, unknown>> }>('/resources/js/pages/**/*.tsx', { eager: true })
 
-const TABS = 'photos|services|inquiries|verification|dashboard'
+const TABS = 'photos|services|inquiries|leads|verification|dashboard'
 
 /** URL → Inertia page, mirroring routes/web.php (without its guards and redirects). */
 const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unknown>][] = [

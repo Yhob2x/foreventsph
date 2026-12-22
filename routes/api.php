@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\Supplier\BusinessImageController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
 use App\Http\Controllers\Api\Supplier\EntitlementController;
 use App\Http\Controllers\Api\Supplier\InquiryController;
+use App\Http\Controllers\Api\Supplier\LeadController;
 use App\Http\Controllers\Api\Supplier\PackageController;
 use App\Http\Controllers\Api\Supplier\PortfolioAlbumController;
 use App\Http\Controllers\Api\Supplier\PortfolioController;
@@ -145,6 +146,10 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
                 Route::get('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'show'])->name('inquiries.show');
                 Route::patch('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');
+                // Lead inbox (WP-3.2): limited fields, no customer contact (§8.5).
+                Route::get('/{supplier:ulid}/leads', [LeadController::class, 'index'])->name('leads.index');
+                Route::get('/{supplier:ulid}/leads/{lead}', [LeadController::class, 'show'])->name('leads.show');
+                Route::post('/{supplier:ulid}/leads/{lead}/decline', [LeadController::class, 'decline'])->name('leads.decline');
                 Route::get('/{supplier:ulid}/services', [ServiceController::class, 'index'])->name('services.index');
                 Route::post('/{supplier:ulid}/services', [ServiceController::class, 'store'])->name('services.store');
                 Route::patch('/{supplier:ulid}/services/{service}', [ServiceController::class, 'update'])->name('services.update');

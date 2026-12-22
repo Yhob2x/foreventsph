@@ -17,6 +17,7 @@ const eventRequestSchema = z.object({
   notes: z.string().nullable(),
   // Real lead count only; never which suppliers.
   suppliers_found: z.number(),
+  suppliers_declined: z.number(),
   // Requested services nobody matched, once matching ran (BR-158).
   unmatched_categories: z.array(z.string()),
   created_at: z.string().nullable(),

@@ -1,0 +1,202 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { FormAlert } from '@/components/auth/form-alert'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useActiveBusiness } from '@/hooks/use-active-business'
+import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
+import { declineLead, getLead, getLeads, LEAD_DECLINE_REASONS, leadsKey, type LeadDeclineReason, type SupplierLead } from '@/lib/supplier/api'
+
+const STATUS_LABEL: Record<SupplierLead['status'], string> = {
+  delivered: 'New',
+  viewed: 'Viewed',
+  declined: 'Declined',
+  expired: 'No longer open',
+}
+
+const REASON_LABEL: Record<LeadDeclineReason, string> = {
+  not_available: 'Not available on that date',
+  outside_area: 'Outside my service area',
+  budget_too_low: 'Budget too low',
+  not_a_fit: 'Not a fit for my services',
+  other: 'Other',
+}
+
+type Filter = SupplierLead['status'] | 'all'
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  ...(Object.entries(STATUS_LABEL) as [SupplierLead['status'], string][]).map(([key, label]) => ({ key, label })),
+]
+const chip = (on: boolean) => `inline-flex h-11 items-center rounded-full border px-4 text-sm font-semibold ${on ? 'border-foreground bg-foreground text-white' : 'border-border hover:bg-muted'}`
+const date = (value: string | null) => value
+  ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
+  : 'Not specified'
+const PRIVACY = 'Customer contact details are shared only if the customer chooses you.'
+
+/** Supplier lead inbox (WP-3.2, UI_UX_GUIDELINES §11): list with status filters, detail beside it (stacked on mobile). */
+export function SupplierLeadsPage() {
+  usePageTitle('Leads')
+  const { active } = useActiveBusiness()
+  const client = useQueryClient()
+  const [filter, setFilter] = useState<Filter>('all')
+  const [page, setPage] = useState(1)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [declining, setDeclining] = useState(false)
+  const [reason, setReason] = useState<LeadDeclineReason | ''>('')
+  const status = filter === 'all' ? undefined : filter
+  const list = useQuery({
+    queryKey: [...leadsKey(active?.id ?? ''), { status, page }],
+    queryFn: () => getLeads(active!.id, { status, page }),
+    enabled: !!active?.id,
+    placeholderData: keepPreviousData,
+  })
+  const detail = useQuery({
+    queryKey: [...leadsKey(active?.id ?? ''), 'detail', selectedId],
+    queryFn: () => getLead(active!.id, selectedId!),
+    enabled: !!active?.id && !!selectedId,
+  })
+  const listed = list.data?.data.find((item) => item.id === selectedId)
+  // Opening marks a new lead viewed on the server; refresh the list so its badge follows.
+  useEffect(() => {
+    if (active?.id && detail.data && listed && detail.data.status !== listed.status) void client.invalidateQueries({ queryKey: [...leadsKey(active.id), { status, page }] })
+  }, [active?.id, client, detail.data, listed, page, status])
+  const decline = useMutation({
+    mutationFn: () => declineLead(active!.id, selectedId!, reason || null),
+    onSuccess: (lead) => {
+      setDeclining(false)
+      client.setQueryData([...leadsKey(active!.id), 'detail', lead.id], lead)
+      return client.invalidateQueries({ queryKey: leadsKey(active!.id) })
+    },
+  })
+  const choose = (next: Filter) => {
+    setFilter(next)
+    setPage(1)
+  }
+
+  if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
+  if (list.isPending) return <p role="status" className="px-4 py-8 text-muted-foreground sm:px-6">Loading leads…</p>
+  if (list.isError) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
+
+  const leads = list.data.data
+  const { current_page: current, last_page: last } = list.data.meta
+  const lead = detail.data ?? listed
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">Leads</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Event requests foreventsPh matched to {active.name}. {PRIVACY}</p>
+        </div>
+        <span className="text-sm text-muted-foreground">{list.data.meta.total} total</span>
+      </div>
+
+      <div role="group" aria-label="Filter by status" className="mt-6 flex flex-wrap gap-2">
+        {FILTERS.map((item) => (
+          <button key={item.key} type="button" aria-pressed={filter === item.key} onClick={() => choose(item.key)} className={chip(filter === item.key)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {leads.length === 0 ? (
+        <div className="mt-6 rounded-lg border border-border p-5 sm:p-6">
+          <h3 className="text-lg font-medium">{filter === 'all' ? 'No leads yet' : `No ${STATUS_LABEL[filter].toLowerCase()} leads`}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {filter === 'all' ? 'When a customer’s event request matches your services and area, it appears here.' : 'Leads with this status appear here.'}
+          </p>
+        </div>
+      ) : (
+        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <ul className="grid content-start gap-3" aria-label="Leads">
+            {leads.map((item) => (
+              <li key={item.id}>
+                <button type="button" aria-current={item.id === selectedId ? 'true' : undefined} onClick={() => setSelectedId(item.id)}
+                  className={`w-full rounded-lg border p-4 text-left hover:bg-muted ${item.id === selectedId ? 'border-foreground' : 'border-border'}`}>
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="font-semibold">{item.category ?? 'Event request'} · {item.event_type ?? 'Event'}</span>
+                    <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs font-medium">{STATUS_LABEL[item.status]}</span>
+                  </span>
+                  <span className="mt-1 block text-sm text-muted-foreground">{date(item.event_date)} · {item.location ?? 'Location not specified'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <section aria-label="Lead details" className="rounded-lg border border-border p-5">
+            {!lead ? (
+              <p className="text-sm text-muted-foreground">Select a lead to see the event details.</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-semibold">{lead.category ?? 'Event request'} for a {lead.event_type ?? 'event'}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">Received {date(lead.received_at)}</p>
+                  </div>
+                  <span className="flex items-center gap-3">
+                    <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{STATUS_LABEL[lead.status]}</span>
+                    {/* Kept at the top: the floating profile checklist can cover the bottom of the page. */}
+                    {(lead.status === 'delivered' || lead.status === 'viewed') && (
+                      <Button type="button" variant="outline" className="h-11" onClick={() => { setReason(''); decline.reset(); setDeclining(true) }}>Decline</Button>
+                    )}
+                  </span>
+                </div>
+                <dl className="mt-4 grid gap-3 rounded-md bg-muted/40 p-4 text-sm sm:grid-cols-2">
+                  <div><dt className="text-muted-foreground">Event date</dt><dd className="font-medium">{date(lead.event_date)}</dd></div>
+                  <div><dt className="text-muted-foreground">Town or city</dt><dd className="font-medium">{lead.location ?? 'Not specified'}</dd></div>
+                  <div><dt className="text-muted-foreground">Guests</dt><dd className="font-medium">{lead.guest_count ?? 'Not specified'}</dd></div>
+                  <div><dt className="text-muted-foreground">Budget</dt><dd className="font-medium">{lead.budget_band ?? 'Not specified'}</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-muted-foreground">Services requested</dt><dd className="font-medium">{lead.requested_services.join(', ')}</dd></div>
+                </dl>
+                {lead.notes && (
+                  <div className="mt-4">
+                    <h4 className="text-sm font-medium">Notes from the customer</h4>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{lead.notes}</p>
+                  </div>
+                )}
+                <p className="mt-4 text-sm text-muted-foreground">{PRIVACY}</p>
+                {lead.status === 'declined' && (
+                  <p className="mt-3 text-sm text-muted-foreground">You declined this lead{lead.decline_reason ? `: ${REASON_LABEL[lead.decline_reason].toLowerCase()}` : ''}.</p>
+                )}
+                {lead.status === 'expired' && <p className="mt-3 text-sm text-muted-foreground">This request is no longer open.</p>}
+                {detail.isError && <div className="mt-4"><FormAlert error={toApiError(detail.error)} /></div>}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      {last > 1 && (
+        <nav aria-label="Lead pages" className="mt-6 flex items-center justify-between gap-3">
+          <Button type="button" variant="outline" className="h-11" disabled={current <= 1 || list.isFetching} onClick={() => setPage(current - 1)}>Previous</Button>
+          <span className="text-sm text-muted-foreground">Page {current} of {last}</span>
+          <Button type="button" variant="outline" className="h-11" disabled={current >= last || list.isFetching} onClick={() => setPage(current + 1)}>Next</Button>
+        </nav>
+      )}
+
+      <Dialog open={declining} onOpenChange={setDeclining}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Decline this lead?</DialogTitle>
+            <DialogDescription>Declining is free. The customer is not told who declined.</DialogDescription>
+          </DialogHeader>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Reason (optional)
+            <select value={reason} onChange={(event) => setReason(event.target.value as LeadDeclineReason | '')} className="h-11 rounded-md border border-input bg-background px-3 font-normal">
+              <option value="">No reason</option>
+              {LEAD_DECLINE_REASONS.map((value) => <option key={value} value={value}>{REASON_LABEL[value]}</option>)}
+            </select>
+          </label>
+          {decline.isError && <FormAlert error={toApiError(decline.error)} />}
+          <DialogFooter>
+            <Button type="button" variant="outline" size="lg" onClick={() => setDeclining(false)}>Keep lead</Button>
+            <Button type="button" size="lg" disabled={decline.isPending} onClick={() => decline.mutate()}>{decline.isPending ? 'Declining…' : 'Decline lead'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+export default SupplierLeadsPage

@@ -131,8 +131,9 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
           </label>
         </div>
         <label className={labelClass}>Notes (optional)
-          <textarea name="notes" maxLength={2000} rows={4} className={fieldClass} placeholder="Venue, timing or anything else that helps…" />
+          <textarea name="notes" maxLength={2000} rows={4} className={fieldClass} placeholder="Venue, timing or anything else that helps…" aria-describedby="notes-hint" />
         </label>
+        <p id="notes-hint" className="-mt-2 text-xs text-muted-foreground">Matched suppliers see these notes. Don't add your name, phone or email here.</p>
         <label className="flex items-start gap-3 text-sm text-muted-foreground">
           <input name="consent" type="checkbox" required className="mt-1 size-4 accent-primary" />
           <span>{consent}</span>

@@ -4,9 +4,11 @@ namespace App\Services\EventRequests;
 
 use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
+use App\Enums\LeadMatchReason;
 use App\Enums\VerificationStatus;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
+use App\Models\LeadMatch;
 use App\Models\PlatformSetting;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
@@ -21,7 +23,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Matching engine (WP-3.1, MASTER_BLUEPRINT §8.3/§8.4, BR-150..BR-159). For each requested category it
  * picks up to N eligible suppliers (platform setting, OD-15), ranks them by §7.4 relevance, breaks ties by
- * fewest leads in the last 7 days, and stores one `lead_distributions` row per recipient.
+ * fewest leads in the last 7 days, and stores one `lead_distributions` row per recipient. Since WP-3.2 it also
+ * upserts one `lead_matches` row per supplier considered (offers the category) with its rank inputs and the
+ * first criterion it failed, in the same transaction (BR-156).
  *
  * Idempotent: the request row is locked, suppliers already holding the request are skipped, the unique
  * (request, supplier) key backs that up, and candidate supplier rows are locked so the monthly cap holds
@@ -76,22 +80,49 @@ class LeadMatchingService
         $holding = $existing->pluck('supplier_id')->flip()->all();
         $perCategory = $existing->countBy('supplier_category_id')->all();
 
-        $candidates = $locked->categories->mapWithKeys(fn (SupplierCategory $category) => [$category->id => $this->candidates($locked, $category)]);
-        $ids = $candidates->flatten(1)->pluck('id')->unique()->values();
+        $evaluated = $locked->categories->mapWithKeys(fn (SupplierCategory $category) => [$category->id => $this->candidates($locked, $category)]);
+        $ids = $evaluated->flatMap(fn (array $pair) => $pair[0]->pluck('id'))->unique()->values();
         // Lock in id order so concurrent runs for different requests cannot exceed a supplier's monthly cap.
         Supplier::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
         $thisMonth = $this->leadCounts($ids, now('Asia/Manila')->startOfMonth()->utc());
         $lastWeek = $this->leadCounts($ids, now()->subDays(7));
 
+        $leadFor = $existing->keyBy(fn (LeadDistribution $lead) => $lead->supplier_category_id.':'.$lead->supplier_id);
         $new = collect();
+        $matches = [];
+        $row = function (int $categoryId, int $supplierId, ?LeadMatchReason $reason, ?int $rank = null, ?array $criteria = null, ?int $leadId = null) use (&$matches, $locked): void {
+            $matches[] = [
+                'event_request_id' => $locked->id, 'supplier_category_id' => $categoryId, 'supplier_id' => $supplierId,
+                'lead_distribution_id' => $leadId, 'is_selected' => $leadId !== null, 'rank_position' => $rank,
+                'exclusion_reason' => $reason?->value, 'criteria' => $criteria === null ? null : json_encode($criteria),
+                'matched_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ];
+        };
         foreach ($locked->categories as $category) {
+            [$eligible, $excluded] = $evaluated[$category->id];
+            foreach ($excluded as $supplierId => $reason) {
+                // A supplier that already holds this category's lead stays recorded as selected.
+                $held = $leadFor->get($category->id.':'.$supplierId);
+                $row($category->id, $supplierId, $held ? null : $reason, leadId: $held?->id);
+            }
             $slots = $limits['suppliers_per_category'] - ($perCategory[$category->id] ?? 0);
-            foreach ($this->rank($candidates[$category->id], $lastWeek, $locked) as $supplier) {
-                if ($slots <= 0) {
-                    break;
+            foreach ($this->rank($eligible, $lastWeek, $locked) as $position => $supplier) {
+                $criteria = $this->criteria($supplier, $locked) + ['leads_last_7_days' => $lastWeek[$supplier->id] ?? 0];
+                if ($held = $leadFor->get($category->id.':'.$supplier->id)) {
+                    $row($category->id, $supplier->id, null, $position + 1, $criteria, $held->id);
+
+                    continue;
                 }
-                // §8.3.6: not already holding this request, and within the monthly cap.
-                if (isset($holding[$supplier->id]) || ($thisMonth[$supplier->id] ?? 0) >= $limits['monthly_lead_cap']) {
+                // §8.3.6: not already holding this request, and within the monthly cap; then N per category.
+                $reason = match (true) {
+                    isset($holding[$supplier->id]) => LeadMatchReason::AlreadyHolding,
+                    ($thisMonth[$supplier->id] ?? 0) >= $limits['monthly_lead_cap'] => LeadMatchReason::LeadCap,
+                    $slots <= 0 => LeadMatchReason::CapReached,
+                    default => null,
+                };
+                if ($reason !== null) {
+                    $row($category->id, $supplier->id, $reason, $position + 1, $criteria);
+
                     continue;
                 }
                 $lead = new LeadDistribution;
@@ -99,16 +130,21 @@ class LeadMatchingService
                     'event_request_id' => $locked->id,
                     'supplier_id' => $supplier->id,
                     'supplier_category_id' => $category->id,
-                    'status' => LeadDistributionStatus::Sent,
+                    'status' => LeadDistributionStatus::Delivered,
                     'category_rank' => ($perCategory[$category->id] ?? 0) + 1,
                     'distributed_at' => now(),
                 ])->save();
+                $row($category->id, $supplier->id, null, $position + 1, $criteria, $lead->id);
                 $holding[$supplier->id] = true;
                 $thisMonth[$supplier->id] = ($thisMonth[$supplier->id] ?? 0) + 1;
                 $perCategory[$category->id] = ($perCategory[$category->id] ?? 0) + 1;
                 $slots--;
                 $new->push([$supplier, $category]);
             }
+        }
+        foreach (array_chunk($matches, 500) as $chunk) {
+            LeadMatch::query()->upsert($chunk, ['event_request_id', 'supplier_category_id', 'supplier_id'],
+                ['lead_distribution_id', 'is_selected', 'rank_position', 'exclusion_reason', 'criteria', 'matched_at', 'updated_at']);
         }
 
         $total = $existing->count() + $new->count();
@@ -131,34 +167,68 @@ class LeadMatchingService
     }
 
     /**
-     * §8.3 filters, in order: offers the category; serves the location (the town, or its whole province, §7.3);
-     * no availability data exists yet (`supplier_unavailable_dates` is not built), so everyone is "unknown";
-     * budget-compatible when both sides have prices; published, not suspended, verified (setting);
-     * `leads.matching` entitlement. Guests mirror discovery: a supplier whose packages state guest numbers
-     * must fit; one without guest data stays in, ranked lower.
+     * §8.3 filters, in order, over every supplier offering the category: serves the location (the town, or its
+     * whole province, §7.3); no availability data exists yet (`supplier_unavailable_dates` is not built), so
+     * everyone is "unknown"; budget-compatible when both sides have prices; guests mirror discovery (a supplier
+     * whose packages state guest numbers must fit; one without guest data stays in, ranked lower); published
+     * and not suspended; verified (setting); `leads.matching` entitlement. Each excluded supplier keeps the
+     * first criterion it failed (BR-156).
      *
-     * @return Collection<int, Supplier>
+     * @return array{0: Collection<int, Supplier>, 1: array<int, LeadMatchReason>} eligible suppliers, excluded id => reason
      */
-    private function candidates(EventRequest $request, SupplierCategory $category): Collection
+    private function candidates(EventRequest $request, SupplierCategory $category): array
     {
         $town = $request->location;
         $areas = array_values(array_filter([$town->id, $town->parent_id ?? $town->province_id]));
         $tolerance = (float) PlatformSetting::valueOf('lead_budget_tolerance', 1.2);
         $maxPrice = $request->budget_total === null ? null : (float) $request->budget_total * $tolerance;
         $guests = (int) $request->guest_count;
+        $verifiedOnly = (bool) PlatformSetting::valueOf('matching_require_verified', true);
 
-        return Supplier::query()->publiclyEligible()
-            ->whereHas('categories', fn (Builder $q) => $q->whereKey($category->id)->where('supplier_categories.is_active', true))
-            ->whereHas('serviceAreas', fn (Builder $q) => $q->whereIn('locations.id', $areas)->where('locations.is_active', true))
-            ->when((bool) PlatformSetting::valueOf('matching_require_verified', true), fn (Builder $q) => $q->where('verification_status', VerificationStatus::Verified))
-            ->when($maxPrice !== null, fn (Builder $q) => $q->where(fn (Builder $p) => $p->whereNull('min_package_price')->orWhere('min_package_price', '<=', $maxPrice)))
-            ->whereRaw('('.Supplier::GUESTS_MATCH_SQL.' OR NOT '.Supplier::GUESTS_DATA_SQL.')', [$guests, $guests])
+        $offering = fn () => Supplier::query()
+            ->whereHas('categories', fn (Builder $q) => $q->whereKey($category->id)->where('supplier_categories.is_active', true));
+        $steps = [
+            LeadMatchReason::Location->value => fn (Builder $q) => $q->whereHas('serviceAreas', fn (Builder $a) => $a->whereIn('locations.id', $areas)->where('locations.is_active', true)),
+            LeadMatchReason::Budget->value => fn (Builder $q) => $q->when($maxPrice !== null, fn (Builder $b) => $b->where(fn (Builder $p) => $p->whereNull('min_package_price')->orWhere('min_package_price', '<=', $maxPrice))),
+            LeadMatchReason::Guests->value => fn (Builder $q) => $q->whereRaw('('.Supplier::GUESTS_MATCH_SQL.' OR NOT '.Supplier::GUESTS_DATA_SQL.')', [$guests, $guests]),
+            LeadMatchReason::NotPublished->value => fn (Builder $q) => $q->publiclyEligible(),
+            LeadMatchReason::NotVerified->value => fn (Builder $q) => $q->when($verifiedOnly, fn (Builder $v) => $v->where('verification_status', VerificationStatus::Verified)),
+        ];
+
+        $remaining = $offering()->pluck('suppliers.id');
+        $excluded = [];
+        foreach ($steps as $reason => $apply) {
+            $passed = $remaining->isEmpty() ? collect() : $apply($offering()->whereIn('suppliers.id', $remaining))->pluck('suppliers.id');
+            foreach ($remaining->diff($passed) as $id) {
+                $excluded[$id] = LeadMatchReason::from($reason);
+            }
+            $remaining = $passed;
+        }
+
+        $eligible = $remaining->isEmpty() ? collect() : Supplier::query()->whereIn('suppliers.id', $remaining)
             ->select('suppliers.*')
             ->selectRaw('CASE WHEN '.Supplier::GUESTS_MATCH_SQL.' THEN 1 ELSE 0 END AS fits_guests', [$guests, $guests])
             ->withExists(['serviceAreas as covers_town' => fn (Builder $q) => $q->whereKey($town->id)])
-            ->get()
-            ->filter(fn (Supplier $supplier) => $this->entitlements->allows($supplier, 'leads.matching'))
-            ->values();
+            ->get();
+        [$allowed, $blocked] = $eligible->partition(fn (Supplier $supplier) => $this->entitlements->allows($supplier, 'leads.matching'));
+        foreach ($blocked as $supplier) {
+            $excluded[$supplier->id] = LeadMatchReason::Entitlement;
+        }
+
+        return [$allowed->values(), $excluded];
+    }
+
+    /** §7.4 rank inputs, most important first; also the `lead_matches.criteria` snapshot. @return array<string, int|string> */
+    private function criteria(Supplier $s, EventRequest $request): array
+    {
+        return [
+            'fits_guests' => (int) $s->fits_guests,
+            'priced_within_budget' => $request->budget_total !== null && $s->min_package_price !== null ? 1 : 0,
+            'covers_town' => (int) $s->covers_town,
+            'completeness' => (int) $s->completeness_score,
+            'verified' => $s->verification_status === VerificationStatus::Verified ? 1 : 0,
+            'last_activity' => $s->last_activity_at?->toDateString() ?? '',
+        ];
     }
 
     /**
@@ -172,14 +242,7 @@ class LeadMatchingService
      */
     private function rank(Collection $candidates, array $lastWeek, EventRequest $request): array
     {
-        $key = fn (Supplier $s) => [
-            (int) $s->fits_guests,
-            $request->budget_total !== null && $s->min_package_price !== null ? 1 : 0,
-            (int) $s->covers_town,
-            (int) $s->completeness_score,
-            $s->verification_status === VerificationStatus::Verified ? 1 : 0,
-            $s->last_activity_at?->toDateString() ?? '',
-        ];
+        $key = fn (Supplier $s) => array_values($this->criteria($s, $request));
         $list = $candidates->all();
         usort($list, fn (Supplier $a, Supplier $b) => ($key($b) <=> $key($a))
             ?: (($lastWeek[$a->id] ?? 0) <=> ($lastWeek[$b->id] ?? 0))

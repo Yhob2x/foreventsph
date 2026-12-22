@@ -23,6 +23,13 @@ const leadsSchema = {
     status: z.string(),
     distributed_at: z.string(),
   })),
+  matches: z.array(z.object({
+    supplier: z.object({ name: z.string().nullable(), slug: z.string().nullable() }),
+    category: z.string().nullable(),
+    is_selected: z.boolean(),
+    rank_position: z.number().nullable(),
+    reason: z.string().nullable(),
+  })),
 }
 const detailSchema = summarySchema.extend({
   ...leadsSchema,

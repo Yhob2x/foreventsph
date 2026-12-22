@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Resources\Supplier;
+
+use App\Models\LeadDistribution;
+use App\Models\SupplierCategory;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * What a lead recipient sees before the customer acts (§8.5, BR-170, REQ-M22-01): event type, date,
+ * town, guest count, budget band, requested services and notes. Explicit allowlist: never the customer's
+ * name, phone, email or user id, never the exact budget (BR-172), never other recipients.
+ *
+ * @mixin LeadDistribution
+ */
+class SupplierLeadResource extends JsonResource
+{
+    /**
+     * BR-172 band boundaries are TBD (owner); these are a placeholder in pesos, lower bound inclusive.
+     * shortcut: fixed in code, move to platform_settings if the owner wants to edit them.
+     */
+    public const BUDGET_BANDS = [0, 10_000, 30_000, 50_000, 100_000, 200_000];
+
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        $eventRequest = $this->eventRequest;
+
+        return [
+            'id' => $this->ulid,
+            'status' => $this->status->value,
+            'category' => $this->category?->name,
+            'event_type' => $eventRequest->eventType?->name,
+            'event_date' => $eventRequest->event_date?->toDateString(),
+            'location' => $eventRequest->location?->name,
+            'guest_count' => $eventRequest->guest_count,
+            'budget_band' => self::band($eventRequest->budget_total),
+            'requested_services' => $eventRequest->categories->map(fn (SupplierCategory $category) => $category->name)->values(),
+            'notes' => $eventRequest->notes,
+            'received_at' => $this->distributed_at->toIso8601String(),
+            'viewed_at' => $this->viewed_at?->toIso8601String(),
+            'declined_at' => $this->declined_at?->toIso8601String(),
+            'decline_reason' => $this->decline_reason?->value,
+        ];
+    }
+
+    public static function band(?string $budget): ?string
+    {
+        if ($budget === null) {
+            return null;
+        }
+        $peso = fn (int $value) => '₱'.number_format($value);
+        $bands = self::BUDGET_BANDS;
+        for ($i = count($bands) - 1; $i >= 0; $i--) {
+            if ((float) $budget >= $bands[$i]) {
+                return match (true) {
+                    $i === count($bands) - 1 => $peso($bands[$i]).' and up',
+                    $i === 0 => 'Under '.$peso($bands[1]),
+                    default => $peso($bands[$i]).'–'.$peso($bands[$i + 1] - 1),
+                };
+            }
+        }
+
+        return null;
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LeadDeclineReason;
 use App\Enums\LeadDistributionStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,9 @@ class LeadDistribution extends Model
         return [
             'status' => LeadDistributionStatus::class,
             'distributed_at' => 'datetime',
+            'viewed_at' => 'datetime',
+            'declined_at' => 'datetime',
+            'decline_reason' => LeadDeclineReason::class,
         ];
     }
 

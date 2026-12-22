@@ -7,6 +7,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
+use App\Models\LeadMatch;
 use App\Models\SupplierCategory;
 use App\Services\EventRequests\EventRequestService;
 use App\Services\EventRequests\LeadMatchingService;
@@ -106,7 +107,7 @@ class EventRequestController extends Controller
         return response()->json(['data' => $this->summary($updated->load(self::WITH))]);
     }
 
-    /** Matched suppliers (names and category only). @return array<string, mixed> */
+    /** Matched suppliers (names and category only) and every candidate considered. @return array<string, mixed> */
     private function leads(EventRequest $eventRequest): array
     {
         $leads = $eventRequest->leadDistributions()->with(['supplier' => fn ($q) => $q->withTrashed(), 'category'])->orderBy('id')->get();
@@ -119,6 +120,16 @@ class EventRequestController extends Controller
                 'status' => $lead->status->value,
                 'distributed_at' => $lead->distributed_at->toIso8601String(),
             ])->all(),
+            // WP-3.2 (BR-156): every candidate considered, with the outcome; admins only.
+            'matches' => $eventRequest->leadMatches()->with(['supplier' => fn ($q) => $q->withTrashed(), 'category'])
+                ->orderBy('supplier_category_id')->orderByDesc('is_selected')->orderByRaw('rank_position IS NULL')->orderBy('rank_position')->orderBy('id')->get()
+                ->map(fn (LeadMatch $match) => [
+                    'supplier' => ['name' => $match->supplier?->name, 'slug' => $match->supplier?->slug],
+                    'category' => $match->category?->name,
+                    'is_selected' => $match->is_selected,
+                    'rank_position' => $match->rank_position,
+                    'reason' => $match->exclusion_reason?->value,
+                ])->all(),
         ];
     }
 

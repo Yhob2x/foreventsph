@@ -45,6 +45,7 @@ const row = (overrides: Partial<MyEventRequest> = {}): MyEventRequest => ({
   categories: [{ slug: 'catering', name: 'Catering' }, { slug: 'photography', name: 'Photography' }],
   notes: null,
   suppliers_found: 0,
+  suppliers_declined: 0,
   unmatched_categories: [],
   created_at: '2026-12-23T08:00:00+08:00',
   ...overrides,
@@ -103,7 +104,7 @@ describe('Event requests list', () => {
       data: [
         row({ unmatched_categories: ['Catering'] }),
         row({ id: '2', status: 'expired', can_cancel: false }),
-        row({ id: '3', status: 'open', suppliers_found: 3 }),
+        row({ id: '3', status: 'open', suppliers_found: 3, suppliers_declined: 1 }),
       ],
       meta: { ...meta, total: 3 },
     })
@@ -113,7 +114,8 @@ describe('Event requests list', () => {
     expect(await screen.findByText('Request received')).toBeInTheDocument()
     expect(screen.getByText('Expired')).toBeInTheDocument()
     // WP-3.1: real lead counts and the honest no-match line (BR-158).
-    expect(screen.getByText('Shared with 3 suppliers')).toBeInTheDocument()
+    // WP-3.2: declines are a count only.
+    expect(screen.getByText('Shared with 3 suppliers, 1 declined')).toBeInTheDocument()
     expect(screen.getByText("We couldn't find a matching supplier for Catering yet. Our team can see your request and may follow up.")).toBeInTheDocument()
     const cancel = screen.getAllByRole('button', { name: 'Cancel request' })
     expect(cancel).toHaveLength(2)
@@ -141,7 +143,11 @@ describe('Admin event requests', () => {
     vi.mocked(adminApi.getAdminEventRequest).mockResolvedValue({
       id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: null, categories: ['Catering'], notes: null, created_at: null,
       admin_note: null, consent_given_at: null, customer: { name: 'Bea Santos', email: 'bea@example.test', mobile_number: '09171234567' },
-      matched_at: '2026-12-23T08:01:00+08:00', leads: [{ supplier: { name: 'Bloom Studio', slug: 'bloom-studio' }, category: 'Catering', status: 'sent', distributed_at: '2026-12-23T08:01:00+08:00' }],
+      matched_at: '2026-12-23T08:01:00+08:00', leads: [{ supplier: { name: 'Bloom Studio', slug: 'bloom-studio' }, category: 'Catering', status: 'viewed', distributed_at: '2026-12-23T08:01:00+08:00' }],
+      matches: [
+        { supplier: { name: 'Bloom Studio', slug: 'bloom-studio' }, category: 'Catering', is_selected: true, rank_position: 1, reason: null },
+        { supplier: { name: 'Far Caterer', slug: 'far-caterer' }, category: 'Catering', is_selected: false, rank_position: null, reason: 'location' },
+      ],
     })
   })
 
@@ -169,7 +175,11 @@ describe('Admin event requests', () => {
     renderRoute('/admin/event-requests')
     await userEvent.click(await screen.findByRole('button', { name: 'Follow up' }))
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText('Bloom Studio · Catering')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Bloom Studio · Catering · viewed')).toBeInTheDocument()
+    // WP-3.2: every candidate considered, with the outcome (admins only).
+    expect(within(dialog).getByRole('heading', { name: 'Candidates considered' })).toBeInTheDocument()
+    expect(within(dialog).getByText('Sent the lead')).toBeInTheDocument()
+    expect(within(dialog).getByText('Does not serve the town')).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Run matching again' }))
     expect(await within(dialog).findByText('No new suppliers.')).toBeInTheDocument()
     expect(adminApi.rematchEventRequest).toHaveBeenCalledWith('01jrequest0000000000000001')

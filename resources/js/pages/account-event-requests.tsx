@@ -9,7 +9,7 @@ import { toApiError } from '@/lib/api'
 import type { MyEventRequest } from '@/lib/public/event-requests'
 import { cancelEventRequest, listMyEventRequests, myEventRequestsKey } from '@/lib/public/event-requests'
 
-// "Shared" never claims a supplier read it; counts are real leads only (WP-3.1).
+// "Shared" never claims a supplier read it; counts are real leads only (WP-3.1), declines a count only (WP-3.2).
 const STATUS_LABEL: Record<Exclude<MyEventRequest['status'], 'open'>, string> = {
   draft: 'Draft',
   submitted: 'Request received',
@@ -21,7 +21,7 @@ const STATUS_LABEL: Record<Exclude<MyEventRequest['status'], 'open'>, string> = 
 
 const statusLabel = (request: MyEventRequest) =>
   request.status === 'open'
-    ? `Shared with ${request.suppliers_found} ${request.suppliers_found === 1 ? 'supplier' : 'suppliers'}`
+    ? `Shared with ${request.suppliers_found} ${request.suppliers_found === 1 ? 'supplier' : 'suppliers'}${request.suppliers_declined > 0 ? `, ${request.suppliers_declined} declined` : ''}`
     : STATUS_LABEL[request.status]
 
 const formatDate = (value: string | null) =>

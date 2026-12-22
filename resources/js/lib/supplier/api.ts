@@ -102,6 +102,27 @@ const inquiryPageSchema = z.object({
   }),
 })
 
+/** Lead inbox (WP-3.2): limited fields only, never the customer's contact (§8.5). */
+export const LEAD_STATUSES = ['delivered', 'viewed', 'declined', 'expired'] as const
+export const LEAD_DECLINE_REASONS = ['not_available', 'outside_area', 'budget_too_low', 'not_a_fit', 'other'] as const
+const leadSchema = z.object({
+  id: z.string().length(26),
+  status: z.enum(LEAD_STATUSES),
+  category: z.string().nullable(),
+  event_type: z.string().nullable(),
+  event_date: z.string().nullable(),
+  location: z.string().nullable(),
+  guest_count: z.number().int().nullable(),
+  budget_band: z.string().nullable(),
+  requested_services: z.array(z.string()),
+  notes: z.string().nullable(),
+  received_at: z.string(),
+  viewed_at: z.string().nullable(),
+  declined_at: z.string().nullable(),
+  decline_reason: z.enum(LEAD_DECLINE_REASONS).nullable(),
+})
+const leadPageSchema = inquiryPageSchema.extend({ data: z.array(leadSchema) })
+
 const packageSchema = z.object({
   id: z.string().length(26),
   name: z.string(),
@@ -127,6 +148,9 @@ export type SupplierService = z.infer<typeof serviceSchema>
 export type SupplierPackage = z.infer<typeof packageSchema>
 export type SupplierInquiry = z.infer<typeof inquirySchema>
 export type SupplierInquiryPage = z.infer<typeof inquiryPageSchema>
+export type SupplierLead = z.infer<typeof leadSchema>
+export type SupplierLeadPage = z.infer<typeof leadPageSchema>
+export type LeadDeclineReason = (typeof LEAD_DECLINE_REASONS)[number]
 
 export type ProfileInput = Partial<{
   name: string
@@ -181,6 +205,7 @@ export const entitlementsKey = (id: string) => ['supplier', 'business', id, 'ent
 export const servicesKey = (id: string) => ['supplier', 'business', id, 'services'] as const
 export const packagesKey = (id: string) => ['supplier', 'business', id, 'packages'] as const
 export const inquiriesKey = (id: string) => ['supplier', 'business', id, 'inquiries'] as const
+export const leadsKey = (id: string) => ['supplier', 'business', id, 'leads'] as const
 
 const base = (id: string) => `/supplier/businesses/${encodeURIComponent(id)}`
 
@@ -233,6 +258,21 @@ export const updateInquiryStatus = (
   () => api.patch(`${base(id)}/inquiries/${encodeURIComponent(inquiryId)}`, { status, ...(outcome ? { outcome } : {}) }),
   inquirySchema,
 )
+
+export async function getLeads(id: string, filters: { status?: SupplierLead['status']; page?: number } = {}): Promise<SupplierLeadPage> {
+  try {
+    return leadPageSchema.parse((await api.get(`${base(id)}/leads`, { params: { status: filters.status, page: filters.page && filters.page > 1 ? filters.page : undefined } })).data)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** Opening a lead marks it viewed on the server (first open only). */
+export const getLead = (id: string, leadId: string) => call(() => api.get(`${base(id)}/leads/${encodeURIComponent(leadId)}`), leadSchema)
+
+/** Declining is always free (FR-08). */
+export const declineLead = (id: string, leadId: string, reason: LeadDeclineReason | null) =>
+  call(() => api.post(`${base(id)}/leads/${encodeURIComponent(leadId)}/decline`, reason ? { reason } : {}), leadSchema)
 
 export const getPackages = (id: string) => call(() => api.get(`${base(id)}/packages`), z.array(packageSchema))
 export const createPackage = (id: string, input: PackageInput) =>

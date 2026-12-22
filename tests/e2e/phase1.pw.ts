@@ -129,13 +129,14 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   await expect(page.getByRole('heading', { level: 1, name: 'Inquiries' })).toBeVisible()
 })
 
-test('E2E-07/E2E-09 (WP-2.5, WP-3.1) customer sends a multi-category request; matching shares it with the eligible supplier', async ({ page }) => {
+test('E2E-07/E2E-09 (WP-2.5, WP-3.1, WP-3.2) customer sends a multi-category request; the matched supplier sees limited details and declines', async ({ page }) => {
   await open(page, 'customer', '/account/event-requests/new')
   await expect(page.getByRole('heading', { level: 1, name: 'Plan an event' })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Catering' }).check()
   await page.getByRole('checkbox', { name: 'Photography' }).check()
   await page.getByLabel(/Event type/).selectOption({ index: 1 })
-  const date = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
+  // A different date per browser project, so each run finds its own lead in the shared supplier inbox.
+  const date = new Date(Date.now() + (test.info().project.name === 'phone' ? 31 : 30) * 86_400_000).toISOString().slice(0, 10)
   await page.getByLabel(/Event date/).fill(date)
   await page.getByLabel(/Town or city/).selectOption('kabankalan-city')
   await page.getByLabel(/Guests/).fill('100')
@@ -153,7 +154,23 @@ test('E2E-07/E2E-09 (WP-2.5, WP-3.1) customer sends a multi-category request; ma
   await signIn(page, 'supplier')
   await page.goto('/account/notifications')
   await expect(page.getByText('New event request lead for Photography in City of Kabankalan.').first()).toBeVisible()
-  // Expiry, caps, fairness and idempotency are proven by `php artisan test` (EventRequestsApiTest, LeadMatchingApiTest).
+
+  // WP-3.2: the lead inbox tab shows the limited fields only (§8.5) and declining is free.
+  // The notice opens the inbox of the business that got the lead (?business=).
+  await page.getByRole('listitem').filter({ hasText: 'New event request lead for Photography' }).first().getByRole('link', { name: 'Open' }).click()
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
+  const shown = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
+  await page.getByRole('button', { name: new RegExp(`Photography · .*${shown}`) }).click()
+  const detail = page.getByRole('region', { name: 'Lead details' })
+  await expect(detail.getByText('Catering, Photography').or(detail.getByText('Photography, Catering'))).toBeVisible()
+  await expect(detail.getByText('Customer contact details are shared only if the customer chooses you.')).toBeVisible()
+  await expect(detail).not.toContainText('@')
+  await detail.getByRole('button', { name: 'Decline' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel(/Reason/).selectOption('not_a_fit')
+  await dialog.getByRole('button', { name: 'Decline lead' }).click()
+  await expect(detail.getByText('You declined this lead: not a fit for my services.')).toBeVisible()
+  // Expiry, caps, fairness, idempotency and lead_matches are proven by `php artisan test` (EventRequestsApiTest, LeadMatchingApiTest, LeadInboxApiTest).
 })
 
 test('E2E-06 (WP-2.1) customer edits settings, downloads their data and deletes the account', async ({ page }) => {
@@ -217,7 +234,7 @@ const pages: [Role, string][] = [
   ['customer', '/account/inquiries'], ['customer', '/account/event-requests'], ['customer', '/account/event-requests/new'],
   ['admin', '/admin/event-requests'], ['customer', '/account/notifications'], ['guest', '/categories/photography'],
   ['guest', '/locations/kabankalan-city'], ['supplier', '/supplier/sample-studio/dashboard'], ['admin', '/admin/messages'],
-  ['admin', '/admin/taxonomy/categories'],
+  ['admin', '/admin/taxonomy/categories'], ['supplier', '/supplier/sample-studio/leads'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {

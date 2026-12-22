@@ -20,6 +20,19 @@ const STATUS_LABEL: Record<AdminEventRequestStatus, string> = {
 }
 const LIVE: AdminEventRequestStatus[] = ['submitted', 'matching', 'open']
 const selectClass = 'h-11 rounded-md border border-input bg-background px-3'
+// WP-3.2: lead states and why a candidate was not sent the lead (LeadDistributionStatus, LeadMatchReason).
+const LEAD_STATUS: Record<string, string> = { delivered: 'not opened yet', viewed: 'viewed', declined: 'declined', expired: 'expired' }
+const MATCH_REASON: Record<string, string> = {
+  location: 'Does not serve the town',
+  budget: 'Over budget',
+  guests: 'Packages too small for the guests',
+  not_published: 'Not published',
+  not_verified: 'Not verified',
+  entitlement: 'Plan has matched leads off',
+  already_holding: 'Already has this request',
+  lead_cap: 'Monthly lead cap reached',
+  cap_reached: 'Service already has enough suppliers',
+}
 const formatDate = (value: string | null) => (value ? new Date(value.length === 10 ? `${value}T00:00:00` : value).toLocaleDateString() : '')
 
 /** OD-15 matching limits (WP-3.1). Super admins only; the server enforces `settings.manage`. */
@@ -155,7 +168,7 @@ export function AdminEventRequestsPage() {
         </div>
       )}
       <Dialog open={!!openId} onOpenChange={(value) => { if (!value) setOpenId(null) }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl">
           <form onSubmit={submit('close')} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>Follow up</DialogTitle>
@@ -175,8 +188,28 @@ export function AdminEventRequestsPage() {
                   <p className="text-muted-foreground">{request.matched_at ? 'No supplier matched. Follow up by hand.' : 'Matching has not run yet.'}</p>
                 ) : (
                   <ul className="grid gap-1">
-                    {request.leads.map((lead) => <li key={`${lead.supplier.slug}-${lead.distributed_at}`}>{lead.supplier.name ?? 'Removed supplier'} · {lead.category}</li>)}
+                    {request.leads.map((lead) => <li key={`${lead.supplier.slug}-${lead.distributed_at}`}>{lead.supplier.name ?? 'Removed supplier'} · {lead.category} · {LEAD_STATUS[lead.status] ?? lead.status}</li>)}
                   </ul>
+                )}
+                {request.matches.length > 0 && (
+                  <>
+                    <h3 className="mt-3 font-medium">Candidates considered</h3>
+                    <div className="max-h-64 overflow-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead><tr className="text-muted-foreground"><th className="py-1 pr-2 font-medium">Service</th><th className="py-1 pr-2 font-medium">Supplier</th><th className="py-1 pr-2 font-medium">Rank</th><th className="py-1 font-medium">Outcome</th></tr></thead>
+                        <tbody>
+                          {request.matches.map((match) => (
+                            <tr key={`${match.category}-${match.supplier.slug}`} className="border-t border-border">
+                              <td className="py-1 pr-2">{match.category}</td>
+                              <td className="py-1 pr-2">{match.supplier.name ?? 'Removed supplier'}</td>
+                              <td className="py-1 pr-2">{match.rank_position ?? '—'}</td>
+                              <td className="py-1">{match.is_selected ? 'Sent the lead' : (MATCH_REASON[match.reason ?? ''] ?? match.reason)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
                 {LIVE.includes(request.status) && (
                   <div className="mt-2 flex flex-wrap items-center gap-3">

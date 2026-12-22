@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\EventRequestStatus;
+use App\Enums\LeadDistributionStatus;
 use App\Models\EventRequest;
 use App\Models\SupplierCategory;
 use Illuminate\Http\Request;
@@ -35,6 +36,8 @@ class MyEventRequestResource extends JsonResource
             'categories' => $this->categories->map(fn (SupplierCategory $category) => ['slug' => $category->slug, 'name' => $category->name])->values(),
             'notes' => $this->notes,
             'suppliers_found' => $this->leadDistributions->count(),
+            // WP-3.2: how many of them declined (a count only, never which supplier).
+            'suppliers_declined' => $this->leadDistributions->where('status', LeadDistributionStatus::Declined)->count(),
             'unmatched_categories' => $this->matched_at === null ? [] : $this->categories
                 ->reject(fn (SupplierCategory $category) => $this->leadDistributions->contains('supplier_category_id', $category->id))
                 ->pluck('name')->values(),
