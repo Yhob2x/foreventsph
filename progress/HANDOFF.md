@@ -1,18 +1,18 @@
 # Handoff — continue foreventsPh development
 
-_Last updated 2026-12-22: **foreventsPh is now one Laravel app with React pages through Inertia (ADR-0007), on branch `monolith-inertia` (not pushed, not merged).** Before that: Phase 1 signed off; Phase 2 WP-2.1 checked; WP-2.2, WP-2.2b, WP-2.2c and WP-2.3 wait for the owner's check (§5). Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
+_Last updated 2026-12-22: **foreventsPh is now one Laravel app with React pages through Inertia (ADR-0007), merged into `main` and pushed (`1bcab60`).** Before that: Phase 1 signed off; Phase 2 WP-2.1 checked; WP-2.2, WP-2.2b, WP-2.2c and WP-2.3 wait for the owner's check (§5). Going live still needs OD-11 (legal), OD-01/OD-09 (domain, hosting) and a push/deploy approval._
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
-## Monolith migration (2026-12-22, branch `monolith-inertia`)
+## Monolith migration (2026-12-22, on `main`)
 
 The owner approved converting the two apps into one traditional Laravel app (ADR-0007): app at the repo root, React pages through Inertia, hybrid data loading, no SSR. Commits: stage 0 `94dfbd3` (ADR), stages 1–4 `9bfd3f9` (Laravel at root, pages through Inertia, server-side guards and meta tags), stage 5 `58c30b8` (Fortify sign-in, 2FA, password reset), stage 6 `3292f56` (PWA from Laravel), stage 7 `8b52429` (Playwright against the real app), stage 8 (old `foreventsph-frontend/` removed, CORS/`FRONTEND_URL` retired, docs).
 
 - What changed for users: nothing intended. URLs, pages and API stay; sign-in, 2FA and reset now post to Fortify's `/login`, `/two-factor-challenge`, `/forgot-password`, `/reset-password`, `/logout`. Unpublished suppliers return a real 404 ("Page not found").
 - Data: one additive migration, `2026_12_22_120000_convert_two_factor_secrets_for_fortify` (re-encrypts admin 2FA secrets in Fortify's format; ran locally, the local admin's codes still work). DB backup before the move: `foreventsph-before-monolith-2026-12-22.sql` in the local backups folder.
 - Found by running E2E for real: the Saved list sent `{}` for unloaded relations and the app showed "No longer available" (WP-2.2 bug), fixed in `FavoriteController`.
-- Rollback: `main` (`b2b1a1a`) still has the two-app layout.
-- **Owner actions:** (1) In Google Cloud console, add `http://localhost:8000` as an authorized JavaScript origin of the OAuth client (Google sign-in now runs on :8000). (2) Real-data check with `composer dev`: Google sign-in (supplier and customer), admin sign-in with the authenticator code, a photo upload processed by the worker, a guest inquiry. (3) Approve merging `monolith-inertia` into `main` and pushing.
+- Merged into `main` (fast-forward) and pushed to `origin` on 2026-12-22; the `monolith-inertia` branch was deleted. Rollback: commit `b2b1a1a` has the two-app layout.
+- **Owner actions:** (1) In Google Cloud console, add `http://localhost:8000` as an authorized JavaScript origin of the OAuth client (Google sign-in now runs on :8000). (2) Real-data check with `composer dev`: Google sign-in (supplier and customer), admin sign-in with the authenticator code, a photo upload processed by the worker, a guest inquiry.
 ## 0. Goal and what we are building now
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
