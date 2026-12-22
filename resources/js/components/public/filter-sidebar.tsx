@@ -4,8 +4,10 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 export type SidebarValues = { category: string; location: string; event: string; max_price: string; verified: string }
+/** All discovery filters, Suppliers sort included. */
+export type FilterValues = SidebarValues & { q: string; sort: 'relevance' | 'newest' | 'price_low' | 'price_high' }
 
-const field = 'h-11 w-full rounded-lg border border-input bg-white px-3 text-base'
+const field = 'h-11 w-full rounded-lg border border-input bg-white px-3 text-base disabled:bg-muted disabled:text-muted-foreground'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -21,13 +23,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * Home's Filter side panel (WP-2.2c, Behance pattern): collapsible sections that apply a change at once.
- * Escape closes it; the caller returns focus to the Filter button.
+ * Escape closes it; the caller returns focus to the Filter button. `locked` fields (a category or
+ * location page's own value, WP-2.3a) show their value but cannot be changed or cleared.
  */
-export function FilterSidebar({ values, onChange, onClose }: { values: SidebarValues; onChange: (changes: Partial<SidebarValues>) => void; onClose: () => void }) {
+export function FilterSidebar({ values, locked = [], onChange, onClose }: {
+  values: SidebarValues
+  locked?: (keyof SidebarValues)[]
+  onChange: (changes: Partial<SidebarValues>) => void
+  onClose: () => void
+}) {
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
   const events = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes })
-  const active = Object.values(values).some(Boolean)
+  const active = (Object.keys(values) as (keyof SidebarValues)[]).some((key) => values[key] && !locked.includes(key))
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') onClose()
   }
@@ -54,14 +62,14 @@ export function FilterSidebar({ values, onChange, onClose }: { values: SidebarVa
       )}
       <Section title="Category">
         <label htmlFor="filter-category" className="sr-only">Category</label>
-        <select id="filter-category" value={values.category} onChange={(e) => onChange({ category: e.target.value })} className={field}>
+        <select id="filter-category" value={values.category} disabled={locked.includes('category')} onChange={(e) => onChange({ category: e.target.value })} className={field}>
           <option value="">All categories</option>
           {categories.data?.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
       </Section>
       <Section title="Location">
         <label htmlFor="filter-location" className="sr-only">Location</label>
-        <select id="filter-location" value={values.location} onChange={(e) => onChange({ location: e.target.value })} className={field}>
+        <select id="filter-location" value={values.location} disabled={locked.includes('location')} onChange={(e) => onChange({ location: e.target.value })} className={field}>
           <option value="">Anywhere in Negros</option>
           {locations.data?.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}
         </select>

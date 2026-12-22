@@ -209,9 +209,9 @@ export async function deleteService(id: string, serviceId: string) {
   }
 }
 
-export async function getInquiries(id: string): Promise<SupplierInquiryPage> {
+export async function getInquiries(id: string, filters: { status?: SupplierInquiry['status']; page?: number } = {}): Promise<SupplierInquiryPage> {
   try {
-    return inquiryPageSchema.parse((await api.get(`${base(id)}/inquiries`)).data)
+    return inquiryPageSchema.parse((await api.get(`${base(id)}/inquiries`, { params: { status: filters.status, page: filters.page && filters.page > 1 ? filters.page : undefined } })).data)
   } catch (error) {
     throw toApiError(error)
   }

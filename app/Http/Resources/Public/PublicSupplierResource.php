@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Public;
 
+use App\Support\Media\ImageSrcset;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -86,6 +87,7 @@ class PublicSupplierResource extends JsonResource
                     'alt_text' => $item->alt_text,
                     'image_url' => is_array($variant) && isset($variant['path'])
                         ? Storage::disk($variant['disk'] ?? 'public')->url($variant['path']) : null,
+                    'srcset' => ImageSrcset::from($variants),
                     'width' => $item->mediaAsset?->width,
                     'height' => $item->mediaAsset?->height,
                 ];
@@ -95,7 +97,10 @@ class PublicSupplierResource extends JsonResource
             'saves' => (int) ($supplier->saves_count ?? 0),
             'views' => (int) ($supplier->public_views ?? 0),
             'preview_photos' => $this->whenLoaded('previewPhotos', fn () => $supplier->previewPhotos
-                ->map(fn ($item) => ['url' => $this->publicMediaUrl($item->mediaAsset)])
+                ->map(fn ($item) => [
+                    'url' => $this->publicMediaUrl($item->mediaAsset),
+                    'srcset' => $item->mediaAsset?->visibility?->value === 'public' ? ImageSrcset::from($item->mediaAsset->variants) : null,
+                ])
                 ->filter(fn ($photo) => $photo['url'] !== null)->values()),
             'logo_url' => $this->publicMediaUrl($supplier->logo),
             'cover_url' => $this->publicMediaUrl($supplier->cover),

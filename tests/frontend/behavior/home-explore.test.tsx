@@ -160,7 +160,7 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
     screen.getByLabelText('Location').focus()
     await userEvent.keyboard('{Escape}')
-    expect(document.getElementById('home-filters')).toBeNull()
+    expect(document.getElementById('discovery-filters')).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filter' }))
   })
 
@@ -175,7 +175,7 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
   it('Category in the panel sets the category', async () => {
     const { router } = renderRoute('/')
     await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
-    const panel = document.getElementById('home-filters') as HTMLElement
+    const panel = document.getElementById('discovery-filters') as HTMLElement
     await userEvent.selectOptions(within(panel).getByLabelText('Category'), await within(panel).findByRole('option', { name: 'Photography' }))
     await waitFor(() => expect(search(router.state.location.search).get('category')).toBe('photography'))
   })

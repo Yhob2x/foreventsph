@@ -1,0 +1,193 @@
+import { useQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query'
+import { SearchIcon, SortIcon } from 'dafyn'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { FormAlert } from '@/components/auth/form-alert'
+import { FeedCard } from '@/components/public/feed-card'
+import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
+import { PhotoViewer } from '@/components/public/photo-viewer'
+import { SupplierResults } from '@/components/public/supplier-results'
+import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useLoadMoreOnScroll } from '@/hooks/use-load-more-on-scroll'
+import type { DiscoveryState } from '@/hooks/use-discovery'
+import { toApiError } from '@/lib/api'
+import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
+import type { FeedPage } from '@/lib/public/feed'
+import { cn } from '@/lib/utils'
+
+/**
+ * Filter button, search pill with the Work | Suppliers switch, and Sort (Home, WP-2.2c), then the
+ * Filter side panel next to `children`.
+ */
+export function DiscoveryLayout({ state, children }: { state: DiscoveryState; children: ReactNode }) {
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const panelRef = useRef<HTMLElement>(null)
+  const filterButtonRef = useRef<HTMLButtonElement>(null)
+  const closeFilters = () => {
+    setFiltersOpen(false)
+    filterButtonRef.current?.focus()
+  }
+  useEffect(() => {
+    if (filtersOpen) panelRef.current?.querySelector<HTMLElement>('select:not([disabled]), input')?.focus()
+  }, [filtersOpen])
+  const { view, rawQ, activeFilters, sortValue, sortDefault, sortOptions, setParams, withParams } = state
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 pb-4 md:flex-nowrap">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 shrink-0 rounded-full px-4"
+          aria-expanded={filtersOpen}
+          aria-controls="discovery-filters"
+          ref={filterButtonRef}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          {activeFilters > 0 ? `Filter (${activeFilters})` : 'Filter'}
+        </Button>
+        <form role="search" aria-label="Search foreventsPh" onSubmit={state.search} className="order-last w-full md:order-none md:w-auto md:flex-1">
+          <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
+          <div className="flex h-12 items-center gap-2 rounded-full border border-border bg-white pr-1 pl-4 has-[input:focus]:border-ring">
+            <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base outline-none" />
+            <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-1">
+              {(['work', 'suppliers'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={view === option}
+                  onClick={() => state.showView(option)}
+                  className={cn('min-h-10 rounded-full px-3 text-sm font-semibold sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
+                >
+                  {option === 'work' ? 'Work' : 'Suppliers'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </form>
+        <Select value={sortValue} onValueChange={(value) => setParams(withParams({ sort: value === sortDefault ? '' : value }))}>
+          {/* One fixed width for both tabs, so the search pill does not jump when switching. */}
+          <SelectTrigger aria-label="Sort" className="ml-auto h-11 w-48 shrink-0 gap-2 rounded-full border-border bg-white px-4 text-sm font-semibold hover:bg-muted data-[size=default]:h-11 md:ml-0">
+            <SortIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-left"><SelectValue /></span>
+          </SelectTrigger>
+          <SelectContent position="popper" align="end" sideOffset={6} className="min-w-52 rounded-xl border border-border bg-white p-1.5 shadow-lg ring-0">
+            {sortOptions.map(([value, label]) => (
+              <SelectItem key={value} value={value} className="min-h-10 rounded-lg px-3 py-2 text-sm font-semibold data-[state=checked]:text-brand-strong! data-[state=checked]:**:text-brand-strong! focus:bg-muted">
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="lg:flex lg:gap-8">
+        {filtersOpen && (
+          <aside id="discovery-filters" ref={panelRef} aria-label="Filters" className="pb-6 lg:w-[280px] lg:shrink-0">
+            <FilterSidebar
+              values={state.sidebarValues}
+              locked={Object.keys(state.locked) as (keyof SidebarValues)[]}
+              onChange={(changes) => setParams(withParams(changes))}
+              onClose={closeFilters}
+            />
+          </aside>
+        )}
+        <div className="min-w-0 lg:flex-1">{children}</div>
+      </div>
+    </>
+  )
+}
+
+/** Suppliers tab: cards and paging. `empty` replaces the list when nothing is published here yet. */
+export function SupplierSection({ state, empty }: { state: DiscoveryState; empty?: ReactNode }) {
+  const suppliers = useQuery({
+    queryKey: discoveryKeys.list(state.supplierFilters),
+    queryFn: () => listSuppliers(state.supplierFilters),
+  })
+  const unfiltered = !state.q && state.activeFilters === 0
+  return (
+    <section aria-labelledby="suppliers-heading" className="pb-16">
+      <h2 id="suppliers-heading" className="sr-only">Suppliers</h2>
+      {suppliers.isPending ? (
+        <p role="status" className="py-16 text-center text-muted-foreground">Loading suppliers…</p>
+      ) : suppliers.isError ? (
+        <div className="py-8"><FormAlert error={toApiError(suppliers.error)} onRetry={() => void suppliers.refetch()} /></div>
+      ) : empty && unfiltered && suppliers.data.meta.total === 0 ? (
+        empty
+      ) : (
+        <>
+          <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total} suppliers found</p>
+          <SupplierResults
+            result={suppliers.data}
+            onPage={(page) => {
+              state.setParams(state.withParams({ page: String(page) }))
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+          />
+        </>
+      )}
+    </section>
+  )
+}
+
+/** Work tab grid with endless scroll and the photo viewer (WP-2.2c). The caller renders the empty state. */
+export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode }) {
+  const items = feed.data?.pages.flatMap((page) => page.data) ?? []
+  const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), feed.hasNextPage && !feed.isFetchingNextPage, feed.data?.pages.length ?? 0)
+  // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
+  const [openId, setOpenId] = useState<string | null>(null)
+  const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
+
+  if (feed.isPending) return <p role="status" className="py-16 text-center text-muted-foreground">Loading work…</p>
+  if (feed.isError) return <div className="py-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.refetch()} /></div>
+  if (items.length === 0) return empty
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        {items.map((item) => <FeedCard key={item.id} item={item} onOpen={() => setOpenId(item.id)} />)}
+      </div>
+      {openPhoto >= 0 && (
+        <PhotoViewer
+          photos={items.map((item) => ({
+            id: item.id,
+            url: item.image.large_url,
+            srcset: item.image.srcset,
+            width: item.image.width,
+            height: item.image.height,
+            alt: item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`,
+            caption: item.caption,
+            appreciations: item.appreciations,
+            appreciated: item.appreciated,
+            supplier: { slug: item.supplier.slug, name: item.supplier.name, category: item.supplier.category?.slug ?? null },
+          }))}
+          index={openPhoto}
+          onIndex={(index) => setOpenId(items[index].id)}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+      <div ref={loadMore.ref} aria-hidden="true" />
+      <p role="status" className="mt-8 text-center text-sm text-muted-foreground">
+        {feed.isFetchingNextPage ? 'Loading more work…' : !feed.hasNextPage ? "You've seen all the work." : ''}
+      </p>
+      {feed.hasNextPage && !loadMore.supported && (
+        <div className="mt-4 flex justify-center">
+          <Button variant="outline" size="lg" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
+            Load more
+          </Button>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Grey empty-state panel used on discovery pages. */
+export function EmptyPanel({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="rounded-lg bg-muted px-6 py-16 text-center">
+      <p className="text-lg font-semibold">{title}</p>
+      {children}
+    </div>
+  )
+}

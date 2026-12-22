@@ -57,7 +57,7 @@ describe('Saved suppliers page', () => {
   it('avatar menu has Saved', async () => {
     favs.listFavorites.mockResolvedValue([])
     renderRoute('/account/saved')
-    await screen.findByLabelText('Account menu')
+    await userEvent.click(await screen.findByLabelText('Account menu'))
     expect(screen.getByRole('link', { name: 'Saved' })).toHaveAttribute('href', '/account/saved')
   })
 

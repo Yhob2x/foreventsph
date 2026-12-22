@@ -1,0 +1,97 @@
+import { useInfiniteQuery } from '@tanstack/react-query'
+import type { FormEvent } from 'react'
+import type { FilterValues, SidebarValues } from '@/components/public/filter-sidebar'
+import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
+import { feedKey, getFeed, type FeedFilters, type WorkSort } from '@/lib/public/feed'
+
+// Filter panel keys (WP-2.2b); `sort` and `page` belong to the Suppliers tab only.
+const PANEL_KEYS = ['location', 'event', 'max_price', 'verified'] as const
+
+/** A filter the page fixes, e.g. the category on /categories/{slug} (WP-2.3a). */
+export type Locked = { category?: string; location?: string }
+
+/**
+ * Home's discovery state from the address (WP-2.2b/c): view, search, Filter panel, sort and page.
+ * Category and location pages pass their own value as `locked`; it never comes from the address.
+ */
+export function useDiscoveryState(locked: Locked = {}) {
+  const [params, setParams] = useSearchParams()
+  const { pathname } = usePageUrl()
+  const view: 'work' | 'suppliers' = params.get('view') === 'suppliers' ? 'suppliers' : 'work'
+  const category = locked.category ?? params.get('category') ?? ''
+  const rawQ = params.get('q') ?? ''
+  // The API rejects a search shorter than 2 characters, so it is ignored instead.
+  const q = rawQ.trim().length >= 2 && rawQ.trim().length <= 100 ? rawQ.trim() : ''
+  // Values the API would reject (422) are ignored, so a bad link or a typo never breaks the page.
+  const valid = (key: (typeof PANEL_KEYS)[number], value: string) =>
+    key === 'max_price' ? /^\d+(\.\d+)?$/.test(value) : key === 'verified' ? value === '1' || value === '0' : value.length <= 160
+  const filters: FeedFilters = { q: q || undefined }
+  for (const key of PANEL_KEYS) {
+    const value = params.get(key) ?? ''
+    filters[key] = value && valid(key, value) ? value : undefined
+  }
+  if (locked.location) filters.location = locked.location
+  // The page's own fixed filter is not counted on the Filter button.
+  const activeFilters = PANEL_KEYS.filter((key) => filters[key] && !(key === 'location' && locked.location)).length
+  // Work tab sort (Behance's menu, owner 2026-12-21): only values the feed API accepts; anything else means newest.
+  const rawSort = params.get('sort') ?? ''
+  const workSort: WorkSort | undefined = view === 'work' && (rawSort === 'appreciated' || rawSort === 'viewed') ? rawSort : undefined
+  filters.sort = workSort
+  const sortOptions = view === 'work'
+    ? [['newest', 'Most recent'], ['appreciated', 'Most appreciated'], ['viewed', 'Most viewed']]
+    : [['relevance', 'Recommended'], ['newest', 'Recently published'], ['price_low', 'Price: low to high'], ['price_high', 'Price: high to low']]
+  const sortDefault = view === 'work' ? 'newest' : 'relevance'
+  const sortValue = view === 'work' ? (workSort ?? 'newest') : (sortOptions.some(([value]) => value === rawSort) ? rawSort : 'relevance')
+
+  /** Same address with `changes` applied; an empty value removes the key, and paging always resets. */
+  const withParams = (changes: Record<string, string>) => {
+    const next = new URLSearchParams(params)
+    next.delete('page')
+    for (const [key, value] of Object.entries(changes)) {
+      if (key in locked) continue
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    return next
+  }
+  const href = (changes: Record<string, string>) => {
+    const next = withParams(changes).toString()
+    return next ? `${pathname}?${next}` : pathname
+  }
+  const sidebarValues: SidebarValues = {
+    category,
+    location: locked.location ?? params.get('location') ?? '',
+    event: params.get('event') ?? '',
+    max_price: params.get('max_price') ?? '',
+    verified: params.get('verified') ?? '',
+  }
+  const supplierFilters = {
+    ...filters,
+    category: category || undefined,
+    sort: (params.get('sort') || undefined) as FilterValues['sort'] | undefined,
+    page: Number(params.get('page') ?? 1),
+  }
+
+  return {
+    params, setParams, view, category, rawQ, q, filters, activeFilters, workSort, sortOptions, sortDefault, sortValue,
+    sidebarValues, supplierFilters, withParams, href, locked,
+    search: (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault()
+      setParams(withParams({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() }))
+    },
+    showView: (next: 'work' | 'suppliers') => setParams(withParams({ view: next === 'suppliers' ? 'suppliers' : '', sort: '' })),
+  }
+}
+
+export type DiscoveryState = ReturnType<typeof useDiscoveryState>
+
+/** The Work tab's photo feed; `followed` is the signed-in user's topics for "For you" (WP-2.1). */
+export function useWorkFeed(state: DiscoveryState, followed: string[] = []) {
+  return useInfiniteQuery({
+    queryKey: feedKey(state.category, followed, state.filters),
+    queryFn: ({ pageParam }) => getFeed(state.category, pageParam, { followed, filters: state.filters }),
+    enabled: state.view === 'work',
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.meta.next_cursor,
+  })
+}

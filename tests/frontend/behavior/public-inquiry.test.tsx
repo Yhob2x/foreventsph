@@ -91,4 +91,17 @@ describe('public supplier inquiry handoff',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Cancel'}))
   expect(close).toHaveBeenCalledOnce()
  })
+ it('is a modal dialog: focus starts inside, Tab stays inside, Escape closes',async()=>{
+  const user=userEvent.setup()
+  const close=vi.fn()
+  render(<><button>Outside</button><SupplierInquiryDialog supplier={supplier} onClose={close}/></>)
+  const dialog=await screen.findByRole('dialog',{name:'Message Sample Supplier'})
+  await waitFor(()=>expect(dialog.contains(document.activeElement)).toBe(true))
+  for(let i=0;i<25;i++){
+   await user.tab()
+   expect(dialog.contains(document.activeElement)).toBe(true)
+  }
+  await user.keyboard('{Escape}')
+  expect(close).toHaveBeenCalledOnce()
+ })
 })

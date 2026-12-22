@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from '@inertiajs/react'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import { compactCount } from '@/lib/format/count'
+import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
 
 const button = 'flex h-11 w-full items-center justify-center rounded-full border border-border text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
@@ -36,7 +37,7 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
     <article className="flex flex-col rounded-xl border border-border bg-white p-1.5 pb-4">
       <Link href={profile} tabIndex={-1} aria-hidden="true" className="grid h-24 grid-cols-4 gap-0.5 overflow-hidden rounded-lg">
         {[0, 1, 2, 3].map((i) => photos[i]
-          ? <img key={i} src={photos[i].url} alt="" loading="lazy" className="size-full object-cover" />
+          ? <img key={i} src={photos[i].url} srcSet={photos[i].srcset ?? undefined} sizes={IMAGE_SIZES.strip} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
           : <span key={i} data-slot="empty-photo" className="bg-muted" />)}
       </Link>
       <div className="-mt-10 flex justify-center">

@@ -126,14 +126,26 @@ class SupplierPortfolioApiTest extends TestCase
         $this->assertDatabaseCount('media_assets', 0);
     }
 
-    public function test_free_plan_limit_is_enforced_for_non_deleted_items(): void
+    private function item(string $visibility): PortfolioItem
+    {
+        return PortfolioItem::forceCreate([
+            'ulid' => (string) Str::ulid(),
+            'supplier_id' => $this->supplier->id,
+            'item_type' => 'image',
+            'visibility' => $visibility,
+            'moderation_status' => 'approved',
+            'rights_attested_at' => now(),
+        ]);
+    }
+
+    public function test_free_plan_limit_counts_visible_and_hidden_by_plan_photos(): void
     {
         for ($i = 0; $i < 6; $i++) {
             PortfolioItem::forceCreate([
                 'ulid' => (string) Str::ulid(),
                 'supplier_id' => $this->supplier->id,
                 'item_type' => 'image',
-                'visibility' => $i === 0 ? 'hidden' : 'visible',
+                'visibility' => $i === 0 ? 'hidden_by_plan' : 'visible',
                 'moderation_status' => 'approved',
                 'rights_attested_at' => now(),
                 'sort_order' => $i,
@@ -145,6 +157,45 @@ class SupplierPortfolioApiTest extends TestCase
             ->assertJsonPath('error.details.image.0', 'Your plan allows 6 photos.');
         $this->assertDatabaseCount('portfolio_items', 6);
         $this->assertDatabaseCount('media_assets', 0);
+    }
+
+    public function test_photos_the_supplier_hid_do_not_count_toward_the_limit(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->item('visible');
+        }
+        $this->item('hidden');
+        $this->item('hidden');
+        $deleted = $this->item('visible');
+        $deleted->delete();
+
+        $this->actingAs($this->owner)->getJson('/api/v1/supplier/businesses/'.$this->supplier->ulid.'/entitlements')
+            ->assertOk()->assertJsonPath('data.limits.portfolio_photos.used', 5);
+        $this->postJson($this->url(), $this->uploadPayload())->assertCreated();
+        $this->postJson($this->url(), $this->uploadPayload())
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.image.0', 'Your plan allows 6 photos.');
+        $this->assertSame(8, PortfolioItem::where('supplier_id', $this->supplier->id)->count());
+    }
+
+    public function test_showing_a_hidden_photo_is_refused_when_the_plan_is_full(): void
+    {
+        for ($i = 0; $i < 6; $i++) {
+            $this->item('visible');
+        }
+        $hidden = $this->item('hidden');
+
+        $this->actingAs($this->owner)->patchJson($this->url('/'.$hidden->ulid), ['visibility' => 'visible'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.visibility.0', 'Your plan allows 6 visible photos. Hide or delete another photo first.');
+        $this->assertSame('hidden', $hidden->fresh()->visibility->value);
+
+        // Hiding another photo frees a slot, so the first one can be shown again.
+        $visible = PortfolioItem::where('supplier_id', $this->supplier->id)->where('visibility', 'visible')->firstOrFail();
+        $this->patchJson($this->url('/'.$visible->ulid), ['visibility' => 'hidden'])->assertOk();
+        $this->patchJson($this->url('/'.$hidden->ulid), ['visibility' => 'visible'])->assertOk()->assertJsonPath('data.visibility', 'visible');
+        // Editing a caption of a hidden photo never checks the cap.
+        $this->patchJson($this->url('/'.$visible->ulid), ['caption' => 'Still hidden'])->assertOk();
     }
 
     public function test_supplier_can_edit_visibility_reorder_and_soft_delete_items(): void

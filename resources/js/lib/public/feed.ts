@@ -6,7 +6,7 @@ const feedItemSchema = z.object({
   id: z.string().length(26),
   caption: z.string().nullable(),
   alt_text: z.string().nullable(),
-  image: z.object({ url: z.string(), width: z.number().nullable(), height: z.number().nullable(), large_url: z.string() }),
+  image: z.object({ url: z.string(), width: z.number().nullable(), height: z.number().nullable(), large_url: z.string(), srcset: z.string().nullable().optional() }),
   // Real counts, display only (WP-2.3).
   appreciations: z.number().int().nonnegative().default(0),
   views: z.number().int().nonnegative().default(0),

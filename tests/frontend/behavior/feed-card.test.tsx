@@ -9,7 +9,7 @@ const item = (over: Partial<FeedItem> = {}, logo: string | null = 'https://cdn.e
   supplier: { slug: 'bloom-studio', name: 'Bloom Studio', logo_url: logo, category: null },
   ...over,
 })
-const show = (i: FeedItem) => render(<FeedCard item={i} variant="grid" />)
+const show = (i: FeedItem) => render(<FeedCard item={i} />)
 
 describe('FeedCard grid (WP-2.3)', () => {
   it('shows the caption on the photo, the supplier logo and real counts', () => {

@@ -175,7 +175,8 @@ describe('Home feed photo viewer', () => {
     await userEvent.click(message)
     const form = await screen.findByRole('dialog', { name: 'Message Bloom Studio' })
     await userEvent.click(within(form).getByRole('button', { name: 'Close' }))
-    expect(document.activeElement).toBe(message)
+    // Radix Dialog returns focus to the opener once it has unmounted.
+    await waitFor(() => expect(document.activeElement).toBe(message))
   })
 
   it('Copy link copies the photo permalink', async () => {

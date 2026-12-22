@@ -91,7 +91,7 @@ describe('supplier business profile', () => {
     expect(screen.getByRole('img', { name: 'Profile 0% complete' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add tagline' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Upload your first photos' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Start verification' })).toHaveAttribute('href', '/supplier/verification')
+    expect(screen.getByRole('link', { name: 'Start verification' })).toHaveAttribute('href', '/supplier/test-supplier/verification')
 
     await user.click(screen.getByRole('button', { name: 'Add a short tagline' }))
     expect(await screen.findByRole('dialog', { name: 'Edit profile info' })).toBeInTheDocument()

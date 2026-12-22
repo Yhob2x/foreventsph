@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { Button } from '@/components/ui/button'
+import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { getFeed } from '@/lib/public/feed'
 
 /**
@@ -28,7 +29,17 @@ export function MoreLikeThis({ category, excludeSlug }: { category: string; excl
           href={`/suppliers/${item.supplier.slug}#photo-${item.id}`}
           className="block shrink-0 overflow-hidden rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <img src={item.image.url} alt={`${item.alt_text ?? item.caption ?? 'Portfolio photo'} by ${item.supplier.name}`} loading="lazy" className="h-24 w-auto object-cover sm:h-28" />
+          <img
+            src={item.image.url}
+            srcSet={item.image.srcset ?? undefined}
+            sizes={IMAGE_SIZES.thumb}
+            alt={`${item.alt_text ?? item.caption ?? 'Portfolio photo'} by ${item.supplier.name}`}
+            width={item.image.width ?? undefined}
+            height={item.image.height ?? undefined}
+            loading="lazy"
+            decoding="async"
+            className="h-24 w-auto object-cover sm:h-28"
+          />
         </Link>
       ))}
       {query.hasNextPage && (

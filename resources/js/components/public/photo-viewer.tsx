@@ -8,12 +8,18 @@ import { SaveButton } from '@/components/public/save-button'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import { useMe } from '@/hooks/use-me'
 import { compactCount } from '@/lib/format/count'
+import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { recordView, setAppreciated } from '@/lib/public/appreciations'
+import { copyToClipboard, shareLink, supplierShareUrl } from '@/lib/public/share'
 import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
 
 export type ViewerPhoto = {
   id?: string
   url: string
+  /** Processed variants as an HTML srcset (WP-2.3a); the browser picks the size it needs. */
+  srcset?: string | null
+  width?: number | null
+  height?: number | null
   alt: string
   caption: string | null
   // Real counts (WP-2.3); photos without them start at 0, not appreciated.
@@ -64,7 +70,6 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
   // The full profile carries the Messenger link; on a profile page it is already cached.
   const supplier = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug) })
   const dialogRef = useRef<HTMLDivElement>(null)
-  const messageRef = useRef<HTMLButtonElement>(null)
   // The page behind must not scroll; on close, focus goes back to the photo that opened the viewer.
   // Read during the first render, before autoFocus moves focus to Close.
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
@@ -99,18 +104,9 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
     setCopyNote('')
     onIndex((index + delta + photos.length) % photos.length)
   }
-  // Only claim success when the browser really copied (no clipboard on plain http, or permission denied).
-  const copy = async () => {
-    try {
-      if (!navigator.clipboard) throw new Error('No clipboard')
-      await navigator.clipboard.writeText(permalink)
-      setCopyNote('Link copied')
-    } catch {
-      setCopyNote('Copy failed')
-    }
-  }
-  // Shared apps get the API's preview page: it carries Open Graph tags (Facebook does not run this SPA) and redirects to the permalink.
-  const shareUrl = `${window.location.origin}/share/suppliers/${encodeURIComponent(slug)}${photo.id ? `?photo=${encodeURIComponent(photo.id)}` : ''}`
+  const copy = async () => setCopyNote((await copyToClipboard(permalink)) ? 'Link copied' : 'Copy failed')
+  // Shared apps get the preview page with Open Graph tags; without Web Share the permalink is copied.
+  const shareUrl = supplierShareUrl(slug, photo.id)
   // The supplier's logo when it has one; its initial otherwise.
   const logo = supplier.data?.logo_url
   const avatar = logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()
@@ -141,8 +137,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
   }
   const appreciateLabel = appreciation.on ? `Appreciated, ${appreciation.count}` : appreciation.count > 0 ? `Appreciate, ${appreciation.count}` : 'Appreciate'
   const share = async () => {
-    if (navigator.share) await navigator.share({ title: `${name} on foreventsPh`, url: shareUrl }).catch(() => undefined)
-    else await copy()
+    const note = await shareLink(`${name} on foreventsPh`, shareUrl, permalink)
+    if (note) setCopyNote(note)
   }
 
   return (
@@ -162,7 +158,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
       }}
     >
       <header className="flex items-center gap-3 px-4 py-3 sm:px-6">
-        <Link href={`/suppliers/${slug}`} aria-hidden="true" tabIndex={-1} className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white font-bold text-foreground">
+        <Link href={`/suppliers/${slug}`} aria-hidden="true" tabIndex={-1} className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white font-bold text-foreground">
           {avatar}
         </Link>
         <div className="min-w-0 flex-1">
@@ -180,7 +176,16 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
         <div className="relative flex min-w-0 flex-col items-center gap-4">
           <div className="relative w-fit max-w-full overflow-hidden rounded">
-            <img src={photo.url} alt={photo.alt} className={`${moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'} block w-auto max-w-full object-contain lg:max-w-6xl`} />
+            <img
+              src={photo.url}
+              srcSet={photo.srcset ?? undefined}
+              sizes={IMAGE_SIZES.viewer}
+              alt={photo.alt}
+              width={photo.width ?? undefined}
+              height={photo.height ?? undefined}
+              decoding="async"
+              className={`${moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'} block h-auto w-auto max-w-full object-contain lg:max-w-6xl`}
+            />
             <div role="toolbar" aria-label="Photo actions" className="absolute top-3 left-3 flex flex-wrap gap-2">
               {category && (
                 <button type="button" className={pill} aria-expanded={moreOpen} aria-controls="more-like-this" onClick={() => setMoreOpen((open) => !open)}>
@@ -229,7 +234,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
           )}
           {supplier.data?.contact.messenger_url && (
             <div className="flex flex-col items-center gap-1 text-xs font-semibold">
-              <button ref={messageRef} type="button" aria-label="Message" onClick={() => setInquiryOpen(true)} className={railButton}>
+              <button type="button" aria-label="Message" onClick={() => setInquiryOpen(true)} className={railButton}>
                 <ChatIcon aria-hidden="true" />
               </button>
               <span aria-hidden="true">Message</span>
@@ -244,13 +249,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
           </div>
         </div>
       </div>
-      {inquiryOpen && supplier.data && <SupplierInquiryDialog
-          supplier={supplier.data}
-          onClose={() => {
-            setInquiryOpen(false)
-            messageRef.current?.focus()
-          }}
-        />}
+      {/* Radix Dialog returns focus to Message when it closes. */}
+      {inquiryOpen && supplier.data && <SupplierInquiryDialog supplier={supplier.data} onClose={() => setInquiryOpen(false)} />}
     </div>
   )
 }

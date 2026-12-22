@@ -25,10 +25,10 @@ export function ProfileChecklist({ completeness, onItem }: { completeness: Busin
           <h2 id="checklist-heading" className="font-semibold">Profile checklist</h2>
           <p className="text-sm text-muted-foreground">{completeness.score}% done. Complete your profile so customers can find and trust you.</p>
         </div>
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={open ? 'Collapse checklist' : 'Expand checklist'} className="rounded-full p-1 hover:bg-muted">
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={open ? 'Collapse checklist' : 'Expand checklist'} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted">
           {open ? <ChevronDownIcon aria-hidden="true" className="size-4" /> : <ChevronUpIcon aria-hidden="true" className="size-4" />}
         </button>
-        <button type="button" onClick={() => setDismissed(true)} aria-label="Hide checklist" className="rounded-full p-1 hover:bg-muted">
+        <button type="button" onClick={() => setDismissed(true)} aria-label="Hide checklist" className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted">
           <CloseIcon aria-hidden="true" className="size-4" />
         </button>
       </div>

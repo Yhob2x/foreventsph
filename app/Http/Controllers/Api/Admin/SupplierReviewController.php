@@ -9,6 +9,7 @@ use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class SupplierReviewController extends Controller
@@ -64,7 +65,10 @@ class SupplierReviewController extends Controller
             'event_types' => $record->eventTypes->pluck('name'),
             'services' => $record->services->map(fn ($item) => ['name' => $item->name, 'description' => $item->description, 'is_active' => $item->is_active]),
             'packages' => $record->packages->map(fn ($item) => ['name' => $item->name, 'description' => $item->description, 'price_type' => $item->price_type->value, 'price_from' => $item->price_from, 'price_to' => $item->price_to]),
+            // Admins review every photo, hidden ones included (WP-2.3a).
             'portfolio' => $record->portfolioItems->map(fn ($item) => [
+                'id' => $item->ulid,
+                'thumb_url' => $this->variantUrl($item->mediaAsset?->variants['thumb'] ?? $item->mediaAsset?->variants['card'] ?? null),
                 'caption' => $item->caption,
                 'alt_text' => $item->alt_text,
                 'visibility' => $item->visibility->value,
@@ -108,6 +112,11 @@ class SupplierReviewController extends Controller
         $updated = $this->reviews->publicationDecision($record, $request->user(), $action, $data['reason'] ?? null);
 
         return response()->json(['data' => $this->summary($updated)]);
+    }
+
+    private function variantUrl(mixed $variant): ?string
+    {
+        return is_array($variant) && isset($variant['path']) ? Storage::disk($variant['disk'] ?? 'public')->url($variant['path']) : null;
     }
 
     private function summary(Supplier $supplier): array

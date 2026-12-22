@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
+import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { usePageUrl } from '@/hooks/use-search-params'
@@ -130,7 +130,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       )}
       <p className="mt-2 text-sm text-muted-foreground">{published ? 'Published' : 'Draft — not visible to customers'}</p>
       <ul className="mt-5 grid gap-1">
-        {data.tagline ? <InfoRow icon={<PlusIcon />}>{data.tagline}</InfoRow> : <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
+        {data.tagline ? <InfoRow icon={<QuoteIcon />}>{data.tagline}</InfoRow> : <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
         {main ? <InfoRow icon={<TagIcon />}>{main.name}</InfoRow> : <AddRow icon={<TagIcon />} label="Add main category" onClick={() => edit('categories')} />}
         {data.base_location ? (
           <InfoRow icon={<MapPinIcon />}>{data.base_location.name}</InfoRow>
@@ -167,7 +167,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           <h2 id="verify-card" className="mt-3 font-semibold">Get the Verified badge</h2>
           <p className="mt-1 text-sm text-muted-foreground">Show customers your business is real. An admin reviews your documents.</p>
           <Button asChild variant="outline" className="mt-4 w-full">
-            <Link href="/supplier/verification">Start verification</Link>
+            <Link href={`/supplier/${data.slug}/verification`}>Start verification</Link>
           </Button>
         </section>
       )}
@@ -252,7 +252,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
 
       <ProfileChecklist
         completeness={data.completeness}
-        onItem={(key) => (ANCHOR[key] ? edit(ANCHOR[key]) : router.visit('/supplier/services-packages'))}
+        onItem={(key) => (ANCHOR[key] ? edit(ANCHOR[key]) : router.visit(`/supplier/${data.slug}/services`))}
       />
 
       <Dialog open={imagesOpen} onOpenChange={setImagesOpen}>

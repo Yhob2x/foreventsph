@@ -16,12 +16,12 @@ export const supplierSchema = z.object({
   public_portfolio_count: z.number().int().default(0),
   // Real totals and four photos for the card (WP-2.3); display only, never ranking.
   appreciations: z.number().int().nonnegative().default(0), saves: z.number().int().nonnegative().default(0),
-  views: z.number().int().nonnegative().default(0), preview_photos: z.array(z.object({ url: z.string() })).default([]), base_location: placeSchema.nullable().optional(),
+  views: z.number().int().nonnegative().default(0), preview_photos: z.array(z.object({ url: z.string(), srcset: z.string().nullable().optional() })).default([]), base_location: placeSchema.nullable().optional(),
   service_areas: z.array(placeSchema).default([]), categories: z.array(categorySchema).default([]),
   event_types: z.array(z.object({ slug: z.string(), name: z.string() })).default([]),
   services: z.array(z.object({ name: z.string(), description: z.string().nullable().optional(), category: categorySchema.nullable().optional(), price_from: z.union([z.string(), z.number()]).nullable().optional(), price_to: z.union([z.string(), z.number()]).nullable().optional(), price_unit: z.string().nullable().optional() })).default([]),
   packages: z.array(z.object({ name: z.string(), description: z.string().nullable().optional(), category: categorySchema.nullable().optional(), service: z.string().nullable().optional(), price_type: z.string().nullable().optional(), price_from: z.union([z.string(), z.number()]).nullable().optional(), price_to: z.union([z.string(), z.number()]).nullable().optional(), min_guests: z.number().nullable().optional(), max_guests: z.number().nullable().optional(), inclusions: z.array(z.string()).default([]) })).default([]),
-  portfolio: z.array(z.object({ id: z.string().optional(), appreciations: z.number().int().nonnegative().default(0), views: z.number().int().nonnegative().default(0), appreciated: z.boolean().default(false), caption: z.string().nullable().optional(), alt_text: z.string().nullable().optional(), image_url: z.string().url(), width: z.number().nullable().optional(), height: z.number().nullable().optional() })).default([]),
+  portfolio: z.array(z.object({ id: z.string().optional(), appreciations: z.number().int().nonnegative().default(0), views: z.number().int().nonnegative().default(0), appreciated: z.boolean().default(false), caption: z.string().nullable().optional(), alt_text: z.string().nullable().optional(), image_url: z.string().url(), srcset: z.string().nullable().optional(), width: z.number().nullable().optional(), height: z.number().nullable().optional() })).default([]),
   logo_url: z.string().url().nullable().optional(), cover_url: z.string().url().nullable().optional(), contact: contactSchema.default({}),
 })
 export type PublicSupplier = z.infer<typeof supplierSchema>
@@ -52,8 +52,6 @@ const cleanFilters = (filters: DiscoveryFilters) => ({
   page: filters.page ?? 1, per_page: 12,
 })
 export const listSuppliers = (filters: DiscoveryFilters = {}) => get('/suppliers', pageSchema, cleanFilters(filters))
-export const listCategorySuppliers = (slug: string, filters: DiscoveryFilters = {}) => get(`/categories/${encodeURIComponent(slug)}/suppliers`, pageSchema, { ...cleanFilters(filters), category: undefined })
-export const listLocationSuppliers = (slug: string, filters: DiscoveryFilters = {}) => get(`/locations/${encodeURIComponent(slug)}/suppliers`, pageSchema, { ...cleanFilters(filters), location: undefined })
 export const getSupplier = (slug: string) => get(`/suppliers/${encodeURIComponent(slug)}`, z.object({ data: supplierSchema }).transform(v => v.data))
 
 const inquiryResultSchema = z.object({ id: z.string().length(26), saved: z.boolean(), spam_flagged: z.boolean(), supplier_name: z.string(), messenger_url: z.string().url() })

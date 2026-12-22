@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Showcased work: a processed image or an allowlisted video link (no video uploads).
- * The photo limit is enforced by the portfolio service under a supplier row lock (invariant I-03).
+ * The photo limit is enforced by the portfolio service under a supplier row lock (invariant I-03);
+ * only visible and hidden-by-plan photos count toward it.
  */
 #[Fillable(['portfolio_album_id', 'caption', 'alt_text', 'sort_order', 'visibility'])]
 class PortfolioItem extends Model
@@ -49,6 +50,15 @@ class PortfolioItem extends Model
         $query->where('visibility', 'visible')
             ->where('moderation_status', 'approved')
             ->whereHas('mediaAsset', fn (Builder $q) => $q->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'));
+    }
+
+    /**
+     * Photos that use the plan's photo cap: visible and hidden-by-plan. Photos the supplier hid
+     * themselves do not count (owner decision 2026-12-22, WP-2.3a).
+     */
+    public function scopeCountsTowardPhotoCap(Builder $query): void
+    {
+        $query->whereIn('visibility', [PortfolioItemVisibility::Visible, PortfolioItemVisibility::HiddenByPlan]);
     }
 
     /** @return BelongsTo<Supplier, $this> */

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, TagIcon } from 'dafyn'
+import { BadgeCheckIcon, CalendarHeartIcon, ClockIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, ShareIcon, TagIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
@@ -12,8 +12,10 @@ import { Button } from '@/components/ui/button'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
+import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { PRICE_ON_REQUEST, packagePrice, peso, servicePrice } from '@/lib/format/price'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
+import { shareLink, supplierShareUrl } from '@/lib/public/share'
 
 type Tab = 'work' | 'services' | 'about'
 const TABS: { key: Tab; label: string }[] = [
@@ -32,6 +34,7 @@ export function SupplierPage({ slug }: { slug: string }) {
   const setTab = (next: Tab) => setParams(next === 'work' ? {} : { tab: next }, { replace: true })
   const [activeImage, setActiveImage] = useState<number | null>(null)
   const [inquiryOpen, setInquiryOpen] = useState(false)
+  const [shareNote, setShareNote] = useState('')
   // A More Like This link opens another profile on this same page component: close the viewer.
   const [viewedSlug, setViewedSlug] = useState(slug)
   if (viewedSlug !== slug) {
@@ -87,6 +90,9 @@ export function SupplierPage({ slug }: { slug: string }) {
   const viewerPhotos: ViewerPhoto[] = portfolio.map((item) => ({
     id: item.id,
     url: item.image_url,
+    srcset: item.srcset,
+    width: item.width,
+    height: item.height,
     alt: item.alt_text ?? item.caption ?? supplier.name,
     caption: item.caption ?? null,
     appreciations: item.appreciations,
@@ -105,6 +111,12 @@ export function SupplierPage({ slug }: { slug: string }) {
       <ul className="mt-5 grid gap-1">
         {supplier.categories.length > 0 && <InfoRow icon={<TagIcon />}>{supplier.categories.map((c) => c.name).join(', ')}</InfoRow>}
         {supplier.base_location && <InfoRow icon={<MapPinIcon />}>{supplier.base_location.name}</InfoRow>}
+        {supplier.years_in_business != null && supplier.years_in_business > 0 && (
+          <InfoRow icon={<ClockIcon />}>{supplier.years_in_business} {supplier.years_in_business === 1 ? 'year' : 'years'} in business</InfoRow>
+        )}
+        {supplier.event_types.length > 0 && (
+          <InfoRow icon={<CalendarHeartIcon />}>Events: {supplier.event_types.map((e) => e.name).join(' · ')}</InfoRow>
+        )}
         {supplier.service_areas.length > 0 && (
           <InfoRow icon={<NavigationArrowIcon />}>Serves {supplier.service_areas.map((a) => a.name).join(', ')}</InfoRow>
         )}
@@ -124,7 +136,21 @@ export function SupplierPage({ slug }: { slug: string }) {
           Message supplier
         </Button>
       )}
-      <SaveButton slug={supplier.slug} variant="block" className="mt-3" />
+      <div className="mt-3 flex gap-3">
+        <SaveButton slug={supplier.slug} variant="block" className="flex-1" />
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className="flex-1"
+          onClick={async () => setShareNote(await shareLink(`${supplier.name} on foreventsPh`, supplierShareUrl(supplier.slug)))}
+        >
+          <ShareIcon aria-hidden="true" />
+          Share
+        </Button>
+      </div>
+      {/* Always mounted so screen readers announce the text when it changes. */}
+      <p role="status" className="mt-2 min-h-5 text-sm text-muted-foreground">{shareNote}</p>
     </>
   )
 
@@ -144,9 +170,11 @@ export function SupplierPage({ slug }: { slug: string }) {
           {portfolio.length ? (
             <Masonry>
               {portfolio.map((item, index) => (
-                <button key={item.image_url} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setActiveImage(index)} className="group relative block w-full scroll-mt-24 overflow-hidden rounded bg-muted">
+                <button key={item.id ?? item.image_url} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setActiveImage(index)} className="group relative block w-full scroll-mt-24 overflow-hidden rounded bg-muted">
                   <img
                     src={item.image_url}
+                    srcSet={item.srcset ?? undefined}
+                    sizes={IMAGE_SIZES.profile}
                     alt={item.alt_text ?? item.caption ?? supplier.name}
                     width={item.width ?? undefined}
                     height={item.height ?? undefined}

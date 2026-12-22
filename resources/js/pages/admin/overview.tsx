@@ -2,12 +2,14 @@ import { Link } from '@inertiajs/react'
 import { usePageTitle } from '@/hooks/use-page-title'
 
 const SECTIONS = [
+  { to: '/admin/verifications', title: 'Verification review', text: 'Check the evidence suppliers send that their business is real.' },
+  { to: '/admin/publication-review', title: 'Publication review', text: 'Review profiles and photos before they appear publicly.' },
   { to: '/admin/taxonomy/categories', title: 'Categories', text: 'The supplier categories customers browse.' },
   { to: '/admin/taxonomy/event-types', title: 'Event types', text: 'Weddings, birthdays and other occasions suppliers serve.' },
   { to: '/admin/taxonomy/locations', title: 'Locations', text: 'Turn on places as foreventsPh expands across Negros.' },
 ]
 
-/** Admin overview (WP-1.3). Verification, moderation and reports arrive in later work packages. */
+/** Admin overview (WP-1.3): review queues and taxonomy. */
 export function AdminOverviewPage() {
   usePageTitle('Admin')
 

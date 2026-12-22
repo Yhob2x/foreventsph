@@ -28,7 +28,7 @@ const supplierDetailSchema = supplierItemSchema.extend({
   event_types: z.array(z.string()),
   services: z.array(z.object({ name: z.string(), description: z.string().nullable(), is_active: z.boolean() })),
   packages: z.array(z.object({ name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
-  portfolio: z.array(z.object({ caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), processing_status: z.string().nullable(), variants: z.record(z.string(), z.unknown()) })),
+  portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), processing_status: z.string().nullable(), variants: z.record(z.string(), z.unknown()) })),
 })
 export type VerificationQueueItem = z.infer<typeof verificationItemSchema>
 export type VerificationDetail = z.infer<typeof verificationDetailSchema>

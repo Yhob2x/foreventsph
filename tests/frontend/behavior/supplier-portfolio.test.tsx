@@ -86,7 +86,7 @@ describe('supplier portfolio', () => {
     renderRoute('/supplier/test-supplier/photos')
 
     const file = new File(['image'], 'wedding.jpg', { type: 'image/jpeg' })
-    await user.upload(await screen.findByLabelText('Image file'), file)
+    await user.upload(await screen.findByLabelText('Image files'), file)
     await user.click(screen.getByRole('button', { name: 'Upload photo' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Confirm that you have the rights/)
@@ -98,7 +98,7 @@ describe('supplier portfolio', () => {
     renderRoute('/supplier/test-supplier/photos')
 
     const file = new File(['image'], 'wedding.jpg', { type: 'image/jpeg' })
-    await user.upload(await screen.findByLabelText('Image file'), file)
+    await user.upload(await screen.findByLabelText('Image files'), file)
     await user.type(screen.getByLabelText('Caption (optional)'), 'Garden wedding')
     await user.type(screen.getByLabelText('Alternative text (recommended)'), 'Wedding reception under a canopy')
     await user.click(screen.getByRole('checkbox'))

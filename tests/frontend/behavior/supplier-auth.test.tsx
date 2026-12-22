@@ -148,6 +148,7 @@ describe('supplier Google sign-in', () => {
     api.logout.mockResolvedValue()
     renderRoute('/supplier')
 
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }))
     await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(api.logout).toHaveBeenCalled())
     expect(await screen.findByRole('heading', { name: 'Sign in to your supplier account' })).toBeInTheDocument()

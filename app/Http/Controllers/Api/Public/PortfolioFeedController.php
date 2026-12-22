@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Public;
 use App\Http\Controllers\Controller;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
+use App\Support\Media\ImageSrcset;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -90,6 +91,7 @@ class PortfolioFeedController extends Controller
                     'width' => $card['width'] ?? null,
                     'height' => $card['height'] ?? null,
                     'large_url' => Storage::disk($large['disk'] ?? 'public')->url($large['path']),
+                    'srcset' => ImageSrcset::from($variants),
                 ],
                 // Real counts, display only; the order above never reads them (WP-2.3).
                 'appreciations' => $item->appreciations_count,

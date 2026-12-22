@@ -3,6 +3,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -20,16 +21,24 @@ const accepted = ['image/jpeg', 'image/png', 'image/webp']
 const formatBytes = (bytes: number) => bytes < 1024 * 1024
   ? `${(bytes / 1024).toFixed(0)} KB`
   : `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+const control = 'h-11 min-w-11'
+
+type Upload = { file: File; status: 'waiting' | 'uploading' | 'done' | 'failed'; error?: string }
+const STATUS_TEXT: Record<Upload['status'], string> = { waiting: 'Waiting', uploading: 'Uploading…', done: 'Uploaded', failed: 'Failed' }
 
 export function SupplierPortfolioPage() {
   usePageTitle('Portfolio')
   const { active } = useActiveBusiness()
   const queryClient = useQueryClient()
-  const [file, setFile] = useState<File | null>(null)
+  // Several files upload one after another; the server still takes one request per file.
+  const [uploads, setUploads] = useState<Upload[]>([])
+  const [uploading, setUploading] = useState(false)
   const [caption, setCaption] = useState('')
   const [altText, setAltText] = useState('')
   const [rightsAttested, setRightsAttested] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ id: string; caption: string; alt: string } | null>(null)
+  const [deleting, setDeleting] = useState<PortfolioItem | null>(null)
   const itemsQuery = useQuery({
     queryKey: portfolioKey(active?.id ?? ''),
     queryFn: () => getPortfolio(active!.id),
@@ -43,17 +52,16 @@ export function SupplierPortfolioPage() {
   })
   const items = itemsQuery.data ?? []
   const max = entitlementQuery.data?.limits.portfolio_photos.max ?? 0
-  const used = entitlementQuery.data?.limits.portfolio_photos.used ?? items.length
+  // The server counts visible and hidden-by-plan photos; photos the supplier hid do not count.
+  const used = entitlementQuery.data?.limits.portfolio_photos.used ?? items.filter((item) => item.visibility !== 'hidden').length
+  const full = max > 0 && used >= max
   const storageBytes = items.reduce((total, item) => total + item.size_bytes, 0)
+  const waiting = uploads.filter((upload) => upload.status === 'waiting')
   const refresh = () => {
     if (!active?.id) return
     void queryClient.invalidateQueries({ queryKey: portfolioKey(active.id) })
     void queryClient.invalidateQueries({ queryKey: entitlementsKey(active.id) })
   }
-  const upload = useMutation({
-    mutationFn: async () => uploadPortfolioImage(active!.id, await prepareImage(file!), caption.trim(), altText.trim(), rightsAttested),
-    onSuccess: () => { setFile(null); setCaption(''); setAltText(''); setRightsAttested(false); setLocalError(null); refresh() },
-  })
   const update = useMutation({
     mutationFn: ({ item, changes }: { item: PortfolioItem; changes: PortfolioItemChanges }) =>
       updatePortfolioItem(active!.id, item.id, changes),
@@ -61,40 +69,66 @@ export function SupplierPortfolioPage() {
   })
   const remove = useMutation({
     mutationFn: (itemId: string) => deletePortfolioItem(active!.id, itemId),
-    onSuccess: refresh,
+    onSuccess: () => {
+      setDeleting(null)
+      refresh()
+    },
   })
   const reorder = useMutation({
     mutationFn: (ids: string[]) => reorderPortfolio(active!.id, ids),
     onSuccess: refresh,
   })
+  // Per-card busy state: only the card being changed waits.
+  const updating = (item: PortfolioItem) => update.isPending && update.variables?.item.id === item.id
 
-  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
-    const next = event.target.files?.[0] ?? null
-    setLocalError(null)
-    if (next && !accepted.includes(next.type) && !isHeicFile(next)) {
-      setLocalError('Choose a JPEG, PNG, WebP or HEIC image.')
-      setFile(null)
-    } else if (next && next.size > MAX_BYTES) {
-      setLocalError('The image must be 50 MB or smaller.')
-      setFile(null)
-    } else setFile(next)
+  function chooseFiles(event: ChangeEvent<HTMLInputElement>) {
+    const chosen = [...(event.target.files ?? [])]
     event.target.value = ''
+    const refused = chosen.filter((file) => (!accepted.includes(file.type) && !isHeicFile(file)) || file.size > MAX_BYTES)
+    setLocalError(refused.length
+      ? `Not added: ${refused.map((file) => file.name).join(', ')}. Choose JPEG, PNG, WebP or HEIC images of 50 MB or smaller.`
+      : null)
+    const fresh = chosen.filter((file) => !refused.includes(file)).map((file): Upload => ({ file, status: 'waiting' }))
+    setUploads((all) => [...all.filter((upload) => upload.status === 'waiting'), ...fresh])
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!file) { setLocalError('Choose an image to upload.'); return }
+    if (waiting.length === 0) { setLocalError('Choose an image to upload.'); return }
     if (!rightsAttested) { setLocalError('Confirm that you have the rights and required consent to use this image.'); return }
-    if (max > 0 && used >= max) { setLocalError(`Your plan allows ${max} photos.`); return }
-    upload.mutate()
+    if (max > 0 && used + waiting.length > max) {
+      setLocalError(`Your plan allows ${max} photos. You can add ${Math.max(0, max - used)} more.`)
+      return
+    }
+    setLocalError(null)
+    setUploading(true)
+    let failed = 0
+    for (const upload of waiting) {
+      setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'uploading' } : entry)))
+      try {
+        await uploadPortfolioImage(active!.id, await prepareImage(upload.file), caption.trim(), altText.trim(), rightsAttested)
+        setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'done' } : entry)))
+      } catch (error) {
+        failed += 1
+        setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'failed', error: toApiError(error).message } : entry)))
+      }
+    }
+    setUploading(false)
+    if (failed === 0) {
+      setCaption('')
+      setAltText('')
+      setRightsAttested(false)
+    }
+    refresh()
   }
 
-  function editDetails(item: PortfolioItem) {
-    const nextCaption = window.prompt('Photo caption', item.caption ?? '')
-    if (nextCaption === null) return
-    const nextAlt = window.prompt('Alternative text', item.alt_text ?? '')
-    if (nextAlt === null) return
-    update.mutate({ item, changes: { caption: nextCaption.trim() || null, alt_text: nextAlt.trim() || null } })
+  function saveDetails(event: FormEvent<HTMLFormElement>, item: PortfolioItem) {
+    event.preventDefault()
+    if (!editing) return
+    update.mutate(
+      { item, changes: { caption: editing.caption.trim() || null, alt_text: editing.alt.trim() || null } },
+      { onSuccess: () => setEditing(null) },
+    )
   }
 
   function move(item: PortfolioItem, direction: -1 | 1) {
@@ -115,17 +149,29 @@ export function SupplierPortfolioPage() {
         <p className="mt-1 text-sm text-muted-foreground">Showcase your event work with optimized images. Your original uploads stay private.</p>
       </header>
 
-      <SectionCard id="portfolio-upload" title="Add portfolio photo" description="JPEG, PNG, WebP or HEIC, up to 50 MB. We compress it for the web automatically.">
+      <SectionCard id="portfolio-upload" title="Add portfolio photos" description="JPEG, PNG, WebP or HEIC, up to 50 MB each. We compress them for the web automatically.">
         <div className="mb-4 flex flex-wrap gap-4 text-sm">
           <span><strong>{used}</strong> of {max === 0 ? '—' : max} photos used</span>
           <span><strong>{formatBytes(storageBytes)}</strong> original storage used</span>
         </div>
-        {max > 0 && <div className="mb-5 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div>}
-        <form className="grid gap-4" onSubmit={submit}>
+        {max > 0 && <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div>}
+        <p className="mb-5 text-xs text-muted-foreground">Photos you hide do not count toward your plan's limit.</p>
+        <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
           <div className="grid gap-1.5">
-            <Label htmlFor="portfolio-image">Image file</Label>
-            <Input id="portfolio-image" type="file" accept={IMAGE_ACCEPT} onChange={chooseFile} />
-            {file && <p className="text-xs text-muted-foreground">{file.name} · {formatBytes(file.size)}</p>}
+            <Label htmlFor="portfolio-image">Image files</Label>
+            <Input id="portfolio-image" type="file" multiple accept={IMAGE_ACCEPT} onChange={chooseFiles} disabled={uploading} />
+            {uploads.length > 0 && (
+              <ul aria-label="Selected photos" aria-live="polite" className="grid gap-1 text-xs">
+                {uploads.map((upload, index) => (
+                  <li key={index} className="flex flex-wrap gap-x-2">
+                    <span className="min-w-0 truncate">{upload.file.name} · {formatBytes(upload.file.size)}</span>
+                    <span className={upload.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}>
+                      {STATUS_TEXT[upload.status]}{upload.error ? `: ${upload.error}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-caption">Caption (optional)</Label>
@@ -134,14 +180,18 @@ export function SupplierPortfolioPage() {
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-alt">Alternative text (recommended)</Label>
             <Input id="portfolio-alt" maxLength={300} value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="Describe what is visible in the photo" />
+            <p className="text-xs text-muted-foreground">Caption and alternative text apply to every photo in this batch. Edit each photo below afterwards.</p>
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1" />
-            <span>I own or have permission to use this image, including consent from identifiable event attendees where required.</span>
+            <span>I own or have permission to use these images, including consent from identifiable event attendees where required.</span>
           </label>
           {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
-          {upload.isError && <FormAlert error={toApiError(upload.error)} />}
-          <div><Button type="submit" disabled={upload.isPending || entitlementQuery.isLoading || (max > 0 && used >= max)}>{upload.isPending ? 'Uploading…' : 'Upload photo'}</Button></div>
+          <div>
+            <Button type="submit" className="h-11" disabled={uploading || entitlementQuery.isLoading || full}>
+              {uploading ? 'Uploading…' : waiting.length > 1 ? `Upload ${waiting.length} photos` : 'Upload photo'}
+            </Button>
+          </div>
         </form>
       </SectionCard>
 
@@ -158,13 +208,28 @@ export function SupplierPortfolioPage() {
                     <span className="text-xs text-muted-foreground">{item.processing_status === 'ready' ? 'Ready' : item.processing_status === 'failed' ? 'Failed' : 'Processing'} · {formatBytes(item.size_bytes)}</span>
                     <span className="text-xs capitalize text-muted-foreground">{item.visibility.replaceAll('_', ' ')}</span>
                   </div>
-                  <p className="line-clamp-2 text-sm font-medium">{item.caption || item.alt_text || 'Untitled photo'}</p>
+                  {editing?.id === item.id ? (
+                    <form className="grid gap-2" onSubmit={(event) => saveDetails(event, item)}>
+                      <Label htmlFor={`caption-${item.id}`}>Caption</Label>
+                      <Input id={`caption-${item.id}`} maxLength={300} value={editing.caption} onChange={(event) => setEditing({ ...editing, caption: event.target.value })} />
+                      <Label htmlFor={`alt-${item.id}`}>Alternative text</Label>
+                      <Input id={`alt-${item.id}`} maxLength={300} value={editing.alt} onChange={(event) => setEditing({ ...editing, alt: event.target.value })} />
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="submit" className={control} disabled={updating(item)}>{updating(item) ? 'Saving…' : 'Save'}</Button>
+                        <Button type="button" variant="outline" className={control} onClick={() => setEditing(null)}>Cancel</Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <p className="line-clamp-2 text-sm font-medium">{item.caption || item.alt_text || 'Untitled photo'}</p>
+                  )}
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" variant="outline" disabled={index === 0 || reorder.isPending} onClick={() => move(item, -1)} aria-label="Move photo up">↑</Button>
-                    <Button type="button" size="sm" variant="outline" disabled={index === items.length - 1 || reorder.isPending} onClick={() => move(item, 1)} aria-label="Move photo down">↓</Button>
-                    <Button type="button" size="sm" variant="outline" onClick={() => editDetails(item)}>Edit details</Button>
-                    <Button type="button" size="sm" variant="outline" disabled={update.isPending || item.visibility === 'hidden_by_plan'} onClick={() => update.mutate({ item, changes: { visibility: item.visibility === 'visible' ? 'hidden' : 'visible' } })}>{item.visibility === 'visible' ? 'Hide' : item.visibility === 'hidden' ? 'Show' : 'Plan limit'}</Button>
-                    <Button type="button" size="sm" variant="destructive" disabled={remove.isPending} onClick={() => { if (window.confirm('Delete this portfolio photo?')) remove.mutate(item.id) }}>Delete</Button>
+                    <Button type="button" variant="outline" className={control} disabled={index === 0 || reorder.isPending} onClick={() => move(item, -1)} aria-label="Move photo up">↑</Button>
+                    <Button type="button" variant="outline" className={control} disabled={index === items.length - 1 || reorder.isPending} onClick={() => move(item, 1)} aria-label="Move photo down">↓</Button>
+                    {editing?.id !== item.id && (
+                      <Button type="button" variant="outline" className={control} onClick={() => setEditing({ id: item.id, caption: item.caption ?? '', alt: item.alt_text ?? '' })}>Edit details</Button>
+                    )}
+                    <Button type="button" variant="outline" className={control} disabled={updating(item) || item.visibility === 'hidden_by_plan'} onClick={() => update.mutate({ item, changes: { visibility: item.visibility === 'visible' ? 'hidden' : 'visible' } })}>{item.visibility === 'visible' ? 'Hide' : item.visibility === 'hidden' ? 'Show' : 'Plan limit'}</Button>
+                    <Button type="button" variant="destructive" className={control} onClick={() => { remove.reset(); setDeleting(item) }}>Delete</Button>
                   </div>
                 </div>
               </article>
@@ -172,9 +237,24 @@ export function SupplierPortfolioPage() {
           </div>
         )}
         {update.isError && <div className="mt-4"><FormAlert error={toApiError(update.error)} /></div>}
-        {remove.isError && <div className="mt-4"><FormAlert error={toApiError(remove.error)} /></div>}
         {reorder.isError && <div className="mt-4"><FormAlert error={toApiError(reorder.error)} /></div>}
       </SectionCard>
+
+      <Dialog open={!!deleting} onOpenChange={(open) => { if (!open) setDeleting(null) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete this photo?</DialogTitle>
+            <DialogDescription>{deleting?.caption || deleting?.alt_text || 'This photo'} is removed from your portfolio. This cannot be undone.</DialogDescription>
+          </DialogHeader>
+          {remove.isError && <FormAlert error={toApiError(remove.error)} />}
+          <DialogFooter>
+            <Button type="button" variant="outline" size="lg" onClick={() => setDeleting(null)}>Cancel</Button>
+            <Button type="button" variant="destructive" size="lg" disabled={remove.isPending} onClick={() => deleting && remove.mutate(deleting.id)}>
+              {remove.isPending ? 'Deleting…' : 'Delete photo'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

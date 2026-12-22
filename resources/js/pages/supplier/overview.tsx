@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
+import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
@@ -17,11 +18,12 @@ const STATUS_LABEL: Record<string, string> = {
 export function SupplierOverviewPage() {
   usePageTitle('Supplier dashboard')
   const { data: me } = useMe()
+  // The business chosen in the profile (slug or ?business=), not simply the first one.
+  const { active: business } = useActiveBusiness()
 
   const resend = useMutation({ mutationFn: () => resendVerificationEmail() })
 
   if (!me) return null
-  const business = me.suppliers[0]
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">

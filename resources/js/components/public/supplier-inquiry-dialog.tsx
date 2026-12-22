@@ -4,6 +4,7 @@ import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
 import { packagePrice, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 
 type Props = { supplier: PublicSupplier; onClose: () => void }
 
@@ -28,6 +29,8 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
   const [messageToCopy, setMessageToCopy] = useState('')
   const [messengerUrl, setMessengerUrl] = useState('')
   const [spamBlocked, setSpamBlocked] = useState(false)
+  // There is no Radix trigger (callers mount this when needed), so return focus to whatever opened it.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -106,15 +109,23 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
     }
   }
 
+  // Radix Dialog: focus trap, Escape, initial focus and focus return (WCAG 2.2 AA); a full-screen sheet below sm.
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="supplier-inquiry-title" className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-background p-5 text-foreground shadow-xl sm:rounded-2xl sm:p-7">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent
+        showCloseButton={false}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          opener?.focus()
+        }}
+        className="inset-0 block h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none bg-background p-5 text-base text-foreground shadow-xl sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[92dvh] sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-7"
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="supplier-inquiry-title" className="text-xl font-semibold">Message {supplier.name}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Share your event details. We will save your inquiry and prepare a message for Messenger.</p>
+            <DialogTitle className="text-xl leading-tight font-semibold">Message {supplier.name}</DialogTitle>
+            <DialogDescription className="mt-1">Share your event details. We will save your inquiry and prepare a message for Messenger.</DialogDescription>
           </div>
-          <button type="button" onClick={onClose} className="min-h-10 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted">Close</button>
+          <button type="button" onClick={onClose} className="min-h-11 min-w-11 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted">Close</button>
         </div>
 
         {spamBlocked ? (
@@ -193,7 +204,7 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
             <p className="text-xs text-muted-foreground">No customer email verification is required. Messenger opens with your message filled in; nothing is sent until you tap Send.</p>
           </form>
         )}
-      </section>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

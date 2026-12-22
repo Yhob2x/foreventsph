@@ -38,11 +38,7 @@ final class PortfolioService
                 throw ApiException::supplierSuspended();
             }
 
-            $limit = $this->entitlements->limit($locked, 'portfolio.max_photos');
-            $used = $locked->portfolioItems()->count();
-            if ($limit !== null && $used >= $limit) {
-                throw ValidationException::withMessages(['image' => "Your plan allows {$limit} photos."]);
-            }
+            $this->assertUnderPhotoCap($locked, 'image', 'Your plan allows {limit} photos.');
 
             $asset = $this->storeOriginal($locked, $user, $file, MediaCollection::Portfolio);
 
@@ -116,6 +112,11 @@ final class PortfolioService
                 ]);
             }
 
+            // Showing a photo the supplier hid uses a cap slot again: check it under the same lock.
+            if ($item->visibility === PortfolioItemVisibility::Hidden && ($changes['visibility'] ?? null) === PortfolioItemVisibility::Visible->value) {
+                $this->assertUnderPhotoCap($locked, 'visibility', 'Your plan allows {limit} visible photos. Hide or delete another photo first.');
+            }
+
             $item->fill($changes);
             $dirty = array_keys($item->getDirty());
             if ($dirty !== []) {
@@ -169,6 +170,15 @@ final class PortfolioService
                 $this->deleteFilesAfterCommit($asset);
             }
         });
+    }
+
+    /** Call inside the transaction, after locking the supplier row (invariant I-03). */
+    private function assertUnderPhotoCap(Supplier $locked, string $field, string $message): void
+    {
+        $limit = $this->entitlements->limit($locked, 'portfolio.max_photos');
+        if ($limit !== null && $locked->portfolioItems()->countsTowardPhotoCap()->count() >= $limit) {
+            throw ValidationException::withMessages([$field => str_replace('{limit}', (string) $limit, $message)]);
+        }
     }
 
     private function storeOriginal(Supplier $supplier, User $user, UploadedFile $file, MediaCollection $collection): MediaAsset

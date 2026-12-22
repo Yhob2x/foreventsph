@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers } from '@/lib/admin/review-api'
+
+type Action = 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate'
+const ACTION_LABEL: Record<Action, string> = { publish: 'Publish supplier', unpublish: 'Unpublish', reject: 'Reject submission', suspend: 'Suspend', reinstate: 'Reinstate' }
 
 export function AdminPublicationQueuePage() {
   usePageTitle('Publication review')
@@ -14,17 +18,24 @@ export function AdminPublicationQueuePage() {
   const query = useQuery({ queryKey: [...adminSuppliersKey, status], queryFn: () => listSuppliers(status) })
   const detail = useQuery({ queryKey: [...adminSuppliersKey, 'detail', selected], queryFn: () => getSupplierReview(selected!), enabled: !!selected })
   const decision = useMutation({
-    mutationFn: ({ id, action, reason }: { id: string; action: 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate'; reason?: string }) =>
+    mutationFn: ({ id, action, reason }: { id: string; action: Action; reason?: string }) =>
       decideSupplier(id, action, reason),
     onSuccess: () => { void client.invalidateQueries({ queryKey: adminSuppliersKey }) },
   })
 
-  function act(id: string, action: 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate') {
-    const needsReason = ['unpublish', 'reject', 'suspend', 'reinstate'].includes(action)
-    const note = needsReason ? window.prompt('Enter the reason for this action (minimum 5 characters):') : undefined
-    if (needsReason && (!note || note.trim().length < 5)) return
-    if (!window.confirm('Confirm ' + action.replaceAll('_', ' ') + ' for this supplier?')) return
-    decision.mutate({ id, action, reason: note?.trim() })
+  // The decision opens an inline dialog; the API requires a reason for everything but publish.
+  const [pending, setPending] = useState<{ id: string; action: Action } | null>(null)
+  const [reason, setReason] = useState('')
+  const needsReason = pending ? pending.action !== 'publish' : false
+  const act = (id: string, action: Action) => {
+    setReason('')
+    decision.reset()
+    setPending({ id, action })
+  }
+  const confirm = (event: FormEvent) => {
+    event.preventDefault()
+    if (!pending || (needsReason && reason.trim().length < 5)) return
+    decision.mutate({ ...pending, reason: reason.trim() || undefined }, { onSuccess: () => setPending(null) })
   }
 
   return (
@@ -43,7 +54,7 @@ export function AdminPublicationQueuePage() {
           <option value="suspended">Suspended</option>
         </select>
       </label>
-      {decision.isError && <FormAlert error={toApiError(decision.error)} />}
+      {decision.isError && !pending && <FormAlert error={toApiError(decision.error)} />}
       {query.isPending && <p className="text-sm text-muted-foreground">Loading suppliers…</p>}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data?.data.length === 0 && <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted-foreground">No suppliers in this queue.</p>}
@@ -92,7 +103,25 @@ export function AdminPublicationQueuePage() {
               <div className="rounded-md bg-muted/40 p-3 text-sm"><strong>Contact and links</strong><p className="mt-1">{detail.data.public_email || 'No public email'}</p><p>{detail.data.public_phone || 'No public phone'}</p>{detail.data.website_url && <a className="text-primary underline" href={detail.data.website_url} target="_blank" rel="noopener noreferrer">Website</a>}</div>
             </div>
             <div className="grid gap-2 sm:grid-cols-3">
-              <p className="text-sm">Services: <strong>{detail.data.services.length}</strong></p><p className="text-sm">Packages: <strong>{detail.data.packages.length}</strong></p><p className="text-sm">Portfolio: <strong>{detail.data.portfolio.length}</strong></p>
+              <p className="text-sm">Services: <strong>{detail.data.services.length}</strong></p><p className="text-sm">Packages: <strong>{detail.data.packages.length}</strong></p><p className="text-sm">Photos: <strong>{detail.data.portfolio.length}</strong></p>
+            </div>
+            <div>
+              <h3 className="font-medium">Photos</h3>
+              {detail.data.portfolio.length === 0 ? <p className="text-sm text-muted-foreground">No photos uploaded.</p> : (
+                <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+                  {detail.data.portfolio.map((photo, index) => (
+                    <li key={photo.id ?? index} className="text-xs text-muted-foreground">
+                      <div className="aspect-[4/3] overflow-hidden rounded bg-muted">
+                        {photo.thumb_url
+                          ? <img src={photo.thumb_url} alt={photo.alt_text ?? photo.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="size-full object-cover" />
+                          : <span className="flex size-full items-center justify-center">{photo.processing_status === 'failed' ? 'Processing failed' : 'Processing'}</span>}
+                      </div>
+                      <p className="mt-1 truncate">{photo.caption || 'No caption'}</p>
+                      {photo.visibility !== 'visible' && <p className="capitalize">{photo.visibility.replaceAll('_', ' ')}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <div><h3 className="font-medium">Services</h3>{detail.data.services.map((service) => <p key={service.name} className="text-sm text-muted-foreground">{service.name} {service.is_active ? '' : '(inactive)'}</p>)}</div>
@@ -111,6 +140,27 @@ export function AdminPublicationQueuePage() {
           </>}
         </section>
       )}
+      <Dialog open={!!pending} onOpenChange={(open) => { if (!open) setPending(null) }}>
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={confirm} className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>{pending ? ACTION_LABEL[pending.action] : ''}</DialogTitle>
+              <DialogDescription>{needsReason ? 'The supplier sees this reason. Use at least 5 characters.' : 'Add an optional note for the audit log.'}</DialogDescription>
+            </DialogHeader>
+            <label className="grid gap-1.5 text-sm font-medium">
+              {needsReason ? 'Reason' : 'Note (optional)'}
+              <textarea value={reason} onChange={(event) => setReason(event.target.value)} required={needsReason} minLength={needsReason ? 5 : undefined} maxLength={2000} rows={4} className="rounded-md border border-input bg-background px-3 py-2 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
+            </label>
+            {decision.isError && <FormAlert error={toApiError(decision.error)} />}
+            <DialogFooter>
+              <Button type="button" variant="outline" size="lg" onClick={() => setPending(null)}>Cancel</Button>
+              <Button type="submit" size="lg" variant={pending && ['reject', 'suspend'].includes(pending.action) ? 'destructive' : 'default'} disabled={decision.isPending || (needsReason && reason.trim().length < 5)}>
+                {decision.isPending ? 'Saving…' : 'Confirm'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

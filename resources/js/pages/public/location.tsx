@@ -1,20 +1,65 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
-import { useSearchParams } from '@/hooks/use-search-params'
+import { DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
+import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
+import { Button } from '@/components/ui/button'
 import { usePublicSeo } from '@/hooks/use-public-seo'
-import { DiscoveryFilters,type FilterValues } from '@/components/public/discovery-filters'
-import { SupplierResults } from '@/components/public/supplier-results'
-import { discoveryKeys,getLocation,listLocationSuppliers } from '@/lib/public/discovery'
-export function LocationPage({ slug }: { slug: string }){
- const [params,setParams]=useSearchParams()
- const values:FilterValues={q:params.get('q')??'',category:params.get('category')??'',location:'',event:params.get('event')??'',sort:(params.get('sort')??'relevance') as FilterValues['sort'],verified:params.get('verified')??'',max_price:params.get('max_price')??''}
- const page=Number(params.get('page')??1)
- const location=useQuery({queryKey:discoveryKeys.location(slug),queryFn:()=>getLocation(slug),enabled:!!slug})
- const results=useQuery({queryKey:['location-suppliers',slug,values,page],queryFn:()=>listLocationSuppliers(slug,{...values,page}),enabled:!!slug})
- usePublicSeo(location.data?.name? `Event suppliers in ${location.data.name}`:'Suppliers by location',location.data? `Browse published event suppliers serving ${location.data.name}.`:'Explore local event suppliers by location.')
- const apply=(next:FilterValues)=>{const p=new URLSearchParams();for(const key of ['q','category','event','sort','verified','max_price'] as const)if(next[key])p.set(key,next[key]);setParams(p)}
- if(location.isError || (results.data?.meta.total===0 && !values.q && !values.category && !values.event && !values.max_price && !values.verified))return <div className="mx-auto max-w-7xl px-4 py-16"><h1 className="text-2xl font-semibold">Location not available</h1><p className="mt-2 text-muted-foreground">This location is not active or has no public supplier listing yet.</p><Link href="/?view=suppliers" className="mt-4 inline-block underline">Browse all suppliers</Link></div>
- return <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><Link href="/?view=suppliers" className="text-sm text-brand-strong underline">Explore suppliers</Link><h1 className="mt-3 text-3xl font-semibold">Suppliers serving {location.data?.name??'…'}</h1>{location.data?.parent&&<p className="mt-2 text-muted-foreground">{location.data.parent.name}</p>}<div className="mt-7"><DiscoveryFilters key={params.toString()} values={values} onChange={apply} showLocation={false}/></div>{results.isPending?<p role="status" className="py-12 text-muted-foreground">Loading suppliers…</p>:results.isError?<p role="alert" className="py-12 text-destructive">Unable to load this location. Please try again.</p>:<div className="mt-6"><SupplierResults result={results.data} onPage={n=>{const p=new URLSearchParams(params);p.set('page',String(n));setParams(p)}}/></div>}</div>
+import { discoveryKeys, getLocation } from '@/lib/public/discovery'
+
+/** Work and suppliers serving one place, with Home's toolbar and the location fixed (WP-2.3a). */
+export function LocationPage({ slug }: { slug: string }) {
+  const location = useQuery({ queryKey: discoveryKeys.location(slug), queryFn: () => getLocation(slug), enabled: !!slug })
+  const state = useDiscoveryState({ location: slug })
+  const feed = useWorkFeed(state)
+  usePublicSeo(
+    location.data?.name ? `Event suppliers in ${location.data.name}` : 'Suppliers by location',
+    location.data ? `Browse published event suppliers serving ${location.data.name}.` : 'Explore local event suppliers by location.',
+  )
+
+  if (location.isError) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-16">
+        <h1 className="text-2xl font-semibold">Location not available</h1>
+        <p className="mt-2 text-muted-foreground">This location is not open on foreventsPh yet.</p>
+        <Link href="/?view=suppliers" className="mt-4 inline-block underline">Browse all suppliers</Link>
+      </div>
+    )
+  }
+
+  const filtered = !!state.q || state.activeFilters > 0
+  // A real, open place where nobody is listed yet: say so plainly, not as an error (WP-2.3a).
+  const none = location.data && (
+    <EmptyPanel title={`No suppliers serve ${location.data.name} yet.`}>
+      <p className="mt-2 text-muted-foreground">New suppliers join foreventsPh often. See what is available elsewhere.</p>
+      <Button asChild className="mt-5"><Link href="/">Back to Home</Link></Button>
+    </EmptyPanel>
+  )
+
+  return (
+    <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
+      <section className="pt-6 pb-4">
+        <Link href="/" className="text-sm text-brand-strong underline">All work</Link>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight">Suppliers serving {location.data?.name ?? '…'}</h1>
+        {location.data?.parent && <p className="mt-2 text-muted-foreground">{location.data.parent.name}</p>}
+      </section>
+      <DiscoveryLayout state={state}>
+        {state.view === 'suppliers' ? (
+          <SupplierSection state={state} empty={none} />
+        ) : (
+          <section aria-label="Work" className="pb-16">
+            <WorkGrid
+              feed={feed}
+              empty={filtered ? (
+                <EmptyPanel title="No work matches your search.">
+                  <p className="mt-2 text-muted-foreground">Try other words, or remove a filter.</p>
+                </EmptyPanel>
+              ) : none}
+            />
+          </section>
+        )}
+      </DiscoveryLayout>
+    </div>
+  )
 }
 
 export default LocationPage

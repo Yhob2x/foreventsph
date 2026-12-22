@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
-import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -21,27 +21,58 @@ const date = (value: string | null) => value
 
 const money = (value: string | null) => peso(value) ?? 'Not specified'
 
-/** Minimal supplier inbox for verified direct inquiries (WP-1.10). */
+type Filter = SupplierInquiry['status'] | 'all'
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  ...(Object.entries(STATUS_LABEL) as [SupplierInquiry['status'], string][]).map(([key, label]) => ({ key, label })),
+]
+const chip = (on: boolean) => `inline-flex h-11 items-center rounded-full border px-4 text-sm font-semibold ${on ? 'border-foreground bg-foreground text-white' : 'border-border hover:bg-muted'}`
+
+/** Supplier inbox for direct inquiries (WP-1.10), with status filter and paging (WP-2.3a). */
 export function SupplierInquiriesPage() {
   usePageTitle('Inquiries')
   const { active } = useActiveBusiness()
   const client = useQueryClient()
+  const [filter, setFilter] = useState<Filter>('all')
+  const [page, setPage] = useState(1)
+  const status = filter === 'all' ? undefined : filter
   const query = useQuery({
-    queryKey: inquiriesKey(active?.id ?? ''),
-    queryFn: () => getInquiries(active!.id),
+    queryKey: [...inquiriesKey(active?.id ?? ''), { status, page }],
+    queryFn: () => getInquiries(active!.id, { status, page }),
     enabled: !!active?.id,
+    placeholderData: keepPreviousData,
   })
+  // Each card tracks its own update, so one change never disables the other cards.
+  const [busy, setBusy] = useState<Set<string>>(new Set())
+  const [updateError, setUpdateError] = useState<unknown>(null)
   const update = useMutation({
     mutationFn: ({ inquiry, status }: { inquiry: SupplierInquiry; status: SupplierInquiry['status'] }) =>
       updateInquiryStatus(active!.id, inquiry.id, status),
-    onSuccess: () => client.invalidateQueries({ queryKey: inquiriesKey(active!.id) }),
+    onMutate: ({ inquiry }) => {
+      setUpdateError(null)
+      setBusy((ids) => new Set(ids).add(inquiry.id))
+    },
+    onError: setUpdateError,
+    onSettled: (_data, _error, { inquiry }) => {
+      setBusy((ids) => {
+        const next = new Set(ids)
+        next.delete(inquiry.id)
+        return next
+      })
+      return client.invalidateQueries({ queryKey: inquiriesKey(active!.id) })
+    },
   })
+  const choose = (next: Filter) => {
+    setFilter(next)
+    setPage(1)
+  }
 
   if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
   if (query.isPending) return <p role="status" className="px-4 py-8 text-muted-foreground sm:px-6">Loading inquiries…</p>
   if (query.isError) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
 
   const inquiries = query.data.data
+  const { current_page: current, last_page: last } = query.data.meta
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
@@ -53,11 +84,22 @@ export function SupplierInquiriesPage() {
         <span className="text-sm text-muted-foreground">{query.data.meta.total} total</span>
       </div>
 
-      <div className="mt-7">
+      <div role="group" aria-label="Filter by status" className="mt-6 flex flex-wrap gap-2">
+        {FILTERS.map((item) => (
+          <button key={item.key} type="button" aria-pressed={filter === item.key} onClick={() => choose(item.key)} className={chip(filter === item.key)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6">
         {inquiries.length === 0 ? (
-          <SectionCard id="empty-inquiries" title="No inquiries yet" description="Verified customer inquiries will appear here.">
-            <p className="text-sm text-muted-foreground">When a customer sends an inquiry and completes contact verification, it will appear in this inbox.</p>
-          </SectionCard>
+          <div className="rounded-lg border border-border p-5 sm:p-6">
+            <h3 className="text-lg font-medium">{filter === 'all' ? 'No inquiries yet' : `No ${STATUS_LABEL[filter].toLowerCase()} inquiries`}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {filter === 'all' ? 'When a customer sends an inquiry, it appears here.' : 'Inquiries with this status appear here.'}
+            </p>
+          </div>
         ) : (
           <ul className="grid gap-4">
             {inquiries.map((item) => {
@@ -67,7 +109,7 @@ export function SupplierInquiriesPage() {
                 <li key={item.id} className="rounded-lg border border-border p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h2 className="font-semibold">{item.contact.name}</h2>
+                      <h3 className="font-semibold">{item.contact.name}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">Received {date(item.created_at)}</p>
                     </div>
                     <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{STATUS_LABEL[item.status]}</span>
@@ -83,7 +125,7 @@ export function SupplierInquiriesPage() {
                   </div>
 
                   <div className="mt-4">
-                    <h3 className="text-sm font-medium">Message</h3>
+                    <h4 className="text-sm font-medium">Message</h4>
                     <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{item.message}</p>
                   </div>
 
@@ -93,8 +135,8 @@ export function SupplierInquiriesPage() {
 
                   {next && (
                     <div className="mt-5 flex justify-end">
-                      <Button type="button" disabled={update.isPending} onClick={() => update.mutate({ inquiry: item, status: next })}>
-                        {update.isPending ? 'Updating…' : nextLabel}
+                      <Button type="button" className="h-11" disabled={busy.has(item.id)} onClick={() => update.mutate({ inquiry: item, status: next })}>
+                        {busy.has(item.id) ? 'Updating…' : nextLabel}
                       </Button>
                     </div>
                   )}
@@ -104,7 +146,14 @@ export function SupplierInquiriesPage() {
           </ul>
         )}
       </div>
-      {update.isError && <div className="mt-4"><FormAlert error={toApiError(update.error)} /></div>}
+      {last > 1 && (
+        <nav aria-label="Inquiry pages" className="mt-6 flex items-center justify-between gap-3">
+          <Button type="button" variant="outline" className="h-11" disabled={current <= 1 || query.isFetching} onClick={() => setPage(current - 1)}>Previous</Button>
+          <span className="text-sm text-muted-foreground">Page {current} of {last}</span>
+          <Button type="button" variant="outline" className="h-11" disabled={current >= last || query.isFetching} onClick={() => setPage(current + 1)}>Next</Button>
+        </nav>
+      )}
+      {updateError != null && <div className="mt-4"><FormAlert error={toApiError(updateError)} /></div>}
     </div>
   )
 }

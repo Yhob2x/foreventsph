@@ -73,4 +73,45 @@ describe('supplier inquiry inbox', () => {
       'viewed',
     ))
   })
+
+  it('filters by status and asks the API for that status', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/inquiries')
+    await screen.findByText('Jamie Customer')
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+
+    supplier.getInquiries.mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })
+    await user.click(screen.getByRole('button', { name: 'Responded' }))
+    await waitFor(() => expect(supplier.getInquiries).toHaveBeenLastCalledWith(businessId, { status: 'responded', page: 1 }))
+    expect(await screen.findByRole('heading', { name: 'No responded inquiries' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Responded' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('says plainly when the inbox is empty, with no verification step', async () => {
+    supplier.getInquiries.mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })
+    renderRoute('/supplier/test-supplier/inquiries')
+    expect(await screen.findByText('When a customer sends an inquiry, it appears here.')).toBeInTheDocument()
+    expect(screen.queryByText(/contact verification/i)).not.toBeInTheDocument()
+  })
+
+  it('only the card being updated waits; the others stay usable', async () => {
+    const user = userEvent.setup()
+    const second = { ...inquiry, id: '01jinquiry00000000000000002', contact: { ...inquiry.contact, name: 'Riley Planner' } }
+    supplier.getInquiries.mockResolvedValue({ data: [inquiry, second], meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 } })
+    supplier.updateInquiryStatus.mockReturnValue(new Promise(() => {}))
+    renderRoute('/supplier/test-supplier/inquiries')
+    await screen.findByText('Riley Planner')
+    const [first, other] = screen.getAllByRole('button', { name: 'Mark as viewed' })
+    await user.click(first)
+    expect(await screen.findByRole('button', { name: 'Updating…' })).toBeDisabled()
+    expect(other).toBeEnabled()
+  })
+
+  it('pages through the inbox when the API has more than one page', async () => {
+    const user = userEvent.setup()
+    supplier.getInquiries.mockResolvedValue({ data: [inquiry], meta: { current_page: 1, last_page: 2, per_page: 20, total: 21 } })
+    renderRoute('/supplier/test-supplier/inquiries')
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(supplier.getInquiries).toHaveBeenLastCalledWith(businessId, { status: undefined, page: 2 }))
+  })
 })

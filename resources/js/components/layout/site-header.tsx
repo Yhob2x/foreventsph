@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
-import type { FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -20,6 +20,84 @@ const menuItem = 'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-s
 const navLink = 'min-h-11 items-center px-2 text-base font-bold hover:text-brand-strong'
 const pill = 'h-11 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-brand-hover sm:px-5'
 
+/**
+ * Disclosure menu for the header (WP-2.3a): a button that opens a panel of links. Escape closes it
+ * and returns focus to the button; a click outside or on an item closes it too.
+ */
+const avatarButton = 'flex size-11 items-center justify-center overflow-hidden rounded-full bg-brand-subtle text-sm font-bold text-brand-strong'
+
+function HeaderMenu({ label, trigger, className = '', buttonClass = avatarButton, panelClass = 'w-64', children }: {
+  label: string
+  trigger: ReactNode
+  className?: string
+  buttonClass?: string
+  panelClass?: string
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const id = useId()
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+  return (
+    <div
+      ref={root}
+      className={`relative ${className}`}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          setOpen(false)
+          button.current?.focus()
+        }
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((value) => !value)}
+        className={buttonClass}
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div id={id} onClick={() => setOpen(false)} className={`absolute right-0 z-40 mt-2 rounded-lg border border-border bg-white p-2 shadow-md ${panelClass}`}>
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function useSignOut(to: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => logout(),
+    onSettled: () => {
+      queryClient.setQueryData(meQueryKey, null)
+      router.visit(to, { replace: true })
+    },
+  })
+}
+
+function SignOutItem({ to }: { to: string }) {
+  const signOut = useSignOut(to)
+  return (
+    <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
+      <LogOutIcon aria-hidden="true" className="size-4" />
+      {signOut.isPending ? 'Signing out…' : 'Sign out'}
+    </button>
+  )
+}
+
 function HeaderSearch() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -37,7 +115,7 @@ function HeaderSearch() {
           maxLength={100}
           type="search"
           placeholder="Search photographers, caterers, venues…"
-          className="h-10 w-full rounded-full border border-transparent bg-muted pr-4 pl-11 text-sm placeholder:text-muted-foreground focus:border-ring focus:bg-white"
+          className="h-11 w-full rounded-full border border-transparent bg-muted pr-4 pl-11 text-sm placeholder:text-muted-foreground focus:border-ring focus:bg-white"
         />
       </div>
     </form>
@@ -48,88 +126,61 @@ function HeaderSearch() {
 function SupplierAccount() {
   const { active } = useActiveBusiness()
   const business = useBusiness(active?.id)
-  const queryClient = useQueryClient()
-  const signOut = useMutation({
-    mutationFn: () => logout(),
-    onSettled: () => {
-      queryClient.setQueryData(meQueryKey, null)
-      router.visit('/supplier/login', { replace: true })
-    },
-  })
   const name = active?.name ?? 'My profile'
   const logo = business.data?.logo?.url
+  // Slug URLs directly; the /supplier/portfolio and /supplier/profile redirects are only for old links.
+  const photos = active ? `/supplier/${active.slug}/photos` : '/supplier/portfolio'
 
   return (
     <>
-      <Link href={active ? `/supplier/${active.slug}/photos` : '/supplier/portfolio'} className={`hidden sm:inline-flex ${pill}`}>Share work</Link>
-      <details className="relative">
-        <summary
-          aria-label="Account menu"
-          className="flex size-11 cursor-pointer list-none items-center justify-center overflow-hidden rounded-full bg-brand-subtle text-sm font-bold text-brand-strong [&::-webkit-details-marker]:hidden"
-        >
-          {logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}
-        </summary>
-        <div
-          onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
-          className="absolute right-0 z-40 mt-2 w-64 rounded-lg border border-border bg-white p-2 shadow-md"
-        >
-          <Link href={active ? `/supplier/${active.slug}` : '/supplier/profile'} className="block rounded-md px-3 py-2 hover:bg-muted">
-            <span className="block truncate font-semibold">{name}</span>
-            <span className="text-sm text-muted-foreground">View your profile</span>
-          </Link>
-          <hr className="my-2 border-border" />
-          {active && MENU.map((item) => (
-            <Link key={item.to} href={`/supplier/${active.slug}${item.to}`} className={menuItem}>{item.label}</Link>
-          ))}
-          <Link href={active ? `/supplier/${active.slug}/photos` : '/supplier/portfolio'} className={menuItem}>Manage photos</Link>
-          <hr className="my-2 border-border" />
-          <Link href="/account/saved" className={menuItem}>Saved</Link>
-          <Link href="/account" className={menuItem}>Account settings</Link>
-          <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
-          <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
-            <LogOutIcon aria-hidden="true" className="size-4" />
-            {signOut.isPending ? 'Signing out…' : 'Sign out'}
-          </button>
-        </div>
-      </details>
+      <Link href={photos} className={`hidden sm:inline-flex ${pill}`}>Share work</Link>
+      <HeaderMenu label="Account menu" trigger={logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}>
+        <Link href={active ? `/supplier/${active.slug}` : '/supplier/profile'} className="block rounded-md px-3 py-2 hover:bg-muted">
+          <span className="block truncate font-semibold">{name}</span>
+          <span className="text-sm text-muted-foreground">View your profile</span>
+        </Link>
+        <hr className="my-2 border-border" />
+        {active && MENU.map((item) => (
+          <Link key={item.to} href={`/supplier/${active.slug}${item.to}`} className={menuItem}>{item.label}</Link>
+        ))}
+        <Link href={photos} className={menuItem}>Manage photos</Link>
+        <hr className="my-2 border-border" />
+        <Link href="/account/saved" className={menuItem}>Saved</Link>
+        <Link href="/account" className={menuItem}>Account settings</Link>
+        <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
+        <SignOutItem to="/supplier/login" />
+      </HeaderMenu>
     </>
   )
 }
 
 /** Signed-in customer: avatar menu with account settings and sign out (WP-2.1). */
 function CustomerAccount({ name }: { name: string }) {
-  const queryClient = useQueryClient()
-  const signOut = useMutation({
-    mutationFn: () => logout(),
-    onSettled: () => {
-      queryClient.setQueryData(meQueryKey, null)
-      router.visit('/', { replace: true })
-    },
-  })
-
   return (
-    <details className="relative">
-      <summary
-        aria-label="Account menu"
-        className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full bg-brand-subtle text-sm font-bold text-brand-strong [&::-webkit-details-marker]:hidden"
-      >
-        {name.charAt(0).toUpperCase()}
-      </summary>
-      <div
-        onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
-        className="absolute right-0 z-40 mt-2 w-64 rounded-lg border border-border bg-white p-2 shadow-md"
-      >
+    <HeaderMenu label="Account menu" trigger={name.charAt(0).toUpperCase()}>
+      <p className="truncate px-3 py-2 font-semibold">{name}</p>
+      <hr className="my-2 border-border" />
+      <Link href="/account/saved" className={menuItem}>Saved</Link>
+      <Link href="/account" className={menuItem}>Account settings</Link>
+      <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
+      <SignOutItem to="/" />
+    </HeaderMenu>
+  )
+}
+
+/** Signed-in admin on public pages: Admin and Sign out (WP-2.3a). */
+function AdminAccount({ name }: { name: string }) {
+  return (
+    <>
+      <Link href="/admin" className={`inline-flex ${pill}`}>Admin</Link>
+      <HeaderMenu label="Account menu" trigger={name.charAt(0).toUpperCase()}>
         <p className="truncate px-3 py-2 font-semibold">{name}</p>
         <hr className="my-2 border-border" />
-        <Link href="/account/saved" className={menuItem}>Saved</Link>
-        <Link href="/account" className={menuItem}>Account settings</Link>
+        <Link href="/admin" className={menuItem}>Admin</Link>
         <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
-        <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
-          <LogOutIcon aria-hidden="true" className="size-4" />
-          {signOut.isPending ? 'Signing out…' : 'Sign out'}
-        </button>
-      </div>
-    </details>
+        <SignOutItem to="/admin/login" />
+      </HeaderMenu>
+    </>
   )
 }
 
@@ -167,23 +218,18 @@ export function SiteHeader() {
           {isSupplier ? (
             <SupplierAccount />
           ) : isAdmin ? (
-            <Link href="/admin" className={`inline-flex ${pill}`}>Admin</Link>
+            <AdminAccount name={me.name} />
           ) : me ? (
             <CustomerAccount name={me.name} />
           ) : (
             <>
               <Link href="/sign-in" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong sm:inline-flex">Sign in</Link>
               <Link href="/supplier/register" className={`inline-flex ${pill}`}>For suppliers</Link>
-              <details className="relative sm:hidden">
-                <summary aria-label="Menu" className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-muted [&::-webkit-details-marker]:hidden">
-                  <MenuIcon aria-hidden="true" className="size-5" />
-                </summary>
-                <div onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')} className="absolute right-0 z-40 mt-2 w-56 rounded-lg border border-border bg-white p-2 shadow-md">
-                  <Link href="/sign-in" className={menuItem}>Sign in</Link>
-                  <Link href="/about" className={menuItem}>About foreventsPh</Link>
-                  <Link href="/contact" className={menuItem}>Contact</Link>
-                </div>
-              </details>
+              <HeaderMenu label="Menu" className="sm:hidden" buttonClass="flex size-11 items-center justify-center rounded-full hover:bg-muted" panelClass="w-56" trigger={<MenuIcon aria-hidden="true" className="size-5" />}>
+                <Link href="/sign-in" className={menuItem}>Sign in</Link>
+                <Link href="/about" className={menuItem}>About foreventsPh</Link>
+                <Link href="/contact" className={menuItem}>Contact</Link>
+              </HeaderMenu>
             </>
           )}
         </div>

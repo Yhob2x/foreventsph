@@ -25,7 +25,7 @@ class EntitlementController extends Controller
                 ],
                 'portfolio_photos' => [
                     'max' => $entitlements->limit($supplier, 'portfolio.max_photos'),
-                    'used' => $supplier->portfolioItems()->count(),
+                    'used' => $supplier->portfolioItems()->countsTowardPhotoCap()->count(),
                 ],
             ],
             'features' => [
