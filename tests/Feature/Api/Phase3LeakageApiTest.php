@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
 use App\Models\Supplier;
+use App\Models\SupplierProposal;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MatchingFixtures;
@@ -13,7 +14,8 @@ use Tests\TestCase;
 /**
  * WP-3.2 leakage check (NFR-07, BR-170, US-M22-01): every supplier lead endpoint and the supplier's
  * notifications carry no customer contact or ids, no exact budget, nothing about other recipients and
- * nothing from `lead_matches`.
+ * nothing from `lead_matches`. WP-3.3: the same holds for the proposal endpoints, and the customer's
+ * proposal endpoints show the supplier as a public card only.
  */
 class Phase3LeakageApiTest extends TestCase
 {
@@ -58,6 +60,55 @@ class Phase3LeakageApiTest extends TestCase
             $json = (string) $response->getContent();
             foreach ($secrets as $secret) {
                 $this->assertStringNotContainsString($secret, $json);
+            }
+        }
+    }
+
+    public function test_proposal_endpoints_leak_no_customer_contact_or_supplier_private_data(): void
+    {
+        $this->mine->forceFill(['public_email' => 'studio-private@example.test'])->save();
+        $lead = LeadDistribution::where('supplier_id', $this->mine->id)->sole();
+        $base = "/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$lead->ulid}/proposal";
+        $draft = [
+            'title' => 'Coverage', 'valid_until' => now()->addWeek()->toDateString(),
+            'items' => [['description' => 'Photos', 'quantity' => 1, 'unit_price' => 1000]],
+        ];
+        $this->actingAs($this->owner);
+        $supplierSide = [
+            $this->putJson($base, $draft)->assertOk(),
+            $this->postJson("{$base}/send")->assertOk(),
+        ];
+        $proposal = SupplierProposal::sole();
+
+        $this->actingAs($this->customer);
+        $customerSide = [
+            $this->getJson("/api/v1/me/event-requests/{$this->request->ulid}/proposals")->assertOk(),
+            $this->getJson("/api/v1/me/proposals/{$proposal->ulid}")->assertOk(),
+            $this->getJson('/api/v1/me/notifications')->assertOk(),
+        ];
+        // Other customers and other suppliers cannot reach them.
+        $this->actingAs($this->user('customer', 'stranger@example.test'));
+        $this->getJson("/api/v1/me/proposals/{$proposal->ulid}")->assertNotFound();
+        $this->getJson("/api/v1/me/event-requests/{$this->request->ulid}/proposals")->assertNotFound();
+        $rivalOwner = $this->member(Supplier::where('name', 'Rival Studio')->sole(), 'rival@example.test');
+        $this->actingAs($rivalOwner)->putJson($base, $draft)->assertNotFound();
+        $this->postJson("{$base}/withdraw")->assertNotFound();
+
+        $this->actingAs($this->customer)->postJson("/api/v1/me/proposals/{$proposal->ulid}/decline", ['reason' => 'No, email bea-secret@example.test'])->assertOk();
+        $this->actingAs($this->owner);
+        $supplierSide[] = $this->getJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$lead->ulid}")->assertOk();
+        $supplierSide[] = $this->getJson('/api/v1/me/notifications')->assertOk();
+
+        $customerSecrets = ['Bea Secret', 'bea-secret@example.test', '09175550123', '30000', '"customer', 'user_id', $this->request->ulid, 'admin_note', 'consent'];
+        foreach ($supplierSide as $response) {
+            foreach ($customerSecrets as $secret) {
+                $this->assertStringNotContainsString($secret, (string) $response->getContent());
+            }
+        }
+        $supplierSecrets = ['owner@example.test', 'studio-private@example.test', $this->mine->ulid, $lead->ulid, '"supplier_id', 'lead_distribution', 'created_by', 'Rival Studio', 'category_rank', 'members'];
+        foreach ($customerSide as $response) {
+            foreach ($supplierSecrets as $secret) {
+                $this->assertStringNotContainsString($secret, (string) $response->getContent());
             }
         }
     }

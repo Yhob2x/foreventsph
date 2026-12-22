@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MyEventRequestController;
 use App\Http\Controllers\Api\MyInquiryController;
 use App\Http\Controllers\Api\MyNotificationController;
+use App\Http\Controllers\Api\MyProposalController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\ContentReportController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
@@ -39,6 +40,7 @@ use App\Http\Controllers\Api\Supplier\LeadController;
 use App\Http\Controllers\Api\Supplier\PackageController;
 use App\Http\Controllers\Api\Supplier\PortfolioAlbumController;
 use App\Http\Controllers\Api\Supplier\PortfolioController;
+use App\Http\Controllers\Api\Supplier\ProposalController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Supplier\StatsController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
@@ -121,6 +123,16 @@ Route::prefix('v1')
                 Route::post('/', [MyEventRequestController::class, 'store'])->middleware('throttle:event-requests')->name('store');
                 Route::get('/{ulid}', [MyEventRequestController::class, 'show'])->name('show');
                 Route::post('/{ulid}/cancel', [MyEventRequestController::class, 'cancel'])->name('cancel');
+                // Proposals received (WP-3.3); drafts are never listed.
+                Route::get('/{ulid}/proposals', [MyProposalController::class, 'index'])->name('proposals');
+            });
+
+        // A proposal on the customer's own request (WP-3.3). Accepting comes with WP-3.4.
+        Route::prefix('me/proposals')->name('me.proposals.')
+            ->middleware(['auth:sanctum', 'active', 'role:customer'])
+            ->group(function () {
+                Route::get('/{ulid}', [MyProposalController::class, 'show'])->name('show');
+                Route::post('/{ulid}/decline', [MyProposalController::class, 'decline'])->name('decline');
             });
 
         // Supplier business profile (M09). Members only, enforced by SupplierPolicy (non-members get 404).
@@ -150,6 +162,10 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/leads', [LeadController::class, 'index'])->name('leads.index');
                 Route::get('/{supplier:ulid}/leads/{lead}', [LeadController::class, 'show'])->name('leads.show');
                 Route::post('/{supplier:ulid}/leads/{lead}/decline', [LeadController::class, 'decline'])->name('leads.decline');
+                // Proposal for a lead (WP-3.3): save draft, send, withdraw. Still no customer contact (BR-171).
+                Route::put('/{supplier:ulid}/leads/{lead}/proposal', [ProposalController::class, 'save'])->name('leads.proposal.save');
+                Route::post('/{supplier:ulid}/leads/{lead}/proposal/send', [ProposalController::class, 'send'])->name('leads.proposal.send');
+                Route::post('/{supplier:ulid}/leads/{lead}/proposal/withdraw', [ProposalController::class, 'withdraw'])->name('leads.proposal.withdraw');
                 Route::get('/{supplier:ulid}/services', [ServiceController::class, 'index'])->name('services.index');
                 Route::post('/{supplier:ulid}/services', [ServiceController::class, 'store'])->name('services.store');
                 Route::patch('/{supplier:ulid}/services/{service}', [ServiceController::class, 'update'])->name('services.update');

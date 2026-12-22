@@ -1,0 +1,262 @@
+<?php
+
+namespace App\Services\Proposals;
+
+use App\Enums\LeadDistributionStatus;
+use App\Enums\ProposalStatus;
+use App\Exceptions\ApiException;
+use App\Models\EventRequest;
+use App\Models\LeadDistribution;
+use App\Models\Supplier;
+use App\Models\SupplierProposal;
+use App\Models\User;
+use App\Notifications\InAppNotice;
+use App\Support\Audit\AuditLogger;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Proposals (WP-3.3, M23, §9.4). State machine draft → sent → viewed → declined | expired | withdrawn (BR-182);
+ * accepting comes with WP-3.4. A supplier writes one proposal per lead; a new one only after withdrawing the
+ * last (DATABASE_DESIGN, under the lead's row lock). Totals are computed here in integer centavos (BR-183),
+ * never taken from the client. Sending reveals nothing about the customer (BR-171). Audit entries carry ids
+ * and states only.
+ */
+class ProposalService
+{
+    /** Largest DECIMAL(12,2) total, in centavos. */
+    private const MAX_TOTAL_CENTS = 999_999_999_999;
+
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    /**
+     * Create or replace the lead's draft (items are replaced as a whole).
+     *
+     * @param  array{title: string, summary?: ?string, valid_until: string, terms_note?: ?string, items: list<array{description: string, quantity: int|float|string, unit_price: int|float|string}>}  $data
+     */
+    public function saveDraft(Supplier $supplier, string $leadUlid, User $actor, array $data): void
+    {
+        DB::transaction(function () use ($supplier, $leadUlid, $actor, $data) {
+            [$request, $lead] = $this->lockLive($supplier, $leadUlid);
+            $proposal = $this->current($lead);
+            if ($proposal !== null && $proposal->status !== ProposalStatus::Draft) {
+                throw new ApiException(409, 'PROPOSAL_NOT_DRAFT', 'Only a draft proposal can be changed.');
+            }
+            $this->assertValidity($data['valid_until'], $request);
+
+            $items = [];
+            $total = 0;
+            foreach (array_values($data['items']) as $i => $item) {
+                $quantity = self::hundredths((string) $item['quantity']);
+                $price = self::hundredths((string) $item['unit_price']);
+                $line = intdiv($quantity * $price + 50, 100); // half-up to whole centavos
+                $total += $line;
+                $items[] = [
+                    'description' => $item['description'],
+                    'quantity' => self::decimal($quantity),
+                    'unit_price' => self::decimal($price),
+                    'line_total' => self::decimal($line),
+                    'sort_order' => $i,
+                ];
+            }
+            if ($total > self::MAX_TOTAL_CENTS) {
+                throw ValidationException::withMessages(['items' => 'The total is too large.']);
+            }
+
+            $isNew = $proposal === null;
+            $proposal ??= (new SupplierProposal)->forceFill([
+                'supplier_id' => $supplier->id,
+                'lead_distribution_id' => $lead->id,
+                'event_request_id' => $request->id,
+                'created_by_user_id' => $actor->id,
+                'status' => ProposalStatus::Draft,
+            ]);
+            $proposal->forceFill([
+                'title' => $data['title'],
+                'summary' => $data['summary'] ?? null,
+                'valid_until' => $data['valid_until'],
+                'terms_note' => $data['terms_note'] ?? null,
+                'total_amount' => self::decimal($total),
+            ])->save();
+            $proposal->items()->delete();
+            $proposal->items()->createMany($items);
+            if ($isNew) {
+                $this->audit->record('proposal.drafted', $actor, $proposal, changes: ['lead_distribution_id' => $lead->id]);
+            }
+        });
+    }
+
+    /** draft → sent; the lead becomes responded and the customer gets an in-app notice (no contact data). */
+    public function send(Supplier $supplier, string $leadUlid, User $actor): void
+    {
+        DB::transaction(function () use ($supplier, $leadUlid, $actor) {
+            [$request, $lead] = $this->lockLive($supplier, $leadUlid);
+            $proposal = $this->current($lead);
+            if ($proposal === null || $proposal->status !== ProposalStatus::Draft) {
+                throw new ApiException(409, 'PROPOSAL_NOT_DRAFT', 'There is no draft proposal to send.');
+            }
+            $this->assertValidity($proposal->valid_until->toDateString(), $request);
+
+            $proposal->forceFill(['status' => ProposalStatus::Sent, 'sent_at' => now()])->save();
+            $before = $lead->status->value;
+            $lead->forceFill([
+                'status' => LeadDistributionStatus::Responded,
+                'responded_at' => now(),
+                'viewed_at' => $lead->viewed_at ?? now(),
+            ])->save();
+            $this->audit->record('proposal.sent', $actor, $proposal, changes: [
+                'status' => ['before' => 'draft', 'after' => 'sent'],
+                'lead_status' => ['before' => $before, 'after' => 'responded'],
+            ]);
+            $category = $lead->category()->value('name') ?? 'your event';
+            InAppNotice::toUser(User::find($request->customer_user_id), 'proposal.received', 'New proposal',
+                "{$supplier->name} sent you a proposal for {$category}.", "/account/proposals/{$proposal->ulid}");
+        });
+    }
+
+    /** sent/viewed → withdrawn (BR-187); the lead goes back to viewed so the supplier may write a new one or decline. */
+    public function withdraw(Supplier $supplier, string $leadUlid, User $actor): void
+    {
+        DB::transaction(function () use ($supplier, $leadUlid, $actor) {
+            [, $lead] = $this->lock($supplier, $leadUlid);
+            $proposal = $this->current($lead);
+            if ($proposal === null || ! in_array($proposal->status, ProposalStatus::PENDING, true)) {
+                throw new ApiException(409, 'PROPOSAL_NOT_PENDING', 'Only a sent proposal can be withdrawn.');
+            }
+            $before = $proposal->status->value;
+            $proposal->forceFill(['status' => ProposalStatus::Withdrawn, 'withdrawn_at' => now()])->save();
+            if ($lead->status === LeadDistributionStatus::Responded) {
+                $lead->forceFill(['status' => LeadDistributionStatus::Viewed, 'responded_at' => null])->save();
+            }
+            $this->audit->record('proposal.withdrawn', $actor, $proposal, changes: ['status' => ['before' => $before, 'after' => 'withdrawn']]);
+        });
+    }
+
+    /** Proposals the customer may see: sent at least once, supplier not deleted, own non-deleted request. @return Builder<SupplierProposal> */
+    public function forCustomer(User $customer): Builder
+    {
+        return SupplierProposal::query()
+            ->where('status', '!=', ProposalStatus::Draft)
+            ->whereHas('eventRequest', fn ($q) => $q->where('customer_user_id', $customer->id))
+            ->whereHas('supplier')
+            ->with(['items', 'eventRequest', 'supplier.logo', 'lead.category']);
+    }
+
+    /** The customer's first open marks a sent proposal viewed. */
+    public function open(User $customer, string $ulid): SupplierProposal
+    {
+        return DB::transaction(function () use ($customer, $ulid) {
+            $proposal = $this->forCustomer($customer)->where('ulid', $ulid)->lockForUpdate()->firstOrFail();
+            if ($proposal->status === ProposalStatus::Sent) {
+                $proposal->forceFill(['status' => ProposalStatus::Viewed, 'viewed_at' => now()])->save();
+            }
+
+            return $proposal;
+        });
+    }
+
+    /** sent/viewed → declined by the customer; the supplier is told in-app (no customer data). */
+    public function decline(User $customer, string $ulid, ?string $reason): SupplierProposal
+    {
+        return DB::transaction(function () use ($customer, $ulid, $reason) {
+            $proposal = $this->forCustomer($customer)->where('ulid', $ulid)->lockForUpdate()->firstOrFail();
+            if (! in_array($proposal->status, ProposalStatus::PENDING, true)) {
+                throw new ApiException(409, 'PROPOSAL_NOT_PENDING', 'This proposal can no longer be declined.');
+            }
+            $before = $proposal->status->value;
+            $proposal->forceFill([
+                'status' => ProposalStatus::Declined,
+                'declined_at' => now(),
+                'viewed_at' => $proposal->viewed_at ?? now(),
+                'decline_reason' => $reason,
+            ])->save();
+            $this->audit->record('proposal.declined', $customer, $proposal, changes: ['status' => ['before' => $before, 'after' => 'declined']]);
+            $category = $proposal->lead?->category?->name ?? 'an event';
+            InAppNotice::toSupplier($proposal->supplier, 'proposal.declined', 'Proposal declined',
+                "A customer declined your proposal for {$category}.", 'leads');
+
+            return $proposal;
+        });
+    }
+
+    /** BR-184: sent/viewed proposals past their validity date expire. Returns how many. */
+    public function expireDue(): int
+    {
+        $expired = 0;
+        SupplierProposal::query()->whereIn('status', ProposalStatus::PENDING)
+            ->whereDate('valid_until', '<', today())
+            ->chunkById(200, function ($proposals) use (&$expired): void {
+                foreach ($proposals as $proposal) {
+                    DB::transaction(function () use ($proposal, &$expired): void {
+                        $locked = SupplierProposal::query()->whereKey($proposal->getKey())->lockForUpdate()->first();
+                        if ($locked === null || ! in_array($locked->status, ProposalStatus::PENDING, true)) {
+                            return;
+                        }
+                        $before = $locked->status->value;
+                        $locked->forceFill(['status' => ProposalStatus::Expired, 'expired_at' => now()])->save();
+                        $this->audit->record('proposal.expired', null, $locked, changes: ['status' => ['before' => $before, 'after' => 'expired']]);
+                        $expired++;
+                    });
+                }
+            });
+
+        return $expired;
+    }
+
+    /**
+     * Locks the request, then the supplier's lead (the order EventRequestService uses), 404 when not theirs.
+     *
+     * @return array{EventRequest, LeadDistribution}
+     */
+    private function lock(Supplier $supplier, string $leadUlid): array
+    {
+        $requestId = LeadDistribution::query()->where('supplier_id', $supplier->id)->where('ulid', $leadUlid)->value('event_request_id');
+        $request = EventRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
+        $lead = LeadDistribution::query()->where('supplier_id', $supplier->id)->where('ulid', $leadUlid)->lockForUpdate()->firstOrFail();
+
+        return [$request, $lead];
+    }
+
+    /** BR-189: no writing or sending for a lead or request that is no longer live. @return array{EventRequest, LeadDistribution} */
+    private function lockLive(Supplier $supplier, string $leadUlid): array
+    {
+        [$request, $lead] = $this->lock($supplier, $leadUlid);
+        if (! $request->status->isLive() || ! in_array($lead->status, LeadDistributionStatus::LIVE, true)) {
+            throw new ApiException(409, 'LEAD_NOT_OPEN', 'This request is no longer open for proposals.');
+        }
+
+        return [$request, $lead];
+    }
+
+    /** The lead's proposal that is not withdrawn, locked. */
+    private function current(LeadDistribution $lead): ?SupplierProposal
+    {
+        return SupplierProposal::query()->where('lead_distribution_id', $lead->id)
+            ->where('status', '!=', ProposalStatus::Withdrawn)->latest('id')->lockForUpdate()->first();
+    }
+
+    /** Valid from today up to the event date (a calendar date, BR-184). */
+    private function assertValidity(string $validUntil, EventRequest $request): void
+    {
+        if ($validUntil < today()->toDateString()) {
+            throw ValidationException::withMessages(['valid_until' => 'The valid-until date has passed. Choose today or a later date.']);
+        }
+        if ($request->event_date !== null && $validUntil > $request->event_date->toDateString()) {
+            throw ValidationException::withMessages(['valid_until' => 'The valid-until date can\'t be after the event date.']);
+        }
+    }
+
+    /** "12.5" → 1250. Input is validated as a non-negative number with at most 2 decimals. */
+    private static function hundredths(string $value): int
+    {
+        [$whole, $fraction] = array_pad(explode('.', ltrim($value, '+'), 2), 2, '');
+
+        return (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
+    }
+
+    private static function decimal(int $hundredths): string
+    {
+        return intdiv($hundredths, 100).'.'.str_pad((string) ($hundredths % 100), 2, '0', STR_PAD_LEFT);
+    }
+}

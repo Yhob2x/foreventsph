@@ -4,13 +4,15 @@ namespace App\Http\Resources\Supplier;
 
 use App\Models\LeadDistribution;
 use App\Models\SupplierCategory;
+use App\Support\Privacy\ContactMask;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * What a lead recipient sees before the customer acts (§8.5, BR-170, REQ-M22-01): event type, date,
  * town, guest count, budget band, requested services and notes. Explicit allowlist: never the customer's
- * name, phone, email or user id, never the exact budget (BR-172), never other recipients.
+ * name, phone, email or user id, never the exact budget (BR-172), never other recipients. Notes are shown
+ * with emails and phone numbers masked (WP-3.3); the stored text is unchanged.
  *
  * @mixin LeadDistribution
  */
@@ -37,11 +39,14 @@ class SupplierLeadResource extends JsonResource
             'guest_count' => $eventRequest->guest_count,
             'budget_band' => self::band($eventRequest->budget_total),
             'requested_services' => $eventRequest->categories->map(fn (SupplierCategory $category) => $category->name)->values(),
-            'notes' => $eventRequest->notes,
+            'notes' => ContactMask::mask($eventRequest->notes),
             'received_at' => $this->distributed_at->toIso8601String(),
             'viewed_at' => $this->viewed_at?->toIso8601String(),
+            'responded_at' => $this->responded_at?->toIso8601String(),
             'declined_at' => $this->declined_at?->toIso8601String(),
             'decline_reason' => $this->decline_reason?->value,
+            // The newest proposal for this lead, if any (WP-3.3).
+            'proposal' => $this->whenLoaded('latestProposal', fn () => $this->latestProposal === null ? null : new SupplierProposalResource($this->latestProposal)),
         ];
     }
 

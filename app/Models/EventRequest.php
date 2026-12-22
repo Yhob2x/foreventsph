@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
+use App\Enums\ProposalStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +21,10 @@ class EventRequest extends Model
 {
     use HasPublicUlid, SoftDeletes;
 
-    /** WP-3.2: once a request is cancelled, closed, expired, rejected or deleted, its open leads expire. */
+    /**
+     * WP-3.2: once a request is cancelled, closed, expired, rejected or deleted, its live leads expire.
+     * WP-3.3: so do its unanswered proposals, so none can be sent or accepted later (BR-189).
+     */
     protected static function booted(): void
     {
         static::updated(function (EventRequest $request): void {
@@ -33,8 +37,11 @@ class EventRequest extends Model
 
     public function expireOpenLeads(): void
     {
-        $this->leadDistributions()->whereIn('status', LeadDistributionStatus::OPEN)
+        $this->leadDistributions()->whereIn('status', LeadDistributionStatus::LIVE)
             ->update(['status' => LeadDistributionStatus::Expired->value, 'updated_at' => now()]);
+        SupplierProposal::query()->where('event_request_id', $this->id)
+            ->whereIn('status', [ProposalStatus::Draft, ...ProposalStatus::PENDING])
+            ->update(['status' => ProposalStatus::Expired->value, 'expired_at' => now(), 'updated_at' => now()]);
     }
 
     protected function casts(): array

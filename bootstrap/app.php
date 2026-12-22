@@ -25,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('verification:evidence-purge')->daily()->withoutOverlapping();
         $schedule->command('account:purge-deleted')->daily()->withoutOverlapping();
         $schedule->command('event-requests:expire')->daily()->withoutOverlapping();
+        $schedule->command('proposals:expire')->daily()->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Correlation id on every request (web + api).

@@ -7,6 +7,7 @@ use App\Enums\LeadDistributionStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One event request sent to one matched supplier (WP-3.1, §8.4). Created only by LeadMatchingService.
@@ -22,6 +23,7 @@ class LeadDistribution extends Model
             'status' => LeadDistributionStatus::class,
             'distributed_at' => 'datetime',
             'viewed_at' => 'datetime',
+            'responded_at' => 'datetime',
             'declined_at' => 'datetime',
             'decline_reason' => LeadDeclineReason::class,
         ];
@@ -43,5 +45,11 @@ class LeadDistribution extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(SupplierCategory::class, 'supplier_category_id');
+    }
+
+    /** The supplier's newest proposal for this lead (WP-3.3); at most one is not withdrawn. @return HasOne<SupplierProposal, $this> */
+    public function latestProposal(): HasOne
+    {
+        return $this->hasOne(SupplierProposal::class)->latestOfMany();
     }
 }
