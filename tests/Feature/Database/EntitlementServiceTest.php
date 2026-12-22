@@ -34,7 +34,7 @@ class EntitlementServiceTest extends TestCase
 
     public function test_reads_typed_free_plan_values_from_the_database(): void
     {
-        $this->assertSame(6, $this->entitlements->limit($this->supplier, 'portfolio.max_photos'));
+        $this->assertSame(12, $this->entitlements->limit($this->supplier, 'portfolio.max_photos'));
         $this->assertSame(3, $this->entitlements->limit($this->supplier, 'service_areas.max'));
         $this->assertTrue($this->entitlements->allows($this->supplier, 'inquiries.direct'));
         $this->assertFalse($this->entitlements->allows($this->supplier, 'featured.eligible'));

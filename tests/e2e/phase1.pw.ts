@@ -26,7 +26,7 @@ test('E2E-02 services, photos and limits open as tabs inside the profile', async
   await page.goto('/supplier/portfolio')
   await expect(page).toHaveURL(/\/supplier\/sample-studio\/photos$/)
   await expect(page.getByRole('heading', { level: 2, name: 'Manage photos' })).toBeVisible()
-  await expect(page.getByText(/3 of 6/)).toBeVisible()
+  await expect(page.getByText(/3 of 12/)).toBeVisible()
 })
 
 test('E2E-03 supplier can reach verification and the admin can reach the review queues', async ({ page }) => {

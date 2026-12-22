@@ -33,7 +33,7 @@ class ResponsiveImageFieldsApiTest extends TestCase
 
         $detail = $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk()->json('data');
         $this->assertStringContainsString('/thumb.webp 400w', $detail['portfolio'][0]['srcset']);
-        $this->assertSame(['id', 'appreciations', 'views', 'appreciated', 'caption', 'alt_text', 'image_url', 'srcset', 'width', 'height'], array_keys($detail['portfolio'][0]));
+        $this->assertSame(['id', 'type', 'video', 'album', 'appreciations', 'views', 'appreciated', 'caption', 'alt_text', 'image_url', 'srcset', 'width', 'height'], array_keys($detail['portfolio'][0]));
 
         $card = $this->getJson('/api/v1/suppliers')->assertOk()->json('data.0');
         $this->assertSame(['url', 'srcset'], array_keys($card['preview_photos'][0]));

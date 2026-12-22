@@ -23,7 +23,7 @@ class SubscriptionCatalogueSeeder extends Seeder
     ];
 
     public const FREE_LIMITS = [
-        'portfolio.max_photos' => '6',
+        'portfolio.max_photos' => '12',
         'service_areas.max' => '3',
         'analytics.level' => 'basic',
         'featured.eligible' => 'false',

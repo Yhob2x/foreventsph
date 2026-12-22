@@ -2,10 +2,13 @@
 
 namespace App\Http\Resources\Public;
 
+use App\Enums\PortfolioItemType;
 use App\Support\Media\ImageSrcset;
+use App\Support\Media\VideoLink;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -74,24 +77,9 @@ class PublicSupplierResource extends JsonResource
                 'max_guests' => $package->max_guests,
                 'inclusions' => $package->inclusions,
             ])->values()),
-            'portfolio' => $this->whenLoaded('portfolioItems', fn () => $supplier->portfolioItems->map(function ($item) use ($appreciated) {
-                $variants = $item->mediaAsset?->variants ?? [];
-                $variant = $variants['large'] ?? $variants['card'] ?? null;
-
-                return [
-                    'id' => $item->ulid, // same id as the public feed, so a feed card can open this photo
-                    'appreciations' => (int) $item->appreciations_count,
-                    'views' => (int) $item->views_count,
-                    'appreciated' => $appreciated->has($item->id),
-                    'caption' => $item->caption,
-                    'alt_text' => $item->alt_text,
-                    'image_url' => is_array($variant) && isset($variant['path'])
-                        ? Storage::disk($variant['disk'] ?? 'public')->url($variant['path']) : null,
-                    'srcset' => ImageSrcset::from($variants),
-                    'width' => $item->mediaAsset?->width,
-                    'height' => $item->mediaAsset?->height,
-                ];
-            })->filter(fn ($item) => $item['image_url'] !== null)->values()),
+            'portfolio' => $this->whenLoaded('portfolioItems', fn () => $this->portfolio($appreciated)->values()),
+            'albums' => $this->when($supplier->relationLoaded('portfolioAlbums') && $supplier->relationLoaded('portfolioItems'),
+                fn () => $this->albums($this->portfolio($appreciated))),
             // Real totals over public photos and saves; display only, never ranking (WP-2.3).
             'appreciations' => (int) ($supplier->public_appreciations ?? 0),
             'saves' => (int) ($supplier->saves_count ?? 0),
@@ -115,6 +103,72 @@ class PublicSupplierResource extends JsonResource
                 'address' => $supplier->show_address ? $supplier->address_line : null,
             ],
         ];
+    }
+
+    /**
+     * Public portfolio items keyed by row id (internal only): photos with a public variant, and video
+     * links (an embed, never a third-party thumbnail, UI_UX §19). Album details only for visible albums.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function portfolio(Collection $appreciated): Collection
+    {
+        $supplier = $this->resource;
+        $albums = $supplier->relationLoaded('portfolioAlbums') ? $supplier->portfolioAlbums->keyBy('id') : collect();
+
+        return $supplier->portfolioItems->mapWithKeys(function ($item) use ($appreciated, $albums) {
+            $variants = $item->mediaAsset?->variants ?? [];
+            $variant = $variants['large'] ?? $variants['card'] ?? null;
+            $video = $item->item_type === PortfolioItemType::VideoLink ? VideoLink::parse($item->external_video_url) : null;
+            $album = $albums->get($item->portfolio_album_id);
+
+            return [$item->id => [
+                'id' => $item->ulid, // same id as the public feed, so a feed card can open this photo
+                'type' => $item->item_type->value,
+                'video' => $video === null ? null : ['provider' => $video['provider'], 'embed_url' => $video['embed_url']],
+                'album' => $album === null ? null : ['id' => $album->ulid, 'title' => $album->title],
+                'appreciations' => (int) $item->appreciations_count,
+                'views' => (int) $item->views_count,
+                'appreciated' => $appreciated->has($item->id),
+                'caption' => $item->caption,
+                'alt_text' => $item->alt_text,
+                'image_url' => is_array($variant) && isset($variant['path'])
+                    ? Storage::disk($variant['disk'] ?? 'public')->url($variant['path']) : null,
+                'srcset' => ImageSrcset::from($variants),
+                'width' => $item->mediaAsset?->width,
+                'height' => $item->mediaAsset?->height,
+            ]];
+        })->filter(fn ($item) => $item['image_url'] !== null || $item['video'] !== null);
+    }
+
+    /**
+     * Visible albums with at least one public item, in the supplier's order (WP-2.10).
+     *
+     * @param  Collection<int, array<string, mixed>>  $portfolio  keyed by item row id
+     */
+    private function albums(Collection $portfolio): Collection
+    {
+        return $this->resource->portfolioAlbums->map(function ($album) use ($portfolio) {
+            $items = $portfolio->filter(fn ($item) => ($item['album']['id'] ?? null) === $album->ulid);
+            if ($items->isEmpty()) {
+                return null;
+            }
+            $cover = $items->get($album->cover_portfolio_item_id);
+            $cover = $cover !== null && $cover['image_url'] !== null ? $cover : $items->first(fn ($item) => $item['image_url'] !== null);
+
+            return [
+                'id' => $album->ulid,
+                'title' => $album->title,
+                'description' => $album->description,
+                'event_type' => $album->eventType ? ['slug' => $album->eventType->slug, 'name' => $album->eventType->name] : null,
+                'location' => $album->location?->name,
+                'event_month' => $album->event_month?->format('Y-m'),
+                'category' => $album->category ? ['slug' => $album->category->slug, 'name' => $album->category->name] : null,
+                'cover' => $cover === null ? null : ['url' => $cover['image_url'], 'srcset' => $cover['srcset']],
+                'items' => $items->pluck('id')->values(),
+                'count' => $items->count(),
+            ];
+        })->filter()->values();
     }
 
     private function publicMediaUrl($media): ?string

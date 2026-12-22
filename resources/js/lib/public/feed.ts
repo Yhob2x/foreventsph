@@ -11,6 +11,7 @@ const feedItemSchema = z.object({
   appreciations: z.number().int().nonnegative().default(0),
   views: z.number().int().nonnegative().default(0),
   appreciated: z.boolean().default(false),
+  album: z.object({ title: z.string() }).nullable().optional(),
   supplier: z.object({
     slug: z.string(),
     name: z.string(),

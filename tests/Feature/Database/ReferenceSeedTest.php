@@ -62,7 +62,7 @@ class ReferenceSeedTest extends TestCase
             'featured.eligible' => 'false',
             'inquiries.direct' => 'true',
             'leads.matching' => 'true',
-            'portfolio.max_photos' => '6',
+            'portfolio.max_photos' => '12',
             'service_areas.max' => '3',
         ], $limits);
     }

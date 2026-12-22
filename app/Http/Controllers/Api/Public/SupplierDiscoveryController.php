@@ -81,9 +81,11 @@ class SupplierDiscoveryController extends Controller
             'packages' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('name')->with([
                 'category' => fn ($category) => $category->where('is_active', true), 'service',
             ]),
-            'portfolioItems' => fn ($q) => $q->where('visibility', 'visible')->where('moderation_status', 'approved')
-                ->whereHas('mediaAsset', fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public'))
-                ->orderBy('sort_order')->with(['mediaAsset' => fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public')]),
+            'portfolioItems' => fn ($q) => $q->publicWork()->orderBy('sort_order')->orderBy('id')
+                ->with(['mediaAsset' => fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public')]),
+            // Event albums (WP-2.10): the resource keeps only those with at least one public item.
+            'portfolioAlbums' => fn ($q) => $q->where('visibility', 'visible')->orderBy('sort_order')->orderBy('id')
+                ->with(['eventType' => fn ($e) => $e->where('is_active', true), 'location', 'category' => fn ($c) => $c->where('is_active', true)]),
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
         ])->loadPublicCounts();

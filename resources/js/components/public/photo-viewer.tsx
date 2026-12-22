@@ -26,6 +26,8 @@ export type ViewerPhoto = {
   appreciations?: number
   appreciated?: boolean
   supplier: { slug: string; name: string; category: string | null }
+  /** A video link item (WP-2.10): played in an embed when shown here; `url` is then unused. */
+  video?: { provider: string; embed_url: string } | null
 }
 
 type Appreciation = { count: number; on: boolean }
@@ -48,7 +50,7 @@ const navButton = 'absolute top-1/2 flex size-11 -translate-y-1/2 items-center j
  * Behance-style photo viewer (WP-2.2): supplier on top, More Like This and Copy link over the photo,
  * Message, Save and Share on the side, so visitors act without opening the profile.
  */
-export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: ViewerPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void }) {
+export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos: ViewerPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void; /** Album title (WP-2.10). */ title?: string }) {
   const photo = photos[index]
   const { slug, name, category } = photo.supplier
   const [moreOpen, setMoreOpen] = useState(false)
@@ -145,7 +147,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Photo by ${name}`}
+      aria-label={title ? `${title} by ${name}` : `${photo.video ? 'Video' : 'Photo'} by ${name}`}
       tabIndex={-1}
       ref={dialogRef}
       className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-black text-white"
@@ -162,7 +164,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
           {avatar}
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-bold">{photo.caption || name}</p>
+          <p className="truncate text-base font-bold">{title || photo.caption || name}</p>
           <p className="truncate text-sm text-white/80">
             <Link href={`/suppliers/${slug}`} className="font-semibold text-white hover:underline">{name}</Link>
           </p>
@@ -176,16 +178,30 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
         <div className="relative flex min-w-0 flex-col items-center gap-4">
           <div className="relative w-fit max-w-full overflow-hidden rounded">
-            <img
-              src={photo.url}
-              srcSet={photo.srcset ?? undefined}
-              sizes={IMAGE_SIZES.viewer}
-              alt={photo.alt}
-              width={photo.width ?? undefined}
-              height={photo.height ?? undefined}
-              decoding="async"
-              className={`${moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'} block h-auto w-auto max-w-full object-contain lg:max-w-6xl`}
-            />
+            {photo.video ? (
+              // Mounted only while this item is shown; no third-party request before that (UI_UX §19).
+              <iframe
+                key={photo.video.embed_url}
+                src={photo.video.embed_url}
+                title={photo.caption ? `Video: ${photo.caption}` : `Video by ${name}`}
+                loading="lazy"
+                allow="encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                className={`${moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'} block aspect-video w-[min(92vw,72rem)] border-0 bg-black`}
+              />
+            ) : (
+              <img
+                src={photo.url}
+                srcSet={photo.srcset ?? undefined}
+                sizes={IMAGE_SIZES.viewer}
+                alt={photo.alt}
+                width={photo.width ?? undefined}
+                height={photo.height ?? undefined}
+                decoding="async"
+                className={`${moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'} block h-auto w-auto max-w-full object-contain lg:max-w-6xl`}
+              />
+            )}
             <div role="toolbar" aria-label="Photo actions" className="absolute top-3 left-3 flex flex-wrap gap-2">
               {category && (
                 <button type="button" className={pill} aria-expanded={moreOpen} aria-controls="more-like-this" onClick={() => setMoreOpen((open) => !open)}>
@@ -209,6 +225,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Viewe
               </>
             )}
           </div>
+          {title && photo.caption && <p className="max-w-6xl text-sm text-white/85">{photo.caption}</p>}
           {moreOpen && category && (
             <section id="more-like-this" aria-label="More Like This" className="w-full max-w-6xl">
               <h2 className="mb-2 text-sm font-semibold">More Like This</h2>

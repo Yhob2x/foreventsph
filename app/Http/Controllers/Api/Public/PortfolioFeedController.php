@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Public;
 
+use App\Enums\PortfolioItemType;
 use App\Http\Controllers\Controller;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
@@ -27,7 +28,7 @@ class PortfolioFeedController extends Controller
             'categories' => ['sometimes', 'string', 'max:2000'],
             // "More Like This" in the photo viewer leaves out the supplier being viewed (WP-2.2).
             'exclude_supplier' => ['sometimes', 'string', 'max:160'],
-            // Home search and Filter panel (WP-2.2b): same rules as GET /suppliers; a photo matches when its supplier does.
+            // Home search and Filter panel (WP-2.2b): same rules as GET /suppliers; a photo matches when its supplier does, except `event` (per photo, WP-2.10).
             'q' => ['sometimes', 'string', 'min:2', 'max:100'],
             'location' => ['sometimes', 'string', 'max:160'],
             'event' => ['sometimes', 'string', 'max:160'],
@@ -45,8 +46,19 @@ class PortfolioFeedController extends Controller
 
         $page = PortfolioItem::query()
             ->publiclyVisible()
+            // The feed is photos only; video links show on the supplier's Work tab (WP-2.10).
+            ->where('item_type', PortfolioItemType::Image)
+            // Event filter is per photo (WP-2.10): a photo in a visible album with an event type matches on
+            // that type; any other photo falls back to the supplier serving the event type.
+            ->when(! empty($filters['event']), function (Builder $q) use ($filters) {
+                $event = fn (Builder $e) => $e->where('event_types.slug', $filters['event'])->where('event_types.is_active', true);
+                $tagged = fn (Builder $a) => $a->where('visibility', 'visible')->whereNotNull('event_type_id');
+                $q->where(fn (Builder $w) => $w
+                    ->whereHas('album', fn (Builder $a) => $tagged($a)->whereHas('eventType', $event))
+                    ->orWhere(fn (Builder $loose) => $loose->whereDoesntHave('album', $tagged)->whereHas('supplier.eventTypes', $event)));
+            })
             ->whereHas('supplier', function (Builder $q) use ($filters) {
-                $q->matchingDiscovery(Arr::only($filters, ['q', 'location', 'event', 'max_price', 'verified']));
+                $q->matchingDiscovery(Arr::only($filters, ['q', 'location', 'max_price', 'verified']));
                 if (! empty($filters['exclude_supplier'])) {
                     $q->where('slug', '!=', $filters['exclude_supplier']);
                 }
@@ -60,6 +72,7 @@ class PortfolioFeedController extends Controller
             })
             ->with([
                 'mediaAsset',
+                'album' => fn ($q) => $q->where('visibility', 'visible'),
                 'supplier' => fn ($q) => $q->with([
                     'logo',
                     'categories' => fn ($c) => $c->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
@@ -102,6 +115,7 @@ class PortfolioFeedController extends Controller
                 'appreciations' => $item->appreciations_count,
                 'views' => $item->views_count,
                 'appreciated' => $appreciated->has($item->id),
+                'album' => $item->album ? ['title' => $item->album->title] : null,
                 'supplier' => [
                     'slug' => $supplier->slug,
                     'name' => $supplier->name,
