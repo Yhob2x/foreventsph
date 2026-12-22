@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
+use App\Http\Controllers\Api\Taxonomy\CategoryController;
+use App\Http\Controllers\Api\Taxonomy\LocationController;
+use App\Models\Location;
+use App\Models\Supplier;
+use App\Models\SupplierCategory;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Public and signed-in pages (ADR-0007). Pages load their data from /api/v1 in the browser (hybrid loading);
+ * these actions only check that the page exists and render its meta tags for search engines and link previews.
+ * The public pages reuse the API's show actions, so they 404 exactly when the API does.
+ */
+class PageController extends Controller
+{
+    public function home(): Response
+    {
+        return Inertia::render('home')->withViewData('meta', [
+            'title' => 'foreventsPh | Event suppliers in Kabankalan City',
+            'description' => 'Discover event suppliers, portfolios, services and packages in Kabankalan City, Negros Occidental.',
+            'url' => url('/'),
+        ]);
+    }
+
+    public function about(): Response
+    {
+        return Inertia::render('about')->withViewData('meta', [
+            'title' => 'About | foreventsPh',
+            'description' => 'foreventsPh helps people planning events find local event suppliers in Kabankalan City, see their work and contact them directly.',
+            'url' => url('/about'),
+        ]);
+    }
+
+    public function category(Request $request, SupplierCategory $category): Response
+    {
+        $data = app(CategoryController::class)->show($category)->resolve($request);
+
+        return Inertia::render('public/category', ['slug' => $category->slug])->withViewData('meta', [
+            'title' => "{$data['name']} event suppliers | foreventsPh",
+            'description' => 'Browse published '.mb_strtolower($data['name']).' suppliers and portfolios in Kabankalan City.',
+            'url' => url('/categories/'.rawurlencode($category->slug)),
+        ]);
+    }
+
+    public function location(Request $request, Location $location): Response
+    {
+        $data = app(LocationController::class)->show($location)->resolve($request);
+
+        return Inertia::render('public/location', ['slug' => $location->slug])->withViewData('meta', [
+            'title' => "Event suppliers in {$data['name']} | foreventsPh",
+            'description' => "Browse published event suppliers serving {$data['name']}.",
+            'url' => url('/locations/'.rawurlencode($location->slug)),
+        ]);
+    }
+
+    public function supplier(Request $request, Supplier $supplier): Response
+    {
+        $data = app(SupplierDiscoveryController::class)->show($supplier)->resolve($request);
+        $image = $data['cover_url'] ?? collect($data['portfolio'] ?? [])->map(fn ($item) => (array) $item)->first()['image_url'] ?? null;
+
+        return Inertia::render('public/supplier', ['slug' => $data['slug']])->withViewData('meta', [
+            'title' => "{$data['name']} | Event supplier in Kabankalan City | foreventsPh",
+            'description' => Str::limit(trim((string) ($data['tagline'] ?: $data['description'] ?: "View {$data['name']}'s public services, packages and portfolio.")), 200),
+            'url' => url('/suppliers/'.rawurlencode($data['slug'])),
+            'image' => $image,
+        ]);
+    }
+
+    /** Older supplier addresses (/supplier, /supplier/inquiries, …) open that tab of the supplier's own profile. */
+    public function supplierTab(Request $request, string $tab): RedirectResponse
+    {
+        $businesses = $request->user()->suppliers;
+        $active = $businesses->firstWhere('ulid', $request->query('business')) ?? $businesses->first();
+
+        if ($active === null) {
+            return redirect('/supplier/profile');
+        }
+
+        $query = $request->getQueryString();
+
+        return redirect("/supplier/{$active->slug}/{$tab}".($query ? "?{$query}" : ''));
+    }
+}

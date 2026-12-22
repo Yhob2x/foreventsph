@@ -1,0 +1,75 @@
+<?php
+
+use App\Http\Controllers\PageController;
+use App\Http\Controllers\SharePreviewController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Web routes (ADR-0007)
+|--------------------------------------------------------------------------
+|
+| Every page is an Inertia page (resources/js/pages). Pages load their data
+| from the same-origin JSON endpoints in routes/api.php with the same
+| session (hybrid loading). Data endpoints keep their own authorization.
+|
+*/
+
+// Public pages.
+Route::get('/', [PageController::class, 'home'])->name('home');
+Route::get('/explore', fn (Request $request) => redirect('/?'.http_build_query(['view' => 'suppliers', ...$request->query()])));
+Route::get('/categories/{category:slug}', [PageController::class, 'category'])->name('categories.show');
+Route::get('/locations/{location:slug}', [PageController::class, 'location'])->name('locations.show');
+Route::get('/suppliers/{supplier:slug}', [PageController::class, 'supplier'])->name('suppliers.show');
+Route::get('/about', [PageController::class, 'about'])->name('about');
+Route::inertia('/contact', 'contact')->name('contact');
+Route::inertia('/terms', 'terms')->name('terms');
+Route::inertia('/privacy', 'privacy')->name('privacy');
+
+// Sign-in pages. Suppliers and customers use Google (ADR-0004, ADR-0006); admins use a password.
+Route::inertia('/sign-in', 'auth/sign-in')->name('sign-in');
+Route::inertia('/supplier/login', 'supplier/login')->name('supplier.login');
+Route::inertia('/supplier/register', 'supplier/login')->name('supplier.register');
+Route::inertia('/admin/login', 'admin/login')->name('admin.login');
+Route::inertia('/forgot-password', 'auth/forgot-password')->name('password.request');
+Route::inertia('/reset-password', 'auth/reset-password')->name('password.reset.page');
+Route::inertia('/verify-email', 'auth/verify-email')->name('verification.page');
+
+// Any signed-in account.
+Route::middleware('auth')->group(function () {
+    Route::inertia('/account', 'account')->name('account');
+    Route::inertia('/account/saved', 'account-saved')->name('account.saved');
+    Route::inertia('/topics', 'topics')->name('topics');
+});
+
+// Supplier area: the supplier's sections are tabs of their own profile at /supplier/{slug}.
+Route::prefix('supplier')->middleware('role.page:supplier,/supplier/login')->group(function () {
+    Route::inertia('/welcome', 'supplier/welcome')->name('supplier.welcome');
+    Route::inertia('/profile', 'supplier/profile')->name('supplier.profile');
+    Route::get('/', [PageController::class, 'supplierTab'])->defaults('tab', 'dashboard');
+    Route::get('/inquiries', [PageController::class, 'supplierTab'])->defaults('tab', 'inquiries');
+    Route::get('/services-packages', [PageController::class, 'supplierTab'])->defaults('tab', 'services');
+    Route::get('/portfolio', [PageController::class, 'supplierTab'])->defaults('tab', 'photos');
+    Route::get('/verification', [PageController::class, 'supplierTab'])->defaults('tab', 'verification');
+    Route::get('/{slug}/{tab?}', fn (string $slug, ?string $tab = null) => inertia('supplier/profile', ['slug' => $slug, 'tab' => $tab]))
+        ->whereIn('tab', ['photos', 'services', 'inquiries', 'verification', 'dashboard'])
+        ->name('supplier.business');
+});
+
+// Admin area (MASTER_BLUEPRINT §13: locked until two-factor sign-in is set up).
+Route::prefix('admin')->middleware(['role.page:admin|super_admin,/admin/login', 'admin.2fa.page'])->group(function () {
+    Route::inertia('/', 'admin/overview')->name('admin.overview');
+    Route::inertia('/taxonomy/categories', 'admin/categories')->name('admin.categories');
+    Route::inertia('/taxonomy/event-types', 'admin/event-types')->name('admin.event-types');
+    Route::inertia('/taxonomy/locations', 'admin/locations')->name('admin.locations');
+    Route::inertia('/verifications', 'admin/verification-queue')->name('admin.verifications');
+    Route::inertia('/publication-review', 'admin/publication-queue')->name('admin.publication-review');
+    Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
+    Route::inertia('/two-factor', 'admin/two-factor')->name('admin.two-factor');
+});
+
+// Link previews for social sharing: Open Graph tags for crawlers, then a redirect to the supplier page.
+Route::get('/share/suppliers/{supplier:slug}', [SharePreviewController::class, 'supplier'])
+    ->middleware('throttle:60,1')
+    ->name('share.supplier');

@@ -1,0 +1,20 @@
+import { createInertiaApp } from '@inertiajs/react'
+import type { ComponentType } from 'react'
+import { layoutFor } from '@/layouts/layout-for'
+import { QueryProvider } from '@/providers/query-provider'
+import '../css/app.css'
+
+const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx')
+
+void createInertiaApp({
+  title: (title) => title,
+  resolve: async (name) => {
+    const load = pages[`./pages/${name}.tsx`]
+    if (!load) throw new Error(`Unknown page: ${name}`)
+    return (await load()).default
+  },
+  layout: layoutFor,
+  strictMode: true,
+  withApp: (app) => <QueryProvider>{app}</QueryProvider>,
+  progress: { color: '#0057FF' },
+})

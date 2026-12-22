@@ -1,0 +1,61 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render } from '@testing-library/react'
+import type { ComponentType, ReactNode } from 'react'
+import { router, startTestPages, usePage, type TestPage } from './inertia'
+import { layoutFor } from '@/layouts/layout-for'
+
+const pages = import.meta.glob<{ default: ComponentType<Record<string, unknown>> }>('/resources/js/pages/**/*.tsx', { eager: true })
+
+const TABS = 'photos|services|inquiries|verification|dashboard'
+
+/** URL → Inertia page, mirroring routes/web.php (without its guards and redirects). */
+const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unknown>][] = [
+  [/^\/$/, 'home', () => ({})],
+  [/^\/(about|contact|terms|privacy|topics|account)$/, '', () => ({})],
+  [/^\/account\/saved$/, 'account-saved', () => ({})],
+  [/^\/sign-in$/, 'auth/sign-in', () => ({})],
+  [/^\/(forgot-password|reset-password|verify-email)$/, 'auth/', () => ({})],
+  [/^\/supplier\/(login|register)$/, 'supplier/login', () => ({})],
+  [/^\/admin\/login$/, 'admin/login', () => ({})],
+  [/^\/categories\/([^/]+)$/, 'public/category', (m) => ({ slug: m[1] })],
+  [/^\/locations\/([^/]+)$/, 'public/location', (m) => ({ slug: m[1] })],
+  [/^\/suppliers\/([^/]+)$/, 'public/supplier', (m) => ({ slug: m[1] })],
+  [/^\/supplier\/welcome$/, 'supplier/welcome', () => ({})],
+  [/^\/supplier\/profile$/, 'supplier/profile', () => ({})],
+  [new RegExp(`^/supplier/([^/]+)(?:/(${TABS}))?$`), 'supplier/profile', (m) => ({ slug: m[1], tab: m[2] ?? null })],
+  [/^\/admin$/, 'admin/overview', () => ({})],
+  [/^\/admin\/taxonomy\/(categories|event-types|locations)$/, 'admin/', () => ({})],
+  [/^\/admin\/verifications$/, 'admin/verification-queue', () => ({})],
+  [/^\/admin\/publication-review$/, 'admin/publication-queue', () => ({})],
+  [/^\/admin\/(audit-logs|two-factor)$/, 'admin/', () => ({})],
+]
+
+function resolveUrl(url: string): TestPage {
+  const { pathname } = new URL(url, window.location.origin)
+  for (const [pattern, component, props] of ROUTES) {
+    const match = pathname.match(pattern)
+    // A component ending in '' or '/' takes its name from the URL's first captured segment.
+    if (match) return { component: component === '' || component.endsWith('/') ? `${component}${match[1]}` : component, url, props: props(match) }
+  }
+  return { component: 'not-found', url, props: {} }
+}
+
+function TestApp() {
+  const { component, props } = usePage()
+  const Page = pages[`/resources/js/pages/${component}.tsx`]?.default
+  if (!Page) throw new Error(`No page component: ${component}`)
+  const Layout = layoutFor(component) as ComponentType<{ children: ReactNode }> | null
+  const content = <Page key={component} {...props} />
+  return Layout ? <Layout>{content}</Layout> : content
+}
+
+export function renderRoute(path = '/') {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  startTestPages(resolveUrl, path)
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <TestApp />
+    </QueryClientProvider>,
+  )
+  return Object.assign(view, { router })
+}

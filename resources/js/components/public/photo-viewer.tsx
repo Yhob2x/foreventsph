@@ -1,0 +1,256 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImagesIcon, LinkIcon, ShareIcon, ThumbsUpIcon } from 'dafyn'
+import { useEffect, useRef, useState } from 'react'
+import { Link, router } from '@inertiajs/react'
+import { usePageUrl } from '@/hooks/use-search-params'
+import { MoreLikeThis } from '@/components/public/more-like-this'
+import { SaveButton } from '@/components/public/save-button'
+import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
+import { useMe } from '@/hooks/use-me'
+import { compactCount } from '@/lib/format/count'
+import { recordView, setAppreciated } from '@/lib/public/appreciations'
+import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
+
+export type ViewerPhoto = {
+  id?: string
+  url: string
+  alt: string
+  caption: string | null
+  // Real counts (WP-2.3); photos without them start at 0, not appreciated.
+  appreciations?: number
+  appreciated?: boolean
+  supplier: { slug: string; name: string; category: string | null }
+}
+
+type Appreciation = { count: number; on: boolean }
+type FeedLike = { data: { id: string; appreciations: number; appreciated: boolean }[] }
+
+// Keep the feed cards' counts in step with the viewer: infinite feed pages and single preview pages.
+function patchFeed(old: unknown, id: string, next: Appreciation): unknown {
+  const patchPage = (page: FeedLike) => ({ ...page, data: page.data.map((item) => (item.id === id ? { ...item, appreciations: next.count, appreciated: next.on } : item)) })
+  if (old && typeof old === 'object' && 'pages' in old) return { ...old, pages: (old as { pages: FeedLike[] }).pages.map(patchPage) }
+  if (old && typeof old === 'object' && 'data' in old) return patchPage(old as FeedLike)
+  return old
+}
+
+const railShape = 'flex size-12 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+const railButton = `${railShape} bg-white text-foreground hover:bg-white/90`
+const pill = 'inline-flex h-11 items-center gap-2 rounded-full bg-black/60 px-4 text-sm font-semibold text-white backdrop-blur-sm hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+const navButton = 'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white'
+
+/**
+ * Behance-style photo viewer (WP-2.2): supplier on top, More Like This and Copy link over the photo,
+ * Message, Save and Share on the side, so visitors act without opening the profile.
+ */
+export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: ViewerPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void }) {
+  const photo = photos[index]
+  const { slug, name, category } = photo.supplier
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [inquiryOpen, setInquiryOpen] = useState(false)
+  const [copyNote, setCopyNote] = useState('')
+  const me = useMe()
+  const location = usePageUrl()
+  const queryClient = useQueryClient()
+  // Appreciations changed in this viewer, by photo id; the photo's own counts otherwise.
+  const [changed, setChanged] = useState<Record<string, Appreciation>>({})
+  const appreciation: Appreciation = (photo.id && changed[photo.id]) || { count: photo.appreciations ?? 0, on: photo.appreciated ?? false }
+  // One view per photo while this viewer is open; the server also de-duplicates per visitor per day.
+  const viewed = useRef(new Set<string>())
+  useEffect(() => {
+    if (!photo.id || viewed.current.has(photo.id)) return
+    viewed.current.add(photo.id)
+    void recordView(photo.id)
+  }, [photo.id])
+  // The full profile carries the Messenger link; on a profile page it is already cached.
+  const supplier = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug) })
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const messageRef = useRef<HTMLButtonElement>(null)
+  // The page behind must not scroll; on close, focus goes back to the photo that opened the viewer.
+  // Read during the first render, before autoFocus moves focus to Close.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [])
+  // Restore focus here, not in an effect cleanup: StrictMode's test unmount would steal focus on open.
+  const close = () => {
+    onClose()
+    opener?.focus()
+  }
+  // Keep Tab inside the viewer (WCAG 2.4.3 / 2.4.11): wrap from the last control to the first and back.
+  const trapTab = (e: React.KeyboardEvent) => {
+    const focusables = [...(dialogRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])].filter((el) => el.tabIndex >= 0)
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    if (!first || !last) return
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+  const permalink = `${window.location.origin}/suppliers/${slug}${photo.id ? `#photo-${photo.id}` : ''}`
+  const step = (delta: number) => {
+    setMoreOpen(false)
+    setCopyNote('')
+    onIndex((index + delta + photos.length) % photos.length)
+  }
+  // Only claim success when the browser really copied (no clipboard on plain http, or permission denied).
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard) throw new Error('No clipboard')
+      await navigator.clipboard.writeText(permalink)
+      setCopyNote('Link copied')
+    } catch {
+      setCopyNote('Copy failed')
+    }
+  }
+  // Shared apps get the API's preview page: it carries Open Graph tags (Facebook does not run this SPA) and redirects to the permalink.
+  const shareUrl = `${window.location.origin}/share/suppliers/${encodeURIComponent(slug)}${photo.id ? `?photo=${encodeURIComponent(photo.id)}` : ''}`
+  // The supplier's logo when it has one; its initial otherwise.
+  const logo = supplier.data?.logo_url
+  const avatar = logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()
+  const showAppreciation = (id: string, next: Appreciation) => {
+    setChanged((all) => ({ ...all, [id]: next }))
+    queryClient.setQueriesData({ queryKey: ['public-feed'] }, (old: unknown) => patchFeed(old, id, next))
+    // The profile page builds its viewer photos from the cached profile; keep it in step too.
+    queryClient.setQueryData<PublicSupplier>(discoveryKeys.detail(slug), (old) => old && {
+      ...old,
+      portfolio: old.portfolio.map((item) => (item.id === id ? { ...item, appreciations: next.count, appreciated: next.on } : item)),
+    })
+  }
+  const appreciate = async () => {
+    const id = photo.id
+    if (!id) return
+    if (!me.data) {
+      router.visit(`/sign-in?redirect=${encodeURIComponent(location.pathname + location.search + location.hash)}`)
+      return
+    }
+    const before = appreciation
+    const next = { on: !before.on, count: Math.max(0, before.count + (before.on ? -1 : 1)) }
+    showAppreciation(id, next)
+    try {
+      await setAppreciated(id, next.on)
+    } catch {
+      showAppreciation(id, before)
+    }
+  }
+  const appreciateLabel = appreciation.on ? `Appreciated, ${appreciation.count}` : appreciation.count > 0 ? `Appreciate, ${appreciation.count}` : 'Appreciate'
+  const share = async () => {
+    if (navigator.share) await navigator.share({ title: `${name} on foreventsPh`, url: shareUrl }).catch(() => undefined)
+    else await copy()
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Photo by ${name}`}
+      tabIndex={-1}
+      ref={dialogRef}
+      className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-black text-white"
+      onKeyDown={(e) => {
+        if (inquiryOpen) return
+        if (e.key === 'Tab') trapTab(e)
+        if (e.key === 'Escape') close()
+        if (e.key === 'ArrowRight' && photos.length > 1) step(1)
+        if (e.key === 'ArrowLeft' && photos.length > 1) step(-1)
+      }}
+    >
+      <header className="flex items-center gap-3 px-4 py-3 sm:px-6">
+        <Link href={`/suppliers/${slug}`} aria-hidden="true" tabIndex={-1} className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white font-bold text-foreground">
+          {avatar}
+        </Link>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-bold">{photo.caption || name}</p>
+          <p className="truncate text-sm text-white/80">
+            <Link href={`/suppliers/${slug}`} className="font-semibold text-white hover:underline">{name}</Link>
+          </p>
+        </div>
+        <button type="button" autoFocus aria-label="Close" onClick={close} className={`${railButton} size-11`}>
+          <CloseIcon aria-hidden="true" />
+        </button>
+      </header>
+
+      {/* Photo and actions sit side by side and are centred together, as on Behance. */}
+      <div className="flex flex-1 flex-col gap-4 px-4 pb-6 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
+        <div className="relative flex min-w-0 flex-col items-center gap-4">
+          <div className="relative w-fit max-w-full overflow-hidden rounded">
+            <img src={photo.url} alt={photo.alt} className={`${moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'} block w-auto max-w-full object-contain lg:max-w-6xl`} />
+            <div role="toolbar" aria-label="Photo actions" className="absolute top-3 left-3 flex flex-wrap gap-2">
+              {category && (
+                <button type="button" className={pill} aria-expanded={moreOpen} aria-controls="more-like-this" onClick={() => setMoreOpen((open) => !open)}>
+                  <ImagesIcon aria-hidden="true" className="size-4" /> More Like This
+                </button>
+              )}
+              <button type="button" className={pill} onClick={() => void copy()}>
+                <LinkIcon aria-hidden="true" className="size-4" /> Copy link
+              </button>
+              {/* Always mounted so screen readers announce the text when it changes. */}
+              <span role="status" className={copyNote ? `${pill} pointer-events-none` : 'sr-only'}>{copyNote}</span>
+            </div>
+            {photos.length > 1 && (
+              <>
+                <button type="button" aria-label="Previous photo" onClick={() => step(-1)} className={`${navButton} left-3`}>
+                  <ChevronLeftIcon aria-hidden="true" />
+                </button>
+                <button type="button" aria-label="Next photo" onClick={() => step(1)} className={`${navButton} right-3`}>
+                  <ChevronRightIcon aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </div>
+          {moreOpen && category && (
+            <section id="more-like-this" aria-label="More Like This" className="w-full max-w-6xl">
+              <h2 className="mb-2 text-sm font-semibold">More Like This</h2>
+              <MoreLikeThis category={category} excludeSlug={slug} />
+            </section>
+          )}
+        </div>
+
+        <div role="toolbar" aria-label="Supplier actions" className="flex justify-center gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
+          <div className="flex flex-col items-center gap-1 text-xs font-semibold">
+            <Link href={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
+              {avatar}
+            </Link>
+            <span aria-hidden="true">Profile</span>
+          </div>
+          {photo.id && (
+            <div className="flex flex-col items-center gap-1 text-xs font-semibold">
+              <button type="button" aria-pressed={appreciation.on} aria-label={appreciateLabel} onClick={() => void appreciate()} className={appreciation.on ? `${railShape} bg-brand text-white hover:bg-brand/90` : railButton}>
+                <ThumbsUpIcon aria-hidden="true" variant={appreciation.on ? 'solid' : 'line'} />
+              </button>
+              <span aria-hidden="true">{appreciation.count > 0 ? compactCount(appreciation.count) : 'Appreciate'}</span>
+            </div>
+          )}
+          {supplier.data?.contact.messenger_url && (
+            <div className="flex flex-col items-center gap-1 text-xs font-semibold">
+              <button ref={messageRef} type="button" aria-label="Message" onClick={() => setInquiryOpen(true)} className={railButton}>
+                <ChatIcon aria-hidden="true" />
+              </button>
+              <span aria-hidden="true">Message</span>
+            </div>
+          )}
+          <SaveButton slug={slug} variant="rail" />
+          <div className="flex flex-col items-center gap-1 text-xs font-semibold">
+            <button type="button" aria-label="Share" onClick={() => void share()} className={railButton}>
+              <ShareIcon aria-hidden="true" />
+            </button>
+            <span aria-hidden="true">Share</span>
+          </div>
+        </div>
+      </div>
+      {inquiryOpen && supplier.data && <SupplierInquiryDialog
+          supplier={supplier.data}
+          onClose={() => {
+            setInquiryOpen(false)
+            messageRef.current?.focus()
+          }}
+        />}
+    </div>
+  )
+}

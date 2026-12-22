@@ -1,0 +1,82 @@
+import { z } from 'zod'
+import { api, toApiError } from '@/lib/api'
+
+const placeSchema = z.object({ slug: z.string(), name: z.string(), parent: z.object({ slug: z.string(), name: z.string() }).nullable().optional() })
+const categorySchema = z.object({ slug: z.string(), name: z.string(), icon_key: z.string().nullable().optional() })
+const contactSchema = z.object({
+  email: z.string().nullable().optional(), phone: z.string().nullable().optional(),
+  facebook: z.string().nullable().optional(), instagram: z.string().nullable().optional(),
+  tiktok: z.string().nullable().optional(), website: z.string().nullable().optional(), address: z.string().nullable().optional(),
+  messenger_url: z.string().url().nullable().optional(),
+})
+export const supplierSchema = z.object({
+  slug: z.string(), name: z.string(), tagline: z.string().nullable().optional(), description: z.string().nullable().optional(),
+  years_in_business: z.number().nullable().optional(), verification_status: z.string().nullable().optional(),
+  published_at: z.string().nullable().optional(), min_package_price: z.union([z.string(), z.number()]).nullable().optional(),
+  public_portfolio_count: z.number().int().default(0),
+  // Real totals and four photos for the card (WP-2.3); display only, never ranking.
+  appreciations: z.number().int().nonnegative().default(0), saves: z.number().int().nonnegative().default(0),
+  views: z.number().int().nonnegative().default(0), preview_photos: z.array(z.object({ url: z.string() })).default([]), base_location: placeSchema.nullable().optional(),
+  service_areas: z.array(placeSchema).default([]), categories: z.array(categorySchema).default([]),
+  event_types: z.array(z.object({ slug: z.string(), name: z.string() })).default([]),
+  services: z.array(z.object({ name: z.string(), description: z.string().nullable().optional(), category: categorySchema.nullable().optional(), price_from: z.union([z.string(), z.number()]).nullable().optional(), price_to: z.union([z.string(), z.number()]).nullable().optional(), price_unit: z.string().nullable().optional() })).default([]),
+  packages: z.array(z.object({ name: z.string(), description: z.string().nullable().optional(), category: categorySchema.nullable().optional(), service: z.string().nullable().optional(), price_type: z.string().nullable().optional(), price_from: z.union([z.string(), z.number()]).nullable().optional(), price_to: z.union([z.string(), z.number()]).nullable().optional(), min_guests: z.number().nullable().optional(), max_guests: z.number().nullable().optional(), inclusions: z.array(z.string()).default([]) })).default([]),
+  portfolio: z.array(z.object({ id: z.string().optional(), appreciations: z.number().int().nonnegative().default(0), views: z.number().int().nonnegative().default(0), appreciated: z.boolean().default(false), caption: z.string().nullable().optional(), alt_text: z.string().nullable().optional(), image_url: z.string().url(), width: z.number().nullable().optional(), height: z.number().nullable().optional() })).default([]),
+  logo_url: z.string().url().nullable().optional(), cover_url: z.string().url().nullable().optional(), contact: contactSchema.default({}),
+})
+export type PublicSupplier = z.infer<typeof supplierSchema>
+export const categorySchemaPublic = z.object({ slug: z.string(), name: z.string(), description: z.string().nullable(), icon_key: z.string().nullable(), published_supplier_count: z.number().int() })
+export type PublicCategory = z.infer<typeof categorySchemaPublic>
+export type PublicLocation = { slug: string; name: string; type: string; parent?: { slug: string; name: string } | null }
+const pageSchema = z.object({
+  data: z.array(supplierSchema),
+  links: z.object({ first: z.string().nullable(), last: z.string().nullable(), prev: z.string().nullable(), next: z.string().nullable() }).optional(),
+  meta: z.object({ current_page: z.number(), last_page: z.number(), per_page: z.number(), total: z.number() }),
+})
+export type SupplierPage = z.infer<typeof pageSchema>
+export type DiscoveryFilters = { q?: string; category?: string; location?: string; event?: string; max_price?: string; verified?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high'; page?: number }
+
+async function get<T>(path: string, schema: z.ZodType<T>, params?: Record<string, string | number | boolean | undefined>) {
+  try { return schema.parse((await api.get(path, { params })).data) } catch (error) { throw toApiError(error) }
+}
+export const discoveryKeys = {
+  list: (filters: DiscoveryFilters) => ['public-suppliers', filters] as const,
+  detail: (slug: string) => ['public-supplier', slug] as const,
+  category: (slug: string) => ['public-category', slug] as const,
+  location: (slug: string) => ['public-location', slug] as const,
+}
+const cleanFilters = (filters: DiscoveryFilters) => ({
+  q: filters.q || undefined, category: filters.category || undefined, location: filters.location || undefined, event: filters.event || undefined,
+  max_price: filters.max_price || undefined,
+  verified: filters.verified === '' ? undefined : filters.verified, sort: filters.sort || undefined,
+  page: filters.page ?? 1, per_page: 12,
+})
+export const listSuppliers = (filters: DiscoveryFilters = {}) => get('/suppliers', pageSchema, cleanFilters(filters))
+export const listCategorySuppliers = (slug: string, filters: DiscoveryFilters = {}) => get(`/categories/${encodeURIComponent(slug)}/suppliers`, pageSchema, { ...cleanFilters(filters), category: undefined })
+export const listLocationSuppliers = (slug: string, filters: DiscoveryFilters = {}) => get(`/locations/${encodeURIComponent(slug)}/suppliers`, pageSchema, { ...cleanFilters(filters), location: undefined })
+export const getSupplier = (slug: string) => get(`/suppliers/${encodeURIComponent(slug)}`, z.object({ data: supplierSchema }).transform(v => v.data))
+
+const inquiryResultSchema = z.object({ id: z.string().length(26), saved: z.boolean(), spam_flagged: z.boolean(), supplier_name: z.string(), messenger_url: z.string().url() })
+export type PublicInquiryInput = {
+  contact_name: string
+  contact_email?: string
+  contact_mobile?: string
+  preferred_contact_method: 'messenger'
+  event_type?: string
+  event_date?: string
+  location?: string
+  guest_count?: number
+  budget?: number
+  interest?: string
+  message?: string
+  consent: true
+}
+export async function submitPublicInquiry(slug: string, input: PublicInquiryInput) {
+  try {
+    return inquiryResultSchema.parse((await api.post(`/suppliers/${encodeURIComponent(slug)}/inquiries`, input)).data.data)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+export const getCategory = (slug: string) => get(`/categories/${encodeURIComponent(slug)}`, z.object({ data: categorySchemaPublic }).transform(v => v.data))
+export const getLocation = (slug: string) => get(`/locations/${encodeURIComponent(slug)}`, z.object({ data: z.object({ slug: z.string(), name: z.string(), type: z.string(), parent: placeSchema.nullable().optional() }) }).transform(v => v.data))

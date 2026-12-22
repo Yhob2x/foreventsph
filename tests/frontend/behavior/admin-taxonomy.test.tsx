@@ -1,0 +1,248 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
+import * as authApi from '@/lib/auth/api'
+import * as taxonomyApi from '@/lib/taxonomy/api'
+import type { AdminCategory, AdminLocation } from '@/lib/taxonomy/api'
+import { createMe } from '../fixtures/me'
+import { renderRoute } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/auth/api')>()
+  return { ...actual, fetchMe: vi.fn(), login: vi.fn(), logout: vi.fn() }
+})
+
+vi.mock('@/lib/taxonomy/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/taxonomy/api')>()
+  return {
+    ...actual,
+    listTaxonomy: vi.fn(),
+    createTaxonomy: vi.fn(),
+    updateTaxonomy: vi.fn(),
+    deleteTaxonomy: vi.fn(),
+    listAdminLocations: vi.fn(),
+    updateAdminLocation: vi.fn(),
+  }
+})
+
+const auth = vi.mocked(authApi)
+const tx = vi.mocked(taxonomyApi)
+const admin = createMe({ name: 'Test Admin', email_verified: true, roles: ['admin'], suppliers: [] })
+
+function category(overrides: Partial<AdminCategory> = {}): AdminCategory {
+  return {
+    slug: 'photography',
+    name: 'Photography',
+    description: null,
+    icon_key: 'camera',
+    is_active: true,
+    sort_order: 0,
+    supplier_count: 0,
+    updated_at: null,
+    ...overrides,
+  }
+}
+
+function location(overrides: Partial<AdminLocation> = {}): AdminLocation {
+  return {
+    slug: 'himamaylan-city',
+    name: 'City of Himamaylan',
+    type: 'city',
+    psgc_code: '9900000002',
+    psgc_release: null,
+    parent: { slug: 'negros-occidental', name: 'Negros Occidental' },
+    is_active: false,
+    sort_order: 0,
+    supplier_count: 0,
+    updated_at: null,
+    ...overrides,
+  }
+}
+
+describe('admin access', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  // Guests and suppliers are sent to the admin sign-in page by the server (tests/Feature/PageRoutesTest.php).
+
+  it('refuses a non-admin account at admin sign in and signs it out again', async () => {
+    const user = userEvent.setup()
+    auth.fetchMe.mockResolvedValue(null)
+    auth.login.mockResolvedValue(createMe())
+    auth.logout.mockResolvedValue()
+    renderRoute('/admin/login')
+
+    await user.type(screen.getByLabelText('Email address'), 'owner@example.test')
+    await user.type(screen.getByLabelText('Password'), 'any-password')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('This account does not have admin access.')).toBeInTheDocument()
+    expect(auth.logout).toHaveBeenCalled()
+  })
+
+  it('takes an admin to the page they asked for after signing in', async () => {
+    const user = userEvent.setup()
+    auth.fetchMe.mockResolvedValue(null)
+    auth.login.mockResolvedValue(admin)
+    tx.listAdminLocations.mockResolvedValue([])
+    renderRoute(`/admin/login?redirect=${encodeURIComponent('/admin/taxonomy/locations')}`)
+
+    await user.type(screen.getByLabelText('Email address'), 'admin@example.test')
+    await user.type(screen.getByLabelText('Password'), 'any-password')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('heading', { name: 'Locations' })).toBeInTheDocument()
+  })
+})
+
+describe('admin categories', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.fetchMe.mockResolvedValue(admin)
+  })
+
+  it('lists categories with status words and hides delete for categories in use', async () => {
+    tx.listTaxonomy.mockResolvedValue([
+      category({ supplier_count: 3 }),
+      category({ slug: 'catering', name: 'Catering', is_active: false }),
+    ])
+    renderRoute('/admin/taxonomy/categories')
+
+    const photoRow = (await screen.findByRole('rowheader', { name: 'Photography' })).closest('tr')!
+    expect(within(photoRow).getByText('Active')).toBeInTheDocument()
+    expect(within(photoRow).queryByRole('button', { name: 'Delete Photography' })).not.toBeInTheDocument()
+
+    const cateringRow = screen.getByRole('rowheader', { name: 'Catering' }).closest('tr')!
+    expect(within(cateringRow).getByText('Inactive')).toBeInTheDocument()
+    expect(within(cateringRow).getByRole('button', { name: 'Activate Catering' })).toBeInTheDocument()
+    expect(within(cateringRow).getByRole('button', { name: 'Delete Catering' })).toBeInTheDocument()
+  })
+
+  it('adds a category and shows server validation on the field', async () => {
+    const user = userEvent.setup()
+    tx.listTaxonomy.mockResolvedValue([category()])
+    tx.createTaxonomy.mockRejectedValueOnce(
+      new ApiError({
+        message: 'The submitted data is invalid.',
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        details: { slug: ['This URL name is already used. Choose another one.'] },
+      }),
+    )
+    renderRoute('/admin/taxonomy/categories')
+
+    await user.click(await screen.findByRole('button', { name: 'Add category' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'Photo Booths')
+    await user.type(within(dialog).getByLabelText('URL name (optional)'), 'photography')
+    await user.click(within(dialog).getByRole('button', { name: 'Add category' }))
+
+    expect(await within(dialog).findByText('This URL name is already used. Choose another one.')).toBeInTheDocument()
+    expect(tx.createTaxonomy).toHaveBeenCalledWith('categories', {
+      name: 'Photo Booths',
+      slug: 'photography',
+      sort_order: 0,
+      description: null,
+      icon_key: null,
+    })
+  })
+
+  it('validates the URL name before sending', async () => {
+    const user = userEvent.setup()
+    tx.listTaxonomy.mockResolvedValue([])
+    renderRoute('/admin/taxonomy/categories')
+
+    expect(await screen.findByText('No categories yet. Add the first one.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add category' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'Drones')
+    await user.type(within(dialog).getByLabelText('URL name (optional)'), 'Bad Slug!')
+    await user.click(within(dialog).getByRole('button', { name: 'Add category' }))
+
+    expect(
+      await within(dialog).findByText('Use lowercase letters, numbers and single hyphens only, for example event-styling.'),
+    ).toBeInTheDocument()
+    expect(tx.createTaxonomy).not.toHaveBeenCalled()
+  })
+
+  it('edits a category without offering to change its URL name', async () => {
+    const user = userEvent.setup()
+    tx.listTaxonomy.mockResolvedValue([category()])
+    tx.updateTaxonomy.mockResolvedValue(category({ name: 'Photo & Film' }))
+    renderRoute('/admin/taxonomy/categories')
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Photography' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/photography — fixed/)).toBeInTheDocument()
+    const name = within(dialog).getByLabelText('Name')
+    await user.clear(name)
+    await user.type(name, 'Photo & Film')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() =>
+      expect(tx.updateTaxonomy).toHaveBeenCalledWith('categories', 'photography', {
+        name: 'Photo & Film',
+        sort_order: 0,
+        description: null,
+        icon_key: 'camera',
+      }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('deactivates and deletes after confirmation', async () => {
+    const user = userEvent.setup()
+    tx.listTaxonomy.mockResolvedValue([category()])
+    tx.updateTaxonomy.mockResolvedValue(category({ is_active: false }))
+    tx.deleteTaxonomy.mockResolvedValue()
+    renderRoute('/admin/taxonomy/categories')
+
+    await user.click(await screen.findByRole('button', { name: 'Deactivate Photography' }))
+    await waitFor(() => expect(tx.updateTaxonomy).toHaveBeenCalledWith('categories', 'photography', { is_active: false }))
+
+    await user.click(screen.getByRole('button', { name: 'Delete Photography' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/This cannot be undone/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Delete category' }))
+
+    await waitFor(() => expect(tx.deleteTaxonomy).toHaveBeenCalledWith('categories', 'photography'))
+  })
+})
+
+describe('admin event types and locations', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.fetchMe.mockResolvedValue(admin)
+  })
+
+  it('event type form has no description or icon fields', async () => {
+    const user = userEvent.setup()
+    tx.listTaxonomy.mockResolvedValue([])
+    renderRoute('/admin/taxonomy/event-types')
+
+    await user.click(await screen.findByRole('button', { name: 'Add event type' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByLabelText('Description (optional)')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Icon name (optional)')).not.toBeInTheDocument()
+    expect(tx.listTaxonomy).toHaveBeenCalledWith('event-types')
+  })
+
+  it('activates a location and keeps filters in the URL', async () => {
+    const user = userEvent.setup()
+    tx.listAdminLocations.mockResolvedValue([location()])
+    tx.updateAdminLocation.mockResolvedValue(location({ is_active: true }))
+    renderRoute('/admin/taxonomy/locations?active=0')
+
+    await user.click(await screen.findByRole('button', { name: 'Activate City of Himamaylan' }))
+    await waitFor(() => expect(tx.updateAdminLocation).toHaveBeenCalledWith('himamaylan-city', { is_active: true }))
+    expect(tx.listAdminLocations).toHaveBeenCalledWith({ type: undefined, active: '0', q: undefined })
+    expect(screen.getByLabelText('Status')).toHaveValue('0')
+  })
+
+  it('explains how to load places when none are imported', async () => {
+    tx.listAdminLocations.mockResolvedValue([])
+    renderRoute('/admin/taxonomy/locations')
+
+    expect(await screen.findByText(/Import the official PSGC list/)).toBeInTheDocument()
+  })
+})

@@ -1,4 +1,4 @@
-# Workspace-level ignores. Each app keeps its own .gitignore.
+# foreventsPh: never commit environment files or local agent settings
 .env
 .env.*
 !.env.example
@@ -9,3 +9,24 @@ Thumbs.db
 desktop.ini
 .DS_Store
 *.log
+
+# Laravel
+.phpactor.json
+.phpunit.result.cache
+/.phpunit.cache
+/.idea
+/.vscode
+/auth.json
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+_ide_helper.php
+
+# Frontend tooling
+/coverage
+/test-results
+/playwright-report
