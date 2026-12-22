@@ -38,6 +38,8 @@ class ServiceController extends Controller
             'price_from' => ['nullable', 'string', 'numeric', 'decimal:0,2', 'max:9999999999.99'],
             'price_to' => ['nullable', 'string', 'numeric', 'decimal:0,2', 'max:9999999999.99'],
             'price_unit' => ['nullable', Rule::in(['per_event', 'per_hour', 'per_day', 'per_head', 'per_item'])],
+            // Category details (WP-2.13, §5.4): contents checked against the row's category by SupplierOfferingService.
+            'specs' => ['sometimes', 'nullable', 'array', 'max:30'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -67,6 +69,8 @@ class ServiceController extends Controller
             'price_from' => ['sometimes', 'nullable', 'string', 'numeric', 'decimal:0,2', 'max:9999999999.99'],
             'price_to' => ['sometimes', 'nullable', 'string', 'numeric', 'decimal:0,2', 'max:9999999999.99'],
             'price_unit' => ['sometimes', 'nullable', Rule::in(['per_event', 'per_hour', 'per_day', 'per_head', 'per_item'])],
+            // Category details (WP-2.13, §5.4): contents checked against the row's category by SupplierOfferingService.
+            'specs' => ['sometimes', 'nullable', 'array', 'max:30'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 

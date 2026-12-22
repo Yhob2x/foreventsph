@@ -126,8 +126,8 @@ const adminAttributeSchema = z.object({
   id: z.number().int(),
   key: z.string(),
   label: z.string(),
-  scope: z.string(),
-  value_type: z.enum(['single', 'multi', 'integer', 'boolean']),
+  scope: z.enum(['supplier', 'album', 'service', 'package']),
+  value_type: z.enum(['single', 'multi', 'integer', 'boolean', 'text']),
   unit: z.string().nullable(),
   is_filterable: z.boolean(),
   is_active: z.boolean(),
@@ -138,7 +138,7 @@ const adminAttributeSchema = z.object({
 
 export type AdminAttribute = z.infer<typeof adminAttributeSchema>
 export type AdminAttributeOption = z.infer<typeof adminOptionSchema>
-export type AttributeInput = Partial<{ key: string | null; label: string; value_type: AdminAttribute['value_type']; unit: string | null; is_filterable: boolean; is_active: boolean; sort_order: number }>
+export type AttributeInput = Partial<{ key: string | null; label: string; scope: AdminAttribute['scope']; value_type: AdminAttribute['value_type']; unit: string | null; is_filterable: boolean; is_active: boolean; sort_order: number }>
 export type OptionInput = Partial<{ key: string | null; label: string; is_active: boolean; sort_order: number }>
 
 export const adminAttributesKey = (category: string) => ['admin', 'taxonomy', 'categories', category, 'attributes'] as const

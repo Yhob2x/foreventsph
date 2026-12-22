@@ -14,7 +14,7 @@ class PortfolioAlbumResource extends JsonResource
     {
         /** @var PortfolioAlbum $album */
         $album = $this->resource;
-        $album->loadMissing(['eventType', 'location', 'category', 'service', 'coverItem']);
+        $album->loadMissing(['eventType', 'location', 'category', 'service', 'coverItem', 'tagOptions.attribute']);
         if (! array_key_exists('items_count', $album->getAttributes())) {
             $album->loadCount('items');
         }
@@ -30,6 +30,8 @@ class PortfolioAlbumResource extends JsonResource
             'service' => $album->service?->ulid,
             'cover' => $album->coverItem?->ulid,
             'layout' => $album->layout->value,
+            // `attribute-key:option-key`, the same form the album form sends (WP-2.13).
+            'tags' => $album->tagOptions->map(fn ($option) => $option->attribute->key.':'.$option->key)->values(),
             'visibility' => $album->visibility->value,
             'sort_order' => $album->sort_order,
             'items_count' => (int) $album->items_count,

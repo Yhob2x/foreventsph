@@ -51,8 +51,15 @@ const navButton = 'absolute top-1/2 flex size-11 -translate-y-1/2 items-center j
  * Behance-style photo viewer (WP-2.2): supplier on top, More Like This and Copy link over the photo,
  * Message, Save and Share on the side, so visitors act without opening the profile.
  */
-export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos: ViewerPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void; /** Album title (WP-2.10). */ title?: string }) {
+export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = false }: {
+  photos: ViewerPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void
+  /** Album title (WP-2.10). */ title?: string
+  /** Before/after album (WP-2.13): items shown two at a time, odd = before, even = after; `index` is the pair's first item. */ pairs?: boolean
+}) {
   const photo = photos[index]
+  // The pair's "after"; an odd trailing item is shown alone. Rail actions stay with the pair's first item.
+  const partner = pairs ? photos[index + 1] : undefined
+  const stops = pairs ? Math.ceil(photos.length / 2) : photos.length
   const { slug, name, category } = photo.supplier
   const [moreOpen, setMoreOpen] = useState(false)
   const [inquiryOpen, setInquiryOpen] = useState(false)
@@ -106,7 +113,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos
   const step = (delta: number) => {
     setMoreOpen(false)
     setCopyNote('')
-    onIndex((index + delta + photos.length) % photos.length)
+    onIndex(pairs ? ((Math.floor(index / 2) + delta + stops) % stops) * 2 : (index + delta + photos.length) % photos.length)
   }
   const copy = async () => setCopyNote((await copyToClipboard(permalink)) ? 'Link copied' : 'Copy failed')
   // Shared apps get the preview page with Open Graph tags; without Web Share the permalink is copied.
@@ -145,6 +152,32 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos
     if (note) setCopyNote(note)
   }
 
+  const height = moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'
+  const media = (item: ViewerPhoto, half: boolean) => item.video ? (
+    // Mounted only while this item is shown; no third-party request before that (UI_UX §19).
+    <iframe
+      key={item.video.embed_url}
+      src={item.video.embed_url}
+      title={item.caption ? `Video: ${item.caption}` : `Video by ${name}`}
+      loading="lazy"
+      allow="encrypted-media; picture-in-picture; fullscreen"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+      className={`${height} block aspect-video ${half ? 'w-[min(92vw,36rem)]' : 'w-[min(92vw,72rem)]'} border-0 bg-black`}
+    />
+  ) : (
+    <img
+      src={item.url}
+      srcSet={item.srcset ?? undefined}
+      sizes={IMAGE_SIZES.viewer}
+      alt={item.alt}
+      width={item.width ?? undefined}
+      height={item.height ?? undefined}
+      decoding="async"
+      className={`${half ? (moreOpen ? 'max-h-[40vh]' : 'max-h-[70vh]') : height} block h-auto w-auto max-w-full object-contain ${half ? 'lg:max-w-[36rem]' : 'lg:max-w-6xl'}`}
+    />
+  )
+
   return (
     <div
       role="dialog"
@@ -157,8 +190,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos
         if (inquiryOpen || reportOpen) return
         if (e.key === 'Tab') trapTab(e)
         if (e.key === 'Escape') close()
-        if (e.key === 'ArrowRight' && photos.length > 1) step(1)
-        if (e.key === 'ArrowLeft' && photos.length > 1) step(-1)
+        if (e.key === 'ArrowRight' && stops > 1) step(1)
+        if (e.key === 'ArrowLeft' && stops > 1) step(-1)
       }}
     >
       <header className="flex items-center gap-3 px-4 py-3 sm:px-6">
@@ -180,30 +213,19 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
         <div className="relative flex min-w-0 flex-col items-center gap-4">
           <div className="relative w-fit max-w-full overflow-hidden rounded">
-            {photo.video ? (
-              // Mounted only while this item is shown; no third-party request before that (UI_UX §19).
-              <iframe
-                key={photo.video.embed_url}
-                src={photo.video.embed_url}
-                title={photo.caption ? `Video: ${photo.caption}` : `Video by ${name}`}
-                loading="lazy"
-                allow="encrypted-media; picture-in-picture; fullscreen"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
-                className={`${moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'} block aspect-video w-[min(92vw,72rem)] border-0 bg-black`}
-              />
-            ) : (
-              <img
-                src={photo.url}
-                srcSet={photo.srcset ?? undefined}
-                sizes={IMAGE_SIZES.viewer}
-                alt={photo.alt}
-                width={photo.width ?? undefined}
-                height={photo.height ?? undefined}
-                decoding="async"
-                className={`${moreOpen ? 'max-h-[48vh]' : 'max-h-[78vh]'} block h-auto w-auto max-w-full object-contain lg:max-w-6xl`}
-              />
-            )}
+            {pairs && partner ? (
+              // Side by side on desktop, stacked on phones (§7 before/after).
+              <div className="flex flex-col gap-3 lg:flex-row">
+                <figure className="relative">
+                  {media(photo, true)}
+                  <figcaption className="mt-1 text-center text-sm font-semibold">Before</figcaption>
+                </figure>
+                <figure className="relative">
+                  {media(partner, true)}
+                  <figcaption className="mt-1 text-center text-sm font-semibold">After</figcaption>
+                </figure>
+              </div>
+            ) : media(photo, false)}
             <div role="toolbar" aria-label="Photo actions" className="absolute top-3 left-3 flex flex-wrap gap-2">
               {category && (
                 <button type="button" className={pill} aria-expanded={moreOpen} aria-controls="more-like-this" onClick={() => setMoreOpen((open) => !open)}>
@@ -216,7 +238,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos
               {/* Always mounted so screen readers announce the text when it changes. */}
               <span role="status" className={copyNote ? `${pill} pointer-events-none` : 'sr-only'}>{copyNote}</span>
             </div>
-            {photos.length > 1 && (
+            {stops > 1 && (
               <>
                 <button type="button" aria-label="Previous photo" onClick={() => step(-1)} className={`${navButton} left-3`}>
                   <ChevronLeftIcon aria-hidden="true" />

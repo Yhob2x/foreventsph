@@ -12,7 +12,9 @@ use Illuminate\Database\Seeder;
  * with firstOrCreate, so admin edits (labels, order, deactivation) are never overwritten; categories that
  * do not exist are skipped. At most 3 filterable attributes per category.
  *
- * Shape: category slug => [attribute key => [label, value_type, filterable, unit, [option key => label]]].
+ * Shape: category slug => [attribute key => [label, value_type, filterable, unit, [option key => label], scope]];
+ * scope defaults to `supplier`. WP-2.13 adds album tags (scope `album`) and display-only service and
+ * package specs (scopes `service`, `package`; never filters).
  */
 class CategoryAttributeSeeder extends Seeder
 {
@@ -41,6 +43,7 @@ class CategoryAttributeSeeder extends Seeder
                 'buffet' => 'Buffet', 'plated' => 'Plated', 'packed-meals' => 'Packed meals',
             ]],
             'specialty' => ['Specialty', 'multi', false, null, ['lechon' => 'Lechon', 'grazing-table' => 'Grazing table']],
+            'courses' => ['Number of courses', 'integer', false, null, [], 'package'],
         ],
         'venues' => [
             'setting' => ['Setting', 'multi', true, null, [
@@ -60,6 +63,10 @@ class CategoryAttributeSeeder extends Seeder
                 'stage-backdrop' => 'Stage and backdrop', 'floral' => 'Floral', 'balloon' => 'Balloon',
                 'kiddie-theme' => 'Kiddie theme', 'ceiling-draping' => 'Ceiling and draping',
             ]],
+            'theme' => ['Theme', 'multi', true, null, [
+                'rustic' => 'Rustic', 'boho' => 'Boho', 'classic-elegant' => 'Classic and elegant', 'modern' => 'Modern',
+                'kiddie-character' => 'Kiddie or character', 'filipiniana' => 'Filipiniana', 'garden' => 'Garden',
+            ], 'album'],
         ],
         'sounds-lights' => [
             'specialty' => ['Specialty', 'multi', true, null, [
@@ -69,6 +76,8 @@ class CategoryAttributeSeeder extends Seeder
             'event-scale' => ['Event scale', 'single', true, null, [
                 'small' => 'Up to 100 guests', 'medium' => '100 to 300 guests', 'large' => 'Over 300 guests',
             ]],
+            'coverage' => ['Good for up to', 'integer', false, 'pax', [], 'service'],
+            'power-requirement' => ['Power requirement', 'text', false, null, [], 'service'],
         ],
         'hair-makeup' => [
             'specialty' => ['Specialty', 'multi', true, null, [
@@ -76,6 +85,9 @@ class CategoryAttributeSeeder extends Seeder
                 'hair-styling' => 'Hair styling', 'groom-entourage' => 'Groom and entourage',
             ]],
             'travels-to-venue' => ['Travels to the venue', 'boolean', false, null, []],
+            'look' => ['Look', 'multi', false, null, [
+                'natural' => 'Natural', 'glam' => 'Glam', 'bridal' => 'Bridal', 'debut' => 'Debut', 'airbrush' => 'Airbrush',
+            ], 'album'],
         ],
         'hosts-entertainment' => [
             'specialty' => ['Act type', 'multi', true, null, [
@@ -103,6 +115,8 @@ class CategoryAttributeSeeder extends Seeder
                 'gowns-attire' => 'Gowns and attire', 'photo-booth' => 'Photo booth',
             ]],
             'delivery-setup' => ['Delivery and set-up', 'boolean', false, null, []],
+            'quantity' => ['Quantity available', 'integer', false, 'pcs', [], 'service'],
+            'size' => ['Size or dimensions', 'text', false, null, [], 'service'],
         ],
     ];
 
@@ -116,11 +130,13 @@ class CategoryAttributeSeeder extends Seeder
                 continue;
             }
             $position = 0;
-            foreach ($attributes as $key => [$label, $type, $filterable, $unit, $options]) {
+            foreach ($attributes as $key => $definition) {
+                [$label, $type, $filterable, $unit, $options] = $definition;
+                $scope = $definition[5] ?? 'supplier';
                 $position += 10;
                 /** @var CategoryAttribute $attribute */
                 $attribute = $category->categoryAttributes()->firstOrCreate(['key' => $key], [
-                    'label' => $label, 'scope' => 'supplier', 'value_type' => $type, 'unit' => $unit,
+                    'label' => $label, 'scope' => $scope, 'value_type' => $type, 'unit' => $unit,
                     'is_filterable' => $filterable, 'sort_order' => $position, 'is_active' => true,
                 ]);
                 $optionPosition = 0;

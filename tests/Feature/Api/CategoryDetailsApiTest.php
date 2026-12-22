@@ -177,7 +177,10 @@ class CategoryDetailsApiTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('is_filterable', 'error.details');
         $this->patchJson('/api/v1/admin/categories/catering/attributes/'.$this->attribute('catering', 'specialty')->id, ['is_filterable' => true])
             ->assertUnprocessable();
-        $this->postJson('/api/v1/admin/categories/catering/attributes', ['label' => 'Album theme', 'value_type' => 'multi', 'scope' => 'album'])
+        // Since WP-2.13 album scope exists; it counts toward the same cap of 3.
+        $this->postJson('/api/v1/admin/categories/catering/attributes', ['label' => 'Album theme', 'value_type' => 'multi', 'scope' => 'album', 'is_filterable' => true])
+            ->assertUnprocessable()->assertJsonValidationErrors('is_filterable', 'error.details');
+        $this->postJson('/api/v1/admin/categories/catering/attributes', ['label' => 'Album theme', 'value_type' => 'multi', 'scope' => 'gallery'])
             ->assertUnprocessable()->assertJsonValidationErrors('scope', 'error.details');
 
         $this->patchJson('/api/v1/admin/categories/photography', ['presentation' => 'performer'])->assertOk()->assertJsonPath('data.presentation', 'performer');

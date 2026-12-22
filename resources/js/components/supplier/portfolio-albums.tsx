@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toApiError } from '@/lib/api'
 import { businessKey, getBusiness, getServices, servicesKey } from '@/lib/supplier/api'
+import { chip } from '@/lib/supplier/attribute-fields'
+import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
 import {
   albumsKey, createAlbum, deleteAlbum, getAlbums, portfolioKey, reorderAlbums, updateAlbum,
   type AlbumInput, type PortfolioAlbum, type PortfolioItem,
@@ -16,7 +18,7 @@ import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonom
 
 export const selectClass = 'h-11 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const control = 'h-11 min-w-11'
-const emptyForm: AlbumInput = { title: '', description: null, event_type: null, location: null, event_month: null, category: null, service: null, visibility: 'visible' }
+const emptyForm: AlbumInput = { title: '', description: null, event_type: null, location: null, event_month: null, category: null, service: null, visibility: 'visible', layout: 'gallery', tags: [] }
 const formatMonth = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'short', year: 'numeric' }) : null
 
 /** Event albums (WP-2.10): group photos by event, with its type, place, month and cover. */
@@ -46,7 +48,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
     setEditing({
       album,
       form: album
-        ? { title: album.title, description: album.description, event_type: album.event_type, location: album.location, event_month: album.event_month, category: album.category, service: album.service, visibility: album.visibility, cover: album.cover }
+        ? { title: album.title, description: album.description, event_type: album.event_type, location: album.location, event_month: album.event_month, category: album.category, service: album.service, visibility: album.visibility, cover: album.cover, layout: album.layout, tags: album.tags }
         : emptyForm,
     })
   }
@@ -148,8 +150,20 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
   const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
   const towns = (locations.data ?? []).filter((place) => place.type === 'city' || place.type === 'municipality')
+  const details = useQuery({ queryKey: attributesKey(businessId), queryFn: () => getAttributes(businessId) })
   const categories = business.data?.categories.filter((category) => category.is_active) ?? []
   const set = <K extends keyof AlbumInput>(key: K, value: AlbumInput[K]) => onChange({ ...form, [key]: value })
+  // Album tags (WP-2.13): the album category's album details, or every category's when none is chosen (first key wins, like the API).
+  const tagFields = (details.data ?? [])
+    .filter((item) => form.category === null || item.slug === form.category)
+    .flatMap((item) => item.album_attributes)
+    .filter((field, index, all) => all.findIndex((other) => other.key === field.key) === index)
+  const toggleTag = (field: (typeof tagFields)[number], option: string) => {
+    const tag = `${field.key}:${option}`
+    const on = form.tags.includes(tag)
+    const others = field.value_type === 'single' ? form.tags.filter((t) => !t.startsWith(`${field.key}:`)) : form.tags.filter((t) => t !== tag)
+    set('tags', on ? others : [...others, tag])
+  }
   const orNull = (value: string) => value === '' ? null : value
 
   return (
@@ -183,7 +197,7 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="album-category">Category</Label>
-          <select id="album-category" className={selectClass} value={form.category ?? ''} onChange={(event) => set('category', orNull(event.target.value))}>
+          <select id="album-category" className={selectClass} value={form.category ?? ''} onChange={(event) => onChange({ ...form, category: orNull(event.target.value), tags: [] })}>
             <option value="">Not specified</option>
             {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
           </select>
@@ -195,6 +209,25 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
             {(services.data ?? []).map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
           </select>
         </div>
+        <div className="grid gap-1.5 sm:col-span-2">
+          <Label htmlFor="album-layout">Layout</Label>
+          <select id="album-layout" className={selectClass} value={form.layout} onChange={(event) => set('layout', event.target.value as AlbumInput['layout'])}>
+            <option value="gallery">Gallery</option>
+            <option value="pairs">Before &amp; after</option>
+          </select>
+          {form.layout === 'pairs' && <p className="text-xs text-muted-foreground">Photos show in pairs, in album order: the 1st is “Before”, the 2nd “After”, and so on.</p>}
+        </div>
+        {tagFields.map((field) => (
+          <div key={field.key} className="grid gap-1.5 sm:col-span-2">
+            <span id={`album-tag-${field.key}`} className="text-sm font-medium">{field.label}</span>
+            <div role="group" aria-labelledby={`album-tag-${field.key}`} className="flex flex-wrap gap-2">
+              {field.options.map((option) => {
+                const on = form.tags.includes(`${field.key}:${option.key}`)
+                return <button key={option.key} type="button" aria-pressed={on} className={chip(on)} onClick={() => toggleTag(field, option.key)}>{option.label}</button>
+              })}
+            </div>
+          </div>
+        ))}
         {coverChoices && (
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="album-cover">Cover photo</Label>

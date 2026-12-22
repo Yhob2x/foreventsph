@@ -5,19 +5,16 @@ import { SavedNote, SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { attributesKey, getAttributes, replaceAttributes, type AttributeValue, type CategoryAttributeField, type CategoryDetails } from '@/lib/supplier/attributes-api'
+import { attributesKey, getAttributes, replaceAttributes, type AttributeDefinition, type AttributeValue, type CategoryDetails, type Specs } from '@/lib/supplier/attributes-api'
 import { businessKey, type Business } from '@/lib/supplier/api'
+import { chip } from '@/lib/supplier/attribute-fields'
 import { cn } from '@/lib/utils'
 
-const chip = (on: boolean) => cn(
-  'min-h-11 rounded-full border px-4 text-sm font-semibold',
-  on ? 'border-foreground bg-foreground text-white' : 'border-border bg-white hover:border-foreground',
-)
 
-/** One detail, rendered from its definition: chips for single/multi, a number with its unit, a switch for yes. */
-function Field({ id, field, value, error, onChange }: {
+/** One detail, rendered from its definition: chips for single/multi, a number with its unit, a switch for yes, a short text box. */
+export function Field({ id, field, value, error, onChange }: {
   id: string
-  field: CategoryAttributeField
+  field: AttributeDefinition
   value: AttributeValue
   error?: string
   onChange: (value: AttributeValue) => void
@@ -65,6 +62,19 @@ function Field({ id, field, value, error, onChange }: {
         {field.unit && <span className="text-sm text-muted-foreground">{field.unit}</span>}
       </div>
     )
+  } else if (field.value_type === 'text') {
+    control = (
+      <input
+        id={id}
+        type="text"
+        maxLength={120}
+        value={typeof value === 'string' ? value : ''}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={described}
+        onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+        className="h-11 w-full rounded-md border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+      />
+    )
   } else {
     // Off means "not stated", so a profile never shows a "No" the supplier did not choose.
     const on = value === true
@@ -86,12 +96,30 @@ function Field({ id, field, value, error, onChange }: {
 
   return (
     <div className="grid gap-2">
-      {field.value_type === 'integer'
+      {field.value_type === 'integer' || field.value_type === 'text'
         ? <label id={`${id}-label`} htmlFor={id} className="text-sm font-medium">{field.label}</label>
         : <span id={`${id}-label`} className="text-sm font-medium">{field.label}</span>}
       {control}
       {error && <p id={errorId} className="text-sm text-destructive">{error}</p>}
     </div>
+  )
+}
+
+/** Spec fields of a service or package form (WP-2.13), rendered from the category's definitions; display only. */
+export function SpecFields({ idPrefix, definitions, value, onChange }: {
+  idPrefix: string
+  definitions: AttributeDefinition[]
+  value: Specs
+  onChange: (value: Specs) => void
+}) {
+  if (definitions.length === 0) return null
+  return (
+    <fieldset className="grid gap-4 rounded-md border border-border p-4">
+      <legend className="px-1 text-sm font-semibold">Details</legend>
+      {definitions.map((field) => (
+        <Field key={field.key} id={`${idPrefix}-${field.key}`} field={field} value={value[field.key] ?? null} onChange={(next) => onChange({ ...value, [field.key]: next })} />
+      ))}
+    </fieldset>
   )
 }
 

@@ -45,7 +45,8 @@ class PortfolioFeedController extends Controller
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:48'],
             'cursor' => ['sometimes', 'string', 'max:500'],
         ]);
-        $filters['attributes'] = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
+        $parsed = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
+        $filters['attributes'] = $parsed['supplier'];
         $curated = $request->boolean('curated');
         $sort = $curated ? 'newest' : ($filters['sort'] ?? 'newest');
 
@@ -62,6 +63,14 @@ class PortfolioFeedController extends Controller
                     ->whereHas('album', fn (Builder $a) => $tagged($a)->whereHas('eventType', $event))
                     ->orWhere(fn (Builder $loose) => $loose->whereDoesntHave('album', $tagged)->whereHas('supplier.eventTypes', $event)));
             })
+            // Album tags (WP-2.13, §6): a photo matches when its visible album carries the tag; OR within one
+            // detail, AND across details. Narrow only.
+            ->when($parsed['album'] !== [], fn (Builder $q) => $q->whereHas('album', function (Builder $a) use ($parsed) {
+                $a->where('visibility', 'visible');
+                foreach ($parsed['album'] as $optionIds) {
+                    $a->whereHas('tagOptions', fn (Builder $o) => $o->whereIn('category_attribute_options.id', $optionIds));
+                }
+            }))
             ->whereHas('supplier', function (Builder $q) use ($filters) {
                 $q->matchingDiscovery(Arr::only($filters, ['q', 'location', 'max_price', 'verified', 'guests', 'attributes']));
                 if (! empty($filters['exclude_supplier'])) {

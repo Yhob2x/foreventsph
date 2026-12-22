@@ -74,7 +74,8 @@ describe('Details editor (WP-2.12)', () => {
       { key: 'team-size', label: 'Team size', value_type: 'integer', unit: 'people', options: [], value: null },
       { key: 'travels', label: 'Travels outside Negros', value_type: 'boolean', unit: null, options: [], value: null },
     ],
-  }, { slug: 'photography', name: 'Photography', presentation: 'gallery', is_primary: false, attributes: [] }]
+    album_attributes: [], service_attributes: [], package_attributes: [],
+  }, { slug: 'photography', name: 'Photography', presentation: 'gallery', is_primary: false, attributes: [], album_attributes: [], service_attributes: [], package_attributes: [] }]
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -106,7 +107,7 @@ describe('Details editor (WP-2.12)', () => {
   })
 
   it('prompts a venue to show its address, without forcing it', async () => {
-    attrs.getAttributes.mockResolvedValue([{ slug: 'venues', name: 'Venues', presentation: 'venue', is_primary: true, attributes: details[0].attributes.slice(0, 1) }])
+    attrs.getAttributes.mockResolvedValue([{ slug: 'venues', name: 'Venues', presentation: 'venue', is_primary: true, attributes: details[0].attributes.slice(0, 1), album_attributes: [], service_attributes: [], package_attributes: [] }])
     withClient(<AttributesSection business={createBusiness({ show_address: false })} />)
     expect(await screen.findByText(/Consider turning on “Show address”/)).toBeInTheDocument()
   })

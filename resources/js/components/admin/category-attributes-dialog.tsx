@@ -22,7 +22,17 @@ const TYPES: [AdminAttribute['value_type'], string][] = [
   ['single', 'One choice'],
   ['boolean', 'Yes / not stated'],
   ['integer', 'Number'],
+  ['text', 'Short text'],
 ]
+/** Where the detail is shown (WP-2.13). Album details are tags; service and package details are shown only, never filters. */
+const SCOPES: [AdminAttribute['scope'], string][] = [
+  ['supplier', 'Business profile'],
+  ['album', 'Album tag'],
+  ['service', 'Service spec'],
+  ['package', 'Package spec'],
+]
+const canFilter = (attribute: Pick<AdminAttribute, 'scope' | 'value_type'>) =>
+  (attribute.scope === 'supplier' || attribute.scope === 'album') && attribute.value_type !== 'integer' && attribute.value_type !== 'text'
 const field = 'h-11 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 function AttributeRow({ category, attribute }: { category: string; attribute: AdminAttribute }) {
@@ -44,7 +54,7 @@ function AttributeRow({ category, attribute }: { category: string; attribute: Ad
     <li className="rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-semibold">{attribute.label}</h3>
-        <span className="text-sm text-muted-foreground">{attribute.key} · {TYPES.find(([t]) => t === attribute.value_type)?.[1]}{attribute.unit ? ` (${attribute.unit})` : ''}</span>
+        <span className="text-sm text-muted-foreground">{attribute.key} · {SCOPES.find(([s]) => s === attribute.scope)?.[1]} · {TYPES.find(([t]) => t === attribute.value_type)?.[1]}{attribute.unit ? ` (${attribute.unit})` : ''}</span>
         <StatusBadge active={attribute.is_active} />
         {attribute.is_filterable && <span className="rounded-md border border-border px-2 py-0.5 text-xs font-semibold">Filter</span>}
         <span className="text-sm text-muted-foreground">Used {attribute.used_count}×</span>
@@ -55,7 +65,7 @@ function AttributeRow({ category, attribute }: { category: string; attribute: Ad
           <input value={label} maxLength={100} onChange={(e) => setLabel(e.target.value)} className={field} />
         </label>
         <Button variant="outline" className="h-11" disabled={update.isPending || label.trim() === '' || label === attribute.label} onClick={() => update.mutate({ label })}>Save label</Button>
-        {attribute.value_type !== 'integer' && (
+        {canFilter(attribute) && (
           <Button variant="outline" className="h-11" disabled={update.isPending} onClick={() => update.mutate({ is_filterable: !attribute.is_filterable })}>
             {attribute.is_filterable ? 'Stop using as filter' : 'Use as filter'}
           </Button>
@@ -118,6 +128,7 @@ export function CategoryAttributesDialog({ category, onClose }: { category: { sl
     const target = e.currentTarget
     create.mutate({
       label: String(form.get('label') ?? '').trim(),
+      scope: form.get('scope') as AdminAttribute['scope'],
       value_type: form.get('value_type') as AdminAttribute['value_type'],
       unit: String(form.get('unit') ?? '').trim() || null,
       is_filterable: form.get('is_filterable') === 'on',
@@ -130,7 +141,7 @@ export function CategoryAttributesDialog({ category, onClose }: { category: { sl
         <DialogHeader>
           <DialogTitle>{category.name} details</DialogTitle>
           <DialogDescription>
-            What suppliers in this category can state on their profile. Up to 3 can be filters. Details are never deleted; deactivate them instead.
+            What suppliers in this category can state on their profile, albums, services and packages. Up to 3 business or album details can be filters. Details are never deleted; deactivate them instead.
           </DialogDescription>
         </DialogHeader>
         {query.isPending && <p role="status" className="text-muted-foreground">Loading details…</p>}
@@ -146,6 +157,12 @@ export function CategoryAttributesDialog({ category, onClose }: { category: { sl
             <label className="grid gap-1 text-sm">
               <span>Label</span>
               <input name="label" required maxLength={100} className={`${field} bg-white`} />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span>Shown on</span>
+              <select name="scope" defaultValue="supplier" className={`${field} bg-white`}>
+                {SCOPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
             </label>
             <label className="grid gap-1 text-sm">
               <span>Type</span>

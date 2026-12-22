@@ -105,7 +105,7 @@ class PortfolioAlbumsApiTest extends TestCase
             ->assertJsonPath('data.visibility', 'visible')->assertJsonPath('data.items_count', 0)
             ->json('data.id');
         $this->assertSame(
-            ['id', 'title', 'description', 'event_type', 'location', 'event_month', 'category', 'service', 'cover', 'layout', 'visibility', 'sort_order', 'items_count'],
+            ['id', 'title', 'description', 'event_type', 'location', 'event_month', 'category', 'service', 'cover', 'layout', 'tags', 'visibility', 'sort_order', 'items_count'],
             array_keys($this->getJson($this->url('/albums'))->assertOk()->json('data.0')),
         );
         $second = $this->postJson($this->url('/albums'), ['title' => 'Reyes debut'])->assertCreated()->json('data.id');
@@ -127,7 +127,7 @@ class PortfolioAlbumsApiTest extends TestCase
     {
         $this->actingAs($this->owner)->postJson($this->url('/albums'), [
             'title' => str_repeat('a', 151), 'event_type' => 'not-real', 'location' => 'manila', 'event_month' => '2026-13',
-            'category' => 'catering', 'layout' => 'pairs',
+            'category' => 'catering', 'layout' => 'mosaic',
         ])->assertUnprocessable()->assertJsonValidationErrors(['title', 'event_type', 'location', 'event_month', 'category', 'layout'], 'error.details');
         $this->postJson($this->url('/albums'), [])->assertUnprocessable()->assertJsonValidationErrors(['title'], 'error.details');
     }
@@ -218,7 +218,7 @@ class PortfolioAlbumsApiTest extends TestCase
 
         $this->assertCount(1, $data['albums']);
         $album = $data['albums'][0];
-        $this->assertSame(['id', 'title', 'description', 'event_type', 'location', 'event_month', 'category', 'cover', 'items', 'count'], array_keys($album));
+        $this->assertSame(['id', 'title', 'description', 'event_type', 'location', 'event_month', 'category', 'cover', 'layout', 'items', 'count', 'tags'], array_keys($album));
         $this->assertSame($wedding->ulid, $album['id']);
         $this->assertSame(['slug' => 'wedding', 'name' => EventType::where('slug', 'wedding')->value('name')], $album['event_type']);
         $this->assertSame('City of Kabankalan', $album['location']);

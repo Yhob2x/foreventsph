@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Enums\CategoryAttributeScope;
 use App\Enums\CategoryAttributeValueType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AttributeOptionRequest;
@@ -27,7 +28,7 @@ class CategoryAttributeController extends Controller
 
     public function index(SupplierCategory $category): JsonResponse
     {
-        $attributes = $category->categoryAttributes()->with(['options' => fn ($q) => $q->withCount('values')])->withCount('values')->get();
+        $attributes = $category->categoryAttributes()->with(['options' => fn ($q) => $q->withCount(['values', 'albums'])])->withCount(['values', 'albums'])->get();
 
         return response()->json(['data' => $attributes->map(fn ($a) => $this->attribute($a))->values()]);
     }
@@ -36,11 +37,11 @@ class CategoryAttributeController extends Controller
     {
         $data = $request->validated();
         $data['key'] ??= $this->uniqueKey($category->categoryAttributes()->pluck('key')->all(), $data['label']);
-        $data['scope'] = 'supplier';
+        $data['scope'] ??= CategoryAttributeScope::Supplier->value;
 
         $attribute = DB::transaction(function () use ($request, $category, $data) {
             SupplierCategory::query()->whereKey($category->id)->lockForUpdate()->first();
-            $this->assertFilterable($category, CategoryAttributeValueType::from($data['value_type']), (bool) ($data['is_filterable'] ?? false), $data['is_active'] ?? true);
+            $this->assertFilterable($category, CategoryAttributeScope::from($data['scope']), CategoryAttributeValueType::from($data['value_type']), (bool) ($data['is_filterable'] ?? false), $data['is_active'] ?? true);
             $attribute = $category->categoryAttributes()->create($data)->refresh();
             $this->audit->record('taxonomy.attribute.created', $request->user(), $attribute, changes: [
                 'category_id' => $category->id, 'fields' => array_keys($data),
@@ -49,7 +50,7 @@ class CategoryAttributeController extends Controller
             return $attribute;
         });
 
-        return response()->json(['data' => $this->attribute($attribute->load('options')->loadCount('values'))], 201);
+        return response()->json(['data' => $this->attribute($attribute->load('options')->loadCount(['values', 'albums']))], 201);
     }
 
     public function update(CategoryAttributeRequest $request, SupplierCategory $category, CategoryAttribute $categoryAttribute): JsonResponse
@@ -57,11 +58,11 @@ class CategoryAttributeController extends Controller
         DB::transaction(function () use ($request, $category, $categoryAttribute) {
             SupplierCategory::query()->whereKey($category->id)->lockForUpdate()->first();
             $categoryAttribute->fill($request->validated());
-            $this->assertFilterable($category, $categoryAttribute->value_type, $categoryAttribute->is_filterable, $categoryAttribute->is_active, $categoryAttribute->id);
+            $this->assertFilterable($category, $categoryAttribute->scope, $categoryAttribute->value_type, $categoryAttribute->is_filterable, $categoryAttribute->is_active, $categoryAttribute->id);
             $this->save($request, $categoryAttribute, 'taxonomy.attribute.updated');
         });
 
-        return response()->json(['data' => $this->attribute($categoryAttribute->load(['options' => fn ($q) => $q->withCount('values')])->loadCount('values'))]);
+        return response()->json(['data' => $this->attribute($categoryAttribute->load(['options' => fn ($q) => $q->withCount(['values', 'albums'])])->loadCount(['values', 'albums']))]);
     }
 
     public function storeOption(AttributeOptionRequest $request, SupplierCategory $category, CategoryAttribute $categoryAttribute): JsonResponse
@@ -82,7 +83,7 @@ class CategoryAttributeController extends Controller
             return $option;
         });
 
-        return response()->json(['data' => $this->option($option->loadCount('values'))], 201);
+        return response()->json(['data' => $this->option($option->loadCount(['values', 'albums']))], 201);
     }
 
     public function updateOption(AttributeOptionRequest $request, SupplierCategory $category, CategoryAttribute $categoryAttribute, CategoryAttributeOption $option): JsonResponse
@@ -92,7 +93,7 @@ class CategoryAttributeController extends Controller
             $this->save($request, $option, 'taxonomy.attribute_option.updated');
         });
 
-        return response()->json(['data' => $this->option($option->loadCount('values'))]);
+        return response()->json(['data' => $this->option($option->loadCount(['values', 'albums']))]);
     }
 
     private function save($request, Model $model, string $action): void
@@ -104,11 +105,14 @@ class CategoryAttributeController extends Controller
         }
     }
 
-    /** Filters stay short and indexable (§6): up to 3 active filterable details, never a number. */
-    private function assertFilterable(SupplierCategory $category, CategoryAttributeValueType $type, bool $filterable, bool $active, ?int $exceptId = null): void
+    /** Filters stay short and indexable (§6): up to 3 active filterable details (business and album together), never a number, never a spec. */
+    private function assertFilterable(SupplierCategory $category, CategoryAttributeScope $scope, CategoryAttributeValueType $type, bool $filterable, bool $active, ?int $exceptId = null): void
     {
         if (! $filterable) {
             return;
+        }
+        if (! $scope->allowsFilters()) {
+            throw ValidationException::withMessages(['is_filterable' => 'Service and package details are shown only, never filters.']);
         }
         if ($type === CategoryAttributeValueType::Integer) {
             throw ValidationException::withMessages(['is_filterable' => 'Number details cannot be filters.']);
@@ -145,7 +149,7 @@ class CategoryAttributeController extends Controller
             'is_filterable' => $attribute->is_filterable,
             'is_active' => $attribute->is_active,
             'sort_order' => $attribute->sort_order,
-            'used_count' => (int) ($attribute->values_count ?? 0),
+            'used_count' => (int) ($attribute->values_count ?? 0) + (int) ($attribute->albums_count ?? 0),
             'options' => $attribute->options->map(fn ($o) => $this->option($o))->values(),
         ];
     }
@@ -159,7 +163,7 @@ class CategoryAttributeController extends Controller
             'label' => $option->label,
             'is_active' => $option->is_active,
             'sort_order' => $option->sort_order,
-            'used_count' => (int) ($option->values_count ?? 0),
+            'used_count' => (int) ($option->values_count ?? 0) + (int) ($option->albums_count ?? 0),
         ];
     }
 }

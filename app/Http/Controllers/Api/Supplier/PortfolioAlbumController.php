@@ -21,7 +21,7 @@ class PortfolioAlbumController extends Controller
     {
         Gate::authorize('view', $supplier);
         $albums = $supplier->portfolioAlbums()->withCount('items')
-            ->with(['eventType', 'location', 'category', 'service', 'coverItem'])
+            ->with(['eventType', 'location', 'category', 'service', 'coverItem', 'tagOptions.attribute'])
             ->orderBy('sort_order')->orderBy('id')->get();
 
         return response()->json(['data' => PortfolioAlbumResource::collection($albums)]);
@@ -29,7 +29,7 @@ class PortfolioAlbumController extends Controller
 
     public function store(PortfolioAlbumRequest $request, Supplier $supplier): JsonResponse
     {
-        $album = $this->albums->create($supplier, $request->user(), $request->albumAttributes());
+        $album = $this->albums->create($supplier, $request->user(), $request->albumAttributes(), $request->tags());
 
         return response()->json(['data' => new PortfolioAlbumResource($album)], 201);
     }
@@ -38,7 +38,7 @@ class PortfolioAlbumController extends Controller
     {
         $record = $supplier->portfolioAlbums()->where('ulid', $album)->firstOrFail();
         $cover = $request->has('cover') ? $request->validated('cover') : false;
-        $updated = $this->albums->update($supplier, $record, $request->user(), $request->albumAttributes(), $cover);
+        $updated = $this->albums->update($supplier, $record, $request->user(), $request->albumAttributes(), $cover, $request->tags());
 
         return response()->json(['data' => new PortfolioAlbumResource($updated)]);
     }

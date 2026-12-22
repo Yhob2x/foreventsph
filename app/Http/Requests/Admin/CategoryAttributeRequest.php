@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\CategoryAttributeScope;
 use App\Enums\CategoryAttributeValueType;
 use Illuminate\Validation\Rule;
 
 /**
- * Create (POST) or edit (PATCH) a category detail (WP-2.12). `key` and `value_type` are set once, on
- * creation: stored values and shared filter links depend on them. Only the `supplier` scope is used now.
+ * Create (POST) or edit (PATCH) a category detail (WP-2.12). `key`, `scope` and `value_type` are set once,
+ * on creation: stored values and shared filter links depend on them. Album details are option-backed tags;
+ * `text` is for service and package specs only (WP-2.13).
  */
 class CategoryAttributeRequest extends TaxonomyRequest
 {
@@ -21,8 +23,17 @@ class CategoryAttributeRequest extends TaxonomyRequest
             'key' => $creating ? ['nullable', 'string', 'max:64', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
                 Rule::unique('category_attributes', 'key')->where('supplier_category_id', $category?->id)] : null,
             'label' => [$creating ? 'required' : 'sometimes', 'required', 'string', 'min:2', 'max:100'],
-            'scope' => $creating ? ['sometimes', Rule::in(['supplier'])] : null,
-            'value_type' => $creating ? ['required', Rule::enum(CategoryAttributeValueType::class)] : null,
+            'scope' => $creating ? ['sometimes', Rule::enum(CategoryAttributeScope::class)] : null,
+            'value_type' => $creating ? ['required', Rule::enum(CategoryAttributeValueType::class),
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $scope = CategoryAttributeScope::tryFrom((string) ($this->input('scope') ?? 'supplier'));
+                    $type = CategoryAttributeValueType::tryFrom((string) $value);
+                    if ($scope !== null && $type !== null && ! $scope->allows($type)) {
+                        $fail($scope === CategoryAttributeScope::Album
+                            ? 'Album details are tags: choose single or multiple choice.'
+                            : 'Short text is only for service and package details.');
+                    }
+                }] : null,
             'unit' => ['sometimes', 'nullable', 'string', 'max:16'],
             'is_filterable' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
@@ -51,7 +62,7 @@ class CategoryAttributeRequest extends TaxonomyRequest
             'label.required' => 'Enter a label.',
             'key.regex' => 'Use lowercase letters, numbers and single hyphens only, for example service-style.',
             'key.unique' => 'This category already has a detail with this key.',
-            'scope.in' => 'Only supplier details can be added for now.',
+            'scope.enum' => 'Choose where the detail is shown: business, album, service or package.',
         ];
     }
 }

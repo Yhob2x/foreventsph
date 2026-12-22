@@ -30,6 +30,9 @@ class SchemaTest extends TestCase
         'payment_transactions', 'featured_placements', 'supplier_reviews',
     ];
 
+    /** Foreign keys given an explicit short name in their migration (WP-2.13). */
+    private const NAMED_FOREIGN_KEYS = ['portfolio_album_attribute_values.category_attribute_option_id'];
+
     /**
      * MySQL and MariaDB reject identifiers longer than 64 characters; SQLite does not,
      * so the test database would not catch an over-long auto-generated index name.
@@ -45,6 +48,10 @@ class SchemaTest extends TestCase
                 }
             }
             foreach (Schema::getForeignKeys($table['name']) as $foreignKey) {
+                // SQLite keeps no constraint names, so a key named explicitly in its migration is listed here.
+                if (in_array($table['name'].'.'.implode(',', $foreignKey['columns']), self::NAMED_FOREIGN_KEYS, true)) {
+                    continue;
+                }
                 $name = $foreignKey['name'] ?? $table['name'].'_'.implode('_', $foreignKey['columns']).'_foreign';
                 if (strlen($name) > 64) {
                     $tooLong[] = $name;

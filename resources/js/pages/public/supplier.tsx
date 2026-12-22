@@ -28,6 +28,22 @@ const TABS: { key: Tab; label: string }[] = [
 /** Menu and catalog suppliers open on their offer (WP-2.12, §7); the tab keeps its own name elsewhere. */
 const SERVICES_LABEL: Record<string, string> = { menu: 'Menus & packages', catalog: 'Catalog' }
 
+type Spec = { label: string; value: string; unit: string | null }
+/** Service and package specs as stated by the supplier (WP-2.13); display only. */
+function SpecList({ specs }: { specs: Spec[] }) {
+  if (specs.length === 0) return null
+  return (
+    <dl className="mt-3 grid gap-1 text-sm">
+      {specs.map((spec) => (
+        <div key={spec.label} className="flex flex-wrap gap-x-2">
+          <dt className="text-muted-foreground">{spec.label}:</dt>
+          <dd>{spec.unit ? `${spec.value} ${spec.unit}` : spec.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : null
 
 /** Public supplier profile, Behance profile layout (ADR-0005, UI_UX_GUIDELINES §9). */
@@ -220,8 +236,13 @@ export function SupplierPage({ slug }: { slug: string }) {
                     </span>
                     <span className="mt-2 block truncate font-semibold">{album.title}</span>
                     <span className="block truncate text-sm text-muted-foreground">
-                      {[album.event_type?.name, monthLabel(album.event_month), `${album.count} ${album.count === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ')}
+                      {[album.event_type?.name, monthLabel(album.event_month), album.layout === 'pairs' ? 'Before & after' : null, `${album.count} ${album.count === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ')}
                     </span>
+                    {album.tags.length > 0 && (
+                      <span className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Tags">
+                        {album.tags.map((tag) => <span key={tag} className="rounded-full border border-border px-2.5 py-0.5 text-xs">{tag}</span>)}
+                      </span>
+                    )}
                   </button>
                 </li>
               ))}
@@ -268,6 +289,29 @@ export function SupplierPage({ slug }: { slug: string }) {
       {tab === 'services' && (
         <section className="grid gap-4 pt-6 md:grid-cols-2">
           <h2 className="sr-only">Packages and services</h2>
+          {/* Catalog presentation (§7): service cards with the linked album's cover, unit price and specs first. */}
+          {presentation === 'catalog' && supplier.services.length > 0 && (
+            <ul aria-label="Catalog" className="grid gap-4 sm:grid-cols-2 md:col-span-2 lg:grid-cols-3">
+              {supplier.services.map((service, i) => (
+                <li key={i} className="overflow-hidden rounded-lg border border-border">
+                  <div className="aspect-[4/3] bg-muted">
+                    {service.cover ? (
+                      <img src={service.cover.url} srcSet={service.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="flex h-full items-center justify-center text-muted-foreground"><TagIcon aria-hidden="true" className="size-8" /></span>
+                    )}
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-semibold">{service.name}</h3>
+                    <p className="mt-1 text-sm font-semibold">{servicePrice(service)}</p>
+                    {service.description && <p className="mt-2 text-sm text-muted-foreground">{service.description}</p>}
+                    <SpecList specs={service.specs} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {presentation === 'catalog' && supplier.packages.length > 0 && <h3 className="mt-4 font-semibold md:col-span-2">Packages</h3>}
           {supplier.packages.length ? (
             supplier.packages.map((pkg, index) => (
               <article key={index} className="rounded-lg border border-border p-5">
@@ -275,18 +319,28 @@ export function SupplierPage({ slug }: { slug: string }) {
                 {pkg.description && <p className="mt-2 text-sm text-muted-foreground">{pkg.description}</p>}
                 <p className="mt-4 font-semibold">
                   {packagePrice(pkg)}
+                  {/* Menus read "per head" only when the linked service is priced per head (never assumed). */}
+                  {presentation === 'menu' && pkg.price_unit === 'per_head' && pkg.price_type !== 'on_request' ? ' per head' : ''}
                 </p>
-                {pkg.inclusions.length > 0 && (
+                {pkg.inclusions.length > 0 && (presentation === 'menu' ? (
+                  <div className="mt-3">
+                    <h4 className="text-sm font-semibold">Menu</h4>
+                    <ul aria-label={`${pkg.name} menu`} className="mt-1 divide-y divide-border border-y border-border text-sm">
+                      {pkg.inclusions.map((dish, i) => <li key={i} className="py-1.5">{dish}</li>)}
+                    </ul>
+                  </div>
+                ) : (
                   <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-muted-foreground">
                     {pkg.inclusions.map((v, i) => <li key={i}>{v}</li>)}
                   </ul>
-                )}
+                ))}
+                <SpecList specs={pkg.specs} />
               </article>
             ))
-          ) : (
+          ) : presentation === 'catalog' && supplier.services.length > 0 ? null : (
             <p className="text-muted-foreground">No public packages listed.</p>
           )}
-          {supplier.services.length > 0 && (
+          {presentation !== 'catalog' && supplier.services.length > 0 && (
             <div className="md:col-span-2">
               <h3 className="mt-4 font-semibold">Services</h3>
               <ul className="mt-3 space-y-3">
@@ -294,6 +348,7 @@ export function SupplierPage({ slug }: { slug: string }) {
                   <li key={i}>
                     <p className="font-medium">{service.name} <span className="font-normal text-muted-foreground">· {servicePrice(service)}</span></p>
                     {service.description && <p className="text-sm text-muted-foreground">{service.description}</p>}
+                    <SpecList specs={service.specs} />
                   </li>
                 ))}
               </ul>
@@ -357,6 +412,7 @@ export function SupplierPage({ slug }: { slug: string }) {
           onIndex={(index) => setViewer({ ...viewer, index })}
           onClose={() => setViewer(null)}
           title={openAlbum?.title}
+          pairs={openAlbum?.layout === 'pairs'}
         />
       )}
       {inquiryOpen && supplier.contact.messenger_url && <SupplierInquiryDialog supplier={supplier} onClose={() => setInquiryOpen(false)} />}

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'supplier_category_id', 'supplier_service_id', 'name', 'description', 'price_type', 'price_from',
-    'price_to', 'min_guests', 'max_guests', 'inclusions', 'is_active', 'sort_order',
+    'price_to', 'min_guests', 'max_guests', 'inclusions', 'specs', 'is_active', 'sort_order',
 ])]
 class SupplierPackage extends Model
 {
@@ -24,6 +24,7 @@ class SupplierPackage extends Model
             'price_from' => 'decimal:2',
             'price_to' => 'decimal:2',
             'inclusions' => 'array',
+            'specs' => 'array',
             'is_active' => 'boolean',
         ];
     }

@@ -21,13 +21,16 @@ export type PortfolioItemChanges = Partial<{ caption: string | null; alt_text: s
 const albumSchema = z.object({
   id: z.string().length(26), title: z.string(), description: z.string().nullable(), event_type: z.string().nullable(),
   location: z.string().nullable(), event_month: z.string().nullable(), category: z.string().nullable(), service: z.string().nullable(),
-  cover: z.string().nullable(), layout: z.literal('gallery'), visibility: z.enum(['visible', 'hidden']),
+  cover: z.string().nullable(), layout: z.enum(['gallery', 'pairs']), visibility: z.enum(['visible', 'hidden']),
+  // Album tags (WP-2.13) as `attribute-key:option-key`.
+  tags: z.array(z.string()).default([]),
   sort_order: z.number().int(), items_count: z.number().int(),
 })
 export type PortfolioAlbum = z.infer<typeof albumSchema>
 export type AlbumInput = {
   title: string; description: string | null; event_type: string | null; location: string | null; event_month: string | null
   category: string | null; service: string | null; visibility: 'visible' | 'hidden'; cover?: string | null
+  layout: 'gallery' | 'pairs'; tags: string[]
 }
 
 const base = (id: string) => `/supplier/businesses/${encodeURIComponent(id)}/portfolio`

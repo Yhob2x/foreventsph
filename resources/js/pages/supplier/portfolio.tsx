@@ -102,7 +102,7 @@ export function SupplierPortfolioPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (waiting.length === 0) { setLocalError('Choose an image to upload.'); return }
-    if (!rightsAttested) { setLocalError('Confirm that you have the rights and required consent to use this image.'); return }
+    if (!rightsAttested) { setLocalError('Confirm that you own or may use this work and have consent from the people shown to publish it.'); return }
     if (max > 0 && used + waiting.length > max) {
       setLocalError(`Your plan allows ${max} photos. You can add ${Math.max(0, max - used)} more.`)
       return
@@ -191,7 +191,7 @@ export function SupplierPortfolioPage() {
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1" />
-            <span>I own or have permission to use these images, including consent from identifiable event attendees where required.</span>
+            <span>I own or have permission to use these images, and I have consent from the people shown (for example, clients in before-and-after photos and identifiable guests) to publish them.</span>
           </label>
           {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
           <div>

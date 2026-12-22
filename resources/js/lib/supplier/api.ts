@@ -50,6 +50,9 @@ const entitlementsSchema = z.object({
   }),
 })
 
+/** Service/package specs (WP-2.13): attribute key => value, display only. */
+const specsSchema = z.record(z.string(), z.union([z.string(), z.array(z.string()), z.number(), z.boolean(), z.null()])).nullable().default(null)
+
 const serviceSchema = z.object({
   id: z.string().length(26),
   name: z.string(),
@@ -58,6 +61,7 @@ const serviceSchema = z.object({
   price_from: z.string().nullable(),
   price_to: z.string().nullable(),
   price_unit: z.string().nullable(),
+  specs: specsSchema,
   is_active: z.boolean(),
   sort_order: z.number().int(),
   created_at: z.string().nullable(),
@@ -110,6 +114,7 @@ const packageSchema = z.object({
   min_guests: z.number().int().nullable(),
   max_guests: z.number().int().nullable(),
   inclusions: z.array(z.string()),
+  specs: specsSchema,
   is_active: z.boolean(),
   sort_order: z.number().int(),
   created_at: z.string().nullable(),
@@ -147,6 +152,7 @@ export type ServiceInput = {
   price_from: string | null
   price_to: string | null
   price_unit: string | null
+  specs?: Record<string, string | string[] | number | boolean | null> | null
   is_active?: boolean
 }
 
@@ -161,6 +167,7 @@ export type PackageInput = {
   min_guests: number | null
   max_guests: number | null
   inclusions: string[]
+  specs?: Record<string, string | string[] | number | boolean | null> | null
   is_active?: boolean
 }
 

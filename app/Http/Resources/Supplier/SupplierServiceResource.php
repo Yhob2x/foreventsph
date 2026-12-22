@@ -25,6 +25,7 @@ class SupplierServiceResource extends JsonResource
             'price_from' => $this->price_from,
             'price_to' => $this->price_to,
             'price_unit' => $this->price_unit?->value,
+            'specs' => $this->specs ?: null,
             'is_active' => $this->is_active,
             'sort_order' => $this->sort_order,
             'created_at' => $this->created_at?->toIso8601String(),

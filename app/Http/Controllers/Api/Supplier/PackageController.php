@@ -43,6 +43,8 @@ class PackageController extends Controller
             'max_guests' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'inclusions' => ['nullable', 'array', 'max:30'],
             'inclusions.*' => ['required', 'string', 'min:1', 'max:120'],
+            // Category details (WP-2.13, §5.4): contents checked against the row's category by SupplierOfferingService.
+            'specs' => ['sometimes', 'nullable', 'array', 'max:30'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
         $this->validatePackagePrice($data);
@@ -68,6 +70,8 @@ class PackageController extends Controller
             'max_guests' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:65535'],
             'inclusions' => ['sometimes', 'nullable', 'array', 'max:30'],
             'inclusions.*' => ['required', 'string', 'min:1', 'max:120'],
+            // Category details (WP-2.13, §5.4): contents checked against the row's category by SupplierOfferingService.
+            'specs' => ['sometimes', 'nullable', 'array', 'max:30'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
         $this->validatePackagePrice(array_merge([

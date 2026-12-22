@@ -46,7 +46,7 @@ export function VideoLinkDialog({ businessId, open, onOpenChange, onAdded }: { b
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" required checked={rights} onChange={(event) => setRights(event.target.checked)} className="mt-1" />
-            <span>I own or have permission to show this video, including consent from identifiable event attendees where required.</span>
+            <span>I own or have permission to show this video, and I have consent from the people shown (for example, clients and identifiable guests) to publish it.</span>
           </label>
           {add.isError && <FormAlert error={toApiError(add.error)} />}
           <DialogFooter>

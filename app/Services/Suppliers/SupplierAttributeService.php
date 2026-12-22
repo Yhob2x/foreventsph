@@ -2,6 +2,7 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\CategoryAttributeScope;
 use App\Enums\CategoryAttributeValueType;
 use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
@@ -10,6 +11,7 @@ use App\Models\Supplier;
 use App\Models\SupplierAttributeValue;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
+use App\Support\Suppliers\OfferingSpecs;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +28,8 @@ class SupplierAttributeService
     ) {}
 
     /**
-     * The editor's definitions with the current values, per assigned active category (primary first).
+     * The editor's definitions with the current values, per assigned active category (primary first), plus
+     * the album, service and package definitions the album and offering forms render (WP-2.13; no values).
      *
      * @return list<array<string, mixed>>
      */
@@ -36,6 +39,15 @@ class SupplierAttributeService
             ->orderBy('supplier_category_assignments.sort_order')->get();
         $attributes = $this->activeAttributes($categories->pluck('id')->all());
         $values = $supplier->attributeValues()->whereIn('category_attribute_id', $attributes->pluck('id'))->get()->groupBy('category_attribute_id');
+        $scoped = collect([CategoryAttributeScope::Album, CategoryAttributeScope::Service, CategoryAttributeScope::Package])
+            ->mapWithKeys(fn (CategoryAttributeScope $scope) => [$scope->value => OfferingSpecs::definitions($scope, $categories->pluck('id')->all())]);
+        $definition = fn (CategoryAttribute $attribute) => [
+            'key' => $attribute->key,
+            'label' => $attribute->label,
+            'value_type' => $attribute->value_type->value,
+            'unit' => $attribute->unit,
+            'options' => $attribute->options->map(fn ($o) => ['key' => $o->key, 'label' => $o->label])->values()->all(),
+        ];
 
         return $categories->map(fn ($category) => [
             'slug' => $category->slug,
@@ -50,6 +62,9 @@ class SupplierAttributeService
                 'options' => $attribute->options->map(fn ($o) => ['key' => $o->key, 'label' => $o->label])->values()->all(),
                 'value' => $this->editorValue($attribute, $values->get($attribute->id, collect())),
             ])->values()->all(),
+            ...$scoped->mapWithKeys(fn (Collection $definitions, string $scope) => [
+                "{$scope}_attributes" => $definitions->where('supplier_category_id', $category->id)->map($definition)->values()->all(),
+            ])->all(),
         ])->values()->all();
     }
 

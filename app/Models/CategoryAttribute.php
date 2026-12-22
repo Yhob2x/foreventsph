@@ -7,6 +7,7 @@ use App\Enums\CategoryAttributeValueType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -45,5 +46,11 @@ class CategoryAttribute extends Model
     public function values(): HasMany
     {
         return $this->hasMany(SupplierAttributeValue::class);
+    }
+
+    /** Albums tagged with this attribute (WP-2.13; admin "in use" counts). @return BelongsToMany<PortfolioAlbum, $this> */
+    public function albums(): BelongsToMany
+    {
+        return $this->belongsToMany(PortfolioAlbum::class, 'portfolio_album_attribute_values');
     }
 }

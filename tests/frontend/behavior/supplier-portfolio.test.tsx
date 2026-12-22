@@ -34,6 +34,10 @@ vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   }
 })
 
+vi.mock('@/lib/supplier/attributes-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/attributes-api')>()
+  return { ...actual, getAttributes: vi.fn(async () => []) }
+})
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
   return {
@@ -78,7 +82,7 @@ const video: portfolioApi.PortfolioItem = {
 }
 const album: portfolioApi.PortfolioAlbum = {
   id: '01jalbum0000000000000000001', title: 'Santos wedding', description: null, event_type: 'wedding', location: null,
-  event_month: '2026-11', category: null, service: null, cover: null, layout: 'gallery', visibility: 'visible', sort_order: 0, items_count: 0,
+  event_month: '2026-11', category: null, service: null, cover: null, layout: 'gallery', tags: [], visibility: 'visible', sort_order: 0, items_count: 0,
 }
 
 beforeEach(() => {
@@ -121,7 +125,7 @@ describe('supplier portfolio', () => {
     await user.upload(await screen.findByLabelText('Image files'), file)
     await user.click(screen.getByRole('button', { name: 'Upload photo' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Confirm that you have the rights/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Confirm that you own or may use this work and have consent from the people shown/)
     expect(portfolio.uploadPortfolioImage).not.toHaveBeenCalled()
   })
 
@@ -155,7 +159,7 @@ describe('supplier portfolio', () => {
 
     await waitFor(() => expect(portfolio.createAlbum).toHaveBeenCalledWith(businessId, {
       title: 'Santos wedding', description: null, event_type: 'wedding', location: 'kabankalan-city', event_month: '2026-11',
-      category: null, service: null, visibility: 'visible',
+      category: null, service: null, visibility: 'visible', layout: 'gallery', tags: [],
     }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })

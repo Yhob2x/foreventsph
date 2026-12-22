@@ -18,6 +18,12 @@ use Illuminate\Validation\ValidationException;
 
 class PortfolioController extends Controller
 {
+    /** §5.6 (OD-11 legal item, copy only): rights to the work and consent from the people shown. */
+    private const RIGHTS_MESSAGES = [
+        'rights_attested.required' => 'Confirm that you own or may use this work and have consent from the people shown to publish it.',
+        'rights_attested.accepted' => 'Confirm that you own or may use this work and have consent from the people shown to publish it.',
+    ];
+
     public function __construct(private readonly PortfolioService $portfolio) {}
 
     public function index(Request $request, Supplier $supplier): JsonResponse
@@ -36,7 +42,7 @@ class PortfolioController extends Controller
             'caption' => ['nullable', 'string', 'max:300'],
             'alt_text' => ['nullable', 'string', 'max:300'],
             'rights_attested' => ['required', 'accepted'],
-        ]);
+        ], self::RIGHTS_MESSAGES);
 
         $item = $this->portfolio->upload(
             $supplier,
@@ -61,7 +67,7 @@ class PortfolioController extends Controller
             }],
             'caption' => ['nullable', 'string', 'max:300'],
             'rights_attested' => ['required', 'accepted'],
-        ]);
+        ], self::RIGHTS_MESSAGES);
 
         $item = $this->portfolio->addVideo($supplier, $request->user(), VideoLink::parse($data['url'])['url'], $data['caption'] ?? null);
 

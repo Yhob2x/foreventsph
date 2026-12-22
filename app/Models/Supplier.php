@@ -71,7 +71,7 @@ class Supplier extends Model
     /**
      * Discovery filters shared by the supplier list and the portfolio feed (WP-2.2b):
      * category, location (a province includes its towns), event, verified, max_price, q, and since WP-2.12
-     * `attributes` (resolved by AttributeFilter) and `guests`.
+     * `attributes` (resolved by AttributeFilter) and `guests`; since WP-2.13 `album_attributes` (album tags).
      * WHERE conditions only; ranking stays with the caller.
      */
     public function scopeMatchingDiscovery(Builder $query, array $filters): void
@@ -121,6 +121,15 @@ class Supplier extends Model
                 ->when($optionIds === null,
                     fn ($v) => $v->where('supplier_attribute_values.bool_value', true),
                     fn ($v) => $v->whereIn('supplier_attribute_values.category_attribute_option_id', $optionIds)));
+        }
+
+        // Album tags (WP-2.13) on the supplier list: a visible album carrying the tag. Narrow only.
+        foreach ($filters['album_attributes'] ?? [] as $optionIds) {
+            $query->whereExists(fn ($q) => $q->selectRaw('1')->from('portfolio_album_attribute_values')
+                ->join('portfolio_albums', 'portfolio_albums.id', '=', 'portfolio_album_attribute_values.portfolio_album_id')
+                ->whereColumn('portfolio_albums.supplier_id', 'suppliers.id')
+                ->where('portfolio_albums.visibility', 'visible')->whereNull('portfolio_albums.deleted_at')
+                ->whereIn('portfolio_album_attribute_values.category_attribute_option_id', $optionIds));
         }
 
         // Guests (§6): suppliers with a matching package, plus those without guest data (sorted after matches by the caller).

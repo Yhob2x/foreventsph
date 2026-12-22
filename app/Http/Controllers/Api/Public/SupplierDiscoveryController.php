@@ -92,7 +92,7 @@ class SupplierDiscoveryController extends Controller
                 ->with(['mediaAsset' => fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public')]),
             // Event albums (WP-2.10): the resource keeps only those with at least one public item.
             'portfolioAlbums' => fn ($q) => $q->where('visibility', 'visible')->orderBy('sort_order')->orderBy('id')
-                ->with(['eventType' => fn ($e) => $e->where('is_active', true), 'location', 'category' => fn ($c) => $c->where('is_active', true)]),
+                ->with(['eventType' => fn ($e) => $e->where('is_active', true), 'location', 'category' => fn ($c) => $c->where('is_active', true), 'tagOptions']),
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
             'attributeValues' => Supplier::publicAttributeValues(...),
@@ -106,7 +106,10 @@ class SupplierDiscoveryController extends Controller
         $query = Supplier::query()->publiclyEligible()->withPublicCard();
 
         // Category details need exactly one category (WP-2.12, §6).
-        $filters['attributes'] = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
+        $parsed = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
+        $filters['attributes'] = $parsed['supplier'];
+        // Album tags on the supplier list: suppliers with a visible album carrying the tag (WP-2.13).
+        $filters['album_attributes'] = $parsed['album'];
         $query->matchingDiscovery($filters);
 
         // Rank full-text matches first; the WHERE part lives in Supplier::scopeMatchingDiscovery.
