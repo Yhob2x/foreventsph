@@ -103,7 +103,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | ARCH-1 | One Laravel app with React through Inertia and Fortify (ADR-0007); no feature change | — | Done in code 2026-12-22 (branch `monolith-inertia`); owner real-data check and merge pending | —  |
 | WP-2.4 | "Best of foreventsPh": admins hand-pick portfolio photos for a curated Home section. Picks are never sold; paid "Featured" slots stay WP-4.4 | — | Done in code 2026-12-22; owner check pending | WP-2.3 |
 | WP-2.5 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |
-| WP-2.6 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Not started | WP-2.1 |
+| WP-2.6 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Done in code 2026-12-22 (customer inquiry history; inquiry messages not built); owner check pending | WP-2.1 |
 | WP-2.7 | Notifications (in-app + email) | M19 | Not started | WP-2.6, OD-16 |
 | WP-2.8 | Supplier dashboard (status, completeness, counts per analytics level). Moved ahead of WP-2.5–2.7 by the owner (AUD-3); daily rollups kept 13 months (AUD-4) | M20 | Done in code 2026-12-22; owner check pending | WP-2.3 |
 | WP-2.10 | Event albums and video links: albums (event type, town, month, category, service, cover, order) in Manage photos and as album cards on the profile Work tab; YouTube/Vimeo/Facebook video links as portfolio items that count toward the cap; feed `event` filter per photo; Free plan seed 6 → 12 (owner decisions AUD-1, AUD-2, CAT-3) | M11 | Done in code 2026-12-22; owner check pending | WP-2.3a |

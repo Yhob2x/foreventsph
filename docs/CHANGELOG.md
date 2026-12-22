@@ -2,6 +2,25 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-22 - WP-2.6 Customer inquiry history
+
+### Added
+- A signed-in customer's inquiry is linked to their account: `POST /suppliers/{slug}/inquiries` sets `customer_user_id` when the request has an active account with the customer role. Guests, supplier-only and admin accounts stay unlinked.
+- `GET /api/v1/me/inquiries` (signed in, active, 20 per page): own rows only; allowlisted fields (inquiry id, supplier name / slug / logo, event type, event date, sent date, status). Status is mapped `new → sent`, `viewed → seen`, `responded → replied`, `closed → closed`; a spam-flagged inquiry shows as `sent`. A supplier that is no longer listed shows by name only (no slug, no logo). Never returns the IP hash, spam score or flag, the supplier's outcome or any contact details.
+- Page `/account/inquiries` (signed in): supplier logo and name (linked while listed), event type and date, sent date and a text status badge ("Sent", "Seen by supplier", "Supplier marked as replied", "Closed"); empty state "You haven't sent any inquiries yet." with **Explore suppliers**; Previous/Next paging. Linked from Account settings and the avatar menu next to Saved ("My inquiries" in the supplier menu).
+- The inquiry dialog pre-fills name, email and mobile number from a signed-in customer's account; all stay editable.
+- `GET /me/export` adds `inquiries[]`: what the customer entered (supplier name, contact fields they typed, event type, date, location, guests, budget, message), status and sent date.
+- Migration `2026_12_22_160000_add_customer_user_id_to_supplier_inquiries` (additive): nullable FK `users`, null on delete, index `(customer_user_id, created_at)`.
+
+### Decided
+- Q-05 (owner, 2026-12-22): on account deletion the supplier keeps the inquiry; `account:purge-deleted` clears `customer_user_id`; the existing 30-day anonymization still applies. Needs OD-11 legal review before launch.
+
+### Not built
+- Inquiry messages (chat), customer inquiry detail and customer-reported outcome stay out of scope.
+
+### Verification
+- `php artisan test` 255 passed; `vendor/bin/pint --test` passed; `npm run lint` clean; `npm run typecheck` passed; `npx vitest run` 205 passed (32 files); `npm run build` passed; `npm run test:e2e` 50 passed.
+
 ## 2026-12-22 - WP-2.10 Event albums and video links
 
 ### Added
