@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { Button } from '@/components/ui/button'
@@ -30,6 +30,12 @@ export function AdminMessagesPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   const [sent, setSent] = useState<number | null>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
+  const changeRef = useRef<HTMLButtonElement>(null)
+
+  // The Send button and the result list disappear on click, so move focus to what replaced them.
+  useEffect(() => { if (confirmCount !== null) confirmRef.current?.focus() }, [confirmCount])
+  useEffect(() => { if (supplier !== null) changeRef.current?.focus() }, [supplier])
 
   const matches = useQuery({
     queryKey: ['admin', 'supplier-messages', 'search', query],
@@ -93,13 +99,13 @@ export function AdminMessagesPage() {
             {supplier ? (
               <p className="flex items-center gap-3 text-sm">
                 <span className="font-medium">{supplier.name}</span>
-                <Button type="button" size="sm" variant="outline" onClick={() => { setSupplier(null); setConfirmCount(null) }}>Change</Button>
+                <Button ref={changeRef} type="button" size="sm" variant="outline" onClick={() => { setSupplier(null); setConfirmCount(null) }}>Change</Button>
               </p>
             ) : (
               <>
                 <FormField id="supplier-search" label="Find supplier" hint="Type at least 2 letters of the business name." value={query}
                   onChange={(e) => setQuery(e.target.value)} error={fieldError('supplier')} />
-                {matches.data && matches.data.length === 0 && <p className="text-sm text-muted-foreground">No supplier matches.</p>}
+                {matches.data && matches.data.length === 0 && <p role="status" className="text-sm text-muted-foreground">No supplier matches.</p>}
                 {matches.data && matches.data.length > 0 && (
                   <ul className="grid gap-1">
                     {matches.data.map((s) => (
@@ -118,19 +124,20 @@ export function AdminMessagesPage() {
           <Label htmlFor="message-body">Message</Label>
           <textarea id="message-body" rows={8} maxLength={5000} value={body}
             aria-invalid={fieldError('body') ? true : undefined}
+            aria-describedby={['message-body-hint', fieldError('body') ? 'message-body-error' : ''].filter(Boolean).join(' ')}
             onChange={(e) => { setBody(e.target.value); setConfirmCount(null) }}
             className="rounded-md border border-input bg-white px-3 py-2 text-base" />
-          <p className="text-sm text-muted-foreground">Plain text. Leave a blank line between paragraphs.</p>
-          {fieldError('body') && <p className="text-sm text-destructive">{fieldError('body')}</p>}
+          <p id="message-body-hint" className="text-sm text-muted-foreground">Plain text. Leave a blank line between paragraphs.</p>
+          {fieldError('body') && <p id="message-body-error" className="text-sm text-destructive">{fieldError('body')}</p>}
         </div>
 
         {confirmCount === null ? (
           <div><Button type="submit" disabled={!ready || busy}>Send</Button></div>
         ) : (
           <div className="grid gap-3 rounded-md border border-border p-4">
-            <p className="text-sm font-medium">This will email {plural(confirmCount, 'supplier')}.</p>
+            <p role="status" className="text-sm font-medium">This will email {plural(confirmCount, 'supplier')}.</p>
             <div className="flex gap-3">
-              <Button type="button" disabled={busy} onClick={send}>Confirm send</Button>
+              <Button ref={confirmRef} type="button" disabled={busy} onClick={send}>Confirm send</Button>
               <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmCount(null)}>Cancel</Button>
             </div>
           </div>

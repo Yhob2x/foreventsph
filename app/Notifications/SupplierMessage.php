@@ -22,13 +22,11 @@ class SupplierMessage extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)->subject($this->subject)->greeting('Hello from foreventsPh');
-
-        // One line() per paragraph; line() escapes HTML, so the admin's text is never rendered as markup.
-        foreach (preg_split('/\R{2,}/', trim($this->body)) as $paragraph) {
-            $mail->line($paragraph);
-        }
-
-        return $mail->salutation('The foreventsPh team');
+        // Own views, not line(): the Markdown mail layout would turn links, images and headings in the
+        // admin's text into live markup. The HTML view escapes the text and keeps its line breaks.
+        return (new MailMessage)->subject($this->subject)->view(
+            ['mail.supplier-message', 'mail.supplier-message-text'],
+            ['subject' => $this->subject, 'paragraphs' => preg_split('/\R{2,}/', trim($this->body))],
+        );
     }
 }

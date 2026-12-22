@@ -185,4 +185,16 @@ class AdminSupplierMessageApiTest extends TestCase
         $this->assertStringContainsString('Second paragraph', $html);
         $this->assertStringContainsString('foreventsPh', $html);
     }
+
+    public function test_mail_body_is_not_markdown(): void
+    {
+        $mail = (new SupplierMessage('Subject', "[click](https://evil.test)\n# heading\n![img](https://evil.test/p.png)\nline1\nline2"))->toMail(User::factory()->make());
+        $html = (string) $mail->render();
+
+        $this->assertStringNotContainsString('href="https://evil.test"', $html);
+        $this->assertStringNotContainsString('<h1', $html);
+        $this->assertStringNotContainsString('<img src="https://evil.test', $html);
+        $this->assertStringContainsString('[click](https://evil.test)', $html);
+        $this->assertMatchesRegularExpression('/line1<br\s*\/?>\s*line2/', $html);
+    }
 }

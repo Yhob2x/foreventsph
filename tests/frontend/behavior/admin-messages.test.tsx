@@ -36,7 +36,8 @@ describe('Admin Message suppliers', () => {
     await fill(user, 'Verified')
 
     await user.click(screen.getByRole('button', { name: 'Send' }))
-    expect(await screen.findByText('This will email 3 suppliers.')).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent('This will email 3 suppliers.')
+    expect(screen.getByRole('button', { name: 'Confirm send' })).toHaveFocus()
     expect(api.countRecipients).toHaveBeenCalledWith('verified', undefined)
     expect(api.sendSupplierMessage).not.toHaveBeenCalled()
 

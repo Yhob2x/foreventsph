@@ -101,7 +101,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 ## 3. Latest verification (2026-12-22, WP-2.7a)
 
 - On branch `audit-fixes` with the uncommitted admin two-factor removal work still in the working tree (WP-2.7a commits contain only their own hunks).
-- API: `php artisan test` **238 passed**; `vendor/bin/pint --test` passed. No migrations.
+- API: `php artisan test` **239 passed**; `vendor/bin/pint --test` passed. No migrations.
 - Frontend: `npm run lint` clean; `npm run typecheck` passed; `npm test` **194 passed**. Run Vitest from PowerShell at `d:\project\foreventsph`: from Git Bash (`D:` upper-case) every suite fails with "Vitest failed to find the current suite".
 - Not done: `npm run build`/`test:e2e`, no browser pass, no real-data run (owner check §5 step 0h).
 
