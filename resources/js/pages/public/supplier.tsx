@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ClockIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon } from 'dafyn'
+import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ClockIcon, FlagIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
 import { PhotoViewer, type ViewerPhoto } from '@/components/public/photo-viewer'
+import { ReportDialog } from '@/components/public/report-dialog'
 import { SaveButton } from '@/components/public/save-button'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,7 @@ export function SupplierPage({ slug }: { slug: string }) {
   // The open viewer: an album's items, or the loose "More work" items (album null).
   const [viewer, setViewer] = useState<{ album: string | null; index: number } | null>(null)
   const [inquiryOpen, setInquiryOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [shareNote, setShareNote] = useState('')
   // A More Like This link opens another profile on this same page component: close the viewer.
   const [viewedSlug, setViewedSlug] = useState(slug)
@@ -291,6 +293,9 @@ export function SupplierPage({ slug }: { slug: string }) {
           <div>
             <h2 className="text-lg font-semibold">About {supplier.name}</h2>
             <p className="mt-3 whitespace-pre-line text-muted-foreground">{supplier.description || 'More information about this supplier will be added soon.'}</p>
+            <button type="button" onClick={() => setReportOpen(true)} className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground underline hover:text-foreground">
+              <FlagIcon aria-hidden="true" className="size-4" /> Report this profile
+            </button>
           </div>
           <aside className="rounded-lg bg-muted p-5">
             <h2 className="font-semibold">Contact information</h2>
@@ -322,6 +327,7 @@ export function SupplierPage({ slug }: { slug: string }) {
         />
       )}
       {inquiryOpen && supplier.contact.messenger_url && <SupplierInquiryDialog supplier={supplier} onClose={() => setInquiryOpen(false)} />}
+      {reportOpen && <ReportDialog target={{ type: 'supplier', slug: supplier.slug }} subject="this profile" onClose={() => setReportOpen(false)} />}
     </ProfileLayout>
   )
 }

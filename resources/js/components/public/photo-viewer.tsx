@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImagesIcon, LinkIcon, ShareIcon, ThumbsUpIcon } from 'dafyn'
+import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, FlagIcon, ImagesIcon, LinkIcon, ShareIcon, ThumbsUpIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { MoreLikeThis } from '@/components/public/more-like-this'
+import { ReportDialog } from '@/components/public/report-dialog'
 import { SaveButton } from '@/components/public/save-button'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import { useMe } from '@/hooks/use-me'
@@ -55,6 +56,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos
   const { slug, name, category } = photo.supplier
   const [moreOpen, setMoreOpen] = useState(false)
   const [inquiryOpen, setInquiryOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [copyNote, setCopyNote] = useState('')
   const me = useMe()
   const location = usePageUrl()
@@ -152,7 +154,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos
       ref={dialogRef}
       className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-black text-white"
       onKeyDown={(e) => {
-        if (inquiryOpen) return
+        if (inquiryOpen || reportOpen) return
         if (e.key === 'Tab') trapTab(e)
         if (e.key === 'Escape') close()
         if (e.key === 'ArrowRight' && photos.length > 1) step(1)
@@ -264,10 +266,19 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title }: { photos
             </button>
             <span aria-hidden="true">Share</span>
           </div>
+          {photo.id && (
+            <div className="flex flex-col items-center gap-1 text-xs font-semibold">
+              <button type="button" aria-label={photo.video ? 'Report this video' : 'Report this photo'} onClick={() => setReportOpen(true)} className={railButton}>
+                <FlagIcon aria-hidden="true" />
+              </button>
+              <span aria-hidden="true">Report</span>
+            </div>
+          )}
         </div>
       </div>
       {/* Radix Dialog returns focus to Message when it closes. */}
       {inquiryOpen && supplier.data && <SupplierInquiryDialog supplier={supplier.data} onClose={() => setInquiryOpen(false)} />}
+      {reportOpen && photo.id && <ReportDialog target={{ type: 'portfolio_item', id: photo.id }} subject={photo.video ? 'this video' : 'this photo'} onClose={() => setReportOpen(false)} />}
     </div>
   )
 }

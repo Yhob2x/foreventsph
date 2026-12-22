@@ -91,6 +91,16 @@ class AppServiceProvider extends ServiceProvider
             return $limits;
         });
 
+        // Content reports (WP-2.11): 5 an hour per IP, and per account when signed in.
+        RateLimiter::for('reports', function (Request $request) {
+            $limits = [Limit::perHour(5)->by('reports:ip:'.self::limiterKey((string) $request->ip()))];
+            if ($user = $request->user('sanctum')) {
+                $limits[] = Limit::perHour(5)->by('reports:user:'.self::limiterKey((string) $user->getKey()));
+            }
+
+            return $limits;
+        });
+
         RateLimiter::for('verification-resend', fn (Request $request) => Limit::perHour(6)
             ->by('verification:'.($request->user()?->id ?: self::limiterKey((string) $request->ip()))));
 

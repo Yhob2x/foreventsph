@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\Admin\AuditLogController as AdminAuditLogController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Api\InterestController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MyInquiryController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
+use App\Http\Controllers\Api\Public\ContentReportController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
 use App\Http\Controllers\Api\Public\SupplierActivityController;
@@ -76,6 +78,8 @@ Route::prefix('v1')
         Route::post('/suppliers/{supplier:slug}/contact-clicks', [SupplierActivityController::class, 'contact'])->middleware('throttle:contact-clicks')->name('suppliers.contact-clicks.store');
         Route::post('/suppliers/{supplier:slug}/inquiries', [SupplierInquiryController::class, 'store'])
             ->middleware('throttle:inquiries')->name('suppliers.inquiries.store');
+        // Content reports (WP-2.11): guests or signed-in users, publicly visible targets only.
+        Route::post('/reports', [ContentReportController::class, 'store'])->middleware('throttle:reports')->name('reports.store');
 
         // Public taxonomy (M03, M04). Inactive rows are never returned.
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
@@ -192,6 +196,10 @@ Route::prefix('v1')
                 // "Best of foreventsPh" picks (WP-2.4).
                 Route::post('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'store'])->name('portfolio.curate');
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');
+                // Content reports (WP-2.11).
+                Route::get('/reports', [AdminContentReportController::class, 'index'])->name('reports.index');
+                Route::post('/reports/{report:ulid}/dismiss', [AdminContentReportController::class, 'dismiss'])->name('reports.dismiss');
+                Route::post('/reports/{report:ulid}/action', [AdminContentReportController::class, 'action'])->name('reports.action');
             });
 
         Route::prefix('admin')->name('admin.')

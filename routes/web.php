@@ -77,6 +77,7 @@ Route::prefix('admin')->middleware('role.page:admin|super_admin,/admin/login')->
     Route::inertia('/publication-review', 'admin/publication-queue')->name('admin.publication-review');
     Route::inertia('/best-of', 'admin/best-of')->name('admin.best-of');
     Route::inertia('/messages', 'admin/messages')->name('admin.messages');
+    Route::inertia('/reports', 'admin/reports')->name('admin.reports');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
 });
 
