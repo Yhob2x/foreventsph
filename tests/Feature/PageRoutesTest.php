@@ -116,5 +116,6 @@ class PageRoutesTest extends TestCase
         config(['auth.admin_two_factor_required' => false]);
         $this->get('/admin/audit-logs')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/audit-logs'));
         $this->get('/admin/best-of')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/best-of'));
+        $this->get('/admin/messages')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/messages'));
     }
 }
