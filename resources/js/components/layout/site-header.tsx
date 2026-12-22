@@ -146,6 +146,7 @@ function SupplierAccount() {
         <Link href={photos} className={menuItem}>Manage photos</Link>
         <hr className="my-2 border-border" />
         <Link href="/account/saved" className={menuItem}>Saved</Link>
+        <Link href="/account/inquiries" className={menuItem}>My inquiries</Link>
         <Link href="/account" className={menuItem}>Account settings</Link>
         <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
         <SignOutItem to="/supplier/login" />
@@ -161,6 +162,7 @@ function CustomerAccount({ name }: { name: string }) {
       <p className="truncate px-3 py-2 font-semibold">{name}</p>
       <hr className="my-2 border-border" />
       <Link href="/account/saved" className={menuItem}>Saved</Link>
+      <Link href="/account/inquiries" className={menuItem}>Inquiries</Link>
       <Link href="/account" className={menuItem}>Account settings</Link>
       <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
       <SignOutItem to="/" />

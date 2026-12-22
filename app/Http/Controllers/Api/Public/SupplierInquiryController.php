@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api\Public;
 
 use App\Enums\InquiryStatus;
+use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ConsentText;
 use App\Models\EventType;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
+use App\Models\User;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,13 +73,18 @@ class SupplierInquiryController extends Controller
         }
         $message = trim(($interest !== '' ? "Interested in: {$interest}\n\n" : '').trim((string) ($data['message'] ?? '')));
 
+        // Inquiry history (WP-2.6): link only an active customer account; guests, suppliers and admins stay unlinked.
+        $user = $request->user('sanctum');
+        $customerId = $user instanceof User && $user->status === UserStatus::Active && $user->hasRole('customer') ? $user->id : null;
+
         $spamScore = $this->spamScore($message);
         $isSpam = $spamScore >= 60;
 
-        $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $request, $spamScore, $isSpam) {
+        $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $request, $spamScore, $isSpam, $customerId) {
             $inquiry = new SupplierInquiry;
             $inquiry->forceFill([
                 'supplier_id' => $supplier->id,
+                'customer_user_id' => $customerId,
                 'contact_name' => trim($data['contact_name']),
                 'contact_email' => isset($data['contact_email']) ? mb_strtolower(trim($data['contact_email'])) : null,
                 'contact_mobile' => isset($data['contact_mobile']) ? trim($data['contact_mobile']) : null,

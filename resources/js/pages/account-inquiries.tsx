@@ -1,0 +1,93 @@
+import { Link } from '@inertiajs/react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { useMe } from '@/hooks/use-me'
+import { usePageTitle } from '@/hooks/use-page-title'
+import type { MyInquiry } from '@/lib/public/my-inquiries'
+import { listMyInquiries, myInquiriesKey } from '@/lib/public/my-inquiries'
+
+// Never implies a booking or that the supplier wrote back (MASTER_BLUEPRINT §9.1.6): statuses are the supplier's own marks.
+const STATUS_LABEL: Record<MyInquiry['status'], string> = {
+  sent: 'Sent',
+  seen: 'Seen by supplier',
+  replied: 'Supplier marked as replied',
+  closed: 'Closed',
+}
+
+const formatDate = (value: string | null) =>
+  value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value)) : null
+
+/** Inquiries the signed-in customer sent, newest first (WP-2.6). */
+export function AccountInquiriesPage() {
+  usePageTitle('Your inquiries')
+  const { data: me, isPending } = useMe()
+  const [page, setPage] = useState(1)
+  const inquiries = useQuery({
+    queryKey: [...myInquiriesKey, page],
+    queryFn: () => listMyInquiries(page),
+    enabled: !!me,
+    placeholderData: keepPreviousData,
+  })
+
+  if (isPending) return <p role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading…</p>
+  if (!me) return null // the server sends guests to sign-in (auth middleware)
+
+  const result = inquiries.data
+
+  return (
+    <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
+      <h1 className="text-3xl font-semibold tracking-tight">Inquiries</h1>
+      <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list.</p>
+      {inquiries.isError ? (
+        <p role="alert" className="mt-8 text-destructive">We could not load your inquiries. Please try again.</p>
+      ) : !result ? (
+        <p role="status" className="mt-8 text-muted-foreground">Loading your inquiries…</p>
+      ) : result.data.length === 0 ? (
+        <div className="mt-8 rounded-lg bg-muted p-8 text-center">
+          <p>You haven't sent any inquiries yet.</p>
+          <Button asChild className="mt-4 h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
+        </div>
+      ) : (
+        <>
+          <ul className="mt-8 divide-y divide-border border-y border-border">
+            {result.data.map((inquiry) => <InquiryRow key={inquiry.id} inquiry={inquiry} />)}
+          </ul>
+          {result.meta.last_page > 1 && (
+            <nav aria-label="Inquiry pages" className="mt-6 flex items-center justify-between gap-4">
+              <Button variant="outline" className="h-11 px-5" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+              <span className="text-sm text-muted-foreground">Page {result.meta.current_page} of {result.meta.last_page}</span>
+              <Button variant="outline" className="h-11 px-5" disabled={page >= result.meta.last_page} onClick={() => setPage(page + 1)}>Next</Button>
+            </nav>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function InquiryRow({ inquiry }: { inquiry: MyInquiry }) {
+  const name = inquiry.supplier.name ?? 'Supplier'
+  const eventDate = formatDate(inquiry.event_date)
+
+  return (
+    <li className="flex items-start gap-4 py-4">
+      <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted font-semibold" aria-hidden="true">
+        {inquiry.supplier.logo_url ? <img src={inquiry.supplier.logo_url} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">
+          {inquiry.supplier.slug ? <Link href={`/suppliers/${inquiry.supplier.slug}`} className="hover:underline">{name}</Link> : name}
+          {!inquiry.supplier.slug && <span className="ml-2 text-sm font-normal text-muted-foreground">(no longer listed)</span>}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {[inquiry.event_type, eventDate].filter(Boolean).join(' · ') || 'No event details'}
+        </p>
+        <p className="text-sm text-muted-foreground">Sent {formatDate(inquiry.created_at)}</p>
+      </div>
+      <span className="shrink-0 rounded-full border border-border px-3 py-1 text-sm">{STATUS_LABEL[inquiry.status]}</span>
+    </li>
+  )
+}
+
+export default AccountInquiriesPage

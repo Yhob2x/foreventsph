@@ -74,9 +74,9 @@ class SchemaTest extends TestCase
         ]));
     }
 
-    public function test_inquiries_have_no_customer_account_link_until_phase_2(): void
+    public function test_inquiries_have_an_optional_customer_account_link_from_wp_2_6(): void
     {
-        $this->assertFalse(Schema::hasColumn('supplier_inquiries', 'customer_user_id'));
+        $this->assertTrue(Schema::hasColumn('supplier_inquiries', 'customer_user_id'));
         $this->assertTrue(Schema::hasColumns('supplier_inquiries', ['consent_text_id', 'consent_given_at', 'ip_hash']));
     }
 

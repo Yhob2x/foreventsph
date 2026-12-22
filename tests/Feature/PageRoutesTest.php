@@ -80,8 +80,11 @@ class PageRoutesTest extends TestCase
     public function test_account_pages_send_guests_to_sign_in(): void
     {
         $this->get('/account/saved')->assertRedirect('/sign-in?redirect=%2Faccount%2Fsaved');
+        $this->get('/account/inquiries')->assertRedirect('/sign-in?redirect=%2Faccount%2Finquiries');
         $this->actingAs(User::factory()->create())->get('/account/saved')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('account-saved'));
+        $this->get('/account/inquiries')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('account-inquiries'));
     }
 
     public function test_supplier_area_needs_the_supplier_role_and_opens_profile_tabs(): void

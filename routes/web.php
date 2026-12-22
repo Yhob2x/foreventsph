@@ -51,6 +51,7 @@ Route::post('/reset-password', [NewPasswordController::class, 'store'])->middlew
 Route::middleware('auth')->group(function () {
     Route::inertia('/account', 'account')->name('account');
     Route::inertia('/account/saved', 'account-saved')->name('account.saved');
+    Route::inertia('/account/inquiries', 'account-inquiries')->name('account.inquiries');
     Route::inertia('/topics', 'topics')->name('topics');
 });
 

@@ -171,7 +171,7 @@ class PublicSupplierResource extends JsonResource
         })->filter()->values();
     }
 
-    private function publicMediaUrl($media): ?string
+    public static function publicMediaUrl($media): ?string
     {
         if ($media === null || $media->visibility?->value !== 'public') {
             return null;

@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InterestController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\MyInquiryController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
@@ -87,6 +88,7 @@ Route::prefix('v1')
             Route::get('/me', MeController::class)->name('me');
             Route::patch('/me', [AccountController::class, 'update'])->name('me.update');
             Route::get('/me/export', [AccountController::class, 'export'])->name('me.export');
+            Route::get('/me/inquiries', [MyInquiryController::class, 'index'])->name('me.inquiries.index');
             Route::delete('/me', [AccountController::class, 'destroy'])->name('me.destroy');
             Route::put('/me/interests', InterestController::class)->name('me.interests');
             Route::get('/me/favorites', [FavoriteController::class, 'index'])->name('me.favorites.index');
