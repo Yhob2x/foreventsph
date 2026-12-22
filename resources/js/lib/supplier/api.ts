@@ -24,7 +24,7 @@ const businessSchema = z.object({
   status: z.string(),
   verification_status: z.string(),
   role: z.string().nullable(),
-  categories: z.array(z.object({ slug: z.string(), name: z.string(), is_primary: z.boolean(), is_active: z.boolean() })),
+  categories: z.array(z.object({ slug: z.string(), name: z.string(), is_primary: z.boolean(), is_active: z.boolean(), presentation: z.string().default('gallery') })),
   service_areas: z.array(
     z.object({ slug: z.string(), name: z.string(), type: z.string(), province: z.string().nullable(), is_active: z.boolean() }),
   ),
@@ -50,6 +50,9 @@ const entitlementsSchema = z.object({
   }),
 })
 
+/** Service/package specs (WP-2.13): attribute key => value, display only. */
+const specsSchema = z.record(z.string(), z.union([z.string(), z.array(z.string()), z.number(), z.boolean(), z.null()])).nullable().default(null)
+
 const serviceSchema = z.object({
   id: z.string().length(26),
   name: z.string(),
@@ -58,6 +61,7 @@ const serviceSchema = z.object({
   price_from: z.string().nullable(),
   price_to: z.string().nullable(),
   price_unit: z.string().nullable(),
+  specs: specsSchema,
   is_active: z.boolean(),
   sort_order: z.number().int(),
   created_at: z.string().nullable(),
@@ -98,6 +102,58 @@ const inquiryPageSchema = z.object({
   }),
 })
 
+/** Lead inbox (WP-3.2): limited fields only; the customer's contact only once they shared it (§8.5, WP-3.4). */
+export const LEAD_STATUSES = ['delivered', 'viewed', 'responded', 'declined', 'expired'] as const
+/** The supplier's own proposal for a lead (WP-3.3). Totals come from the server (BR-183). */
+const proposalItemSchema = z.object({ description: z.string(), quantity: z.string(), unit_price: z.string(), line_total: z.string() })
+const proposalSchema = z.object({
+  id: z.string().length(26),
+  status: z.enum(['draft', 'sent', 'viewed', 'accepted', 'declined', 'expired', 'withdrawn']),
+  title: z.string(),
+  summary: z.string().nullable(),
+  items: z.array(proposalItemSchema),
+  total_amount: z.string(),
+  currency: z.literal('PHP'),
+  valid_until: z.string(),
+  terms_note: z.string().nullable(),
+  sent_at: z.string().nullable(),
+  viewed_at: z.string().nullable(),
+  accepted_at: z.string().nullable(),
+  declined_at: z.string().nullable(),
+  decline_reason: z.string().nullable(),
+  withdrawn_at: z.string().nullable(),
+  expired_at: z.string().nullable(),
+  updated_at: z.string().nullable(),
+})
+export const LEAD_DECLINE_REASONS = ['not_available', 'outside_area', 'budget_too_low', 'not_a_fit', 'other'] as const
+const leadSchema = z.object({
+  id: z.string().length(26),
+  status: z.enum(LEAD_STATUSES),
+  category: z.string().nullable(),
+  event_type: z.string().nullable(),
+  event_date: z.string().nullable(),
+  location: z.string().nullable(),
+  guest_count: z.number().int().nullable(),
+  budget_band: z.string().nullable(),
+  requested_services: z.array(z.string()),
+  notes: z.string().nullable(),
+  received_at: z.string(),
+  viewed_at: z.string().nullable(),
+  responded_at: z.string().nullable(),
+  declined_at: z.string().nullable(),
+  decline_reason: z.enum(LEAD_DECLINE_REASONS).nullable(),
+  /** Filled only after the customer accepted this supplier's proposal or chose "Share my contact" (WP-3.4, BR-171). */
+  shared_contact: z.object({
+    name: z.string(),
+    email: z.string(),
+    mobile: z.string().nullable(),
+    shared_at: z.string(),
+    shared_via: z.enum(['proposal_accepted', 'customer_shared']),
+  }).nullable(),
+  proposal: proposalSchema.nullable(),
+})
+const leadPageSchema = inquiryPageSchema.extend({ data: z.array(leadSchema) })
+
 const packageSchema = z.object({
   id: z.string().length(26),
   name: z.string(),
@@ -110,6 +166,7 @@ const packageSchema = z.object({
   min_guests: z.number().int().nullable(),
   max_guests: z.number().int().nullable(),
   inclusions: z.array(z.string()),
+  specs: specsSchema,
   is_active: z.boolean(),
   sort_order: z.number().int(),
   created_at: z.string().nullable(),
@@ -122,6 +179,17 @@ export type SupplierService = z.infer<typeof serviceSchema>
 export type SupplierPackage = z.infer<typeof packageSchema>
 export type SupplierInquiry = z.infer<typeof inquirySchema>
 export type SupplierInquiryPage = z.infer<typeof inquiryPageSchema>
+export type SupplierLead = z.infer<typeof leadSchema>
+export type SupplierLeadPage = z.infer<typeof leadPageSchema>
+export type LeadDeclineReason = (typeof LEAD_DECLINE_REASONS)[number]
+export type SupplierProposal = z.infer<typeof proposalSchema>
+export type ProposalInput = {
+  title: string
+  summary: string | null
+  valid_until: string
+  terms_note: string | null
+  items: { description: string; quantity: string; unit_price: string }[]
+}
 
 export type ProfileInput = Partial<{
   name: string
@@ -147,6 +215,7 @@ export type ServiceInput = {
   price_from: string | null
   price_to: string | null
   price_unit: string | null
+  specs?: Record<string, string | string[] | number | boolean | null> | null
   is_active?: boolean
 }
 
@@ -161,6 +230,7 @@ export type PackageInput = {
   min_guests: number | null
   max_guests: number | null
   inclusions: string[]
+  specs?: Record<string, string | string[] | number | boolean | null> | null
   is_active?: boolean
 }
 
@@ -174,6 +244,7 @@ export const entitlementsKey = (id: string) => ['supplier', 'business', id, 'ent
 export const servicesKey = (id: string) => ['supplier', 'business', id, 'services'] as const
 export const packagesKey = (id: string) => ['supplier', 'business', id, 'packages'] as const
 export const inquiriesKey = (id: string) => ['supplier', 'business', id, 'inquiries'] as const
+export const leadsKey = (id: string) => ['supplier', 'business', id, 'leads'] as const
 
 const base = (id: string) => `/supplier/businesses/${encodeURIComponent(id)}`
 
@@ -226,6 +297,27 @@ export const updateInquiryStatus = (
   () => api.patch(`${base(id)}/inquiries/${encodeURIComponent(inquiryId)}`, { status, ...(outcome ? { outcome } : {}) }),
   inquirySchema,
 )
+
+export async function getLeads(id: string, filters: { status?: SupplierLead['status']; page?: number } = {}): Promise<SupplierLeadPage> {
+  try {
+    return leadPageSchema.parse((await api.get(`${base(id)}/leads`, { params: { status: filters.status, page: filters.page && filters.page > 1 ? filters.page : undefined } })).data)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** Opening a lead marks it viewed on the server (first open only). */
+export const getLead = (id: string, leadId: string) => call(() => api.get(`${base(id)}/leads/${encodeURIComponent(leadId)}`), leadSchema)
+
+/** Declining is always free (FR-08). */
+export const declineLead = (id: string, leadId: string, reason: LeadDeclineReason | null) =>
+  call(() => api.post(`${base(id)}/leads/${encodeURIComponent(leadId)}/decline`, reason ? { reason } : {}), leadSchema)
+
+/** Proposal for a lead (WP-3.3): each call answers with the updated lead. */
+const proposalUrl = (id: string, leadId: string) => `${base(id)}/leads/${encodeURIComponent(leadId)}/proposal`
+export const saveProposal = (id: string, leadId: string, input: ProposalInput) => call(() => api.put(proposalUrl(id, leadId), input), leadSchema)
+export const sendProposal = (id: string, leadId: string) => call(() => api.post(`${proposalUrl(id, leadId)}/send`), leadSchema)
+export const withdrawProposal = (id: string, leadId: string) => call(() => api.post(`${proposalUrl(id, leadId)}/withdraw`), leadSchema)
 
 export const getPackages = (id: string) => call(() => api.get(`${base(id)}/packages`), z.array(packageSchema))
 export const createPackage = (id: string, input: PackageInput) =>

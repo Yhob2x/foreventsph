@@ -186,7 +186,7 @@ describe('supplier business profile', () => {
   it('requires at least one category', async () => {
     const user = userEvent.setup()
     supplier.getBusiness.mockResolvedValue(
-      createBusiness({ categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true }] }),
+      createBusiness({ categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true, presentation: 'gallery' }] }),
     )
     await openEditor(user)
 

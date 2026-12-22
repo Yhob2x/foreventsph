@@ -2,9 +2,14 @@
 
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\Admin\AuditLogController as AdminAuditLogController;
+use App\Http\Controllers\Api\Admin\CategoryAttributeController as AdminCategoryAttributeController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
+use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
+use App\Http\Controllers\Api\Admin\KpiController as AdminKpiController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
+use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSettingsController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
@@ -15,21 +20,28 @@ use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InterestController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\MyEventRequestController;
 use App\Http\Controllers\Api\MyInquiryController;
+use App\Http\Controllers\Api\MyNotificationController;
+use App\Http\Controllers\Api\MyProposalController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
+use App\Http\Controllers\Api\Public\ContentReportController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
 use App\Http\Controllers\Api\Public\SupplierActivityController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
+use App\Http\Controllers\Api\Supplier\AttributeController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
 use App\Http\Controllers\Api\Supplier\BusinessImageController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
 use App\Http\Controllers\Api\Supplier\EntitlementController;
 use App\Http\Controllers\Api\Supplier\InquiryController;
+use App\Http\Controllers\Api\Supplier\LeadController;
 use App\Http\Controllers\Api\Supplier\PackageController;
 use App\Http\Controllers\Api\Supplier\PortfolioAlbumController;
 use App\Http\Controllers\Api\Supplier\PortfolioController;
+use App\Http\Controllers\Api\Supplier\ProposalController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Supplier\StatsController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
@@ -76,6 +88,8 @@ Route::prefix('v1')
         Route::post('/suppliers/{supplier:slug}/contact-clicks', [SupplierActivityController::class, 'contact'])->middleware('throttle:contact-clicks')->name('suppliers.contact-clicks.store');
         Route::post('/suppliers/{supplier:slug}/inquiries', [SupplierInquiryController::class, 'store'])
             ->middleware('throttle:inquiries')->name('suppliers.inquiries.store');
+        // Content reports (WP-2.11): guests or signed-in users, publicly visible targets only.
+        Route::post('/reports', [ContentReportController::class, 'store'])->middleware('throttle:reports')->name('reports.store');
 
         // Public taxonomy (M03, M04). Inactive rows are never returned.
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
@@ -89,6 +103,10 @@ Route::prefix('v1')
             Route::patch('/me', [AccountController::class, 'update'])->name('me.update');
             Route::get('/me/export', [AccountController::class, 'export'])->name('me.export');
             Route::get('/me/inquiries', [MyInquiryController::class, 'index'])->name('me.inquiries.index');
+            Route::get('/me/notifications', [MyNotificationController::class, 'index'])->name('me.notifications.index');
+            Route::get('/me/notifications/unread-count', [MyNotificationController::class, 'unreadCount'])->name('me.notifications.unread-count');
+            Route::post('/me/notifications/read-all', [MyNotificationController::class, 'readAll'])->name('me.notifications.read-all');
+            Route::post('/me/notifications/{id}/read', [MyNotificationController::class, 'read'])->name('me.notifications.read');
             Route::delete('/me', [AccountController::class, 'destroy'])->name('me.destroy');
             Route::put('/me/interests', InterestController::class)->name('me.interests');
             Route::get('/me/favorites', [FavoriteController::class, 'index'])->name('me.favorites.index');
@@ -97,6 +115,29 @@ Route::prefix('v1')
             Route::put('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'update'])->middleware('throttle:appreciations')->name('me.appreciations.update');
             Route::delete('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'destroy'])->middleware('throttle:appreciations')->name('me.appreciations.destroy');
         });
+
+        // Event requests (WP-2.5): customers only. No supplier sees a request until Phase 3 matching (PRD Q-03).
+        Route::prefix('me/event-requests')->name('me.event-requests.')
+            ->middleware(['auth:sanctum', 'active', 'role:customer'])
+            ->group(function () {
+                Route::get('/', [MyEventRequestController::class, 'index'])->name('index');
+                Route::post('/', [MyEventRequestController::class, 'store'])->middleware('throttle:event-requests')->name('store');
+                Route::get('/{ulid}', [MyEventRequestController::class, 'show'])->name('show');
+                Route::post('/{ulid}/cancel', [MyEventRequestController::class, 'cancel'])->name('cancel');
+                // Proposals received (WP-3.3); drafts are never listed.
+                Route::get('/{ulid}/proposals', [MyProposalController::class, 'index'])->name('proposals');
+                // "Share my contact" with one supplier without accepting (WP-3.4, REQ-M24-03).
+                Route::post('/{ulid}/share-contact', [MyProposalController::class, 'shareContact'])->name('share-contact');
+            });
+
+        // A proposal on the customer's own request (WP-3.3); accepting it shares the contact (WP-3.4).
+        Route::prefix('me/proposals')->name('me.proposals.')
+            ->middleware(['auth:sanctum', 'active', 'role:customer'])
+            ->group(function () {
+                Route::get('/{ulid}', [MyProposalController::class, 'show'])->name('show');
+                Route::post('/{ulid}/decline', [MyProposalController::class, 'decline'])->name('decline');
+                Route::post('/{ulid}/accept', [MyProposalController::class, 'accept'])->name('accept');
+            });
 
         // Supplier business profile (M09). Members only, enforced by SupplierPolicy (non-members get 404).
         Route::prefix('supplier/businesses')->name('supplier.businesses.')
@@ -113,11 +154,22 @@ Route::prefix('v1')
                     ->defaults('selection', 'service_areas')->name('service-areas');
                 Route::put('/{supplier:ulid}/event-types', BusinessSelectionController::class)
                     ->defaults('selection', 'event_types')->name('event-types');
+                // Category details (WP-2.12).
+                Route::get('/{supplier:ulid}/attributes', [AttributeController::class, 'show'])->name('attributes.show');
+                Route::put('/{supplier:ulid}/attributes', [AttributeController::class, 'update'])->name('attributes.update');
                 Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
                 Route::get('/{supplier:ulid}/stats', StatsController::class)->name('stats');
                 Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
                 Route::get('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'show'])->name('inquiries.show');
                 Route::patch('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');
+                // Lead inbox (WP-3.2): limited fields, no customer contact (§8.5).
+                Route::get('/{supplier:ulid}/leads', [LeadController::class, 'index'])->name('leads.index');
+                Route::get('/{supplier:ulid}/leads/{lead}', [LeadController::class, 'show'])->name('leads.show');
+                Route::post('/{supplier:ulid}/leads/{lead}/decline', [LeadController::class, 'decline'])->name('leads.decline');
+                // Proposal for a lead (WP-3.3): save draft, send, withdraw. Still no customer contact (BR-171).
+                Route::put('/{supplier:ulid}/leads/{lead}/proposal', [ProposalController::class, 'save'])->name('leads.proposal.save');
+                Route::post('/{supplier:ulid}/leads/{lead}/proposal/send', [ProposalController::class, 'send'])->middleware('throttle:proposals')->name('leads.proposal.send');
+                Route::post('/{supplier:ulid}/leads/{lead}/proposal/withdraw', [ProposalController::class, 'withdraw'])->name('leads.proposal.withdraw');
                 Route::get('/{supplier:ulid}/services', [ServiceController::class, 'index'])->name('services.index');
                 Route::post('/{supplier:ulid}/services', [ServiceController::class, 'store'])->name('services.store');
                 Route::patch('/{supplier:ulid}/services/{service}', [ServiceController::class, 'update'])->name('services.update');
@@ -152,6 +204,14 @@ Route::prefix('v1')
                 Route::post('/categories', [AdminCategoryController::class, 'store'])->name('categories.store');
                 Route::patch('/categories/{category:slug}', [AdminCategoryController::class, 'update'])->name('categories.update');
                 Route::delete('/categories/{category:slug}', [AdminCategoryController::class, 'destroy'])->name('categories.destroy');
+                // Category details (WP-2.12): definitions and choices; deactivate, never delete.
+                Route::scopeBindings()->group(function () {
+                    Route::get('/categories/{category:slug}/attributes', [AdminCategoryAttributeController::class, 'index'])->name('categories.attributes.index');
+                    Route::post('/categories/{category:slug}/attributes', [AdminCategoryAttributeController::class, 'store'])->name('categories.attributes.store');
+                    Route::patch('/categories/{category:slug}/attributes/{categoryAttribute}', [AdminCategoryAttributeController::class, 'update'])->name('categories.attributes.update');
+                    Route::post('/categories/{category:slug}/attributes/{categoryAttribute}/options', [AdminCategoryAttributeController::class, 'storeOption'])->name('categories.attributes.options.store');
+                    Route::patch('/categories/{category:slug}/attributes/{categoryAttribute}/options/{option}', [AdminCategoryAttributeController::class, 'updateOption'])->name('categories.attributes.options.update');
+                });
 
                 Route::get('/event-types', [AdminEventTypeController::class, 'index'])->name('event-types.index');
                 Route::post('/event-types', [AdminEventTypeController::class, 'store'])->name('event-types.store');
@@ -192,6 +252,37 @@ Route::prefix('v1')
                 // "Best of foreventsPh" picks (WP-2.4).
                 Route::post('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'store'])->name('portfolio.curate');
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');
+                // Content reports (WP-2.11).
+                Route::get('/reports', [AdminContentReportController::class, 'index'])->name('reports.index');
+                Route::post('/reports/{report:ulid}/dismiss', [AdminContentReportController::class, 'dismiss'])->name('reports.dismiss');
+                Route::post('/reports/{report:ulid}/action', [AdminContentReportController::class, 'action'])->name('reports.action');
+            });
+
+        // Event request follow-up (WP-2.5).
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:event-requests.moderate'])
+            ->group(function () {
+                Route::get('/event-requests', [AdminEventRequestController::class, 'index'])->name('event-requests.index');
+                Route::get('/event-requests/{eventRequest:ulid}', [AdminEventRequestController::class, 'show'])->name('event-requests.show');
+                Route::post('/event-requests/{eventRequest:ulid}/close', [AdminEventRequestController::class, 'close'])->name('event-requests.close');
+                Route::post('/event-requests/{eventRequest:ulid}/reject-spam', [AdminEventRequestController::class, 'rejectSpam'])->name('event-requests.reject-spam');
+                // Matching (WP-3.1).
+                Route::post('/event-requests/{eventRequest:ulid}/match', [AdminEventRequestController::class, 'match'])->name('event-requests.match');
+            });
+
+        // OD-15 matching limits (WP-3.1).
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:settings.manage'])
+            ->group(function () {
+                Route::get('/matching-settings', [AdminMatchingSettingsController::class, 'show'])->name('matching-settings.show');
+                Route::put('/matching-settings', [AdminMatchingSettingsController::class, 'update'])->name('matching-settings.update');
+            });
+
+        // KPI report (WP-3.5, §20): aggregates only.
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:analytics.platform'])
+            ->group(function () {
+                Route::get('/kpis', AdminKpiController::class)->name('kpis');
             });
 
         Route::prefix('admin')->name('admin.')

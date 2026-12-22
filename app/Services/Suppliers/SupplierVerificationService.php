@@ -12,6 +12,7 @@ use App\Models\Supplier;
 use App\Models\SupplierVerification;
 use App\Models\SupplierVerificationEvidence;
 use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Policies\SupplierPolicy;
 use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\FacebookMessengerUrl;
@@ -164,6 +165,7 @@ final class SupplierVerificationService
                 'status' => ['before' => $previousStatus, 'after' => $status->value],
                 'evidence_count' => $record->evidence()->count(),
             ]);
+            $this->notifyVerification($supplier, $status);
 
             return $record->load('evidence.mediaAsset', 'supplier');
         });
@@ -199,6 +201,7 @@ final class SupplierVerificationService
             $this->audit->record('supplier.verification.revoked', $admin, $record, reason: $reason, changes: [
                 'status' => ['before' => VerificationStatus::Verified->value, 'after' => VerificationStatus::Revoked->value],
             ]);
+            $this->notifyVerification($supplier, VerificationStatus::Revoked);
 
             return $record->load('supplier');
         });
@@ -290,8 +293,28 @@ final class SupplierVerificationService
             $this->audit->record($auditAction, $admin, $locked, reason: $reason, changes: [
                 'status' => ['before' => $before, 'after' => $status->value],
             ]);
+            // The reason stays admin-only: the supplier area does not show status_reason.
+            [$title, $body] = match ($action) {
+                'publish' => ['Your business is published', "{$locked->name} is now listed on foreventsPh."],
+                'unpublish' => ['Your business was unpublished', "{$locked->name} is no longer listed on foreventsPh."],
+                'reject' => ['Publication not approved', "{$locked->name} was not approved for publication. Review your profile and submit it again."],
+                'suspend' => ['Your business is suspended', "{$locked->name} is suspended and hidden from foreventsPh."],
+                'reinstate' => ['Your business is reinstated', "{$locked->name} is no longer suspended. It stays unpublished until an admin publishes it again."],
+            };
+            InAppNotice::toSupplier($locked, $auditAction, $title, $body, '');
 
             return $locked;
         });
+    }
+
+    private function notifyVerification(Supplier $supplier, VerificationStatus $status): void
+    {
+        [$title, $body] = match ($status) {
+            VerificationStatus::Verified => ['Your business is verified', "{$supplier->name} now shows the verified badge."],
+            VerificationStatus::NeedsInfo => ['Verification needs more information', "An admin asked for more evidence for {$supplier->name}."],
+            VerificationStatus::Rejected => ['Verification not approved', "The verification evidence for {$supplier->name} was not approved."],
+            VerificationStatus::Revoked => ['Verification revoked', "{$supplier->name} no longer shows the verified badge."],
+        };
+        InAppNotice::toSupplier($supplier, 'verification.'.$status->value, $title, $body, 'verification');
     }
 }

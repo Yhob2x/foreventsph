@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-22 |
-| Status | **Audit and proposal for owner review.** Nothing here is built. It amends the album design (WP-2.10) in `foreventsph-technical-impact.md` §2 where noted. |
+| Status | Audit and proposal, approved by the owner (CAT-1…CAT-4, 2026-12-23). **Built:** §8 rows 2–3 in WP-2.10; rows 1, 4, 5 and 6 in WP-2.12 (2026-12-23; `rentals` with gowns and attire as a specialty, supplier-scope details, guests and `attr` filters, presentation: default tab, highlights, card line). Row 7 (album tags, specs, `pairs`), the catalog grid and the menu list on the Services tab, and the §5.6 consent copy in WP-2.13 (2026-12-23; owner check pending). It amends the album design (WP-2.10) in `foreventsph-technical-impact.md` §2 where noted. |
 | Principle | foreventsPh is a multi-category event-supplier marketplace, not a photography site. Every supplier shows what they actually sell, in a form that helps a customer decide and send an inquiry. |
 | Constraints kept | One Laravel app, MySQL/MariaDB (ADR-0007). No search engine (§7.3). No video uploads (BR-068). No fabricated data. Categories are admin-configurable (MASTER_BLUEPRINT §1.5). Schema is added only in the WP that uses it (CLAUDE.md rule 8). Negros only. |
 
@@ -321,6 +321,8 @@ Same header, profile shell, tabs, cards, filter panel and viewer everywhere (UI_
 - **Filters:** category filters appear under a "{Category} details" heading in the panel, collapsed by default on phones. Do not show them with no category or with several.
 
 ## 8. Implementation complexity and priorities
+
+> **Status (2026-12-23):** rows 1–6 built (WP-2.10, WP-2.12); row 7 built in WP-2.13 (album tags, service/package specs, service cover, `pairs`), owner check pending. Seeded album tags: Event Styling `theme` (filter), Hair & Makeup `look`; specs: Rentals `quantity`, `size`; Sounds & Lights `coverage`, `power-requirement`; Catering package `courses`.
 
 | Priority | Item | WP | Complexity | Depends on |
 |---|---|---|---|---|

@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Enums\UserStatus;
+use App\Models\ContentReport;
+use App\Models\EventRequest;
 use App\Models\PortfolioItem;
 use App\Models\SupplierInquiry;
 use App\Models\User;
@@ -41,6 +43,13 @@ class PurgeDeletedAccounts extends Command
                         PortfolioItem::withTrashed()->whereIn('id', $photoIds)->where('appreciations_count', '>', 0)->decrement('appreciations_count');
                         // Q-05 (owner 2026-12-22, OD-11 review pending): suppliers keep the inquiry; only the account link goes.
                         SupplierInquiry::withTrashed()->where('customer_user_id', $user->id)->update(['customer_user_id' => null]);
+                        // Event requests go with the account (BR-291), and with them their leads, proposals and every
+                        // contact share (WP-3.4), so no supplier can see this customer's contact afterwards.
+                        // shortcut: the 12-months-after-event anonymization of live accounts is not built; add it with Phase 3 matching.
+                        EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
+                        // Reports the user filed stay for moderation history, without who filed them (WP-2.9).
+                        ContentReport::query()->where('reporter_user_id', $user->id)->update(['reporter_user_id' => null, 'reporter_email' => null]);
+                        $user->notifications()->delete();
                         $user->syncRoles([]);
                         $user->forceFill([
                             'name' => 'Deleted user',

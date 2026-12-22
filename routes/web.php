@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SharePreviewController;
+use App\Models\ConsentText;
+use App\Services\EventRequests\EventRequestService;
+use App\Services\Proposals\ContactShareService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -50,6 +53,21 @@ Route::middleware('auth')->group(function () {
     Route::inertia('/account', 'account')->name('account');
     Route::inertia('/account/saved', 'account-saved')->name('account.saved');
     Route::inertia('/account/inquiries', 'account-inquiries')->name('account.inquiries');
+    Route::inertia('/account/notifications', 'account-notifications')->name('account.notifications');
+    // Both pages show the consent wording an accept or "Share my contact" is stored with (WP-3.4, BR-171).
+    Route::get('/account/event-requests', fn () => inertia('account-event-requests', [
+        'contactConsent' => ConsentText::current(ContactShareService::CONSENT_KEY)->value('body'),
+    ]))->name('account.event-requests');
+    // Proposal notices link here (WP-3.3); the API checks ownership.
+    Route::get('/account/proposals/{ulid}', fn (string $ulid) => inertia('account-proposal', [
+        'id' => $ulid,
+        'contactConsent' => ConsentText::current(ContactShareService::CONSENT_KEY)->value('body'),
+    ]))
+        ->where('ulid', '[0-9A-Za-z]{26}')->name('account.proposal');
+    // The form shows the consent wording the request will be stored with (BR-132).
+    Route::get('/account/event-requests/new', fn () => inertia('account-event-request-new', [
+        'consent' => ConsentText::current(EventRequestService::CONSENT_KEY)->value('body'),
+    ]))->name('account.event-requests.new');
     Route::inertia('/topics', 'topics')->name('topics');
 });
 
@@ -59,11 +77,13 @@ Route::prefix('supplier')->middleware('role.page:supplier,/supplier/login')->gro
     Route::inertia('/profile', 'supplier/profile')->name('supplier.profile');
     Route::get('/', [PageController::class, 'supplierTab'])->defaults('tab', 'dashboard');
     Route::get('/inquiries', [PageController::class, 'supplierTab'])->defaults('tab', 'inquiries');
+    // Lead notices link here (WP-3.1).
+    Route::get('/leads', [PageController::class, 'supplierTab'])->defaults('tab', 'leads');
     Route::get('/services-packages', [PageController::class, 'supplierTab'])->defaults('tab', 'services');
     Route::get('/portfolio', [PageController::class, 'supplierTab'])->defaults('tab', 'photos');
     Route::get('/verification', [PageController::class, 'supplierTab'])->defaults('tab', 'verification');
     Route::get('/{slug}/{tab?}', fn (string $slug, ?string $tab = null) => inertia('supplier/profile', ['slug' => $slug, 'tab' => $tab]))
-        ->whereIn('tab', ['photos', 'services', 'inquiries', 'verification', 'dashboard'])
+        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'verification', 'dashboard'])
         ->name('supplier.business');
 });
 
@@ -77,7 +97,10 @@ Route::prefix('admin')->middleware('role.page:admin|super_admin,/admin/login')->
     Route::inertia('/publication-review', 'admin/publication-queue')->name('admin.publication-review');
     Route::inertia('/best-of', 'admin/best-of')->name('admin.best-of');
     Route::inertia('/messages', 'admin/messages')->name('admin.messages');
+    Route::inertia('/reports', 'admin/reports')->name('admin.reports');
+    Route::inertia('/event-requests', 'admin/event-requests')->name('admin.event-requests');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
+    Route::inertia('/kpis', 'admin/kpis')->name('admin.kpis');
 });
 
 // PWA files (vite-plugin-pwa builds them into public/build); served from the root so the worker controls the whole site.

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
@@ -13,6 +14,6 @@ class SupplierDailyStat extends Model
 
     public function prunable(): Builder
     {
-        return static::where('stat_date', '<', now()->subMonths(13)->toDateString());
+        return static::where('stat_date', '<', LocalDate::now()->subMonths(13)->toDateString());
     }
 }

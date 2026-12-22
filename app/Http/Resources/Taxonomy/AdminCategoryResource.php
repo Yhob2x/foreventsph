@@ -17,6 +17,7 @@ class AdminCategoryResource extends JsonResource
             'name' => $this->name,
             'description' => $this->description,
             'icon_key' => $this->icon_key,
+            'presentation' => $this->presentation?->value ?? 'gallery',
             'is_active' => $this->is_active,
             'sort_order' => $this->sort_order,
             'supplier_count' => (int) ($this->suppliers_count ?? 0),

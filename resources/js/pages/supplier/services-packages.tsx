@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { SpecFields } from '@/components/supplier/attributes-section'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -9,6 +10,9 @@ import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
 import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
+import { specsFor } from '@/lib/supplier/attribute-fields'
+import { attributesKey, getAttributes, type Specs } from '@/lib/supplier/attributes-api'
 import { packagePrice, servicePrice } from '@/lib/format/price'
 import {
   businessKey,
@@ -36,6 +40,7 @@ type ServiceForm = {
   price_from: string
   price_to: string
   price_unit: string
+  specs: Specs
 }
 type PackageForm = {
   category: string
@@ -48,14 +53,15 @@ type PackageForm = {
   min_guests: string
   max_guests: string
   inclusions: string
+  specs: Specs
 }
 
 const emptyService: ServiceForm = {
-  category: '', name: '', description: '', price_from: '', price_to: '', price_unit: '',
+  category: '', name: '', description: '', price_from: '', price_to: '', price_unit: '', specs: {},
 }
 const emptyPackage: PackageForm = {
   category: '', service: '', name: '', description: '', price_type: 'starting_at',
-  price_from: '', price_to: '', min_guests: '', max_guests: '', inclusions: '',
+  price_from: '', price_to: '', min_guests: '', max_guests: '', inclusions: '', specs: {},
 }
 
 const fieldClass = 'grid gap-1.5'
@@ -76,6 +82,15 @@ export function SupplierServicesPackagesPage() {
     queryFn: () => getPackages(active!.id),
     enabled: !!active?.id,
   })
+
+  // Spec definitions per category (WP-2.13). Specs are sent only once these load, so a failed load never clears them.
+  const details = useQuery({
+    queryKey: attributesKey(active?.id ?? ''),
+    queryFn: () => getAttributes(active!.id),
+    enabled: !!active?.id,
+  })
+  const definitionsFor = (scope: 'service_attributes' | 'package_attributes', category: string) =>
+    details.data?.find((item) => item.slug === category)?.[scope] ?? []
 
   const [serviceOpen, setServiceOpen] = useState(false)
   const [packageOpen, setPackageOpen] = useState(false)
@@ -141,6 +156,7 @@ export function SupplierServicesPackagesPage() {
       price_from: item.price_from ?? '',
       price_to: item.price_to ?? '',
       price_unit: item.price_unit ?? '',
+      specs: item.specs ?? {},
     })
     setServiceOpen(true)
   }
@@ -162,6 +178,7 @@ export function SupplierServicesPackagesPage() {
       min_guests: item.min_guests?.toString() ?? '',
       max_guests: item.max_guests?.toString() ?? '',
       inclusions: item.inclusions.join('\n'),
+      specs: item.specs ?? {},
     })
     setPackageOpen(true)
   }
@@ -175,6 +192,7 @@ export function SupplierServicesPackagesPage() {
       price_from: serviceForm.price_from.trim() || null,
       price_to: serviceForm.price_to.trim() || null,
       price_unit: serviceForm.price_unit || null,
+      ...(details.isSuccess ? { specs: specsFor(definitionsFor('service_attributes', serviceForm.category), serviceForm.specs) } : {}),
     })
   }
   const submitPackage = (event: FormEvent<HTMLFormElement>) => {
@@ -190,6 +208,7 @@ export function SupplierServicesPackagesPage() {
       min_guests: packageForm.min_guests ? Number(packageForm.min_guests) : null,
       max_guests: packageForm.max_guests ? Number(packageForm.max_guests) : null,
       inclusions: packageForm.inclusions.split('\n').map((line) => line.trim()).filter(Boolean),
+      ...(details.isSuccess ? { specs: specsFor(definitionsFor('package_attributes', packageForm.category), packageForm.specs) } : {}),
     })
   }
 
@@ -299,7 +318,7 @@ export function SupplierServicesPackagesPage() {
             </div>
             <div className={fieldClass}>
               <Label htmlFor="service-category">Category</Label>
-              <select id="service-category" required className={selectClass} value={serviceForm.category} onChange={(event) => setServiceForm({ ...serviceForm, category: event.target.value })}>
+              <select id="service-category" required className={selectClass} value={serviceForm.category} onChange={(event) => setServiceForm({ ...serviceForm, category: event.target.value, specs: {} })}>
                 {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
               </select>
             </div>
@@ -328,7 +347,8 @@ export function SupplierServicesPackagesPage() {
                 <option value="per_item">Per item</option>
               </select>
             </div>
-            {serviceSave.isError && <FormAlert error={toApiError(serviceSave.error)} />}
+            <SpecFields idPrefix="service-spec" definitions={definitionsFor('service_attributes', serviceForm.category)} value={serviceForm.specs} onChange={(specs) => setServiceForm({ ...serviceForm, specs })} />
+            {serviceSave.isError && <FormAlert error={withFieldMessage(serviceSave.error)} />}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setServiceOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={serviceSave.isPending || categories.length === 0}>{serviceSave.isPending ? 'Saving…' : 'Save service'}</Button>
@@ -351,7 +371,7 @@ export function SupplierServicesPackagesPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className={fieldClass}>
                 <Label htmlFor="package-category">Category (optional)</Label>
-                <select id="package-category" className={selectClass} value={packageForm.category} onChange={(event) => setPackageForm({ ...packageForm, category: event.target.value })}>
+                <select id="package-category" className={selectClass} value={packageForm.category} onChange={(event) => setPackageForm({ ...packageForm, category: event.target.value, specs: {} })}>
                   <option value="">Not specified</option>
                   {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
                 </select>
@@ -364,6 +384,7 @@ export function SupplierServicesPackagesPage() {
                     ...packageForm,
                     service: event.target.value,
                     category: linkedService?.category?.slug ?? packageForm.category,
+                    specs: (linkedService?.category?.slug ?? packageForm.category) === packageForm.category ? packageForm.specs : {},
                   })
                 }}>
                   <option value="">None</option>
@@ -412,7 +433,8 @@ export function SupplierServicesPackagesPage() {
               <Label htmlFor="package-inclusions">What's included (one item per line)</Label>
               <textarea id="package-inclusions" rows={4} maxLength={4000} className="w-full rounded-md border border-input bg-background p-3 text-sm" placeholder={'Event coverage\nEdited digital photos\nOnline gallery'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />
             </div>
-            {packageSave.isError && <FormAlert error={toApiError(packageSave.error)} />}
+            <SpecFields idPrefix="package-spec" definitions={definitionsFor('package_attributes', packageForm.category)} value={packageForm.specs} onChange={(specs) => setPackageForm({ ...packageForm, specs })} />
+            {packageSave.isError && <FormAlert error={withFieldMessage(packageSave.error)} />}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setPackageOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={packageSave.isPending}>{packageSave.isPending ? 'Saving…' : 'Save package'}</Button>

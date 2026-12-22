@@ -8,7 +8,8 @@ import { discoveryKeys, getCategory } from '@/lib/public/discovery'
 /** One category's work and suppliers, with Home's toolbar and the category fixed (WP-2.3a). */
 export function CategoryPage({ slug }: { slug: string }) {
   const category = useQuery({ queryKey: discoveryKeys.category(slug), queryFn: () => getCategory(slug), enabled: !!slug })
-  const state = useDiscoveryState({ category: slug })
+  // Menu and catalog categories open on Suppliers: the choice is not only visual (WP-2.12, §7).
+  const state = useDiscoveryState({ category: slug }, category.data?.presentation === 'menu' || category.data?.presentation === 'catalog' ? 'suppliers' : 'work')
   const feed = useWorkFeed(state)
   usePublicSeo(
     category.data?.name ? `${category.data.name} suppliers` : 'Category suppliers',

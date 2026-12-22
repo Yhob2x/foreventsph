@@ -6,6 +6,7 @@ const adminCategorySchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   icon_key: z.string().nullable(),
+  presentation: z.enum(['gallery', 'menu', 'venue', 'catalog', 'performer']).default('gallery'),
   is_active: z.boolean(),
   sort_order: z.number().int(),
   supplier_count: z.number().int(),
@@ -43,11 +44,22 @@ export type LocationType = z.infer<typeof locationTypeSchema>
 
 export type TaxonomyKind = 'categories' | 'event-types'
 
+/** Profile emphasis of a category (WP-2.12, §7); the supplier's primary category decides it. */
+export const PRESENTATIONS = [
+  ['gallery', 'Gallery (work first)'],
+  ['menu', 'Menu (menus and packages first)'],
+  ['venue', 'Venue (work first, capacity and address)'],
+  ['catalog', 'Catalog (catalog first)'],
+  ['performer', 'Performer (videos and photos first)'],
+] as const
+export type CategoryPresentation = (typeof PRESENTATIONS)[number][0]
+
 export type TaxonomyInput = {
   name?: string
   slug?: string | null
   description?: string | null
   icon_key?: string | null
+  presentation?: CategoryPresentation
   is_active?: boolean
   sort_order?: number
 }
@@ -103,4 +115,47 @@ export async function updateAdminLocation(slug: string, input: { is_active?: boo
       z.object({ data: adminLocationSchema }),
     )
   ).data
+}
+
+// ---------- category details (WP-2.12) ----------
+
+const adminOptionSchema = z.object({
+  id: z.number().int(), key: z.string(), label: z.string(), is_active: z.boolean(), sort_order: z.number().int(), used_count: z.number().int(),
+})
+const adminAttributeSchema = z.object({
+  id: z.number().int(),
+  key: z.string(),
+  label: z.string(),
+  scope: z.enum(['supplier', 'album', 'service', 'package']),
+  value_type: z.enum(['single', 'multi', 'integer', 'boolean', 'text']),
+  unit: z.string().nullable(),
+  is_filterable: z.boolean(),
+  is_active: z.boolean(),
+  sort_order: z.number().int(),
+  used_count: z.number().int(),
+  options: z.array(adminOptionSchema),
+})
+
+export type AdminAttribute = z.infer<typeof adminAttributeSchema>
+export type AdminAttributeOption = z.infer<typeof adminOptionSchema>
+export type AttributeInput = Partial<{ key: string | null; label: string; scope: AdminAttribute['scope']; value_type: AdminAttribute['value_type']; unit: string | null; is_filterable: boolean; is_active: boolean; sort_order: number }>
+export type OptionInput = Partial<{ key: string | null; label: string; is_active: boolean; sort_order: number }>
+
+export const adminAttributesKey = (category: string) => ['admin', 'taxonomy', 'categories', category, 'attributes'] as const
+const attributesUrl = (category: string) => `/admin/categories/${encodeURIComponent(category)}/attributes`
+
+export async function listAttributes(category: string): Promise<AdminAttribute[]> {
+  return (await request(() => api.get(attributesUrl(category)), z.object({ data: z.array(adminAttributeSchema) }))).data
+}
+export async function createAttribute(category: string, input: AttributeInput) {
+  return (await request(() => api.post(attributesUrl(category), input), z.object({ data: adminAttributeSchema }))).data
+}
+export async function updateAttribute(category: string, id: number, input: AttributeInput) {
+  return (await request(() => api.patch(`${attributesUrl(category)}/${id}`, input), z.object({ data: adminAttributeSchema }))).data
+}
+export async function createOption(category: string, attributeId: number, input: OptionInput) {
+  return (await request(() => api.post(`${attributesUrl(category)}/${attributeId}/options`, input), z.object({ data: adminOptionSchema }))).data
+}
+export async function updateOption(category: string, attributeId: number, optionId: number, input: OptionInput) {
+  return (await request(() => api.patch(`${attributesUrl(category)}/${attributeId}/options/${optionId}`, input), z.object({ data: adminOptionSchema }))).data
 }

@@ -1,12 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BellIcon, LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
 import { useMe } from '@/hooks/use-me'
+import { useMarkRead, useUnreadCount } from '@/hooks/use-notifications'
 import { logout, meQueryKey } from '@/lib/auth/api'
+import { listNotifications, notificationsKey } from '@/lib/public/notifications'
 
 const MENU = [
   { to: '/services', label: 'Services and packages' },
@@ -122,6 +124,80 @@ function HeaderSearch() {
   )
 }
 
+const formatWhen = (value: string | null) =>
+  value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : ''
+
+/** Latest 10 notifications; mounted only while the bell menu is open, so it fetches on open. */
+function NotificationPanel() {
+  const list = useQuery({ queryKey: [...notificationsKey, 1], queryFn: () => listNotifications(1) })
+  const markRead = useMarkRead()
+  const items = list.data?.data.slice(0, 10) ?? []
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 px-3 py-1">
+        <p className="font-semibold">Notifications</p>
+        {items.some((item) => !item.read_at) && (
+          // Keeps the menu open: the panel closes on any other click.
+          <button type="button" onClick={(event) => { event.stopPropagation(); markRead.mutate(null) }} className="min-h-11 rounded-md px-2 text-sm font-semibold text-brand-strong hover:bg-muted">
+            Mark all as read
+          </button>
+        )}
+      </div>
+      {list.isError ? (
+        <p role="alert" className="px-3 py-2 text-sm text-destructive">We could not load your notifications.</p>
+      ) : list.isPending ? (
+        <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Loading…</p>
+      ) : items.length === 0 ? (
+        <p className="px-3 py-2 text-sm text-muted-foreground">You have no notifications yet.</p>
+      ) : (
+        <ul className="max-h-96 overflow-y-auto">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Link
+                href={item.link ?? '/account/notifications'}
+                onClick={() => { if (!item.read_at) markRead.mutate(item.id) }}
+                className="block min-h-11 rounded-md px-3 py-2 hover:bg-muted"
+              >
+                <span className={`block text-sm ${item.read_at ? '' : 'font-semibold'}`}>
+                  {!item.read_at && <span className="sr-only">Unread: </span>}{item.title}
+                </span>
+                <span className="block text-sm text-muted-foreground">{item.body}</span>
+                <span className="block text-xs text-muted-foreground">{formatWhen(item.created_at)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <hr className="my-2 border-border" />
+      <Link href="/account/notifications" className={menuItem}>See all notifications</Link>
+    </>
+  )
+}
+
+/** Header bell with the unread count as text (WP-2.7). In-app only: no email, push or sockets. */
+function NotificationBell() {
+  const unread = useUnreadCount(true).data ?? 0
+  return (
+    <HeaderMenu
+      label={`Notifications, ${unread} unread`}
+      buttonClass="relative flex size-11 items-center justify-center rounded-full hover:bg-muted"
+      panelClass="w-80 max-w-[calc(100vw-2rem)]"
+      trigger={
+        <>
+          <BellIcon aria-hidden="true" className="size-5" />
+          {unread > 0 && (
+            <span aria-hidden="true" className="absolute top-1 right-1 min-w-5 rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground">
+              {unread > 9 ? '9+' : unread}
+            </span>
+          )}
+        </>
+      }
+    >
+      <NotificationPanel />
+    </HeaderMenu>
+  )
+}
+
 /** Signed-in supplier: "Share work" pill and avatar menu (business name, sections, sign out). */
 function SupplierAccount() {
   const { active } = useActiveBusiness()
@@ -134,6 +210,7 @@ function SupplierAccount() {
   return (
     <>
       <Link href={photos} className={`hidden sm:inline-flex ${pill}`}>Share work</Link>
+      <NotificationBell />
       <HeaderMenu label="Account menu" trigger={logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}>
         <Link href={active ? `/supplier/${active.slug}` : '/supplier/profile'} className="block rounded-md px-3 py-2 hover:bg-muted">
           <span className="block truncate font-semibold">{name}</span>
@@ -147,6 +224,7 @@ function SupplierAccount() {
         <hr className="my-2 border-border" />
         <Link href="/account/saved" className={menuItem}>Saved</Link>
         <Link href="/account/inquiries" className={menuItem}>My inquiries</Link>
+        <Link href="/account/notifications" className={menuItem}>Notifications</Link>
         <Link href="/account" className={menuItem}>Account settings</Link>
         <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
         <SignOutItem to="/supplier/login" />
@@ -158,15 +236,20 @@ function SupplierAccount() {
 /** Signed-in customer: avatar menu with account settings and sign out (WP-2.1). */
 function CustomerAccount({ name }: { name: string }) {
   return (
+    <>
+    <NotificationBell />
     <HeaderMenu label="Account menu" trigger={name.charAt(0).toUpperCase()}>
       <p className="truncate px-3 py-2 font-semibold">{name}</p>
       <hr className="my-2 border-border" />
       <Link href="/account/saved" className={menuItem}>Saved</Link>
       <Link href="/account/inquiries" className={menuItem}>Inquiries</Link>
+      <Link href="/account/event-requests" className={menuItem}>Event requests</Link>
+      <Link href="/account/notifications" className={menuItem}>Notifications</Link>
       <Link href="/account" className={menuItem}>Account settings</Link>
       <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
       <SignOutItem to="/" />
     </HeaderMenu>
+    </>
   )
 }
 

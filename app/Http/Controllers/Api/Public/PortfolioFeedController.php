@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\Public;
 use App\Enums\PortfolioItemType;
 use App\Http\Controllers\Controller;
 use App\Models\PortfolioItem;
+use App\Models\SearchLog;
 use App\Models\Supplier;
+use App\Support\Discovery\AttributeFilter;
 use App\Support\Media\ImageSrcset;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -34,6 +36,9 @@ class PortfolioFeedController extends Controller
             'event' => ['sometimes', 'string', 'max:160'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
+            // Category details and guests (WP-2.12, §6): supplier-level, like the other supplier filters; `attr` needs `category`.
+            'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
+            'attr' => ['sometimes', 'string', 'max:500'],
             // Visitor-chosen order (owner decision 2026-12-21, Behance's sort menu). The default stays newest first.
             'sort' => ['sometimes', 'string', 'in:newest,appreciated,viewed'],
             // "Best of foreventsPh" (WP-2.4): admin picks only, newest pick first. Never changes the default order.
@@ -41,10 +46,12 @@ class PortfolioFeedController extends Controller
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:48'],
             'cursor' => ['sometimes', 'string', 'max:500'],
         ]);
+        $parsed = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
+        $filters['attributes'] = $parsed['supplier'];
         $curated = $request->boolean('curated');
         $sort = $curated ? 'newest' : ($filters['sort'] ?? 'newest');
 
-        $page = PortfolioItem::query()
+        $feed = PortfolioItem::query()
             ->publiclyVisible()
             // The feed is photos only; video links show on the supplier's Work tab (WP-2.10).
             ->where('item_type', PortfolioItemType::Image)
@@ -57,8 +64,16 @@ class PortfolioFeedController extends Controller
                     ->whereHas('album', fn (Builder $a) => $tagged($a)->whereHas('eventType', $event))
                     ->orWhere(fn (Builder $loose) => $loose->whereDoesntHave('album', $tagged)->whereHas('supplier.eventTypes', $event)));
             })
+            // Album tags (WP-2.13, §6): a photo matches when its visible album carries the tag; OR within one
+            // detail, AND across details. Narrow only.
+            ->when($parsed['album'] !== [], fn (Builder $q) => $q->whereHas('album', function (Builder $a) use ($parsed) {
+                $a->where('visibility', 'visible');
+                foreach ($parsed['album'] as $optionIds) {
+                    $a->whereHas('tagOptions', fn (Builder $o) => $o->whereIn('category_attribute_options.id', $optionIds));
+                }
+            }))
             ->whereHas('supplier', function (Builder $q) use ($filters) {
-                $q->matchingDiscovery(Arr::only($filters, ['q', 'location', 'max_price', 'verified']));
+                $q->matchingDiscovery(Arr::only($filters, ['q', 'location', 'max_price', 'verified', 'guests', 'attributes']));
                 if (! empty($filters['exclude_supplier'])) {
                     $q->where('slug', '!=', $filters['exclude_supplier']);
                 }
@@ -81,8 +96,14 @@ class PortfolioFeedController extends Controller
             ->when($curated, fn (Builder $q) => $q->whereNotNull('curated_at')->orderByDesc('curated_at'))
             ->when($sort === 'appreciated', fn (Builder $q) => $q->orderByDesc('appreciations_count'))
             ->when($sort === 'viewed', fn (Builder $q) => $q->orderByDesc('views_count'))
-            ->orderByDesc('id')
-            ->cursorPaginate((int) ($filters['per_page'] ?? 24));
+            ->orderByDesc('id');
+        $page = $feed->cursorPaginate((int) ($filters['per_page'] ?? 24));
+
+        // Admin search insights (WP-3.5): the first page of a visitor's search or filter only; endless-scroll
+        // pages, More Like This and Best of are not searches.
+        if (! isset($filters['cursor']) && ! isset($filters['exclude_supplier']) && ! $curated) {
+            SearchLog::record('work', $filters, fn () => $feed->count());
+        }
 
         // Which of these photos the signed-in visitor appreciated: one query per page (WP-2.3).
         $user = $request->user('sanctum');

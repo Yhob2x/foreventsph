@@ -2,10 +2,14 @@
 
 namespace App\Http\Resources\Public;
 
+use App\Enums\CategoryAttributeScope;
 use App\Enums\PortfolioItemType;
+use App\Models\CategoryAttribute;
 use App\Support\Media\ImageSrcset;
 use App\Support\Media\VideoLink;
 use App\Support\Suppliers\FacebookMessengerUrl;
+use App\Support\Suppliers\OfferingSpecs;
+use App\Support\Suppliers\SupplierDetails;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
@@ -27,6 +31,9 @@ class PublicSupplierResource extends JsonResource
             ? DB::table('portfolio_appreciations')->where('user_id', $user->id)
                 ->whereIn('portfolio_item_id', $supplier->portfolioItems->pluck('id'))->pluck('portfolio_item_id')->flip()
             : collect();
+        $portfolio = $supplier->relationLoaded('portfolioItems') ? $this->portfolio($appreciated) : collect();
+        $albums = $supplier->relationLoaded('portfolioAlbums') && $supplier->relationLoaded('portfolioItems') ? $this->albums($portfolio) : null;
+        $definitions = $this->definitions();
 
         return [
             'slug' => $supplier->slug,
@@ -54,6 +61,10 @@ class PublicSupplierResource extends JsonResource
             'categories' => $this->whenLoaded('categories', fn () => $supplier->categories->map(fn ($category) => [
                 'slug' => $category->slug, 'name' => $category->name, 'icon_key' => $category->icon_key,
             ])->values()),
+            // Profile emphasis from the primary category, and supplier-declared details (WP-2.12, §7).
+            'presentation' => $this->whenLoaded('categories', fn () => $supplier->categories->first()?->presentation?->value ?? 'gallery'),
+            'highlights' => $this->whenLoaded('categories', fn () => SupplierDetails::highlights($supplier)),
+            'attributes' => $this->whenLoaded('categories', fn () => SupplierDetails::grouped($supplier)),
             'event_types' => $this->whenLoaded('eventTypes', fn () => $supplier->eventTypes->map(fn ($event) => [
                 'slug' => $event->slug, 'name' => $event->name,
             ])->values()),
@@ -64,6 +75,9 @@ class PublicSupplierResource extends JsonResource
                 'price_from' => $service->price_from,
                 'price_to' => $service->price_to,
                 'price_unit' => $service->price_unit?->value,
+                // Display-only specs and the cover of a linked album (WP-2.13, §5.4).
+                'specs' => OfferingSpecs::labeled($service->specs, $service->supplier_category_id, $definitions->get(CategoryAttributeScope::Service->value, collect())),
+                'cover' => $this->serviceCover($service->id, $albums),
             ])->values()),
             'packages' => $this->whenLoaded('packages', fn () => $supplier->packages->map(fn ($package) => [
                 'name' => $package->name,
@@ -76,10 +90,17 @@ class PublicSupplierResource extends JsonResource
                 'min_guests' => $package->min_guests,
                 'max_guests' => $package->max_guests,
                 'inclusions' => $package->inclusions,
+                // The linked service's unit, so a menu reads "per head" only when the supplier priced it so (WP-2.13).
+                'price_unit' => $package->service?->is_active ? $package->service->price_unit?->value : null,
+                'specs' => OfferingSpecs::labeled($package->specs, $package->supplier_category_id, $definitions->get(CategoryAttributeScope::Package->value, collect())),
             ])->values()),
-            'portfolio' => $this->whenLoaded('portfolioItems', fn () => $this->portfolio($appreciated)->values()),
-            'albums' => $this->when($supplier->relationLoaded('portfolioAlbums') && $supplier->relationLoaded('portfolioItems'),
-                fn () => $this->albums($this->portfolio($appreciated))),
+            'portfolio' => $this->whenLoaded('portfolioItems', fn () => $portfolio->values()),
+            'albums' => $this->when($albums !== null, fn () => $albums->map(function (array $album) use ($definitions) {
+                $tags = $this->albumTags($album['_model'], $definitions->get(CategoryAttributeScope::Album->value, collect()));
+                unset($album['_model']);
+
+                return $album + ['tags' => $tags];
+            })->values()),
             // Real totals over public photos and saves; display only, never ranking (WP-2.3).
             'appreciations' => (int) ($supplier->public_appreciations ?? 0),
             'saves' => (int) ($supplier->saves_count ?? 0),
@@ -107,7 +128,7 @@ class PublicSupplierResource extends JsonResource
 
     /**
      * Public portfolio items keyed by row id (internal only): photos with a public variant, and video
-     * links (an embed, never a third-party thumbnail, UI_UX �19). Album details only for visible albums.
+     * links (an embed, never a third-party thumbnail, UI_UX §19). Album details only for visible albums.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -165,10 +186,57 @@ class PublicSupplierResource extends JsonResource
                 'event_month' => $album->event_month?->format('Y-m'),
                 'category' => $album->category ? ['slug' => $album->category->slug, 'name' => $album->category->name] : null,
                 'cover' => $cover === null ? null : ['url' => $cover['image_url'], 'srcset' => $cover['srcset']],
+                'layout' => $album->layout->value,
                 'items' => $items->pluck('id')->values(),
                 'count' => $items->count(),
+                '_model' => $album, // internal; removed before output
             ];
         })->filter()->values();
+    }
+
+    /**
+     * Active album, service and package definitions of the supplier's active categories, by scope (WP-2.13).
+     *
+     * @return Collection<string, Collection<int, CategoryAttribute>>
+     */
+    private function definitions(): Collection
+    {
+        $supplier = $this->resource;
+        if (! $supplier->relationLoaded('categories') || ! ($supplier->relationLoaded('services') || $supplier->relationLoaded('packages') || $supplier->relationLoaded('portfolioAlbums'))) {
+            return collect();
+        }
+
+        return CategoryAttribute::query()->whereIn('supplier_category_id', $supplier->categories->pluck('id'))
+            ->whereIn('scope', [CategoryAttributeScope::Album->value, CategoryAttributeScope::Service->value, CategoryAttributeScope::Package->value])
+            ->where('is_active', true)->orderBy('sort_order')->orderBy('id')
+            ->with(['options' => fn ($q) => $q->where('is_active', true)])->get()
+            ->groupBy(fn (CategoryAttribute $attribute) => $attribute->scope->value);
+    }
+
+    /**
+     * Tag labels that still apply: active options of active album attributes of the album's category, or of
+     * the supplier's categories when it has none.
+     *
+     * @param  Collection<int, CategoryAttribute>  $definitions
+     * @return list<string>
+     */
+    private function albumTags($album, Collection $definitions): array
+    {
+        if (! $album->relationLoaded('tagOptions')) {
+            return [];
+        }
+        $chosen = $album->tagOptions->pluck('id')->flip();
+        $scoped = $album->supplier_category_id === null ? $definitions
+            : $definitions->where('supplier_category_id', $album->supplier_category_id);
+
+        return $scoped->flatMap(fn (CategoryAttribute $attribute) => $attribute->options
+            ->filter(fn ($option) => $chosen->has($option->id))->pluck('label'))->values()->all();
+    }
+
+    /** Cover of the first visible album linked to this service that has a public photo (§5.4). */
+    private function serviceCover(int $serviceId, ?Collection $albums): ?array
+    {
+        return $albums?->first(fn (array $album) => (int) $album['_model']->supplier_service_id === $serviceId && $album['cover'] !== null)['cover'] ?? null;
     }
 
     public static function publicMediaUrl($media): ?string

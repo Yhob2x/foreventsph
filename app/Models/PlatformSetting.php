@@ -17,4 +17,10 @@ class PlatformSetting extends Model
             'is_public' => 'boolean',
         ];
     }
+
+    /** The stored value, or the default when the row is missing (e.g. seeder not run yet). */
+    public static function valueOf(string $key, mixed $default = null): mixed
+    {
+        return static::query()->where('setting_key', $key)->first()?->value ?? $default;
+    }
 }

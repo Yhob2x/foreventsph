@@ -149,7 +149,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `verification-resend` | user | 6/hour | 1 |
 | `inquiries` | IP **and** contact (email/mobile) [R] | Proposed: 5/hour per IP, 3/day per contact per supplier; configured, pending route attachment and owner confirmation | 1 |
 | `uploads` | authenticated user id (IP fallback) | 10/min [implemented WP-1.6] | 1 |
-| `reports` | IP / user | 10/day | 1 |
+| `reports` | IP **and** signed-in user | 5/hour each [implemented WP-2.11] | 2 |
 | `contact` (site contact form) | IP | 5/hour | 1 |
 | `inquiry-messages` | user | 30/hour | 2 |
 | `event-requests` | user | 5/day | 2 |
@@ -323,10 +323,10 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 | GET | `/auth/email/verify/{user}/{hash}` | signed query (`expires`, `signature`) | `200` `{ message, already_verified }`; no session needed | `403` (bad signature or hash), `404` |
 | GET | `/me` | — | `200` `{ data: Me }` | `401`, `403 ACCOUNT_SUSPENDED` |
 | PATCH | `/me` | `name` (2–100), `mobile_number?` (`09XXXXXXXXX` or `+639XXXXXXXXX`; spaces and dashes removed; empty clears it). Email is not editable (comes from Google) | `200` `{ data: Me }` (WP-2.1) | `401`, `422` |
-| GET | `/me/export` | — | `200` `{ data: { exported_at, account, profile, interests, favorites, appreciations: [{ photo_id, supplier, appreciated_at }], inquiries: [{ id, supplier, contact_name, contact_email, contact_mobile, event_type, event_date, location, guest_count, budget, message, status, sent_at }], businesses } }` with `Content-Disposition: attachment`; audit `account.data_exported` (WP-2.1; appreciations WP-2.3; inquiries WP-2.6, a spam-flagged one shows status `new`). The 30-day purge deletes the user's appreciations and lowers the photos' counts, and clears `customer_user_id` on their inquiries; the supplier keeps the inquiry (Q-05) | `401` |
+| GET | `/me/export` | — | `200` `{ data: { exported_at, account, profile, interests, favorites, appreciations: [{ photo_id, supplier, appreciated_at }], inquiries: [{ id, supplier, contact_name, contact_email, contact_mobile, event_type, event_date, location, guest_count, budget, message, status, sent_at }], event_requests, notifications: [{ type, title, body, read_at, created_at }], content_reports: [{ id, target_type, supplier, photo_id, reason, details, reporter_email, status, reported_at }], businesses } }` with `Content-Disposition: attachment`; audit `account.data_exported` (WP-2.1; appreciations WP-2.3; inquiries WP-2.6, a spam-flagged one shows status `new`; notifications and content reports filed while signed in WP-2.9, never the admin's resolution note). The 30-day purge deletes the user's appreciations and lowers the photos' counts, clears `customer_user_id` on their inquiries (the supplier keeps the inquiry, Q-05) and clears `reporter_user_id` and `reporter_email` on reports they filed | `401` |
 | GET | `/me/inquiries` | `page?` | `200` `{ data: [{ id (inquiry ULID), supplier: { name, slug (null when no longer listed), logo_url (null when none or not listed) }, event_type, event_date, created_at, status: sent\|seen\|replied\|closed }], meta: { current_page, last_page, per_page (20), total } }`, newest first, own rows only (WP-2.6). Status mapping `new→sent`, `viewed→seen`, `responded→replied`, `closed→closed`; spam-flagged rows show `sent`. Never returns IP hash, spam fields, outcome or contact details | `401`, `403 ACCOUNT_SUSPENDED` |
 | PUT | `/me/interests` | `categories: string[]` (active category slugs, max 20; `[]` clears) | `200` `{ data: Me }`; replaces the set. Targets only the user's own "For you" feed (WP-2.1) | `401`, `422` |
-| DELETE | `/me` | `confirm: true` | `204`; status `deactivated`, `deletion_requested_at` set, signed out; audit `account.deletion_requested`. `account:purge-deleted` (daily) anonymizes and soft-deletes the account 30 days later; audit `account.purged` (WP-2.1) | `401`, `409 SUPPLIER_ACCOUNT` (member of a supplier business), `409 ADMIN_ACCOUNT`, `422` |
+| DELETE | `/me` | `confirm: true` | `204`; status `deactivated`, `deletion_requested_at` set, signed out; audit `account.deletion_requested`. Live event requests are cancelled at once, so their leads and pending proposals expire (WP-3.6). `account:purge-deleted` (daily) anonymizes and soft-deletes the account 30 days later; audit `account.purged` (WP-2.1) | `401`, `409 SUPPLIER_ACCOUNT` (member of a supplier business), `409 ADMIN_ACCOUNT`, `422` |
 
 `Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (category slugs), roles: string[], suppliers: [{ id (supplier ULID), name, slug, status, role }] }`.
 
@@ -441,12 +441,12 @@ All endpoints are under `/api/v1/supplier/businesses/{supplier}`, protected by `
 | Method | Path | Body / behaviour | Success |
 |---|---|---|---|
 | GET | `/{supplier}/albums` | All non-deleted albums, ordered by `sort_order` | `200 { data: Album[] }` |
-| POST | `/{supplier}/albums` | `title` (required, ≤150), optional `description` (≤5000), `event_type` (active event-type slug), `location` (active location slug, Negros only by data), `event_month` (`YYYY-MM`), `category` (slug of one of this business's active categories), `service` (ULID of this business's service), `visibility` (`visible`/`hidden`), `layout` (`gallery` only until WP-2.13) | `201 { data: Album }` |
+| POST | `/{supplier}/albums` | `title` (required, ≤150), optional `description` (≤5000), `event_type` (active event-type slug), `location` (active location slug, Negros only by data), `event_month` (`YYYY-MM`), `category` (slug of one of this business's active categories), `service` (ULID of this business's service), `visibility` (`visible`/`hidden`), `layout` (`gallery`\|`pairs`, WP-2.13), `tags` (WP-2.13, §5.15) | `201 { data: Album }` |
 | PATCH | `/{supplier}/albums/{album}` | Any field above, plus `cover` (ULID of an item in this album, or `null`; anything else → 422 on `cover`) | `200 { data: Album }` |
 | PATCH | `/{supplier}/albums/reorder` | `albums: [ULID, ...]`, the complete ordered list | `204` |
 | DELETE | `/{supplier}/albums/{album}` | Soft delete; its items become loose items and the cover is cleared, in one transaction | `204` |
 
-**Album resource fields:** `id`, `title`, `description`, `event_type` (slug), `location` (slug), `event_month` (`YYYY-MM`), `category` (slug), `service` (ULID), `cover` (item ULID), `layout`, `visibility`, `sort_order`, `items_count`. Moving an item out of an album, or deleting it, clears any cover that pointed at it. Tests: `tests/Feature/Api/PortfolioAlbumsApiTest.php`.
+**Album resource fields:** `id`, `title`, `description`, `event_type` (slug), `location` (slug), `event_month` (`YYYY-MM`), `category` (slug), `service` (ULID), `cover` (item ULID), `layout`, `tags` (WP-2.13), `visibility`, `sort_order`, `items_count`. Moving an item out of an album, or deleting it, clears any cover that pointed at it. Tests: `tests/Feature/Api/PortfolioAlbumsApiTest.php`.
 
 Test coverage: `tests/Feature/Api/SupplierPortfolioApiTest.php` covers private original storage, queued processing, WebP output, JPEG EXIF orientation and metadata stripping, MIME rejection, rights attestation, Free-plan cap, management, reorder, soft deletion and cross-business access.
 
@@ -458,7 +458,7 @@ All endpoints are public and use published supplier slugs. A supplier is discove
 
 | Method | Path | Query / behaviour | Success |
 |---|---|---|---|
-| GET | `/suppliers` | `q`, `category`, `location`, `event`, `max_price`, `verified`, `sort`, `page`, `per_page` | `200` paginated `data` |
+| GET | `/suppliers` | `q`, `category`, `location`, `event`, `max_price`, `verified`, `guests`, `attr` (WP-2.12, §5.14), `sort`, `page`, `per_page` | `200` paginated `data` |
 | GET | `/categories/{slug}/suppliers` | Category-scoped listing; accepts the other discovery filters | `200` paginated `data` |
 | GET | `/locations/{slug}/suppliers` | Service-area listing; a province includes its active direct city/municipality children | `200` paginated `data` |
 | GET | `/suppliers/{slug}` | Public business profile, active services/packages, service areas, event types, ready/approved/visible portfolio images and video links, and event albums | `200 { data: Supplier }`; `404` when ineligible |
@@ -510,7 +510,192 @@ The route accepts guests, but only for publicly eligible suppliers with a conver
 
 The endpoint validates and stores consent against the current `inquiry.share_with_supplier` consent version, keeps `contact_verified_at` null, hashes the request IP with the application key, applies the named `inquiries` limiter and flags suspicious submissions as spam. Spam-flagged rows are excluded from the supplier inbox; no manual spam-review queue is part of this increment. No customer email verification or email notification is used. The client copies a formatted summary and opens Messenger; the customer manually pastes and sends. Clipboard and popup failures have a visible manual fallback. The seeded consent wording remains draft pending OD-11 legal/DPO review; do not enable real customer use until that gate is approved.
 
+### 5.13 Content reports — implemented (WP-2.11)
+
+| Method | Path | Access | Body / query | Success |
+|---|---|---|---|---|
+| POST | `/reports` | public (optional session user), `throttle:reports` | `target_type` (`portfolio_item` \| `supplier`), `target` (item ULID or supplier slug), `reason` (`copyright`, `impersonation`, `inappropriate`, `spam`, `fraud`, `other`), `details` (max 1000; required when `reason=other`), `reporter_email` (optional) | `202` `{ data: { message: "Thanks — an admin will review this." } }` |
+| GET | `/admin/reports?status=open\|in_review\|actioned\|dismissed&page=` | `suppliers.moderate` | default `open`; 20 per page, newest first | `200` list + `meta` |
+| POST | `/admin/reports/{report:ulid}/dismiss` | `suppliers.moderate` | `note` (5–2000) | `200` `{ data: { resolved_count } }` |
+| POST | `/admin/reports/{report:ulid}/action` | `suppliers.moderate` | `action` (`remove_item` \| `suspend_supplier`), `note` (5–2000) | `200` `{ data: { resolved_count } }` |
+
+- Only publicly visible targets can be reported (`PortfolioItem::publiclyVisible`, `Supplier::publiclyEligible`); anything else is `404`.
+- A signed-in active user is stored as `reporter_user_id` and, without `reporter_email`, their account email. The IP is stored as an HMAC (app key), like inquiries.
+- A repeat from the same reporter (user id or IP hash) on a target that still has an unresolved report returns `202` without a second row. No email is sent.
+- List rows: `id` (ULID), `status`, `reason`, `details`, `reporter_email` (admins only), `created_at`, `resolved_at`, `resolution_note`, `open_reports_on_target`, `target { type, supplier { id, name, slug, status }, item { id, type, caption, thumb_url, moderation_status } | null }`. No sequential ids, no IP hash.
+- Resolving sets `status`, `resolved_by_user_id`, `resolved_at`, `resolution_note` on this report **and every other unresolved report on the same target**, in one transaction. `remove_item` (photo/video reports only, else `422 NOT_A_PORTFOLIO_ITEM`) sets the item's `moderation_status = removed`, so it leaves the feed and profile. `suspend_supplier` calls the existing suspend transition (`SupplierVerificationService::publicationDecision`) with the note as reason; an already suspended supplier is left as is. A resolved report returns `409 REPORT_ALREADY_RESOLVED`.
+- Audit: `content_report.dismissed` / `content_report.actioned` (action, target type, supplier id, item id, resolved report ids), `portfolio.removed`, and `supplier.suspended` from the existing flow. No reporter email.
+- The supplier's own portfolio list already returns `moderation_status`; a removed item shows "Removed by foreventsPh" and keeps its cap slot until deleted. Suppliers never see reports or reporters.
+
+### 5.14 Category details, guests filter and presentation — implemented (WP-2.12)
+
+Category architecture §5–§7 (`docs/audit/foreventsph-category-portfolio-architecture.md`). This section covers the `supplier` scope; album, service and package scopes are in §5.15 (WP-2.13).
+
+**Public**
+
+| Method | Path | Query / behaviour | Success |
+|---|---|---|---|
+| GET | `/categories/{slug}` | Adds `presentation` (`gallery`\|`menu`\|`venue`\|`catalog`\|`performer`), `guest_filter` (true for menu/venue presentations and `event-coordinators`) and `filters[] { key, label, value_type, options[] { key, label } }` (active, filterable, supplier-scope details with active options; booleans have no options). The list endpoint `/categories` adds `presentation` only | `200 { data }` |
+| GET | `/suppliers`, `/categories/{slug}/suppliers`, `/locations/{slug}/suppliers` | New `guests` (integer 1–65535) and `attr` (`key:option,key2:option`, max 500 chars) | `200` paginated |
+| GET | `/portfolio` | Same `guests` and `attr`, supplier-level (a photo matches when its supplier does); `attr` needs `category` | `200` |
+
+- `guests=N` keeps suppliers with an active, non-deleted package where `max_guests >= N`, or `max_guests IS NULL AND min_guests <= N`, **and** suppliers whose active packages state no guest numbers. With `sort=relevance` (default) the matches come first; other sorts keep their own order. Index `supplier_packages(supplier_id, is_active, max_guests)`.
+- `attr`: needs exactly one category (`category` param, or the category route); otherwise `422` on `attr`. At most 6 pairs. Options of one detail are OR, different details AND; a boolean detail takes `key:yes`. Unknown or inactive keys, non-filterable details and unknown options are `422` field messages on `attr`. Details only narrow the list; they never change the relevance order.
+- `PublicSupplierResource` (cards and profile) adds `presentation` (the primary category's), `highlights` (strings, primary category, admin order; for menu/venue presentations a first "Serves up to N guests" / "Up to N guests" from the largest active package `max_guests`) and `attributes[] { category { slug, name }, items[] { key, label, values[] } }` per assigned active category. Values of inactive details or options are left out. No ids. All of it is shown "as stated by the supplier"; the Verified badge does not cover it.
+
+**Supplier** (`role:supplier`, `SupplierPolicy`; non-members `404`)
+
+| Method | Path | Body | Success |
+|---|---|---|---|
+| GET | `/supplier/businesses/{ulid}/attributes` | — | `200 { data: [{ slug, name, presentation, is_primary, attributes[] { key, label, value_type, unit, options[] { key, label }, value } }] }` per assigned active category, primary first |
+| PUT | `/supplier/businesses/{ulid}/attributes` | `category` (slug of one of this business's active categories), `values` (object: detail key → value; keys left out are cleared). `single`: option key; `multi`: list of option keys; `integer`: whole number 0–1,000,000; `boolean`: `true`/`false` | `200` same as GET |
+
+- `422`: `category` (not this business's), `values` (unknown key), `values.{key}` (wrong type, inactive or foreign option, negative number). Suspended businesses `403 SUPPLIER_SUSPENDED`.
+- Runs in a transaction with a supplier row lock; audited `supplier.attributes_replaced` (`category_id`, `attribute_ids` only).
+- `PUT /categories` (selection) now deletes the removed categories' detail values in the same transaction.
+- The business resource's `categories[]` add `presentation`; `completeness.missing` may include a **non-scored** item `{ key: "attributes", label: "Add details for {main category}" }` while the main category has active details and none are set. The score is unchanged.
+
+**Admin** (`can:taxonomy.manage`; scoped bindings: a detail must belong to the category, a choice to the detail, else `404`)
+
+| Method | Path | Body | Success |
+|---|---|---|---|
+| GET | `/admin/categories/{slug}/attributes` | — | `200 { data: [{ id, key, label, scope, value_type, unit, is_filterable, is_active, sort_order, used_count, options[] { id, key, label, is_active, sort_order, used_count } }] }` |
+| POST | `/admin/categories/{slug}/attributes` | `label` (required), `value_type` (required: `single`\|`multi`\|`integer`\|`boolean`), optional `key` (slug, unique per category; generated from the label), `unit` (≤16), `is_filterable`, `is_active`, `sort_order`, `scope` (`supplier` only) | `201 { data }` |
+| PATCH | `/admin/categories/{slug}/attributes/{id}` | `label`, `unit`, `is_filterable`, `is_active`, `sort_order` (`key` and `value_type` are fixed) | `200 { data }` |
+| POST | `/admin/categories/{slug}/attributes/{id}/options` | `label` (required), optional `key`, `sort_order`, `is_active`; single/multi details only | `201 { data }` |
+| PATCH | `/admin/categories/{slug}/attributes/{id}/options/{optionId}` | `label`, `is_active`, `sort_order` | `200 { data }` |
+
+- No delete: details and choices are deactivated. At most 3 active filterable details per category; `integer` details cannot be filters (`422 is_filterable`).
+- `PATCH /admin/categories/{slug}` and `POST /admin/categories` accept `presentation`; the admin category resource returns it.
+- Audit: `taxonomy.attribute.created/updated`, `taxonomy.attribute_option.created/updated` (ids and field names).
+
+### 5.15 Album tags, service/package specs, before/after — implemented (WP-2.13)
+
+Category architecture §5.3–§5.4, §6, §7. Tests: `tests/Feature/Api/CatalogSpecsAlbumTagsApiTest.php`.
+
+**Admin** (`/admin/categories/{slug}/attributes`, as §5.14)
+- `POST` accepts `scope`: `supplier` (default), `album`, `service`, `package`; fixed after creation. `value_type` adds `text` (short text). `album` allows only `single`/`multi`; `text` only `service`/`package` (else `422 value_type`).
+- `is_filterable` only for `supplier` and `album` (else `422 is_filterable`); the cap of 3 active filters per category counts both scopes. `used_count` adds album tags to supplier values.
+
+**Supplier** (`role:supplier`, `SupplierPolicy`; non-members `404`)
+- `GET /supplier/businesses/{ulid}/attributes`: each category entry adds `album_attributes[]`, `service_attributes[]`, `package_attributes[]` (`{ key, label, value_type, unit, options[] { key, label } }`, active only; no values).
+- Albums `POST`/`PATCH`: `tags` (list of `attribute-key:option-key`, ≤30, distinct; `[]` clears; left out = unchanged). Allowed: active options of active `album` details of the album's category, or of the business's active categories when the album has none (primary first; the first matching key wins). A `single` detail takes one option. Otherwise `422 tags`. Changing `category` without `tags` keeps only the tags that still apply. `layout` accepts `pairs`. Album resource returns `tags` in the same form. Audited field `tags` (no values).
+- Services and packages `POST`/`PATCH`: `specs` (object: key → value, ≤30 keys, or `null`; replaces all specs). Checked against active `service` (or `package`) details of the row's category: unknown key → `422 specs`; `integer` whole number 0–1,000,000, `boolean`, `text` 1–120 characters (trimmed), `single` option key, `multi` list of option keys → else `422 specs.{key}`. A package without a category takes no specs. Changing the category without `specs` clears them. Resources return `specs` (object or `null`).
+
+**Public**
+- `GET /suppliers/{slug}`: `services[]` add `specs[] { label, value, unit }` (active definitions only, admin order; stale or deactivated keys are left out; `unit` only for numbers) and `cover { url, srcset } | null` (cover of the first visible album linked through `portfolio_albums.supplier_service_id` that has a public photo). `packages[]` add `specs[]` and `price_unit` (the linked active service's unit, else `null`). `albums[]` add `layout` and `tags` (option labels that still apply).
+- `GET /categories/{slug}`: `filters[]` include filterable `album` details.
+- `attr` (§5.14) accepts filterable album details. `GET /portfolio`: a photo matches when its visible album carries the option (options of one detail OR, details AND). `GET /suppliers` (and category/location lists): a supplier matches when one of its visible albums carries it. Never changes the order.
+- Rights attestation `422` message for portfolio photos and video links: "Confirm that you own or may use this work and have consent from the people shown to publish it." (OD-11 wording item).
+
 ---
+### 5.16 Event requests — implemented (WP-2.5)
+
+Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers never read requests; since WP-3.2 they read their own leads (§5.16b, limited fields). All bodies are JSON; dates are `Y-m-d`.
+
+| Method | Path | Access | Body / query | Success |
+|---|---|---|---|---|
+| GET | `/me/event-requests?page=` | active customer (`role:customer`) | 20 per page, newest first, own rows only | `200` `{ data: EventRequest[], links, meta }` |
+| POST | `/me/event-requests` | active customer, `throttle:event-requests` (5 saved per day per account; validation errors do not count) | `categories` (1–5 distinct active category slugs), `event_type` (active slug), `event_date` (today or later), `location` (active city/municipality slug), `guest_count` (1–65535), `budget_total` (optional, ≥0), `notes` (optional, ≤2000), `consent` (accepted) | `201` `{ data: EventRequest }` |
+| GET | `/me/event-requests/{ulid}` | owner | — | `200`; another customer's request is `404` |
+| POST | `/me/event-requests/{ulid}/cancel` | owner | — | `200`; not live → `409 EVENT_REQUEST_NOT_OPEN` |
+| GET | `/admin/event-requests` | `event-requests.moderate` | `status`, `category` (slug), `location` (slug), `date_from`, `date_to`, `page` | `200` list + `meta` (no customer data) |
+| GET | `/admin/event-requests/{ulid}` | `event-requests.moderate` | — | `200` list row + `admin_note`, `consent_given_at`, `customer { name, email, mobile_number }`, `matched_at`, `leads [{ supplier { name, slug }, category, status, distributed_at }]`, `matches [{ supplier { name, slug }, category, is_selected, rank_position, reason }]` (WP-3.2, `lead_matches`, admins only); audited `event_request.contact_viewed` |
+| POST | `/admin/event-requests/{ulid}/close` | `event-requests.moderate` | `note` (5–2000, admin only) | `200` list row; not live → `409` |
+| POST | `/admin/event-requests/{ulid}/reject-spam` | `event-requests.moderate` | `note` (5–2000, admin only) | `200` list row; not live → `409` |
+
+- `EventRequest` (customer): `id` (ULID), `status` (`submitted`, `matching`, `open`, `closed`, `expired`, `cancelled`; `rejected_spam` reads as `closed`), `can_cancel`, `event_type { slug, name }`, `event_date`, `location { slug, name }`, `guest_count`, `budget_total` (string or null), `categories [{ slug, name }]`, `notes`, `suppliers_found` (real leads, WP-3.1), `suppliers_declined` (a count, WP-3.2), `unmatched_categories` (names; empty until matching ran), `created_at`. Never the admin note, consent ids, sequential ids or which suppliers got it.
+- Admin list row: `id`, `status` (all states), `event_type`, `event_date`, `location`, `guest_count`, `budget_total`, `categories` (names), `notes`, `created_at`.
+- Consent: the current `event_request.share_with_matched_suppliers` wording is stored as `consent_text_id` with `consent_given_at`. Missing wording → `422` on `consent`.
+- `event-requests:expire` (daily) moves `submitted`/`matching`/`open` requests with `event_date` before today to `expired`.
+- Audit: `event_request.submitted`, `.cancelled`, `.closed`, `.rejected_spam`, `.expired` (status before/after), `.contact_viewed`. No event details, notes or contact data.
+- `GET /me/export` adds `event_requests`; `account:purge-deleted` deletes them (and their leads, FK cascade).
+
+### 5.16a Matching and lead distribution — implemented (WP-3.1)
+
+| Method | Path | Access | Body / query | Success |
+|---|---|---|---|---|
+| POST | `/admin/event-requests/{ulid}/match` | `event-requests.moderate` | — | `200` `{ data: list row + matched_at + leads, meta: { new_leads } }`; not live → `409 EVENT_REQUEST_NOT_OPEN`; audited `event_request.match_requested` |
+| GET | `/admin/matching-settings` | `settings.manage` (super admin) | — | `200` `{ data: { suppliers_per_category, monthly_lead_cap } }` |
+| PUT | `/admin/matching-settings` | `settings.manage` | `suppliers_per_category` (integer 1–50), `monthly_lead_cap` (integer 1–500) | `200` same shape; audited `platform_setting.matching_updated` (before/after numbers) |
+
+- Trigger: `POST /me/event-requests` dispatches the queued `MatchEventRequest` job (unique per request). `php artisan event-requests:match {ulid?}` runs it now for one request or every live one (idempotent).
+- States: `submitted` → `matching` → `open` (≥1 lead). No match → back to `submitted` with `matched_at` set, so it stays in the admins' Submitted list (BR-158).
+- Settings (`platform_settings`, OD-15): `lead_max_suppliers_per_category` (5), `lead_monthly_cap_per_supplier` (20, calendar month in Asia/Manila); also read: `matching_require_verified` (true), `lead_budget_tolerance` (1.2).
+- One `lead_distributions` row per (request, supplier), unique; a supplier offering two requested services gets the request once.
+- Notices (in-app): supplier members `lead.new` "New event request lead for {category} in {town}." → `/supplier/leads?business={ulid}` (the Leads tab since WP-3.2); customer `event_request.matched` (real count) or `event_request.no_match` (FUNCTIONAL_REQUIREMENTS §5.2 wording). No contact data, notes or budget.
+- Audit: `event_request.matched` (status and lead count before/after; actor = admin or system).
+- `lead_matches` (WP-3.2, BR-156): one row per supplier offering a requested category, upserted on every run (unique request + category + supplier). `reason` (first failed criterion, in §8.3 order): `location`, `budget`, `guests`, `not_published`, `not_verified`, `entitlement`, `already_holding`, `lead_cap` (monthly), `cap_reached` (category already has N); `null` with `is_selected` true when the supplier holds that category's lead. `rank_position` among eligible candidates; `criteria` (rank inputs) is stored but not served. Deleted with the request (cascade).
+
+### 5.16b Supplier lead inbox — implemented (WP-3.2)
+
+| Method | Path | Access | Body / query | Success |
+|---|---|---|---|---|
+| GET | `/supplier/businesses/{supplier}/leads` | member (SupplierPolicy `view`; non-members `404`) | `status` (`delivered`, `viewed`, `declined`, `expired`), `per_page` (1–50, default 20), `page` | `200` `{ data: Lead[], meta }`, newest first |
+| GET | `/supplier/businesses/{supplier}/leads/{ulid}` | member | — | `200` `{ data: Lead }`; first open moves `delivered` → `viewed`; another supplier's lead or a deleted request → `404` |
+| POST | `/supplier/businesses/{supplier}/leads/{ulid}/decline` | member (`update`) | `reason` (optional): `not_available`, `outside_area`, `budget_too_low`, `not_a_fit`, `other` | `200` `{ data: Lead }`; declined or expired → `409 LEAD_NOT_OPEN`; audited `lead.declined` (status before/after). Free: no charge or credit change |
+
+- `Lead` (§8.5, BR-170): `id`, `status`, `category` (the service it was matched for), `event_type`, `event_date` (`Y-m-d`), `location` (town name), `guest_count`, `budget_band` (e.g. `₱30,000–₱49,999`; bands TBD by the owner, BR-172), `requested_services` (names), `notes`, `received_at`, `viewed_at`, `declined_at`, `decline_reason`. Never the customer's name, email, phone, user id, the exact budget or other recipients.
+- When a request becomes `cancelled`, `closed`, `expired`, `rejected_spam` or is deleted, its `delivered`/`viewed` leads become `expired` (a decline is kept). Leads of deleted requests are hidden.
+- No customer notice for viewed or declined; the customer's request shows `suppliers_declined` as a count.
+- Since WP-3.3: `status` may also be `responded` (a proposal was sent), the lead has `responded_at` and `proposal` (the newest `SupplierProposal` or null), and `notes` are shown with emails and phone numbers replaced by `[contact removed]` (stored text unchanged).
+
+### 5.16c Proposals — implemented (WP-3.3)
+
+Supplier routes: `auth:sanctum`, `active`, `role:supplier`, member (SupplierPolicy `update`; non-members `404`); the lead must be the business's own. Customer routes: `role:customer`, own event requests only (others `404`). One proposal per lead that is not withdrawn. Accepting is WP-3.4.
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| PUT | `/supplier/businesses/{supplier}/leads/{ulid}/proposal` | `title` (≤150), `summary?` (≤5000), `valid_until` (`Y-m-d`, today…event date), `terms_note?` (≤2000), `items` (1–30): `description` (≤500), `quantity` (>0, ≤10000, 2 dp), `unit_price` (0–999999.99, 2 dp). Totals sent by the client are ignored | `200 { data: Lead }` with `proposal.status = draft`; creates the draft or replaces it and its items | `409 PROPOSAL_NOT_DRAFT` (already sent, declined or expired), `409 LEAD_NOT_OPEN` (lead or request not live, BR-189), `422` |
+| POST | `…/leads/{ulid}/proposal/send` | — | `200 { data: Lead }`: proposal `sent`, lead `responded`; customer notice `proposal.received`; audited `proposal.sent`. Throttle `proposals` (30/hour/user) | `409 PROPOSAL_NOT_DRAFT`, `409 LEAD_NOT_OPEN`, `422 valid_until` |
+| POST | `…/leads/{ulid}/proposal/withdraw` | — | `200 { data: Lead }`: proposal `withdrawn`, lead back to `viewed`; audited `proposal.withdrawn` | `409 PROPOSAL_NOT_PENDING` |
+| GET | `/me/event-requests/{ulid}/proposals` | — | `200 { data: MyProposal[] }`, newest sent first; drafts never listed | `404` |
+| GET | `/me/proposals/{ulid}` | — | `200 { data: MyProposal }`; first open moves `sent` → `viewed` | `404` |
+| POST | `/me/proposals/{ulid}/decline` | `reason?` (≤255) | `200 { data: MyProposal }`; supplier notice `proposal.declined`; audited `proposal.declined` (states only) | `409 PROPOSAL_NOT_PENDING`, `422` |
+
+- `SupplierProposal` (supplier): `id`, `status` (`draft`, `sent`, `viewed`, `declined`, `expired`, `withdrawn`), `title`, `summary`, `items [{ description, quantity, unit_price, line_total }]` (strings, 2 dp), `total_amount`, `currency` (`PHP`), `valid_until`, `terms_note`, `sent_at`, `viewed_at`, `declined_at`, `decline_reason` (contact masked), `withdrawn_at`, `expired_at`, `updated_at`. Never customer data.
+- `MyProposal` (customer): `id`, `event_request_id`, `status` (no drafts), `can_decline`, `category { slug, name }`, `supplier { name, slug, logo_url, verified }`, `title`, `summary`, `items`, `total_amount`, `currency`, `valid_until`, `terms_note`, `sent_at`, `viewed_at`, `declined_at`, `decline_reason`. Never the supplier's members, private contact or internal ids.
+- `line_total` = quantity × unit price, half-up to centavos; `total_amount` = sum of lines (BR-183).
+- `php artisan proposals:expire` (daily, without overlapping): `sent`/`viewed` proposals with `valid_until` before today become `expired` (BR-184). A request that stops being live expires its `draft`/`sent`/`viewed` proposals and its live leads (BR-189).
+
+### 5.16d Accept a proposal and "Share my contact" — implemented (WP-3.4)
+
+Customer routes: `auth:sanctum`, `active`, `role:customer`, own event requests only (others `404`). Both actions share the customer's contact with **that supplier only** (BR-171), need `consent: true` (current `proposal.share_contact_with_supplier` wording, shown on `/account/event-requests` and `/account/proposals/{ulid}` as the Inertia prop `contactConsent`) and are irreversible. Accepting is not a booking or payment (BR-185).
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| POST | `/me/proposals/{ulid}/accept` | `consent` (accepted) | `200 { data: MyProposal }` with `status = accepted`; the supplier's lead gets the contact share (`proposal_accepted`) in the same transaction unless one exists; supplier notice `proposal.accepted`; audited `proposal.accepted`, `lead.contact_shared` (ids only) | `409 PROPOSAL_NOT_PENDING`, `409 PROPOSAL_EXPIRED` (past `valid_until`), `409 REQUEST_NOT_OPEN` (BR-189), `409 CATEGORY_ALREADY_ACCEPTED` (BR-188 provisional default), `422 consent`, `404` |
+| POST | `/me/event-requests/{ulid}/share-contact` | `consent` (accepted), `supplier` (slug) | `200 { data: { supplier, contact_shared_at } }`; share `customer_shared`; supplier notice `lead.contact_shared`. Repeating it keeps the first record | `422 supplier` (no lead for that supplier on this request), `409 LEAD_NOT_OPEN` (lead declined or expired), `422 consent`, `404` |
+
+- `MyProposal` adds `can_accept` (pending, valid, request live, no accepted proposal for the same service), `can_share_contact`, `contact_shared_at` (when this supplier was allowed to see the contact; never the contact), `accepted_at`. `status` may be `accepted`.
+- Supplier `Lead` adds `shared_contact`: `null`, or `{ name, email, mobile, shared_at, shared_via }` read from the customer's account at request time, only while a share exists for this lead and the account is active (not deactivated or deleted). Other suppliers on the same request always get `null`.
+- `SupplierProposal` adds `accepted_at`; `POST …/proposal/withdraw` on an accepted proposal is `409 PROPOSAL_ACCEPTED` (BR-187 provisional default). `proposals:expire` never touches accepted proposals.
+- `/me/export` adds `contact_shares [{ event_request_id, supplier, reason, shared_at, consent_version }]`.
+
+### 5.16e Analytics, Most viewed and KPI report — implemented (WP-3.5)
+
+- **Most viewed (BR-096/BR-271).** `GET /suppliers`, `/categories/{slug}/suppliers` and `/locations/{slug}/suppliers` accept `sort=most_viewed`: `suppliers.views_30d` descending, then id. `views_30d` is the sum of `supplier_daily_stats.profile_views` over the trailing 30 days (Asia/Manila), refreshed nightly by `php artisan suppliers:refresh-views` (scheduled 00:15 Asia/Manila, `withoutOverlapping`). The default order (`relevance`) is unchanged except for the response-rate step below. `views_30d`, `response_rate` and `response_sample` are never returned publicly.
+- **Response rate (BR-275, provisional default, owner to confirm).** The same command stores `suppliers.response_rate` (0–1) and `response_sample` over the trailing 90 days: (inquiries with `responded_at`, including those closed afterwards, + leads with a sent proposal, also when later withdrawn) / (non-spam inquiries received + leads delivered). `response_rate` stays `null` until the sample is at least 5. Relevance ranking (§7.4 step 5) orders by it after verified status and before last activity; a `null` rate ranks after any measured rate, so with no supplier over the minimum the order does not change.
+- **Supplier dashboard.** `GET /supplier/businesses/{supplier}/stats` adds `current.leads` and `previous.leads` `{ received, viewed, declined, proposals_sent, proposals_accepted, contact_shares }` (each event counted on its own date: `distributed_at`, `viewed_at`, `declined_at`, proposal `sent_at`/`accepted_at`, `contact_shared_at`) and `response_rate`: `null` or `{ rate, sample, days: 90 }` (the stored nightly value, only when the sample is met). Members only, others `404`.
+- **Admin KPI report.** `GET /admin/kpis?days=30|90` (`auth:sanctum`, `active`, permission `analytics.platform`: admin and super admin; others `403`, guests `401`; other `days` `422`). `200 { data: { days, from, to, supply, demand, discovery } }`. Ratios are `{ value, numerator, denominator }` and medians `{ value, sample }`; `value` is `null` when there is nothing to count ("Not enough data"). Supply: `published` (publicly eligible now), `by_category_area [{ category, area (base town), suppliers }]`, `verified_share`, `median_completeness`, `median_days_to_publication` (suppliers published in the period). Demand (period): `inquiries` (spam excluded), `event_requests` (not draft), `by_month [{ month, inquiries, event_requests }]`, `matched_suppliers_per_request { value, requests }`, `response_rate` (+ `min_sample`, platform-wide, `null` below 5), `median_first_response_hours` (inquiry `responded_at`, or a lead's first proposal `sent_at`), `proposal_acceptance`, `self_reported_bookings` (BR-274), `spam_rate` (spam inquiries + `rejected_spam` requests over all), `profile_to_inquiry`. Discovery: `searches`, `zero_result_searches`, `top_terms`, `top_categories`, `top_locations` (`[{ label, searches }]`, top 10), `most_viewed_suppliers [{ name, slug, views }]`. Search → profile click-through is not measured. Aggregates and business names only; no customer, contact or visitor data.
+- **`search_logs`.** Written by `GET /suppliers` (first page only) and `GET /portfolio` (no `cursor`; not for `exclude_supplier` or `curated`) when the request has at least one of `q`, `category`, `location`, `event`, `max_price`, `verified`, `guests`, `attr`. Columns: `term` (lowercased, trimmed, ≤ 100, emails and phone numbers masked), `category_id`, `location_id`, `event_type_id`, `view` (`suppliers` | `work`), `result_count`, `searched_on`, `created_at`. No user id, IP or visitor hash. Pruned after 90 days by `model:prune` (BR-276, provisional default, owner to confirm).
+- Tests: `tests/Feature/Api/AnalyticsApiTest.php` (11); `SupplierStatsApiTest` updated.
+
+### 5.17 In-app notifications — implemented (WP-2.7)
+
+Database channel on the existing `notifications` table; **no email** (OD-16 open; the admin supplier email of WP-2.7a is separate). All routes: `auth:sanctum` + `active`, any role, own rows only.
+
+| Method | Path | Body / query | Success | Errors |
+|---|---|---|---|---|
+| GET | `/me/notifications` | `page?` | `200` `{ data: [{ id (UUID), type, title, body, link (relative path or null), read_at, created_at }], meta: { current_page, last_page, per_page (20), total } }`, newest first | `401`, `403 ACCOUNT_SUSPENDED` |
+| GET | `/me/notifications/unread-count` | — | `200` `{ data: { unread } }` | `401`, `403` |
+| POST | `/me/notifications/{id}/read` | — | `204` | `404` (not yours or unknown) |
+| POST | `/me/notifications/read-all` | — | `204` | `401`, `403` |
+
+- Types: supplier members (active, accepted) get `inquiry.received` (not for spam-flagged inquiries), `supplier.published|unpublished|rejected|suspended|reinstated`, `verification.verified|needs_info|rejected|revoked`, `portfolio.removed`. Linked active customers get `inquiry.seen`, `inquiry.replied`, `event_request.closed` (also for a spam rejection), `event_request.expired`.
+- `data` holds the type, display text (business name at most) and a relative link. Never contact details, messages, budgets, notes, admin reasons or IPs.
+- Retention: `model:prune` (daily) deletes read notifications older than 90 days and all older than 180 days (`App\Models\Notification`). `account:purge-deleted` deletes the user's notifications.
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.
@@ -532,7 +717,7 @@ All paths are relative to `/api/v1`. Each work package must confirm the final sh
 | GET | `/suppliers/{slug}/portfolio` | Visible portfolio items with variant URLs (`thumb`, `card`, `large`) and allowed external video links | public | M06 | 1 |
 | POST | `/suppliers/{slug}/inquiries` | Direct guest inquiry, versioned consent, active `inquiries` throttle, spam review and derived Messenger handoff — **implemented, §5.12** | guest | M07 | 1 |
 | POST | `/suppliers/{slug}/events` | Record profile view / contact-click events for analytics (hashed IP, bot filtering) [R] | public | M25 | 1 (capture) / 3 (reporting) |
-| POST | `/reports` | Report a supplier, portfolio item or (Phase 5) review: reason + details | guest+ (throttled) | M33 | 1 |
+| POST | `/reports` | Report a supplier or portfolio item — **implemented, §5.13**; reviews (Phase 5) later | guest+ (throttled) | M33 | 2 |
 | POST | `/contact-messages` | Site contact form (M14 Contact page) [R] | public (throttled) | M14 | 1 |
 | GET | `/seo/sitemap-entries` | Published supplier, category and location slugs with `updated_at`, for sitemap/prerender (OD-08) [R] | public | M31 | 1 |
 | GET | `/plans` | Public plan comparison (prices from DB) | public | M26 | 4 |
@@ -568,7 +753,7 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 | GET | `/me/favorites` | **Implemented (WP-2.2).** Saved suppliers, newest first: `{ data: [{ slug, saved_at, available: true, supplier: PublicSupplier } \| { slug, saved_at, available: false }] }`. A supplier that is no longer public, or was deleted, shows no details (US-M16-01; deleted ones listed since WP-2.9) | any signed-in user | M16 | 2 |
 | PUT / DELETE | `/me/appreciations/{item}` | **Implemented (WP-2.3).** Appreciate / take back a portfolio photo by its ULID (idempotent, `204`, throttle `appreciations` 60/min per user). PUT: `404` unless the photo is publicly visible, `422 OWN_BUSINESS` for a member of its supplier. Counts are display only and never change ranking | any signed-in user | — | 2 |
 | PUT / DELETE | `/me/favorites/{slug}` | **Implemented (WP-2.2).** Save / unsave (idempotent, `204`, throttle `favorites` 60/min per user). Save: `404` unless publicly eligible, `422 OWN_BUSINESS` for a member of that supplier. Unsave works for unavailable and deleted suppliers too. Two saves at once never fail on the unique key (WP-2.9) | any signed-in user | M16 | 2 |
-| GET / POST | `/me/event-requests` | List / create draft (event type, date, location, guests, budget, services[], notes) | customer | M17 | 2 |
+| GET / POST | `/me/event-requests` | **Implemented (WP-2.5) as list / submit, see §5.16; drafts not built.** List / create draft (event type, date, location, guests, budget, services[], notes) | customer | M17 | 2 |
 | GET / PATCH / DELETE | `/me/event-requests/{eventRequest}` | Read / edit / delete **draft** only | customer (owner) | M17 | 2 |
 | POST | `/me/event-requests/{eventRequest}/submit` | Submit with consent (`consent: true`, wording version); queues matching in Phase 3 | customer (owner, throttle `event-requests`) | M17 / M21 | 2 |
 | POST | `/me/event-requests/{eventRequest}/cancel` | Cancel | customer (owner) | M17 | 2 |
@@ -579,7 +764,7 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 | POST | `/me/inquiries/{inquiry}/outcome` | Self-report outcome (`booked`, `not_booked`, …) for analytics | customer (party) | M18 | 2 |
 | GET | `/me/event-requests/{eventRequest}/proposals` | Side-by-side comparison per category | customer (owner) | M24 | 3 |
 | GET | `/me/proposals/{proposal}` | Proposal detail (marks `viewed`) | customer (recipient) | M23 | 3 |
-| POST | `/me/proposals/{proposal}/accept` | Accept: records intent, reveals contact per consent — **not** a booking/payment | customer (recipient) | M23 | 3 |
+| POST | `/me/proposals/{proposal}/accept` | Accept: records intent, reveals contact per consent — **not** a booking/payment. **Built in WP-3.4, §5.16d** (plus `POST /me/event-requests/{ulid}/share-contact`) | customer (recipient) | M23 | 3 |
 | POST | `/me/proposals/{proposal}/decline` | Decline | customer (recipient) | M23 | 3 |
 | POST | `/me/reviews` | Create review when eligible [TBD OD-14] | customer | M30 | 5 |
 | PATCH / DELETE | `/me/reviews/{review}` | Edit / delete own review | customer (author) | M30 | 5 |
@@ -588,9 +773,9 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
-| GET | `/me/notifications` | In-app notifications (paginated, `?unread=1`) | user | M19 | 2 |
-| POST | `/me/notifications/{notification}/read` | Mark read | user (recipient) | M19 | 2 |
-| POST | `/me/notifications/read-all` | Mark all read | user | M19 | 2 |
+| GET | `/me/notifications` | In-app notifications — **implemented (WP-2.7), see §5.17** (no `?unread` filter; use `unread-count`) | user | M19 | 2 |
+| POST | `/me/notifications/{notification}/read` | Mark read — **implemented (WP-2.7)** | user (recipient) | M19 | 2 |
+| POST | `/me/notifications/read-all` | Mark all read — **implemented (WP-2.7)** | user | M19 | 2 |
 | GET / PUT | `/me/notification-preferences` | Email/in-app preferences per type | user | M19 | 2 |
 
 Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the reading endpoints above arrive with M19 in Phase 2 [R].
@@ -633,7 +818,7 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | GET | `/supplier/businesses/{supplier}/leads` | Lead inbox (lead distributions, `?status=`) | supplier-member | M22 | 3 |
 | GET | `/supplier/businesses/{supplier}/leads/{leadDistribution}` | Lead detail — limited fields before response (blueprint §8.5) | supplier-member | M22 | 3 |
 | POST | `/supplier/businesses/{supplier}/leads/{leadDistribution}/decline` | Decline (always free) | supplier-member | M22 | 3 |
-| GET / POST | `/supplier/businesses/{supplier}/proposals` | List / create draft proposal (for a lead distribution or inquiry) with `items[]` | supplier-member (throttle `proposals`) | M23 | 3 |
+| GET / POST | `/supplier/businesses/{supplier}/proposals` | List / create draft proposal (for a lead distribution or inquiry) with `items[]`. **WP-3.3 built lead-scoped routes instead, §5.16c**; an all-proposals list and inquiry proposals are still open | supplier-member (throttle `proposals`) | M23 | 3 |
 | GET / PATCH / DELETE | `/supplier/businesses/{supplier}/proposals/{proposal}` | Read / edit / delete **draft** | supplier-member | M23 | 3 |
 | POST | `/supplier/businesses/{supplier}/proposals/{proposal}/send`, `/withdraw` | Send / withdraw | supplier-member | M23 | 3 |
 | GET | `/supplier/businesses/{supplier}/analytics` | Views, contact clicks, inquiries, response rate (`?period=`; detail by plan `analytics.level`) | supplier-member | M25 | 3 |
@@ -670,8 +855,8 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | GET / POST / PATCH / DELETE | `/admin/locations[/{location}]` | Location CRUD and activation — **implemented as list + activation only (§5.6)** (Negros only, §1.3) | admin | M13 | 1 |
 | GET | `/admin/portfolio-items` | Moderation list (`?reported=1`) | admin | M33 | 1 |
 | POST | `/admin/portfolio-items/{portfolioItem}/hide`, `/restore` | Takedown / restore with reason | admin | M33 | 1 |
-| GET | `/admin/reports` | Abuse/takedown reports | admin | M33 | 1 |
-| POST | `/admin/reports/{report}/resolve` | Resolve with action and note | admin | M33 | 1 |
+| GET | `/admin/reports` | Content reports — **implemented, §5.13** | admin | M33 | 2 |
+| POST | `/admin/reports/{report}/dismiss`, `/action` | Resolve with a note — **implemented, §5.13** (replaces the planned `/resolve`) | admin | M33 | 2 |
 | GET | `/admin/inquiries` | Inquiry oversight (audited) | admin | M18 | 1 |
 | POST | `/admin/inquiries/{inquiry}/mark-spam` | Spam flag | admin | M18 | 1 |
 | GET | `/admin/users`, `/admin/users/{user}` | User list / detail (audited) | admin | M33 | 1 |
@@ -683,7 +868,7 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | GET / PATCH | `/admin/settings` | Platform settings (e.g. `lead_max_suppliers_per_category`) | super_admin | M33 | 1–4 |
 | GET | `/admin/event-requests` | Monitor requests, incl. unmatched ones | admin | M17 | 2 |
 | POST | `/admin/event-requests/{eventRequest}/reject-spam` | `rejected_spam` | admin | M17 | 2 |
-| GET | `/admin/event-requests/{eventRequest}/matches` | `lead_matches` with score and reason (audit) | admin | M21 | 3 |
+| GET | `/admin/event-requests/{eventRequest}/matches` | `lead_matches` with score and reason (audit). **Not built as a separate endpoint:** since WP-3.2 the detail's `matches` carries them (§5.16a) | admin | M21 | 3 |
 | POST | `/admin/event-requests/{eventRequest}/rematch` | Re-run matching (idempotent per request+supplier) | admin | M21 | 3 |
 | POST | `/admin/lead-distributions/{leadDistribution}/invalidate` | Mark lead invalid/duplicate (auto-refund credits in Phase 4) | admin | M21 / M29 | 3 |
 | GET | `/admin/analytics` | Platform KPIs (blueprint §20) | admin | M25 | 3 |

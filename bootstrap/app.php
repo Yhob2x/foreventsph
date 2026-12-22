@@ -24,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('verification:evidence-purge')->daily()->withoutOverlapping();
         $schedule->command('account:purge-deleted')->daily()->withoutOverlapping();
+        $schedule->command('event-requests:expire')->daily()->withoutOverlapping();
+        $schedule->command('proposals:expire')->daily()->withoutOverlapping();
+        // "Most viewed" and response rate (WP-3.5): just after midnight in the Philippines.
+        $schedule->command('suppliers:refresh-views')->dailyAt('00:15')->timezone('Asia/Manila')->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Correlation id on every request (web + api).

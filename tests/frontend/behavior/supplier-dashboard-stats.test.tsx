@@ -33,8 +33,9 @@ vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   return { ...actual, listCategories: vi.fn(async () => []), listEventTypes: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
 })
 
-const empty = { profile_views: 0, photo_views: 0, contact_clicks: 0, inquiries: { total: 0, new: 0, viewed: 0, responded: 0, closed: 0 } }
-const stats = (overrides: Partial<SupplierStats>): SupplierStats => ({ days: 30, current: empty, previous: empty, saves: 0, appreciations: 0, ...overrides })
+const noLeads = { received: 0, viewed: 0, declined: 0, proposals_sent: 0, proposals_accepted: 0, contact_shares: 0 }
+const empty = { profile_views: 0, photo_views: 0, contact_clicks: 0, inquiries: { total: 0, new: 0, viewed: 0, responded: 0, closed: 0 }, leads: noLeads }
+const stats = (overrides: Partial<SupplierStats>): SupplierStats => ({ days: 30, current: empty, previous: empty, saves: 0, appreciations: 0, response_rate: null, ...overrides })
 
 const publicSupplier = discovery.supplierSchema.parse({
   slug: 'bloom-studio', name: 'Bloom Studio', portfolio: [], contact: { messenger_url: 'https://m.me/bloomstudio' },
@@ -73,6 +74,33 @@ describe('supplier dashboard numbers (WP-2.8)', () => {
     expect(screen.getByText('Saves')).toBeInTheDocument()
     expect(screen.queryByText('Photo views')).not.toBeInTheDocument()
     expect(screen.queryByText('Appreciations')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Numbers appear here/)).not.toBeInTheDocument()
+  })
+})
+
+describe('supplier dashboard lead numbers (WP-3.5)', () => {
+  it('shows lead cards with something to show, compares only with a real previous number, and hides the rest', async () => {
+    vi.mocked(getSupplierStats).mockResolvedValue(stats({
+      current: { ...empty, leads: { ...noLeads, received: 4, proposals_sent: 2, contact_shares: 1 } },
+      previous: { ...empty, leads: { ...noLeads, received: 2 } },
+    }))
+    renderRoute('/supplier/test-supplier/dashboard')
+
+    expect(await screen.findByText('Leads received')).toBeInTheDocument()
+    expect(screen.getByText('Up 100% from the previous 30 days')).toBeInTheDocument()
+    expect(screen.getByText('Proposals sent')).toBeInTheDocument()
+    expect(screen.getByText('Contact shares')).toBeInTheDocument()
+    expect(screen.queryByText('Leads declined')).not.toBeInTheDocument()
+    expect(screen.queryByText('Proposals accepted')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Response rate/)).not.toBeInTheDocument()
+  })
+
+  it('shows the response rate only when the API returns one (minimum sample met)', async () => {
+    vi.mocked(getSupplierStats).mockResolvedValue(stats({ response_rate: { rate: 0.8, sample: 10, days: 90 } }))
+    renderRoute('/supplier/test-supplier/dashboard')
+
+    expect(await screen.findByText('Response rate 80%')).toBeInTheDocument()
+    expect(screen.getByText(/last 90 days · based on 10 inquiries and leads/)).toBeInTheDocument()
     expect(screen.queryByText(/Numbers appear here/)).not.toBeInTheDocument()
   })
 })

@@ -2,12 +2,15 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\CategoryAttributeScope;
+use App\Enums\CategoryAttributeValueType;
 use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
 use App\Models\PortfolioAlbum;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
+use App\Support\Suppliers\OfferingSpecs;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,17 +21,24 @@ final class PortfolioAlbumService
 {
     public function __construct(private readonly AuditLogger $audit) {}
 
-    /** @param array<string, mixed> $attributes */
-    public function create(Supplier $supplier, User $user, array $attributes): PortfolioAlbum
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  list<string>|null  $tags  `attribute-key:option-key`; null for none
+     */
+    public function create(Supplier $supplier, User $user, array $attributes, ?array $tags = null): PortfolioAlbum
     {
-        return $this->locked($supplier, function (Supplier $locked) use ($user, $attributes) {
+        return $this->locked($supplier, function (Supplier $locked) use ($user, $attributes, $tags) {
             $album = new PortfolioAlbum;
             $album->fill($attributes)->forceFill([
                 'ulid' => (string) Str::ulid(),
                 'supplier_id' => $locked->id,
                 'sort_order' => (int) $locked->portfolioAlbums()->max('sort_order') + 1,
             ])->save();
-            $this->audit->record('supplier.portfolio.album.created', $user, $album, changes: ['fields' => array_keys($attributes)]);
+            $fields = array_keys($attributes);
+            if ($this->syncTags($locked, $album, $tags ?? [])) {
+                $fields[] = 'tags';
+            }
+            $this->audit->record('supplier.portfolio.album.created', $user, $album, changes: ['fields' => $fields]);
 
             return $album;
         });
@@ -37,10 +47,11 @@ final class PortfolioAlbumService
     /**
      * @param  array<string, mixed>  $attributes
      * @param  string|null|false  $cover  item ulid, null to clear, false to leave unchanged
+     * @param  list<string>|null  $tags  `attribute-key:option-key`; null to leave unchanged
      */
-    public function update(Supplier $supplier, PortfolioAlbum $album, User $user, array $attributes, string|null|false $cover): PortfolioAlbum
+    public function update(Supplier $supplier, PortfolioAlbum $album, User $user, array $attributes, string|null|false $cover, ?array $tags = null): PortfolioAlbum
     {
-        return $this->locked($supplier, function (Supplier $locked) use ($album, $user, $attributes, $cover) {
+        return $this->locked($supplier, function (Supplier $locked) use ($album, $user, $attributes, $cover, $tags) {
             $album = $locked->portfolioAlbums()->whereKey($album->getKey())->lockForUpdate()->firstOrFail();
             $album->fill($attributes);
             if ($cover !== false) {
@@ -53,10 +64,16 @@ final class PortfolioAlbumService
             $dirty = array_keys($album->getDirty());
             if ($dirty !== []) {
                 $album->save();
+            }
+            // A new category without new tags keeps only the tags that still apply.
+            if (($tags !== null || in_array('supplier_category_id', $dirty, true)) && $this->syncTags($locked, $album, $tags)) {
+                $dirty[] = 'tags';
+            }
+            if ($dirty !== []) {
                 $this->audit->record('supplier.portfolio.album.updated', $user, $album, changes: ['fields' => $dirty]);
             }
 
-            return $album;
+            return $album->unsetRelation('tagOptions');
         });
     }
 
@@ -86,6 +103,52 @@ final class PortfolioAlbumService
             }
             $this->audit->record('supplier.portfolio.album.reordered', $user, $locked, changes: ['count' => count($ids)]);
         });
+    }
+
+    /**
+     * Album tags (WP-2.13, §5.3): options of active album-scope attributes of the album's category, or of
+     * the business's categories when the album has none (primary first; the first matching key wins).
+     * `$tags` null keeps the current tags that still apply. Returns whether anything changed.
+     *
+     * @param  list<string>|null  $tags
+     */
+    private function syncTags(Supplier $supplier, PortfolioAlbum $album, ?array $tags): bool
+    {
+        $categoryIds = $album->supplier_category_id !== null ? [(int) $album->supplier_category_id]
+            : $supplier->categories()->where('supplier_categories.is_active', true)
+                ->orderBy('supplier_category_assignments.sort_order')->pluck('supplier_categories.id')->all();
+        $definitions = OfferingSpecs::definitions(CategoryAttributeScope::Album, $categoryIds)
+            ->sortBy(fn ($attribute) => array_search((int) $attribute->supplier_category_id, $categoryIds, true))
+            ->unique('key')->keyBy('key');
+
+        if ($tags === null) {
+            $tags = $album->tagOptions()->with('attribute')->get()
+                ->map(fn ($option) => $option->attribute->key.':'.$option->key)
+                ->filter(function (string $tag) use ($definitions) {
+                    [$key, $value] = explode(':', $tag, 2);
+
+                    return $definitions->get($key)?->options->contains('key', $value) ?? false;
+                })->values()->all();
+        }
+
+        $sync = [];
+        foreach ($tags as $tag) {
+            [$key, $value] = array_pad(explode(':', $tag, 2), 2, '');
+            $option = $definitions->get($key)?->options->firstWhere('key', $value);
+            if ($option === null) {
+                throw ValidationException::withMessages(['tags' => 'Choose tags from the list for this album\'s category.']);
+            }
+            $attribute = $definitions[$key];
+            if ($attribute->value_type === CategoryAttributeValueType::Single
+                && collect($sync)->contains(fn ($pivot) => $pivot['category_attribute_id'] === $attribute->id)) {
+                throw ValidationException::withMessages(['tags' => "{$attribute->label}: choose one option."]);
+            }
+            $sync[$option->id] = ['category_attribute_id' => $attribute->id];
+        }
+
+        $result = $album->tagOptions()->sync($sync);
+
+        return $result['attached'] !== [] || $result['detached'] !== [] || $result['updated'] !== [];
     }
 
     /**

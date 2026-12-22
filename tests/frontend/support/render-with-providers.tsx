@@ -6,7 +6,9 @@ import { layoutFor } from '@/layouts/layout-for'
 
 const pages = import.meta.glob<{ default: ComponentType<Record<string, unknown>> }>('/resources/js/pages/**/*.tsx', { eager: true })
 
-const TABS = 'photos|services|inquiries|verification|dashboard'
+const TABS = 'photos|services|inquiries|leads|verification|dashboard'
+
+export const CONTACT_CONSENT = 'I agree that foreventsPh will share my name, email address and mobile number with {supplier_name}.'
 
 /** URL → Inertia page, mirroring routes/web.php (without its guards and redirects). */
 const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unknown>][] = [
@@ -14,6 +16,10 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/(about|contact|terms|privacy|topics|account)$/, '', () => ({})],
   [/^\/account\/saved$/, 'account-saved', () => ({})],
   [/^\/account\/inquiries$/, 'account-inquiries', () => ({})],
+  [/^\/account\/notifications$/, 'account-notifications', () => ({})],
+  [/^\/account\/event-requests$/, 'account-event-requests', () => ({ contactConsent: CONTACT_CONSENT })],
+  [/^\/account\/proposals\/([0-9A-Za-z]{26})$/, 'account-proposal', (m) => ({ id: m[1], contactConsent: CONTACT_CONSENT })],
+  [/^\/account\/event-requests\/new$/, 'account-event-request-new', () => ({ consent: 'I agree that foreventsPh will share my event details with matching suppliers.' })],
   [/^\/sign-in$/, 'auth/sign-in', () => ({})],
   [/^\/(forgot-password|reset-password|verify-email)$/, 'auth/', () => ({})],
   [/^\/supplier\/(login|register)$/, 'supplier/login', () => ({})],
@@ -28,7 +34,7 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/admin\/taxonomy\/(categories|event-types|locations)$/, 'admin/', () => ({})],
   [/^\/admin\/verifications$/, 'admin/verification-queue', () => ({})],
   [/^\/admin\/publication-review$/, 'admin/publication-queue', () => ({})],
-  [/^\/admin\/(audit-logs|best-of|messages)$/, 'admin/', () => ({})],
+  [/^\/admin\/(audit-logs|best-of|messages|reports|event-requests|kpis)$/, 'admin/', () => ({})],
 ]
 
 function resolveUrl(url: string): TestPage {

@@ -7,6 +7,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
 import { ProfileChecklist } from '@/components/profile/profile-checklist'
+import { AttributesSection } from '@/components/supplier/attributes-section'
 import { BusinessSwitcher } from '@/components/supplier/business-switcher'
 import { ContactSection } from '@/components/supplier/contact-section'
 import { DetailsSection } from '@/components/supplier/details-section'
@@ -22,6 +23,7 @@ import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
 import { getPortfolio, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
+import { SupplierLeadsPage } from '@/pages/supplier/leads'
 import { SupplierOverviewPage } from '@/pages/supplier/overview'
 import { SupplierPortfolioPage } from '@/pages/supplier/portfolio'
 import { SupplierServicesPackagesPage } from '@/pages/supplier/services-packages'
@@ -32,6 +34,7 @@ const TABS = [
   { label: 'Work', path: '' },
   { label: 'Services', path: '/services' },
   { label: 'Inquiries', path: '/inquiries' },
+  { label: 'Leads', path: '/leads' },
   { label: '|', path: '', divider: true },
   { label: 'Verification', path: '/verification' },
   { label: 'Dashboard', path: '/dashboard' },
@@ -42,6 +45,7 @@ const TAB_PAGES: Record<string, ComponentType> = {
   photos: SupplierPortfolioPage,
   services: SupplierServicesPackagesPage,
   inquiries: SupplierInquiriesPage,
+  leads: SupplierLeadsPage,
   verification: SupplierVerificationPage,
   dashboard: SupplierOverviewPage,
 }
@@ -252,7 +256,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
 
       <ProfileChecklist
         completeness={data.completeness}
-        onItem={(key) => (ANCHOR[key] ? edit(ANCHOR[key]) : router.visit(`/supplier/${data.slug}/services`))}
+        onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : ANCHOR[key] ? edit(ANCHOR[key]) : router.visit(`/supplier/${data.slug}/services`)}
       />
 
       <Dialog open={imagesOpen} onOpenChange={setImagesOpen}>
@@ -286,6 +290,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               withPrimary
               emptyText="No categories are available yet."
             />
+            <AttributesSection business={data} />
             <SelectionSection
               businessId={data.id}
               kind="service-areas"

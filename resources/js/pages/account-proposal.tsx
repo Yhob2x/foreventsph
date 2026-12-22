@@ -1,0 +1,131 @@
+import { Link } from '@inertiajs/react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { FormAlert } from '@/components/auth/form-alert'
+import { NOT_A_BOOKING } from '@/components/public/contact-consent-dialog'
+import { ProposalActions } from '@/components/public/proposal-comparison'
+import { MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
+import { useContactActions } from '@/components/public/use-contact-actions'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
+import { peso } from '@/lib/format/price'
+import { declineMyProposal, getMyProposal, myProposalKey, myProposalsKey } from '@/lib/public/proposals'
+
+const formatDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
+
+/**
+ * One proposal on the customer's own event request (WP-3.3). Opening it marks it viewed. The customer may
+ * decline, accept or share their contact (WP-3.4); accepting is never a booking or payment (BR-185).
+ */
+export function AccountProposalPage({ id, contactConsent }: { id: string; contactConsent?: string | null }) {
+  usePageTitle('Proposal')
+  const client = useQueryClient()
+  const contact = useContactActions(contactConsent)
+  const [declining, setDeclining] = useState(false)
+  const [reason, setReason] = useState('')
+  const proposal = useQuery({ queryKey: myProposalKey(id), queryFn: () => getMyProposal(id) })
+  const decline = useMutation({
+    mutationFn: () => declineMyProposal(id, reason.trim() || null),
+    onSuccess: (updated) => {
+      setDeclining(false)
+      client.setQueryData(myProposalKey(id), updated)
+      return client.invalidateQueries({ queryKey: myProposalsKey(updated.event_request_id) })
+    },
+  })
+
+  if (proposal.isPending) return <p role="status" className="mx-auto max-w-4xl px-4 py-16 text-muted-foreground">Loading proposal…</p>
+  if (proposal.isError) {
+    return (
+      <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
+        <h1 className="text-3xl font-semibold tracking-tight">Proposal</h1>
+        <div className="mt-6"><FormAlert error={toApiError(proposal.error)} /></div>
+      </section>
+    )
+  }
+  const p = proposal.data
+
+  return (
+    <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
+      <Link href="/account/event-requests" className="inline-flex min-h-11 items-center text-sm font-semibold underline">Back to event requests</Link>
+      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground">{p.category?.name ?? 'Proposal'}</p>
+          <h1 className="text-3xl font-semibold tracking-tight">{p.title}</h1>
+        </div>
+        <span className="rounded-full border border-border px-3 py-1 text-sm">{MY_PROPOSAL_STATUS[p.status]}</span>
+      </div>
+
+      <div className="mt-6 flex items-center gap-3 rounded-lg border border-border p-4">
+        {p.supplier.logo_url
+          ? <img src={p.supplier.logo_url} alt={`${p.supplier.name} logo`} className="size-12 rounded-full object-cover" />
+          : <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-muted font-semibold">{p.supplier.name.charAt(0)}</span>}
+        <div>
+          <Link href={`/suppliers/${p.supplier.slug}`} className="font-semibold hover:underline">{p.supplier.name}</Link>
+          {p.supplier.verified && <p className="text-sm text-primary">Verified business</p>}
+        </div>
+      </div>
+
+      {p.summary && <p className="mt-6 whitespace-pre-wrap">{p.summary}</p>}
+
+      <table className="mt-6 w-full text-sm">
+        <caption className="sr-only">Proposal items</caption>
+        <thead className="border-b border-border text-left text-muted-foreground">
+          <tr><th scope="col" className="py-2 font-medium">Item</th><th scope="col" className="py-2 text-right font-medium">Qty</th><th scope="col" className="py-2 text-right font-medium">Unit price</th><th scope="col" className="py-2 text-right font-medium">Amount</th></tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {p.items.map((item, i) => (
+            <tr key={i}><td className="py-2">{item.description}</td><td className="py-2 text-right">{Number(item.quantity)}</td><td className="py-2 text-right">{peso(item.unit_price)}</td><td className="py-2 text-right">{peso(item.line_total)}</td></tr>
+          ))}
+        </tbody>
+        <tfoot className="border-t border-border font-semibold">
+          <tr><th scope="row" colSpan={3} className="py-2 text-left">Total</th><td className="py-2 text-right">{peso(p.total_amount)}</td></tr>
+        </tfoot>
+      </table>
+
+      <p className="mt-4 text-sm">Valid until {formatDate(p.valid_until)}</p>
+      {p.terms_note && (
+        <div className="mt-4">
+          <h2 className="text-sm font-semibold">Terms</h2>
+          <p className="mt-1 whitespace-pre-wrap text-sm">{p.terms_note}</p>
+        </div>
+      )}
+      <p className="mt-6 text-sm text-muted-foreground">
+        {p.contact_shared_at ? `${p.supplier.name} can see your name, email address and mobile number.` : `Your contact details stay hidden from ${p.supplier.name}.`}{' '}
+        Confirm prices and payment directly with the supplier; foreventsPh does not take payments.
+      </p>
+      {p.status === 'accepted' && <p className="mt-3 text-sm font-medium">You accepted this proposal. {NOT_A_BOOKING}</p>}
+      {p.status === 'declined' && <p className="mt-3 text-sm">You declined this proposal.</p>}
+      {contact.message && <div className="mt-4">{contact.message}</div>}
+
+      <div className="mt-6 flex flex-wrap items-start gap-3">
+        <ProposalActions proposal={p} onAction={contact.open} />
+        {p.can_decline && (
+          <Button type="button" variant="outline" className="h-11" onClick={() => { setReason(''); decline.reset(); setDeclining(true) }}>Decline proposal</Button>
+        )}
+      </div>
+      {contact.dialog}
+
+      <Dialog open={declining} onOpenChange={setDeclining}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Decline this proposal?</DialogTitle>
+            <DialogDescription>{p.supplier.name} is told the proposal was declined. Your contact details stay hidden.</DialogDescription>
+          </DialogHeader>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Reason (optional)
+            <textarea maxLength={255} value={reason} onChange={(event) => setReason(event.target.value)} className="min-h-20 rounded-md border border-input bg-background p-3 font-normal" />
+          </label>
+          {decline.isError && <FormAlert error={toApiError(decline.error)} />}
+          <DialogFooter>
+            <Button type="button" variant="outline" size="lg" onClick={() => setDeclining(false)}>Keep proposal</Button>
+            <Button type="button" size="lg" disabled={decline.isPending} onClick={() => decline.mutate()}>{decline.isPending ? 'Declining…' : 'Decline proposal'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
+  )
+}
+
+export default AccountProposalPage

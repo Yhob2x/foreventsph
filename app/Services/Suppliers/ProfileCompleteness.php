@@ -2,6 +2,7 @@
 
 namespace App\Services\Suppliers;
 
+use App\Models\CategoryAttribute;
 use App\Models\Supplier;
 use App\Support\Suppliers\FacebookMessengerUrl;
 
@@ -50,6 +51,17 @@ final class ProfileCompleteness
                 $score += $item['weight'];
             } else {
                 $missing[] = ['key' => $key, 'label' => $item['label']];
+            }
+        }
+
+        // Not scored (WP-2.12): details for the main category, only when it has active details and none are set.
+        $main = $supplier->categories()->where('supplier_categories.is_active', true)
+            ->orderByDesc('supplier_category_assignments.is_primary')->orderBy('supplier_category_assignments.sort_order')->first();
+        if ($main !== null) {
+            $attributeIds = CategoryAttribute::query()->where('supplier_category_id', $main->id)
+                ->where('scope', 'supplier')->where('is_active', true)->pluck('id');
+            if ($attributeIds->isNotEmpty() && ! $supplier->attributeValues()->whereIn('category_attribute_id', $attributeIds)->exists()) {
+                $missing[] = ['key' => 'attributes', 'label' => "Add details for {$main->name}"];
             }
         }
 

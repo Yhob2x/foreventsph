@@ -32,6 +32,9 @@ class CategoryController extends Controller
 
         $category->loadCount(['suppliers as published_suppliers_count' => fn (Builder $q) => $q->publiclyEligible()]);
         abort_if($category->published_suppliers_count === 0, 404);
+        $category->load(['categoryAttributes' => fn ($q) => $q->where('is_active', true)->where('is_filterable', true)
+            // Album tags too (WP-2.13): photos on the Work tab, suppliers with a tagged album on the Suppliers tab.
+            ->whereIn('scope', ['supplier', 'album'])->with(['options' => fn ($o) => $o->where('is_active', true)])]);
 
         return new CategoryResource($category);
     }

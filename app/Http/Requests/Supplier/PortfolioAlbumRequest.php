@@ -52,6 +52,9 @@ class PortfolioAlbumRequest extends FormRequest
             'cover' => ['sometimes', 'nullable', 'string', 'size:26'],
             'visibility' => ['sometimes', Rule::enum(AlbumVisibility::class)],
             'layout' => ['sometimes', Rule::enum(AlbumLayout::class)],
+            // Album tags (WP-2.13): `attribute-key:option-key`; checked against the album's category by PortfolioAlbumService.
+            'tags' => ['sometimes', 'nullable', 'array', 'max:30'],
+            'tags.*' => ['required', 'string', 'max:130', 'distinct'],
         ];
     }
 
@@ -60,7 +63,13 @@ class PortfolioAlbumRequest extends FormRequest
         return $this->route('supplier');
     }
 
-    /** Validated input as album columns; the cover (an item ulid) is returned separately. */
+    /** Album tags to set, or null when the request leaves them unchanged. @return list<string>|null */
+    public function tags(): ?array
+    {
+        return $this->has('tags') ? array_values($this->validated('tags') ?? []) : null;
+    }
+
+    /** Validated input as album columns; the cover (an item ulid) and tags are returned separately. */
     public function albumAttributes(): array
     {
         $data = $this->validated();

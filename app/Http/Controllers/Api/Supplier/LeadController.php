@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Http\Controllers\Api\Supplier;
+
+use App\Enums\LeadDeclineReason;
+use App\Enums\LeadDistributionStatus;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Supplier\DeclineLeadRequest;
+use App\Http\Resources\Supplier\SupplierLeadResource;
+use App\Models\Supplier;
+use App\Services\Leads\LeadInboxService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+
+/** Supplier lead inbox (WP-3.2, M22). Members only (SupplierPolicy, non-members 404); own leads only. */
+class LeadController extends Controller
+{
+    public function __construct(private readonly LeadInboxService $leads) {}
+
+    public function index(Request $request, Supplier $supplier): JsonResponse
+    {
+        Gate::authorize('view', $supplier);
+        $data = $request->validate([
+            'status' => ['sometimes', Rule::enum(LeadDistributionStatus::class)],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $page = $this->leads->visible($supplier)
+            ->when($data['status'] ?? null, fn ($q, string $status) => $q->where('status', $status))
+            ->orderByDesc('distributed_at')->orderByDesc('id')
+            ->paginate($data['per_page'] ?? 20);
+
+        return response()->json([
+            'data' => SupplierLeadResource::collection($page->items()),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    /** Opening a delivered lead marks it viewed (first open only). */
+    public function show(Supplier $supplier, string $lead): JsonResponse
+    {
+        Gate::authorize('view', $supplier);
+
+        return response()->json(['data' => new SupplierLeadResource($this->leads->open($supplier, $lead))]);
+    }
+
+    public function decline(DeclineLeadRequest $request, Supplier $supplier, string $lead): JsonResponse
+    {
+        $reason = $request->validated('reason');
+        $declined = $this->leads->decline($supplier, $lead, $request->user(), $reason === null ? null : LeadDeclineReason::from($reason));
+
+        return response()->json(['data' => new SupplierLeadResource($declined)]);
+    }
+}

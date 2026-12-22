@@ -11,6 +11,8 @@ use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Notifications\InAppNotice;
+use App\Support\LocalDate;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +32,7 @@ class SupplierInquiryController extends Controller
             'contact_mobile' => ['nullable', 'string', 'max:20', 'regex:/^[+0-9() .-]{7,20}$/'],
             'preferred_contact_method' => ['nullable', 'in:email,mobile,messenger'],
             'event_type' => ['nullable', 'string', 'max:160'],
-            'event_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'event_date' => ['nullable', 'date', 'after_or_equal:'.LocalDate::today()],
             'location' => ['nullable', 'string', 'max:160'],
             'guest_count' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'budget' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
@@ -102,6 +104,11 @@ class SupplierInquiryController extends Controller
                 'spam_score' => $spamScore,
                 'is_spam_flagged' => $isSpam,
             ])->save();
+
+            // Spam-flagged inquiries are hidden from the supplier, so they get no notice either.
+            if (! $isSpam) {
+                InAppNotice::toSupplier($supplier, 'inquiry.received', 'New inquiry', "A customer sent {$supplier->name} an inquiry. Open your inquiries to see the details.", 'inquiries');
+            }
 
             return $inquiry;
         });

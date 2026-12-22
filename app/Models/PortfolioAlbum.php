@@ -8,6 +8,7 @@ use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -68,5 +69,15 @@ class PortfolioAlbum extends Model
     public function coverItem(): BelongsTo
     {
         return $this->belongsTo(PortfolioItem::class, 'cover_portfolio_item_id');
+    }
+
+    /**
+     * Album tags (WP-2.13, §5.3): chosen options of album-scope attributes, written only by
+     * PortfolioAlbumService. @return BelongsToMany<CategoryAttributeOption, $this>
+     */
+    public function tagOptions(): BelongsToMany
+    {
+        return $this->belongsToMany(CategoryAttributeOption::class, 'portfolio_album_attribute_values')
+            ->withPivot('category_attribute_id')->withTimestamps();
     }
 }

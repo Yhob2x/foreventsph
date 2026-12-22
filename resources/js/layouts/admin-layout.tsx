@@ -9,6 +9,9 @@ const NAV = [
   { to: '/admin/verifications', label: 'Verification queue' },
   { to: '/admin/publication-review', label: 'Publication review' },
   { to: '/admin/best-of', label: 'Best of foreventsPh' },
+  { to: '/admin/reports', label: 'Reports' },
+  { to: '/admin/event-requests', label: 'Event requests' },
+  { to: '/admin/kpis', label: 'KPI report' },
   { to: '/admin/messages', label: 'Message suppliers' },
   { to: '/admin/audit-logs', label: 'Audit logs' },
 ]

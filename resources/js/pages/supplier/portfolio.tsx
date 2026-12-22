@@ -102,7 +102,7 @@ export function SupplierPortfolioPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (waiting.length === 0) { setLocalError('Choose an image to upload.'); return }
-    if (!rightsAttested) { setLocalError('Confirm that you have the rights and required consent to use this image.'); return }
+    if (!rightsAttested) { setLocalError('Confirm that you own or may use this work and have consent from the people shown to publish it.'); return }
     if (max > 0 && used + waiting.length > max) {
       setLocalError(`Your plan allows ${max} photos. You can add ${Math.max(0, max - used)} more.`)
       return
@@ -191,7 +191,7 @@ export function SupplierPortfolioPage() {
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1" />
-            <span>I own or have permission to use these images, including consent from identifiable event attendees where required.</span>
+            <span>I own or have permission to use these images, and I have consent from the people shown (for example, clients in before-and-after photos and identifiable guests) to publish them.</span>
           </label>
           {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
           <div>
@@ -225,6 +225,10 @@ export function SupplierPortfolioPage() {
                     <span className="text-xs text-muted-foreground">{item.type === 'video_link' ? 'Video link' : `${item.processing_status === 'ready' ? 'Ready' : item.processing_status === 'failed' ? 'Failed' : 'Processing'} · ${formatBytes(item.size_bytes)}`}</span>
                     <span className="text-xs capitalize text-muted-foreground">{item.visibility.replaceAll('_', ' ')}</span>
                   </div>
+                  {/* An admin removed it after a report (WP-2.11). It stays private and still uses a slot until deleted. */}
+                  {item.moderation_status === 'removed' && (
+                    <p className="rounded-md bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">Removed by foreventsPh. It is not shown publicly; delete it to free the slot.</p>
+                  )}
                   {editing?.id === item.id ? (
                     <form className="grid gap-2" onSubmit={(event) => saveDetails(event, item)}>
                       <Label htmlFor={`caption-${item.id}`}>Caption</Label>
@@ -254,7 +258,7 @@ export function SupplierPortfolioPage() {
                     {editing?.id !== item.id && (
                       <Button type="button" variant="outline" className={control} onClick={() => setEditing({ id: item.id, caption: item.caption ?? '', alt: item.alt_text ?? '' })}>Edit details</Button>
                     )}
-                    <Button type="button" variant="outline" className={control} disabled={updating(item) || item.visibility === 'hidden_by_plan'} onClick={() => update.mutate({ item, changes: { visibility: item.visibility === 'visible' ? 'hidden' : 'visible' } })}>{item.visibility === 'visible' ? 'Hide' : item.visibility === 'hidden' ? 'Show' : 'Plan limit'}</Button>
+                    <Button type="button" variant="outline" className={control} disabled={updating(item) || item.visibility === 'hidden_by_plan' || item.moderation_status === 'removed'} onClick={() => update.mutate({ item, changes: { visibility: item.visibility === 'visible' ? 'hidden' : 'visible' } })}>{item.visibility === 'visible' ? 'Hide' : item.visibility === 'hidden' ? 'Show' : 'Plan limit'}</Button>
                     <Button type="button" variant="destructive" className={control} onClick={() => { remove.reset(); setDeleting(item) }}>Delete</Button>
                   </div>
                 </div>

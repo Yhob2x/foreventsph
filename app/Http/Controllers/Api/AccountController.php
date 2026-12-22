@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\EventRequestStatus;
 use App\Enums\InquiryStatus;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
@@ -9,12 +10,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Account\DeleteAccountRequest;
 use App\Http\Requests\Api\Account\UpdateAccountRequest;
 use App\Http\Resources\MeResource;
+use App\Models\ContentReport;
+use App\Models\EventRequest;
+use App\Models\LeadDistribution;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -102,6 +107,58 @@ class AccountController extends Controller
                     'status' => $inquiry->is_spam_flagged ? InquiryStatus::New->value : $inquiry->status?->value,
                     'sent_at' => $inquiry->created_at?->toIso8601String(),
                 ])->values()->all(),
+            // Event requests (WP-2.5): what the customer entered, the consent time and the status.
+            'event_requests' => $user->eventRequests()->with(['eventType', 'location', 'categories'])
+                ->orderByDesc('created_at')->orderByDesc('id')->get()
+                ->map(fn (EventRequest $eventRequest) => [
+                    'id' => $eventRequest->ulid,
+                    'event_type' => $eventRequest->eventType?->name,
+                    'event_date' => $eventRequest->event_date?->toDateString(),
+                    'location' => $eventRequest->location?->name,
+                    'guest_count' => $eventRequest->guest_count,
+                    'budget_total' => $eventRequest->budget_total,
+                    'services' => $eventRequest->categories->pluck('name')->values()->all(),
+                    'notes' => $eventRequest->notes,
+                    // Same as the Account list: a spam rejection reads as closed.
+                    'status' => ($eventRequest->status === EventRequestStatus::RejectedSpam ? EventRequestStatus::Closed : $eventRequest->status)->value,
+                    'consent_given_at' => $eventRequest->consent_given_at?->toIso8601String(),
+                    'submitted_at' => $eventRequest->created_at?->toIso8601String(),
+                ])->values()->all(),
+            // Contact shares (WP-3.4): which supplier can see the account contact, since when, why, and the consent wording version.
+            'contact_shares' => LeadDistribution::query()->whereNotNull('contact_shared_at')
+                ->whereHas('eventRequest', fn ($q) => $q->where('customer_user_id', $user->id))
+                ->with(['eventRequest', 'supplier' => fn ($q) => $q->withTrashed(), 'shareConsentText'])
+                ->orderByDesc('contact_shared_at')->orderByDesc('id')->get()
+                ->map(fn (LeadDistribution $lead) => [
+                    'event_request_id' => $lead->eventRequest->ulid,
+                    'supplier' => $lead->supplier?->name,
+                    'reason' => $lead->contact_shared_via->value,
+                    'shared_at' => $lead->contact_shared_at->toIso8601String(),
+                    'consent_version' => $lead->shareConsentText?->version,
+                ])->values()->all(),
+            // In-app notifications (WP-2.7): the same display-safe fields as the notifications page.
+            'notifications' => $user->notifications()->get()->map(fn (DatabaseNotification $n) => [
+                'type' => (string) ($n->data['type'] ?? ''),
+                'title' => (string) ($n->data['title'] ?? ''),
+                'body' => (string) ($n->data['body'] ?? ''),
+                'read_at' => $n->read_at?->toIso8601String(),
+                'created_at' => $n->created_at?->toIso8601String(),
+            ])->values()->all(),
+            // Content reports the user filed while signed in (WP-2.11): what they entered and the status; never the admin's note.
+            'content_reports' => ContentReport::query()->where('reporter_user_id', $user->id)
+                ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed()])
+                ->orderByDesc('created_at')->orderByDesc('id')->get()
+                ->map(fn (ContentReport $report) => [
+                    'id' => $report->ulid,
+                    'target_type' => $report->target_type->value,
+                    'supplier' => $report->supplier?->name,
+                    'photo_id' => $report->portfolioItem?->ulid,
+                    'reason' => $report->reason->value,
+                    'details' => $report->details,
+                    'reporter_email' => $report->reporter_email,
+                    'status' => $report->status->value,
+                    'reported_at' => $report->created_at?->toIso8601String(),
+                ])->values()->all(),
             'businesses' => $user->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,
                 'name' => $supplier->name,
@@ -128,8 +185,14 @@ class AccountController extends Controller
             throw new ApiException(409, 'ADMIN_ACCOUNT', 'Admin accounts cannot be deleted here.');
         }
 
-        $user->forceFill(['status' => UserStatus::Deactivated, 'deletion_requested_at' => now()])->save();
-        $this->audit->record('account.deletion_requested', $user, $user);
+        DB::transaction(function () use ($user): void {
+            $user->forceFill(['status' => UserStatus::Deactivated, 'deletion_requested_at' => now()])->save();
+            // WP-3.6: live requests end at the deletion request, so their leads and pending proposals expire now
+            // (EventRequest::booted) instead of staying visible to suppliers until the purge 30 days later.
+            $user->eventRequests()->whereIn('status', EventRequestStatus::LIVE)->lockForUpdate()->get()
+                ->each(fn (EventRequest $request) => $request->forceFill(['status' => EventRequestStatus::Cancelled])->save());
+            $this->audit->record('account.deletion_requested', $user, $user);
+        });
 
         Auth::guard('web')->logout();
         $request->session()->invalidate();

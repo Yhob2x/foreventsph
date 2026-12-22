@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Services\Analytics;
+
+use App\Enums\InquiryOutcome;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Supplier response rate (BR-275, WP-3.5): (inquiries the supplier marked responded, also when later closed,
+ * + leads with a sent proposal) / (non-spam inquiries received + leads delivered), over the trailing window.
+ * Shown or ranked only once the sample reaches MIN_SAMPLE.
+ */
+final class ResponseRate
+{
+    /** Provisional default, owner to confirm (BR-275, OD-21). */
+    public const WINDOW_DAYS = 90;
+
+    /** Provisional default, owner to confirm (BR-275, OD-21): inquiries + leads. */
+    public const MIN_SAMPLE = 5;
+
+    /** @return array<int, array{responded: int, sample: int}> keyed by supplier id; suppliers with no sample are absent */
+    public static function bySupplier(Carbon $since, ?Carbon $until = null): array
+    {
+        $rows = [];
+        foreach ([self::inquiries($since, $until), self::leads($since, $until)] as $query) {
+            foreach ($query->groupBy('supplier_id')->selectRaw('supplier_id, COUNT(*) AS sample, SUM(responded) AS responded')->get() as $row) {
+                $rows[$row->supplier_id]['sample'] = ($rows[$row->supplier_id]['sample'] ?? 0) + (int) $row->sample;
+                $rows[$row->supplier_id]['responded'] = ($rows[$row->supplier_id]['responded'] ?? 0) + (int) $row->responded;
+            }
+        }
+
+        return $rows;
+    }
+
+    /** Platform-wide totals for the admin KPI report. @return array{responded: int, sample: int} */
+    public static function platform(Carbon $since, ?Carbon $until = null): array
+    {
+        $total = ['responded' => 0, 'sample' => 0];
+        foreach ([self::inquiries($since, $until), self::leads($since, $until)] as $query) {
+            $row = $query->selectRaw('COUNT(*) AS sample, COALESCE(SUM(responded), 0) AS responded')->first();
+            $total['sample'] += (int) $row->sample;
+            $total['responded'] += (int) $row->responded;
+        }
+
+        return $total;
+    }
+
+    /** The rate, or null below the minimum sample. */
+    public static function rate(int $responded, int $sample): ?float
+    {
+        return $sample >= self::MIN_SAMPLE ? round($responded / $sample, 4) : null;
+    }
+
+    private static function inquiries(Carbon $since, ?Carbon $until)
+    {
+        // Spam excluded like the dashboard and KPIs (BR-273).
+        return DB::query()->fromSub(DB::table('supplier_inquiries')
+            ->whereNull('deleted_at')
+            ->where('is_spam_flagged', false)
+            ->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', '!=', InquiryOutcome::Spam->value))
+            ->where('created_at', '>=', $since)
+            ->when($until, fn ($q) => $q->where('created_at', '<=', $until))
+            ->selectRaw('supplier_id, CASE WHEN responded_at IS NOT NULL THEN 1 ELSE 0 END AS responded'), 'i');
+    }
+
+    private static function leads(Carbon $since, ?Carbon $until)
+    {
+        // A withdrawn proposal was still sent: the supplier did respond.
+        return DB::query()->fromSub(DB::table('lead_distributions')
+            ->where('distributed_at', '>=', $since)
+            ->when($until, fn ($q) => $q->where('distributed_at', '<=', $until))
+            ->selectRaw('supplier_id, CASE WHEN EXISTS (SELECT 1 FROM supplier_proposals p WHERE p.lead_distribution_id = lead_distributions.id'
+                .' AND p.sent_at IS NOT NULL AND p.deleted_at IS NULL) THEN 1 ELSE 0 END AS responded'), 'l');
+    }
+}

@@ -223,13 +223,14 @@ describe('Home feed photo viewer', () => {
 
   it('Tab stays inside the viewer and wraps around', async () => {
     const { viewer } = await openFirst()
-    const share = await within(viewer).findByRole('button', { name: 'Share' })
-    share.focus()
+    // Report (WP-2.11) is the last control in the viewer.
+    const last = await within(viewer).findByRole('button', { name: 'Report this photo' })
+    last.focus()
     await userEvent.tab()
     expect(viewer.contains(document.activeElement)).toBe(true)
     expect(document.activeElement).toBe(within(viewer).getByRole('link', { name: 'Bloom Studio' }))
     await userEvent.tab({ shift: true })
-    expect(document.activeElement).toBe(share)
+    expect(document.activeElement).toBe(last)
   })
 
   it('closing returns focus to the photo that opened it', async () => {

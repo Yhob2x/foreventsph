@@ -1,7 +1,7 @@
 import { test, type Page } from '@playwright/test'
 import { E2E_URL } from './env'
 
-export type Role = 'guest' | 'customer' | 'supplier' | 'admin'
+export type Role = 'guest' | 'customer' | 'leaver' | 'supplier' | 'rival' | 'admin'
 
 /** Signs the page in as a fixture user (tests/e2e/support/fixtures.php), or out for 'guest'. */
 export async function signIn(page: Page, role: Role) {
@@ -10,8 +10,8 @@ export async function signIn(page: Page, role: Role) {
   await page.context().clearCookies()
   if (role === 'guest') return
   const { cookie, sessions } = JSON.parse(process.env.E2E_SESSIONS!) as { cookie: string; sessions: Record<string, string> }
-  // Each browser project has its own customer, so parallel runs never share saves or appreciations.
-  const key = role === 'customer' ? `customer-${test.info().project.name}` : role
+  // Each browser project has its own customers, so parallel runs never share saves or appreciations.
+  const key = role === 'customer' || role === 'leaver' ? `${role}-${test.info().project.name}` : role
   await page.context().addCookies([{ name: cookie, value: sessions[key], url: E2E_URL, httpOnly: true, sameSite: 'Lax' }])
 }
 

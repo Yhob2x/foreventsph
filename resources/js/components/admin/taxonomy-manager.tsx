@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { TaxonomyFormDialog } from '@/components/admin/taxonomy-form-dialog'
@@ -19,10 +19,11 @@ import {
 
 type Item = AdminCategory | AdminEventType
 
-type Props = { kind: TaxonomyKind; title: string; noun: string; intro: string }
+/** `rowAction`: an extra button per row (categories: their details, WP-2.12). */
+type Props = { kind: TaxonomyKind; title: string; noun: string; intro: string; rowAction?: (item: Item) => ReactNode }
 
 /** Shared admin screen for categories and event types (M13). */
-export function TaxonomyManager({ kind, title, noun, intro }: Props) {
+export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) {
   usePageTitle(title)
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<Item | null>(null)
@@ -112,6 +113,7 @@ export function TaxonomyManager({ kind, title, noun, intro }: Props) {
                   <td className="px-4 py-3"><StatusBadge active={item.is_active} /></td>
                   <td className="px-4 py-2">
                     <div className="flex justify-end gap-2">
+                      {rowAction?.(item)}
                       <Button
                         variant="outline"
                         size="lg"

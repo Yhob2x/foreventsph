@@ -1,0 +1,249 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\EventRequestStatus;
+use App\Enums\ProposalStatus;
+use App\Models\AuditLog;
+use App\Models\ConsentText;
+use App\Models\EventRequest;
+use App\Models\LeadDistribution;
+use App\Models\Notification;
+use App\Models\Supplier;
+use App\Models\SupplierProposal;
+use App\Models\User;
+use App\Services\Proposals\ContactShareService;
+use App\Support\LocalDate;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MatchingFixtures;
+use Tests\TestCase;
+
+/** WP-3.4 (M24, §8.5, §9.4): accept a proposal, "Share my contact", supplier contact visibility, export, purge. */
+class ContactShareApiTest extends TestCase
+{
+    use MatchingFixtures, RefreshDatabase;
+
+    private Supplier $mine;
+
+    private User $owner;
+
+    private Supplier $rival;
+
+    private User $rivalOwner;
+
+    private EventRequest $request;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpMatching();
+        $this->customer->profile()->create(['mobile_number' => '09175550123']);
+        $this->mine = $this->supplier('Mine Studio');
+        $this->owner = $this->member($this->mine, 'owner@example.test');
+        $this->rival = $this->supplier('Rival Studio');
+        $this->rivalOwner = $this->member($this->rival, 'rival@example.test');
+        $this->request = $this->submit();
+    }
+
+    private function lead(Supplier $supplier): LeadDistribution
+    {
+        return LeadDistribution::where('supplier_id', $supplier->id)->where('event_request_id', $this->request->id)->sole();
+    }
+
+    private function send(Supplier $supplier, User $owner, ?string $validUntil = null): SupplierProposal
+    {
+        $url = "/api/v1/supplier/businesses/{$supplier->ulid}/leads/{$this->lead($supplier)->ulid}/proposal";
+        $this->actingAs($owner)->putJson($url, [
+            'title' => 'Coverage', 'valid_until' => $validUntil ?? now()->addWeek()->toDateString(),
+            'items' => [['description' => 'Photos', 'quantity' => 1, 'unit_price' => 1000]],
+        ])->assertOk();
+        $this->postJson("{$url}/send")->assertOk();
+
+        return SupplierProposal::where('supplier_id', $supplier->id)->latest('id')->firstOrFail();
+    }
+
+    private function accept(SupplierProposal $proposal, array $body = ['consent' => true])
+    {
+        return $this->actingAs($this->customer)->postJson("/api/v1/me/proposals/{$proposal->ulid}/accept", $body);
+    }
+
+    private function share(Supplier $supplier, array $body = ['consent' => true])
+    {
+        return $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$this->request->ulid}/share-contact", $body + ['supplier' => $supplier->slug]);
+    }
+
+    private function contactSeenBy(Supplier $supplier, User $owner): ?array
+    {
+        return $this->actingAs($owner)->getJson("/api/v1/supplier/businesses/{$supplier->ulid}/leads/{$this->lead($supplier)->ulid}")
+            ->assertOk()->json('data.shared_contact');
+    }
+
+    public function test_accepting_needs_consent_then_records_the_share_and_reveals_contact_to_that_supplier_only(): void
+    {
+        $proposal = $this->send($this->mine, $this->owner);
+        $this->send($this->rival, $this->rivalOwner);
+
+        $this->accept($proposal, [])->assertUnprocessable()->assertJsonValidationErrors('consent', 'error.details');
+        $this->assertNull($this->contactSeenBy($this->mine, $this->owner));
+
+        $this->accept($proposal)->assertOk()
+            ->assertJsonPath('data.status', 'accepted')
+            ->assertJsonPath('data.can_accept', false)
+            ->assertJsonPath('data.can_decline', false);
+        $this->assertNotNull($proposal->fresh()->accepted_at);
+
+        $lead = $this->lead($this->mine);
+        $this->assertSame('proposal_accepted', $lead->contact_shared_via->value);
+        $this->assertSame($this->customer->id, $lead->contact_shared_by_user_id);
+        $this->assertSame(ConsentText::current(ContactShareService::CONSENT_KEY)->value('id'), $lead->contact_share_consent_text_id);
+        $this->assertNotNull($lead->contact_shared_at);
+
+        $this->assertSame(['name' => 'Bea Secret', 'email' => 'bea-secret@example.test', 'mobile' => '09175550123'],
+            array_intersect_key($this->contactSeenBy($this->mine, $this->owner), array_flip(['name', 'email', 'mobile'])));
+        $this->assertNull($this->contactSeenBy($this->rival, $this->rivalOwner));
+
+        $audit = AuditLog::where('action', 'lead.contact_shared')->sole();
+        $this->assertStringNotContainsString('bea-secret', json_encode($audit->toArray()));
+        $this->assertTrue(AuditLog::where('action', 'proposal.accepted')->exists());
+
+        // In-app notice to the supplier, without contact data.
+        $notice = Notification::where('notifiable_id', $this->owner->id)->where('data->type', 'proposal.accepted')->sole();
+        $this->assertStringContainsString('shared their contact details', $notice->data['body']);
+        foreach (['Bea Secret', 'bea-secret@example.test', '09175550123'] as $secret) {
+            $this->assertStringNotContainsString($secret, json_encode($notice->data));
+        }
+        $this->assertSame(0, Notification::where('notifiable_id', $this->rivalOwner->id)->where('data->type', 'proposal.accepted')->count());
+    }
+
+    public function test_accept_state_validity_and_live_request_rules(): void
+    {
+        $proposal = $this->send($this->mine, $this->owner);
+
+        // Declined → refused.
+        $this->actingAs($this->customer)->postJson("/api/v1/me/proposals/{$proposal->ulid}/decline")->assertOk();
+        $this->accept($proposal)->assertStatus(409)->assertJsonPath('error.code', 'PROPOSAL_NOT_PENDING');
+        $this->assertNull($this->lead($this->mine)->contact_shared_at);
+
+        // Past its validity date (before the daily expiry job ran) → refused.
+        $late = $this->send($this->rival, $this->rivalOwner, LocalDate::today());
+        $this->travel(1)->days();
+        $this->accept($late)->assertStatus(409)->assertJsonPath('error.code', 'PROPOSAL_EXPIRED');
+        $this->travelBack();
+
+        // Request no longer live (BR-189): proposals expire with it and cannot be accepted.
+        $third = $this->supplier('Third Studio');
+        $thirdOwner = $this->member($third, 'third@example.test');
+        $this->request = $this->submit();
+        $open = $this->send($third, $thirdOwner);
+        $this->request->forceFill(['status' => EventRequestStatus::Cancelled])->save();
+        $this->accept($open)->assertStatus(409);
+        $this->assertSame(ProposalStatus::Expired, $open->fresh()->status);
+
+        // Another customer's proposal is a 404; a draft is never acceptable.
+        $this->actingAs($this->user('customer', 'stranger@example.test'))
+            ->postJson("/api/v1/me/proposals/{$open->ulid}/accept", ['consent' => true])->assertNotFound();
+    }
+
+    public function test_br_188_one_accepted_proposal_per_service(): void
+    {
+        $first = $this->send($this->mine, $this->owner);
+        $second = $this->send($this->rival, $this->rivalOwner);
+        $this->accept($first)->assertOk();
+
+        $this->actingAs($this->customer)->getJson("/api/v1/me/proposals/{$second->ulid}")->assertOk()->assertJsonPath('data.can_accept', false);
+        $this->accept($second)->assertStatus(409)->assertJsonPath('error.code', 'CATEGORY_ALREADY_ACCEPTED');
+        $this->assertSame(ProposalStatus::Viewed, $second->fresh()->status);
+        $this->assertNull($this->contactSeenBy($this->rival, $this->rivalOwner));
+    }
+
+    public function test_br_187_supplier_cannot_withdraw_an_accepted_proposal(): void
+    {
+        $proposal = $this->send($this->mine, $this->owner);
+        $this->accept($proposal)->assertOk();
+
+        $this->actingAs($this->owner)->postJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead($this->mine)->ulid}/proposal/withdraw")
+            ->assertStatus(409)->assertJsonPath('error.code', 'PROPOSAL_ACCEPTED');
+        $this->assertSame(ProposalStatus::Accepted, $proposal->fresh()->status);
+        // Nor does the expiry job touch it.
+        $this->travel(30)->days();
+        $this->artisan('proposals:expire')->assertSuccessful();
+        $this->assertSame(ProposalStatus::Accepted, $proposal->fresh()->status);
+    }
+
+    public function test_share_my_contact_without_accepting(): void
+    {
+        $proposal = $this->send($this->mine, $this->owner);
+
+        $this->share($this->mine, [])->assertUnprocessable()->assertJsonValidationErrors('consent', 'error.details');
+        $this->share($this->mine)->assertOk()->assertJsonPath('data.supplier', $this->mine->slug);
+
+        $lead = $this->lead($this->mine);
+        $this->assertSame('customer_shared', $lead->contact_shared_via->value);
+        $this->assertNotNull($lead->contact_share_consent_text_id);
+        $this->assertSame(ProposalStatus::Sent, $proposal->fresh()->status);
+        $this->assertSame('Bea Secret', $this->contactSeenBy($this->mine, $this->owner)['name']);
+        $this->assertNull($this->contactSeenBy($this->rival, $this->rivalOwner));
+        $this->assertSame(1, Notification::where('notifiable_id', $this->owner->id)->where('data->type', 'lead.contact_shared')->count());
+
+        // Sharing again keeps the first consent record; accepting later keeps it too.
+        $at = $lead->contact_shared_at;
+        $this->travel(1)->hours();
+        $this->share($this->mine)->assertOk();
+        $this->accept($proposal)->assertOk();
+        $this->assertEquals($at, $this->lead($this->mine)->contact_shared_at);
+        $this->assertSame('customer_shared', $this->lead($this->mine)->contact_shared_via->value);
+        $this->assertSame(1, AuditLog::where('action', 'lead.contact_shared')->count());
+
+        // Even without a proposal, a supplier holding a live lead can be chosen (REQ-M24-03).
+        $this->share($this->rival)->assertOk();
+        $this->assertNotNull($this->contactSeenBy($this->rival, $this->rivalOwner));
+    }
+
+    public function test_share_refused_for_unknown_declined_or_expired_leads_and_other_customers(): void
+    {
+        $outsider = $this->supplier('Excluded Studio', areas: [$this->otherTown->id]);
+        $this->share($outsider)->assertUnprocessable()->assertJsonValidationErrors('supplier', 'error.details');
+        $this->share($this->mine, ['supplier' => 'no-such-supplier'])->assertUnprocessable();
+
+        $this->actingAs($this->owner)->postJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead($this->mine)->ulid}/decline")->assertOk();
+        $this->share($this->mine)->assertStatus(409)->assertJsonPath('error.code', 'LEAD_NOT_OPEN');
+        $this->assertNull($this->contactSeenBy($this->mine, $this->owner));
+
+        $this->request->forceFill(['status' => EventRequestStatus::Cancelled])->save();
+        $this->share($this->rival)->assertStatus(409);
+        $this->assertNull($this->contactSeenBy($this->rival, $this->rivalOwner));
+
+        $this->actingAs($this->user('customer', 'stranger@example.test'))
+            ->postJson("/api/v1/me/event-requests/{$this->request->ulid}/share-contact", ['consent' => true, 'supplier' => $this->rival->slug])->assertNotFound();
+        $this->assertSame(0, LeadDistribution::whereNotNull('contact_shared_at')->count());
+    }
+
+    public function test_export_lists_contact_shares(): void
+    {
+        $this->send($this->mine, $this->owner);
+        $this->share($this->mine)->assertOk();
+
+        $this->actingAs($this->customer)->getJson('/api/v1/me/export')->assertOk()
+            ->assertJsonPath('data.contact_shares.0.supplier', 'Mine Studio')
+            ->assertJsonPath('data.contact_shares.0.reason', 'customer_shared')
+            ->assertJsonPath('data.contact_shares.0.event_request_id', $this->request->ulid)
+            ->assertJsonPath('data.contact_shares.0.consent_version', 'draft-v1')
+            ->assertJsonCount(1, 'data.contact_shares');
+    }
+
+    public function test_deletion_hides_the_contact_and_the_purge_removes_the_share(): void
+    {
+        $this->send($this->mine, $this->owner);
+        $this->share($this->mine)->assertOk();
+        $this->assertNotNull($this->contactSeenBy($this->mine, $this->owner));
+
+        $this->actingAs($this->customer)->deleteJson('/api/v1/me', ['confirm' => true])->assertNoContent();
+        $this->assertNull($this->contactSeenBy($this->mine, $this->owner));
+
+        $this->travel(31)->days();
+        $this->artisan('account:purge-deleted')->assertSuccessful();
+        $this->assertSame(0, LeadDistribution::whereNotNull('contact_shared_at')->count());
+        $this->actingAs($this->owner)->getJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads")->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+}

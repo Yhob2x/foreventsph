@@ -2,6 +2,7 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\CategoryAttributeScope;
 use App\Enums\PackagePriceType;
 use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
@@ -11,6 +12,7 @@ use App\Models\SupplierPackage;
 use App\Models\SupplierService;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
+use App\Support\Suppliers\OfferingSpecs;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -37,6 +39,7 @@ final class SupplierOfferingService
                 'price_from' => $data['price_from'] ?? null,
                 'price_to' => $data['price_to'] ?? null,
                 'price_unit' => $data['price_unit'] ?? null,
+                'specs' => OfferingSpecs::normalize(CategoryAttributeScope::Service, $category->id, $data['specs'] ?? null),
                 'is_active' => $data['is_active'] ?? true,
                 'sort_order' => $data['sort_order'] ?? 0,
             ]);
@@ -44,7 +47,7 @@ final class SupplierOfferingService
             $service->save();
 
             $this->audit->record('supplier.service.created', $user, $service, changes: [
-                'fields' => ['category', 'name', 'description', 'price_from', 'price_to', 'price_unit', 'is_active'],
+                'fields' => ['category', 'name', 'description', 'price_from', 'price_to', 'price_unit', 'specs', 'is_active'],
             ]);
             $this->refreshCompleteness($supplier);
 
@@ -68,6 +71,7 @@ final class SupplierOfferingService
                 $data['supplier_category_id'] = $newCategoryId;
                 unset($data['category']);
             }
+            $data = $this->withSpecs(CategoryAttributeScope::Service, $data, $service->supplier_category_id);
 
             $service->fill($data);
             $changed = array_keys($service->getDirty());
@@ -114,6 +118,7 @@ final class SupplierOfferingService
                 'min_guests' => $data['min_guests'] ?? null,
                 'max_guests' => $data['max_guests'] ?? null,
                 'inclusions' => $data['inclusions'] ?? [],
+                'specs' => OfferingSpecs::normalize(CategoryAttributeScope::Package, $categoryId, $data['specs'] ?? null),
                 'is_active' => $data['is_active'] ?? true,
                 'sort_order' => $data['sort_order'] ?? 0,
             ]);
@@ -122,7 +127,7 @@ final class SupplierOfferingService
 
             $this->refreshMinimumPackagePrice($supplier);
             $this->audit->record('supplier.package.created', $user, $package, changes: [
-                'fields' => ['category', 'service', 'name', 'description', 'price_type', 'price_from', 'price_to', 'min_guests', 'max_guests', 'inclusions', 'is_active'],
+                'fields' => ['category', 'service', 'name', 'description', 'price_type', 'price_from', 'price_to', 'min_guests', 'max_guests', 'inclusions', 'specs', 'is_active'],
             ]);
             $this->refreshCompleteness($supplier);
 
@@ -151,6 +156,7 @@ final class SupplierOfferingService
                 $data['supplier_service_id'] = $serviceId;
                 unset($data['category'], $data['service']);
             }
+            $data = $this->withSpecs(CategoryAttributeScope::Package, $data, $package->supplier_category_id);
 
             $package->fill($data);
             $changed = array_keys($package->getDirty());
@@ -175,6 +181,25 @@ final class SupplierOfferingService
             $this->refreshMinimumPackagePrice($supplier);
             $this->refreshCompleteness($supplier);
         });
+    }
+
+    /**
+     * Specs follow the row's (possibly new) category (§5.4): sent specs are validated against it; a
+     * category change without specs clears them, since the old category's details no longer apply.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withSpecs(CategoryAttributeScope $scope, array $data, ?int $currentCategoryId): array
+    {
+        $categoryId = array_key_exists('supplier_category_id', $data) ? $data['supplier_category_id'] : $currentCategoryId;
+        if (array_key_exists('specs', $data)) {
+            $data['specs'] = OfferingSpecs::normalize($scope, $categoryId, $data['specs']);
+        } elseif ($categoryId != $currentCategoryId) {
+            $data['specs'] = null;
+        }
+
+        return $data;
     }
 
     private function lockAndAssertEditable(Supplier $supplier): Supplier

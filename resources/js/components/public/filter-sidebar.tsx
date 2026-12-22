@@ -1,17 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDownIcon } from 'dafyn'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { discoveryKeys, getCategory } from '@/lib/public/discovery'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
-export type SidebarValues = { category: string; location: string; event: string; max_price: string; verified: string }
+export type SidebarValues = { category: string; location: string; event: string; max_price: string; verified: string; guests: string; attr: string }
 /** All discovery filters, Suppliers sort included. */
-export type FilterValues = SidebarValues & { q: string; sort: 'relevance' | 'newest' | 'price_low' | 'price_high' }
+export type FilterValues = SidebarValues & { q: string; sort: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed' }
 
 const field = 'h-11 w-full rounded-lg border border-input bg-white px-3 text-base disabled:bg-muted disabled:text-muted-foreground'
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
   return (
-    <details open className="group border-b border-border py-1">
+    <details open={open} className="group border-b border-border py-1">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold">
         {title}
         <ChevronDownIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -35,6 +36,9 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
   const events = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes })
+  // One selected category's guests filter and details (WP-2.12, §6); never with no category or several.
+  const selected = useQuery({ queryKey: discoveryKeys.category(values.category), queryFn: () => getCategory(values.category), enabled: values.category !== '' })
+  const category = values.category ? selected.data : undefined
   const active = (Object.keys(values) as (keyof SidebarValues)[]).some((key) => values[key] && !locked.includes(key))
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') onClose()
@@ -49,12 +53,28 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
     if (ok && amount !== values.max_price) onChange({ max_price: amount })
   }
 
+  const [guestsError, setGuestsError] = useState(false)
+  const applyGuests = (value: string) => {
+    const guests = value.replace(/[,\s]/g, '')
+    const ok = guests === '' || /^[1-9]\d{0,4}$/.test(guests)
+    setGuestsError(!ok)
+    if (ok && guests !== values.guests) onChange({ guests })
+  }
+  // attr=key:option,… : options of one detail are OR, different details AND (the API decides; this only builds the list).
+  const pairs = values.attr ? values.attr.split(',').map((pair) => pair.split(':') as [string, string]) : []
+  const has = (key: string, option: string) => pairs.some(([k, o]) => k === key && o === option)
+  const toggleAttr = (key: string, option: string) => {
+    const next = has(key, option) ? pairs.filter(([k, o]) => !(k === key && o === option)) : [...pairs, [key, option] as [string, string]]
+    onChange({ attr: next.map(([k, o]) => `${k}:${o}`).join(',') })
+  }
+  const openOnWide = typeof window === 'undefined' || window.matchMedia('(min-width: 640px)').matches
+
   return (
     <div onKeyDown={onKeyDown}>
       {active && (
         <button
           type="button"
-          onClick={() => onChange({ category: '', location: '', event: '', max_price: '', verified: '' })}
+          onClick={() => onChange({ category: '', location: '', event: '', max_price: '', verified: '', guests: '', attr: '' })}
           className="mb-1 min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline"
         >
           Clear filters
@@ -99,6 +119,44 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
         />
         {budgetError && <p id="filter-budget-error" className="mt-1 text-sm text-destructive">Enter a number, e.g. 5000</p>}
       </Section>
+      {category?.guest_filter && (
+        <Section title="Guests">
+          <label htmlFor="filter-guests" className="sr-only">Number of guests</label>
+          <input
+            key={values.guests}
+            id="filter-guests"
+            inputMode="numeric"
+            defaultValue={values.guests}
+            placeholder="Any number of guests"
+            aria-invalid={guestsError || undefined}
+            aria-describedby={guestsError ? 'filter-guests-error' : 'filter-guests-hint'}
+            onBlur={(e) => applyGuests(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') applyGuests(e.currentTarget.value)
+            }}
+            className={field}
+          />
+          {guestsError
+            ? <p id="filter-guests-error" className="mt-1 text-sm text-destructive">Enter a whole number, e.g. 150</p>
+            : <p id="filter-guests-hint" className="mt-1 text-sm text-muted-foreground">Suppliers without guest numbers are listed after matches.</p>}
+        </Section>
+      )}
+      {category && category.filters?.length > 0 && (
+        <Section title={`${category.name} details`} open={openOnWide}>
+          <p className="pb-2 text-sm text-muted-foreground">As stated by the supplier.</p>
+          {category.filters.map((filter) => (
+            <fieldset key={filter.key} className="pb-3">
+              <legend className="pb-1 text-sm font-semibold">{filter.label}</legend>
+              {(filter.value_type === 'boolean' ? [{ key: 'yes', label: filter.label }] : filter.options).map((option) => (
+                <label key={option.key} className="flex min-h-11 items-center gap-2 text-sm">
+                  <input type="checkbox" checked={has(filter.key, option.key)} disabled={!has(filter.key, option.key) && pairs.length >= 6} onChange={() => toggleAttr(filter.key, option.key)} className="size-4 accent-[var(--brand)]" />
+                  {option.label}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+        </Section>
+      )}
       <Section title="Verified">
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={values.verified === '1'} onChange={(e) => onChange({ verified: e.target.checked ? '1' : '' })} className="size-4 accent-[var(--brand)]" />

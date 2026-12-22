@@ -2,7 +2,235 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
-## 2026-12-22 - WP-2.7a Admin email to suppliers
+## 2026-12-23 - WP-3.6 Phase 3 QA
+
+### Decided
+- Owner override of rule 10: WP-3.6 is done in code; owner real-data check and lead-quality review pending. Phase 3 exit gate: code complete; owner real-data check + lead-quality review pending.
+- **Ranking default (provisional default, owner to confirm 2026-12-23):** in supplier relevance a supplier without a response rate (below the BR-275 sample) ranks as a neutral 0.5, so a measured low rate (even 0%) ranks below it and a high rate above it.
+- All calendar dates for analytics and caps are Asia/Manila dates: stat dates, search-log dates, dashboard and KPI periods, KPI months, the nightly refresh window and the monthly lead cap (`App\Support\LocalDate`).
+- An account deletion request cancels the customer's live event requests at once, so their leads and pending proposals expire then, not at the purge 30 days later.
+
+### Fixed
+- Relevance put a measured 0% response rate above "no data" (`SupplierDiscoveryController`).
+- `supplier_daily_stats.stat_date`, `search_logs.searched_on` and the dashboard/KPI periods used UTC days while the nightly job and the cap used Manila.
+- Leads of a customer who asked to delete the account stayed live for 30 days (`AccountController::destroy`).
+- `/account/event-requests` scrolled sideways once a request had proposals (`min-w-0` on the comparison wrappers).
+
+### Added
+- `docs/qa/PHASE_3_QA.md`: matching rule → test map, contact-harvesting matrix, fixes, open owner items.
+- Fix: event-request date validation and expiry, inquiry event dates, and proposal `valid_until` validation, expiry and acceptance use the Manila calendar day (`LocalDate::today()`), not the UTC day (they ran up to 8 hours late); the proposal editor's date minimum follows.
+- Tests: `LeadMatchingApiTest` +2 (fairness spread over 20 requests; Manila month boundary of the cap), `AnalyticsApiTest` +2 (neutral ranking; new-year stat-date edge), `LeadInboxApiTest` +1 (deletion request expires leads and proposals), `Phase3LeakageApiTest` +1 (notices and both exports after a share; suspended customer); E2E-10 (WP-3.6) "Share my contact" with layout checks for the comparison, the proposal page and the Leads tab.
+
+## 2026-12-23 - WP-3.5 Lead and profile analytics; admin KPI report
+
+### Decided
+- Owner override of rule 10: WP-3.5 is done in code; owner real-data check pending.
+- **BR-275 provisional default (owner to confirm, OD-21):** response rate over the trailing 90 days, shown and used in ranking only from a sample of 5 inquiries + leads. Formula: (inquiries marked responded, also when closed afterwards, + leads with a sent proposal) / (non-spam inquiries received + leads delivered).
+- **BR-276 provisional default (owner to confirm):** `search_logs` kept 90 days.
+- "Most viewed" (§7.4, BR-096/BR-271) uses `suppliers.views_30d`, the trailing 30 days of profile views (Asia/Manila), refreshed nightly. The default order is unchanged; response rate joins relevance (§7.4 step 5) only for suppliers over the minimum sample.
+- KPI report shows real recorded data only (BR-278): no targets, benchmarks or projections; a figure with nothing to count shows "Not enough data". Search → profile click-through is not measured (search logs carry no visitor link). No external analytics (BR-279).
+
+### Added
+- Migration `2026_12_23_180000_add_response_rate_and_search_logs` (additive): `suppliers.response_rate`, `suppliers.response_sample`, index on `views_30d`; `search_logs`.
+- `php artisan suppliers:refresh-views` (daily 00:15 Asia/Manila, `withoutOverlapping`); `App\Services\Analytics\ResponseRate`; `SearchLog` (Prunable, 90 days).
+- `GET /suppliers?sort=most_viewed` (and the category/location listings); Home Suppliers sort menu "Most viewed".
+- Supplier dashboard: lead cards for the last 30 days (Leads received, Leads viewed, Leads declined, Proposals sent, Proposals accepted, Contact shares; hidden when zero in both periods, comparison only with a previous number) and "Response rate N% · last 90 days · based on N inquiries and leads" once the sample is met.
+- Admin **KPI report** at `/admin/kpis` (`GET /api/v1/admin/kpis?days=30|90`, permission `analytics.platform`): supply, demand and lead quality, discovery (§20.1–20.2).
+- Tests: `AnalyticsApiTest` (11), `SupplierStatsApiTest` updated; Vitest `admin-kpis.test.tsx` (3), `supplier-dashboard-stats.test.tsx` +2, `home-explore.test.tsx` +1; E2E layout check for `/admin/kpis`.
+
+### Not built
+- CSV export; search → profile click-through; monthly unique visitors (§20.2) and business KPIs (§20.3, Phase 4); Pro analytics levels.
+
+## 2026-12-23 - WP-3.4 Proposal comparison, acceptance and "Share my contact"
+
+### Decided
+- Owner override of rule 10: WP-3.4 is done in code; owner real-data check pending.
+- **BR-188 provisional default (owner to confirm):** at most one accepted proposal per requested service per event request. Accepting a second one for the same service is refused (`409 CATEGORY_ALREADY_ACCEPTED`); there is no undo.
+- **BR-187 provisional default (owner to confirm):** once accepted, the supplier cannot withdraw the proposal (`409 PROPOSAL_ACCEPTED`); accepted proposals do not expire.
+- The contact share follows DATABASE_DESIGN: it is stored on the supplier's lead (`lead_distributions.contact_shared_at`, `contact_shared_via` = `proposal_accepted` | `customer_shared`, `contact_shared_by_user_id`) plus `contact_share_consent_text_id` for the consent wording version (BR-171, §14.3). One per request and supplier (the lead's unique key). The first share is kept; it cannot be undone.
+- No contact data is copied. While a share exists, the supplier sees the customer's current account name, email and mobile number (`user_profiles.mobile_number`). Nothing is shown once the customer asks to delete the account, and the 30-day purge deletes the request with its leads, so the share goes too.
+- New consent wording `proposal.share_contact_with_supplier` (`draft-v1`, legal review OD-11) shown in the Accept and Share dialogs; the box must be ticked (`consent` accepted).
+- Accept needs a `sent`/`viewed` proposal, valid until today or later (BR-184) and a live request (BR-189). Share needs a live lead for that supplier on the customer's own request (not declined or expired).
+- Copy: Accept dialog says "This is not a booking or payment. You and the supplier agree the details directly."; after accepting, "You accepted {Supplier}'s proposal. This is not a booking or payment — confirm details and payment directly with the supplier." (FUNCTIONAL_REQUIREMENTS copy). Never "Book".
+- Notices (in-app only, no contact data): supplier `proposal.accepted` ("Your proposal for {service} was accepted — the customer shared their contact details."), supplier `lead.contact_shared`.
+
+### Added
+- Migration `2026_12_23_170000_add_contact_share_and_proposal_acceptance` (additive; MySQL CHECK pairing the share columns) and `supplier_proposals.accepted_at`.
+- `ProposalStatus::Accepted`, `ContactShareReason`, `ContactShareService` (row locks: request, lead, proposal), `AcceptProposalRequest`, `ShareContactRequest`; audit `proposal.accepted`, `lead.contact_shared` (ids only).
+- Customer API: `POST /me/proposals/{ulid}/accept`, `POST /me/event-requests/{ulid}/share-contact`; `MyProposal` gains `can_accept`, `can_share_contact`, `contact_shared_at`, `accepted_at`. Supplier `Lead` gains `shared_contact` (null until shared); `SupplierProposal` gains `accepted_at`.
+- `/me/export` gains `contact_shares` (request, supplier, reason, time, consent version).
+- Customer: Account → Event requests compares proposals per service (one column per proposal, three fit, more scroll sideways; rows supplier, total, inclusions, validity, status, actions) with **Accept** and **Share my contact**; the proposal page has both too. Supplier: Leads detail shows a **Contact details** card once shared; withdraw is hidden after acceptance.
+- Tests: `ContactShareApiTest` (8), `Phase3LeakageApiTest` +2 (contact-harvesting checks); Vitest `customer-proposals.test.tsx` +2, `supplier-leads.test.tsx` +2; E2E-10 completed (two suppliers, compare, accept, contact for that supplier only). E2E fixtures add a second matched supplier "Rival Studio" with its own owner.
+
+### Not built
+- Undoing an acceptance or a share; choosing which contact fields to share (the account contact is shared as a whole); proposals for direct inquiries; email notices (OD-16).
+
+## 2026-12-23 - WP-3.3 Proposals and proposal items
+
+### Decided
+- Owner override of rule 10: WP-3.3 is done in code; owner real-data check pending.
+- Tables follow DATABASE_DESIGN names: `supplier_proposals`, `proposal_items`. Lead-based proposals only: `supplier_inquiry_id`, `accepted_at` and the item category are not added until a work package writes them (rule 8). FKs cascade (as `lead_distributions` does) so the account purge keeps working.
+- One proposal per lead that is not withdrawn (DATABASE_DESIGN); after withdrawing, the supplier may write a new one. A declined or expired proposal ends it.
+- States `draft` → `sent` → `viewed` → `declined` | `expired` | `withdrawn` (BR-182). `accepted` is WP-3.4.
+- The lead becomes `responded` when a proposal is sent and goes back to `viewed` if the supplier withdraws it (so the supplier may decline the lead afterwards).
+- Totals are computed on the server in integer centavos, half-up per line (BR-183); any total the client sends is ignored. Limits: 1–30 items, quantity > 0 and ≤ 10,000 (2 decimals), unit price ₱0–₱999,999.99, title ≤ 150, summary ≤ 5,000, terms ≤ 2,000.
+- Valid until: from today to the event date. Sent proposals past that date expire daily (`proposals:expire`, BR-184). When a request stops being live, its draft and unanswered proposals expire with its leads (BR-189).
+- The customer may decline with an optional reason (≤ 255 characters); the supplier sees the reason with contact details masked.
+- Lead notes (and decline reasons) shown to suppliers mask emails and phone-like numbers as "[contact removed]" on output; the stored text is unchanged.
+- Notices (in-app only): customer `proposal.received`; supplier `proposal.declined`. No notice on viewed, withdrawn or expired (the docs define none).
+
+### Added
+- Migration `2026_12_23_160000_create_supplier_proposals_tables`: `supplier_proposals`, `proposal_items` (MySQL CHECKs on amounts), `lead_distributions.responded_at`.
+- `ProposalStatus`, `LeadDistributionStatus::Responded`, `SupplierProposal`, `ProposalItem`, `ProposalService` (row locks: request, then lead), `ContactMask`, command `proposals:expire` (daily, without overlapping), rate limiter `proposals` (30 sends per hour per user).
+- Supplier API: `PUT /supplier/businesses/{ulid}/leads/{ulid}/proposal`, `POST …/proposal/send`, `POST …/proposal/withdraw`; the lead now carries `responded_at` and `proposal`.
+- Customer API: `GET /me/event-requests/{ulid}/proposals`, `GET /me/proposals/{ulid}` (marks viewed), `POST /me/proposals/{ulid}/decline`.
+- Supplier Leads tab: **Send a proposal** editor (optional start from a package, items with qty × unit price and a live total, valid until, terms, Save draft / Send proposal, Withdraw). Customer: proposals per service under each event request, and `/account/proposals/{ulid}` with **Decline proposal**.
+- Fixed: on a 360 px phone, Account → Event requests scrolled sideways when a request showed "Shared with 1 supplier, 1 declined" beside **Cancel request** (they now wrap).
+- Tests: `ProposalsApiTest` (8), `ContactMaskTest` (9), `Phase3LeakageApiTest` +1; Vitest `customer-proposals.test.tsx` (2), `supplier-leads.test.tsx` +1; E2E-10 (part: send, view, decline).
+
+### Not built
+- Accept, comparison view and "Share my contact" (WP-3.4); proposals for direct inquiries; editing or deleting a draft from a separate list; email notices (OD-16).
+
+## 2026-12-23 - WP-3.2 Lead inbox and status tracking
+
+### Decided
+- Owner override of rule 10: WP-3.2 is done in code; owner real-data check pending.
+- Lead states use the DATABASE_DESIGN names: `delivered` (was `sent` in WP-3.1; the migration renames existing rows), `viewed`, `declined`, `expired`. `responded` waits for proposals (WP-3.3), `invalidated` for the refund rule (Phase 4). No "interested" state (not in the docs).
+- What a supplier sees follows §8.5 / BR-170 exactly: event type, full event date, town, guest count, budget band, requested services and notes. Budget bands are placeholders until the owner sets them (BR-172 TBD): under ₱10,000, ₱10,000–₱29,999, ₱30,000–₱49,999, ₱50,000–₱99,999, ₱100,000–₱199,999, ₱200,000 and up.
+- Decline reasons (optional): not available, outside area, budget too low, not a fit, other. Declining is free.
+- A request that is cancelled, closed, expired, rejected as spam or deleted expires its open leads; a supplier's decline is kept.
+- The customer sees how many suppliers declined (a count, never which). No customer notice on view or decline (none in the docs).
+- `lead_matches` keys on (request, category, supplier) instead of `event_request_service_id`, matching `lead_distributions`; no scalar `score` column (ranking is an ordered tuple, stored in `criteria`).
+
+### Added
+- Migration `2026_12_23_150000_create_lead_matches_and_lead_inbox_columns`: `lead_matches`; `lead_distributions.viewed_at`, `declined_at`, `decline_reason`, index (supplier, status); status default `delivered`.
+- `LeadMatchingService` upserts one `lead_matches` row per supplier offering each requested category, with the first failed criterion (`location`, `budget`, `guests`, `not_published`, `not_verified`, `entitlement`, `already_holding`, `lead_cap`, `cap_reached`) or selected, in the matching transaction.
+- Supplier API: `GET /supplier/businesses/{ulid}/leads`, `GET …/leads/{ulid}` (marks viewed), `POST …/leads/{ulid}/decline`. `LeadInboxService`, `SupplierLeadResource` (allowlist), `DeclineLeadRequest`.
+- Supplier profile **Leads** tab (`/supplier/{slug}/leads`; `/supplier/leads` now opens it): list with status filters, detail, Decline dialog, "Customer contact details are shared only if the customer chooses you."
+- Admin event request detail: lead status and a **Candidates considered** table.
+- Event request form: notes hint "Matched suppliers see these notes. Don't add your name, phone or email here."
+- Tests: `LeadInboxApiTest` (6), `Phase3LeakageApiTest` (1), shared `Tests\Concerns\MatchingFixtures`; Vitest `supplier-leads.test.tsx` (4); E2E-07/E2E-09 extended (supplier opens the lead from the notice and declines).
+
+### Not built
+- Daily lead cap (OD-15 set none), availability (`unavailable`), proposals (`responded`, WP-3.3), contact reveal (WP-3.4), admin invalidate.
+
+## 2026-12-23 - WP-3.1 Matching engine and lead distribution
+
+### Decided
+- Owner started Phase 3 before the Phase 2 owner check and exit gate (owner override of rule 10). WP-3.1 is done in code; owner real-data check pending.
+- **OD-15 (owner, 2026-12-23):** at most 5 suppliers per requested category per event request; each supplier at most 20 matched leads per calendar month (Asia/Manila); both admin-editable in the database. MASTER_BLUEPRINT §21 still lists OD-15 as open; this entry records the decision.
+- Owner approved using the frozen `platform_settings` table and `PlatformSetting` for these values (rule 8). Keys: `lead_max_suppliers_per_category` (already seeded, 5) and new `lead_monthly_cap_per_supplier` (20). No daily cap (BR-153's daily cap not set by the owner).
+- One lead per (request, supplier), per §8.3.6 "not already holding this request" and BR-157: a supplier offering two requested services receives the request once, under the first requested category it matches.
+- No match: the request goes back to `submitted` with `matched_at` set, stays in the admins' Submitted list, and the customer gets the FUNCTIONAL_REQUIREMENTS §5.2 wording per unmatched service (BR-158).
+
+### Added
+- `lead_distributions` table and `event_requests.matched_at` (migration `2026_12_23_130000_create_lead_distributions_table`, additive).
+- `LeadMatchingService`, queued `MatchEventRequest` job (dispatched on submit, unique per request) and `php artisan event-requests:match {ulid?}`. §8.3 criteria: category; town or its whole province; budget (cheapest package ≤ budget × `lead_budget_tolerance` when both have prices); published, Facebook Page, not suspended, verified (`matching_require_verified`); `leads.matching` entitlement; monthly cap; not already holding the request. Availability is unknown for everyone (`supplier_unavailable_dates` not built). Guests mirror discovery.
+- Ranking per §7.4 (no keyword): guests fit, priced within budget, exact town before province-wide, completeness, verified, last activity (by day); ties → fewest leads in the last 7 days, then a stable per-request hash. Paid plans do not change order.
+- In-app notices: matched supplier members "New event request lead for {category} in {town}." linking to `/supplier/leads?business=` (redirects to the dashboard until WP-3.2); customer "Suppliers found…" with the real count or the honest no-match text. No contact data.
+- Admin: event request detail lists matched suppliers and has **Run matching again**; super admins edit **Matching limits** on the Event requests page (`settings.manage`, audited).
+- Customer copy: "Suppliers can't see it yet" replaced; Account shows "Shared with N suppliers" and unmatched services.
+- Tests: `LeadMatchingApiTest` (16); E2E-07 extended with E2E-09's matching part (supplier sees the notice).
+
+### Not built
+- `lead_matches` (every candidate with score and reason, BR-156/REQ-M21-03), daily caps, supplier lead inbox (WP-3.2).
+
+## 2026-12-23 - WP-2.9 Phase 2 QA
+
+### Decided
+- Owner override of rule 10: WP-2.9 is recorded as done in code; owner real-data check and the OD-11 privacy sign-off are pending. Phase 2 exit gate: code complete, those two pending.
+
+### Fixed
+- `/me/export` now includes `notifications` (in-app notices) and `content_reports` (reports the user filed while signed in; never the admin's resolution note).
+- `account:purge-deleted` clears `reporter_user_id` and `reporter_email` on the content reports the account filed; the reports stay for moderation history.
+- Part 1 (merged earlier into `main`): favorites idempotency, deleted suppliers in Saved, Save/Unsave flicker.
+
+### Added
+- `Phase2LeakageApiTest` covers reports, contact clicks, category details and `guests`/`attr` filters, album tags (feed and supplier list), videos, service specs, the public write endpoints and the customer's own `/me` lists; more private keys (`reporter_email`, `reporter_ip_hash`, `resolution_note`, `visitor_hash`, spam fields, `outcome`, budgets).
+- E2E: E2E-06 settings, data download and account deletion (separate `leaver-*` fixture customers); E2E-08 signed-in inquiry, supplier marks viewed and responded, customer sees the status and notifications (inquiry messages are not built). Layout checks for notifications, category, location, supplier dashboard, admin messages and admin categories pages.
+- `docs/qa/PHASE_2_QA.md`: results, privacy review and open findings for the owner and OD-11 (inquiry and event-request retention, Q-05 vs BR-291, out-of-date privacy doc §4, no retention for content reports, upload consent wording).
+
+## 2026-12-23 - WP-2.7 In-app notifications
+
+### Decided
+- Owner (2026-12-23): WP-2.7 is **in-app only, no email** (OD-16 still open; the WP-2.7a admin supplier email is unchanged). Owner override of rule 10: done in code, owner real-data check pending.
+
+### Added
+- `App\Notifications\InAppNotice` on Laravel's `database` channel and the existing `notifications` table (no migration). Sent synchronously inside the same transaction as the change. `data` = type key, display text, relative link; never contact details, messages, budgets, admin reasons or IPs.
+- Events: supplier members (active, accepted only) on a new inquiry (not spam-flagged), publication decisions (published, unpublished, rejected, suspended, reinstated; no reason, as the supplier area does not show it), verification decisions (verified, needs info, rejected, revoked) and a moderation photo removal. Linked active customers when the supplier marks their inquiry seen or replied, and when their event request is closed (a spam rejection also reads as closed) or expires.
+- API `/me/notifications` (20 per page, allowlisted), `/unread-count`, `/{id}/read`, `/read-all`; own rows only, others `404`. See `docs/API_DOCUMENTATION.md` §5.17.
+- Header bell for signed-in customers and suppliers: unread count as text ("Notifications, N unread"), menu with the latest 10, mark read on click, **Mark all as read**, **See all notifications**; count polled every 60 s only while the tab is visible. Page `/account/notifications` with paging; avatar menus link to it.
+- Retention: `App\Models\Notification` (mass-prunable via the daily `model:prune`): read notices after 90 days, all after 180. `account:purge-deleted` deletes the user's notices.
+
+### Not built
+- Email notifications (OD-16), preferences, push, realtime. Admins get no notices.
+
+## 2026-12-23 - WP-2.5 Event requests
+
+### Decided
+- Owner (2026-12-23), **PRD Q-03:** after a customer submits an event request it is saved; the customer sees "Request received" and its status in Account; admins see the list and follow up by hand; **no supplier sees requests until Phase 3 matching.** The owner also waived CLAUDE.md rule 10 for this WP: done in code, owner real-data check pending.
+
+### Added
+- Migration `2026_12_23_120000_create_event_requests_tables` (additive): `event_requests` (ULID, customer, event type, active Negros city/municipality, date, guests, optional `budget_total`, notes ≤2000, `status`, `consent_text_id` + `consent_given_at` (BR-132), admin-only `admin_note`, soft deletes) and `event_request_services` (request ↔ category, unique pair; the unique index is named `event_request_services_request_category_unique`). The table name follows `docs/DATABASE_DESIGN.md`; per-service budgets are not built.
+- Enum `EventRequestStatus` with all §8.2 states; Phase 2 only moves `submitted` → `cancelled` (customer), `closed` / `rejected_spam` (admin, note required) and `expired` (scheduler). `draft`, `matching`, `open` wait for Phase 3.
+- Customer API `/me/event-requests` (list, create, show, cancel; customers only; 1–5 active categories; date today or later; consent required; limiter `event-requests` 5 saved requests per day per account). A spam rejection reads as `closed` to the customer; the admin note is never shown to them.
+- Daily `event-requests:expire` (scheduled with `withoutOverlapping`): live requests whose event date has passed become `expired` (BR-134).
+- Admin API and page **Event requests** (`event-requests.moderate`, already seeded for admin and super admin): filters by status, service, town and event date; Follow up dialog with the customer's name, email and mobile (each view audited as `event_request.contact_viewed`); Mark closed / Reject as spam with an admin-only note. Audit rows carry ids and states only.
+- Pages `/account/event-requests` (status badges, Cancel request) and `/account/event-requests/new` ("Plan an event"; the consent wording is the current `event_request.share_with_matched_suppliers` text, passed as a page prop). Success copy: "Request received — Suppliers can't see it yet; our team may follow up." Entry points: Home footer bar **Plan an event**, customer avatar menu **Event requests**, an Account section.
+- Data export includes `event_requests`; `account:purge-deleted` deletes the account's event requests (no supplier holds a copy in Phase 2).
+- API: see `docs/API_DOCUMENTATION.md` §5.16.
+
+### Not built
+- BR-291 anonymization of event details 12 months after the event date for accounts that stay active (`shortcut:` in `PurgeDeletedAccounts`); per-service budgets; drafts; customer "close"; matching and distribution (Phase 3).
+
+## 2026-12-23 - WP-2.13 Catalog specs, album tags and before/after
+
+### Added
+- Migration `2026_12_23_110000_create_album_tags_and_offering_specs` (additive): `portfolio_album_attribute_values` (album, attribute, option; unique per album/attribute/option; index option + album; the option FK is named `album_attribute_values_option_foreign` because the default name is over 64 characters) and nullable JSON `specs` on `supplier_services` and `supplier_packages`.
+- Category details now have four scopes (category architecture §4 rule 5): **business** (as in WP-2.12), **album tag** (single/multi choices only; may be a filter and counts toward the 3-filter cap), **service spec** and **package spec** (display only, never filters). New value type **short text** (≤120 characters) for service and package specs only. Admin Details dialog: "Shown on" select and the Short text type.
+- `CategoryAttributeSeeder` (firstOrCreate, never overwrites; definitions only): Event Styling album tag **Theme** (rustic, boho, classic and elegant, modern, kiddie or character, Filipiniana, garden; a filter), Hair & Makeup album tag **Look** (natural, glam, bridal, debut, airbrush; not a filter), Rentals service specs **Quantity available** (number, pcs) and **Size or dimensions** (short text), Sounds & Lights service specs **Good for up to** (number, pax) and **Power requirement** (short text), Catering package spec **Number of courses** (number).
+- Supplier: album dialog **Layout** (Gallery / Before & after) and tag chips for the album's category (or all the business's categories when the album has none); service and package forms show the category's spec fields. Changing a service's or package's category without new specs clears its specs; changing an album's category keeps only the tags that still apply.
+- Public profile: album cards show tags and "Before & after"; a before/after album opens the viewer two items at a time (1st = Before, 2nd = After, side by side on desktop, stacked on phones; an odd last item alone). **Catalog** presentation: a grid of service cards (cover from a linked visible album, name, unit price, specs) before packages. **Menu** presentation: inclusions as a "Menu" list; "per head" only when the linked service is priced per head. Specs are shown as stated, labeled from the active definitions; stale keys are hidden.
+- Filters: album tags marked as filters appear under "{Category} details"; on the Work feed a photo matches when its visible album carries the tag, on the Suppliers list a supplier matches when one of its visible albums does. Tags never change the order.
+- API: see `docs/API_DOCUMENTATION.md` §5.15.
+
+### Changed
+- Portfolio and video rights checkbox and the server message now also state consent from the people shown (category architecture §5.6). Copy only; the final wording is an **OD-11** legal item.
+
+## 2026-12-23 - WP-2.12 Category details, filters and presentation
+
+### Added
+- Category **Rentals & Equipment** (`rentals`, icon `chair`, presentation `catalog`) in `SupplierCategorySeeder`; gowns and attire are a Rentals specialty (CAT-1).
+- `supplier_categories.presentation` (`gallery`, `menu`, `venue`, `catalog`, `performer`; enum `CategoryPresentation`), set for catering and cakes (menu), venues (venue), sounds-lights and rentals (catalog), hosts-entertainment (performer). Admins change it in the category dialog ("Profile emphasis").
+- Category details: `category_attributes`, `category_attribute_options`, `supplier_attribute_values` (category architecture §5.1–5.2). `CategoryAttributeSeeder` seeds the proposed specialty and filter lists for all 11 categories as admin-editable definitions (CAT-4), at most 3 filters per category; no values for any supplier. Admin **Details** button on Categories: add a detail (several choices, one choice, yes, number), rename, use as filter, deactivate; add or deactivate choices. Nothing is deleted.
+- Supplier editor: **Details for {category}** sections in Edit profile info (chips, number with unit, switch), saved per category, labelled "as stated by you"; a venue is reminded to show its address. Checklist item "Add details for {main category}" (not scored).
+- Public: profile highlights (chips in the info column, "As stated by the supplier"), a Details list on About, default tab **Menus & packages** (menu) or **Catalog** (catalog) instead of Work, supplier card line "Category · one highlight", menu and catalog category pages open on Suppliers.
+- Filters: **Guests** (menu and venue categories, coordinators) and **{Category} details** (one category selected; collapsed on phones) in the Filter panel; URL params `guests` and `attr=key:option,…` on suppliers and the feed. Suppliers without guest numbers stay listed after matches; details only narrow the list and never change the order.
+- API: see `docs/API_DOCUMENTATION.md` §5.14.
+- Migration `2026_12_23_100000_create_category_attributes_tables` (additive; adds index `supplier_packages(supplier_id, is_active, max_guests)`).
+
+### Changed
+- Removing a category from a business deletes its detail values in the same transaction.
+- Icon hints no longer say Lucide (icons are Dafyn).
+
+### Decided
+- Owner (2026-12-23): CAT-1 gowns and attire = a Rentals specialty; CAT-2 WP-2.12 approved; CAT-3 video links count toward the cap (built in WP-2.10); CAT-4 the proposed lists are admin-editable seeds.
+
+### Not built (WP-2.13)
+- Album-scope details (theme tags, `portfolio_album_attribute_values`), service/package `specs`, the catalog grid, before/after `pairs` layout. (Built in WP-2.13, see above.)
+
+## 2026-12-22 - WP-2.11 Content reports
+
+### Added
+- **Report** in the photo viewer rail and **Report this profile** on the profile About tab open a dialog: reason (copyright, impersonation, inappropriate, spam, fraud, something else), details (required for "something else"), optional email for guests. Signed-in users are recorded by account. The answer is "Thanks — an admin will review this."; no email is sent.
+- `POST /api/v1/reports` (public, new `reports` limiter 5/hour per IP and per signed-in user, HMAC IP hash). Only publicly visible photos/videos and profiles can be reported (404 otherwise). A repeat from the same reporter on a target with an unresolved report adds no second row.
+- Admin page **Reports** (`/admin/reports`, admin menu; open count on the admin overview): status filter, cards with thumbnail, supplier link, reason, details, reporter email and the number of open reports on the same target; **Dismiss**, **Remove photo** and **Suspend supplier**, each needing a note. Resolving one report resolves every unresolved report on the same target with the same outcome.
+- API (`suppliers.moderate`): `GET /api/v1/admin/reports`, `POST /api/v1/admin/reports/{ulid}/dismiss`, `POST /api/v1/admin/reports/{ulid}/action`. Remove sets the item's `moderation_status = removed` (it leaves the feed and profile through the existing scope); Suspend reuses the existing suspend transition. Audited with ids only (`content_report.dismissed` / `content_report.actioned`, `portfolio.removed`, `supplier.suspended`).
+- Supplier Manage photos shows a removed item as "Removed by foreventsPh"; it still uses a slot until the supplier deletes it.
+
+### Decided
+- Owner: build R-6 content reports and unfreeze `content_reports` for it (CLAUDE.md rule 8). No migration: the Phase 1 table is used as is. `platform_settings` stays frozen.
+
 
 ### Added
 - Admin page **Message suppliers** (`/admin/messages`, admin menu): send a plain-text service notice to all suppliers, those with verification pending (`pending`, `needs_info`), verified suppliers, those whose profile is not submitted (`draft`), or one supplier found by name. A group can be narrowed by **Category** and **Area** (where the supplier serves; a province includes its towns). **Send** first shows "This will email N suppliers." and needs **Confirm send**. Owner request; first slice of WP-2.7, taken ahead of WP-2.6.

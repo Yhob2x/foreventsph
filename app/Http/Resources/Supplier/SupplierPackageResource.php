@@ -32,6 +32,7 @@ class SupplierPackageResource extends JsonResource
             'min_guests' => $this->min_guests,
             'max_guests' => $this->max_guests,
             'inclusions' => $this->inclusions ?? [],
+            'specs' => $this->specs ?: null,
             'is_active' => $this->is_active,
             'sort_order' => $this->sort_order,
             'created_at' => $this->created_at?->toIso8601String(),

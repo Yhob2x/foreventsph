@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Services\EventRequests;
+
+use App\Enums\EventRequestStatus;
+use App\Exceptions\ApiException;
+use App\Jobs\MatchEventRequest;
+use App\Models\ConsentText;
+use App\Models\EventRequest;
+use App\Models\EventType;
+use App\Models\Location;
+use App\Models\SupplierCategory;
+use App\Models\User;
+use App\Notifications\InAppNotice;
+use App\Support\Audit\AuditLogger;
+use App\Support\LocalDate;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Event request state machine (WP-2.5, BR-133..BR-136). Since WP-3.1 a submitted request is queued for
+ * matching (LeadMatchingService); admins still follow up by hand, e.g. when nothing matched (BR-158).
+ * Audit entries carry ids and states only, never event details or contact data.
+ */
+class EventRequestService
+{
+    public const CONSENT_KEY = 'event_request.share_with_matched_suppliers';
+
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    /** @param  array<string, mixed>  $data  validated StoreEventRequestRequest data */
+    public function submit(User $customer, array $data): EventRequest
+    {
+        $consent = ConsentText::current(self::CONSENT_KEY)->first();
+        if ($consent === null) {
+            throw ValidationException::withMessages(['consent' => 'Event requests are temporarily unavailable. Please try again later.']);
+        }
+
+        $request = DB::transaction(function () use ($customer, $data, $consent) {
+            $request = new EventRequest;
+            $request->forceFill([
+                'customer_user_id' => $customer->id,
+                'event_type_id' => EventType::query()->where('slug', $data['event_type'])->value('id'),
+                'location_id' => Location::query()->where('slug', $data['location'])->value('id'),
+                'event_date' => $data['event_date'],
+                'guest_count' => $data['guest_count'],
+                'budget_total' => $data['budget_total'] ?? null,
+                'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null,
+                'status' => EventRequestStatus::Submitted,
+                'consent_text_id' => $consent->id,
+                'consent_given_at' => now(),
+            ])->save();
+            $request->categories()->attach(SupplierCategory::query()->whereIn('slug', $data['categories'])->pluck('id'));
+            $this->audit->record('event_request.submitted', $customer, $request);
+
+            return $request;
+        });
+        MatchEventRequest::dispatch($request->id);
+
+        return $request->refresh();
+    }
+
+    public function cancel(EventRequest $request, User $customer): EventRequest
+    {
+        return $this->transition($request, $customer, EventRequestStatus::Cancelled, 'event_request.cancelled');
+    }
+
+    /** Admin follow-up outcome: `closed` (handled) or `rejected_spam` (BR-136). The note stays admin-only. */
+    public function decide(EventRequest $request, User $admin, EventRequestStatus $to, string $note): EventRequest
+    {
+        return DB::transaction(function () use ($request, $admin, $to, $note) {
+            $decided = $this->transition($request, $admin, $to, 'event_request.'.$to->value, $note);
+            // A spam rejection reads as closed, as on the customer's own list (WP-2.5).
+            $this->notifyCustomer($decided, 'event_request.closed', 'Event request closed', 'Your event request was closed.');
+
+            return $decided;
+        });
+    }
+
+    /** BR-134: live requests whose event date has passed. Returns how many were expired. */
+    public function expireDue(): int
+    {
+        $expired = 0;
+        EventRequest::query()->whereIn('status', EventRequestStatus::LIVE)
+            ->whereDate('event_date', '<', LocalDate::today())
+            ->orderBy('id')
+            ->chunkById(200, function ($requests) use (&$expired): void {
+                foreach ($requests as $request) {
+                    DB::transaction(function () use ($request, &$expired): void {
+                        $locked = EventRequest::query()->whereKey($request->getKey())->lockForUpdate()->first();
+                        if ($locked === null || ! $locked->status->isLive()) {
+                            return;
+                        }
+                        $locked->forceFill(['status' => EventRequestStatus::Expired])->save();
+                        $this->audit->record('event_request.expired', null, $locked, changes: ['status' => ['before' => $request->status->value, 'after' => 'expired']]);
+                        $this->notifyCustomer($locked, 'event_request.expired', 'Event request expired', 'Your event request expired because its event date has passed.');
+                        $expired++;
+                    });
+                }
+            });
+
+        return $expired;
+    }
+
+    private function transition(EventRequest $request, User $actor, EventRequestStatus $to, string $action, ?string $note = null): EventRequest
+    {
+        return DB::transaction(function () use ($request, $actor, $to, $action, $note) {
+            $locked = EventRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
+            if (! $locked->status->isLive()) {
+                throw new ApiException(409, 'EVENT_REQUEST_NOT_OPEN', 'This request is no longer open.');
+            }
+            $before = $locked->status->value;
+            $locked->forceFill(['status' => $to] + ($note !== null ? ['admin_note' => $note] : []))->save();
+            $this->audit->record($action, $actor, $locked, changes: ['status' => ['before' => $before, 'after' => $to->value]]);
+
+            return $locked;
+        });
+    }
+
+    private function notifyCustomer(EventRequest $request, string $type, string $title, string $body): void
+    {
+        InAppNotice::toUser(User::find($request->customer_user_id), $type, $title, $body, '/account/event-requests');
+    }
+}

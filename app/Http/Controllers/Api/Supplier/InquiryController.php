@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Supplier\SupplierInquiryResource;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
+use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
@@ -107,6 +109,19 @@ class InquiryController extends Controller
             }
 
             $item->save();
+
+            // The customer's own inquiry history shows the same marks (WP-2.6); never implies a booking.
+            if ($item->customer_user_id !== null && in_array($next, [InquiryStatus::Viewed, InquiryStatus::Responded], true)) {
+                InAppNotice::toUser(
+                    User::find($item->customer_user_id),
+                    $next === InquiryStatus::Viewed ? 'inquiry.seen' : 'inquiry.replied',
+                    $next === InquiryStatus::Viewed ? 'Supplier saw your inquiry' : 'Supplier marked your inquiry as replied',
+                    $next === InquiryStatus::Viewed
+                        ? "{$supplier->name} opened your inquiry."
+                        : "{$supplier->name} marked your inquiry as replied. Check your email, phone or Messenger for their reply.",
+                    '/account/inquiries',
+                );
+            }
 
             $audit->record(
                 'supplier_inquiry.status_changed',

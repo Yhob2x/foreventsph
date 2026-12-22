@@ -27,6 +27,14 @@ use Illuminate\Support\Facades\DB;
 ])]
 class Supplier extends Model
 {
+    /** An active package serves N guests (bindings: N, N). Category architecture §6. */
+    public const GUESTS_MATCH_SQL = 'EXISTS (SELECT 1 FROM supplier_packages gp WHERE gp.supplier_id = suppliers.id AND gp.is_active = 1 AND gp.deleted_at IS NULL'
+        .' AND (gp.max_guests >= ? OR (gp.max_guests IS NULL AND gp.min_guests <= ?)))';
+
+    /** Any active package states a guest count. */
+    public const GUESTS_DATA_SQL = '(EXISTS (SELECT 1 FROM supplier_packages gd WHERE gd.supplier_id = suppliers.id AND gd.is_active = 1 AND gd.deleted_at IS NULL'
+        .' AND (gd.min_guests IS NOT NULL OR gd.max_guests IS NOT NULL)))';
+
     /** @use HasFactory<SupplierFactory> */
     use HasFactory, HasPublicUlid, SoftDeletes;
 
@@ -62,7 +70,8 @@ class Supplier extends Model
     /** Relations and counts a public supplier card needs (discovery lists, saved suppliers). */
     /**
      * Discovery filters shared by the supplier list and the portfolio feed (WP-2.2b):
-     * category, location (a province includes its towns), event, verified, max_price and q.
+     * category, location (a province includes its towns), event, verified, max_price, q, and since WP-2.12
+     * `attributes` (resolved by AttributeFilter) and `guests`; since WP-2.13 `album_attributes` (album tags).
      * WHERE conditions only; ranking stays with the caller.
      */
     public function scopeMatchingDiscovery(Builder $query, array $filters): void
@@ -104,6 +113,31 @@ class Supplier extends Model
             $query->where(fn (Builder $q) => $q->whereNull('min_package_price')->orWhere('min_package_price', '<=', $max));
         }
 
+        // Category details (WP-2.12, §6): options within one attribute OR, across attributes AND. Narrow only.
+        foreach ($filters['attributes'] ?? [] as $attributeId => $optionIds) {
+            $query->whereExists(fn ($q) => $q->selectRaw('1')->from('supplier_attribute_values')
+                ->whereColumn('supplier_attribute_values.supplier_id', 'suppliers.id')
+                ->where('supplier_attribute_values.category_attribute_id', $attributeId)
+                ->when($optionIds === null,
+                    fn ($v) => $v->where('supplier_attribute_values.bool_value', true),
+                    fn ($v) => $v->whereIn('supplier_attribute_values.category_attribute_option_id', $optionIds)));
+        }
+
+        // Album tags (WP-2.13) on the supplier list: a visible album carrying the tag. Narrow only.
+        foreach ($filters['album_attributes'] ?? [] as $optionIds) {
+            $query->whereExists(fn ($q) => $q->selectRaw('1')->from('portfolio_album_attribute_values')
+                ->join('portfolio_albums', 'portfolio_albums.id', '=', 'portfolio_album_attribute_values.portfolio_album_id')
+                ->whereColumn('portfolio_albums.supplier_id', 'suppliers.id')
+                ->where('portfolio_albums.visibility', 'visible')->whereNull('portfolio_albums.deleted_at')
+                ->whereIn('portfolio_album_attribute_values.category_attribute_option_id', $optionIds));
+        }
+
+        // Guests (§6): suppliers with a matching package, plus those without guest data (sorted after matches by the caller).
+        if (isset($filters['guests'])) {
+            $guests = (int) $filters['guests'];
+            $query->whereRaw('('.self::GUESTS_MATCH_SQL.' OR NOT '.self::GUESTS_DATA_SQL.')', [$guests, $guests]);
+        }
+
         $term = trim((string) ($filters['q'] ?? ''));
         if ($term !== '') {
             if (DB::connection()->getDriverName() === 'mysql' && mb_strlen($term) >= 3) {
@@ -131,9 +165,17 @@ class Supplier extends Model
             'serviceAreas' => fn ($q) => $q->where('locations.is_active', true)->orderBy('locations.name')->with('parent'),
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
-        ])->withCount(['portfolioItems as public_portfolio_count' => fn ($q) => $q->publicWork(), 'favoritedBy as saves_count'])
+            'attributeValues' => self::publicAttributeValues(...),
+        ])->withMax(['packages as guest_capacity' => fn ($q) => $q->where('is_active', true)], 'max_guests')
+            ->withCount(['portfolioItems as public_portfolio_count' => fn ($q) => $q->publicWork(), 'favoritedBy as saves_count'])
             ->withSum(['portfolioItems as public_appreciations' => fn ($q) => $q->publicWork()], 'appreciations_count')
             ->withSum(['portfolioItems as public_views' => fn ($q) => $q->publicWork()], 'views_count');
+    }
+
+    /** Category details shown publicly (WP-2.12): active supplier-scope attributes; SupplierDetails drops the rest. */
+    public static function publicAttributeValues($query): void
+    {
+        $query->whereHas('attribute', fn ($a) => $a->where('is_active', true)->where('scope', 'supplier'))->with(['attribute', 'option']);
     }
 
     /** Public counts for one supplier's profile; same numbers as scopeWithPublicCard (WP-2.3). */
@@ -238,6 +280,12 @@ class Supplier extends Model
     public function verifications(): HasMany
     {
         return $this->hasMany(SupplierVerification::class);
+    }
+
+    /** Supplier-declared category details (WP-2.12). @return HasMany<SupplierAttributeValue, $this> */
+    public function attributeValues(): HasMany
+    {
+        return $this->hasMany(SupplierAttributeValue::class);
     }
 
     /** @return HasMany<SupplierInquiry, $this> */

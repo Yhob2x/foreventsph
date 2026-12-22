@@ -25,3 +25,14 @@ export function applyServerErrors<T extends FieldValues>(
 
   return apiError
 }
+
+/** For forms without per-field slots: a 422 shows its first field message instead of the generic one. */
+export function withFieldMessage(error: unknown): ApiError {
+  const apiError = toApiError(error)
+  const first = apiError.status === 422 && apiError.details && typeof apiError.details === 'object'
+    ? Object.values(apiError.details as Record<string, unknown>).find((m): m is string[] => Array.isArray(m) && typeof m[0] === 'string')?.[0]
+    : undefined
+  return first
+    ? new ApiError({ message: first, status: apiError.status, code: apiError.code, details: apiError.details, requestId: apiError.requestId })
+    : apiError
+}

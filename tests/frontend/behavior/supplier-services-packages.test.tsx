@@ -28,6 +28,10 @@ vi.mock('@/lib/supplier/api', async (importOriginal) => {
   }
 })
 
+vi.mock('@/lib/supplier/attributes-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/attributes-api')>()
+  return { ...actual, getAttributes: vi.fn(async () => []) }
+})
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
   return { ...actual, listCategories: vi.fn(async () => []), listEventTypes: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
@@ -45,7 +49,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   auth.fetchMe.mockResolvedValue(createMe())
   supplier.getBusiness.mockResolvedValue(createBusiness({
-    categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true }],
+    categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true, presentation: 'gallery' }],
   }))
   supplier.getServices.mockResolvedValue([])
   supplier.getPackages.mockResolvedValue([])
@@ -57,6 +61,7 @@ beforeEach(() => {
     price_from: null,
     price_to: null,
     price_unit: null,
+    specs: null,
     is_active: true,
     sort_order: 0,
     created_at: null,
@@ -74,6 +79,7 @@ beforeEach(() => {
     min_guests: null,
     max_guests: null,
     inclusions: [],
+    specs: null,
     is_active: true,
     sort_order: 0,
     created_at: null,
@@ -111,6 +117,7 @@ describe('supplier services and packages', () => {
       price_from: '12000.00',
       price_to: null,
       price_unit: 'per_event',
+      specs: {},
     }))
   })
 
@@ -135,6 +142,7 @@ describe('supplier services and packages', () => {
       min_guests: null,
       max_guests: null,
       inclusions: ['Ceremony coverage', 'Edited digital photos'],
+      specs: {},
     }))
   })
 })

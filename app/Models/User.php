@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -66,6 +67,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function favoriteSuppliers(): BelongsToMany
     {
         return $this->belongsToMany(Supplier::class, 'favorites')->withTimestamps();
+    }
+
+    /** Event requests this customer submitted (WP-2.5). Private to the customer and admins. @return HasMany<EventRequest, $this> */
+    public function eventRequests(): HasMany
+    {
+        return $this->hasMany(EventRequest::class, 'customer_user_id');
     }
 
     /** @return BelongsToMany<Supplier, $this> */

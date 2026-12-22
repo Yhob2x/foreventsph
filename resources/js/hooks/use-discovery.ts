@@ -5,7 +5,9 @@ import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
 import { feedKey, getFeed, type FeedFilters, type WorkSort } from '@/lib/public/feed'
 
 // Filter panel keys (WP-2.2b); `sort` and `page` belong to the Suppliers tab only.
-const PANEL_KEYS = ['location', 'event', 'max_price', 'verified'] as const
+const PANEL_KEYS = ['location', 'event', 'max_price', 'verified', 'guests', 'attr'] as const
+// `attr=key:option,…` (WP-2.12): at most 6 pairs, the API's limit.
+const ATTR_PATTERN = /^[a-z0-9-]+:[a-z0-9-]+(,[a-z0-9-]+:[a-z0-9-]+){0,5}$/
 
 /** A filter the page fixes, e.g. the category on /categories/{slug} (WP-2.3a). */
 export type Locked = { category?: string; location?: string }
@@ -13,18 +15,26 @@ export type Locked = { category?: string; location?: string }
 /**
  * Home's discovery state from the address (WP-2.2b/c): view, search, Filter panel, sort and page.
  * Category and location pages pass their own value as `locked`; it never comes from the address.
+ * `defaultView` is the tab shown when the address has no `view`.
  */
-export function useDiscoveryState(locked: Locked = {}) {
+export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'suppliers' = 'work') {
   const [params, setParams] = useSearchParams()
   const { pathname } = usePageUrl()
-  const view: 'work' | 'suppliers' = params.get('view') === 'suppliers' ? 'suppliers' : 'work'
+  // Menu and catalog category pages open on Suppliers (WP-2.12, §7); `view` in the address always wins.
+  const rawView = params.get('view')
+  const view: 'work' | 'suppliers' = rawView === 'suppliers' || rawView === 'work' ? rawView : defaultView
   const category = locked.category ?? params.get('category') ?? ''
   const rawQ = params.get('q') ?? ''
   // The API rejects a search shorter than 2 characters, so it is ignored instead.
   const q = rawQ.trim().length >= 2 && rawQ.trim().length <= 100 ? rawQ.trim() : ''
   // Values the API would reject (422) are ignored, so a bad link or a typo never breaks the page.
   const valid = (key: (typeof PANEL_KEYS)[number], value: string) =>
-    key === 'max_price' ? /^\d+(\.\d+)?$/.test(value) : key === 'verified' ? value === '1' || value === '0' : value.length <= 160
+    key === 'max_price' ? /^\d+(\.\d+)?$/.test(value)
+      : key === 'verified' ? value === '1' || value === '0'
+      : key === 'guests' ? /^[1-9]\d{0,4}$/.test(value)
+      // Category details need exactly one category.
+      : key === 'attr' ? category !== '' && ATTR_PATTERN.test(value)
+      : value.length <= 160
   const filters: FeedFilters = { q: q || undefined }
   for (const key of PANEL_KEYS) {
     const value = params.get(key) ?? ''
@@ -39,7 +49,7 @@ export function useDiscoveryState(locked: Locked = {}) {
   filters.sort = workSort
   const sortOptions = view === 'work'
     ? [['newest', 'Most recent'], ['appreciated', 'Most appreciated'], ['viewed', 'Most viewed']]
-    : [['relevance', 'Recommended'], ['newest', 'Recently published'], ['price_low', 'Price: low to high'], ['price_high', 'Price: high to low']]
+    : [['relevance', 'Recommended'], ['newest', 'Recently published'], ['price_low', 'Price: low to high'], ['price_high', 'Price: high to low'], ['most_viewed', 'Most viewed']]
   const sortDefault = view === 'work' ? 'newest' : 'relevance'
   const sortValue = view === 'work' ? (workSort ?? 'newest') : (sortOptions.some(([value]) => value === rawSort) ? rawSort : 'relevance')
 
@@ -47,6 +57,11 @@ export function useDiscoveryState(locked: Locked = {}) {
   const withParams = (changes: Record<string, string>) => {
     const next = new URLSearchParams(params)
     next.delete('page')
+    // Details and guests belong to one category's filters (WP-2.12): a new category starts without them.
+    if ('category' in changes && changes.category !== category) {
+      next.delete('attr')
+      next.delete('guests')
+    }
     for (const [key, value] of Object.entries(changes)) {
       if (key in locked) continue
       if (value) next.set(key, value)
@@ -64,6 +79,8 @@ export function useDiscoveryState(locked: Locked = {}) {
     event: params.get('event') ?? '',
     max_price: params.get('max_price') ?? '',
     verified: params.get('verified') ?? '',
+    guests: params.get('guests') ?? '',
+    attr: params.get('attr') ?? '',
   }
   const supplierFilters = {
     ...filters,
@@ -79,7 +96,7 @@ export function useDiscoveryState(locked: Locked = {}) {
       event.preventDefault()
       setParams(withParams({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() }))
     },
-    showView: (next: 'work' | 'suppliers') => setParams(withParams({ view: next === 'suppliers' ? 'suppliers' : '', sort: '' })),
+    showView: (next: 'work' | 'suppliers') => setParams(withParams({ view: next === defaultView ? '' : next, sort: '' })),
   }
 }
 

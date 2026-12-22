@@ -2,20 +2,22 @@
 
 namespace App\Models;
 
+use App\Enums\CategoryPresentation;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Admin-managed taxonomy. Rows are deactivated, never deleted (references RESTRICT).
  */
-#[Fillable(['name', 'slug', 'description', 'icon_key', 'is_active', 'sort_order'])]
+#[Fillable(['name', 'slug', 'description', 'icon_key', 'presentation', 'is_active', 'sort_order'])]
 class SupplierCategory extends Model
 {
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'presentation' => CategoryPresentation::class];
     }
 
     /** @param Builder<SupplierCategory> $query */
@@ -28,5 +30,18 @@ class SupplierCategory extends Model
     public function suppliers(): BelongsToMany
     {
         return $this->belongsToMany(Supplier::class, 'supplier_category_assignments');
+    }
+
+    /** @return HasMany<CategoryAttribute, $this> */
+    public function categoryAttributes(): HasMany
+    {
+        return $this->hasMany(CategoryAttribute::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** Guests filter (§6): menu and venue presentations, and coordinators. */
+    public function offersGuestFilter(): bool
+    {
+        return in_array($this->presentation, [CategoryPresentation::Menu, CategoryPresentation::Venue], true)
+            || $this->slug === 'event-coordinators';
     }
 }

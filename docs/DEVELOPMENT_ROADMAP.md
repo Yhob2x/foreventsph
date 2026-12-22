@@ -34,8 +34,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 |---|---|---|---|
 | **0 Foundation** | Two working apps, environment, documentation, design system, schema/ERD | **Approved 2026-12-19** (local XAMPP MariaDB connection verified; Oracle MySQL 8 compatibility is separate if required by deployment) | Owner approves foundation and documents; local database connected; `gd`/`intl` available |
 | **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | **Signed off by the owner 2026-12-20**: WP-1.1–WP-1.15 done (WP-1.11 Terms/Privacy are drafts pending OD-11); WP-1.12 checks pass; real-data run passed | E2E: supplier onboarding → publish → guest finds → inquiry received |
-| **2 Customer and supplier workflows** | Customer accounts, favorites, event-request capture, inquiry management, notifications, supplier dashboard | Not started | E2E customer flows; privacy review |
-| **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | Not started | Matching correctness and fairness tests; lead-quality metrics reviewed |
+| **2 Customer and supplier workflows** | Customer accounts, favorites, event-request capture, inquiry management, notifications, supplier dashboard | **Code complete 2026-12-23** (WP-2.1–WP-2.13 done in code; WP-2.9 QA done). Owner real-data check and OD-11 privacy sign-off pending. Not built: inquiry messages (WP-2.6), email notifications (OD-16) | E2E customer flows; privacy review |
+| **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | **Code complete** (WP-3.1–WP-3.6 done in code 2026-12-23; owner started Phase 3 before the Phase 2 owner check, owner override). Exit gate: code complete; owner real-data check + lead-quality review pending | Matching correctness and fairness tests; lead-quality metrics reviewed |
 | **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | Not started | §20.4 validation gate met; pricing and terms approved; payment idempotency tests |
 | **5 Growth** | SEO landing pages, planning guides, reviews, PWA, expansion **within Negros only** | Not started | Per-feature approval; per-area validation gate |
 
@@ -102,13 +102,16 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-2.3a | UX and trust fixes from the 2026-12-22 audit: years in business, event types and Share on profiles; accessible inquiry dialog and header menus; inbox status filter and paging; responsive images (`srcset`); admin photo thumbnails and reason dialog; multi-file upload and inline captions; supplier-hidden photos no longer count toward the photo cap (owner decision 2026-12-22); category and location pages use Home's toolbar | — | Done in code 2026-12-22; owner check pending | WP-2.3 |
 | ARCH-1 | One Laravel app with React through Inertia and Fortify (ADR-0007); no feature change | — | Done in code 2026-12-22 (branch `monolith-inertia`); owner real-data check and merge pending | —  |
 | WP-2.4 | "Best of foreventsPh": admins hand-pick portfolio photos for a curated Home section. Picks are never sold; paid "Featured" slots stay WP-4.4 | — | Done in code 2026-12-22; owner check pending | WP-2.3 |
-| WP-2.5 | Event requests (capture, states, expiry scheduler) | M17 | Not started | WP-2.1; PRD Q-03 answered |
+| WP-2.5 | Event requests (capture, states, expiry scheduler) | M17 | Done in code 2026-12-23; owner real-data check pending (owner override of rule 10). PRD Q-03 decided: saved, "Request received" in Account, admins follow up by hand, no supplier sees requests until Phase 3 | WP-2.1; PRD Q-03 answered |
 | WP-2.6 | Inquiry management for both sides + inquiry messages (text only, rate-limited, report abuse) | M18 | Done in code 2026-12-22 (customer inquiry history; inquiry messages not built); owner check pending | WP-2.1 |
-| WP-2.7 | Notifications (in-app + email) | M19 | Not started | WP-2.6, OD-16 |
+| WP-2.7 | Notifications (in-app + email) | M19 | In-app part done in code 2026-12-23 (email waits for OD-16; admin supplier email WP-2.7a already built); owner real-data check pending | WP-2.6, OD-16 |
 | WP-2.7a | Admin email to suppliers (one supplier or a status group), queued, audited. Taken ahead of WP-2.6 by owner request | M19 | Done in code 2026-12-22 with the `log` mailer; real delivery waits for OD-16; owner check pending | WP-1.7 |
 | WP-2.8 | Supplier dashboard (status, completeness, counts per analytics level). Moved ahead of WP-2.5–2.7 by the owner (AUD-3); daily rollups kept 13 months (AUD-4) | M20 | Done in code 2026-12-22; owner check pending | WP-2.3 |
 | WP-2.10 | Event albums and video links: albums (event type, town, month, category, service, cover, order) in Manage photos and as album cards on the profile Work tab; YouTube/Vimeo/Facebook video links as portfolio items that count toward the cap; feed `event` filter per photo; Free plan seed 6 → 12 (owner decisions AUD-1, AUD-2, CAT-3) | M11 | Done in code 2026-12-22; owner check pending | WP-2.3a |
-| WP-2.9 | Phase 2 QA: E2E-06…E2E-08, privacy review, leakage tests, docs | — | Not started | WP-2.1…WP-2.8, OD-10 (if staff accounts), OD-11 |
+| WP-2.11 | Content reports: visitors report a public photo or profile (reason, details, optional email; 5/hour); admin Reports page to dismiss, remove the photo or suspend the supplier with a note; resolving one report resolves the others on the same target (R-6) | M33 | Done in code 2026-12-22; owner check pending | WP-2.3a |
+| WP-2.12 | Category details, filters and presentation: Rentals category, per-category details (admin-defined, supplier-stated), guests and `attr` filters, profile presentation (default tab, highlights, card line) (category architecture §8 rows 1, 4, 5, 6; owner CAT-1…CAT-4) | M03, M09 | Done in code 2026-12-23; owner check pending | WP-2.10 |
+| WP-2.13 | Catalog specs, album tags and before/after: album-scope tags (Work feed filter), service/package `specs` (display only), service cover from a linked album, `pairs` layout, catalog grid and menu list on the Services tab, consent wording on uploads (category architecture §8 row 7; owner CAT-4) | M09, M11 | Done in code 2026-12-23; owner check pending | WP-2.12 |
+| WP-2.9 | Phase 2 QA: E2E-06…E2E-08, privacy review, leakage tests, docs | — | Done in code 2026-12-23 (`docs/qa/PHASE_2_QA.md`); owner real-data check and OD-11 privacy sign-off pending (owner override of rule 10). E2E-08 covers inquiry status and notifications; inquiry messages not built | WP-2.1…WP-2.8, OD-10 (if staff accounts), OD-11 |
 
 **Exit gate:** E2E customer flows pass; privacy review completed.
 
@@ -116,12 +119,12 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 | WP | Work package | Modules | Status | Depends on |
 |---|---|---|---|---|
-| WP-3.1 | Matching engine and lead distribution (queued, idempotent, caps, fairness tie-break) | M21 | Not started | Phase 2 exit, OD-15 |
-| WP-3.2 | Lead inbox and status tracking (limited fields; no customer contact until the customer acts) | M22 | Not started | WP-3.1 |
-| WP-3.3 | Proposals and proposal items | M23 | Not started | WP-3.2 |
-| WP-3.4 | Proposal comparison, acceptance (not a booking) and "Share my contact" (contact revealed only after a customer action, §8.5) | M24 | Not started | WP-3.3 |
-| WP-3.5 | Lead and profile analytics; admin KPI reports | M25, M33 | Not started | WP-3.2 |
-| WP-3.6 | Phase 3 QA: E2E-09…E2E-10, matching correctness/fairness tests, contact-harvesting tests, lead-quality review | — | Not started | WP-3.1…WP-3.5 |
+| WP-3.1 | Matching engine and lead distribution (queued, idempotent, caps, fairness tie-break) | M21 | Done in code 2026-12-23; owner real-data check pending (owner override). OD-15 decided: 5 per category, 20 leads per supplier per month, admin-editable | Phase 2 exit, OD-15 |
+| WP-3.2 | Lead inbox and status tracking (limited fields; no customer contact until the customer acts) | M22 | Done in code 2026-12-23; owner real-data check pending (owner override). Also closes WP-3.1's `lead_matches` gap | WP-3.1 |
+| WP-3.3 | Proposals and proposal items | M23 | Done in code 2026-12-23; owner real-data check pending (owner override). Lead-based only; accept and contact reveal are WP-3.4 | WP-3.2 |
+| WP-3.4 | Proposal comparison, acceptance (not a booking) and "Share my contact" (contact revealed only after a customer action, §8.5) | M24 | Done in code 2026-12-23; owner real-data check pending (owner override); BR-187/BR-188 provisional defaults | WP-3.3 |
+| WP-3.5 | Lead and profile analytics; admin KPI reports | M25, M33 | Done in code 2026-12-23; owner real-data check pending (owner override); BR-275/BR-276 provisional defaults | WP-3.2 |
+| WP-3.6 | Phase 3 QA: E2E-09…E2E-10, matching correctness/fairness tests, contact-harvesting tests, lead-quality review | — | Done in code 2026-12-23 (`docs/qa/PHASE_3_QA.md`); owner real-data check and lead-quality review pending (owner override). Ranking default for "no response data" = 0.5 is a provisional default | WP-3.1…WP-3.5 |
 
 **Exit gate:** matching correctness and fairness tests pass; lead-quality metrics reviewed with the owner.
 

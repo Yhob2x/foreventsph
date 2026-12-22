@@ -70,6 +70,11 @@ $public = $supplier([
     'facebook_url' => 'https://www.facebook.com/example',
 ], true);
 $supplier(['slug' => 'hidden-draft', 'name' => 'Hidden Draft'], false);
+// A second matched supplier with its own owner (E2E-10): it must never see a contact shared with Sample Studio.
+$rival = $supplier([
+    'slug' => 'rival-studio', 'name' => 'Rival Studio', 'tagline' => 'Second sample photographer (sample data)',
+    'verification_status' => 'verified', 'facebook_url' => 'https://www.facebook.com/example-rival',
+], true);
 foreach ([0, 1, 2] as $n) {
     $photo($draft, $n);
 }
@@ -87,12 +92,16 @@ $owner = $user('owner@example.test', 'Test Owner', 'supplier');
 foreach ([$draft, $public] as $business) {
     $business->members()->attach($owner->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
 }
+$rivalOwner = $user('rival@example.test', 'Test Rival', 'supplier');
+$rival->members()->attach($rivalOwner->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
 $admin = $user('admin@example.test', 'Test Admin', 'super_admin');
-$users = ['supplier' => $owner, 'admin' => $admin];
+$users = ['supplier' => $owner, 'rival' => $rivalOwner, 'admin' => $admin];
 // One customer per browser project, so parallel runs do not share saved suppliers or appreciations.
 foreach (['desktop', 'phone'] as $project) {
     $users["customer-{$project}"] = $user("customer-{$project}@example.test", 'Test Customer', 'customer');
     $users["customer-{$project}"]->interests()->attach($photography->id);
+    // E2E-06 deletes this account, so no other test signs in with it.
+    $users["leaver-{$project}"] = $user("leaver-{$project}@example.test", 'Test Leaver', 'customer');
 }
 
 // A signed-in session per role, stored like a real sign-in, and its cookie as the browser would hold it.

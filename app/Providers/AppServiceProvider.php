@@ -66,8 +66,18 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('contact-clicks', fn (Request $request) => Limit::perMinute(60)
             ->by('contact-clicks:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: $request->ip()))));
 
+        // Event requests (WP-2.5): signed-in customers only, so one bucket per account. Only saved
+        // requests count, so fixing a form error does not use up the day's allowance.
+        RateLimiter::for('event-requests', fn (Request $request) => Limit::perDay(5)
+            ->by('event-requests:'.self::limiterKey((string) $request->user()?->id))
+            ->after(fn ($response) => $response->getStatusCode() === 201));
+
         RateLimiter::for('favorites', fn (Request $request) => Limit::perMinute(60)
             ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
+
+        // Proposal sends notify the customer, so withdraw-and-resend loops are capped (WP-3.3).
+        RateLimiter::for('proposals', fn (Request $request) => Limit::perHour(30)
+            ->by('proposals:'.self::limiterKey((string) $request->user()?->id)));
 
         // Direct inquiries use independent IP and per-supplier contact buckets. All identifiers
         // are hashed before becoming cache keys; the raw contact values never enter the cache.
@@ -86,6 +96,16 @@ class AppServiceProvider extends ServiceProvider
                 if ($contact !== '') {
                     $limits[] = Limit::perDay(3)->by('inquiries:contact:'.self::limiterKey($supplierKey.'|'.$field.'|'.$contact));
                 }
+            }
+
+            return $limits;
+        });
+
+        // Content reports (WP-2.11): 5 an hour per IP, and per account when signed in.
+        RateLimiter::for('reports', function (Request $request) {
+            $limits = [Limit::perHour(5)->by('reports:ip:'.self::limiterKey((string) $request->ip()))];
+            if ($user = $request->user('sanctum')) {
+                $limits[] = Limit::perHour(5)->by('reports:user:'.self::limiterKey((string) $user->getKey()));
             }
 
             return $limits;
