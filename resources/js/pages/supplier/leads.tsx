@@ -2,15 +2,18 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
+import { ProposalEditor } from '@/components/supplier/proposal-editor'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { declineLead, getLead, getLeads, LEAD_DECLINE_REASONS, leadsKey, type LeadDeclineReason, type SupplierLead } from '@/lib/supplier/api'
+import { PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
 
 const STATUS_LABEL: Record<SupplierLead['status'], string> = {
   delivered: 'New',
   viewed: 'Viewed',
+  responded: 'Responded',
   declined: 'Declined',
   expired: 'No longer open',
 }
@@ -82,8 +85,9 @@ export function SupplierLeadsPage() {
   const { current_page: current, last_page: last } = list.data.meta
   const lead = detail.data ?? listed
 
+  // Bottom room so the floating profile checklist never covers the proposal buttons.
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-48 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Leads</h2>
@@ -119,6 +123,7 @@ export function SupplierLeadsPage() {
                     <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs font-medium">{STATUS_LABEL[item.status]}</span>
                   </span>
                   <span className="mt-1 block text-sm text-muted-foreground">{date(item.event_date)} · {item.location ?? 'Location not specified'}</span>
+                  {item.proposal && <span className="mt-1 block text-sm">{PROPOSAL_STATUS_LABEL[item.proposal.status]}</span>}
                 </button>
               </li>
             ))}
@@ -160,6 +165,10 @@ export function SupplierLeadsPage() {
                   <p className="mt-3 text-sm text-muted-foreground">You declined this lead{lead.decline_reason ? `: ${REASON_LABEL[lead.decline_reason].toLowerCase()}` : ''}.</p>
                 )}
                 {lead.status === 'expired' && <p className="mt-3 text-sm text-muted-foreground">This request is no longer open.</p>}
+                <ProposalEditor key={lead.id} businessId={active.id} lead={lead} onSaved={(updated) => {
+                  client.setQueryData([...leadsKey(active.id), 'detail', updated.id], updated)
+                  void client.invalidateQueries({ queryKey: [...leadsKey(active.id), { status, page }] })
+                }} />
                 {detail.isError && <div className="mt-4"><FormAlert error={toApiError(detail.error)} /></div>}
               </>
             )}

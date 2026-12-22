@@ -638,6 +638,25 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 - `Lead` (§8.5, BR-170): `id`, `status`, `category` (the service it was matched for), `event_type`, `event_date` (`Y-m-d`), `location` (town name), `guest_count`, `budget_band` (e.g. `₱30,000–₱49,999`; bands TBD by the owner, BR-172), `requested_services` (names), `notes`, `received_at`, `viewed_at`, `declined_at`, `decline_reason`. Never the customer's name, email, phone, user id, the exact budget or other recipients.
 - When a request becomes `cancelled`, `closed`, `expired`, `rejected_spam` or is deleted, its `delivered`/`viewed` leads become `expired` (a decline is kept). Leads of deleted requests are hidden.
 - No customer notice for viewed or declined; the customer's request shows `suppliers_declined` as a count.
+- Since WP-3.3: `status` may also be `responded` (a proposal was sent), the lead has `responded_at` and `proposal` (the newest `SupplierProposal` or null), and `notes` are shown with emails and phone numbers replaced by `[contact removed]` (stored text unchanged).
+
+### 5.16c Proposals — implemented (WP-3.3)
+
+Supplier routes: `auth:sanctum`, `active`, `role:supplier`, member (SupplierPolicy `update`; non-members `404`); the lead must be the business's own. Customer routes: `role:customer`, own event requests only (others `404`). One proposal per lead that is not withdrawn. Accepting is WP-3.4.
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| PUT | `/supplier/businesses/{supplier}/leads/{ulid}/proposal` | `title` (≤150), `summary?` (≤5000), `valid_until` (`Y-m-d`, today…event date), `terms_note?` (≤2000), `items` (1–30): `description` (≤500), `quantity` (>0, ≤10000, 2 dp), `unit_price` (0–999999.99, 2 dp). Totals sent by the client are ignored | `200 { data: Lead }` with `proposal.status = draft`; creates the draft or replaces it and its items | `409 PROPOSAL_NOT_DRAFT` (already sent, declined or expired), `409 LEAD_NOT_OPEN` (lead or request not live, BR-189), `422` |
+| POST | `…/leads/{ulid}/proposal/send` | — | `200 { data: Lead }`: proposal `sent`, lead `responded`; customer notice `proposal.received`; audited `proposal.sent`. Throttle `proposals` (30/hour/user) | `409 PROPOSAL_NOT_DRAFT`, `409 LEAD_NOT_OPEN`, `422 valid_until` |
+| POST | `…/leads/{ulid}/proposal/withdraw` | — | `200 { data: Lead }`: proposal `withdrawn`, lead back to `viewed`; audited `proposal.withdrawn` | `409 PROPOSAL_NOT_PENDING` |
+| GET | `/me/event-requests/{ulid}/proposals` | — | `200 { data: MyProposal[] }`, newest sent first; drafts never listed | `404` |
+| GET | `/me/proposals/{ulid}` | — | `200 { data: MyProposal }`; first open moves `sent` → `viewed` | `404` |
+| POST | `/me/proposals/{ulid}/decline` | `reason?` (≤255) | `200 { data: MyProposal }`; supplier notice `proposal.declined`; audited `proposal.declined` (states only) | `409 PROPOSAL_NOT_PENDING`, `422` |
+
+- `SupplierProposal` (supplier): `id`, `status` (`draft`, `sent`, `viewed`, `declined`, `expired`, `withdrawn`), `title`, `summary`, `items [{ description, quantity, unit_price, line_total }]` (strings, 2 dp), `total_amount`, `currency` (`PHP`), `valid_until`, `terms_note`, `sent_at`, `viewed_at`, `declined_at`, `decline_reason` (contact masked), `withdrawn_at`, `expired_at`, `updated_at`. Never customer data.
+- `MyProposal` (customer): `id`, `event_request_id`, `status` (no drafts), `can_decline`, `category { slug, name }`, `supplier { name, slug, logo_url, verified }`, `title`, `summary`, `items`, `total_amount`, `currency`, `valid_until`, `terms_note`, `sent_at`, `viewed_at`, `declined_at`, `decline_reason`. Never the supplier's members, private contact or internal ids.
+- `line_total` = quantity × unit price, half-up to centavos; `total_amount` = sum of lines (BR-183).
+- `php artisan proposals:expire` (daily, without overlapping): `sent`/`viewed` proposals with `valid_until` before today become `expired` (BR-184). A request that stops being live expires its `draft`/`sent`/`viewed` proposals and its live leads (BR-189).
 
 ### 5.17 In-app notifications — implemented (WP-2.7)
 
@@ -776,7 +795,7 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | GET | `/supplier/businesses/{supplier}/leads` | Lead inbox (lead distributions, `?status=`) | supplier-member | M22 | 3 |
 | GET | `/supplier/businesses/{supplier}/leads/{leadDistribution}` | Lead detail — limited fields before response (blueprint §8.5) | supplier-member | M22 | 3 |
 | POST | `/supplier/businesses/{supplier}/leads/{leadDistribution}/decline` | Decline (always free) | supplier-member | M22 | 3 |
-| GET / POST | `/supplier/businesses/{supplier}/proposals` | List / create draft proposal (for a lead distribution or inquiry) with `items[]` | supplier-member (throttle `proposals`) | M23 | 3 |
+| GET / POST | `/supplier/businesses/{supplier}/proposals` | List / create draft proposal (for a lead distribution or inquiry) with `items[]`. **WP-3.3 built lead-scoped routes instead, §5.16c**; an all-proposals list and inquiry proposals are still open | supplier-member (throttle `proposals`) | M23 | 3 |
 | GET / PATCH / DELETE | `/supplier/businesses/{supplier}/proposals/{proposal}` | Read / edit / delete **draft** | supplier-member | M23 | 3 |
 | POST | `/supplier/businesses/{supplier}/proposals/{proposal}/send`, `/withdraw` | Send / withdraw | supplier-member | M23 | 3 |
 | GET | `/supplier/businesses/{supplier}/analytics` | Views, contact clicks, inquiries, response rate (`?period=`; detail by plan `analytics.level`) | supplier-member | M25 | 3 |

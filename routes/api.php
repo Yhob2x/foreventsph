@@ -164,7 +164,7 @@ Route::prefix('v1')
                 Route::post('/{supplier:ulid}/leads/{lead}/decline', [LeadController::class, 'decline'])->name('leads.decline');
                 // Proposal for a lead (WP-3.3): save draft, send, withdraw. Still no customer contact (BR-171).
                 Route::put('/{supplier:ulid}/leads/{lead}/proposal', [ProposalController::class, 'save'])->name('leads.proposal.save');
-                Route::post('/{supplier:ulid}/leads/{lead}/proposal/send', [ProposalController::class, 'send'])->name('leads.proposal.send');
+                Route::post('/{supplier:ulid}/leads/{lead}/proposal/send', [ProposalController::class, 'send'])->middleware('throttle:proposals')->name('leads.proposal.send');
                 Route::post('/{supplier:ulid}/leads/{lead}/proposal/withdraw', [ProposalController::class, 'withdraw'])->name('leads.proposal.withdraw');
                 Route::get('/{supplier:ulid}/services', [ServiceController::class, 'index'])->name('services.index');
                 Route::post('/{supplier:ulid}/services', [ServiceController::class, 'store'])->name('services.store');

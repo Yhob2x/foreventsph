@@ -2,6 +2,32 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-3.3 Proposals and proposal items
+
+### Decided
+- Owner override of rule 10: WP-3.3 is done in code; owner real-data check pending.
+- Tables follow DATABASE_DESIGN names: `supplier_proposals`, `proposal_items`. Lead-based proposals only: `supplier_inquiry_id`, `accepted_at` and the item category are not added until a work package writes them (rule 8). FKs cascade (as `lead_distributions` does) so the account purge keeps working.
+- One proposal per lead that is not withdrawn (DATABASE_DESIGN); after withdrawing, the supplier may write a new one. A declined or expired proposal ends it.
+- States `draft` → `sent` → `viewed` → `declined` | `expired` | `withdrawn` (BR-182). `accepted` is WP-3.4.
+- The lead becomes `responded` when a proposal is sent and goes back to `viewed` if the supplier withdraws it (so the supplier may decline the lead afterwards).
+- Totals are computed on the server in integer centavos, half-up per line (BR-183); any total the client sends is ignored. Limits: 1–30 items, quantity > 0 and ≤ 10,000 (2 decimals), unit price ₱0–₱999,999.99, title ≤ 150, summary ≤ 5,000, terms ≤ 2,000.
+- Valid until: from today to the event date. Sent proposals past that date expire daily (`proposals:expire`, BR-184). When a request stops being live, its draft and unanswered proposals expire with its leads (BR-189).
+- The customer may decline with an optional reason (≤ 255 characters); the supplier sees the reason with contact details masked.
+- Lead notes (and decline reasons) shown to suppliers mask emails and phone-like numbers as "[contact removed]" on output; the stored text is unchanged.
+- Notices (in-app only): customer `proposal.received`; supplier `proposal.declined`. No notice on viewed, withdrawn or expired (the docs define none).
+
+### Added
+- Migration `2026_12_23_160000_create_supplier_proposals_tables`: `supplier_proposals`, `proposal_items` (MySQL CHECKs on amounts), `lead_distributions.responded_at`.
+- `ProposalStatus`, `LeadDistributionStatus::Responded`, `SupplierProposal`, `ProposalItem`, `ProposalService` (row locks: request, then lead), `ContactMask`, command `proposals:expire` (daily, without overlapping), rate limiter `proposals` (30 sends per hour per user).
+- Supplier API: `PUT /supplier/businesses/{ulid}/leads/{ulid}/proposal`, `POST …/proposal/send`, `POST …/proposal/withdraw`; the lead now carries `responded_at` and `proposal`.
+- Customer API: `GET /me/event-requests/{ulid}/proposals`, `GET /me/proposals/{ulid}` (marks viewed), `POST /me/proposals/{ulid}/decline`.
+- Supplier Leads tab: **Send a proposal** editor (optional start from a package, items with qty × unit price and a live total, valid until, terms, Save draft / Send proposal, Withdraw). Customer: proposals per service under each event request, and `/account/proposals/{ulid}` with **Decline proposal**.
+- Fixed: on a 360 px phone, Account → Event requests scrolled sideways when a request showed "Shared with 1 supplier, 1 declined" beside **Cancel request** (they now wrap).
+- Tests: `ProposalsApiTest` (8), `ContactMaskTest` (9), `Phase3LeakageApiTest` +1; Vitest `customer-proposals.test.tsx` (2), `supplier-leads.test.tsx` +1; E2E-10 (part: send, view, decline).
+
+### Not built
+- Accept, comparison view and "Share my contact" (WP-3.4); proposals for direct inquiries; editing or deleting a draft from a separate list; email notices (OD-16).
+
 ## 2026-12-23 - WP-3.2 Lead inbox and status tracking
 
 ### Decided

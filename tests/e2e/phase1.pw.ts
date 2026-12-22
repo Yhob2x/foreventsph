@@ -173,6 +173,56 @@ test('E2E-07/E2E-09 (WP-2.5, WP-3.1, WP-3.2) customer sends a multi-category req
   // Expiry, caps, fairness, idempotency and lead_matches are proven by `php artisan test` (EventRequestsApiTest, LeadMatchingApiTest, LeadInboxApiTest).
 })
 
+test('E2E-10 (WP-3.3, part) supplier sends a proposal with the contact still hidden; the customer opens it and declines', async ({ page }) => {
+  // Accepting and "Share my contact" come with WP-3.4; this covers sending, viewing and declining.
+  await open(page, 'customer', '/account/event-requests/new')
+  await page.getByRole('checkbox', { name: 'Photography' }).check()
+  await page.getByLabel(/Event type/).selectOption({ index: 1 })
+  const date = new Date(Date.now() + (test.info().project.name === 'phone' ? 46 : 45) * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel(/Event date/).fill(date)
+  await page.getByLabel(/Town or city/).selectOption('kabankalan-city')
+  await page.getByLabel(/Guests/).fill('80')
+  await page.getByLabel(/Notes/).fill('Garden party. Text me at 0917 555 0110')
+  await page.getByRole('checkbox', { name: /I agree/ }).check()
+  await page.getByRole('button', { name: 'Send request' }).click()
+  await expect(page.getByRole('heading', { name: 'Request received' })).toBeVisible()
+
+  await signIn(page, 'supplier')
+  await page.goto('/supplier/sample-studio-0/leads')
+  // On a phone the floating profile checklist covers the bottom of the screen; a supplier hides it to work.
+  await page.getByRole('button', { name: 'Hide checklist' }).click()
+  const shown = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
+  await page.getByRole('button', { name: new RegExp(`Photography · .*${shown}`) }).click()
+  const detail = page.getByRole('region', { name: 'Lead details' })
+  // Phone numbers typed into the notes are masked for suppliers.
+  await expect(detail.getByText('Garden party. Text me at [contact removed]')).toBeVisible()
+  await detail.getByRole('button', { name: 'Send a proposal' }).click()
+  const form = detail.getByRole('form', { name: 'Proposal' })
+  await form.getByLabel('Title').fill(`E2E-10 coverage ${test.info().project.name}`)
+  await form.getByLabel('Description').fill('Photo coverage')
+  await form.getByLabel('Qty').fill('2')
+  await form.getByLabel(/Unit price/).fill('7500')
+  await expect(form.getByLabel('Proposal total')).toHaveText('₱15,000')
+  await form.getByLabel('Valid until').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10))
+  await form.getByRole('button', { name: 'Send proposal' }).click()
+  await expect(detail.getByRole('region', { name: 'Your proposal' }).getByText(/Proposal sent · Valid until/)).toBeVisible()
+  await expect(detail).not.toContainText('@')
+  await expect(detail).not.toContainText('0917 555 0110')
+
+  await signIn(page, 'customer')
+  await page.goto('/account/notifications')
+  await page.getByRole('listitem').filter({ hasText: 'Sample Studio sent you a proposal for Photography.' }).first().getByRole('link', { name: 'Open' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `E2E-10 coverage ${test.info().project.name}` })).toBeVisible()
+  await expect(page.getByText('Viewed', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Confirm prices and payment directly with the supplier/)).toBeVisible()
+  await page.getByRole('button', { name: 'Decline proposal' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel(/Reason/).fill('We chose another date')
+  await dialog.getByRole('button', { name: 'Decline proposal' }).click()
+  await expect(page.getByText('You declined this proposal.')).toBeVisible()
+  // Totals, validity, expiry, BR-189 and leakage are proven by `php artisan test` (ProposalsApiTest, Phase3LeakageApiTest).
+})
+
 test('E2E-06 (WP-2.1) customer edits settings, downloads their data and deletes the account', async ({ page }) => {
   // A separate fixture customer per browser project, because this test deletes it. Google sign-in itself is proven by `php artisan test`.
   await open(page, 'leaver', '/account')
@@ -232,7 +282,7 @@ const pages: [Role, string][] = [
   ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'], ['admin', '/admin/best-of'], ['admin', '/admin/reports'],
   ['guest', '/sign-in'], ['customer', '/'], ['customer', '/topics?welcome=1'], ['customer', '/account'], ['customer', '/account/saved'],
   ['customer', '/account/inquiries'], ['customer', '/account/event-requests'], ['customer', '/account/event-requests/new'],
-  ['admin', '/admin/event-requests'], ['customer', '/account/notifications'], ['guest', '/categories/photography'],
+  ['admin', '/admin/event-requests'], ['customer', '/account/notifications'], ['supplier', '/supplier/sample-studio-0/leads'], ['guest', '/categories/photography'],
   ['guest', '/locations/kabankalan-city'], ['supplier', '/supplier/sample-studio/dashboard'], ['admin', '/admin/messages'],
   ['admin', '/admin/taxonomy/categories'], ['supplier', '/supplier/sample-studio/leads'],
 ]

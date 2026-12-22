@@ -103,7 +103,27 @@ const inquiryPageSchema = z.object({
 })
 
 /** Lead inbox (WP-3.2): limited fields only, never the customer's contact (§8.5). */
-export const LEAD_STATUSES = ['delivered', 'viewed', 'declined', 'expired'] as const
+export const LEAD_STATUSES = ['delivered', 'viewed', 'responded', 'declined', 'expired'] as const
+/** The supplier's own proposal for a lead (WP-3.3). Totals come from the server (BR-183). */
+const proposalItemSchema = z.object({ description: z.string(), quantity: z.string(), unit_price: z.string(), line_total: z.string() })
+const proposalSchema = z.object({
+  id: z.string().length(26),
+  status: z.enum(['draft', 'sent', 'viewed', 'declined', 'expired', 'withdrawn']),
+  title: z.string(),
+  summary: z.string().nullable(),
+  items: z.array(proposalItemSchema),
+  total_amount: z.string(),
+  currency: z.literal('PHP'),
+  valid_until: z.string(),
+  terms_note: z.string().nullable(),
+  sent_at: z.string().nullable(),
+  viewed_at: z.string().nullable(),
+  declined_at: z.string().nullable(),
+  decline_reason: z.string().nullable(),
+  withdrawn_at: z.string().nullable(),
+  expired_at: z.string().nullable(),
+  updated_at: z.string().nullable(),
+})
 export const LEAD_DECLINE_REASONS = ['not_available', 'outside_area', 'budget_too_low', 'not_a_fit', 'other'] as const
 const leadSchema = z.object({
   id: z.string().length(26),
@@ -118,8 +138,10 @@ const leadSchema = z.object({
   notes: z.string().nullable(),
   received_at: z.string(),
   viewed_at: z.string().nullable(),
+  responded_at: z.string().nullable(),
   declined_at: z.string().nullable(),
   decline_reason: z.enum(LEAD_DECLINE_REASONS).nullable(),
+  proposal: proposalSchema.nullable(),
 })
 const leadPageSchema = inquiryPageSchema.extend({ data: z.array(leadSchema) })
 
@@ -151,6 +173,14 @@ export type SupplierInquiryPage = z.infer<typeof inquiryPageSchema>
 export type SupplierLead = z.infer<typeof leadSchema>
 export type SupplierLeadPage = z.infer<typeof leadPageSchema>
 export type LeadDeclineReason = (typeof LEAD_DECLINE_REASONS)[number]
+export type SupplierProposal = z.infer<typeof proposalSchema>
+export type ProposalInput = {
+  title: string
+  summary: string | null
+  valid_until: string
+  terms_note: string | null
+  items: { description: string; quantity: string; unit_price: string }[]
+}
 
 export type ProfileInput = Partial<{
   name: string
@@ -273,6 +303,12 @@ export const getLead = (id: string, leadId: string) => call(() => api.get(`${bas
 /** Declining is always free (FR-08). */
 export const declineLead = (id: string, leadId: string, reason: LeadDeclineReason | null) =>
   call(() => api.post(`${base(id)}/leads/${encodeURIComponent(leadId)}/decline`, reason ? { reason } : {}), leadSchema)
+
+/** Proposal for a lead (WP-3.3): each call answers with the updated lead. */
+const proposalUrl = (id: string, leadId: string) => `${base(id)}/leads/${encodeURIComponent(leadId)}/proposal`
+export const saveProposal = (id: string, leadId: string, input: ProposalInput) => call(() => api.put(proposalUrl(id, leadId), input), leadSchema)
+export const sendProposal = (id: string, leadId: string) => call(() => api.post(`${proposalUrl(id, leadId)}/send`), leadSchema)
+export const withdrawProposal = (id: string, leadId: string) => call(() => api.post(`${proposalUrl(id, leadId)}/withdraw`), leadSchema)
 
 export const getPackages = (id: string) => call(() => api.get(`${base(id)}/packages`), z.array(packageSchema))
 export const createPackage = (id: string, input: PackageInput) =>

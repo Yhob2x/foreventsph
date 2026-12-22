@@ -12,7 +12,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
-  return { ...actual, getBusiness: vi.fn(async () => (await import('../fixtures/business')).createBusiness()), getEntitlements: vi.fn(async () => (await import('../fixtures/business')).createEntitlements()), getLeads: vi.fn(), getLead: vi.fn(), declineLead: vi.fn() }
+  return { ...actual, getBusiness: vi.fn(async () => (await import('../fixtures/business')).createBusiness()), getEntitlements: vi.fn(async () => (await import('../fixtures/business')).createEntitlements()), getLeads: vi.fn(), getLead: vi.fn(), declineLead: vi.fn(), getPackages: vi.fn(async () => []), saveProposal: vi.fn(), sendProposal: vi.fn(), withdrawProposal: vi.fn() }
 })
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
@@ -41,8 +41,10 @@ const lead: supplierApi.SupplierLead = {
   notes: 'Garden party in the afternoon',
   received_at: '2026-12-23T08:00:00+08:00',
   viewed_at: null,
+  responded_at: null,
   declined_at: null,
   decline_reason: null,
+  proposal: null,
 }
 
 beforeEach(() => {
@@ -100,5 +102,42 @@ describe('supplier lead inbox', () => {
     await user.click(screen.getByRole('button', { name: 'Declined' }))
     await waitFor(() => expect(supplier.getLeads).toHaveBeenLastCalledWith(businessId, { status: 'declined', page: 1 }))
     expect(await screen.findByRole('heading', { name: 'No declined leads' })).toBeInTheDocument()
+  })
+
+  it('writes a proposal: live total from qty × unit price, then saves and sends it (WP-3.3)', async () => {
+    const user = userEvent.setup()
+    const proposal: supplierApi.SupplierProposal = {
+      id: '01jprop0000000000000000001', status: 'sent', title: 'Birthday coverage', summary: null,
+      items: [{ description: 'Coverage', quantity: '2.50', unit_price: '333.33', line_total: '833.33' }],
+      total_amount: '833.33', currency: 'PHP', valid_until: '2027-01-31', terms_note: null,
+      sent_at: '2026-12-23T08:00:00+08:00', viewed_at: null, declined_at: null, decline_reason: null, withdrawn_at: null, expired_at: null, updated_at: null,
+    }
+    supplier.saveProposal.mockResolvedValue({ ...lead, status: 'viewed', proposal: { ...proposal, status: 'draft', sent_at: null } })
+    supplier.sendProposal.mockResolvedValue({ ...lead, status: 'responded', proposal })
+    renderRoute('/supplier/test-supplier/leads')
+    await user.click(await screen.findByRole('button', { name: /Photography · Birthday/ }))
+    await user.click(await screen.findByRole('button', { name: 'Send a proposal' }))
+    const form = screen.getByRole('form', { name: 'Proposal' })
+    await user.type(within(form).getByLabelText('Title'), 'Birthday coverage')
+    await user.type(within(form).getByLabelText('Description'), 'Coverage')
+    await user.clear(within(form).getByLabelText('Qty'))
+    await user.type(within(form).getByLabelText('Qty'), '2.5')
+    await user.type(within(form).getByLabelText(/Unit price/), '333.33')
+    // 2.5 × 333.33 = 833.325, rounded half-up like the server.
+    expect(within(form).getByLabelText('Proposal total')).toHaveTextContent('₱833.33')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(within(form).getAllByLabelText('Description')).toHaveLength(2)
+    await user.click(within(form).getAllByRole('button', { name: 'Remove' })[1])
+    await user.type(within(form).getByLabelText('Valid until'), '2027-01-31')
+    await user.click(within(form).getByRole('button', { name: 'Send proposal' }))
+    await waitFor(() => expect(supplier.sendProposal).toHaveBeenCalledWith(businessId, lead.id))
+    expect(supplier.saveProposal).toHaveBeenCalledWith(businessId, lead.id, {
+      title: 'Birthday coverage', summary: null, valid_until: '2027-01-31', terms_note: null,
+      items: [{ description: 'Coverage', quantity: '2.5', unit_price: '333.33' }],
+    })
+    const sent = await screen.findByRole('region', { name: 'Your proposal' })
+    expect(within(sent).getByText(/Proposal sent · Valid until 2027-01-31/)).toBeInTheDocument()
+    expect(within(sent).getByRole('button', { name: 'Withdraw proposal' })).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/\bbook/i)
   })
 })

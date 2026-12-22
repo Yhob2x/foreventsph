@@ -2,12 +2,15 @@ import { Link } from '@inertiajs/react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import { peso } from '@/lib/format/price'
 import type { MyEventRequest } from '@/lib/public/event-requests'
 import { cancelEventRequest, listMyEventRequests, myEventRequestsKey } from '@/lib/public/event-requests'
+import { listMyProposals, myProposalsKey, type MyProposal } from '@/lib/public/proposals'
 
 // "Shared" never claims a supplier read it; counts are real leads only (WP-3.1), declines a count only (WP-3.2).
 const STATUS_LABEL: Record<Exclude<MyEventRequest['status'], 'open'>, string> = {
@@ -26,6 +29,42 @@ const statusLabel = (request: MyEventRequest) =>
 
 const formatDate = (value: string | null) =>
   value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value)) : null
+
+/** Proposals received for one request, grouped by requested service (WP-3.3). Drafts never appear. */
+function RequestProposals({ requestId }: { requestId: string }) {
+  const proposals = useQuery({ queryKey: myProposalsKey(requestId), queryFn: () => listMyProposals(requestId) })
+  if (proposals.isError) return <p role="alert" className="mt-2 text-sm text-destructive">We could not load proposals for this request.</p>
+  if (!proposals.data) return null
+  if (proposals.data.length === 0) return <p className="mt-2 text-sm text-muted-foreground">No proposals yet.</p>
+  const groups = new Map<string, MyProposal[]>()
+  for (const proposal of proposals.data) {
+    const name = proposal.category?.name ?? 'Other'
+    groups.set(name, [...(groups.get(name) ?? []), proposal])
+  }
+
+  return (
+    <div className="mt-3 grid gap-3">
+      {[...groups].map(([category, items]) => (
+        <section key={category} aria-label={`${category} proposals`}>
+          <h3 className="text-sm font-semibold">{category} proposals</h3>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {items.map((proposal) => (
+              <li key={proposal.id} className="rounded-lg border border-border p-3">
+                <p className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold">{proposal.supplier.name}{proposal.supplier.verified && <span className="ml-2 text-xs font-medium text-primary">Verified</span>}</span>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{MY_PROPOSAL_STATUS[proposal.status]}</span>
+                </p>
+                <p className="mt-1 text-sm">{proposal.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{peso(proposal.total_amount)} · Valid until {formatDate(proposal.valid_until)}</p>
+                <Link href={`/account/proposals/${proposal.id}`} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline">View proposal</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
 
 /** The signed-in customer's event requests, newest first (WP-2.5). */
 export function AccountEventRequestsPage() {
@@ -85,7 +124,7 @@ export function AccountEventRequestsPage() {
                     <p className="mt-1 text-sm">We couldn't find a matching supplier for {request.unmatched_categories.join(' and ')} yet. Our team can see your request and may follow up.</p>
                   )}
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex max-w-full flex-wrap items-center gap-3">
                   <span className="rounded-full border border-border px-3 py-1 text-sm">{statusLabel(request)}</span>
                   {request.can_cancel && (
                     <Button variant="outline" className="h-11 px-4" disabled={cancel.isPending} onClick={() => { if (window.confirm('Cancel this event request? This can\'t be undone.')) cancel.mutate(request.id) }}>
@@ -93,6 +132,8 @@ export function AccountEventRequestsPage() {
                     </Button>
                   )}
                 </div>
+                {/* Full width below the row, so cards never squeeze beside the status and button. */}
+                {request.suppliers_found > 0 && <div className="basis-full"><RequestProposals requestId={request.id} /></div>}
               </li>
             ))}
           </ul>

@@ -75,6 +75,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('favorites', fn (Request $request) => Limit::perMinute(60)
             ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
 
+        // Proposal sends notify the customer, so withdraw-and-resend loops are capped (WP-3.3).
+        RateLimiter::for('proposals', fn (Request $request) => Limit::perHour(30)
+            ->by('proposals:'.self::limiterKey((string) $request->user()?->id)));
+
         // Direct inquiries use independent IP and per-supplier contact buckets. All identifiers
         // are hashed before becoming cache keys; the raw contact values never enter the cache.
         RateLimiter::for('inquiries', function (Request $request) {

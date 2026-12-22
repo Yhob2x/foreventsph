@@ -121,7 +121,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 |---|---|---|---|---|
 | WP-3.1 | Matching engine and lead distribution (queued, idempotent, caps, fairness tie-break) | M21 | Done in code 2026-12-23; owner real-data check pending (owner override). OD-15 decided: 5 per category, 20 leads per supplier per month, admin-editable | Phase 2 exit, OD-15 |
 | WP-3.2 | Lead inbox and status tracking (limited fields; no customer contact until the customer acts) | M22 | Done in code 2026-12-23; owner real-data check pending (owner override). Also closes WP-3.1's `lead_matches` gap | WP-3.1 |
-| WP-3.3 | Proposals and proposal items | M23 | Not started | WP-3.2 |
+| WP-3.3 | Proposals and proposal items | M23 | Done in code 2026-12-23; owner real-data check pending (owner override). Lead-based only; accept and contact reveal are WP-3.4 | WP-3.2 |
 | WP-3.4 | Proposal comparison, acceptance (not a booking) and "Share my contact" (contact revealed only after a customer action, §8.5) | M24 | Not started | WP-3.3 |
 | WP-3.5 | Lead and profile analytics; admin KPI reports | M25, M33 | Not started | WP-3.2 |
 | WP-3.6 | Phase 3 QA: E2E-09…E2E-10, matching correctness/fairness tests, contact-harvesting tests, lead-quality review | — | Not started | WP-3.1…WP-3.5 |
