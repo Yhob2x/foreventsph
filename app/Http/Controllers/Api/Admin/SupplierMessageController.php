@@ -50,9 +50,12 @@ class SupplierMessageController extends Controller
         $data = $request->validated();
         Notification::send($users, new SupplierMessage($data['subject'], $data['body']));
         // Never the addresses or the body: the audit log is not a mail archive.
-        $this->audit->record('suppliers.messaged', $request->user(), $supplier, changes: [
-            'audience' => $data['audience'], 'subject' => $data['subject'], 'recipients' => $users->count(),
-        ]);
+        $this->audit->record('suppliers.messaged', $request->user(), $supplier, changes: array_filter([
+            'audience' => $data['audience'],
+            'category' => $supplier ? null : ($data['category'] ?? null),
+            'location' => $supplier ? null : ($data['location'] ?? null),
+            'subject' => $data['subject'], 'recipients' => $users->count(),
+        ], fn ($value) => $value !== null));
 
         return response()->json(['data' => ['recipients' => $users->count()]], 202);
     }
@@ -71,12 +74,17 @@ class SupplierMessageController extends Controller
             : null;
 
         $query = User::query()->where('status', UserStatus::Active)
-            ->whereHas('suppliers', fn (Builder $q) => match ($audience) {
-                'verification_pending' => $q->whereIn('verification_status', [VerificationStatus::Pending, VerificationStatus::NeedsInfo]),
-                'verified' => $q->where('verification_status', VerificationStatus::Verified),
-                'draft' => $q->where('status', SupplierStatus::Draft),
-                'supplier' => $q->whereKey($supplier->id),
-                default => $q,
+            ->whereHas('suppliers', function (Builder $q) use ($audience, $supplier, $request) {
+                match ($audience) {
+                    'verification_pending' => $q->whereIn('verification_status', [VerificationStatus::Pending, VerificationStatus::NeedsInfo]),
+                    'verified' => $q->where('verification_status', VerificationStatus::Verified),
+                    'draft' => $q->where('status', SupplierStatus::Draft),
+                    'supplier' => $q->whereKey($supplier->id),
+                    default => $q,
+                };
+                if ($audience !== 'supplier') {
+                    $q->matchingDiscovery($request->safe()->only(['category', 'location']));
+                }
             });
 
         return [$query, $supplier];

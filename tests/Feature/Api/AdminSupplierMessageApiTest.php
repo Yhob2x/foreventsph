@@ -2,14 +2,18 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\LocationType;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\AuditLog;
+use App\Models\Location;
 use App\Models\Supplier;
+use App\Models\SupplierCategory;
 use App\Models\User;
 use App\Notifications\SupplierMessage;
 use Database\Seeders\RoleSeeder;
+use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -66,6 +70,50 @@ class AdminSupplierMessageApiTest extends TestCase
         $this->assertSame(2, $this->recipientCount(['audience' => 'verification_pending']));
         $this->assertSame(1, $this->recipientCount(['audience' => 'verified']));
         $this->assertSame(1, $this->recipientCount(['audience' => 'draft']));
+    }
+
+    public function test_category_and_area_narrow_the_audience(): void
+    {
+        Notification::fake();
+        $this->seed(SupplierCategorySeeder::class);
+        $photo = SupplierCategory::where('slug', 'photography')->firstOrFail();
+        $province = $this->location('Negros Occidental', 'negros-occidental', LocationType::Province);
+        $kabankalan = $this->location('City of Kabankalan', 'kabankalan-city', LocationType::City, $province);
+        $bacolod = $this->location('City of Bacolod', 'bacolod-city', LocationType::City, $province);
+
+        $inKabankalan = User::factory()->create();
+        $a = $this->supplier([], $inKabankalan);
+        $a->categories()->attach($photo->id, ['is_primary' => true, 'sort_order' => 0]);
+        $a->serviceAreas()->attach($kabankalan->id);
+        $b = $this->supplier();
+        $b->categories()->attach($photo->id, ['is_primary' => true, 'sort_order' => 0]);
+        $b->serviceAreas()->attach($bacolod->id);
+        $this->supplier()->serviceAreas()->attach($kabankalan->id);
+
+        $this->assertSame(2, $this->recipientCount(['audience' => 'all', 'category' => 'photography']));
+        $this->assertSame(2, $this->recipientCount(['audience' => 'all', 'location' => 'kabankalan-city']));
+        $this->assertSame(1, $this->recipientCount(['audience' => 'all', 'category' => 'photography', 'location' => 'kabankalan-city']));
+        $this->assertSame(3, $this->recipientCount(['audience' => 'all', 'location' => 'negros-occidental']));
+        $this->assertSame(0, $this->recipientCount(['audience' => 'verified', 'location' => 'kabankalan-city']));
+
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/supplier-messages', [
+            'audience' => 'all', 'category' => 'photography', 'location' => 'kabankalan-city', 'subject' => 'Hi', 'body' => 'Hello',
+        ])->assertStatus(202)->assertJsonPath('data.recipients', 1);
+        Notification::assertSentTo($inKabankalan, SupplierMessage::class);
+        $this->assertSame(['audience' => 'all', 'category' => 'photography', 'location' => 'kabankalan-city', 'subject' => 'Hi', 'recipients' => 1],
+            AuditLog::where('action', 'suppliers.messaged')->sole()->changes);
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/supplier-messages/count?audience=all&category=nope')->assertUnprocessable();
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/supplier-messages/count?audience=all&location=nope')->assertUnprocessable();
+    }
+
+    private function location(string $name, string $slug, LocationType $type, ?Location $parent = null): Location
+    {
+        $location = new Location;
+        $location->forceFill(['name' => $name, 'slug' => $slug, 'type' => $type, 'is_active' => true,
+            'psgc_code' => (string) random_int(1000000000, 9999999999), 'parent_id' => $parent?->id])->save();
+
+        return $location;
     }
 
     public function test_send_queues_one_notification_per_user(): void

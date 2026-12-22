@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as messagesApi from '@/lib/admin/messages-api'
+import { listCategories, listLocations } from '@/lib/taxonomy/public'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
+vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listCategories: vi.fn(), listLocations: vi.fn() }))
 vi.mock('@/lib/admin/messages-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/messages-api')>()),
   searchSuppliers: vi.fn(), countRecipients: vi.fn(), sendSupplierMessage: vi.fn(),
@@ -28,6 +30,8 @@ describe('Admin Message suppliers', () => {
     api.searchSuppliers.mockReset().mockResolvedValue([])
     api.countRecipients.mockReset().mockResolvedValue(3)
     api.sendSupplierMessage.mockReset().mockResolvedValue(3)
+    vi.mocked(listCategories).mockReset().mockResolvedValue([{ slug: 'photography', name: 'Photography' }] as never)
+    vi.mocked(listLocations).mockReset().mockResolvedValue([{ slug: 'kabankalan-city', name: 'City of Kabankalan', type: 'city', psgc_code: null }] as never)
   })
 
   it('shows the recipient count and sends after confirm', async () => {
@@ -38,13 +42,27 @@ describe('Admin Message suppliers', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
     expect(await screen.findByRole('status')).toHaveTextContent('This will email 3 suppliers.')
     expect(screen.getByRole('button', { name: 'Confirm send' })).toHaveFocus()
-    expect(api.countRecipients).toHaveBeenCalledWith('verified', undefined)
+    expect(api.countRecipients).toHaveBeenCalledWith({ audience: 'verified', supplier: undefined, category: undefined, location: undefined })
     expect(api.sendSupplierMessage).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Confirm send' }))
     expect(await screen.findByText('Queued 3 emails.')).toBeInTheDocument()
-    expect(api.sendSupplierMessage).toHaveBeenCalledWith({ audience: 'verified', supplier: undefined, subject: 'Verification is open', body: 'Send us your documents.' })
+    expect(api.sendSupplierMessage).toHaveBeenCalledWith({ audience: 'verified', supplier: undefined, category: undefined, location: undefined, subject: 'Verification is open', body: 'Send us your documents.' })
     expect(screen.getByLabelText('Subject')).toHaveValue('')
+  })
+
+  it('narrows a group by category and area', async () => {
+    const user = userEvent.setup()
+    renderRoute('/admin/messages')
+    await fill(user, 'All suppliers')
+    await user.selectOptions(await screen.findByLabelText('Category'), 'photography')
+    await user.selectOptions(screen.getByLabelText('Area'), 'kabankalan-city')
+
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByRole('status')
+    expect(api.countRecipients).toHaveBeenCalledWith({ audience: 'all', supplier: undefined, category: 'photography', location: 'kabankalan-city' })
+    await user.click(screen.getByRole('button', { name: 'Confirm send' }))
+    await waitFor(() => expect(api.sendSupplierMessage).toHaveBeenCalledWith(expect.objectContaining({ category: 'photography', location: 'kabankalan-city' })))
   })
 
   it('cancel does not send', async () => {

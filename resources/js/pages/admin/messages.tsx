@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError, type ApiError } from '@/lib/api'
 import { countRecipients, searchSuppliers, sendSupplierMessage, type MessageAudience } from '@/lib/admin/messages-api'
+import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 const AUDIENCES: { value: MessageAudience; label: string }[] = [
   { value: 'all', label: 'All suppliers' },
@@ -24,6 +25,8 @@ export function AdminMessagesPage() {
   const [audience, setAudience] = useState<MessageAudience>('all')
   const [query, setQuery] = useState('')
   const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null)
+  const [category, setCategory] = useState('')
+  const [location, setLocation] = useState('')
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
   const [confirmCount, setConfirmCount] = useState<number | null>(null)
@@ -43,11 +46,17 @@ export function AdminMessagesPage() {
     enabled: audience === 'supplier' && supplier === null && query.trim().length >= 2,
   })
 
+  const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
+  const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
+
   const supplierId = audience === 'supplier' ? supplier?.id : undefined
+  const target = audience === 'supplier'
+    ? { audience, supplier: supplierId, category: undefined, location: undefined }
+    : { audience, supplier: undefined, category: category || undefined, location: location || undefined }
   const ready = subject.trim() !== '' && body.trim() !== '' && (audience !== 'supplier' || supplier !== null)
   const details = (error?.status === 422 && error.details && typeof error.details === 'object' ? error.details : {}) as Record<string, string[] | undefined>
   const fieldError = (name: string) => details[name]?.[0]
-  const formError = error && !['audience', 'supplier', 'subject', 'body'].some((f) => fieldError(f)) ? error : null
+  const formError = error && !['audience', 'supplier', 'category', 'location', 'subject', 'body'].some((f) => fieldError(f)) ? error : null
 
   async function run(task: () => Promise<void>) {
     setBusy(true)
@@ -58,12 +67,12 @@ export function AdminMessagesPage() {
   function preview(event: FormEvent) {
     event.preventDefault()
     setSent(null)
-    void run(async () => setConfirmCount(await countRecipients(audience, supplierId)))
+    void run(async () => setConfirmCount(await countRecipients(target)))
   }
 
   function send() {
     void run(async () => {
-      const count = await sendSupplierMessage({ audience, supplier: supplierId, subject, body })
+      const count = await sendSupplierMessage({ ...target, subject, body })
       setSent(count)
       setConfirmCount(null)
       setSubject('')
@@ -93,6 +102,27 @@ export function AdminMessagesPage() {
           ))}
           {fieldError('audience') && <p className="text-sm text-destructive">{fieldError('audience')}</p>}
         </fieldset>
+
+        {audience !== 'supplier' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {([
+              ['category', 'Category', 'All categories', category, setCategory, (categories.data ?? []).map((c) => [c.slug, c.name])],
+              ['location', 'Area', 'All areas', location, setLocation, (locations.data ?? []).map((l) => [l.slug, l.parent ? `${l.name}, ${l.parent.name}` : l.name])],
+            ] as const).map(([name, label, all, value, set, options]) => (
+              <div key={name} className="grid gap-2">
+                <Label htmlFor={`message-${name}`}>{label}</Label>
+                <select id={`message-${name}`} value={value} className="h-11 rounded-md border border-input bg-white px-3 text-base"
+                  aria-invalid={fieldError(name) ? true : undefined}
+                  onChange={(e) => { set(e.target.value); setConfirmCount(null) }}>
+                  <option value="">{all}</option>
+                  {options.map(([slug, text]) => <option key={slug} value={slug}>{text}</option>)}
+                </select>
+                {fieldError(name) && <p className="text-sm text-destructive">{fieldError(name)}</p>}
+              </div>
+            ))}
+            <p className="text-sm text-muted-foreground sm:col-span-2">Area means where the supplier serves. A province includes its towns.</p>
+          </div>
+        )}
 
         {audience === 'supplier' && (
           <div className="grid gap-2">

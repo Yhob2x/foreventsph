@@ -21,6 +21,9 @@ class SupplierMessageRequest extends FormRequest
             'audience' => ['required', Rule::in(self::AUDIENCES)],
             'supplier' => ['required_if:audience,supplier', 'nullable', 'string',
                 Rule::exists('suppliers', 'ulid')->whereNull('deleted_at')],
+            // Narrow a group: category served, and service area (a province includes its towns).
+            'category' => ['nullable', 'string', Rule::exists('supplier_categories', 'slug')->where('is_active', true)],
+            'location' => ['nullable', 'string', Rule::exists('locations', 'slug')->where('is_active', true)],
         ];
 
         if ($this->isMethod('post')) {
