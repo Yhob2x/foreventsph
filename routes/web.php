@@ -52,6 +52,7 @@ Route::middleware('auth')->group(function () {
     Route::inertia('/account', 'account')->name('account');
     Route::inertia('/account/saved', 'account-saved')->name('account.saved');
     Route::inertia('/account/inquiries', 'account-inquiries')->name('account.inquiries');
+    Route::inertia('/account/notifications', 'account-notifications')->name('account.notifications');
     Route::inertia('/account/event-requests', 'account-event-requests')->name('account.event-requests');
     // The form shows the consent wording the request will be stored with (BR-132).
     Route::get('/account/event-requests/new', fn () => inertia('account-event-request-new', [

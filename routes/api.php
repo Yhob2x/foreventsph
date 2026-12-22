@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\InterestController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MyEventRequestController;
 use App\Http\Controllers\Api\MyInquiryController;
+use App\Http\Controllers\Api\MyNotificationController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\ContentReportController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
@@ -97,6 +98,10 @@ Route::prefix('v1')
             Route::patch('/me', [AccountController::class, 'update'])->name('me.update');
             Route::get('/me/export', [AccountController::class, 'export'])->name('me.export');
             Route::get('/me/inquiries', [MyInquiryController::class, 'index'])->name('me.inquiries.index');
+            Route::get('/me/notifications', [MyNotificationController::class, 'index'])->name('me.notifications.index');
+            Route::get('/me/notifications/unread-count', [MyNotificationController::class, 'unreadCount'])->name('me.notifications.unread-count');
+            Route::post('/me/notifications/read-all', [MyNotificationController::class, 'readAll'])->name('me.notifications.read-all');
+            Route::post('/me/notifications/{id}/read', [MyNotificationController::class, 'read'])->name('me.notifications.read');
             Route::delete('/me', [AccountController::class, 'destroy'])->name('me.destroy');
             Route::put('/me/interests', InterestController::class)->name('me.interests');
             Route::get('/me/favorites', [FavoriteController::class, 'index'])->name('me.favorites.index');

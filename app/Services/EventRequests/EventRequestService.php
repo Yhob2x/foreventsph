@@ -10,6 +10,7 @@ use App\Models\EventType;
 use App\Models\Location;
 use App\Models\SupplierCategory;
 use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -62,7 +63,13 @@ class EventRequestService
     /** Admin follow-up outcome: `closed` (handled) or `rejected_spam` (BR-136). The note stays admin-only. */
     public function decide(EventRequest $request, User $admin, EventRequestStatus $to, string $note): EventRequest
     {
-        return $this->transition($request, $admin, $to, 'event_request.'.$to->value, $note);
+        return DB::transaction(function () use ($request, $admin, $to, $note) {
+            $decided = $this->transition($request, $admin, $to, 'event_request.'.$to->value, $note);
+            // A spam rejection reads as closed, as on the customer's own list (WP-2.5).
+            $this->notifyCustomer($decided, 'event_request.closed', 'Event request closed', 'Your event request was closed.');
+
+            return $decided;
+        });
     }
 
     /** BR-134: live requests whose event date has passed. Returns how many were expired. */
@@ -81,6 +88,7 @@ class EventRequestService
                         }
                         $locked->forceFill(['status' => EventRequestStatus::Expired])->save();
                         $this->audit->record('event_request.expired', null, $locked, changes: ['status' => ['before' => $request->status->value, 'after' => 'expired']]);
+                        $this->notifyCustomer($locked, 'event_request.expired', 'Event request expired', 'Your event request expired because its event date has passed.');
                         $expired++;
                     });
                 }
@@ -102,5 +110,10 @@ class EventRequestService
 
             return $locked;
         });
+    }
+
+    private function notifyCustomer(EventRequest $request, string $type, string $title, string $body): void
+    {
+        InAppNotice::toUser(User::find($request->customer_user_id), $type, $title, $body, '/account/event-requests');
     }
 }

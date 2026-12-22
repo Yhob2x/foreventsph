@@ -218,6 +218,10 @@ class Phase2LeakageApiTest extends TestCase
         $this->getJson('/api/v1/me/favorites')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/me/inquiries')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/me/event-requests')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/me/notifications/unread-count')->assertOk()->assertJsonPath('data.unread', 0);
+        $ownerNotice = $this->supplier->members()->sole()->notifications()->value('id');
+        $this->postJson("/api/v1/me/notifications/{$ownerNotice}/read")->assertNotFound();
         $export = $this->getJson('/api/v1/me/export')->assertOk();
         $this->assertNoSecrets($export, '/api/v1/me/export');
         $this->assertSame([], $export->json('data.favorites'));
@@ -233,5 +237,14 @@ class Phase2LeakageApiTest extends TestCase
             $this->assertStringNotContainsString('SECRET-REQUEST-NOTES', (string) $response->getContent(), $path);
         }
         $this->getJson('/api/v1/me/event-requests')->assertForbidden();
+    }
+
+    public function test_supplier_notifications_carry_no_inquiry_or_request_details(): void
+    {
+        $this->actingAs($this->supplier->members()->sole());
+        $response = $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.type', 'inquiry.received');
+        $this->assertNoSecrets($response, '/api/v1/me/notifications');
+        $this->assertNoPrivateKeys($response->json(), '/api/v1/me/notifications');
     }
 }

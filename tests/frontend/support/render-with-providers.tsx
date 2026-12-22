@@ -14,6 +14,7 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/(about|contact|terms|privacy|topics|account)$/, '', () => ({})],
   [/^\/account\/saved$/, 'account-saved', () => ({})],
   [/^\/account\/inquiries$/, 'account-inquiries', () => ({})],
+  [/^\/account\/notifications$/, 'account-notifications', () => ({})],
   [/^\/account\/event-requests$/, 'account-event-requests', () => ({})],
   [/^\/account\/event-requests\/new$/, 'account-event-request-new', () => ({ consent: 'I agree that foreventsPh will share my event details with matching suppliers.' })],
   [/^\/sign-in$/, 'auth/sign-in', () => ({})],

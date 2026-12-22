@@ -11,6 +11,7 @@ use App\Models\ContentReport;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
@@ -93,6 +94,8 @@ class ContentReportService
                         'supplier_id' => $item->supplier_id,
                         'moderation_status' => ['before' => $before, 'after' => ModerationStatus::Removed->value],
                     ]);
+                    $supplier = Supplier::withTrashed()->findOrFail($item->supplier_id);
+                    InAppNotice::toSupplier($supplier, 'portfolio.removed', 'A portfolio item was removed', "An admin removed a photo or video from {$supplier->name} after a content review.", 'portfolio');
                 }
             } else {
                 $supplier = Supplier::withTrashed()->whereKey($locked->supplier_id)->firstOrFail();

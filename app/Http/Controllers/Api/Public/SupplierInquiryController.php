@@ -11,6 +11,7 @@ use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -102,6 +103,11 @@ class SupplierInquiryController extends Controller
                 'spam_score' => $spamScore,
                 'is_spam_flagged' => $isSpam,
             ])->save();
+
+            // Spam-flagged inquiries are hidden from the supplier, so they get no notice either.
+            if (! $isSpam) {
+                InAppNotice::toSupplier($supplier, 'inquiry.received', 'New inquiry', "A customer sent {$supplier->name} an inquiry. Open your inquiries to see the details.", 'inquiries');
+            }
 
             return $inquiry;
         });
