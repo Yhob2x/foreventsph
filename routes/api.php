@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
+use App\Http\Controllers\Api\Public\SupplierActivityController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Api\Supplier\InquiryController;
 use App\Http\Controllers\Api\Supplier\PackageController;
 use App\Http\Controllers\Api\Supplier\PortfolioController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
+use App\Http\Controllers\Api\Supplier\StatsController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\EventTypeController;
@@ -68,6 +70,8 @@ Route::prefix('v1')
         Route::get('/categories/{category:slug}/suppliers', [SupplierDiscoveryController::class, 'byCategory'])->name('categories.suppliers');
         Route::get('/locations/{location:slug}/suppliers', [SupplierDiscoveryController::class, 'byLocation'])->name('locations.suppliers');
         Route::get('/suppliers/{supplier:slug}', [SupplierDiscoveryController::class, 'show'])->name('suppliers.show');
+        Route::post('/suppliers/{supplier:slug}/views', [SupplierActivityController::class, 'view'])->middleware('throttle:views')->name('suppliers.views.store');
+        Route::post('/suppliers/{supplier:slug}/contact-clicks', [SupplierActivityController::class, 'contact'])->middleware('throttle:contact-clicks')->name('suppliers.contact-clicks.store');
         Route::post('/suppliers/{supplier:slug}/inquiries', [SupplierInquiryController::class, 'store'])
             ->middleware('throttle:inquiries')->name('suppliers.inquiries.store');
 
@@ -107,6 +111,7 @@ Route::prefix('v1')
                 Route::put('/{supplier:ulid}/event-types', BusinessSelectionController::class)
                     ->defaults('selection', 'event_types')->name('event-types');
                 Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
+                Route::get('/{supplier:ulid}/stats', StatsController::class)->name('stats');
                 Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
                 Route::get('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'show'])->name('inquiries.show');
                 Route::patch('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\PortfolioItem;
+use App\Support\Analytics\VisitorCounter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -24,8 +25,7 @@ class PortfolioViewController extends Controller
         }
 
         $today = now()->toDateString();
-        $visitor = $user ? 'u'.$user->id : $request->ip().'|'.$request->userAgent();
-        $hash = hash('sha256', config('app.key').'|'.$today.'|'.$visitor);
+        $hash = VisitorCounter::hash($request, $user, $today);
 
         DB::transaction(function () use ($item, $hash, $today) {
             $inserted = DB::table('portfolio_views')->insertOrIgnore([
@@ -33,6 +33,7 @@ class PortfolioViewController extends Controller
             ]);
             if ($inserted === 1) {
                 PortfolioItem::whereKey($item->id)->increment('views_count');
+                VisitorCounter::incrementDaily($item->supplier_id, 'photo_views', $today); // supplier dashboard (WP-2.8)
             }
         });
 

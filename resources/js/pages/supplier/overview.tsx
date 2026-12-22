@@ -1,11 +1,13 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { FormAlert } from '@/components/auth/form-alert'
+import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { resendVerificationEmail } from '@/lib/auth/api'
+import { getSupplierStats, type SupplierStats } from '@/lib/supplier/stats-api'
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft — not visible to customers',
@@ -14,7 +16,71 @@ const STATUS_LABEL: Record<string, string> = {
   suspended: 'Suspended',
 }
 
-/** Supplier overview. Counters and analytics arrive with WP-2.6; portfolio and inquiries in later work packages. */
+const INQUIRY_STATUS: [keyof SupplierStats['current']['inquiries'], string][] = [
+  ['new', 'new'],
+  ['viewed', 'viewed'],
+  ['responded', 'responded'],
+  ['closed', 'closed'],
+]
+
+type Card = { label: string; value: number; previous?: number; detail?: string }
+
+/** "Up 25%" style change, only when there is a previous number to compare with. */
+function change(value: number, previous: number) {
+  const percent = Math.round(((value - previous) / previous) * 100)
+  if (percent === 0) return 'Same as the previous 30 days'
+  return `${percent > 0 ? 'Up' : 'Down'} ${Math.abs(percent)}% from the previous 30 days`
+}
+
+/** Last-30-days numbers (WP-2.8). Real recorded data only (BR-278): a card with nothing to show is hidden. */
+function PerformanceSection({ businessId }: { businessId: string }) {
+  const query = useQuery({ queryKey: ['supplier', 'businesses', businessId, 'stats', 30], queryFn: () => getSupplierStats(businessId) })
+
+  let body
+  if (query.isPending) body = <p role="status" className="text-sm text-muted-foreground">Loading your numbers…</p>
+  else if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+  else {
+    const { current, previous, saves, appreciations } = query.data
+    const cards: Card[] = [
+      { label: 'Profile views', value: current.profile_views, previous: previous.profile_views },
+      { label: 'Photo views', value: current.photo_views, previous: previous.photo_views },
+      { label: 'Messenger opens', value: current.contact_clicks, previous: previous.contact_clicks },
+      {
+        label: 'Inquiries',
+        value: current.inquiries.total,
+        previous: previous.inquiries.total,
+        detail: INQUIRY_STATUS.filter(([key]) => current.inquiries[key] > 0).map(([key, label]) => `${current.inquiries[key]} ${label}`).join(' · '),
+      },
+      { label: 'Saves', value: saves, detail: 'Total so far' },
+      { label: 'Appreciations', value: appreciations, detail: 'Total so far' },
+    ].filter((card) => card.value > 0 || (card.previous ?? 0) > 0)
+
+    body = cards.length === 0
+      ? <p className="text-sm text-muted-foreground">Numbers appear here once customers visit your profile.</p>
+      : (
+          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {cards.map((card) => (
+              <div key={card.label} className="rounded-md border border-border p-4">
+                <dt className="text-sm text-muted-foreground">{card.label}</dt>
+                <dd className="mt-1 text-2xl font-semibold tabular-nums">{card.value.toLocaleString('en-PH')}</dd>
+                {card.detail && <dd className="mt-1 text-sm text-muted-foreground">{card.detail}</dd>}
+                {card.previous != null && card.previous > 0 && <dd className="mt-1 text-sm text-muted-foreground">{change(card.value, card.previous)}</dd>}
+              </div>
+            ))}
+          </dl>
+        )
+  }
+
+  return (
+    <div className="mt-10">
+      <SectionCard id="performance" title="Last 30 days" description="Views and Messenger opens are counted once per visitor per day. Your own visits are not counted.">
+        {body}
+      </SectionCard>
+    </div>
+  )
+}
+
+/** Supplier overview: status, last-30-days numbers (WP-2.8) and next steps. */
 export function SupplierOverviewPage() {
   usePageTitle('Supplier dashboard')
   const { data: me } = useMe()
@@ -67,6 +133,8 @@ export function SupplierOverviewPage() {
         </p>
       )}
 
+      {business && <PerformanceSection businessId={business.id} />}
+
       <section aria-labelledby="next-heading" className="mt-10">
         <h3 id="next-heading" className="text-lg font-medium">
           What&apos;s next
@@ -76,7 +144,6 @@ export function SupplierOverviewPage() {
           is published. Customers&apos; inquiries arrive in the Inquiries tab.
         </p>
       </section>
-
     </div>
   )
 }

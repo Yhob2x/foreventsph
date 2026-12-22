@@ -65,6 +65,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('views', fn (Request $request) => Limit::perMinute(120)
             ->by('views:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: $request->ip()))));
 
+        RateLimiter::for('contact-clicks', fn (Request $request) => Limit::perMinute(60)
+            ->by('contact-clicks:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: $request->ip()))));
+
         RateLimiter::for('favorites', fn (Request $request) => Limit::perMinute(60)
             ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
 

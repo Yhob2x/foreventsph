@@ -18,3 +18,10 @@ vi.mock('@inertiajs/react', () => import('./inertia'))
 
 // "Best of foreventsPh" (WP-2.4) has no picks unless a test sets some, so other Home tests see only the feed.
 vi.mock('@/lib/public/best-of', () => ({ getBestOf: vi.fn(async () => ({ data: [], meta: { next_cursor: null, per_page: 12 } })) }))
+
+// Dashboard counters (WP-2.8): recording is a silent no-op and the dashboard sees no numbers unless a test sets some.
+vi.mock('@/lib/public/supplier-activity', () => ({ recordProfileView: vi.fn(async () => {}), recordContactClick: vi.fn(async () => {}) }))
+vi.mock('@/lib/supplier/stats-api', () => {
+  const period = { profile_views: 0, photo_views: 0, contact_clicks: 0, inquiries: { total: 0, new: 0, viewed: 0, responded: 0, closed: 0 } }
+  return { getSupplierStats: vi.fn(async () => ({ days: 30, current: period, previous: period, saves: 0, appreciations: 0 })) }
+})

@@ -16,6 +16,7 @@ import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { PRICE_ON_REQUEST, packagePrice, peso, servicePrice } from '@/lib/format/price'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
 import { shareLink, supplierShareUrl } from '@/lib/public/share'
+import { recordProfileView } from '@/lib/public/supplier-activity'
 
 type Tab = 'work' | 'services' | 'about'
 const TABS: { key: Tab; label: string }[] = [
@@ -51,6 +52,14 @@ export function SupplierPage({ slug }: { slug: string }) {
   useEffect(() => {
     if (query.data && hash.startsWith('#photo-')) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' })
   }, [query.data, hash])
+
+  // One profile view per page load once the profile is shown (WP-2.8); the server skips members, admins and repeats.
+  const viewRecorded = useRef('')
+  useEffect(() => {
+    if (!query.data || viewRecorded.current === slug) return
+    viewRecorded.current = slug
+    void recordProfileView(slug)
+  }, [query.data, slug])
 
   // Back from sign-in with ?save=1 (guest tapped Save): save once, then drop the param.
   const me = useMe()

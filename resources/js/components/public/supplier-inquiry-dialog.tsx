@@ -4,6 +4,7 @@ import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
 import { packagePrice, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
+import { recordContactClick } from '@/lib/public/supplier-activity'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 
 type Props = { supplier: PublicSupplier; onClose: () => void }
@@ -91,6 +92,7 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
 
       if (popup) {
         popup.location.replace(messengerLink)
+        void recordContactClick(supplier.slug)
       }
     } catch (cause) {
       popup?.close()
@@ -141,7 +143,7 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
               <p className="mt-2 text-sm text-muted-foreground">{copied ? 'Messenger opened in a new tab with your message filled in. If the message box is empty, paste it: it is already copied.' : 'Open Messenger. If the message box is empty, copy the message below and paste it.'} You still need to tap Send in Messenger.</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={copyAgain} className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">{copied ? 'Copy again' : 'Copy message'}</button>
-                <a href={messengerUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium">Open Messenger</a>
+                <a href={messengerUrl} target="_blank" rel="noreferrer" onClick={() => void recordContactClick(supplier.slug)} className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium">Open Messenger</a>
               </div>
             </div>
             <label className={labelClass}>Prepared message <textarea readOnly value={messageToCopy} className={fieldClass + ' min-h-40'} onFocus={(event) => event.currentTarget.select()} /></label>

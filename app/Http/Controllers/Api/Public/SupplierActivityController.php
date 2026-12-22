@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Controllers\Api\Public;
+
+use App\Http\Controllers\Controller;
+use App\Models\Supplier;
+use App\Support\Analytics\VisitorCounter;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Count a public profile view or a Messenger open for the supplier dashboard (WP-2.8, BR-270,
+ * BR-272): at most one per visitor, per supplier, per kind, per day, using the same keyed daily
+ * visitor hash as photo views. Members of the supplier, platform admins and detectable bots are
+ * not counted. Display only, never ranking.
+ */
+class SupplierActivityController extends Controller
+{
+    public function view(Request $request, Supplier $supplier): Response
+    {
+        return $this->record($request, $supplier, 'view', 'profile_views');
+    }
+
+    public function contact(Request $request, Supplier $supplier): Response
+    {
+        return $this->record($request, $supplier, 'contact', 'contact_clicks');
+    }
+
+    private function record(Request $request, Supplier $supplier, string $kind, string $column): Response
+    {
+        abort_unless(Supplier::query()->publiclyEligible()->whereKey($supplier->id)->exists(), 404);
+        $user = $request->user('sanctum');
+        if (VisitorCounter::isBot($request)
+            || ($user && ($user->hasAnyRole(['admin', 'super_admin']) || $supplier->members()->whereKey($user->id)->exists()))) {
+            return response()->noContent();
+        }
+
+        $today = now()->toDateString();
+        $hash = VisitorCounter::hash($request, $user, $today);
+
+        DB::transaction(function () use ($supplier, $kind, $column, $hash, $today) {
+            $inserted = DB::table('supplier_profile_views')->insertOrIgnore([
+                'supplier_id' => $supplier->id, 'kind' => $kind, 'visitor_hash' => $hash, 'viewed_on' => $today, 'created_at' => now(),
+            ]);
+            if ($inserted === 1) {
+                VisitorCounter::incrementDaily($supplier->id, $column, $today);
+            }
+        });
+
+        return response()->noContent();
+    }
+}
