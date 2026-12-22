@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
@@ -15,6 +16,6 @@ class SupplierProfileView extends Model
 
     public function prunable(): Builder
     {
-        return static::where('viewed_on', '<', now()->subDays(2)->toDateString());
+        return static::where('viewed_on', '<', LocalDate::now()->subDays(2)->toDateString());
     }
 }

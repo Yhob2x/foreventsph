@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LocalDate;
 use App\Support\Privacy\ContactMask;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -27,7 +28,7 @@ class SearchLog extends Model
 
     public function prunable(): Builder
     {
-        return static::where('searched_on', '<', now()->subDays(self::RETENTION_DAYS)->toDateString());
+        return static::where('searched_on', '<', LocalDate::now()->subDays(self::RETENTION_DAYS)->toDateString());
     }
 
     /**
@@ -50,7 +51,7 @@ class SearchLog extends Model
             'event_type_id' => isset($filters['event']) ? EventType::where('slug', $filters['event'])->value('id') : null,
             'view' => $view,
             'result_count' => $resultCount(),
-            'searched_on' => now()->toDateString(),
+            'searched_on' => LocalDate::today(),
         ])->save();
     }
 }

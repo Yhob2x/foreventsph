@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
+use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -84,7 +85,7 @@ class LeadMatchingService
         $ids = $evaluated->flatMap(fn (array $pair) => $pair[0]->pluck('id'))->unique()->values();
         // Lock in id order so concurrent runs for different requests cannot exceed a supplier's monthly cap.
         Supplier::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
-        $thisMonth = $this->leadCounts($ids, now('Asia/Manila')->startOfMonth()->utc());
+        $thisMonth = $this->leadCounts($ids, LocalDate::now()->startOfMonth()->utc());
         $lastWeek = $this->leadCounts($ids, now()->subDays(7));
 
         $leadFor = $existing->keyBy(fn (LeadDistribution $lead) => $lead->supplier_category_id.':'.$lead->supplier_id);

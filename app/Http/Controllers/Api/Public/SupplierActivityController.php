@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Public;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
 use App\Support\Analytics\VisitorCounter;
+use App\Support\LocalDate;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ class SupplierActivityController extends Controller
             return response()->noContent();
         }
 
-        $today = now()->toDateString();
+        $today = LocalDate::today();
         $hash = VisitorCounter::hash($request, $user, $today);
 
         DB::transaction(function () use ($supplier, $kind, $column, $hash, $today) {

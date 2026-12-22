@@ -194,4 +194,27 @@ class Phase3LeakageApiTest extends TestCase
         $share($rival)->assertStatus(409);
         $this->assertSees(false, $rival, $rivalOwner, 'expired lead');
     }
+
+    /** WP-3.6 matrix: after an accept, notices and both exports carry no contact; a suspended customer's contact hides. */
+    public function test_after_a_share_notices_and_exports_carry_no_contact_and_suspension_hides_it(): void
+    {
+        $proposal = $this->sendProposal($this->mine, $this->owner);
+        $this->actingAs($this->customer)->postJson("/api/v1/me/proposals/{$proposal->ulid}/accept", ['consent' => true])->assertOk();
+        $this->assertSees(true, $this->mine, $this->owner, 'after accept');
+
+        $this->actingAs($this->owner);
+        foreach (['/api/v1/me/notifications', '/api/v1/me/export'] as $url) {
+            $json = (string) $this->getJson($url)->assertOk()->getContent();
+            foreach (['Bea Secret', 'bea-secret@example.test', '09175550123', 'SECRET-REQUEST-NOTES'] as $secret) {
+                $this->assertStringNotContainsString($secret, $json, "supplier {$url}");
+            }
+        }
+        $customerExport = (string) $this->actingAs($this->customer)->getJson('/api/v1/me/export')->assertOk()->getContent();
+        foreach (['owner@example.test', $this->mine->ulid, 'Rival Studio'] as $secret) {
+            $this->assertStringNotContainsString($secret, $customerExport, 'customer export');
+        }
+
+        $this->customer->forceFill(['status' => 'suspended'])->save();
+        $this->assertSees(false, $this->mine, $this->owner, 'customer suspended');
+    }
 }

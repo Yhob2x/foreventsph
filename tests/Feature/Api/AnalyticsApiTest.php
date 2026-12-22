@@ -11,6 +11,7 @@ use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Support\LocalDate;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -34,7 +35,7 @@ class AnalyticsApiTest extends TestCase
         $this->admin = $this->user('admin', 'admin@example.test');
     }
 
-    /** The nightly job reads the window in Asia/Manila; the KPI report in the app timezone, like the counters. */
+    /** Stat dates are Manila calendar dates everywhere (WP-3.6): counters, nightly job, dashboard and KPI report. */
     private function views(Supplier $supplier, int $views, int $daysAgo = 0, string $timezone = 'Asia/Manila'): void
     {
         DB::table('supplier_daily_stats')->insert([
@@ -154,6 +155,50 @@ class AnalyticsApiTest extends TestCase
         $this->getJson('/api/v1/suppliers')->assertJsonPath('data.0.name', 'Quiet Studio');
     }
 
+    /** WP-3.6: "no data" ranks as a neutral 0.5 (provisional default, owner to confirm 2026-12-23). */
+    public function test_no_response_data_ranks_as_neutral_between_low_and_high_measured_rates(): void
+    {
+        $same = ['last_activity_at' => now()->startOfDay()];
+        $this->supplier('A No Data', $same);
+        $this->supplier('B Zero Rate', $same + ['response_rate' => 0, 'response_sample' => 10]);
+        $this->supplier('C High Rate', $same + ['response_rate' => 0.9, 'response_sample' => 10]);
+        $this->supplier('D Complete Zero', $same + ['completeness_score' => 90, 'response_rate' => 0, 'response_sample' => 10]);
+
+        $names = collect($this->getJson('/api/v1/suppliers')->assertOk()->json('data'))->pluck('name')->all();
+
+        // Completeness still comes first; then 90% > no data > 0%.
+        $this->assertSame(['D Complete Zero', 'C High Rate', 'A No Data', 'B Zero Rate'], $names);
+    }
+
+    /** WP-3.6: 17:00 UTC on 31 December is already 1 January in Manila for every stat date and period. */
+    public function test_stat_dates_and_periods_use_manila_calendar_days(): void
+    {
+        $supplier = $this->supplier('Edge Studio');
+        $owner = $this->member($supplier, 'edge-owner@example.test');
+        $newYear = Carbon::create(now()->year + 1, 1, 1, 0, 0, 0, LocalDate::TIMEZONE); // forward only: consent text
+        $this->travelTo($newYear->copy()->utc()->addHour()); // 17:00 UTC on 31 December
+        $this->assertSame($newYear->copy()->subDay()->toDateString(), now()->toDateString(), 'app clock is still in December');
+
+        $this->withHeaders(['User-Agent' => 'Mozilla/5.0'])->postJson("/api/v1/suppliers/{$supplier->slug}/views")->assertNoContent();
+        $this->getJson('/api/v1/suppliers?q=edge')->assertOk();
+        $this->inquiry($supplier);
+
+        $this->assertSame($newYear->toDateString(), DB::table('supplier_daily_stats')->value('stat_date'));
+        $this->assertSame($newYear->toDateString(), substr((string) SearchLog::sole()->searched_on, 0, 10));
+
+        $this->refresh();
+        $this->assertSame(1, (int) $supplier->fresh()->views_30d);
+        $this->actingAs($owner)->getJson("/api/v1/supplier/businesses/{$supplier->ulid}/stats")->assertOk()
+            ->assertJsonPath('data.current.profile_views', 1)->assertJsonPath('data.current.inquiries.total', 1);
+
+        $kpi = $this->actingAs($this->admin)->getJson('/api/v1/admin/kpis')->assertOk()->json('data');
+        $this->assertSame($newYear->toDateString(), $kpi['to']);
+        $this->assertSame($newYear->copy()->subDays(29)->toDateString(), $kpi['from']);
+        $this->assertSame([['month' => $newYear->format('Y-m'), 'inquiries' => 1, 'event_requests' => 0]], $kpi['demand']['by_month']);
+        $this->assertEquals(1.0, $kpi['demand']['profile_to_inquiry']['value']);
+        $this->assertSame(1, $kpi['discovery']['searches']);
+    }
+
     public function test_dashboard_shows_lead_stats_and_gated_response_rate_to_its_own_members_only(): void
     {
         $supplier = $this->supplier('Lead Studio');
@@ -211,7 +256,7 @@ class AnalyticsApiTest extends TestCase
     {
         $verified = $this->supplier('Verified Studio', ['created_at' => now()->subDays(4), 'published_at' => now()->subDay(), 'completeness_score' => 80]);
         $this->supplier('Unverified Studio', ['verification_status' => 'not_submitted', 'created_at' => now()->subDays(2), 'published_at' => now()->subDay(), 'completeness_score' => 40]);
-        $this->views($verified, 12, timezone: config('app.timezone'));
+        $this->views($verified, 12);
         $this->inquiry($verified, InquiryStatus::Responded, ['created_at' => now()->subHours(2), 'responded_at' => now(), 'outcome' => InquiryOutcome::Booked]);
         $this->inquiry($verified);
         $this->inquiry($verified);
@@ -233,7 +278,7 @@ class AnalyticsApiTest extends TestCase
         $demand = $data['demand'];
         $this->assertSame(3, $demand['inquiries']);
         $this->assertSame(1, $demand['event_requests']);
-        $this->assertSame([['month' => now()->format('Y-m'), 'inquiries' => 3, 'event_requests' => 1]], $demand['by_month']);
+        $this->assertSame([['month' => LocalDate::now()->format('Y-m'), 'inquiries' => 3, 'event_requests' => 1]], $demand['by_month']);
         $this->assertEquals(1.0, $demand['matched_suppliers_per_request']['value']);
         // 1 responded inquiry of 3 + 0 of 1 lead = 1/4: below the minimum sample of 5.
         $this->assertNull($demand['response_rate']['value']);

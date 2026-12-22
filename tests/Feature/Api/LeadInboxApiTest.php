@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\SupplierStatus;
 use App\Models\AuditLog;
@@ -10,6 +11,7 @@ use App\Models\LeadMatch;
 use App\Models\SubscriptionLimit;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Models\SupplierProposal;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\LeadMatchingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -187,6 +189,30 @@ class LeadInboxApiTest extends TestCase
         $this->travel(5)->days();
         $this->artisan('event-requests:expire')->assertSuccessful();
         $this->assertSame('expired', LeadDistribution::where('event_request_id', $live->id)->sole()->status->value);
+    }
+
+    /** WP-3.6: a deletion request ends the customer's live requests at once, not only at the purge 30 days later. */
+    public function test_account_deletion_request_cancels_live_requests_and_expires_their_leads_and_proposals(): void
+    {
+        $mine = $this->supplier('Mine');
+        $owner = $this->member($mine, 'owner@example.test');
+        $live = $this->submit();
+        $done = $this->submit();
+        $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$done->ulid}/cancel")->assertOk();
+        $lead = LeadDistribution::where('event_request_id', $live->id)->sole();
+        $this->actingAs($owner)->putJson($this->url($mine, "/{$lead->ulid}/proposal"), [
+            'title' => 'Offer', 'valid_until' => now()->addWeek()->toDateString(), 'items' => [['description' => 'Coverage', 'quantity' => '1', 'unit_price' => '1000']],
+        ])->assertOk();
+        $this->postJson($this->url($mine, "/{$lead->ulid}/proposal/send"))->assertOk();
+
+        $this->actingAs($this->customer)->deleteJson('/api/v1/me', ['confirm' => true])->assertNoContent();
+
+        $this->assertSame(EventRequestStatus::Cancelled, $live->fresh()->status);
+        $this->assertSame(LeadDistributionStatus::Expired, $lead->fresh()->status);
+        $this->assertSame('expired', SupplierProposal::where('lead_distribution_id', $lead->id)->sole()->status->value);
+        $this->assertSame(EventRequestStatus::Cancelled, $done->fresh()->status);
+        $this->actingAs($owner)->getJson($this->url($mine).'?status=expired')->assertJsonPath('meta.total', 2);
+        $this->assertSame(0, app(LeadMatchingService::class)->match($live->fresh())); // never matched again
     }
 
     public function test_admin_detail_shows_lead_matches_and_suppliers_cannot_reach_it(): void

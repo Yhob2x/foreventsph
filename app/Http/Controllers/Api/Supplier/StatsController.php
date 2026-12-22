@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Supplier;
 use App\Services\Analytics\ResponseRate;
 use App\Services\Entitlements\EntitlementService;
+use App\Support\LocalDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -39,8 +40,8 @@ class StatsController extends Controller
             ]);
         }
 
-        // Periods are whole days ending today: current = [today - days + 1, today], previous = the days before.
-        $today = Carbon::today();
+        // Periods are whole Manila days ending today (timestamps compared in UTC): current = [today - days + 1, today], previous = the days before.
+        $today = LocalDate::now()->startOfDay();
         $start = $today->copy()->subDays($days - 1);
         $previousStart = $start->copy()->subDays($days);
 
@@ -72,7 +73,7 @@ class StatsController extends Controller
         $byStatus = $supplier->inquiries()
             ->where('is_spam_flagged', false)
             ->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', '!=', InquiryOutcome::Spam->value))
-            ->whereBetween('created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
+            ->whereBetween('created_at', [$from->copy()->startOfDay()->utc(), $to->copy()->endOfDay()->utc()])
             ->selectRaw('status, COUNT(*) AS total')
             ->groupBy('status')
             ->toBase()
@@ -89,7 +90,7 @@ class StatsController extends Controller
             'photo_views' => (int) $totals->photo_views,
             'contact_clicks' => (int) $totals->contact_clicks,
             'inquiries' => $inquiries,
-            'leads' => $this->leads($supplier, [$from->copy()->startOfDay(), $to->copy()->endOfDay()]),
+            'leads' => $this->leads($supplier, [$from->copy()->startOfDay()->utc(), $to->copy()->endOfDay()->utc()]),
         ];
     }
 

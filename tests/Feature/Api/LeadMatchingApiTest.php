@@ -13,9 +13,12 @@ use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\LeadMatchingService;
+use App\Support\LocalDate;
 use Database\Seeders\PlatformSettingSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\MatchingFixtures;
 use Tests\TestCase;
@@ -203,6 +206,37 @@ class LeadMatchingApiTest extends TestCase
         $third = $this->submit();
         $winner = crc32($third->ulid.$a->ulid) <= crc32($third->ulid.$b->ulid) ? 'Twin A' : 'Twin B';
         $this->assertSame([$winner], $this->recipients($third));
+    }
+
+    /** WP-3.6 fairness: 20 requests, 8 equal suppliers, 5 per category → 100 leads spread within ±1 (12 or 13 each). */
+    public function test_ties_spread_leads_evenly_over_many_requests(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class); // 20 submissions in one test
+        $suppliers = collect(range(1, 8))->map(fn (int $n) => $this->supplier("Equal {$n}", ['last_activity_at' => now()]));
+
+        foreach (range(1, 20) as $i) {
+            $this->assertCount(5, $this->recipients($this->submit()));
+        }
+
+        $counts = $suppliers->map(fn (Supplier $s) => LeadDistribution::where('supplier_id', $s->id)->count());
+        $this->assertSame(100, $counts->sum());
+        $this->assertLessThanOrEqual(1, $counts->max() - $counts->min(), 'leads per supplier: '.$counts->join(', '));
+    }
+
+    /** WP-3.6: the monthly cap counts Philippine calendar months (16:00 UTC on 31 December is midnight in Manila). */
+    public function test_monthly_cap_resets_at_the_manila_month_change_not_utc(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->setting(LeadMatchingService::MONTHLY_CAP_KEY, 1);
+        $this->supplier('Capped');
+        $newYear = Carbon::create(now()->year + 1, 1, 1, 0, 0, 0, LocalDate::TIMEZONE)->utc(); // forward only: consent text
+
+        $this->travelTo($newYear->copy()->subHours(8)); // 16:00 on 31 December in Manila
+        $this->assertSame(['Capped'], $this->recipients($this->submit()));
+        $this->travelTo($newYear->copy()->subMinute()); // 23:59 on 31 December in Manila: same month, capped
+        $this->assertSame([], $this->recipients($this->submit()));
+        $this->travelTo($newYear->copy()->addMinute()); // 00:01 on 1 January in Manila, still 31 December in UTC
+        $this->assertSame(['Capped'], $this->recipients($this->submit()));
     }
 
     public function test_rerunning_never_duplicates_or_exceeds_and_the_unique_key_backs_it(): void

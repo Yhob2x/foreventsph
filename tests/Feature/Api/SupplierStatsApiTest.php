@@ -10,6 +10,7 @@ use App\Models\SupplierDailyStat;
 use App\Models\SupplierInquiry;
 use App\Models\SupplierProfileView;
 use App\Models\User;
+use App\Support\LocalDate;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,7 +39,7 @@ class SupplierStatsApiTest extends TestCase
     private function today(Supplier $supplier, string $column): int
     {
         return (int) DB::table('supplier_daily_stats')->where('supplier_id', $supplier->id)
-            ->where('stat_date', now()->toDateString())->value($column);
+            ->where('stat_date', LocalDate::today())->value($column);
     }
 
     private function owner(Supplier $supplier): User
@@ -175,7 +176,7 @@ class SupplierStatsApiTest extends TestCase
         $supplier = $this->publicSupplier();
         $other = $this->publicSupplier();
         $row = fn (Supplier $s, int $daysAgo, array $counts) => DB::table('supplier_daily_stats')->insert(array_merge([
-            'supplier_id' => $s->id, 'stat_date' => now()->subDays($daysAgo)->toDateString(), 'created_at' => now(), 'updated_at' => now(),
+            'supplier_id' => $s->id, 'stat_date' => LocalDate::now()->subDays($daysAgo)->toDateString(), 'created_at' => now(), 'updated_at' => now(),
         ], $counts));
         $row($supplier, 0, ['profile_views' => 3, 'photo_views' => 5, 'contact_clicks' => 1]);
         $row($supplier, 29, ['profile_views' => 2]);

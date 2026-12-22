@@ -8,6 +8,7 @@ use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
 use App\Services\Analytics\ResponseRate;
+use App\Support\LocalDate;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,13 +26,15 @@ class KpiController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $days = (int) ($request->validate(['days' => ['sometimes', 'integer', Rule::in([30, 90])]])['days'] ?? 30);
-        $since = Carbon::today()->subDays($days - 1);
+        // Whole Manila days ending today; $since/$until are UTC instants for timestamp columns.
+        $local = LocalDate::now()->startOfDay()->subDays($days - 1);
+        $since = $local->copy()->utc();
         $until = Carbon::now();
 
         return response()->json(['data' => [
             'days' => $days,
-            'from' => $since->toDateString(),
-            'to' => $until->toDateString(),
+            'from' => $local->toDateString(),
+            'to' => LocalDate::today(),
             'supply' => $this->supply($since, $until),
             'demand' => $this->demand($since, $until),
             'discovery' => $this->discovery($since, $until),
@@ -82,7 +85,7 @@ class KpiController extends Controller
         // shortcut: months grouped in PHP (portable across MySQL and the SQLite test DB); fine at Negros scale.
         foreach (['inquiries' => $inquiryDates, 'event_requests' => $requestDates] as $key => $dates) {
             foreach ($dates as $date) {
-                $month = Carbon::parse($date)->format('Y-m');
+                $month = Carbon::parse($date)->setTimezone(LocalDate::TIMEZONE)->format('Y-m');
                 $months[$month] ??= ['month' => $month, 'inquiries' => 0, 'event_requests' => 0];
                 $months[$month][$key]++;
             }
@@ -129,21 +132,21 @@ class KpiController extends Controller
             'self_reported_bookings' => $notSpam($inquiries())->where('outcome', InquiryOutcome::Booked->value)->count(),
             'spam_rate' => self::ratio($spam, $allInquiries + $allRequests),
             'profile_to_inquiry' => self::ratio($inquiryDates->count(), (int) DB::table('supplier_daily_stats')
-                ->whereBetween('stat_date', [$since->toDateString(), $until->toDateString()])->sum('profile_views')),
+                ->whereBetween('stat_date', self::dates($since, $until))->sum('profile_views')),
         ];
     }
 
     /** §20.2 discovery: search_logs (kept 90 days) and profile views. Search → profile click-through is not tracked. */
     private function discovery(Carbon $since, Carbon $until): array
     {
-        $logs = fn () => DB::table('search_logs as s')->whereBetween('s.searched_on', [$since->toDateString(), $until->toDateString()]);
+        $logs = fn () => DB::table('search_logs as s')->whereBetween('s.searched_on', self::dates($since, $until));
         $top = fn (Builder $q, string $label) => $q->groupBy($label)->selectRaw("{$label} AS label, COUNT(*) AS searches")
             ->orderByDesc('searches')->orderBy($label)->limit(10)->get()
             ->map(fn ($row) => ['label' => $row->label, 'searches' => (int) $row->searches])->all();
 
         $mostViewed = DB::table('supplier_daily_stats as d')->join('suppliers as su', 'su.id', '=', 'd.supplier_id')
             ->whereNull('su.deleted_at')
-            ->whereBetween('d.stat_date', [$since->toDateString(), $until->toDateString()])
+            ->whereBetween('d.stat_date', self::dates($since, $until))
             ->groupBy('su.id', 'su.name', 'su.slug')
             ->selectRaw('su.name, su.slug, SUM(d.profile_views) AS views')
             ->havingRaw('SUM(d.profile_views) > 0')
@@ -161,6 +164,12 @@ class KpiController extends Controller
     }
 
     /** @return array{value: ?float, numerator: int, denominator: int} */
+    /** The Manila calendar dates of the period, for date columns (stat_date, searched_on). */
+    private static function dates(Carbon $since, Carbon $until): array
+    {
+        return [$since->copy()->setTimezone(LocalDate::TIMEZONE)->toDateString(), $until->copy()->setTimezone(LocalDate::TIMEZONE)->toDateString()];
+    }
+
     private static function ratio(int $numerator, int $denominator): array
     {
         return ['value' => $denominator > 0 ? round($numerator / $denominator, 4) : null, 'numerator' => $numerator, 'denominator' => $denominator];

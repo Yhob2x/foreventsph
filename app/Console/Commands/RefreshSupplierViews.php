@@ -3,8 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Services\Analytics\ResponseRate;
+use App\Support\LocalDate;
 use Illuminate\Console\Command;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,7 +20,7 @@ class RefreshSupplierViews extends Command
 
     public function handle(): int
     {
-        $today = Carbon::now('Asia/Manila')->startOfDay();
+        $today = LocalDate::now()->startOfDay();
         $views = DB::table('supplier_daily_stats')
             ->whereBetween('stat_date', [$today->copy()->subDays(29)->toDateString(), $today->toDateString()])
             ->groupBy('supplier_id')

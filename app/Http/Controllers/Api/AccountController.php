@@ -185,8 +185,14 @@ class AccountController extends Controller
             throw new ApiException(409, 'ADMIN_ACCOUNT', 'Admin accounts cannot be deleted here.');
         }
 
-        $user->forceFill(['status' => UserStatus::Deactivated, 'deletion_requested_at' => now()])->save();
-        $this->audit->record('account.deletion_requested', $user, $user);
+        DB::transaction(function () use ($user): void {
+            $user->forceFill(['status' => UserStatus::Deactivated, 'deletion_requested_at' => now()])->save();
+            // WP-3.6: live requests end at the deletion request, so their leads and pending proposals expire now
+            // (EventRequest::booted) instead of staying visible to suppliers until the purge 30 days later.
+            $user->eventRequests()->whereIn('status', EventRequestStatus::LIVE)->lockForUpdate()->get()
+                ->each(fn (EventRequest $request) => $request->forceFill(['status' => EventRequestStatus::Cancelled])->save());
+            $this->audit->record('account.deletion_requested', $user, $user);
+        });
 
         Auth::guard('web')->logout();
         $request->session()->invalidate();
