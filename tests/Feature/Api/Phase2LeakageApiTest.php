@@ -42,6 +42,7 @@ class Phase2LeakageApiTest extends TestCase
         'inquirer-secret@example.test',
         '09179990001',
         'SECRET-EVENT-DETAILS',
+        'SECRET-REQUEST-NOTES',
     ];
 
     /** Keys that must never appear in a public response, at any depth. */
@@ -49,6 +50,7 @@ class Phase2LeakageApiTest extends TestCase
         'email', 'user_id', 'customer_user_id', 'curated_by_user_id', 'created_by_user_id', 'deleted_at',
         'contact_name', 'contact_email', 'contact_mobile', 'mobile_number', 'password', 'remember_token',
         'ip_hash', 'supplier_id', 'media_asset_id', 'members', 'inquiries', 'evidence', 'admin_notes',
+        'admin_note', 'event_requests', 'consent_text_id',
     ];
 
     private Supplier $supplier;
@@ -89,6 +91,11 @@ class Phase2LeakageApiTest extends TestCase
             'contact_mobile' => '09179990001',
             'message' => 'SECRET-EVENT-DETAILS',
             'consent' => true,
+        ])->assertCreated();
+        // An event request (WP-2.5): no supplier and no public endpoint may show it in Phase 2.
+        $this->postJson('/api/v1/me/event-requests', [
+            'categories' => ['photography'], 'event_type' => 'wedding', 'event_date' => now()->addMonth()->toDateString(),
+            'location' => 'kabankalan-city', 'guest_count' => 80, 'notes' => 'SECRET-REQUEST-NOTES', 'consent' => true,
         ])->assertCreated();
         $this->postJson("/api/v1/suppliers/{$this->supplier->slug}/views")->assertSuccessful();
         $this->postJson("/api/v1/portfolio/{$this->photo->ulid}/views")->assertSuccessful();
@@ -210,8 +217,21 @@ class Phase2LeakageApiTest extends TestCase
         $this->actingAs($this->user('customer', 'other-customer@example.test', 'Other Customer'));
         $this->getJson('/api/v1/me/favorites')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/me/inquiries')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/me/event-requests')->assertOk()->assertJsonCount(0, 'data');
         $export = $this->getJson('/api/v1/me/export')->assertOk();
         $this->assertNoSecrets($export, '/api/v1/me/export');
         $this->assertSame([], $export->json('data.favorites'));
+        $this->assertSame([], $export->json('data.event_requests'));
+    }
+
+    public function test_supplier_owner_never_sees_event_requests(): void
+    {
+        $this->actingAs($this->supplier->members()->sole());
+        $ulid = $this->supplier->ulid;
+        foreach (['', '/inquiries', '/stats', '/entitlements', '/portfolio', '/services', '/packages'] as $path) {
+            $response = $this->getJson("/api/v1/supplier/businesses/{$ulid}{$path}")->assertOk();
+            $this->assertStringNotContainsString('SECRET-REQUEST-NOTES', (string) $response->getContent(), $path);
+        }
+        $this->getJson('/api/v1/me/event-requests')->assertForbidden();
     }
 }

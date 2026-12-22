@@ -14,6 +14,8 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/(about|contact|terms|privacy|topics|account)$/, '', () => ({})],
   [/^\/account\/saved$/, 'account-saved', () => ({})],
   [/^\/account\/inquiries$/, 'account-inquiries', () => ({})],
+  [/^\/account\/event-requests$/, 'account-event-requests', () => ({})],
+  [/^\/account\/event-requests\/new$/, 'account-event-request-new', () => ({ consent: 'I agree that foreventsPh will share my event details with matching suppliers.' })],
   [/^\/sign-in$/, 'auth/sign-in', () => ({})],
   [/^\/(forgot-password|reset-password|verify-email)$/, 'auth/', () => ({})],
   [/^\/supplier\/(login|register)$/, 'supplier/login', () => ({})],
@@ -28,7 +30,7 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/admin\/taxonomy\/(categories|event-types|locations)$/, 'admin/', () => ({})],
   [/^\/admin\/verifications$/, 'admin/verification-queue', () => ({})],
   [/^\/admin\/publication-review$/, 'admin/publication-queue', () => ({})],
-  [/^\/admin\/(audit-logs|best-of|messages|reports)$/, 'admin/', () => ({})],
+  [/^\/admin\/(audit-logs|best-of|messages|reports|event-requests)$/, 'admin/', () => ({})],
 ]
 
 function resolveUrl(url: string): TestPage {

@@ -1,0 +1,149 @@
+import { Link } from '@inertiajs/react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { FormAlert } from '@/components/auth/form-alert'
+import { Button } from '@/components/ui/button'
+import { useMe } from '@/hooks/use-me'
+import { usePageTitle } from '@/hooks/use-page-title'
+import { withFieldMessage } from '@/lib/auth/form-errors'
+import { createEventRequest, myEventRequestsKey } from '@/lib/public/event-requests'
+import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+
+const MAX_SERVICES = 5
+const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
+const labelClass = 'block text-sm font-medium'
+const now = new Date()
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+
+/**
+ * "Plan an event" (WP-2.5): one request for several services. In Phase 2 no supplier sees it;
+ * admins may follow up by hand (PRD Q-03). `consent` is the current wording from the server (BR-132).
+ */
+export function AccountEventRequestNewPage({ consent }: { consent?: string | null }) {
+  usePageTitle('Plan an event')
+  const { data: me, isPending } = useMe()
+  const client = useQueryClient()
+  const isCustomer = !!me?.roles.includes('customer')
+  const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, enabled: isCustomer })
+  const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, enabled: isCustomer })
+  const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, enabled: isCustomer })
+  const [services, setServices] = useState<string[]>([])
+  const create = useMutation({
+    mutationFn: createEventRequest,
+    onSuccess: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }),
+  })
+
+  if (isPending) return <p role="status" className="mx-auto max-w-2xl px-4 py-16 text-muted-foreground">Loading…</p>
+  if (!me) return null // the server sends guests to sign-in (auth middleware)
+
+  const wrap = (content: React.ReactNode) => <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">{content}</section>
+
+  if (!isCustomer) {
+    return wrap(<>
+      <h1 className="text-3xl font-semibold tracking-tight">Plan an event</h1>
+      <p className="mt-4 text-muted-foreground">Event requests are for customer accounts. Sign in with your personal Google account to send one.</p>
+    </>)
+  }
+
+  if (create.isSuccess) {
+    return wrap(<div role="status" className="rounded-lg border border-border bg-muted/40 p-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Request received</h1>
+      <p className="mt-2 text-muted-foreground">Suppliers can't see it yet; our team may follow up.</p>
+      <p className="mt-2 text-sm text-muted-foreground">You can follow its status in your account.</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Button asChild className="h-11 px-6"><Link href="/account/event-requests">View your requests</Link></Button>
+        <Button asChild variant="outline" className="h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
+      </div>
+    </div>)
+  }
+
+  const towns = (locations.data ?? []).filter((item) => item.type === 'city' || item.type === 'municipality')
+  const loadError = categories.isError || eventTypes.isError || locations.isError
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (create.isPending || services.length === 0) return
+    const form = new FormData(event.currentTarget)
+    const value = (key: string) => String(form.get(key) ?? '').trim()
+    create.mutate({
+      categories: services,
+      event_type: value('event_type'),
+      event_date: value('event_date'),
+      location: value('location'),
+      guest_count: Number(value('guest_count')),
+      ...(value('budget_total') ? { budget_total: Number(value('budget_total')) } : {}),
+      ...(value('notes') ? { notes: value('notes') } : {}),
+      consent: true,
+    })
+  }
+
+  return wrap(<>
+    <h1 className="text-3xl font-semibold tracking-tight">Plan an event</h1>
+    <p className="mt-2 text-muted-foreground">Tell us about your event and the services you need. Suppliers can't see requests yet; our team may follow up with you.</p>
+    {loadError ? (
+      <p role="alert" className="mt-8 text-destructive">We could not load the form. Please try again.</p>
+    ) : !consent ? (
+      <p role="alert" className="mt-8 text-destructive">Event requests are temporarily unavailable. Please try again later.</p>
+    ) : (
+      <form onSubmit={submit} className="mt-8 grid gap-5">
+        {create.isError && <FormAlert error={withFieldMessage(create.error)} />}
+        <fieldset>
+          <legend className={labelClass}>Services you need * <span className="font-normal text-muted-foreground">(up to {MAX_SERVICES})</span></legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {(categories.data ?? []).map((category) => {
+              const checked = services.includes(category.slug)
+              return (
+                <label key={category.slug} className="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={!checked && services.length >= MAX_SERVICES}
+                    onChange={() => setServices(checked ? services.filter((slug) => slug !== category.slug) : [...services, category.slug])}
+                    className="size-4 accent-primary"
+                  />
+                  {category.name}
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={labelClass}>Event type *
+            <select name="event_type" required defaultValue="" className={fieldClass}>
+              <option value="" disabled>Select event type</option>
+              {(eventTypes.data ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+            </select>
+          </label>
+          <label className={labelClass}>Event date *
+            <input name="event_date" type="date" required min={today} className={fieldClass} />
+          </label>
+          <label className={labelClass}>Town or city *
+            <select name="location" required defaultValue="" className={fieldClass}>
+              <option value="" disabled>Select town or city</option>
+              {towns.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+            </select>
+          </label>
+          <label className={labelClass}>Guests *
+            <input name="guest_count" type="number" required min="1" max="65535" className={fieldClass} />
+          </label>
+          <label className={labelClass}>Total budget in PHP (optional)
+            <input name="budget_total" type="number" min="0" step="0.01" className={fieldClass} />
+          </label>
+        </div>
+        <label className={labelClass}>Notes (optional)
+          <textarea name="notes" maxLength={2000} rows={4} className={fieldClass} placeholder="Venue, timing or anything else that helps…" />
+        </label>
+        <label className="flex items-start gap-3 text-sm text-muted-foreground">
+          <input name="consent" type="checkbox" required className="mt-1 size-4 accent-primary" />
+          <span>{consent}</span>
+        </label>
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+          <Button asChild variant="outline" className="h-11 px-5"><Link href="/account/event-requests">Cancel</Link></Button>
+          <Button type="submit" className="h-11 px-6" disabled={create.isPending || services.length === 0}>{create.isPending ? 'Sending…' : 'Send request'}</Button>
+        </div>
+      </form>
+    )}
+  </>)
+}
+
+export default AccountEventRequestNewPage

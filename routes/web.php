@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SharePreviewController;
+use App\Models\ConsentText;
+use App\Services\EventRequests\EventRequestService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -50,6 +52,11 @@ Route::middleware('auth')->group(function () {
     Route::inertia('/account', 'account')->name('account');
     Route::inertia('/account/saved', 'account-saved')->name('account.saved');
     Route::inertia('/account/inquiries', 'account-inquiries')->name('account.inquiries');
+    Route::inertia('/account/event-requests', 'account-event-requests')->name('account.event-requests');
+    // The form shows the consent wording the request will be stored with (BR-132).
+    Route::get('/account/event-requests/new', fn () => inertia('account-event-request-new', [
+        'consent' => ConsentText::current(EventRequestService::CONSENT_KEY)->value('body'),
+    ]))->name('account.event-requests.new');
     Route::inertia('/topics', 'topics')->name('topics');
 });
 
@@ -78,6 +85,7 @@ Route::prefix('admin')->middleware('role.page:admin|super_admin,/admin/login')->
     Route::inertia('/best-of', 'admin/best-of')->name('admin.best-of');
     Route::inertia('/messages', 'admin/messages')->name('admin.messages');
     Route::inertia('/reports', 'admin/reports')->name('admin.reports');
+    Route::inertia('/event-requests', 'admin/event-requests')->name('admin.event-requests');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
 });
 

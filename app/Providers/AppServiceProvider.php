@@ -66,6 +66,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('contact-clicks', fn (Request $request) => Limit::perMinute(60)
             ->by('contact-clicks:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: $request->ip()))));
 
+        // Event requests (WP-2.5): signed-in customers only, so one bucket per account. Only saved
+        // requests count, so fixing a form error does not use up the day's allowance.
+        RateLimiter::for('event-requests', fn (Request $request) => Limit::perDay(5)
+            ->by('event-requests:'.self::limiterKey((string) $request->user()?->id))
+            ->after(fn ($response) => $response->getStatusCode() === 201));
+
         RateLimiter::for('favorites', fn (Request $request) => Limit::perMinute(60)
             ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
 

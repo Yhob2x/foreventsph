@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\EventRequestStatus;
+use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * A customer's multi-category event request (WP-2.5). Event details and the customer's contact are
+ * private (BR-138): only the customer and admins see them. No supplier sees a request in Phase 2.
+ */
+class EventRequest extends Model
+{
+    use HasPublicUlid, SoftDeletes;
+
+    protected function casts(): array
+    {
+        return [
+            'event_date' => 'date',
+            'budget_total' => 'decimal:2',
+            'status' => EventRequestStatus::class,
+            'consent_given_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'customer_user_id');
+    }
+
+    /** @return BelongsTo<EventType, $this> */
+    public function eventType(): BelongsTo
+    {
+        return $this->belongsTo(EventType::class);
+    }
+
+    /** @return BelongsTo<Location, $this> */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
+
+    /** @return BelongsTo<ConsentText, $this> */
+    public function consentText(): BelongsTo
+    {
+        return $this->belongsTo(ConsentText::class);
+    }
+
+    /** Requested service categories. @return BelongsToMany<SupplierCategory, $this> */
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(SupplierCategory::class, 'event_request_services')->withTimestamps();
+    }
+}

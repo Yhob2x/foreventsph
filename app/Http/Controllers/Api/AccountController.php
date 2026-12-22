@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\EventRequestStatus;
 use App\Enums\InquiryStatus;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Account\DeleteAccountRequest;
 use App\Http\Requests\Api\Account\UpdateAccountRequest;
 use App\Http\Resources\MeResource;
+use App\Models\EventRequest;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
@@ -101,6 +103,23 @@ class AccountController extends Controller
                     'message' => $inquiry->message,
                     'status' => $inquiry->is_spam_flagged ? InquiryStatus::New->value : $inquiry->status?->value,
                     'sent_at' => $inquiry->created_at?->toIso8601String(),
+                ])->values()->all(),
+            // Event requests (WP-2.5): what the customer entered, the consent time and the status.
+            'event_requests' => $user->eventRequests()->with(['eventType', 'location', 'categories'])
+                ->orderByDesc('created_at')->orderByDesc('id')->get()
+                ->map(fn (EventRequest $eventRequest) => [
+                    'id' => $eventRequest->ulid,
+                    'event_type' => $eventRequest->eventType?->name,
+                    'event_date' => $eventRequest->event_date?->toDateString(),
+                    'location' => $eventRequest->location?->name,
+                    'guest_count' => $eventRequest->guest_count,
+                    'budget_total' => $eventRequest->budget_total,
+                    'services' => $eventRequest->categories->pluck('name')->values()->all(),
+                    'notes' => $eventRequest->notes,
+                    // Same as the Account list: a spam rejection reads as closed.
+                    'status' => ($eventRequest->status === EventRequestStatus::RejectedSpam ? EventRequestStatus::Closed : $eventRequest->status)->value,
+                    'consent_given_at' => $eventRequest->consent_given_at?->toIso8601String(),
+                    'submitted_at' => $eventRequest->created_at?->toIso8601String(),
                 ])->values()->all(),
             'businesses' => $user->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,

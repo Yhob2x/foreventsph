@@ -163,6 +163,7 @@ function CustomerAccount({ name }: { name: string }) {
       <hr className="my-2 border-border" />
       <Link href="/account/saved" className={menuItem}>Saved</Link>
       <Link href="/account/inquiries" className={menuItem}>Inquiries</Link>
+      <Link href="/account/event-requests" className={menuItem}>Event requests</Link>
       <Link href="/account" className={menuItem}>Account settings</Link>
       <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
       <SignOutItem to="/" />

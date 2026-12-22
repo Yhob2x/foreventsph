@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Services\EventRequests;
+
+use App\Enums\EventRequestStatus;
+use App\Exceptions\ApiException;
+use App\Models\ConsentText;
+use App\Models\EventRequest;
+use App\Models\EventType;
+use App\Models\Location;
+use App\Models\SupplierCategory;
+use App\Models\User;
+use App\Support\Audit\AuditLogger;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Event request state machine for Phase 2 (WP-2.5, BR-133..BR-136). Requests are captured and
+ * followed up by admins by hand; no supplier sees them until Phase 3 matching (PRD Q-03).
+ * Audit entries carry ids and states only, never event details or contact data.
+ */
+class EventRequestService
+{
+    public const CONSENT_KEY = 'event_request.share_with_matched_suppliers';
+
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    /** @param  array<string, mixed>  $data  validated StoreEventRequestRequest data */
+    public function submit(User $customer, array $data): EventRequest
+    {
+        $consent = ConsentText::current(self::CONSENT_KEY)->first();
+        if ($consent === null) {
+            throw ValidationException::withMessages(['consent' => 'Event requests are temporarily unavailable. Please try again later.']);
+        }
+
+        return DB::transaction(function () use ($customer, $data, $consent) {
+            $request = new EventRequest;
+            $request->forceFill([
+                'customer_user_id' => $customer->id,
+                'event_type_id' => EventType::query()->where('slug', $data['event_type'])->value('id'),
+                'location_id' => Location::query()->where('slug', $data['location'])->value('id'),
+                'event_date' => $data['event_date'],
+                'guest_count' => $data['guest_count'],
+                'budget_total' => $data['budget_total'] ?? null,
+                'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null,
+                'status' => EventRequestStatus::Submitted,
+                'consent_text_id' => $consent->id,
+                'consent_given_at' => now(),
+            ])->save();
+            $request->categories()->attach(SupplierCategory::query()->whereIn('slug', $data['categories'])->pluck('id'));
+            $this->audit->record('event_request.submitted', $customer, $request);
+
+            return $request;
+        });
+    }
+
+    public function cancel(EventRequest $request, User $customer): EventRequest
+    {
+        return $this->transition($request, $customer, EventRequestStatus::Cancelled, 'event_request.cancelled');
+    }
+
+    /** Admin follow-up outcome: `closed` (handled) or `rejected_spam` (BR-136). The note stays admin-only. */
+    public function decide(EventRequest $request, User $admin, EventRequestStatus $to, string $note): EventRequest
+    {
+        return $this->transition($request, $admin, $to, 'event_request.'.$to->value, $note);
+    }
+
+    /** BR-134: live requests whose event date has passed. Returns how many were expired. */
+    public function expireDue(): int
+    {
+        $expired = 0;
+        EventRequest::query()->whereIn('status', EventRequestStatus::LIVE)
+            ->whereDate('event_date', '<', today())
+            ->orderBy('id')
+            ->chunkById(200, function ($requests) use (&$expired): void {
+                foreach ($requests as $request) {
+                    DB::transaction(function () use ($request, &$expired): void {
+                        $locked = EventRequest::query()->whereKey($request->getKey())->lockForUpdate()->first();
+                        if ($locked === null || ! $locked->status->isLive()) {
+                            return;
+                        }
+                        $locked->forceFill(['status' => EventRequestStatus::Expired])->save();
+                        $this->audit->record('event_request.expired', null, $locked, changes: ['status' => ['before' => $request->status->value, 'after' => 'expired']]);
+                        $expired++;
+                    });
+                }
+            });
+
+        return $expired;
+    }
+
+    private function transition(EventRequest $request, User $actor, EventRequestStatus $to, string $action, ?string $note = null): EventRequest
+    {
+        return DB::transaction(function () use ($request, $actor, $to, $action, $note) {
+            $locked = EventRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
+            if (! $locked->status->isLive()) {
+                throw new ApiException(409, 'EVENT_REQUEST_NOT_OPEN', 'This request is no longer open.');
+            }
+            $before = $locked->status->value;
+            $locked->forceFill(['status' => $to] + ($note !== null ? ['admin_note' => $note] : []))->save();
+            $this->audit->record($action, $actor, $locked, changes: ['status' => ['before' => $before, 'after' => $to->value]]);
+
+            return $locked;
+        });
+    }
+}

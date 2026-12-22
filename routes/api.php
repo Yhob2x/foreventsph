@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Admin\AuditLogController as AdminAuditLogController
 use App\Http\Controllers\Api\Admin\CategoryAttributeController as AdminCategoryAttributeController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
+use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InterestController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\MyEventRequestController;
 use App\Http\Controllers\Api\MyInquiryController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\ContentReportController;
@@ -103,6 +105,16 @@ Route::prefix('v1')
             Route::put('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'update'])->middleware('throttle:appreciations')->name('me.appreciations.update');
             Route::delete('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'destroy'])->middleware('throttle:appreciations')->name('me.appreciations.destroy');
         });
+
+        // Event requests (WP-2.5): customers only. No supplier sees a request until Phase 3 matching (PRD Q-03).
+        Route::prefix('me/event-requests')->name('me.event-requests.')
+            ->middleware(['auth:sanctum', 'active', 'role:customer'])
+            ->group(function () {
+                Route::get('/', [MyEventRequestController::class, 'index'])->name('index');
+                Route::post('/', [MyEventRequestController::class, 'store'])->middleware('throttle:event-requests')->name('store');
+                Route::get('/{ulid}', [MyEventRequestController::class, 'show'])->name('show');
+                Route::post('/{ulid}/cancel', [MyEventRequestController::class, 'cancel'])->name('cancel');
+            });
 
         // Supplier business profile (M09). Members only, enforced by SupplierPolicy (non-members get 404).
         Route::prefix('supplier/businesses')->name('supplier.businesses.')
@@ -213,6 +225,16 @@ Route::prefix('v1')
                 Route::get('/reports', [AdminContentReportController::class, 'index'])->name('reports.index');
                 Route::post('/reports/{report:ulid}/dismiss', [AdminContentReportController::class, 'dismiss'])->name('reports.dismiss');
                 Route::post('/reports/{report:ulid}/action', [AdminContentReportController::class, 'action'])->name('reports.action');
+            });
+
+        // Event request follow-up (WP-2.5).
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:event-requests.moderate'])
+            ->group(function () {
+                Route::get('/event-requests', [AdminEventRequestController::class, 'index'])->name('event-requests.index');
+                Route::get('/event-requests/{eventRequest:ulid}', [AdminEventRequestController::class, 'show'])->name('event-requests.show');
+                Route::post('/event-requests/{eventRequest:ulid}/close', [AdminEventRequestController::class, 'close'])->name('event-requests.close');
+                Route::post('/event-requests/{eventRequest:ulid}/reject-spam', [AdminEventRequestController::class, 'rejectSpam'])->name('event-requests.reject-spam');
             });
 
         Route::prefix('admin')->name('admin.')

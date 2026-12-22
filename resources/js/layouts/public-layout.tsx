@@ -32,7 +32,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex w-full max-w-[1600px] items-center gap-x-5 overflow-x-auto px-4 text-sm font-semibold whitespace-nowrap text-muted-foreground sm:px-6 lg:px-8">
           <p className="shrink-0 text-foreground">© {CURRENT_YEAR} foreventsPh</p>
           {links}
-          <Link href="/supplier/register" className={cn(footerLink, 'ml-auto text-brand-strong')}>List your business</Link>
+          <Link href="/account/event-requests/new" className={cn(footerLink, 'ml-auto')}>Plan an event</Link>
+          <Link href="/supplier/register" className={cn(footerLink, 'text-brand-strong')}>List your business</Link>
         </div>
       </footer>
     ) : (

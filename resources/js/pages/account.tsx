@@ -56,6 +56,16 @@ export function AccountPage() {
           <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/inquiries">View inquiries</Link></Button>
         </div>
       </div>
+      {me.roles.includes('customer') && (
+        <div className="mt-10 grid gap-3 border-t border-border pt-8">
+          <h2 className="text-xl font-semibold">Event requests</h2>
+          <p className="text-muted-foreground">Ask for several services for one event. Suppliers can't see requests yet; our team may follow up.</p>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/event-requests">View requests</Link></Button>
+            <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/event-requests/new">Plan an event</Link></Button>
+          </div>
+        </div>
+      )}
       <ExportData />
       <DeleteAccount me={me} />
     </section>

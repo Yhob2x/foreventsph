@@ -128,12 +128,33 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   await expect(page.getByRole('heading', { level: 1, name: 'Inquiries' })).toBeVisible()
 })
 
+test('E2E-07 (WP-2.5) customer sends a multi-category event request and sees it received in Account', async ({ page }) => {
+  await open(page, 'customer', '/account/event-requests/new')
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan an event' })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Catering' }).check()
+  await page.getByRole('checkbox', { name: 'Photography' }).check()
+  await page.getByLabel(/Event type/).selectOption({ index: 1 })
+  const date = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel(/Event date/).fill(date)
+  await page.getByLabel(/Town or city/).selectOption('kabankalan-city')
+  await page.getByLabel(/Guests/).fill('100')
+  await page.getByRole('checkbox', { name: /I agree/ }).check()
+  await page.getByRole('button', { name: 'Send request' }).click()
+  await expect(page.getByRole('heading', { name: 'Request received' })).toBeVisible()
+  await expect(page.getByText("Suppliers can't see it yet; our team may follow up.")).toBeVisible()
+  await page.getByRole('link', { name: 'View your requests' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Event requests' })).toBeVisible()
+  await expect(page.getByText('Request received').first()).toBeVisible()
+  // Expiry after the event date is proven by `php artisan test` (EventRequestsApiTest).
+})
+
 const pages: [Role, string][] = [
   ['guest', '/'], ['guest', '/?view=suppliers'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
   ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'], ['admin', '/admin/best-of'], ['admin', '/admin/reports'],
   ['guest', '/sign-in'], ['customer', '/'], ['customer', '/topics?welcome=1'], ['customer', '/account'], ['customer', '/account/saved'],
-  ['customer', '/account/inquiries'],
+  ['customer', '/account/inquiries'], ['customer', '/account/event-requests'], ['customer', '/account/event-requests/new'],
+  ['admin', '/admin/event-requests'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {

@@ -25,7 +25,7 @@ class SchemaTest extends TestCase
 
     /** Tables that belong to later phases and must not exist yet. */
     private const LATER_PHASE_TABLES = [
-        'customer_profiles', 'event_requests', 'inquiry_messages', 'lead_matches',
+        'customer_profiles', 'inquiry_messages', 'lead_matches',
         'lead_distributions', 'supplier_proposals', 'supplier_subscriptions', 'subscription_payments',
         'payment_transactions', 'featured_placements', 'supplier_reviews',
     ];

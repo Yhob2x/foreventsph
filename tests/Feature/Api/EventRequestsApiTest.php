@@ -1,0 +1,259 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\EventRequestStatus;
+use App\Enums\LocationType;
+use App\Enums\SupplierMemberRole;
+use App\Enums\UserStatus;
+use App\Models\AuditLog;
+use App\Models\ConsentText;
+use App\Models\EventRequest;
+use App\Models\Location;
+use App\Models\Supplier;
+use App\Models\User;
+use Database\Seeders\ConsentTextSeeder;
+use Database\Seeders\EventTypeSeeder;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\SubscriptionCatalogueSeeder;
+use Database\Seeders\SupplierCategorySeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+/** WP-2.5: event request capture, states, expiry, admin follow-up and privacy (PRD Q-03). */
+class EventRequestsApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $customer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed([RoleSeeder::class, SubscriptionCatalogueSeeder::class, SupplierCategorySeeder::class, ConsentTextSeeder::class, EventTypeSeeder::class]);
+        $this->withHeaders(['Origin' => 'http://localhost:8000', 'Referer' => 'http://localhost:8000/']);
+        $province = Location::create(['name' => 'Negros Occidental', 'slug' => 'negros-occidental', 'type' => LocationType::Province, 'is_active' => true, 'psgc_code' => '9910000001']);
+        Location::create(['name' => 'City of Kabankalan', 'slug' => 'kabankalan-city', 'type' => LocationType::City, 'is_active' => true, 'psgc_code' => '9910000002', 'parent_id' => $province->id, 'province_id' => $province->id]);
+        Location::create(['name' => 'Ilog', 'slug' => 'ilog', 'type' => LocationType::Municipality, 'is_active' => false, 'psgc_code' => '9910000003', 'parent_id' => $province->id, 'province_id' => $province->id]);
+        $this->customer = $this->user('customer', 'bea@example.test');
+    }
+
+    private function user(string $role, string $email): User
+    {
+        $user = User::factory()->create(['email' => $email, 'name' => 'Bea Santos']);
+        $user->assignRole($role);
+
+        return $user->fresh();
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'categories' => ['catering', 'photography'],
+            'event_type' => 'birthday',
+            'event_date' => now()->addMonth()->toDateString(),
+            'location' => 'kabankalan-city',
+            'guest_count' => 100,
+            'budget_total' => 30000,
+            'notes' => 'Garden party in the afternoon.',
+            'consent' => true,
+        ], $overrides);
+    }
+
+    private function submit(?User $as = null, array $overrides = []): EventRequest
+    {
+        $id = $this->actingAs($as ?? $this->customer)->postJson('/api/v1/me/event-requests', $this->payload($overrides))
+            ->assertCreated()->json('data.id');
+
+        return EventRequest::where('ulid', $id)->sole();
+    }
+
+    public function test_customer_submits_a_multi_category_request_with_stored_consent(): void
+    {
+        $response = $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload())
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'submitted')
+            ->assertJsonPath('data.can_cancel', true)
+            ->assertJsonPath('data.location.name', 'City of Kabankalan')
+            ->assertJsonCount(2, 'data.categories');
+        $this->assertSame(['budget_total', 'can_cancel', 'categories', 'created_at', 'event_date', 'event_type', 'guest_count', 'id', 'location', 'notes', 'status'], collect($response->json('data'))->keys()->sort()->values()->all());
+
+        $request = EventRequest::sole();
+        $this->assertSame($this->customer->id, $request->customer_user_id);
+        $this->assertSame(EventRequestStatus::Submitted, $request->status);
+        $this->assertSame(ConsentText::where('consent_key', 'event_request.share_with_matched_suppliers')->value('id'), $request->consent_text_id);
+        $this->assertNotNull($request->consent_given_at);
+        $this->assertSame(2, $request->categories()->count());
+        $this->assertNull(AuditLog::where('action', 'event_request.submitted')->sole()->changes);
+    }
+
+    public function test_validation_rules(): void
+    {
+        $this->actingAs($this->customer);
+        $url = '/api/v1/me/event-requests';
+        $this->postJson($url, $this->payload(['consent' => false]))->assertUnprocessable()->assertJsonValidationErrors('consent', 'error.details');
+        $this->postJson($url, $this->payload(['categories' => []]))->assertUnprocessable()->assertJsonValidationErrors('categories', 'error.details');
+        $this->postJson($url, $this->payload(['categories' => ['catering', 'photography', 'videography', 'sounds-and-lights', 'venues', 'hosts']]))->assertUnprocessable()->assertJsonValidationErrors('categories', 'error.details');
+        $this->postJson($url, $this->payload(['categories' => ['not-a-category']]))->assertUnprocessable()->assertJsonValidationErrors('categories.0', 'error.details');
+        $this->postJson($url, $this->payload(['event_date' => now()->subDay()->toDateString()]))->assertUnprocessable()->assertJsonValidationErrors('event_date', 'error.details');
+        $this->postJson($url, $this->payload(['location' => 'ilog']))->assertUnprocessable()->assertJsonValidationErrors('location', 'error.details');
+        $this->postJson($url, $this->payload(['location' => 'negros-occidental']))->assertUnprocessable()->assertJsonValidationErrors('location', 'error.details');
+        $this->postJson($url, $this->payload(['guest_count' => 0]))->assertUnprocessable()->assertJsonValidationErrors('guest_count', 'error.details');
+        $this->postJson($url, $this->payload(['notes' => str_repeat('a', 2001)]))->assertUnprocessable()->assertJsonValidationErrors('notes', 'error.details');
+        $this->postJson($url, $this->payload(['event_date' => now()->toDateString(), 'budget_total' => null, 'notes' => null]))->assertCreated();
+        $this->assertSame(1, EventRequest::count());
+    }
+
+    public function test_only_active_customers_can_use_the_endpoints(): void
+    {
+        $this->getJson('/api/v1/me/event-requests')->assertUnauthorized();
+        $this->postJson('/api/v1/me/event-requests', $this->payload())->assertUnauthorized();
+        foreach (['supplier', 'admin'] as $role) {
+            $this->actingAs($this->user($role, "{$role}@example.test"))->getJson('/api/v1/me/event-requests')->assertForbidden();
+            $this->postJson('/api/v1/me/event-requests', $this->payload())->assertForbidden();
+        }
+        $this->customer->forceFill(['status' => UserStatus::Suspended])->save();
+        $this->actingAs($this->customer->fresh())->getJson('/api/v1/me/event-requests')->assertForbidden();
+        $this->assertSame(0, EventRequest::count());
+    }
+
+    public function test_customer_sees_only_their_own_requests(): void
+    {
+        $mine = $this->submit();
+        $other = $this->user('customer', 'other@example.test');
+        $theirs = $this->submit($other);
+
+        $this->actingAs($this->customer)->getJson('/api/v1/me/event-requests')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $mine->ulid)->assertJsonPath('meta.total', 1);
+        $this->getJson("/api/v1/me/event-requests/{$mine->ulid}")->assertOk()->assertJsonPath('data.notes', 'Garden party in the afternoon.');
+        $this->getJson("/api/v1/me/event-requests/{$theirs->ulid}")->assertNotFound();
+        $this->postJson("/api/v1/me/event-requests/{$theirs->ulid}/cancel")->assertNotFound();
+        $this->assertSame(EventRequestStatus::Submitted, $theirs->fresh()->status);
+    }
+
+    public function test_cancel_rules(): void
+    {
+        $request = $this->submit();
+        $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertOk()
+            ->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.can_cancel', false);
+        $this->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertStatus(409)->assertJsonPath('error.code', 'EVENT_REQUEST_NOT_OPEN');
+        $this->assertSame(1, AuditLog::where('action', 'event_request.cancelled')->count());
+    }
+
+    public function test_limiter_allows_five_saved_requests_a_day(): void
+    {
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload(['consent' => false]))->assertUnprocessable();
+        for ($i = 0; $i < 5; $i++) {
+            $this->submit();
+        }
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload())->assertStatus(429);
+    }
+
+    public function test_expiry_command_expires_live_requests_after_the_event_date(): void
+    {
+        $past = $this->submit();
+        $today = $this->submit(overrides: ['event_date' => now()->toDateString()]);
+        $cancelled = $this->submit();
+        $cancelled->forceFill(['status' => EventRequestStatus::Cancelled])->save();
+        // Dates move into the past by hand, as time passing would.
+        EventRequest::whereKey([$past->id, $cancelled->id])->update(['event_date' => now()->subDay()->toDateString()]);
+
+        $this->artisan('event-requests:expire')->expectsOutput('Expired 1 event request(s).')->assertSuccessful();
+        $this->assertSame(EventRequestStatus::Expired, $past->fresh()->status);
+        $this->assertSame(EventRequestStatus::Submitted, $today->fresh()->status);
+        $this->assertSame(EventRequestStatus::Cancelled, $cancelled->fresh()->status);
+        $this->assertSame(['before' => 'submitted', 'after' => 'expired'], AuditLog::where('action', 'event_request.expired')->sole()->changes['status']);
+    }
+
+    public function test_admin_endpoints_need_the_permission(): void
+    {
+        $request = $this->submit();
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->getJson('/api/v1/admin/event-requests')->assertUnauthorized();
+        foreach (['customer', 'supplier'] as $role) {
+            $this->actingAs($this->user($role, "{$role}-2@example.test"));
+            $this->getJson('/api/v1/admin/event-requests')->assertForbidden();
+            $this->getJson("/api/v1/admin/event-requests/{$request->ulid}")->assertForbidden();
+            $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/close", ['note' => 'Followed up'])->assertForbidden();
+        }
+    }
+
+    public function test_admin_lists_filters_views_contact_and_decides(): void
+    {
+        $this->customer->profile()->create(['mobile_number' => '09171234567']);
+        $first = $this->submit();
+        $second = $this->submit(overrides: ['categories' => ['venues'], 'event_date' => now()->addMonths(3)->toDateString()]);
+        $admin = $this->user('admin', 'admin@example.test');
+        $this->actingAs($admin);
+
+        $list = $this->getJson('/api/v1/admin/event-requests')->assertOk()->assertJsonPath('meta.total', 2);
+        $this->assertArrayNotHasKey('customer', $list->json('data.0'));
+        $this->getJson('/api/v1/admin/event-requests?category=venues')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $second->ulid);
+        $this->getJson('/api/v1/admin/event-requests?location=kabankalan-city&status=submitted')->assertOk()->assertJsonPath('meta.total', 2);
+        $this->getJson('/api/v1/admin/event-requests?date_to='.now()->addMonths(2)->toDateString())->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $first->ulid);
+        $this->getJson('/api/v1/admin/event-requests?status=bogus')->assertUnprocessable();
+
+        $this->getJson("/api/v1/admin/event-requests/{$first->ulid}")->assertOk()
+            ->assertJsonPath('data.customer.email', 'bea@example.test')
+            ->assertJsonPath('data.customer.mobile_number', '09171234567');
+        $this->assertSame(1, AuditLog::where('action', 'event_request.contact_viewed')->count());
+
+        $this->postJson("/api/v1/admin/event-requests/{$first->ulid}/close", [])->assertUnprocessable();
+        $this->postJson("/api/v1/admin/event-requests/{$first->ulid}/close", ['note' => 'Called the customer'])->assertOk()->assertJsonPath('data.status', 'closed');
+        $this->postJson("/api/v1/admin/event-requests/{$first->ulid}/reject-spam", ['note' => 'Too late now'])->assertStatus(409);
+        $this->postJson("/api/v1/admin/event-requests/{$second->ulid}/reject-spam", ['note' => 'Test spam text'])->assertOk()->assertJsonPath('data.status', 'rejected_spam');
+        $this->assertSame('Called the customer', $first->fresh()->admin_note);
+
+        // Audit rows hold ids and states only, never the note or event details.
+        $audit = AuditLog::where('action', 'event_request.closed')->sole();
+        $this->assertSame($admin->id, $audit->actor_user_id);
+        $this->assertNull($audit->reason);
+        $this->assertSame(['status' => ['before' => 'submitted', 'after' => 'closed']], $audit->changes);
+
+        // The customer never learns about the spam check or reads the admin note.
+        $mine = $this->actingAs($this->customer)->getJson("/api/v1/me/event-requests/{$second->ulid}")->assertOk()->assertJsonPath('data.status', 'closed');
+        $this->assertStringNotContainsString('Test spam text', (string) $mine->getContent());
+    }
+
+    public function test_export_includes_requests_and_purge_deletes_them(): void
+    {
+        $request = $this->submit();
+        $this->actingAs($this->customer)->getJson('/api/v1/me/export')->assertOk()
+            ->assertJsonPath('data.event_requests.0.id', $request->ulid)
+            ->assertJsonCount(2, 'data.event_requests.0.services')
+            ->assertJsonPath('data.event_requests.0.notes', 'Garden party in the afternoon.');
+
+        $this->customer->forceFill(['status' => UserStatus::Deactivated, 'deletion_requested_at' => now()->subDays(31)])->save();
+        $this->artisan('account:purge-deleted')->assertSuccessful();
+        $this->assertSame(0, EventRequest::withTrashed()->count());
+        $this->assertSame(0, DB::table('event_request_services')->count());
+    }
+
+    public function test_form_page_gets_the_current_consent_wording(): void
+    {
+        $this->withoutVite();
+        $this->get('/account/event-requests/new')->assertRedirect();
+        $this->actingAs($this->customer)->get('/account/event-requests/new')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('account-event-request-new')
+                ->where('consent', ConsentTextSeeder::TEXTS['event_request.share_with_matched_suppliers']));
+    }
+
+    public function test_no_supplier_endpoint_exposes_requests(): void
+    {
+        $this->submit(overrides: ['notes' => 'SECRET-REQUEST-NOTES']);
+        $owner = $this->user('supplier', 'owner@example.test');
+        $supplier = Supplier::factory()->published()->create();
+        $supplier->members()->attach($owner->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+        $this->actingAs($owner);
+        foreach (['', '/inquiries', '/stats', '/entitlements'] as $path) {
+            $response = $this->getJson("/api/v1/supplier/businesses/{$supplier->ulid}{$path}")->assertOk();
+            $this->assertStringNotContainsString('SECRET-REQUEST-NOTES', (string) $response->getContent(), $path);
+        }
+        $this->getJson('/api/v1/me/event-requests')->assertForbidden();
+        $this->getJson('/api/v1/admin/event-requests')->assertForbidden();
+    }
+}
