@@ -31,8 +31,8 @@ class AuthApiTest extends TestCase
         parent::setUp();
         $this->seed([RoleSeeder::class, ConsentTextSeeder::class]);
 
-        // Requests come from the SPA origin, so Sanctum treats them as stateful (session + CSRF).
-        $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
+        // Same-origin requests, so Sanctum treats them as stateful (session + CSRF).
+        $this->withHeaders(['Origin' => 'http://localhost:8000', 'Referer' => 'http://localhost:8000/']);
     }
 
     private const CLIENT_ID = 'test-client.apps.googleusercontent.com';
@@ -123,7 +123,7 @@ class AuthApiTest extends TestCase
     {
         $this->fakeGoogle();
         $this->postJson('/api/v1/auth/google', $this->signUp())->assertCreated();
-        $this->postJson('/api/v1/auth/logout')->assertNoContent();
+        $this->postJson('/logout')->assertNoContent();
         app('auth')->forgetGuards();
 
         $this->postJson('/api/v1/auth/google', ['credential' => 'google-id-token', 'business_name' => 'Other'])
@@ -181,7 +181,7 @@ class AuthApiTest extends TestCase
     {
         $this->fakeGoogle();
         $this->postJson('/api/v1/auth/google', $this->signUp())->assertCreated();
-        $this->postJson('/api/v1/auth/logout')->assertNoContent();
+        $this->postJson('/logout')->assertNoContent();
         app('auth')->forgetGuards();
 
         $this->fakeGoogle(['sub' => '999', 'email' => 'second@example.test']);
@@ -193,7 +193,7 @@ class AuthApiTest extends TestCase
     {
         $this->supplierUser(['email' => 'owner@example.test']);
 
-        $this->postJson('/api/v1/auth/login', ['email' => 'owner@example.test', 'password' => self::PASSWORD])
+        $this->postJson('/login', ['email' => 'owner@example.test', 'password' => self::PASSWORD])
             ->assertUnprocessable()->assertJsonPath('error.details.email.0', 'Suppliers sign in with Google.');
         $this->assertGuest('web');
     }
@@ -202,7 +202,7 @@ class AuthApiTest extends TestCase
     {
         $user = $this->adminUser(['email' => 'owner@example.test']);
 
-        $this->postJson('/api/v1/auth/login', ['email' => ' Owner@Example.test ', 'password' => self::PASSWORD])
+        $this->postJson('/login', ['email' => ' Owner@Example.test ', 'password' => self::PASSWORD])
             ->assertOk()->assertJsonPath('data.id', $user->ulid);
 
         $this->assertNotNull($user->fresh()->last_login_at);
@@ -214,12 +214,12 @@ class AuthApiTest extends TestCase
         $this->adminUser(['email' => 'owner@example.test']);
 
         for ($i = 0; $i < 5; $i++) {
-            $this->postJson('/api/v1/auth/login', ['email' => 'owner@example.test', 'password' => 'wrong-password'])
+            $this->postJson('/login', ['email' => 'owner@example.test', 'password' => 'wrong-password'])
                 ->assertUnprocessable()
                 ->assertJsonPath('error.details.email.0', 'These credentials do not match our records.');
         }
 
-        $this->postJson('/api/v1/auth/login', ['email' => 'owner@example.test', 'password' => self::PASSWORD])
+        $this->postJson('/login', ['email' => 'owner@example.test', 'password' => self::PASSWORD])
             ->assertTooManyRequests()->assertJsonPath('error.code', 'RATE_LIMITED')->assertHeader('Retry-After');
     }
 
@@ -228,7 +228,7 @@ class AuthApiTest extends TestCase
         $user = $this->adminUser(['email' => 'owner@example.test']);
         $user->forceFill(['status' => UserStatus::Suspended])->save();
 
-        $this->postJson('/api/v1/auth/login', ['email' => 'owner@example.test', 'password' => self::PASSWORD])
+        $this->postJson('/login', ['email' => 'owner@example.test', 'password' => self::PASSWORD])
             ->assertForbidden()->assertJsonPath('error.code', 'ACCOUNT_SUSPENDED');
 
         $this->actingAs($user->fresh(), 'web')->getJson('/api/v1/me')
@@ -239,7 +239,7 @@ class AuthApiTest extends TestCase
     {
         $user = $this->supplierUser();
 
-        $this->actingAs($user, 'web')->postJson('/api/v1/auth/logout')->assertNoContent();
+        $this->actingAs($user, 'web')->postJson('/logout')->assertNoContent();
         app('auth')->forgetGuards();
 
         $this->getJson('/api/v1/me')->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHENTICATED');
@@ -256,19 +256,19 @@ class AuthApiTest extends TestCase
         $this->assertSame($user->ulid, $data['id']);
     }
 
-    public function test_forgot_password_gives_the_same_answer_for_unknown_emails_and_links_to_the_spa(): void
+    public function test_forgot_password_gives_the_same_answer_for_unknown_emails_and_links_to_the_reset_page(): void
     {
         Notification::fake();
         $user = $this->supplierUser(['email' => 'owner@example.test']);
 
-        $known = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'owner@example.test'])->assertAccepted()->json();
-        $unknown = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'nobody@example.test'])->assertAccepted()->json();
+        $known = $this->postJson('/forgot-password', ['email' => 'owner@example.test'])->assertAccepted()->json();
+        $unknown = $this->postJson('/forgot-password', ['email' => 'nobody@example.test'])->assertAccepted()->json();
         $this->assertSame($known, $unknown);
 
         Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
             $url = $notification->toMail($user)->actionUrl;
 
-            return str_starts_with($url, 'http://localhost:5173/reset-password?token=') && str_contains($url, 'email=owner%40example.test');
+            return str_starts_with($url, url('/reset-password?token=')) && str_contains($url, 'email=owner%40example.test');
         });
     }
 
@@ -278,22 +278,22 @@ class AuthApiTest extends TestCase
         $token = Password::broker()->createToken($user);
         $payload = ['token' => $token, 'email' => 'owner@example.test', 'password' => 'a-brand-new-password', 'password_confirmation' => 'a-brand-new-password'];
 
-        $this->postJson('/api/v1/auth/reset-password', $payload)->assertOk();
-        $this->postJson('/api/v1/auth/reset-password', $payload)->assertUnprocessable();
+        $this->postJson('/reset-password', $payload)->assertOk();
+        $this->postJson('/reset-password', $payload)->assertUnprocessable();
 
-        $this->postJson('/api/v1/auth/login', ['email' => 'owner@example.test', 'password' => 'a-brand-new-password'])->assertOk();
+        $this->postJson('/login', ['email' => 'owner@example.test', 'password' => 'a-brand-new-password'])->assertOk();
         $this->assertTrue(AuditLog::where('action', 'account.password_reset')->exists());
     }
 
-    public function test_email_verification_link_goes_through_the_spa_and_verifies_once(): void
+    public function test_email_verification_link_goes_through_the_verify_page_and_verifies_once(): void
     {
         $user = $this->supplierUser(['email_verified_at' => null]);
 
         $mailUrl = (new VerifyEmail)->toMail($user)->actionUrl;
-        $this->assertStringStartsWith('http://localhost:5173/verify-email?verify_url=', $mailUrl);
+        $this->assertStringStartsWith(url('/verify-email?verify_url='), $mailUrl);
         parse_str((string) parse_url($mailUrl, PHP_URL_QUERY), $query);
         $apiUrl = $query['verify_url'];
-        $this->assertStringStartsWith('http://localhost:8000/api/v1/auth/email/verify/'.$user->ulid.'/', $apiUrl);
+        $this->assertStringStartsWith(url('/api/v1/auth/email/verify').'/'.$user->ulid.'/', $apiUrl);
 
         $this->getJson($apiUrl)->assertOk()->assertJsonPath('already_verified', false);
         $this->assertTrue($user->fresh()->hasVerifiedEmail());

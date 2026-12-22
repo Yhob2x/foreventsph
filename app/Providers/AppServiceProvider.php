@@ -15,7 +15,6 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
-use Laravel\Fortify\Fortify;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -30,9 +29,6 @@ class AppServiceProvider extends ServiceProvider
         // `php artisan serve` drops TEMP/TMP, so on Windows PHP cannot store uploads
         // ("unable to create a temporary file") and the browser reports a lost connection.
         ServeCommand::$passthroughVariables = [...ServeCommand::$passthroughVariables, 'TEMP', 'TMP'];
-
-        // shortcut: Fortify routes stay off until monolith stage 5 wires our sign-in checks into them.
-        Fortify::ignoreRoutes();
     }
 
     /**
@@ -105,9 +101,9 @@ class AppServiceProvider extends ServiceProvider
             return config('auth.check_breached_passwords') ? $rule->uncompromised() : $rule;
         });
 
-        // Links in auth emails open the React app, which relays them to the API.
-        ResetPassword::createUrlUsing(fn (User $user, string $token) => config('app.frontend_url')
-            .'/reset-password?'.http_build_query(['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
+        // Links in auth emails open the app's pages, which relay them to the endpoints.
+        ResetPassword::createUrlUsing(fn (User $user, string $token) => url('/reset-password')
+            .'?'.http_build_query(['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
 
         VerifyEmail::createUrlUsing(function (User $user) {
             $apiUrl = URL::temporarySignedRoute(
@@ -116,7 +112,7 @@ class AppServiceProvider extends ServiceProvider
                 ['user' => $user->ulid, 'hash' => sha1($user->getEmailForVerification())],
             );
 
-            return config('app.frontend_url').'/verify-email?'.http_build_query(['verify_url' => $apiUrl]);
+            return url('/verify-email').'?'.http_build_query(['verify_url' => $apiUrl]);
         });
     }
 

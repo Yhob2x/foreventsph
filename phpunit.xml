@@ -33,7 +33,7 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="APP_URL" value="http://localhost:8000"/>
         <env name="FRONTEND_URL" value="http://localhost:5173"/>
-        <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost:5173"/>
+        <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost:8000,localhost:5173"/>
         <env name="IDENTIFIER_HASH_KEY" value="testing-only-identifier-key"/>
         <env name="AUTH_CHECK_BREACHED_PASSWORDS" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

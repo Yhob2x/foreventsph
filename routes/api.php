@@ -10,9 +10,6 @@ use App\Http\Controllers\Api\Admin\TwoFactorController as AdminTwoFactorControll
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\GoogleSignInController;
-use App\Http\Controllers\Api\Auth\PasswordResetController;
-use App\Http\Controllers\Api\Auth\SessionController;
-use App\Http\Controllers\Api\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InterestController;
@@ -54,15 +51,10 @@ Route::prefix('v1')
 
         Route::prefix('auth')->name('auth.')->group(function () {
             Route::post('/google', GoogleSignInController::class)->middleware('throttle:google-sign-in')->name('google');
-            Route::post('/login', [SessionController::class, 'store'])->middleware('throttle:login')->name('login');
-            Route::post('/two-factor-challenge', TwoFactorChallengeController::class)->middleware('throttle:two-factor')->name('two-factor.challenge');
-            Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-reset')->name('password.forgot');
-            Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset')->name('password.reset');
             Route::get('/email/verify/{user}/{hash}', [EmailVerificationController::class, 'verify'])
                 ->middleware(['signed', 'throttle:verification-resend'])->name('verification.verify');
 
             Route::middleware(['auth:sanctum', 'active'])->group(function () {
-                Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
                 Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
                     ->middleware('throttle:verification-resend')->name('verification.send');
             });

@@ -62,15 +62,19 @@ export async function googleSignIn(input: GoogleSignInInput): Promise<Me> {
   return (await call(() => api.post('/auth/google', input), meEnvelope)).data
 }
 
+/** Laravel Fortify's sign-in routes live at the app root, not under /api/v1 (ADR-0007). */
+const fortify = { baseURL: '/' }
+
 /** Admins with two-factor on get `two_factor_required` and finish with `submitTwoFactorCode`. */
 export async function login(input: { email: string; password: string; remember: boolean }): Promise<Me | { two_factor_required: true }> {
   await ensureCsrfCookie()
-  const twoFactorStep = z.object({ data: z.object({ two_factor_required: z.literal(true) }) })
-  return (await call(() => api.post('/auth/login', input), z.union([twoFactorStep, meEnvelope]))).data
+  const twoFactorStep = z.object({ two_factor: z.literal(true) }).transform(() => ({ two_factor_required: true as const }))
+  const result = await call(() => api.post('/login', input, fortify), z.union([twoFactorStep, meEnvelope]))
+  return 'data' in result ? result.data : result
 }
 
 export async function submitTwoFactorCode(code: string): Promise<Me> {
-  return (await call(() => api.post('/auth/two-factor-challenge', { code }), meEnvelope)).data
+  return (await call(() => api.post('/two-factor-challenge', { code }, fortify), meEnvelope)).data
 }
 
 export async function startTwoFactorSetup(): Promise<{ secret: string; otpauth_url: string }> {
@@ -83,7 +87,7 @@ export async function confirmTwoFactorSetup(code: string): Promise<string[]> {
 
 export async function logout(): Promise<void> {
   try {
-    await api.post('/auth/logout')
+    await api.post('/logout', undefined, fortify)
   } catch (error) {
     throw toApiError(error)
   }
@@ -115,7 +119,7 @@ export async function deleteAccount(): Promise<void> {
 
 export async function requestPasswordReset(email: string): Promise<string> {
   await ensureCsrfCookie()
-  return (await call(() => api.post('/auth/forgot-password', { email }), messageSchema)).message
+  return (await call(() => api.post('/forgot-password', { email }, fortify), messageSchema)).message
 }
 
 export async function resetPassword(input: {
@@ -125,7 +129,7 @@ export async function resetPassword(input: {
   password_confirmation: string
 }): Promise<string> {
   await ensureCsrfCookie()
-  return (await call(() => api.post('/auth/reset-password', input), messageSchema)).message
+  return (await call(() => api.post('/reset-password', input, fortify), messageSchema)).message
 }
 
 export async function resendVerificationEmail(): Promise<string> {

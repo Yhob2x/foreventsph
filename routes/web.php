@@ -4,6 +4,10 @@ use App\Http\Controllers\PageController;
 use App\Http\Controllers\SharePreviewController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\NewPasswordController;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -35,6 +39,13 @@ Route::inertia('/admin/login', 'admin/login')->name('admin.login');
 Route::inertia('/forgot-password', 'auth/forgot-password')->name('password.request');
 Route::inertia('/reset-password', 'auth/reset-password')->name('password.reset.page');
 Route::inertia('/verify-email', 'auth/verify-email')->name('verification.page');
+
+// Laravel Fortify (FortifyServiceProvider): admin password and two-factor sign-in, sign-out, password reset.
+Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login')->name('login.store');
+Route::post('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])->middleware('throttle:two-factor')->name('two-factor.login.store');
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
+Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->middleware('throttle:password-reset')->name('password.email');
+Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:password-reset')->name('password.update');
 
 // Any signed-in account.
 Route::middleware('auth')->group(function () {

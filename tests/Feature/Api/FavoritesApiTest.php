@@ -29,7 +29,7 @@ class FavoritesApiTest extends TestCase
     {
         parent::setUp();
         $this->seed([RoleSeeder::class, SupplierCategorySeeder::class]);
-        $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
+        $this->withHeaders(['Origin' => 'http://localhost:8000', 'Referer' => 'http://localhost:8000/']);
         $this->city = new Location;
         $this->city->forceFill([
             'name' => 'City of Kabankalan', 'slug' => 'kabankalan-city', 'type' => LocationType::City,

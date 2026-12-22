@@ -29,7 +29,7 @@ class SupplierProfileApiTest extends TestCase
     {
         parent::setUp();
         $this->seed([RoleSeeder::class, SupplierCategorySeeder::class, EventTypeSeeder::class, SubscriptionCatalogueSeeder::class]);
-        $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
+        $this->withHeaders(['Origin' => 'http://localhost:8000', 'Referer' => 'http://localhost:8000/']);
 
         // Fake PSGC codes (99…) — tests never depend on real location data (KI-008).
         $province = $this->location('Negros Occidental', 'negros-occidental', LocationType::Province);

@@ -33,7 +33,7 @@ class SupplierVerificationApiTest extends TestCase
     {
         parent::setUp();
         $this->seed([RoleSeeder::class, SupplierCategorySeeder::class]);
-        $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
+        $this->withHeaders(['Origin' => 'http://localhost:8000', 'Referer' => 'http://localhost:8000/']);
         Storage::fake('local');
 
         $this->owner = User::factory()->create();

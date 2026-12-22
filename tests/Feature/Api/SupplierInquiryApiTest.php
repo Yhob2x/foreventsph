@@ -27,7 +27,7 @@ class SupplierInquiryApiTest extends TestCase
     {
         parent::setUp();
         $this->seed(RoleSeeder::class);
-        $this->withHeaders(['Origin' => 'http://localhost:5173', 'Referer' => 'http://localhost:5173/']);
+        $this->withHeaders(['Origin' => 'http://localhost:8000', 'Referer' => 'http://localhost:8000/']);
 
         $this->owner = User::factory()->create();
         $this->owner->assignRole('supplier');
