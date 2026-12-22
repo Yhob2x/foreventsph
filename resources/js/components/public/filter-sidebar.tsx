@@ -6,7 +6,7 @@ import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } fro
 
 export type SidebarValues = { category: string; location: string; event: string; max_price: string; verified: string; guests: string; attr: string }
 /** All discovery filters, Suppliers sort included. */
-export type FilterValues = SidebarValues & { q: string; sort: 'relevance' | 'newest' | 'price_low' | 'price_high' }
+export type FilterValues = SidebarValues & { q: string; sort: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed' }
 
 const field = 'h-11 w-full rounded-lg border border-input bg-white px-3 text-base disabled:bg-muted disabled:text-muted-foreground'
 

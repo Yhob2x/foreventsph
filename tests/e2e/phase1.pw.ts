@@ -369,7 +369,7 @@ const pages: [Role, string][] = [
   ['customer', '/account/inquiries'], ['customer', '/account/event-requests'], ['customer', '/account/event-requests/new'],
   ['admin', '/admin/event-requests'], ['customer', '/account/notifications'], ['supplier', '/supplier/sample-studio-0/leads'], ['guest', '/categories/photography'],
   ['guest', '/locations/kabankalan-city'], ['supplier', '/supplier/sample-studio/dashboard'], ['admin', '/admin/messages'],
-  ['admin', '/admin/taxonomy/categories'], ['supplier', '/supplier/sample-studio/leads'],
+  ['admin', '/admin/taxonomy/categories'], ['supplier', '/supplier/sample-studio/leads'], ['admin', '/admin/kpis'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {

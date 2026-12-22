@@ -40,7 +40,7 @@ function PerformanceSection({ businessId }: { businessId: string }) {
   if (query.isPending) body = <p role="status" className="text-sm text-muted-foreground">Loading your numbers…</p>
   else if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
   else {
-    const { current, previous, saves, appreciations } = query.data
+    const { current, previous, saves, appreciations, response_rate: responseRate } = query.data
     const cards: Card[] = [
       { label: 'Profile views', value: current.profile_views, previous: previous.profile_views },
       { label: 'Photo views', value: current.photo_views, previous: previous.photo_views },
@@ -51,13 +51,27 @@ function PerformanceSection({ businessId }: { businessId: string }) {
         previous: previous.inquiries.total,
         detail: INQUIRY_STATUS.filter(([key]) => current.inquiries[key] > 0).map(([key, label]) => `${current.inquiries[key]} ${label}`).join(' · '),
       },
+      // Leads (WP-3.5): each event counted on the day it happened.
+      { label: 'Leads received', value: current.leads.received, previous: previous.leads.received },
+      { label: 'Leads viewed', value: current.leads.viewed, previous: previous.leads.viewed },
+      { label: 'Leads declined', value: current.leads.declined, previous: previous.leads.declined },
+      { label: 'Proposals sent', value: current.leads.proposals_sent, previous: previous.leads.proposals_sent },
+      { label: 'Proposals accepted', value: current.leads.proposals_accepted, previous: previous.leads.proposals_accepted },
+      { label: 'Contact shares', value: current.leads.contact_shares, previous: previous.leads.contact_shares, detail: 'Customers who shared their contact with you' },
       { label: 'Saves', value: saves, detail: 'Total so far' },
       { label: 'Appreciations', value: appreciations, detail: 'Total so far' },
     ].filter((card) => card.value > 0 || (card.previous ?? 0) > 0)
 
-    body = cards.length === 0
+    body = cards.length === 0 && !responseRate
       ? <p className="text-sm text-muted-foreground">Numbers appear here once customers visit your profile.</p>
       : (
+          <>
+          {responseRate && (
+            <p className="mb-3 text-sm">
+              <span className="font-medium">Response rate {Math.round(responseRate.rate * 100)}%</span>
+              <span className="text-muted-foreground"> · last {responseRate.days} days · based on {responseRate.sample} inquiries and leads</span>
+            </p>
+          )}
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {cards.map((card) => (
               <div key={card.label} className="rounded-md border border-border p-4">
@@ -68,6 +82,7 @@ function PerformanceSection({ businessId }: { businessId: string }) {
               </div>
             ))}
           </dl>
+          </>
         )
   }
 

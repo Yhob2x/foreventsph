@@ -48,7 +48,7 @@ const pageSchema = z.object({
   meta: z.object({ current_page: z.number(), last_page: z.number(), per_page: z.number(), total: z.number() }),
 })
 export type SupplierPage = z.infer<typeof pageSchema>
-export type DiscoveryFilters = { q?: string; category?: string; location?: string; event?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high'; page?: number }
+export type DiscoveryFilters = { q?: string; category?: string; location?: string; event?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed'; page?: number }
 
 async function get<T>(path: string, schema: z.ZodType<T>, params?: Record<string, string | number | boolean | undefined>) {
   try { return schema.parse((await api.get(path, { params })).data) } catch (error) { throw toApiError(error) }

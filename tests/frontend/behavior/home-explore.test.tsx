@@ -140,6 +140,15 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     expect(screen.getByRole('heading', { name: 'Most appreciated' })).toBeInTheDocument()
   })
 
+  it('sort on Suppliers offers Most viewed and sends it to the supplier list (WP-3.5)', async () => {
+    const { router } = renderRoute('/?view=suppliers')
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Sort' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Recommended', 'Recently published', 'Price: low to high', 'Price: high to low', 'Most viewed'])
+    await userEvent.click(screen.getByRole('option', { name: 'Most viewed' }))
+    await waitFor(() => expect(search(router.state.location.search).get('sort')).toBe('most_viewed'))
+    await waitFor(() => expect(vi.mocked(discovery.listSuppliers).mock.calls.at(-1)?.[0]).toMatchObject({ sort: 'most_viewed' }))
+  })
+
   it('a Suppliers sort in the address is ignored on Work', async () => {
     renderRoute('/?feed=all&sort=price_low')
     await waitFor(() => expect(homeFeedCalls().length).toBeGreaterThan(0))

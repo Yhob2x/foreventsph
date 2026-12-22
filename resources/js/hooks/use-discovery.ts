@@ -49,7 +49,7 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
   filters.sort = workSort
   const sortOptions = view === 'work'
     ? [['newest', 'Most recent'], ['appreciated', 'Most appreciated'], ['viewed', 'Most viewed']]
-    : [['relevance', 'Recommended'], ['newest', 'Recently published'], ['price_low', 'Price: low to high'], ['price_high', 'Price: high to low']]
+    : [['relevance', 'Recommended'], ['newest', 'Recently published'], ['price_low', 'Price: low to high'], ['price_high', 'Price: high to low'], ['most_viewed', 'Most viewed']]
   const sortDefault = view === 'work' ? 'newest' : 'relevance'
   const sortValue = view === 'work' ? (workSort ?? 'newest') : (sortOptions.some(([value]) => value === rawSort) ? rawSort : 'relevance')
 
