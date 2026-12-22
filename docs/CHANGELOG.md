@@ -2,6 +2,24 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-2.5 Event requests
+
+### Decided
+- Owner (2026-12-23), **PRD Q-03:** after a customer submits an event request it is saved; the customer sees "Request received" and its status in Account; admins see the list and follow up by hand; **no supplier sees requests until Phase 3 matching.** The owner also waived CLAUDE.md rule 10 for this WP: done in code, owner real-data check pending.
+
+### Added
+- Migration `2026_12_23_120000_create_event_requests_tables` (additive): `event_requests` (ULID, customer, event type, active Negros city/municipality, date, guests, optional `budget_total`, notes ≤2000, `status`, `consent_text_id` + `consent_given_at` (BR-132), admin-only `admin_note`, soft deletes) and `event_request_services` (request ↔ category, unique pair; the unique index is named `event_request_services_request_category_unique`). The table name follows `docs/DATABASE_DESIGN.md`; per-service budgets are not built.
+- Enum `EventRequestStatus` with all §8.2 states; Phase 2 only moves `submitted` → `cancelled` (customer), `closed` / `rejected_spam` (admin, note required) and `expired` (scheduler). `draft`, `matching`, `open` wait for Phase 3.
+- Customer API `/me/event-requests` (list, create, show, cancel; customers only; 1–5 active categories; date today or later; consent required; limiter `event-requests` 5 saved requests per day per account). A spam rejection reads as `closed` to the customer; the admin note is never shown to them.
+- Daily `event-requests:expire` (scheduled with `withoutOverlapping`): live requests whose event date has passed become `expired` (BR-134).
+- Admin API and page **Event requests** (`event-requests.moderate`, already seeded for admin and super admin): filters by status, service, town and event date; Follow up dialog with the customer's name, email and mobile (each view audited as `event_request.contact_viewed`); Mark closed / Reject as spam with an admin-only note. Audit rows carry ids and states only.
+- Pages `/account/event-requests` (status badges, Cancel request) and `/account/event-requests/new` ("Plan an event"; the consent wording is the current `event_request.share_with_matched_suppliers` text, passed as a page prop). Success copy: "Request received — Suppliers can't see it yet; our team may follow up." Entry points: Home footer bar **Plan an event**, customer avatar menu **Event requests**, an Account section.
+- Data export includes `event_requests`; `account:purge-deleted` deletes the account's event requests (no supplier holds a copy in Phase 2).
+- API: see `docs/API_DOCUMENTATION.md` §5.16.
+
+### Not built
+- BR-291 anonymization of event details 12 months after the event date for accounts that stay active (`shortcut:` in `PurgeDeletedAccounts`); per-service budgets; drafts; customer "close"; matching and distribution (Phase 3).
+
 ## 2026-12-23 - WP-2.13 Catalog specs, album tags and before/after
 
 ### Added

@@ -285,7 +285,7 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 - REQ-M17-04 Customer contact and event details are never public. Refs §14.3.
 - **US-M17-01** *Given* I select Catering, Photography and Sounds & Lights for one birthday, *when* I submit with consent, *then* one request with three requested categories is stored as `submitted`.
 - **US-M17-02** *Given* my event date passes while the request is `submitted` or `open`, *then* the scheduler sets it to `expired`.
-- **Open:** what the customer is told in Phase 2, before matching exists (Q-03).
+- **Decided (Q-03, 2026-12-23):** in Phase 2 the customer is told "Request received"; suppliers cannot see it yet and admins may follow up.
 
 #### M18 Inquiry management and messages
 - REQ-M18-01 Signed-in customers see their inquiries and statuses; suppliers manage an inbox with filters and outcomes. Refs §9.2.
@@ -429,7 +429,7 @@ Markets outside Negros Island · video uploads · Elasticsearch or external sear
 |---|---|---|
 | Q-01 | **Resolved:** reuse the existing `facebook_url` supplier profile field; derive `https://m.me/{page-username}` for supported Facebook Page vanity URLs. Do not add a separate Messenger field. Unsupported personal-profile, numeric-only and legacy `/pages/` URLs are not guessed. | OD-03, REQ-M07-09 |
 | Q-02 | Accepted verification evidence types (no government ID). | OD-02 |
-| Q-03 | In Phase 2 event requests are captured but matching arrives in Phase 3. What does the customer see, and do admins follow up manually? | §8.2, §8.4, §18 |
+| Q-03 | **Decided by the owner 2026-12-23 (WP-2.5):** the request is saved; the customer sees "Request received" and its status in Account; admins see the list and follow up by hand; no supplier sees requests until Phase 3 matching. | §8.2, §8.4, §18 |
 | Q-04 | **Resolved:** use "Your inquiry details have been saved. Messenger is opening—paste the copied message and tap Send to contact the supplier." Do not imply that Messenger sent it. | §9.1, BR-116 |
 | Q-05 | **Decided by the owner 2026-12-22 (WP-2.6):** the supplier keeps the inquiry; the link to the deleted account (`supplier_inquiries.customer_user_id`) is cleared by `account:purge-deleted`; the existing 30-day account anonymization still applies. **OD-11 legal review must confirm this before launch.** | §14.2, OD-11 |
 | Q-06 | *Resolved in blueprint 2.0.2:* contact is revealed only after the customer accepts a proposal or chooses "Share my contact". Still open: how a future paid "unlock lead contact" action (§9.6) fits with this rule. | §8.5, §9.6 |

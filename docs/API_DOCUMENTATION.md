@@ -589,6 +589,28 @@ Category architecture §5.3–§5.4, §6, §7. Tests: `tests/Feature/Api/Catalog
 - Rights attestation `422` message for portfolio photos and video links: "Confirm that you own or may use this work and have consent from the people shown to publish it." (OD-11 wording item).
 
 ---
+### 5.16 Event requests — implemented (WP-2.5)
+
+No supplier sees an event request in Phase 2 (PRD Q-03, owner 2026-12-23). All bodies are JSON; dates are `Y-m-d`.
+
+| Method | Path | Access | Body / query | Success |
+|---|---|---|---|---|
+| GET | `/me/event-requests?page=` | active customer (`role:customer`) | 20 per page, newest first, own rows only | `200` `{ data: EventRequest[], links, meta }` |
+| POST | `/me/event-requests` | active customer, `throttle:event-requests` (5 saved per day per account; validation errors do not count) | `categories` (1–5 distinct active category slugs), `event_type` (active slug), `event_date` (today or later), `location` (active city/municipality slug), `guest_count` (1–65535), `budget_total` (optional, ≥0), `notes` (optional, ≤2000), `consent` (accepted) | `201` `{ data: EventRequest }` |
+| GET | `/me/event-requests/{ulid}` | owner | — | `200`; another customer's request is `404` |
+| POST | `/me/event-requests/{ulid}/cancel` | owner | — | `200`; not live → `409 EVENT_REQUEST_NOT_OPEN` |
+| GET | `/admin/event-requests` | `event-requests.moderate` | `status`, `category` (slug), `location` (slug), `date_from`, `date_to`, `page` | `200` list + `meta` (no customer data) |
+| GET | `/admin/event-requests/{ulid}` | `event-requests.moderate` | — | `200` list row + `admin_note`, `consent_given_at`, `customer { name, email, mobile_number }`; audited `event_request.contact_viewed` |
+| POST | `/admin/event-requests/{ulid}/close` | `event-requests.moderate` | `note` (5–2000, admin only) | `200` list row; not live → `409` |
+| POST | `/admin/event-requests/{ulid}/reject-spam` | `event-requests.moderate` | `note` (5–2000, admin only) | `200` list row; not live → `409` |
+
+- `EventRequest` (customer): `id` (ULID), `status` (`submitted`, `closed`, `expired`, `cancelled`; later `matching`, `open`; `rejected_spam` reads as `closed`), `can_cancel`, `event_type { slug, name }`, `event_date`, `location { slug, name }`, `guest_count`, `budget_total` (string or null), `categories [{ slug, name }]`, `notes`, `created_at`. Never the admin note, consent ids or sequential ids.
+- Admin list row: `id`, `status` (all states), `event_type`, `event_date`, `location`, `guest_count`, `budget_total`, `categories` (names), `notes`, `created_at`.
+- Consent: the current `event_request.share_with_matched_suppliers` wording is stored as `consent_text_id` with `consent_given_at`. Missing wording → `422` on `consent`.
+- `event-requests:expire` (daily) moves `submitted`/`matching`/`open` requests with `event_date` before today to `expired`.
+- Audit: `event_request.submitted`, `.cancelled`, `.closed`, `.rejected_spam`, `.expired` (status before/after), `.contact_viewed`. No event details, notes or contact data.
+- `GET /me/export` adds `event_requests`; `account:purge-deleted` deletes them.
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.
@@ -646,7 +668,7 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 | GET | `/me/favorites` | **Implemented (WP-2.2).** Saved suppliers, newest first: `{ data: [{ slug, saved_at, available: true, supplier: PublicSupplier } \| { slug, saved_at, available: false }] }`. A supplier that is no longer public, or was deleted, shows no details (US-M16-01; deleted ones listed since WP-2.9) | any signed-in user | M16 | 2 |
 | PUT / DELETE | `/me/appreciations/{item}` | **Implemented (WP-2.3).** Appreciate / take back a portfolio photo by its ULID (idempotent, `204`, throttle `appreciations` 60/min per user). PUT: `404` unless the photo is publicly visible, `422 OWN_BUSINESS` for a member of its supplier. Counts are display only and never change ranking | any signed-in user | — | 2 |
 | PUT / DELETE | `/me/favorites/{slug}` | **Implemented (WP-2.2).** Save / unsave (idempotent, `204`, throttle `favorites` 60/min per user). Save: `404` unless publicly eligible, `422 OWN_BUSINESS` for a member of that supplier. Unsave works for unavailable and deleted suppliers too. Two saves at once never fail on the unique key (WP-2.9) | any signed-in user | M16 | 2 |
-| GET / POST | `/me/event-requests` | List / create draft (event type, date, location, guests, budget, services[], notes) | customer | M17 | 2 |
+| GET / POST | `/me/event-requests` | **Implemented (WP-2.5) as list / submit, see §5.16; drafts not built.** List / create draft (event type, date, location, guests, budget, services[], notes) | customer | M17 | 2 |
 | GET / PATCH / DELETE | `/me/event-requests/{eventRequest}` | Read / edit / delete **draft** only | customer (owner) | M17 | 2 |
 | POST | `/me/event-requests/{eventRequest}/submit` | Submit with consent (`consent: true`, wording version); queues matching in Phase 3 | customer (owner, throttle `event-requests`) | M17 / M21 | 2 |
 | POST | `/me/event-requests/{eventRequest}/cancel` | Cancel | customer (owner) | M17 | 2 |
