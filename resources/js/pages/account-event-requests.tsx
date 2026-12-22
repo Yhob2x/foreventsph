@@ -106,7 +106,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
                   )}
                 </div>
                 {/* Full width below the row, so cards never squeeze beside the status and button. */}
-                {request.suppliers_found > 0 && <div className="basis-full"><RequestProposals requestId={request.id} consent={contactConsent} /></div>}
+                {request.suppliers_found > 0 && <div className="min-w-0 basis-full"><RequestProposals requestId={request.id} consent={contactConsent} /></div>}
               </li>
             ))}
           </ul>

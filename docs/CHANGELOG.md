@@ -2,6 +2,24 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-3.6 Phase 3 QA
+
+### Decided
+- Owner override of rule 10: WP-3.6 is done in code; owner real-data check and lead-quality review pending. Phase 3 exit gate: code complete; owner real-data check + lead-quality review pending.
+- **Ranking default (provisional default, owner to confirm 2026-12-23):** in supplier relevance a supplier without a response rate (below the BR-275 sample) ranks as a neutral 0.5, so a measured low rate (even 0%) ranks below it and a high rate above it.
+- All calendar dates for analytics and caps are Asia/Manila dates: stat dates, search-log dates, dashboard and KPI periods, KPI months, the nightly refresh window and the monthly lead cap (`App\Support\LocalDate`).
+- An account deletion request cancels the customer's live event requests at once, so their leads and pending proposals expire then, not at the purge 30 days later.
+
+### Fixed
+- Relevance put a measured 0% response rate above "no data" (`SupplierDiscoveryController`).
+- `supplier_daily_stats.stat_date`, `search_logs.searched_on` and the dashboard/KPI periods used UTC days while the nightly job and the cap used Manila.
+- Leads of a customer who asked to delete the account stayed live for 30 days (`AccountController::destroy`).
+- `/account/event-requests` scrolled sideways once a request had proposals (`min-w-0` on the comparison wrappers).
+
+### Added
+- `docs/qa/PHASE_3_QA.md`: matching rule → test map, contact-harvesting matrix, fixes, open owner items.
+- Tests: `LeadMatchingApiTest` +2 (fairness spread over 20 requests; Manila month boundary of the cap), `AnalyticsApiTest` +2 (neutral ranking; new-year stat-date edge), `LeadInboxApiTest` +1 (deletion request expires leads and proposals), `Phase3LeakageApiTest` +1 (notices and both exports after a share; suspended customer); E2E-10 (WP-3.6) "Share my contact" with layout checks for the comparison, the proposal page and the Leads tab.
+
 ## 2026-12-23 - WP-3.5 Lead and profile analytics; admin KPI report
 
 ### Decided

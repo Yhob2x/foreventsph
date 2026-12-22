@@ -35,7 +35,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | **0 Foundation** | Two working apps, environment, documentation, design system, schema/ERD | **Approved 2026-12-19** (local XAMPP MariaDB connection verified; Oracle MySQL 8 compatibility is separate if required by deployment) | Owner approves foundation and documents; local database connected; `gd`/`intl` available |
 | **1 MVP marketplace** | Suppliers onboard and publish; guests find them and send inquiries in Kabankalan City | **Signed off by the owner 2026-12-20**: WP-1.1–WP-1.15 done (WP-1.11 Terms/Privacy are drafts pending OD-11); WP-1.12 checks pass; real-data run passed | E2E: supplier onboarding → publish → guest finds → inquiry received |
 | **2 Customer and supplier workflows** | Customer accounts, favorites, event-request capture, inquiry management, notifications, supplier dashboard | **Code complete 2026-12-23** (WP-2.1–WP-2.13 done in code; WP-2.9 QA done). Owner real-data check and OD-11 privacy sign-off pending. Not built: inquiry messages (WP-2.6), email notifications (OD-16) | E2E customer flows; privacy review |
-| **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | **In progress** (WP-3.1 and WP-3.2 done in code 2026-12-23; owner started Phase 3 before the Phase 2 owner check, owner override) | Matching correctness and fairness tests; lead-quality metrics reviewed |
+| **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | **Code complete** (WP-3.1–WP-3.6 done in code 2026-12-23; owner started Phase 3 before the Phase 2 owner check, owner override). Exit gate: code complete; owner real-data check + lead-quality review pending | Matching correctness and fairness tests; lead-quality metrics reviewed |
 | **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | Not started | §20.4 validation gate met; pricing and terms approved; payment idempotency tests |
 | **5 Growth** | SEO landing pages, planning guides, reviews, PWA, expansion **within Negros only** | Not started | Per-feature approval; per-area validation gate |
 
@@ -124,7 +124,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-3.3 | Proposals and proposal items | M23 | Done in code 2026-12-23; owner real-data check pending (owner override). Lead-based only; accept and contact reveal are WP-3.4 | WP-3.2 |
 | WP-3.4 | Proposal comparison, acceptance (not a booking) and "Share my contact" (contact revealed only after a customer action, §8.5) | M24 | Done in code 2026-12-23; owner real-data check pending (owner override); BR-187/BR-188 provisional defaults | WP-3.3 |
 | WP-3.5 | Lead and profile analytics; admin KPI reports | M25, M33 | Done in code 2026-12-23; owner real-data check pending (owner override); BR-275/BR-276 provisional defaults | WP-3.2 |
-| WP-3.6 | Phase 3 QA: E2E-09…E2E-10, matching correctness/fairness tests, contact-harvesting tests, lead-quality review | — | Not started | WP-3.1…WP-3.5 |
+| WP-3.6 | Phase 3 QA: E2E-09…E2E-10, matching correctness/fairness tests, contact-harvesting tests, lead-quality review | — | Done in code 2026-12-23 (`docs/qa/PHASE_3_QA.md`); owner real-data check and lead-quality review pending (owner override). Ranking default for "no response data" = 0.5 is a provisional default | WP-3.1…WP-3.5 |
 
 **Exit gate:** matching correctness and fairness tests pass; lead-quality metrics reviewed with the owner.
 

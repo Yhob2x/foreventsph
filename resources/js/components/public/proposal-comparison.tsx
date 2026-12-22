@@ -51,7 +51,7 @@ export function ProposalComparison({ proposals, consent }: { proposals: MyPropos
     <div className="mt-3 grid gap-4">
       {message}
       {[...groups].map(([category, items]) => (
-        <section key={category} aria-label={`${category} proposals`}>
+        <section key={category} aria-label={`${category} proposals`} className="min-w-0">
           <h3 className="text-sm font-semibold">{category} proposals</h3>
           <div className="mt-2 overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label={`Compare ${category} proposals`}>
             <table className="w-full min-w-max table-fixed text-left text-sm">

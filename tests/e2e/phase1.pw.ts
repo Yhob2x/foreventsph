@@ -308,6 +308,44 @@ test('E2E-10 (WP-3.4) customer compares two proposals and accepts one; only that
   // Share my contact, refusals, consent records and leakage are proven by `php artisan test` (ContactShareApiTest, Phase3LeakageApiTest).
 })
 
+test('E2E-10 (WP-3.6) customer shares contact without accepting; only that supplier sees it; the proposal page lays out', async ({ page }) => {
+  const project = test.info().project.name
+  const shown = await sendPhotographyRequest(page, project === 'phone' ? 50 : 49)
+  await sendProposal(page, 'supplier', 'sample-studio-0', shown, `E2E-10 share ${project}`)
+  await sendProposal(page, 'rival', 'rival-studio', shown, `E2E-10 share rival ${project}`)
+
+  await signIn(page, 'customer')
+  await page.goto('/account/event-requests')
+  const row = page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
+  const table = row.getByRole('table')
+  // Newest first: Rival Studio is the first column.
+  await table.getByRole('button', { name: 'Share my contact' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Share your contact with Rival Studio?' })
+  await expect(dialog.getByText(/You are not accepting a proposal/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Share my contact' })).toBeDisabled()
+  await dialog.getByRole('checkbox').check()
+  await dialog.getByRole('button', { name: 'Share my contact' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Rival Studio can now see your contact details.' })).toBeVisible()
+  // Sharing is not accepting: both proposals can still be accepted.
+  await expect(table.getByRole('button', { name: 'Accept' })).toHaveCount(2)
+
+  // Phase 3 layout with proposals present: the comparison scrolls inside its own box, never the page (WP-3.6 fix).
+  const pageScrollsSideways = () => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+  expect(await pageScrollsSideways()).toBe(false)
+  await row.getByRole('link', { name: 'View proposal' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: `E2E-10 share rival ${project}` })).toBeVisible()
+  await expect(page.locator('h1')).toHaveCount(1)
+  expect(await pageScrollsSideways()).toBe(false)
+
+  const theirs = await openLead(page, 'rival', 'rival-studio', shown)
+  await expect(theirs.getByRole('region', { name: 'Contact details' }).getByRole('link', { name: `customer-${project}@example.test` })).toBeVisible()
+  expect(await pageScrollsSideways()).toBe(false) // Leads tab with a proposal and a contact card
+  const mine = await openLead(page, 'supplier', 'sample-studio-0', shown)
+  await expect(mine.getByRole('region', { name: 'Your proposal' })).toBeVisible()
+  await expect(mine.getByRole('region', { name: 'Contact details' })).toHaveCount(0)
+  await expect(mine).not.toContainText(`customer-${project}@example.test`)
+})
+
 test('E2E-06 (WP-2.1) customer edits settings, downloads their data and deletes the account', async ({ page }) => {
   // A separate fixture customer per browser project, because this test deletes it. Google sign-in itself is proven by `php artisan test`.
   await open(page, 'leaver', '/account')
