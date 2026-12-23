@@ -64,7 +64,7 @@ function Report({ data }: { data: AdminKpis }) {
   return (
     <>
       <Section id="supply-heading" title="Supply">
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile label="Published suppliers" value={number(supply.published)} detail="Now" />
           <Tile label="Verified share" value={percent(supply.verified_share)} detail={of(supply.verified_share)} />
           <Tile label="Median profile completeness" value={supply.median_completeness.value === null ? NOT_ENOUGH : `${supply.median_completeness.value}%`} />
@@ -75,7 +75,7 @@ function Report({ data }: { data: AdminKpis }) {
       </Section>
 
       <Section id="demand-heading" title="Demand and lead quality">
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile label="Inquiries" value={number(demand.inquiries)} detail="Spam excluded" />
           <Tile label="Event requests" value={number(demand.event_requests)} />
           <Tile label="Matched suppliers per request" value={demand.matched_suppliers_per_request.value === null ? NOT_ENOUGH : String(demand.matched_suppliers_per_request.value)}
@@ -94,7 +94,7 @@ function Report({ data }: { data: AdminKpis }) {
       </Section>
 
       <Section id="discovery-heading" title="Discovery">
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile label="Searches" value={number(discovery.searches)} detail="First page of a search or filter" />
           <Tile label="Searches with no results" value={number(discovery.zero_result_searches)} />
         </dl>

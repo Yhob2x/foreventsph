@@ -3,7 +3,8 @@ import { useState, type ReactNode } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader, type Column } from '@/components/admin/data-table'
-import { EmptyState, LoadingRows } from '@/components/admin/list-states'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { TaxonomyFormDialog } from '@/components/admin/taxonomy-form-dialog'
@@ -38,6 +39,8 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
   const [editing, setEditing] = useState<Item | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [deleting, setDeleting] = useState<Item | null>(null)
+  const [hiding, setHiding] = useState<Item | null>(null)
+  const [done, setDone] = useState('')
 
   const query = useQuery({
     queryKey: adminTaxonomyKey(kind),
@@ -48,8 +51,18 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
 
   const toggle = useMutation({
     mutationFn: (item: Item) => updateTaxonomy(kind, item.slug, { is_active: !item.is_active }),
-    onSuccess: () => void invalidate(),
+    onSuccess: (_, item) => {
+      setDone(`${item.name} ${item.is_active ? 'deactivated' : 'activated'}.`)
+      void invalidate()
+    },
   })
+  const saving = (item: Item) => toggle.isPending && toggle.variables?.slug === item.slug
+  // Hiding an item suppliers use takes it out of their search results, so ask first.
+  const onToggle = (item: Item) => {
+    setDone('')
+    if (item.is_active && item.supplier_count > 0) setHiding(item)
+    else toggle.mutate(item)
+  }
 
   const remove = useMutation({
     mutationFn: (item: Item) => deleteTaxonomy(kind, item.slug),
@@ -75,6 +88,7 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
         </Button>
       }
     >
+      <Notice>{done}</Notice>
       {toggle.isError && <FormAlert error={toApiError(toggle.error)} />}
       {query.isPending && <LoadingRows label={`Loading ${title.toLowerCase()}…`} rows={6} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
@@ -106,18 +120,20 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
                 <Button
                   variant="outline"
                   size="sm"
-                  className={rowButtonClass}
+                  className={`${rowButtonClass} md:w-24`}
                   aria-label={`${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`}
-                  disabled={toggle.isPending}
-                  onClick={() => toggle.mutate(item)}
+                  disabled={saving(item)}
+                  onClick={() => onToggle(item)}
                 >
-                  {item.is_active ? 'Deactivate' : 'Activate'}
+                  {saving(item) ? 'Saving…' : item.is_active ? 'Deactivate' : 'Activate'}
                 </Button>
+                {/* Same-width slot when there is no Delete, so the other buttons line up across rows. */}
+                {item.supplier_count > 0 && <span aria-hidden="true" className="hidden md:block md:w-20" />}
                 {item.supplier_count === 0 && (
                   <Button
-                    variant="destructive"
+                    variant="outline"
                     size="sm"
-                    className={rowButtonClass}
+                    className={`${rowButtonClass} text-destructive hover:text-destructive md:w-20`}
                     aria-label={`Delete ${item.name}`}
                     onClick={() => {
                       remove.reset()
@@ -135,6 +151,18 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
 
       {/* Mounted per opening, so a cancelled edit never comes back. */}
       {formOpen && <TaxonomyFormDialog kind={kind} noun={noun} item={editing} open onOpenChange={setFormOpen} />}
+
+      <ConfirmDialog
+        open={hiding !== null}
+        title={`Hide ${hiding?.name}?`}
+        description={`${hiding?.supplier_count} ${hiding?.supplier_count === 1 ? 'supplier loses' : 'suppliers lose'} this ${noun} in search. You can activate it again later.`}
+        confirmLabel={`Deactivate ${noun}`}
+        onConfirm={() => {
+          if (hiding) toggle.mutate(hiding)
+          setHiding(null)
+        }}
+        onClose={() => setHiding(null)}
+      />
 
       <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent className="sm:max-w-md">

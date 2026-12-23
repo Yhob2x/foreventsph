@@ -41,7 +41,7 @@ export function AdminOverviewPage() {
                   <span className="mt-2 flex min-h-9 items-baseline gap-2">
                     {count !== undefined && (count > 0
                       ? <><span className="text-3xl font-semibold tabular-nums">{count.toLocaleString('en-PH')}</span> <span className="text-sm text-muted-foreground">waiting</span></>
-                      : <span className="text-sm text-muted-foreground">Nothing waiting</span>)}
+                      : <span className="text-sm text-foreground">Nothing waiting</span>)}
                   </span>
                   <span className="mt-2 text-sm text-muted-foreground">{queue.text}</span>
                 </Link>
@@ -50,7 +50,8 @@ export function AdminOverviewPage() {
           })}
         </ul>
       </section>
-      <section aria-labelledby="manage-heading" className="grid gap-3">
+      {/* From `lg` the sidebar lists the same pages. */}
+      <section aria-labelledby="manage-heading" className="grid gap-3 lg:hidden">
         <h2 id="manage-heading" className="text-lg font-semibold">Manage</h2>
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
           {SECTIONS.map((section) => (

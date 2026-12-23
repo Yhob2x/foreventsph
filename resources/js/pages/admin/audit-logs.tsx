@@ -32,9 +32,10 @@ export function AdminAuditLogsPage() {
       <form role="search" className="grid max-w-xl gap-1.5" onSubmit={(event) => { event.preventDefault(); apply(action) }}>
         <Label htmlFor="audit-action">Action</Label>
         <div className="flex gap-2">
-          <Input id="audit-action" type="search" className="h-11" value={action} onChange={(event) => setAction(event.target.value)} placeholder="supplier.verification" />
+          <Input id="audit-action" type="search" className="h-11" aria-describedby="audit-action-hint" value={action} onChange={(event) => setAction(event.target.value)} />
           <Button type="submit" variant="outline" className="h-11">Search</Button>
         </div>
+        <p id="audit-action-hint" className="text-sm text-muted-foreground">Action name or its start, for example supplier.verification</p>
       </form>
       {query.isPending && <LoadingRows label="Loading audit events…" />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}

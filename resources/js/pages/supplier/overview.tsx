@@ -2,7 +2,6 @@ import { Link } from '@inertiajs/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ChevronRightIcon } from 'dafyn'
 import { FormAlert } from '@/components/auth/form-alert'
-import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
@@ -85,11 +84,11 @@ function PerformanceSection({ businessId }: { businessId: string }) {
   }
 
   return (
-    <div className="mt-10">
-      <SectionCard id="performance" title="Last 30 days" description="Views and Messenger opens are counted once per visitor per day. Your own visits are not counted.">
-        {body}
-      </SectionCard>
-    </div>
+    <section aria-labelledby="performance-heading" className="mt-10">
+      <h3 id="performance-heading" className="text-lg font-medium">Last 30 days</h3>
+      <p className="mt-1 text-sm text-muted-foreground">Views and Messenger opens are counted once per visitor per day. Your own visits are not counted.</p>
+      <div className="mt-3">{body}</div>
+    </section>
   )
 }
 

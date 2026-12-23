@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BadgeCheckIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { fieldClass } from '@/components/supplier/field-class'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,6 +28,15 @@ const PUBLICATION_NOTE: Record<string, string> = {
   published: 'Customers can find your profile. Your edits appear right away.',
   unpublished: 'foreventsPh took your profile offline. Only an admin can publish it again.',
   suspended: 'Your business is suspended, so it cannot be submitted.',
+}
+
+/** Verification status badge (App\Enums\VerificationStatus values), in sentence case. */
+const STATUS_LABEL: Record<string, string> = {
+  not_submitted: 'Not submitted', pending: 'Pending review', needs_info: 'Needs more information',
+  verified: 'Verified', rejected: 'Rejected', revoked: 'Revoked',
+}
+const STATUS_TONE: Record<string, string> = {
+  verified: 'bg-success/10 text-success', pending: 'bg-warning/10 text-warning',
 }
 
 const emptyEvidence = (): EvidenceInput => ({ type: 'business_document', file: null, url: '', note: '' })
@@ -129,32 +140,37 @@ export function SupplierVerificationPage() {
 
       {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading verification…</p> : query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <>
       <SectionCard id="verification-status" title="Verification status" description="Verification confirms business activity only. It is not a quality guarantee or identity check.">
-        <p className="text-sm"><strong className="capitalize">{status.replaceAll('_', ' ')}</strong></p>
+        <p className="text-sm">
+          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[status] ?? 'bg-muted text-muted-foreground'}`}>
+            {status === 'verified' && <BadgeCheckIcon aria-hidden="true" className="size-3.5" />}
+            {STATUS_LABEL[status] ?? status.replaceAll('_', ' ')}
+          </span>
+        </p>
+        {status === 'pending' && <p className="mt-2 text-sm text-muted-foreground">Your submission is waiting for administrator review. You can submit again if the administrator requests more information.</p>}
+        {status === 'verified' && <p className="mt-2 text-sm text-muted-foreground">Your business is verified. If your evidence or business details change, contact the platform administrator.</p>}
         {latest?.decision_reason && <p className="mt-2 text-sm text-muted-foreground">Admin feedback: {latest.decision_reason}</p>}
         {latest?.submitted_at && <p className="mt-1 text-xs text-muted-foreground">Submitted {new Date(latest.submitted_at).toLocaleString()}</p>}
       </SectionCard>
 
+      {canSubmit && (
       <SectionCard id="verification-evidence" title="Submit business evidence" description="Upload supporting files or provide HTTPS links. Examples include business pages, records of completed services, or other evidence of genuine business activity.">
         <div className="mb-5 rounded-md border border-border bg-muted/40 p-3 text-sm">
           <strong>Government ID is not required.</strong> Do not upload PhilSys, passport, driver's license or other personal identity documents.
         </div>
-        {status === 'pending' && <p className="text-sm text-muted-foreground">Your submission is waiting for administrator review. You can submit again if the administrator requests more information.</p>}
-        {status === 'verified' && <p className="text-sm text-muted-foreground">Your business is verified. If your evidence or business details change, contact the platform administrator.</p>}
-        {canSubmit && (
           <form className="grid gap-4" onSubmit={onSubmit}>
             <div className="grid gap-1.5">
               <Label htmlFor="verification-note">Message to the reviewer (optional)</Label>
-              <textarea id="verification-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" placeholder="Briefly explain what your evidence shows." />
+              <textarea id="verification-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} className={`py-2 ${fieldClass}`} placeholder="Briefly explain what your evidence shows." />
             </div>
             {evidence.map((item, index) => (
-              <div key={index} className="grid gap-3 rounded-lg border border-border p-3">
+              <div key={index} className="grid gap-3 border-t border-border pt-4">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="text-sm font-medium">Evidence {index + 1}</h3>
-                  {evidence.length > 1 && <Button type="button" size="sm" variant="outline" onClick={() => setEvidence((current) => current.filter((_, i) => i !== index))}>Remove</Button>}
+                  {evidence.length > 1 && <Button type="button" variant="outline" className="h-11" onClick={() => setEvidence((current) => current.filter((_, i) => i !== index))}>Remove</Button>}
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor={'evidence-type-' + index}>Evidence category</Label>
-                  <select id={'evidence-type-' + index} value={item.type} onChange={(event) => updateEvidence(index, { type: event.target.value as EvidenceInput['type'] })} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
+                  <select id={'evidence-type-' + index} value={item.type} onChange={(event) => updateEvidence(index, { type: event.target.value as EvidenceInput['type'] })} className={`h-11 ${fieldClass}`}>
                     <option value="business_document">Business document</option>
                     <option value="business_page">Business website or page</option>
                     <option value="portfolio">Completed work or portfolio</option>
@@ -177,14 +193,14 @@ export function SupplierVerificationPage() {
               </div>
             ))}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => setEvidence((current) => [...current, emptyEvidence()])} disabled={evidence.length >= 10}>Add another evidence item</Button>
+              <Button type="button" variant="outline" className="h-11" onClick={() => setEvidence((current) => [...current, emptyEvidence()])} disabled={evidence.length >= 10}>Add another evidence item</Button>
             </div>
             {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
             {submit.isError && <FormAlert error={withFieldMessage(submit.error)} />}
-            <div><Button type="submit" disabled={submit.isPending}>{submit.isPending ? 'Submitting…' : 'Submit for verification'}</Button></div>
+            <div><Button type="submit" className="h-11" disabled={submit.isPending}>{submit.isPending ? 'Submitting…' : 'Submit for verification'}</Button></div>
           </form>
-        )}
       </SectionCard>
+      )}
       </>}
     </div>
   )

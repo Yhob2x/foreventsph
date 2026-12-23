@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
+import { BadgeCheckIcon, CameraIcon, ChatIcon, CloseIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
@@ -15,7 +15,7 @@ import { ImagesSection } from '@/components/supplier/images-section'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SelectionSection } from '@/components/supplier/selection-section'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -99,6 +99,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
     const heading = document.getElementById(`${editAt}-heading`)
     if (!heading) return (event.currentTarget as HTMLElement).focus()
     heading.tabIndex = -1
+    // Focused only to move the reader there; it is not interactive, so no focus box. scroll-mt keeps it below the sticky header.
+    heading.classList.add('outline-none', 'scroll-mt-28')
     heading.focus({ preventScroll: true })
     heading.scrollIntoView?.({ block: 'start' })
   }
@@ -130,6 +132,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const web = data.website_url
   const items = portfolio.data ?? []
   const published = data.status === 'published'
+  // The empty Work state has its own primary "Add photos"; keep one primary button on screen.
+  const noPhotos = !outlet && portfolio.isSuccess && items.length === 0
 
   const side = (
     <>
@@ -164,7 +168,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         )}
       </ul>
       <div className="mt-6 grid gap-3">
-        <Button size="lg" className="w-full" onClick={() => edit('details')}>Edit profile info</Button>
+        <Button size="lg" variant={noPhotos ? 'outline' : 'default'} className="w-full" onClick={() => edit('details')}>Edit profile info</Button>
         {published && (
           <>
             <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setSharing({})}><ShareIcon aria-hidden="true" /> Share profile</Button>
@@ -214,7 +218,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         <ProfileTabs label="Your profile">
           {TABS.map((tab) =>
             tab.divider ? (
-              <span key={tab.label} aria-hidden="true" className="my-3 w-px shrink-0 bg-border" />
+              <span key={tab.label} aria-hidden="true" className="my-3 hidden w-px shrink-0 bg-border sm:block" />
             ) : (() => {
               const href = `/supplier/${data.slug}${tab.path}`
               return (
@@ -239,7 +243,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
                 <UploadIcon aria-hidden="true" className="size-12 text-brand" />
                 <h3 className="mt-4 text-xl font-semibold">Upload your first photos</h3>
                 <p className="mt-2 max-w-md text-muted-foreground">Show your best event work. Customers choose suppliers by their photos.</p>
-                <Button variant="outline" size="lg" className="mt-6" onClick={() => router.visit(`/supplier/${data.slug}/photos`)}>Add photos</Button>
+                <Button size="lg" className="mt-6" onClick={() => router.visit(`/supplier/${data.slug}/photos`)}>Add photos</Button>
               </div>
             ) : (
               <>
@@ -250,8 +254,9 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
                   {items.map((item) => {
                     const image = item.image.card ?? item.image.thumb
                     return image ? (
-                      <div key={item.id} className="relative">
-                        <img src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full rounded" />
+                      <div key={item.id} className="group relative overflow-hidden rounded bg-muted">
+                        <img src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full transition-transform duration-200 ease-out group-hover:scale-[1.02] motion-reduce:transition-none" />
+                        <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-200 ease-out group-hover:bg-black/15 motion-reduce:transition-none" />
                         {published && isPublicPhoto(item) && (
                           <button type="button" aria-label={`Share ${item.caption || 'this work'}`} onClick={() => setSharing({ photo: item.id })} className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                             <ShareIcon aria-hidden="true" className="size-5" />
@@ -272,10 +277,10 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       </ProfileLayout>
 
       {/* Only on the profile itself: over a work tab it would cover the forms and buttons (the Dashboard lists the next steps). */}
-      {!outlet && <ProfileChecklist
+      {!outlet && <div className="px-4 pb-8 empty:hidden sm:px-6 lg:p-0"><ProfileChecklist
         completeness={data.completeness}
         onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : EDIT_SECTION[key] ? edit(EDIT_SECTION[key]) : router.visit(`/supplier/${data.slug}/services`)}
-      />}
+      /></div>}
 
       {sharing && <ShareCardDialog slug={data.slug} photo={sharing.photo} onClose={() => setSharing(null)} />}
 
@@ -290,11 +295,17 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       </Dialog>
 
       <Dialog open={editAt !== null} onOpenChange={(open) => !open && closeEdit()}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl" onOpenAutoFocus={startAtSection}>
+        <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl" onOpenAutoFocus={startAtSection}>
           <UnsavedContext value={unsaved}>
-          <DialogHeader>
-            <DialogTitle>Edit profile info</DialogTitle>
-            <DialogDescription>Changes save per section. {data.status === 'published' ? 'Customers see them right away.' : 'Customers see your profile after it is reviewed and published.'}</DialogDescription>
+          {/* Sticky, so the title and Close stay reachable when the dialog opens scrolled to a section. */}
+          <DialogHeader className="sticky -top-4 z-10 -mx-4 -mt-4 flex-row items-start gap-2 border-b border-border bg-popover px-4 pt-4 pb-3">
+            <div className="grid min-w-0 flex-1 gap-2">
+              <DialogTitle>Edit profile info</DialogTitle>
+              <DialogDescription>Changes save per section. {data.status === 'published' ? 'Customers see them right away.' : 'Customers see your profile after it is reviewed and published.'}</DialogDescription>
+            </div>
+            <DialogClose asChild>
+              <Button variant="ghost" size="icon" className="-mt-3 -mr-3 size-11 shrink-0" aria-label="Close"><CloseIcon aria-hidden="true" /></Button>
+            </DialogClose>
           </DialogHeader>
           <div className="grid grid-cols-1 gap-6">
             <DetailsSection business={data} />

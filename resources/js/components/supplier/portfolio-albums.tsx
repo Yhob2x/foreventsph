@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { fieldClass } from '@/components/supplier/field-class'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -17,7 +18,7 @@ import {
 } from '@/lib/supplier/portfolio-api'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
-export const selectClass = 'h-11 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
+export const selectClass = `h-11 ${fieldClass}`
 const control = 'h-11 min-w-11'
 const emptyForm: AlbumInput = { title: '', description: null, event_type: null, location: null, event_month: null, category: null, service: null, visibility: 'visible', layout: 'gallery', tags: [] }
 const formatMonth = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'short', year: 'numeric' }) : null
@@ -195,7 +196,7 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="album-description">Description (optional)</Label>
-        <textarea id="album-description" maxLength={5000} rows={3} value={form.description ?? ''} onChange={(event) => set('description', event.target.value)} className="rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+        <textarea id="album-description" maxLength={5000} rows={3} value={form.description ?? ''} onChange={(event) => set('description', event.target.value)} className={`py-2 ${fieldClass}`} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-1.5">

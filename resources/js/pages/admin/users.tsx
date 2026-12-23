@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
-import { controlClass } from '@/components/admin/control-class'
+import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
 import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
@@ -19,6 +19,11 @@ const COLUMNS = [{ label: 'Name' }, { label: 'Role' }, { label: 'Status' }, { la
 const NO_FILTERS = { q: '', role: '', status: '', page: 1 }
 const roles = (user: AdminUser) => user.roles.map((role) => USER_ROLE_LABEL[role] ?? role).join(', ') || '—'
 const statusLabel = (status: AdminUser['status']) => (status === 'deactivated' ? 'Deleted by user' : humanize(status))
+/** Lists mask personal data (UI_UX_GUIDELINES §12); the audited View dialog shows the full address. */
+const maskEmail = (email: string) => {
+  const at = email.lastIndexOf('@')
+  return at > 0 ? `${email[0]}***${email.slice(at)}` : '***'
+}
 
 function UserDetails({ user, onChange }: { user: AdminUserDetail; onChange: () => void }) {
   const facts = [
@@ -138,12 +143,12 @@ export function AdminUsersPage() {
         <DataTable caption="Users" columns={COLUMNS}>
           {query.data.data.map((item) => (
             <Row key={item.id}>
-              <RowHeader><span className="break-words">{item.name}</span><span className="block text-sm font-normal break-all text-muted-foreground">{item.email}</span></RowHeader>
+              <RowHeader><span className="break-words">{item.name}</span><span className="block text-sm font-normal break-all text-muted-foreground">{maskEmail(item.email)}</span></RowHeader>
               <Cell label="Role">{roles(item)}</Cell>
               <Cell label="Status"><StatusPill status={item.status} label={statusLabel(item.status)} /></Cell>
               <Cell label="Joined" className="md:whitespace-nowrap">{formatDate(item.created_at)}</Cell>
               <Cell label="Last sign-in" className="md:whitespace-nowrap">{formatDate(item.last_login_at)}</Cell>
-              <ActionsCell><Button size="sm" variant="outline" className="h-11 md:h-9" aria-label={`View ${item.name}`} onClick={() => { change.reset(); setSelected(item) }}>View</Button></ActionsCell>
+              <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-label={`View ${item.name}`} onClick={() => { change.reset(); setSelected(item) }}>View</Button></ActionsCell>
             </Row>
           ))}
         </DataTable>
@@ -154,7 +159,7 @@ export function AdminUsersPage() {
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="break-words">{selected?.name}</DialogTitle>
-            <DialogDescription className="break-all">{selected?.email}</DialogDescription>
+            <DialogDescription className="break-all">{user?.email ?? (selected && maskEmail(selected.email))}</DialogDescription>
           </DialogHeader>
           {details.isError ? <FormAlert error={toApiError(details.error)} onRetry={() => void details.refetch()} />
             : user ? <UserDetails user={user} onChange={() => setDeciding(true)} /> : <LoadingRows label="Loading account…" rows={2} />}

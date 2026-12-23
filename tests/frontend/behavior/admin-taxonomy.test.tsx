@@ -119,6 +119,26 @@ describe('admin categories', () => {
     expect(within(cateringRow).getByRole('button', { name: 'Delete Catering' })).toBeInTheDocument()
   })
 
+  it('asks before deactivating a category suppliers use, and not before one nobody uses', async () => {
+    const user = userEvent.setup()
+    tx.listTaxonomy.mockResolvedValue([category({ supplier_count: 4 }), category({ slug: 'catering', name: 'Catering', supplier_count: 0 })])
+    tx.updateTaxonomy.mockResolvedValue(category())
+    renderRoute('/admin/taxonomy/categories')
+
+    await user.click(await screen.findByRole('button', { name: 'Deactivate Photography' }))
+    const confirm = await screen.findByRole('dialog')
+    expect(within(confirm).getByText(/4 suppliers lose this category in search/)).toBeInTheDocument()
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(tx.updateTaxonomy).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate Photography' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Deactivate category' }))
+    await waitFor(() => expect(tx.updateTaxonomy).toHaveBeenCalledWith('categories', 'photography', { is_active: false }))
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate Catering' }))
+    await waitFor(() => expect(tx.updateTaxonomy).toHaveBeenCalledWith('categories', 'catering', { is_active: false }))
+  })
+
   it('adds a category and shows server validation on the field', async () => {
     const user = userEvent.setup()
     tx.listTaxonomy.mockResolvedValue([category()])
@@ -251,6 +271,21 @@ describe('admin event types and locations', () => {
     await waitFor(() => expect(tx.updateAdminLocation).toHaveBeenCalledWith('himamaylan-city', { is_active: true }))
     expect(tx.listAdminLocations).toHaveBeenCalledWith({ type: undefined, active: '0', q: undefined })
     expect(screen.getByLabelText('Status')).toHaveValue('0')
+  })
+
+  it('lists active places first and shows the first 20 until asked for all', async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: 25 }, (_, n) => location({ slug: `place-${n}`, name: `Place ${n}`, is_active: n === 24 }))
+    tx.listAdminLocations.mockResolvedValue(many)
+    renderRoute('/admin/taxonomy/locations')
+
+    expect(await screen.findByText('25 places, 1 active')).toBeInTheDocument()
+    const rows = screen.getAllByRole('rowheader')
+    expect(rows).toHaveLength(20)
+    expect(rows[0]).toHaveTextContent('Place 24')
+    await user.click(screen.getByRole('button', { name: 'Show all 25 places' }))
+    expect(screen.getAllByRole('rowheader')).toHaveLength(25)
+    expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument()
   })
 
   it('explains how to load places when none are imported', async () => {

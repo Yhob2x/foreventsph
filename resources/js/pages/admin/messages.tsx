@@ -56,7 +56,13 @@ export function AdminMessagesPage() {
   const target = audience === 'supplier'
     ? { audience, supplier: supplierId, category: undefined, location: undefined }
     : { audience, supplier: undefined, category: category || undefined, location: location || undefined }
-  const ready = subject.trim() !== '' && body.trim() !== '' && (audience !== 'supplier' || supplier !== null)
+  // What still blocks Send, named next to the disabled button.
+  const missing = [
+    audience === 'supplier' && supplier === null && 'a supplier',
+    subject.trim() === '' && 'a subject',
+    body.trim() === '' && 'a message',
+  ].filter((item): item is string => !!item)
+  const ready = missing.length === 0
   const details = (error?.status === 422 && error.details && typeof error.details === 'object' ? error.details : {}) as Record<string, string[] | undefined>
   const fieldError = (name: string) => details[name]?.[0]
   const formError = error && !['audience', 'supplier', 'category', 'location', 'subject', 'body'].some((f) => fieldError(f)) ? error : null
@@ -159,7 +165,10 @@ export function AdminMessagesPage() {
         </div>
 
         {confirmCount === null ? (
-          <div><Button type="submit" size="lg" disabled={!ready || busy}>Send</Button></div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" size="lg" disabled={!ready || busy} aria-describedby={ready ? undefined : 'message-send-hint'}>Send</Button>
+            {!ready && <p id="message-send-hint" className="text-sm text-muted-foreground">Add {missing.join(', ').replace(/, ([^,]*)$/, ' and $1')} to send.</p>}
+          </div>
         ) : (
           <div className="grid gap-3 rounded-lg border border-primary/40 bg-accent p-4">
             <p role="status" className="text-sm font-medium">This will email {plural(confirmCount, 'supplier')}.</p>

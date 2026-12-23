@@ -44,6 +44,7 @@ describe('admin navigation and queue counts', () => {
     expect(within(nav).getByRole('link', { name: 'Publication review' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Event requests' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Open menu, 5 waiting' })).toBeInTheDocument()
 
     const main = screen.getByRole('main')
     expect(within(main).getByRole('link', { name: /Publication review.*Nothing waiting/ })).toBeInTheDocument()
@@ -54,7 +55,7 @@ describe('admin navigation and queue counts', () => {
     const user = userEvent.setup()
     review.listAuditLogs.mockResolvedValue(page(0))
     renderRoute('/admin')
-    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    await user.click(screen.getByRole('button', { name: /^Open menu/ }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Admin menu' })).getByRole('link', { name: 'Audit logs' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Audit logs' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

@@ -30,7 +30,9 @@ describe('admin users', () => {
   it('searches and filters, and offers a way back from an empty result', async () => {
     const user = userEvent.setup()
     renderRoute('/admin/users')
-    await screen.findByText('customer@example.test')
+    // Lists mask the email; the audited View dialog shows it in full.
+    await screen.findByText('c***@example.test')
+    expect(screen.queryByText('customer@example.test')).not.toBeInTheDocument()
     expect(api.getUser).not.toHaveBeenCalled()
 
     api.listUsers.mockResolvedValue(page([]))
@@ -41,7 +43,7 @@ describe('admin users', () => {
 
     api.listUsers.mockResolvedValue(page([row]))
     await user.click(await screen.findByRole('button', { name: 'Clear filters' }))
-    expect(await screen.findByText('customer@example.test')).toBeInTheDocument()
+    expect(await screen.findByText('c***@example.test')).toBeInTheDocument()
     expect(screen.getByLabelText('Name or email')).toHaveValue('')
   })
 
@@ -52,6 +54,7 @@ describe('admin users', () => {
     await user.click(await screen.findByRole('button', { name: 'View Test Customer' }))
     const dialog = await screen.findByRole('dialog', { name: 'Test Customer' })
     expect(await within(dialog).findByText('7')).toBeInTheDocument()
+    expect(within(dialog).getByText('customer@example.test')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Suspend account' }))
 
     const confirm = await screen.findByRole('dialog', { name: 'Suspend account' })

@@ -39,6 +39,8 @@ export function ShareCardDialog({ slug, photo, onClose }: { slug: string; /** Sh
   useEffect(() => {
     if (!card.data) return
     const url = URL.createObjectURL(card.data)
+    // The object URL is an outside resource: made and revoked here, so its state is set here too.
+    // oxlint-disable-next-line react/set-state-in-effect
     setPreview(url)
     return () => URL.revokeObjectURL(url)
   }, [card.data])

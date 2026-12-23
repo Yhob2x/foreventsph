@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader, type Column } from '@/components/admin/data-table'
-import { EmptyState, LoadingRows } from '@/components/admin/list-states'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -36,6 +37,8 @@ const COLUMNS: Column[] = [
  * Location activation (M13). Places come from the official PSGC import only (Negros);
  * admins switch them on as the service expands from Kabankalan City.
  */
+const FIRST_PLACES = 20
+
 export function AdminLocationsPage() {
   usePageTitle('Locations')
   const [params, setParams] = useSearchParams()
@@ -54,8 +57,25 @@ export function AdminLocationsPage() {
 
   const toggle = useMutation({
     mutationFn: (location: AdminLocation) => updateAdminLocation(location.slug, { is_active: !location.is_active }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: adminTaxonomyKey('locations') }),
+    onSuccess: (_, location) => {
+      setDone(`${location.name} ${location.is_active ? 'deactivated' : 'activated'}.`)
+      void queryClient.invalidateQueries({ queryKey: adminTaxonomyKey('locations') })
+    },
   })
+  const [hiding, setHiding] = useState<AdminLocation | null>(null)
+  const [done, setDone] = useState('')
+  // About 60 places as stacked cards made the phone page 15,000 px tall; a search or filter still covers them all.
+  const [showAll, setShowAll] = useState(false)
+  const saving = (location: AdminLocation) => toggle.isPending && toggle.variables?.slug === location.slug
+  // Hiding a place suppliers serve takes it out of search, so ask first.
+  const onToggle = (location: AdminLocation) => {
+    setDone('')
+    if (location.is_active && location.supplier_count > 0) setHiding(location)
+    else toggle.mutate(location)
+  }
+  // Active places first; sort() is stable, so the server's order holds within each group.
+  const places = [...(query.data ?? [])].sort((a, b) => Number(b.is_active) - Number(a.is_active))
+  const activeCount = places.filter((location) => location.is_active).length
 
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(params)
@@ -98,6 +118,7 @@ export function AdminLocationsPage() {
         </FilterBar>
       </form>
 
+      <Notice>{done}</Notice>
       {toggle.isError && <FormAlert error={toApiError(toggle.error)} />}
       {query.isPending && <LoadingRows label="Loading locations…" rows={6} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
@@ -108,8 +129,13 @@ export function AdminLocationsPage() {
       )}
 
       {query.isSuccess && query.data.length > 0 && (
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {places.length.toLocaleString('en-PH')} {places.length === 1 ? 'place' : 'places'}, {activeCount.toLocaleString('en-PH')} active
+        </p>
+      )}
+      {query.isSuccess && query.data.length > 0 && (
         <DataTable caption="Locations" columns={COLUMNS}>
-          {query.data.map((location) => (
+          {(showAll ? places : places.slice(0, FIRST_PLACES)).map((location) => (
             <Row key={location.slug}>
               <RowHeader>{location.name}</RowHeader>
               <Cell label="Type">{TYPE_LABEL[location.type]}</Cell>
@@ -122,16 +148,30 @@ export function AdminLocationsPage() {
                   size="sm"
                   className={rowButtonClass}
                   aria-label={`${location.is_active ? 'Deactivate' : 'Activate'} ${location.name}`}
-                  disabled={toggle.isPending}
-                  onClick={() => toggle.mutate(location)}
+                  disabled={saving(location)}
+                  onClick={() => onToggle(location)}
                 >
-                  {location.is_active ? 'Deactivate' : 'Activate'}
+                  {saving(location) ? 'Saving…' : location.is_active ? 'Deactivate' : 'Activate'}
                 </Button>
               </ActionsCell>
             </Row>
           ))}
         </DataTable>
       )}
+      {query.isSuccess && !showAll && places.length > FIRST_PLACES && (
+        <Button variant="outline" className="h-11 justify-self-start" onClick={() => setShowAll(true)}>Show all {places.length.toLocaleString('en-PH')} places</Button>
+      )}
+      <ConfirmDialog
+        open={hiding !== null}
+        title={`Hide ${hiding?.name}?`}
+        description={`Customers can no longer search it, and ${hiding?.supplier_count} ${hiding?.supplier_count === 1 ? 'supplier loses' : 'suppliers lose'} it as a service area in search. You can activate it again later.`}
+        confirmLabel="Deactivate place"
+        onConfirm={() => {
+          if (hiding) toggle.mutate(hiding)
+          setHiding(null)
+        }}
+        onClose={() => setHiding(null)}
+      />
     </AdminPage>
   )
 }

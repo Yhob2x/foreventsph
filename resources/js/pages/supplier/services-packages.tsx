@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SpecFields } from '@/components/supplier/attributes-section'
+import { fieldClass as inputClass } from '@/components/supplier/field-class'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -66,7 +67,7 @@ const emptyPackage: PackageForm = {
 }
 
 const fieldClass = 'grid gap-1.5'
-const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
+const selectClass = `h-11 ${inputClass}`
 /** Supplier-owned service catalogue and packages (M10). */
 export function SupplierServicesPackagesPage() {
   usePageTitle('Services and packages')
@@ -252,10 +253,9 @@ export function SupplierServicesPackagesPage() {
             Describe what your business offers and show indicative prices. Customers contact you directly; foreventsPh does not take payments.
           </p>
         </div>
-        <span className="text-sm text-muted-foreground">{active.name}</span>
       </div>
 
-      <div className="mt-8 grid gap-6">
+      <div className="mt-6 grid gap-6">
         <SectionCard id="services" title="Services" description="Individual services your business provides. Each service belongs to one of your selected categories.">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">{serviceItems.length} service{serviceItems.length === 1 ? '' : 's'}</p>
@@ -348,7 +348,7 @@ export function SupplierServicesPackagesPage() {
             </div>
             <div className={fieldClass}>
               <Label htmlFor="service-description">Description (optional)</Label>
-              <textarea id="service-description" maxLength={5000} rows={3} className="w-full rounded-md border border-input bg-background p-3 text-sm" value={serviceForm.description} onChange={(event) => setServiceForm({ ...serviceForm, description: event.target.value })} />
+              <textarea id="service-description" maxLength={5000} rows={3} className={`py-2 ${inputClass}`} value={serviceForm.description} onChange={(event) => setServiceForm({ ...serviceForm, description: event.target.value })} />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className={fieldClass}>
@@ -421,7 +421,7 @@ export function SupplierServicesPackagesPage() {
             </div>
             <div className={fieldClass}>
               <Label htmlFor="package-description">Description (optional)</Label>
-              <textarea id="package-description" maxLength={5000} rows={3} className="w-full rounded-md border border-input bg-background p-3 text-sm" value={packageForm.description} onChange={(event) => setPackageForm({ ...packageForm, description: event.target.value })} />
+              <textarea id="package-description" maxLength={5000} rows={3} className={`py-2 ${inputClass}`} value={packageForm.description} onChange={(event) => setPackageForm({ ...packageForm, description: event.target.value })} />
             </div>
             <div className={fieldClass}>
               <Label htmlFor="package-price-type">Pricing method</Label>
@@ -463,7 +463,7 @@ export function SupplierServicesPackagesPage() {
             </div>
             <div className={fieldClass}>
               <Label htmlFor="package-inclusions">{packagePresentation === 'menu' ? 'Menu and inclusions (one item per line)' : "What's included (one item per line)"}</Label>
-              <textarea id="package-inclusions" rows={4} maxLength={4000} className="w-full rounded-md border border-input bg-background p-3 text-sm" placeholder={packagePresentation === 'menu' ? 'Chicken inasal\nPancit\nWaiters and buffet setup' : 'Setup and cleanup\n8 hours of service\nFree delivery within the city'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />
+              <textarea id="package-inclusions" rows={4} maxLength={4000} className={`py-2 ${inputClass}`} placeholder={packagePresentation === 'menu' ? 'Chicken inasal\nPancit\nWaiters and buffet setup' : 'Setup and cleanup\n8 hours of service\nFree delivery within the city'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />
             </div>
             <SpecFields idPrefix="package-spec" definitions={definitionsFor('package_attributes', packageForm.category)} value={packageForm.specs} onChange={(specs) => setPackageForm({ ...packageForm, specs })} />
             {packageSave.isError && <FormAlert error={withFieldMessage(packageSave.error)} />}

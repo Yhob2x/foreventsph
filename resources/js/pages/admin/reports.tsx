@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
-import { controlClass } from '@/components/admin/control-class'
+import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
@@ -33,7 +33,7 @@ function ReportedMessage({ report }: { report: AdminReport }) {
   if (read.isSuccess) return <blockquote className="rounded bg-muted px-3 py-2 break-words whitespace-pre-line">{read.data}</blockquote>
   return (
     <div className="grid justify-items-start gap-2">
-      <Button size="sm" variant="outline" className="h-11 md:h-9" disabled={read.isPending} onClick={() => read.mutate()}>{read.isPending ? 'Loading…' : 'Read message'}</Button>
+      <Button size="sm" variant="outline" className={rowButtonClass} disabled={read.isPending} onClick={() => read.mutate()}>{read.isPending ? 'Loading…' : 'Read message'}</Button>
       <p className="text-muted-foreground">Private message. Reading it is recorded in the audit log.</p>
       {read.isError && <FormAlert error={toApiError(read.error)} />}
     </div>
@@ -72,10 +72,10 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
         {report.resolution_note && <p className="break-words"><span className="font-medium">Decision:</span> {report.resolution_note}</p>}
         {unresolved && (
           <div className="mt-auto flex flex-wrap gap-2 pt-3">
-            <Button size="sm" variant="outline" className="h-11 md:h-9" onClick={() => onDecide('dismiss')}>Dismiss</Button>
-            {item && item.moderation_status !== 'removed' && <Button size="sm" variant="destructive" className="h-11 md:h-9" onClick={() => onDecide('remove_item')}>Remove photo</Button>}
-            {message && !message.removed && <Button size="sm" variant="destructive" className="h-11 md:h-9" onClick={() => onDecide('remove_message')}>Remove message</Button>}
-            {supplier && message?.from !== 'customer' && <Button size="sm" variant="destructive" className="h-11 md:h-9" onClick={() => onDecide('suspend_supplier')}>Suspend supplier</Button>}
+            <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => onDecide('dismiss')}>Dismiss</Button>
+            {item && item.moderation_status !== 'removed' && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('remove_item')}>Remove photo</Button>}
+            {message && !message.removed && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('remove_message')}>Remove message</Button>}
+            {supplier && message?.from !== 'customer' && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('suspend_supplier')}>Suspend supplier</Button>}
           </div>
         )}
       </div>

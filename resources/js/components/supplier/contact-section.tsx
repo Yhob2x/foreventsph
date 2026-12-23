@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
+import { fieldClass } from '@/components/supplier/field-class'
 import { SavedNote, SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -133,7 +134,7 @@ export function ContactSection({ business, places }: { business: Business; place
           <Label htmlFor="biz-base">Where your business is based</Label>
           <select
             id="biz-base"
-            className="h-11 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className={`h-11 ${fieldClass}`}
             aria-invalid={errors.base_location ? true : undefined}
             aria-describedby={errors.base_location ? 'biz-base-error' : 'biz-base-hint'}
             {...register('base_location')}
