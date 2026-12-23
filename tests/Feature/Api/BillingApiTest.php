@@ -157,7 +157,7 @@ class BillingApiTest extends TestCase
         $this->assertSame(15, $this->supplier->portfolioItems()->count()); // Nothing deleted.
 
         $this->actingAs($this->admin)->postJson('/api/v1/admin/subscriptions/grant', ['supplier' => $this->supplier->slug, 'plan_code' => 'premium', 'days' => 30, 'reason' => 'Launch partner'])->assertCreated()
-            ->assertJsonPath('data.granted', true);
+            ->assertJsonPath('data.granted', true)->assertJsonPath('data.cancel_at_period_end', false);
         $this->assertSame(15, $this->visible());
     }
 

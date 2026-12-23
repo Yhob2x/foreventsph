@@ -52,5 +52,22 @@ test('E2E-11 and E2E-12 a supplier pays for Premium, an admin confirms it, then 
   await expect(strip.getByRole('link', { name }).first()).toBeVisible()
   await expect(strip.getByText('Featured', { exact: true }).first()).toBeVisible()
   const after = await (await page.request.get('/api/v1/suppliers?per_page=50')).json()
-  expect(after.data.map((s: { slug: string }) => s.slug)).toEqual(organic.data.map((s: { slug: string }) => s.slug))
+  // Other tests publish suppliers meanwhile, so only the ones listed before count.
+  const before = organic.data.map((s: { slug: string }) => s.slug)
+  expect(after.data.map((s: { slug: string }) => s.slug).filter((item: string) => before.includes(item))).toEqual(before)
+
+  // The admin ends that plan and gives another one without payment, through the real form and API.
+  await signIn(page, 'admin')
+  await page.goto('/admin/payments')
+  await page.getByRole('button', { name: `End plan of ${name} now` }).click()
+  const ending = page.getByRole('dialog', { name: 'End plan now' })
+  await ending.getByLabel('Reason').fill('Browser test')
+  await ending.getByRole('button', { name: 'End plan now' }).click()
+  await expect(page.getByText(`Ended the Premium plan of ${name}.`)).toBeVisible()
+  const give = page.getByRole('form', { name: 'Give a plan' })
+  await give.getByLabel('Find business').fill(name)
+  await give.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  await give.getByLabel('Reason').fill('Friend')
+  await give.getByRole('button', { name: 'Give plan' }).click()
+  await expect(page.getByText(`Gave Pro to ${name}.`)).toBeVisible()
 })

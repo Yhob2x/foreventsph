@@ -21,6 +21,9 @@ class SupplierSubscription extends Model
     /** Statuses that grant the plan (§10.3). */
     public const CURRENT = [SubscriptionStatus::Active, SubscriptionStatus::PastDue];
 
+    /** The database default, so a just-created plan answers false and not null. */
+    protected $attributes = ['cancel_at_period_end' => false];
+
     protected function casts(): array
     {
         return [
