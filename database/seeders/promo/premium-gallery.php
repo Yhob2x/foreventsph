@@ -1,3 +1,147 @@
 <?php
 
-return [];
+return [
+    'premium-cover-story' => [
+        'name' => 'Cover Story',
+        'description' => 'A dark magazine cover with your business name as the masthead and one photo filling the page.',
+        'tier' => 'premium', 'collection' => 'editorial', 'purpose' => 'portfolio', 'composition' => 'editorial_cover',
+        'look' => ['paper' => '#12110F', 'ink' => '#FBF7EF', 'muted' => '#CFC8BA', 'accent' => '#E2B65A', 'soft' => '#2B2823', 'font' => 'AbrilFatface-Regular'],
+        'copy' => [
+            'headline' => 'The celebration everyone remembers',
+            'subline' => 'A look inside our work, from the first idea to the last dance.',
+            'details' => ['Weddings and debuts', 'Birthdays and family days', 'Company events'],
+            'cta' => 'See our portfolio',
+        ],
+    ],
+    'premium-debut-issue' => [
+        'name' => 'The Debut Issue',
+        'description' => 'A bright framed cover for debut season bookings, with cover lines set on paper beside the photo.',
+        'tier' => 'premium', 'collection' => 'editorial', 'purpose' => 'booking', 'composition' => 'editorial_cover',
+        'look' => ['paper' => '#FBF4F2', 'ink' => '#3A1524', 'muted' => '#75505C', 'accent' => '#B8325E', 'soft' => '#F0D6D6', 'font' => 'Italiana-Regular'],
+        'copy' => [
+            'headline' => 'Turning eighteen, in her own style',
+            'subline' => 'Now taking bookings for debuts in {location} and nearby.',
+            'details' => ['The grand entrance', 'The eighteen roses', 'The first dance'],
+            'cta' => 'Ask about your date',
+        ],
+        'categories' => ['photography', 'videography', 'event-coordinators', 'event-styling-florists', 'hair-makeup'],
+    ],
+    'premium-wedding-story' => [
+        'name' => 'Wedding Story',
+        'description' => 'Three layered wedding photos with handwritten lettering, like a page from the couple’s album.',
+        'tier' => 'premium', 'collection' => 'signature', 'purpose' => 'portfolio', 'composition' => 'story_spread',
+        'look' => ['paper' => '#FCFAF6', 'ink' => '#2E2A25', 'muted' => '#676056', 'accent' => '#A0693F', 'soft' => '#EADFD0', 'font' => 'GreatVibes-Regular'],
+        'copy' => [
+            'headline' => 'The day, just as it felt',
+            'subline' => 'The quiet moments, the happy tears and everyone you love, kept in pictures.',
+        ],
+        'categories' => ['photography'],
+    ],
+    'premium-after-dark' => [
+        'name' => 'After Dark',
+        'description' => 'A deep blue spread for your newest shoot, with the main photo on the right and sharp Roman type.',
+        'tier' => 'premium', 'collection' => 'editorial', 'purpose' => 'new_work', 'composition' => 'story_spread',
+        'look' => ['paper' => '#101B2B', 'ink' => '#F4F1EA', 'muted' => '#B9C2CF', 'accent' => '#E39A6B', 'soft' => '#22344C', 'font' => 'Marcellus-Regular'],
+        'copy' => [
+            'headline' => 'New work, fresh from the camera',
+            'subline' => 'A few frames from our latest shoot. See more on our page.',
+        ],
+        'categories' => ['photography', 'videography'],
+    ],
+    'premium-feature-film' => [
+        'name' => 'Feature Film',
+        'description' => 'A widescreen frame and a strip of film for wedding and event videos.',
+        'tier' => 'premium', 'collection' => 'signature', 'purpose' => 'portfolio', 'composition' => 'film_strip',
+        'look' => ['paper' => '#17191C', 'ink' => '#F6F3EC', 'muted' => '#B7B6B0', 'accent' => '#D9482B', 'soft' => '#30343A', 'font' => 'Marcellus-Regular'],
+        'copy' => [
+            'headline' => 'Your day deserves the big screen',
+            'subline' => 'Event films with real voices, real laughter and all the feeling.',
+            'cta' => 'Watch our films',
+        ],
+        'categories' => ['videography'],
+    ],
+    'premium-grand-hall' => [
+        'name' => 'Grand Hall',
+        'description' => 'A panorama of your venue with a second view through a classic arch.',
+        'tier' => 'premium', 'collection' => 'signature', 'purpose' => 'introduction', 'composition' => 'grand_venue',
+        'look' => ['paper' => '#F7F4EC', 'ink' => '#1F3029', 'muted' => '#56635C', 'accent' => '#8C6A2F', 'soft' => '#DDD8C8', 'font' => 'Marcellus-Regular'],
+        'copy' => [
+            'headline' => 'A beautiful place to say yes',
+            'subline' => 'Room for your family, your friends and every happy moment in between.',
+            'cta' => 'Book a visit',
+        ],
+        'categories' => ['venues'],
+    ],
+    'premium-garden-arch' => [
+        'name' => 'Garden Arch',
+        'description' => 'Two arched photos wrapped in drawn greenery for florists and stylists.',
+        'tier' => 'premium', 'collection' => 'signature', 'purpose' => 'service', 'composition' => 'botanical_arch',
+        'look' => ['paper' => '#F8F7F0', 'ink' => '#26382B', 'muted' => '#586558', 'accent' => '#4F7350', 'soft' => '#DDE4D2', 'font' => 'DMSerifDisplay-Italic'],
+        'copy' => [
+            'headline' => 'Flowers that set the mood',
+            'subline' => 'Bouquets, tables and ceremony arches, arranged for your day.',
+            'cta' => 'Plan your flowers',
+        ],
+        'categories' => ['event-styling-florists'],
+    ],
+    'premium-velvet-valentine' => [
+        'name' => 'Velvet Valentine',
+        'description' => 'Deep red, hand lettering and drawn blossoms for flowers and dates around Valentine’s Day.',
+        'tier' => 'premium', 'collection' => 'seasons', 'purpose' => 'seasonal', 'composition' => 'botanical_arch',
+        'look' => ['paper' => '#3A0D18', 'ink' => '#FDEFEA', 'muted' => '#E5BDB9', 'accent' => '#E58A86', 'soft' => '#5A1B29', 'font' => 'GreatVibes-Regular'],
+        'copy' => [
+            'headline' => 'Say it with flowers',
+            'subline' => 'Valentine blooms and table settings, made with love in {location}.',
+            'cta' => 'Order for Valentine’s',
+        ],
+        'categories' => ['event-styling-florists'],
+        'available_from' => '2027-01-15', 'available_until' => '2027-02-14', 'repeats_yearly' => true,
+    ],
+    'premium-mood-board' => [
+        'name' => 'Stylist’s Board',
+        'description' => 'Five pinned photos with paint chips picked from your own pictures.',
+        'tier' => 'premium', 'collection' => 'signature', 'purpose' => 'introduction', 'composition' => 'mood_board',
+        'look' => ['paper' => '#FAF7F2', 'ink' => '#33291F', 'muted' => '#6B5F52', 'accent' => '#B4532F', 'soft' => '#EADCC9', 'font' => 'DMSerifDisplay-Regular'],
+        'copy' => [
+            'headline' => 'Every event starts with a palette',
+            'subline' => 'Tell us the feeling you want. We bring the colors, textures and flowers together.',
+        ],
+        'categories' => ['event-styling-florists', 'event-coordinators'],
+    ],
+    'premium-soft-glam' => [
+        'name' => 'Soft Glam',
+        'description' => 'An oval portrait and a round close-up in powder tones for hair and makeup artists.',
+        'tier' => 'premium', 'collection' => 'signature', 'purpose' => 'service', 'composition' => 'beauty_portrait',
+        'look' => ['paper' => '#FDF7F4', 'ink' => '#40212A', 'muted' => '#7A565D', 'accent' => '#A9596A', 'soft' => '#F2D9D3', 'font' => 'Italiana-Regular'],
+        'copy' => [
+            'headline' => 'You, at your most radiant',
+            'subline' => 'Hair and makeup for brides, debutantes and the people beside them.',
+            'cta' => 'Book a trial look',
+        ],
+        'categories' => ['hair-makeup'],
+    ],
+    'premium-christmas-season' => [
+        'name' => 'Paskong Pinoy',
+        'description' => 'Three photos hung like lanterns under a garland for the long Christmas season.',
+        'tier' => 'premium', 'collection' => 'seasons', 'purpose' => 'seasonal', 'composition' => 'season_campaign',
+        'look' => ['paper' => '#0F2A22', 'ink' => '#FBF4E4', 'muted' => '#CBD5C6', 'accent' => '#E0B252', 'soft' => '#1F4437', 'font' => 'GreatVibes-Regular'],
+        'copy' => [
+            'headline' => 'Merry Christmas, from our team to your family',
+            'subline' => 'Company parties, family reunions and Noche Buena at home. Let us help you prepare.',
+            'cta' => 'Plan your Christmas party',
+        ],
+        'available_from' => '2026-10-01', 'available_until' => '2027-01-06', 'repeats_yearly' => true,
+    ],
+    'premium-june-weddings' => [
+        'name' => 'June Weddings',
+        'description' => 'A light, leafy campaign for couples planning a June wedding.',
+        'tier' => 'premium', 'collection' => 'seasons', 'purpose' => 'seasonal', 'composition' => 'season_campaign',
+        'look' => ['paper' => '#FBFAF5', 'ink' => '#2C3A34', 'muted' => '#5E6A62', 'accent' => '#54714A', 'soft' => '#E3E8D8', 'font' => 'Italiana-Regular'],
+        'copy' => [
+            'headline' => 'Here’s to June weddings',
+            'subline' => 'Planning a June date in {location}? We would love to be part of it.',
+            'cta' => 'Tell us your date',
+        ],
+        'available_from' => '2027-03-01', 'available_until' => '2027-06-30', 'repeats_yearly' => true,
+    ],
+];

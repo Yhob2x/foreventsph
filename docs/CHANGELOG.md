@@ -2,6 +2,22 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-2.15 Promo Studio: free and premium templates (owner request)
+
+The request extends a "Supplier Promo Studio" that did not exist (only share cards, WP-2.14), so the studio itself is part of this work. Spec: `docs/superpowers/specs/2026-12-24-promo-studio-design.md`.
+
+- **Promo Studio tab** on the supplier's own profile: template library with tier, category and text filters, preview with the supplier's own details, editor, saved designs, and PNG or JPG download in square (1080 × 1080), portrait (1080 × 1350) and landscape (1200 × 630).
+- **44 templates on 27 layouts:** 19 free and 25 premium. Free and premium share no layout. All 12 supplier categories have a premium design made for them. Christmas, Valentine's and other seasons appear only in their months.
+- **Real content only:** name, logo, category, place and contacts come from the profile; texts can start from a real service or package; photos only from the supplier's public work. A photo hidden later disappears from saved designs too. No template contains a price, claim or testimonial.
+- **Access is decided on the server.** Pictures are drawn by GD after the plan check. Without premium access a premium template gives a 720 px watermarked preview; saving, changing and exporting answer `403 PREMIUM_REQUIRED`.
+- **Subscription state:** new table `supplier_subscriptions`; `EntitlementService` now uses a supplier's running subscription before the Free plan. It counts until the paid period ends (also when cancelled), or until the grace period ends after a failed payment. After that, saved premium designs stay, locked, and work again when access returns.
+- **Upgrade path without payments:** there is no checkout, paid plan or price yet. The studio says so, records the interest, and after activation a notification leads back to the wanted template. `php artisan subscriptions:activate {supplier} {plan} --until= --reason=` turns a plan on (audited).
+- **Admin, Promo templates:** create, edit with live preview, duplicate, publish and unpublish, seasons, collections, library picture and background artwork (private disk), and recorded use. Every change is audited. New permission `promo-templates.manage`.
+- **Recorded use:** views, selections, upgrade clicks, designs created and exports, per template and business. Creations and exports are recorded by the server only.
+- Four more open-licence fonts (Great Vibes, Abril Fatface, Italiana, Monoton). No new package and no paid service. `CardCanvas` now draws other sizes too; share cards are unchanged.
+- **Not built:** testimonial templates (no genuine reviews before Phase 5, BR-260); payments, plan editor and prices (Phase 4: OD-04, OD-05, OD-06); hiding photos over the Free limit when a subscription ends (BR-062, needed before paid plans are sold).
+- **Migrations:** `2026_12_24_100000_create_supplier_subscriptions_table`, `2026_12_24_110000_create_promo_studio_tables`. Both only add tables.
+
 ## 2026-12-23 - Production readiness and completeness audit (owner request)
 
 Four read-only audits (security, backend data, dead or fake functionality, production readiness), then fixes. No migration, no new dependency.

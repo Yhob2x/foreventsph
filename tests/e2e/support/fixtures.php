@@ -10,9 +10,15 @@ use App\Enums\SupplierMemberRole;
 use App\Models\Location;
 use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
+use App\Models\PromoTemplate;
+use App\Models\SubscriptionFeature;
+use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
+use App\Services\Promo\PromoStudioService;
+use App\Services\Subscriptions\SubscriptionService;
+use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
@@ -94,6 +100,16 @@ foreach ([$draft, $public] as $business) {
 }
 $rivalOwner = $user('rival@example.test', 'Test Rival', 'supplier');
 $rival->members()->attach($rivalOwner->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+// Rival Studio has a paid plan with premium promo templates (WP-2.15); Sample Studio stays on Free.
+$paid = SubscriptionPlan::create(['code' => 'e2e-paid', 'name' => 'Sample paid plan', 'is_default' => false, 'is_active' => true, 'is_public' => false]);
+foreach (SubscriptionCatalogueSeeder::FREE_LIMITS as $key => $value) {
+    $paid->limits()->create(['subscription_feature_id' => SubscriptionFeature::where('feature_key', $key)->value('id'), 'value' => $key === 'promo.premium_templates' ? 'true' : $value]);
+}
+app(SubscriptionService::class)->activate($rival, $paid, now()->addYear());
+// Drawn once and kept on the disk between runs: 40 first drawings would hold up the one server process.
+foreach (PromoTemplate::all() as $template) {
+    app(PromoStudioService::class)->sample($template);
+}
 $admin = $user('admin@example.test', 'Test Admin', 'super_admin');
 $users = ['supplier' => $owner, 'rival' => $rivalOwner, 'admin' => $admin];
 // One customer per browser project, so parallel runs do not share saved suppliers or appreciations.

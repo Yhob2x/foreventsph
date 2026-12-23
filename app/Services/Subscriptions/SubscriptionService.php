@@ -59,7 +59,7 @@ class SubscriptionService
         }
         $template = PromoTemplateEvent::query()->where('supplier_id', $supplier->id)->where('type', PromoEventType::Upgrade)
             ->latest('id')->with('template')->first()?->template;
-        InAppNotice::toSupplier($supplier, 'subscription_activated', 'Premium templates are ready',
+        InAppNotice::toSupplier($supplier, 'subscription.activated', 'Premium templates are ready',
             $template === null ? 'Your plan is active. Open Promo Studio to use every premium template.' : "Your plan is active. Continue with \"{$template->name}\".",
             'promo', $template === null ? [] : ['template' => $template->ulid]);
     }

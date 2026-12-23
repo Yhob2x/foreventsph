@@ -1,0 +1,254 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { AxiosError, AxiosHeaders } from 'axios'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiError } from '@/lib/api'
+import * as authApi from '@/lib/auth/api'
+import * as promo from '@/lib/supplier/promo-api'
+import * as shareCard from '@/lib/supplier/share-card'
+import { SupplierPromoPage } from '@/pages/supplier/promo'
+import { createMe } from '../fixtures/me'
+import { router, startTestPages } from '../support/inertia'
+
+vi.mock('@inertiajs/react', async () => {
+  const inertia = await import('../support/inertia')
+  Object.assign(inertia.router, { on: () => () => {} })
+  return inertia
+})
+vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
+vi.mock('@/lib/supplier/share-card', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/supplier/share-card')>()), downloadBlob: vi.fn() }))
+vi.mock('@/lib/supplier/promo-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supplier/promo-api')>()),
+  getStudio: vi.fn(), getTemplates: vi.fn(), getTemplate: vi.fn(), previewTemplate: vi.fn(), recordPromoEvent: vi.fn(),
+  getDesigns: vi.fn(), getDesign: vi.fn(), createDesign: vi.fn(), updateDesign: vi.fn(), deleteDesign: vi.fn(), exportDesign: vi.fn(),
+}))
+
+const server = vi.mocked(promo)
+const business = '01jfake0000000000000000001'
+
+/** Synthetic data for these tests only. */
+const template = (id: string, extra: Record<string, unknown> = {}) => promo.templateSchema.parse({
+  id, name: `Template ${id}`, description: null, tier: 'free', purpose: { key: 'service', name: 'Service promotion' }, collection: { slug: 'basics', name: 'Everyday basics' },
+  categories: [], ratios: [{ key: 'square', width: 1080, height: 1080 }, { key: 'portrait', width: 1080, height: 1350 }], formats: ['png', 'jpg'],
+  editable: { fields: ['headline', 'price', 'details'], photos: 2 }, preview_url: `/promo/templates/${id}/sample?v=1`, ...extra,
+})
+const everyday = template('free1', { name: 'Clean intro' })
+const catering = template('free2', { name: 'Menu board', categories: [{ slug: 'catering', name: 'Catering' }], collection: null })
+const luxe = template('prem1', { name: 'Luxury cover', tier: 'premium', categories: [{ slug: 'photography', name: 'Photography' }], collection: { slug: 'editorial', name: 'Editorial' } })
+const defaults: promo.PromoContent = {
+  headline: 'Hello', subline: null, body: null, price: '₱100', cta: null, details: [], photos: ['photo-a'], accent: null, show_logo: true, show_contact: true, show_qr: true,
+}
+const studio = (premium: boolean, access: Partial<promo.PromoStudio['access']> = {}) => promo.studioSchema.parse({
+  access: { premium, plan: premium ? { code: 'pro', name: 'Pro' } : { code: 'free', name: 'Free' }, ended_at: null, checkout_url: null, ...access },
+  categories: [{ slug: 'photography', name: 'Photography' }],
+  photos: [{ id: 'photo-a', url: '/a.webp', srcset: null, alt: 'Garden wedding' }, { id: 'photo-b', url: '/b.webp', srcset: null, alt: null }],
+  offers: [{ type: 'package', id: 'offer1', name: 'Gold package', content: { headline: 'Gold package', subline: null, body: null, price: null, details: ['Album'] } }],
+  profile: { public: true, has_logo: false, contacts: ['0917 000 0000'] },
+  limits: { headline: 70, subline: 120, body: 240, price: 40, cta: 40, details: 6, detail_length: 60 },
+})
+const design = (extra: Record<string, unknown> = {}) => promo.designSchema.parse({
+  id: 'design1', name: 'My promo', ratio: 'square', content: defaults, template: everyday, locked: false, updated_at: '2026-12-23T08:00:00Z', ...extra,
+})
+
+function open(query = '') {
+  startTestPages((url) => ({ component: 'supplier/profile', url, props: { slug: 'test-supplier' } }), `/supplier/test-supplier/promo${query}`)
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SupplierPromoPage /></QueryClientProvider>)
+  return userEvent.setup()
+}
+const search = () => router.state.location.search
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  URL.createObjectURL = vi.fn(() => 'blob:preview')
+  URL.revokeObjectURL = vi.fn()
+  vi.mocked(authApi.fetchMe).mockResolvedValue(createMe())
+  server.getStudio.mockResolvedValue(studio(false))
+  server.getTemplates.mockResolvedValue([everyday, catering, luxe])
+  server.getTemplate.mockImplementation(async (_, id) => ({ ...(id === luxe.id ? luxe : everyday), allowed: id !== luxe.id, defaults }))
+  server.previewTemplate.mockResolvedValue(new Blob(['jpg']))
+  server.recordPromoEvent.mockResolvedValue()
+  server.getDesigns.mockResolvedValue([])
+  server.getDesign.mockResolvedValue(design())
+  server.createDesign.mockResolvedValue(design())
+  server.updateDesign.mockResolvedValue(design())
+  server.deleteDesign.mockResolvedValue()
+  server.exportDesign.mockResolvedValue(new Blob(['png']))
+})
+
+describe('Promo Studio library', () => {
+  it('groups templates and filters them by tier, category and search', async () => {
+    const user = open()
+    expect(await screen.findByText('Your Free plan includes 2 free templates. Premium templates can be previewed.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Editorial' })).getByRole('button', { name: /Luxury cover.*Premium/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Free' }))
+    expect(screen.queryByRole('button', { name: /Luxury cover/ })).not.toBeInTheDocument()
+    expect(search()).toBe('?tier=free')
+
+    // The supplier's own category is a chip; a template without categories suits every one.
+    await user.click(screen.getByRole('button', { name: 'Photography' }))
+    expect(screen.getByRole('button', { name: /Clean intro/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Menu board/ })).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Search templates'), 'zzz')
+    expect(await screen.findByText('No templates match')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(await screen.findByRole('button', { name: /Menu board/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Search templates')).toHaveValue('')
+    expect(search()).toBe('')
+
+    await user.type(screen.getByLabelText('Search templates'), 'catering menu')
+    expect(await screen.findByText('1 template found')).toBeInTheDocument()
+  })
+
+  it('offers a retry when the library cannot load', async () => {
+    server.getTemplates.mockRejectedValueOnce(new ApiError({ status: 500, code: 'X', message: 'Server problem.' }))
+    const user = open()
+    expect(await screen.findByText('Server problem.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('button', { name: /Clean intro/ })).toBeInTheDocument()
+  })
+})
+
+describe('Promo Studio template preview', () => {
+  it('shows a free supplier what premium adds, and records the interest', async () => {
+    const user = open()
+    await user.click(await screen.findByRole('button', { name: /Luxury cover/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Luxury cover' })
+    expect(search()).toBe('?template=prem1')
+    expect(await within(dialog).findByText('This template needs premium access')).toBeInTheDocument()
+    expect(await within(dialog).findByRole('img', { name: 'Luxury cover with your business details' })).toHaveAttribute('src', 'blob:preview')
+    expect(within(dialog).getByText('1 premium template in the library today')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: /Use this template|Save|Download/ })).not.toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(/₱\d.*month/)
+
+    await user.click(within(dialog).getByRole('button', { name: 'I want premium access' }))
+    expect(await within(dialog).findByText(/Paid plans are not open yet/)).toHaveFocus()
+    expect(server.recordPromoEvent.mock.calls).toEqual([[business, 'prem1', 'view'], [business, 'prem1', 'upgrade']])
+  })
+
+  it('does not open the editor for a premium template by address', async () => {
+    open('?template=prem1&new=1')
+    expect(await screen.findByText('This template needs premium access')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+  })
+
+  it('continues to the editor from an activation notice', async () => {
+    server.getStudio.mockResolvedValue(studio(true))
+    server.getTemplate.mockResolvedValue({ ...luxe, allowed: true, defaults })
+    const user = open('?template=prem1')
+    await user.click(await screen.findByRole('radio', { name: /Portrait/ }))
+    await user.click(screen.getByRole('button', { name: 'Use this template' }))
+    expect(await screen.findByLabelText('Headline')).toHaveValue('Hello')
+    expect(screen.getByRole('radio', { name: /Portrait/ })).toBeChecked()
+    expect(search()).toBe('?template=prem1&new=1&shape=portrait')
+    expect(server.recordPromoEvent).toHaveBeenCalledWith(business, 'prem1', 'select')
+  })
+})
+
+describe('Promo Studio editor', () => {
+  it('saves a new design, then exports it, and saves again only after a change', async () => {
+    const user = open('?template=free1&new=1')
+    const headline = await screen.findByLabelText('Headline')
+    expect(screen.queryByLabelText('Call to action')).not.toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Show logo' })).toBeDisabled()
+    await user.clear(headline)
+    await user.type(headline, 'Debut offer')
+    await user.click(screen.getByRole('button', { name: 'Add inclusion' }))
+    expect(screen.getByLabelText('Inclusion 1')).toHaveFocus()
+    await user.keyboard('Same day edit')
+    await user.click(screen.getByRole('checkbox', { name: /Photo 2/ }))
+    await user.click(screen.getByRole('radio', { name: 'Teal' }))
+
+    await user.click(screen.getByRole('button', { name: 'Download PNG' }))
+    await waitFor(() => expect(shareCard.downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'test-supplier-square.png'))
+    expect(server.createDesign).toHaveBeenCalledWith(business, {
+      template: 'free1', name: 'Clean intro', ratio: 'square',
+      content: { ...defaults, headline: 'Debut offer', details: ['Same day edit'], photos: ['photo-a', 'photo-b'], accent: '#0F6E73' },
+    })
+    expect(server.exportDesign).toHaveBeenCalledWith(business, 'design1', 'png')
+    // The address now opens the saved design; the form stays open as it is.
+    expect(search()).toBe('?design=design1')
+    expect(screen.getByLabelText('Headline')).toHaveValue('Debut offer')
+
+    await user.click(screen.getByRole('button', { name: 'Download JPG' }))
+    await waitFor(() => expect(server.exportDesign).toHaveBeenCalledTimes(2))
+    expect(server.updateDesign).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Headline'), '!')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Design saved.')).toBeInTheDocument()
+    expect(server.updateDesign).toHaveBeenCalledWith(business, 'design1', expect.objectContaining({ content: expect.objectContaining({ headline: 'Debut offer!' }) }))
+    expect(server.createDesign).toHaveBeenCalledTimes(1)
+  })
+
+  it('draws again after a pause in typing, never for unchanged content', async () => {
+    const user = open('?design=design1')
+    const headline = await screen.findByLabelText('Headline')
+    await waitFor(() => expect(server.previewTemplate).toHaveBeenCalledTimes(1))
+    await user.type(headline, ' you ')
+    await waitFor(() => expect(server.previewTemplate).toHaveBeenCalledTimes(2), { timeout: 2000 })
+    expect(server.previewTemplate.mock.lastCall![2].content.headline).toBe('Hello you')
+    await user.type(headline, ' ')
+    await new Promise((done) => setTimeout(done, 900))
+    expect(server.previewTemplate).toHaveBeenCalledTimes(2)
+  })
+
+  it('fills in an offer without keeping the old price, and asks before unsaved changes are lost', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const user = open('?design=design1')
+    await user.selectOptions(await screen.findByLabelText('Fill from a service or package'), 'Gold package (package)')
+    await user.click(screen.getByRole('button', { name: 'Fill in' }))
+    expect(screen.getByLabelText('Headline')).toHaveValue('Gold package')
+    expect(screen.getByLabelText('Price')).toHaveValue('')
+    expect(screen.getByLabelText('Inclusion 1')).toHaveValue('Album')
+
+    await user.click(screen.getByRole('button', { name: 'My designs' }))
+    expect(ask).toHaveBeenCalledOnce()
+    expect(search()).toBe('?design=design1')
+
+    // The browser's Back button: refused, so the editor's address comes back.
+    window.history.replaceState(null, '', '/supplier/test-supplier/promo')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(window.location.search).toBe('?design=design1')
+    ask.mockRestore()
+  })
+})
+
+describe('Promo Studio saved designs', () => {
+  it('keeps a locked design for viewing and deleting only', async () => {
+    const locked = design({ template: luxe, locked: true })
+    server.getStudio.mockResolvedValue(studio(false, { ended_at: '2026-12-01T00:00:00Z' }))
+    server.getDesigns.mockResolvedValue([locked])
+    server.getDesign.mockResolvedValue(locked)
+    const user = open('?view=designs')
+    expect(await screen.findByText('Premium access ended. Your design is kept.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'My designs (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Download|Open/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'I want premium access: My promo' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'View My promo' }))
+    expect(await screen.findByText(/Your paid plan ended on/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Save|Download/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Delete design' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete design' }))
+    await waitFor(() => expect(server.deleteDesign).toHaveBeenCalledWith(business, 'design1'))
+    await waitFor(() => expect(search()).toBe('?view=designs'))
+  })
+})
+
+describe('Promo Studio pictures', () => {
+  it('reads the message out of an error that arrives as a Blob', async () => {
+    const { exportDesign } = await vi.importActual<typeof promo>('@/lib/supplier/promo-api')
+    const refuse = (status: number, body: unknown) => vi.spyOn(api, 'post').mockRejectedValueOnce(new AxiosError('failed', undefined, undefined, undefined, {
+      status, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data: new Blob([JSON.stringify(body)]),
+    }))
+    refuse(403, { error: { code: 'PREMIUM_REQUIRED', message: 'This is a premium template.' } })
+    await expect(exportDesign(business, 'design1', 'png')).rejects.toMatchObject({ status: 403, code: 'PREMIUM_REQUIRED', message: 'This is a premium template.' })
+    refuse(429, {})
+    await expect(exportDesign(business, 'design1', 'png')).rejects.toMatchObject({ status: 429, message: expect.stringContaining('Wait a moment') })
+  })
+})

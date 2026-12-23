@@ -276,6 +276,7 @@ Blueprint §13 names the policies Supplier, PortfolioItem, Package, Inquiry, Eve
 | `users.manage` | admin | View/suspend/reinstate users |
 | `privacy-requests.manage` | admin | Data-subject requests |
 | `analytics.platform` | admin | Platform KPIs |
+| `promo-templates.manage` | admin | Promo Studio templates, collections and template use (WP-2.15) |
 | `plans.manage` | admin [R] (owner may restrict to super_admin) | Plans, features, limits |
 | `payments.manage` | admin | Confirm/reject/refund payments, subscription adjustments, credit adjustments |
 | `featured.manage` | admin | Featured placements |

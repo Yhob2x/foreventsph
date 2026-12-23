@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController
 use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSettingsController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
 use App\Http\Controllers\Api\Admin\PortfolioModerationController as AdminPortfolioModerationController;
+use App\Http\Controllers\Api\Admin\PromoCollectionController as AdminPromoCollectionController;
+use App\Http\Controllers\Api\Admin\PromoTemplateController as AdminPromoTemplateController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
@@ -304,6 +306,29 @@ Route::prefix('v1')
             ->group(function () {
                 Route::get('/matching-settings', [AdminMatchingSettingsController::class, 'show'])->name('matching-settings.show');
                 Route::put('/matching-settings', [AdminMatchingSettingsController::class, 'update'])->name('matching-settings.update');
+            });
+
+        // Promo Studio template manager (WP-2.15). Files are on the private disk and never get a public address.
+        Route::prefix('admin/promo')->name('admin.promo.')
+            ->middleware(['auth:sanctum', 'active', 'can:promo-templates.manage'])
+            ->group(function () {
+                Route::get('/options', [AdminPromoTemplateController::class, 'options'])->name('options');
+                Route::post('/preview', [AdminPromoTemplateController::class, 'preview'])->middleware('throttle:promo-renders')->name('preview');
+                Route::get('/templates', [AdminPromoTemplateController::class, 'index'])->name('templates.index');
+                Route::post('/templates', [AdminPromoTemplateController::class, 'store'])->name('templates.store');
+                Route::patch('/templates/{template:ulid}', [AdminPromoTemplateController::class, 'update'])->name('templates.update');
+                Route::post('/templates/{template:ulid}/publish', [AdminPromoTemplateController::class, 'publish'])->name('templates.publish');
+                Route::post('/templates/{template:ulid}/unpublish', [AdminPromoTemplateController::class, 'unpublish'])->name('templates.unpublish');
+                Route::post('/templates/{template:ulid}/duplicate', [AdminPromoTemplateController::class, 'duplicate'])->name('templates.duplicate');
+                Route::post('/templates/{template:ulid}/preview-image', [AdminPromoTemplateController::class, 'upload'])->defaults('file', 'preview')->middleware('throttle:uploads')->name('templates.preview-image.store');
+                Route::delete('/templates/{template:ulid}/preview-image', [AdminPromoTemplateController::class, 'removeFile'])->defaults('file', 'preview')->name('templates.preview-image.destroy');
+                Route::get('/templates/{template:ulid}/artwork', [AdminPromoTemplateController::class, 'artwork'])->name('templates.artwork');
+                Route::post('/templates/{template:ulid}/artwork', [AdminPromoTemplateController::class, 'upload'])->defaults('file', 'artwork')->middleware('throttle:uploads')->name('templates.artwork.store');
+                Route::delete('/templates/{template:ulid}/artwork', [AdminPromoTemplateController::class, 'removeFile'])->defaults('file', 'artwork')->name('templates.artwork.destroy');
+                Route::get('/collections', [AdminPromoCollectionController::class, 'index'])->name('collections.index');
+                Route::post('/collections', [AdminPromoCollectionController::class, 'store'])->name('collections.store');
+                Route::patch('/collections/{collection:ulid}', [AdminPromoCollectionController::class, 'update'])->name('collections.update');
+                Route::delete('/collections/{collection:ulid}', [AdminPromoCollectionController::class, 'destroy'])->name('collections.destroy');
             });
 
         // User accounts (M33).

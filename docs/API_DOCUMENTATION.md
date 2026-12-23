@@ -734,6 +734,30 @@ Database channel on the existing `notifications` table; **no email** (OD-16 open
 - `403` for your own account, or for an admin account without `admins.manage`. `409 USER_STATUS_CHANGED` when the account is not in the expected state, including accounts deleted by their owner.
 - Suspension ends the person's sessions at their next request. It does not hide their business; suspend that separately.
 
+### 5.19 Promo Studio — implemented (WP-2.15)
+
+Supplier members only (`404` for others), under `/supplier/businesses/{supplier}/promo`:
+
+- `GET /`: `access` (`premium`, `plan`, `ended_at`, `checkout_url`: null until payments exist), the supplier's `categories`, public `photos`, `offers` (services and packages as ready text), `profile`, text `limits`.
+- `GET /templates`: every template that is published and in season. `GET /templates/{template}` adds `allowed` and `defaults` (starting content). Layout settings, artwork and file paths are never returned.
+- `POST /templates/{template}/preview`: `{ ratio, content }`, returns a 720 px JPEG, watermarked without access.
+- `POST /templates/{template}/events`: `{ type: view | select | upgrade }`, `204`. Creations and exports are recorded by the server.
+- `GET|POST /designs`, `GET|PATCH|DELETE /designs/{design}`, `GET /designs/{design}/preview` (JPEG). At most 100 designs per business (`409 DESIGN_LIMIT_REACHED`).
+- `POST /designs/{design}/export`: `{ format: png | jpg }`, returns the full-size picture.
+- `content`: `headline` (70), `subline` (120), `body` (240), `price` (40), `cta` (40), `details` (6 lines of 60), `photos` (own public photo ids, up to the layout's number), `accent` (`#RRGGBB`), `show_logo`, `show_contact`, `show_qr`.
+- `403 PREMIUM_REQUIRED` when saving, changing or exporting a premium template without the plan feature `promo.premium_templates`; `409 SUPPLIER_SUSPENDED`. Limits: `promo-renders` 40 a minute (previews and exports), `promo-images` 300 a minute.
+
+`GET /promo/templates/{template}/sample` (`routes/web.php`, signed in): the 540 px library picture with placeholder content. Suppliers get it while the template is live or used by one of their designs; admins always.
+
+Admin, `can:promo-templates.manage`, under `/admin/promo`:
+
+- `GET /options`; `POST /preview` (unsaved settings, JPEG).
+- `GET /templates?days=30|90|all` (with recorded `usage`), `POST /templates` (always a draft), `PATCH /templates/{template}`, `POST /templates/{template}/publish|unpublish|duplicate`.
+- `POST|DELETE /templates/{template}/preview-image`, `GET|POST|DELETE /templates/{template}/artwork`: field `image`, JPG, PNG or WebP, 8 MB and 6000 px a side at most, stored again as JPEG on the private disk.
+- `GET|POST /collections`, `PATCH|DELETE /collections/{collection}` (`409 COLLECTION_IN_USE` while it has templates).
+
+Notification: `subscription.activated`. Tests: `PromoStudioApiTest`, `AdminPromoTemplatesApiTest`, `PromoTemplateSeedTest`.
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.

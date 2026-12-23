@@ -121,7 +121,7 @@ abstract class PromoPainter
     /** Round logo with a ring. Draws nothing without a logo and returns whether it drew. */
     protected function logo(float $x, float $y, float $size, string $ring): bool
     {
-        if ($this->content->logo === null) {
+        if ($this->content->logo === null || $size <= 0) {
             return false;
         }
         $this->c->circle($x + $size / 2, $y + $size / 2, $size / 2 + 2, $ring);

@@ -108,12 +108,12 @@ final class PromoStudioService
         if ($template->preview_path !== null && ($bytes = $disk->get($template->preview_path)) !== null) {
             return $bytes;
         }
-        $path = "promo/samples/{$template->ulid}/{$this->version($template)}.jpg";
+        // Named after what it shows, so copies share one file. shortcut: pictures of older settings stay (about 40 KB each).
+        $path = "promo/samples/{$this->version($template)}.jpg";
         if ($disk->exists($path) && ($bytes = $disk->get($path)) !== null) {
             return $bytes;
         }
         $bytes = $this->drawSample($template);
-        $disk->deleteDirectory("promo/samples/{$template->ulid}"); // older versions
         $disk->put($path, $bytes);
 
         return $bytes;
@@ -130,7 +130,7 @@ final class PromoStudioService
     /** Changes whenever the library picture does. */
     public function version(PromoTemplate $template): string
     {
-        return substr(hash('sha256', json_encode([PromoRenderer::VERSION, $template->composition, $template->look, $template->copy, $template->ratios[0], $template->preview_path, $template->artwork_path], JSON_THROW_ON_ERROR)), 0, 12);
+        return substr(hash('sha256', json_encode([PromoRenderer::VERSION, config('app.url'), $template->composition, $template->look, $template->copy, $template->ratios[0], $template->preview_path, $template->artwork_path], JSON_THROW_ON_ERROR)), 0, 12);
     }
 
     private function draw(PromoTemplate $template, PromoContent $content, PromoRatio $ratio, string $format, ?string $accent, ?int $width = null, ?string $watermark = null): string

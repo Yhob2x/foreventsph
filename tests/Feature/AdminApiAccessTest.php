@@ -18,6 +18,7 @@ class AdminApiAccessTest extends TestCase
     public function test_only_admins_reach_the_admin_api(): void
     {
         $this->seed(RoleSeeder::class);
+        config(['app.api_rate_limit' => 1000]); // more routes than one user may call in a minute
         // Without record lookup a made-up id reaches the permission check instead of a 404.
         $this->withoutMiddleware(SubstituteBindings::class);
         $routes = collect(Router::getRoutes()->getRoutes())->filter(fn (Route $route): bool => str_starts_with($route->uri(), 'api/v1/admin/'));

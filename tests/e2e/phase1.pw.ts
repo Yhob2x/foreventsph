@@ -525,6 +525,72 @@ test('an admin suspends an account, which signs that person out, and reinstates 
   await expect(page.getByText(`${name} is active again.`)).toBeVisible()
 })
 
+async function openTemplate(page: Page, name: string) {
+  await page.getByLabel('Search templates').fill(name)
+  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  const dialog = page.getByRole('dialog', { name })
+  await expect(dialog.getByRole('img', { name: `${name} with your business details` })).toBeVisible()
+  return dialog
+}
+
+async function downloadPng(page: Page) {
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PNG' }).click()])
+  const bytes = await readFile((await file.path())!)
+  expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
+}
+
+test('E2E-14 a Free supplier makes, saves and downloads a free promo, and only previews a premium one', async ({ page }) => {
+  test.slow() // two templates, a save and a full-size drawing
+  const name = `E2E-14 ${test.info().project.name}`
+  await open(page, 'supplier', '/supplier/promo')
+  await expect(page).toHaveURL(/\/supplier\/sample-studio\/promo/)
+  const free = await openTemplate(page, 'Now booking')
+  await free.getByRole('button', { name: 'Use this template' }).click()
+  await page.getByLabel('Design name').fill(name)
+  await page.getByLabel('Headline').fill('Hello from the browser test')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Design saved.')).toBeVisible()
+  expect(await downloadPng(page)).toEqual({ width: 1080, height: 1080 })
+
+  await page.goto('/supplier/sample-studio/promo?view=designs')
+  await page.getByRole('button', { name: `Open ${name}` }).click()
+  await expect(page.getByLabel('Headline')).toHaveValue('Hello from the browser test')
+
+  await page.goto('/supplier/sample-studio/promo')
+  const premium = await openTemplate(page, 'Grand Hall')
+  await expect(premium.getByRole('heading', { name: 'This template needs premium access' })).toBeVisible()
+  await expect(premium.getByRole('button', { name: 'Use this template' })).toHaveCount(0)
+  await premium.getByRole('button', { name: 'I want premium access' }).click()
+  await expect(premium.getByText(/Paid plans are not open yet/)).toBeVisible()
+})
+
+test('E2E-15 a supplier with a paid plan saves and downloads a premium promo', async ({ page }) => {
+  await open(page, 'rival', '/supplier/rival-studio/promo')
+  const premium = await openTemplate(page, 'Grand Hall')
+  await premium.getByRole('button', { name: 'Use this template' }).click()
+  await page.getByLabel('Design name').fill(`E2E-15 ${test.info().project.name}`)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Design saved.')).toBeVisible()
+  expect(await downloadPng(page)).toEqual({ width: 1080, height: 1080 })
+})
+
+test('E2E-16 the admin duplicates, publishes and unpublishes a promo template', async ({ page }) => {
+  // Each browser project copies its own template, so the parallel runs do not meet.
+  const source = test.info().project.name === 'phone' ? 'Contact card' : 'Hello there'
+  const copy = `${source} copy`
+  await open(page, 'admin', '/admin/promo-templates')
+  await page.getByLabel('Search').fill(source)
+  await page.getByRole('button', { name: `Duplicate ${source}`, exact: true }).click()
+  // The draft stays open so pictures can be added.
+  await expect(page.getByRole('dialog', { name: 'Edit template' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: `Publish ${copy}`, exact: true }).click()
+  await page.getByRole('button', { name: `Unpublish ${copy}`, exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Unpublish/ }).click()
+  await expect(page.getByRole('button', { name: `Publish ${copy}`, exact: true })).toBeVisible()
+})
+
 const pages: [Role, string][] = [
   ['guest', '/'], ['guest', '/?view=suppliers'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
@@ -534,6 +600,7 @@ const pages: [Role, string][] = [
   ['admin', '/admin/event-requests'], ['customer', '/account/notifications'], ['supplier', '/supplier/sample-studio-0/leads'], ['guest', '/categories/photography'],
   ['guest', '/locations/kabankalan-city'], ['supplier', '/supplier/sample-studio/dashboard'], ['admin', '/admin/messages'],
   ['admin', '/admin/taxonomy/categories'], ['admin', '/admin/users'], ['supplier', '/supplier/sample-studio/leads'], ['admin', '/admin/kpis'],
+  ['supplier', '/supplier/sample-studio/promo'], ['admin', '/admin/promo-templates'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {
