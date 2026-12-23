@@ -51,8 +51,8 @@ export function ActivityCard({ businessId }: { businessId: string }) {
     )
   }
   return (
-    <section aria-labelledby="activity-heading" className="mt-6">
-      <h4 id="activity-heading" className="mb-3 font-medium">Activity</h4>
+    <section aria-labelledby="activity-heading" className="mt-8">
+      <h3 id="activity-heading" className="mb-3 text-lg font-medium">Activity</h3>
       {body}
     </section>
   )

@@ -112,6 +112,8 @@ Route::prefix('v1')
         Route::get('/suppliers/{supplier:slug}', [SupplierDiscoveryController::class, 'show'])->name('suppliers.show');
         Route::post('/suppliers/{supplier:slug}/views', [SupplierActivityController::class, 'view'])->middleware('throttle:views')->name('suppliers.views.store');
         Route::post('/suppliers/{supplier:slug}/contact-clicks', [SupplierActivityController::class, 'contact'])->middleware('throttle:contact-clicks')->name('suppliers.contact-clicks.store');
+        // Visits through a shared link (?ref=share-…); private count, same de-duplication as profile views.
+        Route::post('/suppliers/{supplier:slug}/share-visits', [SupplierActivityController::class, 'share'])->middleware('throttle:views')->name('suppliers.share-visits.store');
         Route::post('/suppliers/{supplier:slug}/inquiries', [SupplierInquiryController::class, 'store'])
             ->middleware('throttle:inquiries')->name('suppliers.inquiries.store');
         // Content reports (WP-2.11): guests or signed-in users, publicly visible targets only.
@@ -356,6 +358,7 @@ Route::prefix('v1')
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');
                 // "Best of the month" (owner request 2026-12-24).
                 Route::get('/monthly-rankings/{month}', [AdminMonthlyRankingController::class, 'show'])->name('monthly-rankings.show');
+                Route::get('/monthly-rankings/{month}/recap', [AdminMonthlyRankingController::class, 'recap'])->name('monthly-rankings.recap');
                 Route::post('/monthly-rankings/{month}/items/{item:ulid}/exclude', [AdminMonthlyRankingController::class, 'exclude'])->name('monthly-rankings.exclude');
                 Route::delete('/monthly-rankings/{month}/items/{item:ulid}/exclude', [AdminMonthlyRankingController::class, 'restore'])->name('monthly-rankings.restore');
                 Route::post('/monthly-rankings/{month}/publish', [AdminMonthlyRankingController::class, 'publish'])->name('monthly-rankings.publish');

@@ -21,7 +21,10 @@ export async function shareLink(title: string, url: string, copyUrl = url): Prom
   return (await copyToClipboard(copyUrl)) ? 'Link copied' : 'Copy failed'
 }
 
-/** The server's preview page: it carries Open Graph tags (Facebook does not run the app) and redirects to the profile. */
+/**
+ * The server's preview page: it carries Open Graph tags (Facebook does not run the app) and redirects to the profile.
+ * `ref=share-profile` lets the profile count the visit for the supplier's private "Your shares" line.
+ */
 export function supplierShareUrl(slug: string, photoId?: string) {
-  return `${window.location.origin}/share/suppliers/${encodeURIComponent(slug)}${photoId ? `?photo=${encodeURIComponent(photoId)}` : ''}`
+  return `${window.location.origin}/share/suppliers/${encodeURIComponent(slug)}?${photoId ? `photo=${encodeURIComponent(photoId)}&` : ''}ref=share-profile`
 }

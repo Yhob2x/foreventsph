@@ -46,6 +46,8 @@ The owner approved converting the two apps into one traditional Laravel app (ADR
 
 ## 1. Current state
 
+> **2026-12-24, Recognition tab and engagement perks (branch `perks`, not merged, not pushed):** supplier Recognition tab, share-visit counting, "More top …" strip on shared links, website rank badge, admin monthly recap kit, premium Promo templates while ranked. See `docs/CHANGELOG.md`. Owner, after merging: `php artisan migrate` (adds `supplier_daily_stats.share_visits`).
+
 > **2026-12-24, supplier rankings (branch `rankings`, not merged, not pushed):** `/rankings` hub and four lists with fairness rules, "Your rankings" on the dashboard, share card and page, Admin → Rankings review. See `docs/CHANGELOG.md`. Owner, after merging: `php artisan migrate` (additive). Schedule adds hourly `rankings:flag-spikes`.
 
 > **2026-12-24, plan value work merged into local `main` (not pushed):** plan limits 12/30/60, catalog item photos, team members (owner/editor, invite links), analytics CSV and trends, Promo story shape and captions, transportation category, Best of the month (admin-published). See `docs/CHANGELOG.md` 2026-12-24. Owner, after pulling: `php artisan migrate`, then `php artisan db:seed --class=PromoTemplateSeeder`. Open owner confirmations: appreciations used for the monthly list only; inquiry close never counts as a reply unless "I already replied" is ticked. Browser tests not run since.

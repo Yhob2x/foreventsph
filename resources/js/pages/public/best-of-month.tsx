@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { usePublicSeo } from '@/hooks/use-public-seo'
+import { useSearchParams } from '@/hooks/use-search-params'
 import type { RankingEntry } from '@/lib/admin/monthly-ranking-api'
 
 type Props = { month: string; title: string; label: string; entries: RankingEntry[] }
@@ -7,6 +8,9 @@ type Props = { month: string; title: string; label: string; entries: RankingEntr
 /** Published "Best of the month" (owner request 2026-12-24). The server sends the frozen list; unpublished months are 404. */
 export function BestOfMonthPage({ title, label, entries }: Props) {
   usePublicSeo(title, `The most appreciated event work on foreventsPh during ${label}.`)
+  // Opened from a shared link: carry it on, so a visit to a supplier counts for their private "Your shares".
+  const [params] = useSearchParams()
+  const ref = params.get('ref') === 'share-bestof' ? '?ref=share-bestof' : ''
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 pb-16 sm:px-6 lg:px-8">
@@ -30,10 +34,11 @@ export function BestOfMonthPage({ title, label, entries }: Props) {
               <div className="mt-3 flex items-start gap-3">
                 <span aria-label={`Rank ${entry.rank}`} className="w-9 shrink-0 text-3xl leading-none font-bold tracking-tight text-brand-strong tabular-nums">{entry.rank}</span>
                 <div className="min-w-0">
-                  <Link href={`/suppliers/${encodeURIComponent(entry.supplier.slug)}`} className="block truncate font-semibold hover:underline">{entry.supplier.name}</Link>
+                  <Link href={`/suppliers/${encodeURIComponent(entry.supplier.slug)}${ref}`} className="block truncate font-semibold hover:underline">{entry.supplier.name}</Link>
                   <p className="text-sm text-muted-foreground">
                     {[entry.supplier.category, `${entry.appreciations} ${entry.appreciations === 1 ? 'appreciation' : 'appreciations'} in ${label}`].filter(Boolean).join(' · ')}
                   </p>
+                  <p className="text-xs text-muted-foreground">Ranked #{entry.rank}, Best of {label}. Never paid for.</p>
                 </div>
               </div>
             </li>

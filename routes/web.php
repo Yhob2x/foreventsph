@@ -106,7 +106,7 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
     // Team notices link here (audit R13).
     Route::get('/team', [PageController::class, 'supplierTab'])->defaults('tab', 'team');
     Route::get('/{slug}/{tab?}', [PageController::class, 'business'])
-        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'plan', 'team'])
+        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'recognition', 'plan', 'team'])
         ->name('supplier.business');
 });
 
@@ -167,3 +167,10 @@ Route::get('/rankings/{list}/share/{slug}/image.png', [RankingController::class,
     ->withoutMiddleware('web')
     ->middleware('throttle:120,1')
     ->name('rankings.share.image');
+
+// Website badge of a held rank (owner request 2026-12-24); 404 once the rank is gone. Outside the web group: no cookie.
+Route::get('/rankings/badge/{token}.svg', [RankingController::class, 'badge'])
+    ->where('token', '[A-Za-z0-9_-]{8,400}')
+    ->withoutMiddleware('web')
+    ->middleware('throttle:120,1')
+    ->name('rankings.badge');

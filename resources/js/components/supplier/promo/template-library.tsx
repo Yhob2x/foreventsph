@@ -17,7 +17,8 @@ import { cn } from '@/lib/utils'
 const TIERS = [{ key: '', label: 'All' }, { key: 'free', label: 'Free' }, { key: 'premium', label: 'Pro' }]
 const chip = (on: boolean) => cn('inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold', on ? 'border-foreground bg-foreground text-white' : 'border-border hover:bg-muted')
 
-function accessLine({ premium, plan, ended_at }: PromoStudio['access'], templates: PromoTemplate[]) {
+function accessLine({ premium, plan, ended_at, unlocked_by_ranking: ranked }: PromoStudio['access'], templates: PromoTemplate[]) {
+  if (ranked) return `Unlocked by your ranking: all ${templates.length} templates are open while you hold a top 10 rank. Designs you make stay yours.`
   if (premium) return `Your ${plan.name} plan includes all ${templates.length} templates.`
   const free = templates.filter((template) => template.tier === 'free').length
   const count = `${free} free ${free === 1 ? 'template' : 'templates'}`

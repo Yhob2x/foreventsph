@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Api\Public\SupplierActivityController;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Services\Rankings\SupplierRankingService;
+use App\Support\LocalDate;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Storage;
@@ -56,9 +58,15 @@ class RankingController extends Controller
         [$supplier, $rank, $title, $category, $town] = $this->held($request, $list, $slug, $rankings);
         $base = rtrim((string) config('app.url'), '/');
         $query = self::query($category, $town);
-        $share = "{$base}/rankings/{$list}/share/".rawurlencode($supplier->slug).($query === '' ? '' : "?{$query}");
+        $ref = self::shareRef($request);
+        // og:url keeps the ref, so a click on the shared post still counts as a share visit.
+        $shareQuery = http_build_query(array_filter(['category' => $category?->slug, 'town' => $town?->slug, 'ref' => $ref]));
+        $share = "{$base}/rankings/{$list}/share/".rawurlencode($supplier->slug).($shareQuery === '' ? '' : "?{$shareQuery}");
         $image = "{$base}/rankings/{$list}/share/".rawurlencode($supplier->slug).'/image.png'.($query === '' ? '' : "?{$query}");
-        $target = self::listUrl($list, $category, $town);
+        // A shared link (ref=share-…) lands on the supplier, who records the visit and shows more of the same list;
+        // a plain link keeps going to the list.
+        $target = $ref === null ? self::listUrl($list, $category, $town)
+            : "{$base}/suppliers/".rawurlencode($supplier->slug).'?'.http_build_query(array_filter(['ref' => $ref, 'list' => $list, 'category' => $category?->slug, 'town' => $town?->slug]));
         $heading = "{$supplier->name} is #{$rank} in {$title}";
         $description = SupplierRankingService::period($list).'. '.SupplierRankingService::LISTS[$list]['rules'][0].' Rankings are never paid for.';
         $tags = collect([
@@ -87,6 +95,50 @@ class RankingController extends Controller
         }
 
         return $response;
+    }
+
+    /**
+     * Website badge for a rank held now (owner request 2026-12-24): a small dated SVG, or 404 once the rank is gone.
+     * The token names the list and scope only; nothing secret. No session: cacheable for an hour.
+     */
+    public function badge(Request $request, string $token, SupplierRankingService $rankings): HttpResponse
+    {
+        $parts = json_decode((string) base64_decode(strtr($token, '-_', '+/'), true), true);
+        abort_unless(is_array($parts) && count($parts) === 4 && isset(SupplierRankingService::LISTS[$parts[0]]) && is_string($parts[1]), 404);
+        [$list, $slug, $categorySlug, $townSlug] = $parts;
+        $category = is_string($categorySlug) ? SupplierCategory::query()->active()->where('slug', $categorySlug)->first() ?? abort(404) : null;
+        $town = is_string($townSlug) ? SupplierRankingService::town($townSlug) ?? abort(404) : null;
+        $supplier = Supplier::query()->where('slug', $slug)->firstOrFail();
+        $rank = $rankings->rankOf($supplier, $list, $category, $town) ?? abort(404);
+
+        $what = $category === null ? 'suppliers' : mb_strtolower($category->name).' suppliers';
+        $line1 = "#{$rank} ".SupplierRankingService::LISTS[$list]['lead']." {$what}";
+        $line2 = implode(' · ', array_filter([$town?->name, LocalDate::now()->format('M Y'), 'foreventsPh']));
+        $width = max(220, (int) ceil(max(mb_strlen($line1) * 7.6, mb_strlen($line2) * 6.4)) + 28);
+        $label = e("{$line1} · {$line2}");
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'.$width.'" height="52" viewBox="0 0 '.$width.' 52" role="img" aria-label="'.$label.'">'
+            .'<title>'.$label.'</title>'
+            .'<rect x="0.5" y="0.5" width="'.($width - 1).'" height="51" rx="8" fill="#FFFFFF" stroke="#0057FF"/>'
+            .'<text x="14" y="22" font-family="\'Source Sans 3\',Arial,sans-serif" font-size="14" font-weight="700" fill="#20231D">'.e($line1).'</text>'
+            .'<text x="14" y="40" font-family="\'Source Sans 3\',Arial,sans-serif" font-size="12" fill="#5B5F57">'.e($line2).'</text>'
+            .'</svg>';
+
+        return response($svg, 200, ['Content-Type' => 'image/svg+xml; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff'])
+            ->setCache(['public' => true, 'max_age' => 3600]);
+    }
+
+    /** The badge token for one held place: base64url JSON of [list, slug, category slug, town slug]. */
+    public static function badgeToken(string $list, string $slug, ?string $category, ?string $town): string
+    {
+        return rtrim(strtr(base64_encode((string) json_encode([$list, $slug, $category, $town])), '+/', '-_'), '=');
+    }
+
+    /** `ref` of a shared link when it is one of the known kinds, else null. */
+    public static function shareRef(Request $request): ?string
+    {
+        $ref = $request->query('ref');
+
+        return is_string($ref) && in_array($ref, SupplierActivityController::SHARE_REFS, true) ? $ref : null;
     }
 
     public static function listUrl(string $list, ?SupplierCategory $category = null, ?Location $town = null): string

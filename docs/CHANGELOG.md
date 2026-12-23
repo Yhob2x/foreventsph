@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Recognition tab and engagement perks (owner approved 2026-12-24, branch `perks`)
+
+- **Recognition tab** `/supplier/{slug}/recognition` (tab after Dashboard): Your level, Your rankings, Badges, Activity, Your shares, one column. The Dashboard keeps one summary card (level, best rank now or "Not in a top 10 yet", points this week, "See all").
+- **Share visits (perk 1):** share links carry `?ref=share-rank|bestof|profile|badge`. The public profile posts `POST /api/v1/suppliers/{slug}/share-visits`; counted per supplier per Manila day in the new `supplier_daily_stats.share_visits` (migration `2026_12_24_620000`, additive), once per visitor and day, without members, admins or bots (same rules as profile views). Admin KPI report: "Visits from shared links". Never public.
+- **Shared links keep visitors (perk 2):** a rank share link with a ref now lands on the supplier's profile (a plain one still goes to the list); a profile opened with a share ref shows "More top … in …": up to 4 other suppliers from that ranking list (else Most appreciated in the supplier's category and town, widening), and "Browse suppliers". Hidden when no list has anyone else.
+- **Website badge (perk 3):** Recognition tab → each held rank → "Add a badge to your website" with the HTML to copy. `/rankings/badge/{token}.svg` is a dated SVG ("#3 Most appreciated photography suppliers · City of Kabankalan · Jan 2027 · foreventsPh"), `404` once the rank is gone, cached 1 hour, no cookie.
+- **Monthly recap kit (perk 4):** Admin → Best of the month → "Monthly recap": download links for the month's pictures and the current #1 of each list, and a caption with real names and links to copy. Nothing is posted automatically. Admin copy and Facebook links now use `?ref=share-bestof`.
+- **Premium templates while ranked (perk 5):** while the business holds any top-10 rank now, Promo Studio treats premium templates as available ("Unlocked by your ranking"). Computed live; losing the rank closes them for new use, saved designs are kept (locked, as after a plan ends). Search and rankings are not touched.
+- **"Ranked" label (perk 6):** each Best of the month entry shows "Ranked #N, Best of {month}. Never paid for."; each held rank on the Recognition tab shows "Ranked · {dated period}"; rank cards were already dated.
+- **Thank-you line (perk 7):** "Your shares": "Thank you. Your shared links brought N visits in the last 30 days." from `share_visits`; at 0 a hint instead of a zero.
+- **Owner, after merging:** `php artisan migrate` (adds one column). Not run on the shared dev database from the worktree.
+
 ## 2026-12-24 - Points: honest inquiry, proposal and dating rules; abuse loops closed (branch `points-fix`)
 
 - **Owner decision 2026-12-24 (BR-343 updated):** inquiry within 24 hours (10) needs a real supplier message in Messages within 24 hours of the inquiry; the "mark responded" button alone, or a later reply, earns 5. Inquiry awards wait until the inquiry is 24 hours old, skip spam-flagged or closed-as-spam inquiries, and share a cap of 50 a week. Proposal points are once per lead (send, withdraw, send again earns once). Service or package edits are 1 point, max 5 a week, once per item per week.

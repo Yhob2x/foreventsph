@@ -22,6 +22,8 @@ export const studioSchema = z.object({
   access: z.object({
     premium: z.boolean(), plan: z.object({ code: z.string(), name: z.string() }),
     ended_at: z.string().nullable(), checkout_url: z.string().nullable(),
+    /** Premium is open because a top-10 rank is held now, not through the plan (owner request 2026-12-24). */
+    unlocked_by_ranking: z.boolean().default(false),
   }),
   categories: z.array(named),
   photos: z.array(z.object({ id: z.string(), url: z.string(), srcset: z.string().nullish(), alt: z.string().nullable() })),

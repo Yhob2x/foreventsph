@@ -97,6 +97,7 @@ function Report({ data }: { data: AdminKpis }) {
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile label="Searches" value={number(discovery.searches)} detail="First page of a search or filter" />
           <Tile label="Searches with no results" value={number(discovery.zero_result_searches)} />
+          <Tile label="Visits from shared links" value={number(discovery.share_visits)} detail="Opened through a supplier's or admin's shared link; one per visitor a day" />
         </dl>
         <p className="text-sm text-muted-foreground">Search → profile click-through is not measured: searches are stored without any visitor link.</p>
         <div className="grid gap-3 lg:grid-cols-2">

@@ -61,8 +61,9 @@ describe('Your rankings card', () => {
   const share = 'http://localhost:8000/rankings/top/share/lens-studio'
   beforeEach(() => {
     api.getSupplierRankings.mockReset().mockResolvedValue({
-      places: [{ list: 'top', rank: 3, title: 'Most appreciated suppliers, last 90 days', url: '/rankings/top', share_url: share, image_url: `${share}/image.png`, square_image_url: `${share}/image.png?size=square` }],
-      lists, open_inquiries: 2,
+      places: [{ list: 'top', rank: 3, title: 'Most appreciated suppliers, last 90 days', period: 'Last 90 days, as of 24 Dec 2026', url: '/rankings/top', share_url: share, image_url: `${share}/image.png`, square_image_url: `${share}/image.png?size=square`,
+        badge: { image_url: 'http://localhost:8000/rankings/badge/abc123token.svg', link_url: 'http://localhost:8000/rankings/top/share/lens-studio?ref=share-badge' } }],
+      lists, open_inquiries: 2, share_visits_30d: 0,
     })
   })
 
@@ -78,10 +79,24 @@ describe('Your rankings card', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await user.click(screen.getByRole('button', { name: 'Copy link' }))
     expect(writeText).toHaveBeenCalledWith(share)
+    expect(screen.getByText('Ranked · Last 90 days, as of 24 Dec 2026')).toBeInTheDocument()
+  })
+
+  it('gives a website badge snippet to copy, linking back through a counted share link', async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<RankingsCard businessId="01jbiz" slug="lens-studio" />)
+    await user.click(await screen.findByText('Add a badge to your website'))
+    const snippet = '<a href="http://localhost:8000/rankings/top/share/lens-studio?ref=share-badge"><img src="http://localhost:8000/rankings/badge/abc123token.svg" alt="#3 in Most appreciated suppliers, last 90 days on foreventsPh" height="52"></a>'
+    expect(screen.getByRole('textbox')).toHaveValue(snippet)
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await user.click(screen.getByRole('button', { name: 'Copy badge code' }))
+    expect(writeText).toHaveBeenCalledWith(snippet)
+    expect(await screen.findByText('Badge code copied')).toBeInTheDocument()
   })
 
   it('says plainly when not in a top 10', async () => {
-    api.getSupplierRankings.mockResolvedValue({ places: [], lists, open_inquiries: 0 })
+    api.getSupplierRankings.mockResolvedValue({ places: [], lists, open_inquiries: 0, share_visits_30d: 0 })
     renderWithQueryClient(<RankingsCard businessId="01jbiz" slug="lens-studio" />)
     expect(await screen.findByText('Not in a top 10 yet.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /open inquir/ })).toBeNull()

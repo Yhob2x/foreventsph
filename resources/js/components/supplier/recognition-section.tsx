@@ -97,18 +97,22 @@ function NextLevel({ next, slug }: { next: NonNullable<Recognition['next']>; slu
   )
 }
 
+function useRecognition(businessId: string) {
+  return useQuery({ queryKey: recognitionKey(businessId), queryFn: () => getRecognition(businessId) })
+}
+
 /**
- * Level and badges on the dashboard (recognition audit R-1). Only the supplier sees the level (D-3); badges come from
- * recorded data and never change search order (D-5). Calm by design: no countdowns or pressure; private points and streaks live in the Activity card.
+ * Level and progress on the Recognition tab (recognition audit R-1). Only the supplier sees the level (D-3).
+ * Calm by design: no countdowns or pressure; private points and streaks live in the Activity card.
  */
-export function RecognitionSection({ businessId, slug }: { businessId: string; slug: string }) {
-  const query = useQuery({ queryKey: recognitionKey(businessId), queryFn: () => getRecognition(businessId) })
+export function LevelSection({ businessId, slug }: { businessId: string; slug: string }) {
+  const query = useRecognition(businessId)
 
   let body
   if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
   else if (!query.data) body = <p role="status" className="text-sm text-muted-foreground">Loading your level…</p>
   else {
-    const { level, levels, next, badges, to_earn: toEarn } = query.data
+    const { level, levels, next } = query.data
     body = (
       <div className="grid gap-6 rounded-xl border border-border p-4 sm:p-6">
         <div className="grid gap-4">
@@ -121,11 +125,33 @@ export function RecognitionSection({ businessId, slug }: { businessId: string; s
 
         {next ? <NextLevel next={next} slug={slug} /> : <p className="text-sm text-muted-foreground">You have reached the top level.</p>}
 
-        <div className="border-t border-border pt-5">
-          <h4 className="font-medium">Badges</h4>
-          {badges.length === 0 && <p className="mt-1 text-sm text-muted-foreground">No badges yet. Each one comes from something you do on foreventsPh.</p>}
+        <p className="text-xs text-muted-foreground">Only you see your level. It never changes where you appear in search, and no plan can buy it.</p>
+      </div>
+    )
+  }
+  return (
+    <section aria-labelledby="level-heading">
+      <h3 id="level-heading" className="mb-3 text-lg font-medium">Your level</h3>
+      {body}
+    </section>
+  )
+}
+
+/** Badges earned and to earn (recognition audit R-1). From recorded data; they never change search order (D-5). */
+export function BadgesSection({ businessId, slug }: { businessId: string; slug: string }) {
+  const query = useRecognition(businessId)
+
+  let body
+  if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+  else if (!query.data) body = <p role="status" className="text-sm text-muted-foreground">Loading your badges…</p>
+  else {
+    const { badges, to_earn: toEarn } = query.data
+    body = (
+      <div className="grid gap-6 rounded-xl border border-border p-4 sm:p-6">
+        <div>
+          {badges.length === 0 && <p className="text-sm text-muted-foreground">No badges yet. Each one comes from something you do on foreventsPh.</p>}
           {(badges.length > 0 || toEarn.length > 0) && (
-            <ul aria-label="Badges" className="mt-3 grid gap-4 sm:grid-cols-2">
+            <ul aria-label="Badges" className="mt-1 grid gap-4 sm:grid-cols-2">
               {badges.map((badge) => (
                 <li key={badge.key} className="grid gap-1">
                   <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs font-medium"><BadgeIcon badgeKey={badge.key} />{badge.label}</span>
@@ -152,14 +178,12 @@ export function RecognitionSection({ businessId, slug }: { businessId: string; s
             <li><Link href={`/supplier/${slug}/services`} className="inline-flex min-h-11 items-center text-brand-strong underline">Update your services and prices</Link></li>
           </ul>
         </div>
-
-        <p className="text-xs text-muted-foreground">Only you see your level. It never changes where you appear in search, and no plan can buy it.</p>
       </div>
     )
   }
   return (
-    <section aria-labelledby="level-heading" className="mt-10">
-      <h3 id="level-heading" className="mb-3 text-lg font-medium">Your level and badges</h3>
+    <section aria-labelledby="badges-heading" className="mt-8">
+      <h3 id="badges-heading" className="mb-3 text-lg font-medium">Badges</h3>
       {body}
     </section>
   )

@@ -843,6 +843,17 @@ All under `/api/v1/supplier/businesses/{supplier}` (`auth:sanctum`, members only
 
 Also: `GET /supplier/businesses/{supplier}/stats.csv` (members; plans with advanced analytics, else `403 PLAN_REQUIRED`): the last 365 days, one row per day (`date,profile_views,photo_views,messenger_opens,inquiries`).
 
+### 5.24 Recognition perks — implemented (owner approved 2026-12-24)
+
+- Public: `POST /api/v1/suppliers/{slug}/share-visits` `{ref: share-rank|share-bestof|share-profile|share-badge}` → `204` (`422` other ref, `404` not public; throttle `views`). Counted once per visitor, supplier and Manila day into `supplier_daily_stats.share_visits`; members, admins and bots skipped.
+- `/rankings/{list}/share/{slug}?ref=share-…`: redirects to `/suppliers/{slug}?ref=…&list=…&category=…&town=…` (without `ref`, to the list as before). `og:url` keeps the ref. `/share/suppliers/{slug}?ref=…` and `/best-of/{month}?ref=share-bestof` pass it on.
+- Page `/suppliers/{slug}` prop `more` (only with a share ref): `{heading, list_url, browse_url, entries[≤4]}` (entries as in rankings), else `null`.
+- `/rankings/badge/{token}.svg` (no session, 120 per minute, `Cache-Control: public, max-age=3600`): token = base64url JSON `[list, slug, category|null, town|null]`; `404` unless the rank is held now.
+- Supplier rankings answer adds `places[].period`, `places[].badge {image_url, link_url}`, `share_url` with `ref=share-rank`, and `share_visits_30d`.
+- Promo studio `access.unlocked_by_ranking` (premium open by a held top-10 rank, not the plan).
+- Admin (`suppliers.moderate`): `GET /api/v1/admin/monthly-rankings/{YYYY-MM}/recap` → `best_of` (published months, else `null`), `leaders[]` (#1 of each list now), `caption`. Monthly ranking answer adds `share_url`. KPI report adds `discovery.share_visits`.
+- Tests: `EngagementPerksTest`.
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.

@@ -6,15 +6,39 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
 import { copyToClipboard } from '@/lib/public/share'
-import { getSupplierRankings, supplierRankingsKey, type RankPlace } from '@/lib/supplier/rankings-api'
+import { badgeSnippet, getSupplierRankings, supplierRankingsKey, type RankPlace } from '@/lib/supplier/rankings-api'
 
 const link = 'inline-flex min-h-11 items-center text-brand-strong underline'
+
+function Badge({ place }: { place: RankPlace }) {
+  const [note, setNote] = useState('')
+  const snippet = badgeSnippet(place)
+  return (
+    <details className="group">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium hover:text-foreground [&::-webkit-details-marker]:hidden">
+        Add a badge to your website<ChevronDownIcon aria-hidden="true" className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+      </summary>
+      <div className="grid gap-2 pt-1">
+        <img src={place.badge.image_url} alt="" height={52} className="h-[52px] w-fit" />
+        <label className="grid gap-1 text-sm">
+          <span className="text-muted-foreground">Paste this into your website. The badge shows while you hold this rank.</span>
+          <textarea readOnly value={snippet} rows={3} className="rounded-md border border-border p-2 font-mono text-xs" onFocus={(event) => event.currentTarget.select()} />
+        </label>
+        <Button variant="outline" className="h-11 w-fit rounded-full" onClick={async () => setNote((await copyToClipboard(snippet)) ? 'Badge code copied' : 'Copy failed')}>Copy badge code</Button>
+        {note && <p role="status" className="text-sm">{note}</p>}
+      </div>
+    </details>
+  )
+}
 
 function Place({ place }: { place: RankPlace }) {
   const [note, setNote] = useState('')
   return (
     <li className="grid gap-3 p-4">
-      <Link href={place.url} className="font-medium hover:underline">#{place.rank} in {place.title}</Link>
+      <div>
+        <Link href={place.url} className="font-medium hover:underline">#{place.rank} in {place.title}</Link>
+        <p className="text-xs text-muted-foreground">Ranked · {place.period}</p>
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline" className="h-11 rounded-full"><a href={`${place.image_url}${place.image_url.includes('?') ? '&' : '?'}download=1`} download>Download image</a></Button>
         <Button variant="outline" className="h-11 rounded-full" onClick={async () => setNote((await copyToClipboard(place.share_url)) ? 'Link copied' : 'Copy failed')}>Copy link</Button>
@@ -23,6 +47,7 @@ function Place({ place }: { place: RankPlace }) {
         </Button>
       </div>
       {note && <p role="status" className="text-sm">{note}</p>}
+      <Badge place={place} />
     </li>
   )
 }
@@ -73,7 +98,7 @@ export function RankingsCard({ businessId, slug }: { businessId: string; slug: s
     )
   }
   return (
-    <section aria-labelledby="rankings-heading" className="mt-10">
+    <section aria-labelledby="rankings-heading" className="mt-8">
       <h3 id="rankings-heading" className="mb-3 text-lg font-medium">Your rankings</h3>
       {body}
     </section>

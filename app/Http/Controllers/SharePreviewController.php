@@ -29,11 +29,12 @@ class SharePreviewController extends Controller
 
         $title = ($photo['caption'] ?? null) ? "{$photo['caption']} · {$data['name']} on foreventsPh" : "{$data['name']} on foreventsPh";
         $description = Str::limit(trim((string) ($data['tagline'] ?: $data['description'] ?: 'Event supplier in Negros on foreventsPh.')), 200);
-        $target = rtrim((string) config('app.url'), '/').'/suppliers/'.rawurlencode($data['slug']).($photo ? '#photo-'.rawurlencode($photo['id']) : '');
+        $ref = RankingController::shareRef($request);
+        $target = rtrim((string) config('app.url'), '/').'/suppliers/'.rawurlencode($data['slug']).($ref ? '?ref='.$ref : '').($photo ? '#photo-'.rawurlencode($photo['id']) : '');
         // Built from APP_URL, not the request: behind a proxy the request can read as http or an internal host.
         $shareUrl = rtrim((string) config('app.url'), '/').'/share/suppliers/'.rawurlencode($data['slug']);
         // Facebook reads the page again at og:url, so the supplier's choices must be in it.
-        $choices = http_build_query(array_filter(['photo' => $photo['id'] ?? null, 'feature' => $feature, 'template' => $template?->value]));
+        $choices = http_build_query(array_filter(['photo' => $photo['id'] ?? null, 'feature' => $feature, 'template' => $template?->value, 'ref' => $ref]));
         $shareUrl .= $choices === '' ? '' : "?{$choices}";
 
         $meta = [

@@ -28,6 +28,8 @@ import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/di
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { shareLink, supplierShareUrl } from '@/lib/public/share'
 import { recordProfileView } from '@/lib/public/supplier-activity'
+import { isShareRef, recordShareVisit } from '@/lib/public/share-visits'
+import { MoreFromRankingStrip, type MoreFromRanking } from '@/components/public/more-from-ranking'
 
 type Tab = 'work' | 'about'
 const TABS: { key: Tab; label: string }[] = [
@@ -195,7 +197,7 @@ function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: Publi
 }
 
 /** Public supplier profile, Behance profile layout (ADR-0005, UI_UX_GUIDELINES §9). */
-export function SupplierPage({ slug }: { slug: string }) {
+export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRanking | null }) {
   const [params, setParams] = useSearchParams()
   // The server never sees the #photo-… fragment, so read it from the browser.
   const { hash } = window.location
@@ -240,7 +242,10 @@ export function SupplierPage({ slug }: { slug: string }) {
     if (!query.data || viewRecorded.current === slug) return
     viewRecorded.current = slug
     void recordProfileView(slug)
-  }, [query.data, slug])
+    // Came through a shared link: counted privately for the supplier's "Your shares" (owner request 2026-12-24).
+    const ref = params.get('ref')
+    if (isShareRef(ref)) void recordShareVisit(slug, ref)
+  }, [query.data, slug, params])
 
   // Back from sign-in with ?save=1 (guest tapped Save): save once, then drop the param.
   const me = useMe()
@@ -606,6 +611,8 @@ export function SupplierPage({ slug }: { slug: string }) {
           </aside>
         </section>
       )}
+
+      {more && more.entries.length > 0 && <MoreFromRankingStrip more={more} />}
 
       {viewer !== null && viewerPhotos[viewer.index] && (
         <PhotoViewer

@@ -201,7 +201,7 @@ describe('Home feed photo viewer', () => {
     await userEvent.click(await within(viewer).findByRole('button', { name: 'Share' }))
     expect(shareSpy).toHaveBeenCalledWith({
       title: 'Bloom Studio on foreventsPh',
-      url: 'http://localhost:8000/share/suppliers/bloom-studio?photo=01jfeed000000000000000001',
+      url: 'http://localhost:8000/share/suppliers/bloom-studio?photo=01jfeed000000000000000001&ref=share-profile',
     })
     Reflect.deleteProperty(navigator, 'share')
   })

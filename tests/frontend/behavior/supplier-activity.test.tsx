@@ -46,7 +46,7 @@ describe('supplier activity card', () => {
         { kind: 'work_published', description: 'Published new work', points: 5, occurred_at: '2026-12-20T02:00:00+00:00' },
       ],
     })
-    renderRoute('/supplier/test-supplier/dashboard')
+    renderRoute('/supplier/test-supplier/recognition')
 
     const card = await screen.findByRole('region', { name: 'Activity' })
     expect(await within(card).findByText('45')).toBeInTheDocument()
@@ -64,7 +64,7 @@ describe('supplier activity card', () => {
 
   it('says how points are earned before there are any', async () => {
     vi.mocked(pointsApi.getPoints).mockResolvedValue({ total: 0, this_week: 0, current_streak: 0, best_streak: 0, recent: [] })
-    renderRoute('/supplier/test-supplier/dashboard')
+    renderRoute('/supplier/test-supplier/recognition')
 
     const card = await screen.findByRole('region', { name: 'Activity' })
     expect(await within(card).findByText(/No points yet/)).toBeInTheDocument()

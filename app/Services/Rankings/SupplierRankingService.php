@@ -261,6 +261,41 @@ class SupplierRankingService
         return $places;
     }
 
+    /**
+     * "More top … in …" under a shared link (owner request 2026-12-24): up to 4 other suppliers from one ranking list,
+     * real entries only. The list the link named, else Most appreciated in the supplier's main category and town,
+     * widening to the category, then the town, then everyone. Null when no list has anyone else.
+     *
+     * @return array{heading: string, list_url: string, browse_url: string, entries: list<array<string, mixed>>}|null
+     */
+    public function moreLike(Supplier $supplier, ?string $list = null, ?SupplierCategory $category = null, ?Location $town = null): ?array
+    {
+        if ($list !== null) {
+            $scopes = [[$list, $category, $town]];
+        } else {
+            $category = $supplier->categories()->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order')->first();
+            $base = $supplier->baseLocation;
+            $town = $base !== null && $base->is_active && in_array($base->type, [LocationType::City, LocationType::Municipality], true) ? $base : null;
+            // A repeated scope (no category or town) is only a second cached lookup.
+            $scopes = [['top', $category, $town], ['top', $category, null], ['top', null, $town], ['top', null, null]];
+        }
+        foreach ($scopes as [$key, $c, $t]) {
+            $others = collect($this->list($key, $c, $t)['entries'])->where('slug', '!=', $supplier->slug)->take(4)->values()->all();
+            if ($others !== []) {
+                $what = $c === null ? 'suppliers' : mb_strtolower($c->name).' suppliers';
+
+                return [
+                    'heading' => "More top {$what}".($t === null ? '' : " in {$t->name}"),
+                    'list_url' => '/rankings/'.$key.(($q = http_build_query(array_filter(['category' => $c?->slug, 'town' => $t?->slug]))) === '' ? '' : "?{$q}"),
+                    'browse_url' => '/?'.http_build_query(array_filter(['view' => 'suppliers', 'category' => $c?->slug, 'location' => $t?->slug])),
+                    'entries' => $others,
+                ];
+            }
+        }
+
+        return null;
+    }
+
     /** The rank the supplier holds in a list right now, or null. */
     public function rankOf(Supplier $supplier, string $list, ?SupplierCategory $category = null, ?Location $town = null): ?int
     {
