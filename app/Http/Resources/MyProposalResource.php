@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Enums\LeadDistributionStatus;
 use App\Enums\ProposalStatus;
+use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Http\Resources\Supplier\SupplierProposalResource;
@@ -34,7 +35,7 @@ class MyProposalResource extends JsonResource
             'can_accept' => $this->canAccept(),
             // Whether this supplier can see the customer's contact (WP-3.4); never the contact itself here.
             'contact_shared_at' => $this->lead?->contact_shared_at?->toIso8601String(),
-            'can_share_contact' => $this->lead !== null && $this->lead->contact_shared_at === null
+            'can_share_contact' => $supplier->status !== SupplierStatus::Suspended && $this->lead !== null && $this->lead->contact_shared_at === null
                 && in_array($this->lead->status, LeadDistributionStatus::LIVE, true),
             'category' => $category === null ? null : ['slug' => $category->slug, 'name' => $category->name],
             'supplier' => [
@@ -64,6 +65,7 @@ class MyProposalResource extends JsonResource
         return in_array($this->status, ProposalStatus::PENDING, true)
             && $this->valid_until->toDateString() >= LocalDate::today()
             && $this->eventRequest->status->isLive()
+            && $this->supplier->status !== SupplierStatus::Suspended
             && ! SupplierProposal::query()->where('event_request_id', $this->event_request_id)->where('status', ProposalStatus::Accepted)
                 ->whereHas('lead', fn ($q) => $q->where('supplier_category_id', $this->lead?->supplier_category_id))->exists();
     }

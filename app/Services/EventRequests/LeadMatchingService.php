@@ -55,6 +55,12 @@ class LeadMatchingService
             }
         });
 
+        // Under MySQL's default isolation the lead counts would come from before the supplier locks were
+        // granted, so two runs at once could pass the monthly cap. Applies to the next transaction only.
+        if (DB::transactionLevel() === 0 && in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            DB::statement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        }
+
         return DB::transaction(fn () => $this->distribute($request, $actor));
     }
 

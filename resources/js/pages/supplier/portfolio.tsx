@@ -218,7 +218,7 @@ export function SupplierPortfolioPage() {
                       <PlayIcon aria-hidden="true" className="size-8" />
                       <span className="capitalize">{item.video?.provider ?? 'Video'} video</span>
                     </div>
-                  ) : item.image.card?.url ? <img src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
+                  ) : item.image.card?.url ? <img src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.moderation_status === 'removed' ? 'Removed' : item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
                 </div>
                 <div className="grid gap-3 p-3">
                   <div className="flex items-center justify-between gap-2">

@@ -243,7 +243,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
                       <img key={item.id} src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full rounded" />
                     ) : (
                       <p key={item.id} className="flex aspect-[4/3] items-center justify-center rounded bg-muted text-sm text-muted-foreground">
-                        {item.processing_status === 'failed' ? 'Could not process' : 'Processing…'}
+                        {item.moderation_status === 'removed' ? 'Removed by foreventsPh' : item.processing_status === 'failed' ? 'Could not process' : 'Processing…'}
                       </p>
                     )
                   })}

@@ -21,6 +21,10 @@ class ContactMaskTest extends TestCase
             'international' => ['+63 917 555 0123 or +639175550123', "{$x} or {$x}"],
             'landline with area code' => ['Office (034) 471-2345', "Office {$x}"],
             'local landline' => ['Landline 471-2345 only', "Landline {$x} only"],
+            'mobile dotted' => ['Text 0917.123.4567 now', "Text {$x} now"],
+            'international dotted' => ['+63.917.123.4567', $x],
+            'landline dotted' => ['034.471.2345', $x],
+            'marker characters' => ["a\u{E000}9\u{E001}b", 'a9b'],
             'email' => ['Mail bea.secret+events@mail.example.co.ph now', "Mail {$x} now"],
             'email upper' => ['BEA@EXAMPLE.COM', $x],
         ];
@@ -34,7 +38,7 @@ class ContactMaskTest extends TestCase
 
     public function test_ordinary_numbers_stay_readable(): void
     {
-        $text = '150 guests on 2027-03-14 (or 14/03/2027), budget ₱25,000 to ₱1,500,000, about P25000.00, from 3:00 pm, 2 cakes';
+        $text = '150 guests on 2027-03-14 (or 14/03/2027), budget ₱25,000 to ₱1,500,000, about P25000.00 or 1250.50, on 14.03.2027, from 3:00 pm, 2 cakes';
         $this->assertSame($text, ContactMask::mask($text));
         $this->assertSame('Event 2027-03-14, call '.ContactMask::REPLACEMENT, ContactMask::mask('Event 2027-03-14, call 09175550123'));
         $this->assertNull(ContactMask::mask(null));

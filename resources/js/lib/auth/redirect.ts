@@ -1,5 +1,6 @@
+/** Browsers drop tabs and line breaks from addresses, so "/<tab>/evil.example" would leave the app. */
 function isSafePath(value: string, area: string): boolean {
-  return value.startsWith(area) && !value.startsWith('//') && !value.includes('\\')
+  return value.startsWith(area) && !value.startsWith('//') && ![...value].some((char) => char === '\\' || char <= ' ')
 }
 
 /** Only same-app supplier paths are accepted as a post-login redirect (no open redirects). */

@@ -20,6 +20,7 @@ use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -270,5 +271,20 @@ class EventRequestsApiTest extends TestCase
         }
         $this->getJson('/api/v1/me/event-requests')->assertForbidden();
         $this->getJson('/api/v1/admin/event-requests')->assertForbidden();
+    }
+
+    public function test_daily_limit_holds_even_when_the_route_limiter_is_passed(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->submit();
+        }
+        Cache::flush(); // as when parallel sends all pass the limiter before it counts
+
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload())
+            ->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
+        $this->assertSame(5, EventRequest::where('customer_user_id', $this->customer->id)->count());
+
+        $this->travel(25)->hours();
+        $this->submit();
     }
 }

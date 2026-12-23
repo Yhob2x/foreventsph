@@ -12,6 +12,7 @@ use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Notifications\InAppNotice;
+use App\Services\Suppliers\PortfolioService;
 use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,6 +30,7 @@ class ContentReportService
     public function __construct(
         private readonly SupplierVerificationService $reviews,
         private readonly AuditLogger $audit,
+        private readonly PortfolioService $portfolio,
     ) {}
 
     /**
@@ -90,6 +92,7 @@ class ContentReportService
                 if ($item->moderation_status !== ModerationStatus::Removed) {
                     $before = $item->moderation_status->value;
                     $item->forceFill(['moderation_status' => ModerationStatus::Removed])->save();
+                    $this->portfolio->makeFilesPrivate($item);
                     $this->audit->record('portfolio.removed', $admin, $item, reason: $note, changes: [
                         'supplier_id' => $item->supplier_id,
                         'moderation_status' => ['before' => $before, 'after' => ModerationStatus::Removed->value],

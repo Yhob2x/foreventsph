@@ -67,7 +67,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Event requests</h1>
-          <p className="mt-2 text-muted-foreground">We share your event details with a few matching suppliers per service. They never see your name, phone or email.</p>
+          <p className="mt-2 text-muted-foreground">We share your event details with a few matching suppliers per service. They see your name, phone or email only if you accept a proposal or share your contact.</p>
         </div>
         {isCustomer && <Button asChild className="h-11 px-6"><Link href="/account/event-requests/new">Plan an event</Link></Button>}
       </div>

@@ -200,7 +200,8 @@ Every error for a path under `api/*`, or for any request that expects JSON, is r
 | 429 | `RATE_LIMITED` | Too many requests. Please wait and try again. | `ThrottleRequestsException`; `Retry-After` included |
 | 409 | `TAXONOMY_IN_USE` | This item is used by suppliers, so it cannot be deleted. Deactivate it instead. | `DELETE /admin/categories/{slug}` or `/admin/event-types/{slug}` while suppliers reference it; `details.supplier_count` |
 | 403 | `EMAIL_NOT_VERIFIED` | Verify your email address first. … | `POST /supplier/businesses` by an unverified account |
-| 409 | `SUPPLIER_SUSPENDED` | This business is suspended, so it cannot be changed. … | Profile edits to a suspended business (BR-049) |
+| 409 | `SUPPLIER_SUSPENDED` | This business is suspended, so it cannot be changed. … | Profile edits to a suspended business (BR-049); saving or sending a proposal while suspended |
+| 409 | `SUPPLIER_UNAVAILABLE` | This supplier is not available right now, … | Customer accepts a proposal from, or shares contact with, a suspended supplier. The wording does not say it was suspended |
 | 409 | `BUSINESS_LIMIT_REACHED` | You can manage up to 5 businesses from one account. | Sixth business (BR-048); `details.max` |
 | 503 | `SERVICE_UNAVAILABLE` | The service is temporarily unavailable. | HTTP 503, e.g. maintenance mode |
 | 500 / other 5xx | `SERVER_ERROR` | Something went wrong on our side. (exception message if `APP_DEBUG=true` for non-HTTP exceptions) | Any unhandled exception or other 5xx HTTP exception |

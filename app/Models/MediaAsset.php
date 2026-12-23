@@ -9,6 +9,7 @@ use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * File metadata only; binaries live on a Laravel Filesystem disk (MASTER_BLUEPRINT §15).
@@ -27,6 +28,20 @@ class MediaAsset extends Model
             'variants' => 'array',
             'exif_stripped_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Variants anyone may load, with the address built now: the stored one keeps the host the photo was
+     * processed on. Variants moved to private storage (removed by an admin) are left out.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function publicVariants(): array
+    {
+        return collect($this->variants ?? [])
+            ->filter(fn ($variant) => is_array($variant) && isset($variant['path']) && ($variant['disk'] ?? 'public') === 'public')
+            ->map(fn (array $variant) => ['url' => Storage::disk('public')->url($variant['path'])] + $variant)
+            ->all();
     }
 
     /** @return BelongsTo<Supplier, $this> */

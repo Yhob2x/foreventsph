@@ -112,7 +112,7 @@ function ProfileForm({ me }: { me: Me }) {
         label="Mobile number (optional)"
         type="tel"
         autoComplete="tel"
-        hint="Kept private in your account. It is not shown to suppliers."
+        hint="Kept private in your account. Suppliers see it only if you send it with an inquiry or share your contact."
         error={errors.mobile_number?.message}
         {...register('mobile_number')}
       />
@@ -179,7 +179,7 @@ function DeleteAccount({ me }: { me: Me }) {
       ) : (
         <>
           <p className="text-muted-foreground">
-            You are signed out and cannot sign in again. Your personal details are erased within 30 days.
+            You are signed out and cannot sign in again. Your account details are erased after 30 days. Suppliers keep inquiries you already sent them.
           </p>
           <div>
             <Button type="button" variant="destructive" className="h-11 px-6" onClick={() => setOpen(true)}>

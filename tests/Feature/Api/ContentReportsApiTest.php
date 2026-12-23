@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
@@ -242,5 +243,29 @@ class ContentReportsApiTest extends TestCase
         foreach (AuditLog::all() as $row) {
             $this->assertStringNotContainsString('secret@example.test', json_encode($row->toArray()));
         }
+    }
+
+    public function test_removed_photo_files_leave_the_public_disk_and_no_link_is_returned(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $supplier = $this->publicSupplier();
+        $photo = $this->publicPhoto($supplier);
+        $paths = collect($photo->mediaAsset->variants)->pluck('path');
+        $paths->each(fn (string $path) => Storage::disk('public')->put($path, 'webp'));
+        $owner = $this->memberOf($supplier);
+        $owner->assignRole('supplier');
+        $list = "/api/v1/supplier/businesses/{$supplier->ulid}/portfolio";
+        $this->assertSame(Storage::disk('public')->url($photo->mediaAsset->variants['card']['path']), $this->actingAs($owner)->getJson($list)->json('data.0.image.card.url'));
+        $this->reportPhoto($photo->ulid)->assertStatus(202);
+
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/reports/'.ContentReport::firstOrFail()->ulid.'/action', ['action' => 'remove_item', 'note' => 'No consent'])->assertOk();
+
+        $paths->each(function (string $path): void {
+            Storage::disk('public')->assertMissing($path);
+            Storage::disk('local')->assertExists($path);
+        });
+        $this->assertSame([], (array) $this->actingAs($owner)->getJson($list)->assertOk()->json('data.0.image'));
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/reports?status=actioned')->assertOk()->assertDontSee('card.webp')->assertDontSee('thumb.webp');
     }
 }

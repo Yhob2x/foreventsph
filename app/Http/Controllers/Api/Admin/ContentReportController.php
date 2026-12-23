@@ -9,7 +9,6 @@ use App\Services\Moderation\ContentReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /** Admin content reports (WP-2.11). Reporter emails are shown to admins only, never to suppliers. */
@@ -77,7 +76,7 @@ class ContentReportController extends Controller
     {
         $supplier = $report->supplier;
         $item = $report->portfolioItem;
-        $variants = $item?->mediaAsset?->variants ?? [];
+        $variants = $item?->mediaAsset?->publicVariants() ?? [];
         $thumb = $variants['thumb'] ?? $variants['card'] ?? null;
 
         return [
@@ -99,7 +98,7 @@ class ContentReportController extends Controller
                     'id' => $item->ulid,
                     'type' => $item->item_type->value,
                     'caption' => $item->caption,
-                    'thumb_url' => is_array($thumb) && isset($thumb['path']) ? Storage::disk($thumb['disk'] ?? 'public')->url($thumb['path']) : null,
+                    'thumb_url' => $thumb['url'] ?? null,
                     'moderation_status' => $item->moderation_status->value,
                 ],
             ],

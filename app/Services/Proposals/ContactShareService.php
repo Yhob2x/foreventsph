@@ -5,6 +5,7 @@ namespace App\Services\Proposals;
 use App\Enums\ContactShareReason;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\ProposalStatus;
+use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
 use App\Models\ConsentText;
 use App\Models\EventRequest;
@@ -64,6 +65,8 @@ class ContactShareService
                 throw new ApiException(409, 'CATEGORY_ALREADY_ACCEPTED', 'You already accepted a proposal for this service. Only one proposal per service can be accepted.');
             }
 
+            $this->assertNotSuspended($proposal->supplier_id);
+
             $before = $proposal->status->value;
             $proposal->forceFill([
                 'status' => ProposalStatus::Accepted,
@@ -80,6 +83,14 @@ class ContactShareService
 
             return $proposal->load(['items', 'eventRequest', 'supplier.logo', 'lead.category']);
         });
+    }
+
+    /** A suspended supplier must never receive new customer contact details. */
+    private function assertNotSuspended(int $supplierId): void
+    {
+        if (Supplier::query()->whereKey($supplierId)->sharedLock()->value('status') === SupplierStatus::Suspended) {
+            throw ApiException::supplierUnavailable();
+        }
     }
 
     /** REQ-M24-03: share the contact with one supplier holding a lead on this request, without accepting anything. */
@@ -100,6 +111,7 @@ class ContactShareService
             if (! in_array($lead->status, LeadDistributionStatus::LIVE, true)) {
                 throw new ApiException(409, 'LEAD_NOT_OPEN', 'This supplier is no longer handling your request, so your contact can\'t be shared.');
             }
+            $this->assertNotSuspended($supplierId);
             $this->grant($lead, $customer, $consent, ContactShareReason::CustomerShared);
             InAppNotice::toSupplier(Supplier::query()->findOrFail($supplierId), 'lead.contact_shared', 'Contact details shared',
                 'A customer shared their contact details with you. Open the lead to see them.', 'leads');

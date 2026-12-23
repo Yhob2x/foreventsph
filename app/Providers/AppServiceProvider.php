@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
+use App\Services\EventRequests\EventRequestService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
@@ -48,12 +50,15 @@ class AppServiceProvider extends ServiceProvider
 
         // Named auth limiters (docs/API_DOCUMENTATION.md §3.2). Keys are hashed so raw emails
         // and IPs are not stored in the cache.
-        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)
-            ->by('login:'.self::limiterKey(mb_strtolower((string) $request->input('email')).'|'.$request->ip())));
+        // The per-IP limit stops one address from trying many emails.
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(5)->by('login:'.self::limiterKey(self::emailKey($request).'|'.$request->ip())),
+            Limit::perMinute(20)->by('login-ip:'.self::limiterKey((string) $request->ip())),
+        ]);
         RateLimiter::for('google-sign-in', fn (Request $request) => Limit::perMinute(10)
             ->by('google-sign-in:'.self::limiterKey((string) $request->ip())));
         RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinutes(15, 3)
-            ->by('password-reset:'.self::limiterKey(mb_strtolower((string) $request->input('email')).'|'.$request->ip())));
+            ->by('password-reset:'.self::limiterKey(self::emailKey($request).'|'.$request->ip())));
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)
             ->by('uploads:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
 
@@ -68,7 +73,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Event requests (WP-2.5): signed-in customers only, so one bucket per account. Only saved
         // requests count, so fixing a form error does not use up the day's allowance.
-        RateLimiter::for('event-requests', fn (Request $request) => Limit::perDay(5)
+        RateLimiter::for('event-requests', fn (Request $request) => Limit::perDay(EventRequestService::DAILY_LIMIT)
             ->by('event-requests:'.self::limiterKey((string) $request->user()?->id))
             ->after(fn ($response) => $response->getStatusCode() === 201));
 
@@ -122,8 +127,9 @@ class AppServiceProvider extends ServiceProvider
             return config('auth.check_breached_passwords') ? $rule->uncompromised() : $rule;
         });
 
-        // Links in auth emails open the app's pages, which relay them to the endpoints.
-        ResetPassword::createUrlUsing(fn (User $user, string $token) => url('/reset-password')
+        // Links in auth emails open the app's pages, which relay them to the endpoints. The host comes from
+        // APP_URL, never from the request: a forged Host header must not decide where a token is sent.
+        ResetPassword::createUrlUsing(fn (User $user, string $token) => self::appUrl('/reset-password')
             .'?'.http_build_query(['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
 
         VerifyEmail::createUrlUsing(function (User $user) {
@@ -133,8 +139,19 @@ class AppServiceProvider extends ServiceProvider
                 ['user' => $user->ulid, 'hash' => sha1($user->getEmailForVerification())],
             );
 
-            return url('/verify-email').'?'.http_build_query(['verify_url' => $apiUrl]);
+            return self::appUrl('/verify-email').'?'.http_build_query(['verify_url' => $apiUrl]);
         });
+    }
+
+    private static function appUrl(string $path): string
+    {
+        return rtrim((string) config('app.url'), '/').$path;
+    }
+
+    /** MySQL finds "ádmin@…" and "admin@…" as the same account, so both must share one limit. */
+    private static function emailKey(Request $request): string
+    {
+        return Str::lower(Str::ascii(trim((string) $request->input('email'))));
     }
 
     private static function limiterKey(string $value): string

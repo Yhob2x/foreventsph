@@ -43,6 +43,12 @@ class ApiException extends RuntimeException
         return new self(409, 'SUPPLIER_SUSPENDED', 'This business is suspended, so it cannot be changed. Contact foreventsPh support.');
     }
 
+    /** For customers: the supplier was suspended, without saying so. */
+    public static function supplierUnavailable(): self
+    {
+        return new self(409, 'SUPPLIER_UNAVAILABLE', 'This supplier is not available right now, so your contact details can\'t be shared with them.');
+    }
+
     public static function emailNotVerified(): self
     {
         return new self(403, 'EMAIL_NOT_VERIFIED', 'Verify your email address first. We can send you a new link from your dashboard.');

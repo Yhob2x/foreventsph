@@ -27,7 +27,7 @@ class PortfolioItemResource extends JsonResource
             'sort_order' => $this->sort_order,
             'processing_status' => $this->mediaAsset?->processing_status?->value,
             'size_bytes' => (int) ($this->mediaAsset?->size_bytes ?? 0),
-            'image' => $this->mediaAsset?->variants ?? (object) [],
+            'image' => (object) ($this->mediaAsset?->publicVariants() ?? []),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

@@ -97,7 +97,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
                 <div className="aspect-[4/3] overflow-hidden rounded bg-muted">
                   {photo.thumb_url
                     ? <img src={photo.thumb_url} alt={photo.alt_text ?? photo.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="size-full object-cover" />
-                    : <span className="flex size-full items-center justify-center text-xs text-muted-foreground">{photo.processing_status === 'failed' ? 'Processing failed' : 'Processing'}</span>}
+                    : <span className="flex size-full items-center justify-center text-xs text-muted-foreground">{photo.processing_status === 'failed' ? 'Processing failed' : photo.processing_status === 'ready' ? 'Removed' : 'Processing'}</span>}
                 </div>
                 <p className="mt-1.5 truncate text-muted-foreground">{photo.caption || 'No caption'}</p>
                 {photo.visibility !== 'visible' && <StatusPill status={photo.visibility} />}

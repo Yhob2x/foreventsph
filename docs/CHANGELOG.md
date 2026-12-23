@@ -2,6 +2,25 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - Security fixes from the Phase 2 and 3 review (owner approved)
+
+### Security
+- Password-reset and email-verification links use the `APP_URL` host, never the request's `Host` header. Outside local and tests, only the `APP_URL` host and its subdomains are answered (`trustHosts`), so `APP_URL` must be correct on the server.
+- Password sign-in: at most 20 tries a minute per IP address on top of 5 per email; accented spellings of an email share one limit and no longer match the account. Customers cannot sign in with a password (ADR-0006).
+- A suspended supplier cannot save or send proposals and cannot receive a customer's contact details. It can still read its leads (default, owner to confirm).
+- The limit of 5 event requests a day is also checked under a lock, and matching counts leads after the supplier locks are granted, so requests sent at the same moment can no longer pass either limit. Checked on MariaDB: with a cap of 1, five runs at once gave 5 leads before and 1 after.
+- A photo removed by an admin leaves the public disk, so a saved link stops working. The files stay on the private disk until the supplier deletes the item.
+- Sign-in redirects with tabs or line breaks are refused (they could lead to another site).
+
+### Fixed
+- Two private-use characters in a customer's notes crashed the supplier's lead list. Phone numbers written with dots (0917.123.4567) are now masked.
+- The supplier's own photo screens build image addresses from the current host, not the one stored when the photo was processed.
+- Account and Event requests said suppliers never see the customer's contact; they now say when suppliers do. The delete dialog says details are erased after 30 days and that suppliers keep inquiries already sent.
+
+### Not changed
+- "Most viewed" can still be raised by a visitor who changes browser identity (guest views are counted per IP address and browser). Counting by IP address alone would merge real visitors who share a mobile network.
+- No migration.
+
 ## 2026-12-23 - Admin UI polish (owner request)
 
 ### Changed

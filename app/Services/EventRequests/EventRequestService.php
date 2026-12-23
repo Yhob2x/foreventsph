@@ -26,6 +26,8 @@ class EventRequestService
 {
     public const CONSENT_KEY = 'event_request.share_with_matched_suppliers';
 
+    public const DAILY_LIMIT = 5;
+
     public function __construct(private readonly AuditLogger $audit) {}
 
     /** @param  array<string, mixed>  $data  validated StoreEventRequestRequest data */
@@ -37,6 +39,13 @@ class EventRequestService
         }
 
         $request = DB::transaction(function () use ($customer, $data, $consent) {
+            // The route limiter counts after the response, so parallel sends could all pass it. Count here,
+            // one request per customer at a time.
+            User::query()->whereKey($customer->id)->lockForUpdate()->first();
+            if (EventRequest::query()->where('customer_user_id', $customer->id)->where('created_at', '>', now()->subDay())->sharedLock()->count() >= self::DAILY_LIMIT) {
+                throw new ApiException(429, 'RATE_LIMITED', 'You can send '.self::DAILY_LIMIT.' event requests a day. Please try again tomorrow.');
+            }
+
             $request = new EventRequest;
             $request->forceFill([
                 'customer_user_id' => $customer->id,

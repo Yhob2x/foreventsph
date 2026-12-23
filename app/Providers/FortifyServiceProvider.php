@@ -73,13 +73,19 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
 
         Fortify::authenticateUsing(function (Request $request): ?User {
-            $user = User::where('email', $request->string('email')->lower()->toString())->first();
-            if ($user === null || ! Hash::check($request->string('password')->toString(), (string) $user->password)) {
+            $email = $request->string('email')->trim()->lower()->toString();
+            $user = User::where('email', $email)->first();
+            // The database ignores accents when it compares; the typed email must match exactly.
+            if ($user === null || mb_strtolower($user->email) !== $email || ! Hash::check($request->string('password')->toString(), (string) $user->password)) {
                 return null;
             }
             // Suppliers sign in with Google only (ADR-0004).
             if ($user->hasRole('supplier')) {
                 throw ValidationException::withMessages(['email' => 'Suppliers sign in with Google.']);
+            }
+            // Customers too (ADR-0006), even if they set a password through a reset link.
+            if (! $user->hasAnyRole(['admin', 'super_admin'])) {
+                throw ValidationException::withMessages(['email' => 'This account signs in with Google.']);
             }
             if ($user->status !== UserStatus::Active) {
                 throw ApiException::accountSuspended();

@@ -4,6 +4,7 @@ namespace App\Services\Proposals;
 
 use App\Enums\LeadDistributionStatus;
 use App\Enums\ProposalStatus;
+use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
@@ -226,6 +227,10 @@ class ProposalService
     private function lockLive(Supplier $supplier, string $leadUlid): array
     {
         [$request, $lead] = $this->lock($supplier, $leadUlid);
+        // BR-049: a suspended business keeps reading its leads but cannot write to customers.
+        if (Supplier::query()->whereKey($supplier->id)->sharedLock()->value('status') === SupplierStatus::Suspended) {
+            throw ApiException::supplierSuspended();
+        }
         if (! $request->status->isLive() || ! in_array($lead->status, LeadDistributionStatus::LIVE, true)) {
             throw new ApiException(409, 'LEAD_NOT_OPEN', 'This request is no longer open for proposals.');
         }

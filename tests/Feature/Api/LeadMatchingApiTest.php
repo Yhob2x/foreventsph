@@ -215,6 +215,9 @@ class LeadMatchingApiTest extends TestCase
         $suppliers = collect(range(1, 8))->map(fn (int $n) => $this->supplier("Equal {$n}", ['last_activity_at' => now()]));
 
         foreach (range(1, 20) as $i) {
+            if ($i % 5 === 1) { // a customer can send 5 a day
+                $this->customer = $this->user('customer', "customer{$i}@example.test");
+            }
             $this->assertCount(5, $this->recipients($this->submit()));
         }
 

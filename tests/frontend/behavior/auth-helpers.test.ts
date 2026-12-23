@@ -53,5 +53,7 @@ describe('safeCustomerRedirect', () => {
     expect(safeCustomerRedirect('/supplier/profile')).toBe('/')
     expect(safeCustomerRedirect('/admin')).toBe('/')
     expect(safeCustomerRedirect('//evil.example')).toBe('/')
+    expect(safeCustomerRedirect('/\t/evil.example')).toBe('/')
+    expect(safeCustomerRedirect('/\n/evil.example')).toBe('/')
   })
 })

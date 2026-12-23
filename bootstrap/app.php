@@ -33,6 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Correlation id on every request (web + api).
         $middleware->prepend(AssignRequestId::class);
 
+        // Outside local and tests, only the APP_URL host and its subdomains are answered.
+        $middleware->trustHosts();
+
         $middleware->web(append: [HandleInertiaRequests::class]);
 
         // Sanctum session authentication for the same-origin JSON endpoints the pages call.

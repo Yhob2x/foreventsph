@@ -321,4 +321,43 @@ class AuthApiTest extends TestCase
         $user->markEmailAsVerified();
         $this->postJson('/api/v1/auth/email/verification-notification')->assertOk();
     }
+
+    public function test_reset_link_uses_the_configured_host_not_the_request_host(): void
+    {
+        Notification::fake();
+        config(['app.url' => 'https://foreventsph.example']);
+        $user = $this->adminUser(['email' => 'owner@example.test']);
+
+        $this->postJson('http://evil.example/forgot-password', ['email' => 'owner@example.test'])->assertAccepted();
+
+        Notification::assertSentTo($user, ResetPassword::class, fn (ResetPassword $notification) => str_starts_with($notification->toMail($user)->actionUrl, 'https://foreventsph.example/reset-password?token='));
+    }
+
+    public function test_accented_spellings_of_an_email_share_one_sign_in_limit(): void
+    {
+        $this->adminUser(['email' => 'owner@example.test']);
+
+        foreach (['owner', 'ówner', 'òwner', 'ownér', 'ownèr'] as $name) {
+            $this->postJson('/login', ['email' => $name.'@example.test', 'password' => 'wrong-password'])->assertUnprocessable();
+        }
+        $this->postJson('/login', ['email' => 'öwner@example.test', 'password' => self::PASSWORD])->assertTooManyRequests();
+    }
+
+    public function test_one_address_cannot_try_many_emails(): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $this->postJson('/login', ['email' => "person{$i}@example.test", 'password' => 'wrong-password'])->assertUnprocessable();
+        }
+        $this->postJson('/login', ['email' => 'person20@example.test', 'password' => 'wrong-password'])->assertTooManyRequests();
+    }
+
+    public function test_customers_cannot_use_password_sign_in(): void
+    {
+        $user = User::factory()->create(['email' => 'customer@example.test', 'password' => self::PASSWORD]);
+        $user->assignRole('customer');
+
+        $this->postJson('/login', ['email' => 'customer@example.test', 'password' => self::PASSWORD])
+            ->assertUnprocessable()->assertJsonPath('error.details.email.0', 'This account signs in with Google.');
+        $this->assertGuest('web');
+    }
 }

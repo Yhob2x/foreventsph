@@ -254,6 +254,33 @@ final class PortfolioService
         return $asset;
     }
 
+    /**
+     * Takes a removed photo's files off the public disk, so a saved link stops working. They are kept on
+     * the private disk until the supplier deletes the item. Call inside the transaction that removes it.
+     */
+    public function makeFilesPrivate(PortfolioItem $item): void
+    {
+        $asset = $item->mediaAsset;
+        $variants = $asset?->variants ?? [];
+        $public = [];
+        foreach ($variants as $name => $variant) {
+            if (($variant['disk'] ?? 'public') !== 'public') {
+                continue;
+            }
+            $file = Storage::disk('public')->get($variant['path']);
+            if ($file !== null && ! Storage::disk('local')->put($variant['path'], $file)) {
+                throw new \RuntimeException('Unable to move the removed photo to private storage.');
+            }
+            $public[] = $variant['path'];
+            $variants[$name]['disk'] = 'local';
+        }
+        if ($public === []) {
+            return;
+        }
+        $asset->forceFill(['variants' => $variants, 'visibility' => MediaVisibility::Private])->save();
+        DB::afterCommit(fn () => Storage::disk('public')->delete($public));
+    }
+
     private function deleteFilesAfterCommit(MediaAsset $asset): void
     {
         DB::afterCommit(function () use ($asset): void {

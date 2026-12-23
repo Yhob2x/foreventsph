@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Enums\EventRequestStatus;
 use App\Enums\ProposalStatus;
+use App\Enums\SupplierStatus;
 use App\Models\AuditLog;
 use App\Models\ConsentText;
 use App\Models\EventRequest;
@@ -245,5 +246,39 @@ class ContactShareApiTest extends TestCase
         $this->assertSame(0, LeadDistribution::whereNotNull('contact_shared_at')->count());
         $this->actingAs($this->owner)->getJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads")->assertOk()
             ->assertJsonCount(0, 'data');
+    }
+
+    public function test_a_suspended_supplier_cannot_send_proposals_or_receive_contact_but_keeps_reading_leads(): void
+    {
+        $proposal = $this->send($this->mine, $this->owner);
+        foreach ([$this->mine, $this->rival] as $supplier) {
+            $supplier->forceFill(['status' => SupplierStatus::Suspended])->save();
+        }
+
+        $this->accept($proposal)->assertStatus(409)->assertJsonPath('error.code', 'SUPPLIER_UNAVAILABLE');
+        $this->share($this->rival)->assertStatus(409)->assertJsonPath('error.code', 'SUPPLIER_UNAVAILABLE');
+        $this->assertSame(0, LeadDistribution::whereNotNull('contact_shared_at')->count());
+        $this->assertNotSame(ProposalStatus::Accepted, $proposal->fresh()->status);
+        $this->actingAs($this->customer)->getJson("/api/v1/me/proposals/{$proposal->ulid}")->assertOk()
+            ->assertJsonPath('data.can_accept', false)->assertJsonPath('data.can_share_contact', false);
+
+        $url = "/api/v1/supplier/businesses/{$this->rival->ulid}/leads/{$this->lead($this->rival)->ulid}/proposal";
+        $this->actingAs($this->rivalOwner)->putJson($url, [
+            'title' => 'Coverage', 'valid_until' => now()->addWeek()->toDateString(),
+            'items' => [['description' => 'Photos', 'quantity' => 1, 'unit_price' => 1000]],
+        ])->assertStatus(409)->assertJsonPath('error.code', 'SUPPLIER_SUSPENDED');
+        $this->assertNull($this->contactSeenBy($this->rival, $this->rivalOwner));
+    }
+
+    public function test_a_draft_written_before_suspension_cannot_be_sent(): void
+    {
+        $url = "/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead($this->mine)->ulid}/proposal";
+        $this->actingAs($this->owner)->putJson($url, [
+            'title' => 'Coverage', 'valid_until' => now()->addWeek()->toDateString(),
+            'items' => [['description' => 'Photos', 'quantity' => 1, 'unit_price' => 1000]],
+        ])->assertOk();
+        $this->mine->forceFill(['status' => SupplierStatus::Suspended])->save();
+
+        $this->postJson("{$url}/send")->assertStatus(409)->assertJsonPath('error.code', 'SUPPLIER_SUSPENDED');
     }
 }
