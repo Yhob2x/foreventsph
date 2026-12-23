@@ -52,32 +52,38 @@ beforeEach(() => {
 })
 
 describe('supplier inquiry inbox', () => {
-  it('shows verified customer details and the inquiry status action', async () => {
+  it('shows verified customer details and marks a new inquiry viewed on open, keeping it in view', async () => {
     renderRoute('/supplier/test-supplier/inquiries')
 
     expect(await screen.findByRole('heading', { name: 'Inquiries' })).toBeInTheDocument()
     expect(await screen.findByText('Jamie Customer')).toBeInTheDocument()
     expect(screen.getByText('jamie@example.test')).toBeInTheDocument()
     expect(screen.getByText('Please send your available packages.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Mark as viewed' })).toBeInTheDocument()
+    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'viewed'))
+    expect(supplier.updateInquiryStatus).toHaveBeenCalledTimes(1)
+    // The card stays and moves on: one step to close with an outcome.
+    expect(await screen.findByRole('button', { name: 'Close inquiry' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mark as responded' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mark as viewed' })).not.toBeInTheDocument()
+    // The tab shows how many are new (same count as the dashboard).
+    expect(await screen.findByRole('tab', { name: 'Inquiries, 1 new' })).toBeInTheDocument()
+    expect(supplier.getInquiries).toHaveBeenCalledWith(businessId, { status: 'new' })
   })
 
-  it('sends the forward-only status change to the API', async () => {
+  it('closes a viewed inquiry in one step with its outcome', async () => {
     const user = userEvent.setup()
+    supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     renderRoute('/supplier/test-supplier/inquiries')
 
-    await user.click(await screen.findByRole('button', { name: 'Mark as viewed' }))
-
-    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(
-      businessId,
-      inquiry.id,
-      'viewed',
-      undefined,
-    ))
+    await user.click(await screen.findByRole('button', { name: 'Not booked' }))
+    await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
+    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'closed', 'not_booked'))
+    expect(supplier.updateInquiryStatus).toHaveBeenCalledTimes(1)
   })
 
   it('closes junk as spam in one step, after asking', async () => {
     const user = userEvent.setup()
+    supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
     renderRoute('/supplier/test-supplier/inquiries')
     await user.click(await screen.findByRole('button', { name: 'Close as spam' }))
@@ -133,11 +139,12 @@ describe('supplier inquiry inbox', () => {
   it('only the card being updated waits; the others stay usable', async () => {
     const user = userEvent.setup()
     const second = { ...inquiry, id: '01jinquiry00000000000000002', contact: { ...inquiry.contact, name: 'Riley Planner' } }
-    supplier.getInquiries.mockResolvedValue({ data: [inquiry, second], meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 } })
+    const viewed = { ...inquiry, status: 'viewed' as const }
+    supplier.getInquiries.mockResolvedValue({ data: [viewed, { ...second, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 } })
     supplier.updateInquiryStatus.mockReturnValue(new Promise(() => {}))
     renderRoute('/supplier/test-supplier/inquiries')
     await screen.findByText('Riley Planner')
-    const [first, other] = screen.getAllByRole('button', { name: 'Mark as viewed' })
+    const [first, other] = screen.getAllByRole('button', { name: 'Close inquiry' })
     await user.click(first)
     expect(await screen.findByRole('button', { name: 'Updating…' })).toBeDisabled()
     expect(other).toBeEnabled()

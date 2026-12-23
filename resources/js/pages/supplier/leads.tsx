@@ -73,7 +73,11 @@ export function SupplierLeadsPage() {
   const listed = list.data?.data.find((item) => item.id === selectedId)
   // Opening marks a new lead viewed on the server; refresh the list so its badge follows.
   useEffect(() => {
-    if (active?.id && detail.data && listed && detail.data.status !== listed.status) void client.invalidateQueries({ queryKey: [...leadsKey(active.id), { status, page }] })
+    if (active?.id && detail.data && listed && detail.data.status !== listed.status) {
+      void client.invalidateQueries({ queryKey: [...leadsKey(active.id), { status, page }] })
+      // The tab badge and dashboard count (subscription audit R8).
+      void client.invalidateQueries({ queryKey: [...leadsKey(active.id), 'new-count'] })
+    }
   }, [active?.id, client, detail.data, listed, page, status])
   const decline = useMutation({
     mutationFn: () => declineLead(active!.id, selectedId!, reason || null),

@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Subscription audit R8: faster inquiry handling
+
+- **Viewed on open:** opening Inquiries marks the new inquiries it shows as viewed (the customer gets the same "Supplier saw your inquiry" notice as before). The "Mark as viewed" button is gone. On the New filter the cards stay in view until the page is left.
+- **One-step close:** a viewed inquiry can be closed at once, with an optional outcome (Booked, Not booked, No response). "Mark as responded" stays for suppliers who want it.
+- **Rule change for the owner (BR-275):** closing as Booked or Not booked counts as a reply in the response rate, because the supplier talked to the customer. No response or no outcome does not.
+- **Unread counts:** the Inquiries and Leads tabs show how many are new, from the same counts as the dashboard.
+- No migration. Tests: `SupplierInquiryApiTest`, `supplier-inquiries.test.tsx`, E2E-08 updated.
+
 ## 2026-12-24 - WP-2.18: Supplier recognition: levels, badges, editorial spotlight (owner request)
 
 - **Level and badges on the dashboard (R-1):** a "Your level and badges" section shows the level (Newcomer, Emerging, Established, Professional, Elite), progress to the next one, each missing requirement as a link to the screen that fixes it, and earned badges with their rule. Only the supplier sees the level (D-3). Endpoint `GET /supplier/businesses/{supplier}/recognition`.

@@ -91,7 +91,8 @@ class InquiryController extends Controller
             $next = InquiryStatus::from($data['status']);
             $allowed = match ($current) {
                 InquiryStatus::New => [InquiryStatus::Viewed],
-                InquiryStatus::Viewed => [InquiryStatus::Responded],
+                // One-step close with an outcome (subscription audit R8): no need to mark it responded first.
+                InquiryStatus::Viewed => [InquiryStatus::Responded, InquiryStatus::Closed],
                 InquiryStatus::Responded => [InquiryStatus::Closed],
                 InquiryStatus::Closed => [],
             };
@@ -113,6 +114,10 @@ class InquiryController extends Controller
             } elseif ($next === InquiryStatus::Closed) {
                 $item->closed_at = now();
                 $item->outcome = $data['outcome'] ?? null;
+                // Booked or not booked means the supplier talked to the customer, so it counts as a reply (BR-275).
+                if ($item->responded_at === null && in_array($item->outcome, [InquiryOutcome::Booked, InquiryOutcome::NotBooked], true)) {
+                    $item->responded_at = now();
+                }
             }
 
             $item->save();

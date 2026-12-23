@@ -119,6 +119,25 @@ class SupplierInquiryApiTest extends TestCase
         $this->assertSame(3, AuditLog::where('action', 'supplier_inquiry.status_changed')->count());
     }
 
+    public function test_a_viewed_inquiry_closes_in_one_step_and_a_booked_outcome_counts_as_a_reply(): void
+    {
+        $booked = $this->createInquiry();
+        $booked->forceFill(['status' => InquiryStatus::Viewed, 'viewed_at' => now()])->save();
+        $this->actingAs($this->owner)->patchJson($this->url('/'.$booked->ulid), ['status' => 'closed', 'outcome' => 'booked'])
+            ->assertOk()->assertJsonPath('data.status', 'closed')->assertJsonPath('data.outcome', 'booked');
+        $this->assertNotNull($booked->fresh()->responded_at);
+
+        // No outcome, or the customer went quiet: closed, but the supplier is not credited with a reply.
+        $quiet = $this->createInquiry();
+        $quiet->forceFill(['status' => InquiryStatus::Viewed, 'viewed_at' => now()])->save();
+        $this->actingAs($this->owner)->patchJson($this->url('/'.$quiet->ulid), ['status' => 'closed', 'outcome' => 'no_response'])->assertOk();
+        $this->assertNull($quiet->fresh()->responded_at);
+
+        // A new inquiry still has to be opened first.
+        $new = $this->createInquiry();
+        $this->actingAs($this->owner)->patchJson($this->url('/'.$new->ulid), ['status' => 'closed', 'outcome' => 'booked'])->assertUnprocessable();
+    }
+
     public function test_invalid_status_transition_and_outcome_before_closing_are_rejected(): void
     {
         $inquiry = $this->createInquiry();

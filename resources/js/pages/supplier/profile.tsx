@@ -22,7 +22,7 @@ import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
+import { getInquiries, getLeads, inquiriesKey, leadsKey, MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
 import { businessStatusLabel, EDIT_SECTION } from '@/lib/supplier/status'
 import { getPortfolio, isPublicPhoto, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
@@ -84,6 +84,10 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const business = useBusiness(active?.id)
   const entitlements = useEntitlements(active?.id)
   const portfolio = useQuery({ queryKey: portfolioKey(active?.id ?? ''), queryFn: () => getPortfolio(active!.id), enabled: !!active })
+  // Unread counts on the Inquiries and Leads tabs (subscription audit R8); same queries as the dashboard, so one fetch serves both.
+  const newInquiries = useQuery({ queryKey: [...inquiriesKey(active?.id ?? ''), 'new-count'], queryFn: () => getInquiries(active!.id, { status: 'new' }), enabled: !!active })
+  const newLeads = useQuery({ queryKey: [...leadsKey(active?.id ?? ''), 'new-count'], queryFn: () => getLeads(active!.id, { status: 'delivered' }), enabled: !!active })
+  const unread: Record<string, number> = { Inquiries: newInquiries.data?.meta.total ?? 0, Leads: newLeads.data?.meta.total ?? 0 }
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, staleTime: 300_000 })
   const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, staleTime: 300_000 })
   const places = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
@@ -232,8 +236,13 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
             ) : (() => {
               const href = `/supplier/${data.slug}${tab.path}`
               return (
-                <Link key={tab.label} role="tab" href={href} aria-current={pathname === href ? 'page' : undefined} className={tabClass(pathname === href || (tab.label === 'Work' && pathname.endsWith('/photos')))}>
+                <Link key={tab.label} role="tab" href={href} aria-current={pathname === href ? 'page' : undefined} aria-label={(unread[tab.label] ?? 0) > 0 ? `${tab.label}, ${unread[tab.label]} new` : undefined} className={tabClass(pathname === href || (tab.label === 'Work' && pathname.endsWith('/photos')))}>
                   {tab.label}
+                  {(unread[tab.label] ?? 0) > 0 && (
+                    <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-semibold text-white">
+                      {unread[tab.label]}
+                    </span>
+                  )}
                 </Link>
               )
             })(),

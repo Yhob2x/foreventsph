@@ -15,8 +15,12 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
-  return { ...actual, getBusiness: vi.fn(), getEntitlements: vi.fn(), getServices: vi.fn(async () => []) }
+  const none = async () => ({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })
+  return { ...actual, getBusiness: vi.fn(), getEntitlements: vi.fn(), getServices: vi.fn(async () => []), getInquiries: vi.fn(none), getLeads: vi.fn(none) }
 })
+vi.mock('@/lib/supplier/collaborators-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supplier/collaborators-api')>()), getCollaborations: vi.fn(async () => []),
+}))
 vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
   return {
