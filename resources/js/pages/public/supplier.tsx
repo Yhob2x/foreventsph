@@ -90,31 +90,34 @@ function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: Publi
   useEffect(() => {
     if (focus !== null) document.getElementById(`package-${focus}`)?.scrollIntoView({ block: 'start' })
   }, [focus])
-  const packages = supplier.packages.length > 0 && (
+  const packageRow = (pkg: PublicSupplier['packages'][number], index: number) => (
+    // Menus read "per head" only when the linked service is priced per head (never assumed).
+    <OfferRow key={index} id={`package-${index}`} name={pkg.name} price={<>{packagePrice(pkg)}{perHead(presentation, pkg)}</>} onInquire={inquire(`package:${pkg.name}`)}>
+      {guestRange(pkg.min_guests, pkg.max_guests) && <p className="mt-1 text-sm text-muted-foreground">{guestRange(pkg.min_guests, pkg.max_guests)}</p>}
+      {pkg.description && <p className="mt-2 text-sm text-muted-foreground">{pkg.description}</p>}
+      {pkg.inclusions.length > 0 && (presentation === 'menu' ? (
+        <div className="mt-3">
+          <h5 className="text-sm font-semibold">Menu and inclusions</h5>
+          <ul aria-label={`${pkg.name} menu`} className="mt-1 divide-y divide-border border-y border-border text-sm">
+            {pkg.inclusions.map((dish, i) => <li key={i} className="py-1.5">{dish}</li>)}
+          </ul>
+        </div>
+      ) : (
+        <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
+          {pkg.inclusions.map((v, i) => <li key={i}>{v}</li>)}
+        </ul>
+      ))}
+      <SpecList specs={pkg.specs} />
+    </OfferRow>
+  )
+  // Outside the catalog, a package linked to a listed service shows under that service (owner 2026-12-24).
+  const grouped = presentation !== 'catalog'
+  const serviceNames = new Set(supplier.services.map((service) => service.name))
+  const loosePackages = supplier.packages.map((pkg, index) => ({ pkg, index })).filter(({ pkg }) => !grouped || !pkg.service || !serviceNames.has(pkg.service))
+  const packages = loosePackages.length > 0 && (
     <section>
       <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Packages</h3>
-      <ul className="divide-y divide-border">
-        {supplier.packages.map((pkg, index) => (
-          // Menus read "per head" only when the linked service is priced per head (never assumed).
-          <OfferRow key={index} id={`package-${index}`} name={pkg.name} price={<>{packagePrice(pkg)}{perHead(presentation, pkg)}</>} onInquire={inquire(pkg.name)}>
-            {guestRange(pkg.min_guests, pkg.max_guests) && <p className="mt-1 text-sm text-muted-foreground">{guestRange(pkg.min_guests, pkg.max_guests)}</p>}
-            {pkg.description && <p className="mt-2 text-sm text-muted-foreground">{pkg.description}</p>}
-            {pkg.inclusions.length > 0 && (presentation === 'menu' ? (
-              <div className="mt-3">
-                <h5 className="text-sm font-semibold">Menu and inclusions</h5>
-                <ul aria-label={`${pkg.name} menu`} className="mt-1 divide-y divide-border border-y border-border text-sm">
-                  {pkg.inclusions.map((dish, i) => <li key={i} className="py-1.5">{dish}</li>)}
-                </ul>
-              </div>
-            ) : (
-              <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-                {pkg.inclusions.map((v, i) => <li key={i}>{v}</li>)}
-              </ul>
-            ))}
-            <SpecList specs={pkg.specs} />
-          </OfferRow>
-        ))}
-      </ul>
+      <ul className="divide-y divide-border">{loosePackages.map(({ pkg, index }) => packageRow(pkg, index))}</ul>
     </section>
   )
   const services = supplier.services.length > 0 && (presentation === 'catalog' ? (
@@ -139,7 +142,7 @@ function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: Publi
               <SpecList specs={service.specs} />
               {onMessage && (
                 <div className="mt-auto pt-4">
-                  <Button variant="outline" className="w-full" aria-label={`Send inquiry about ${service.name}`} onClick={() => onMessage(service.name)}>Send inquiry</Button>
+                  <Button variant="outline" className="w-full" aria-label={`Send inquiry about ${service.name}`} onClick={() => onMessage(`service:${service.name}`)}>Send inquiry</Button>
                 </div>
               )}
             </div>
@@ -150,14 +153,27 @@ function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: Publi
   ) : (
     <section>
       <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Services</h3>
-      <p className="mt-1 text-sm text-muted-foreground">Priced on their own, outside the packages.</p>
       <ul className="divide-y divide-border">
-        {supplier.services.map((service, i) => (
-          <OfferRow key={i} name={service.name} price={servicePrice(service)} onInquire={inquire(service.name)}>
-            {service.description && <p className="mt-2 text-sm text-muted-foreground">{service.description}</p>}
-            <SpecList specs={service.specs} />
-          </OfferRow>
-        ))}
+        {supplier.services.map((service, i) => {
+          const own = supplier.packages.map((pkg, index) => ({ pkg, index })).filter(({ pkg }) => pkg.service === service.name)
+          return (
+            <li key={i} className="pb-2">
+              <ul>
+                <OfferRow name={service.name} price={servicePrice(service)} onInquire={inquire(`service:${service.name}`)}>
+                  {service.description && <p className="mt-2 text-sm text-muted-foreground">{service.description}</p>}
+                  <SpecList specs={service.specs} />
+                </OfferRow>
+              </ul>
+              {own.length > 0 && (
+                <div className="mb-3 ml-1 border-l-2 border-border pl-4 sm:ml-2">
+                  <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{service.name} packages</h4>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Ready-made bundles of this service.</p>
+                  <ul className="divide-y divide-border">{own.map(({ pkg, index }) => packageRow(pkg, index))}</ul>
+                </div>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </section>
   ))

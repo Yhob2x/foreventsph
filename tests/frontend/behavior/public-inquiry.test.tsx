@@ -82,7 +82,7 @@ describe('public supplier inquiry handoff',()=>{
   await user.type(screen.getByLabelText('Your name *'),'Jamie Customer')
   await user.selectOptions(screen.getByLabelText('Event type'),'wedding')
   await user.selectOptions(screen.getByLabelText('Event location'),'kabankalan-city')
-  await user.selectOptions(screen.getByLabelText('Service or package (optional)'),'Wedding photography')
+  await user.selectOptions(screen.getByLabelText('Service or package (optional)'),'service:Wedding photography')
   await user.click(screen.getByRole('checkbox'))
   await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
 

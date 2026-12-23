@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 
-/** `interest`: the package the customer picked on the profile; it wins over a saved draft. */
+/** `interest`: the offer the customer picked on the profile, as `package:{name}` or `service:{name}`; it wins over a saved draft. */
 type Props = { supplier: PublicSupplier; interest?: string; onClose: () => void }
 
 const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
@@ -44,10 +44,13 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
   // Signed-in customers start with their account name, email and mobile (WP-2.6); they can edit them.
   const { data: account } = useMe()
   const me = account?.roles.includes('customer') ? account : null
+  // A package and a service can share a name ("Wedding"): each keeps its own option, keyed by kind.
   const offers = [
-    ...supplier.services.map((item) => ({ name: item.name, price: servicePrice(item) })),
-    ...supplier.packages.map((item) => ({ name: item.name, price: `${packagePrice(item)}${perHead(supplier.presentation, item)}` })),
-  ].filter((item, index, all) => all.findIndex((other) => other.name === item.name) === index)
+    ...supplier.packages.map((item) => ({ key: `package:${item.name}`, kind: 'package', name: item.name, price: `${packagePrice(item)}${perHead(supplier.presentation, item)}` })),
+    ...supplier.services.map((item) => ({ key: `service:${item.name}`, kind: 'service', name: item.name, price: servicePrice(item) })),
+  ]
+    .filter((item, index, all) => all.findIndex((other) => other.key === item.key) === index)
+    .map((item, _, all) => ({ ...item, clash: all.some((other) => other.name === item.name && other.kind !== item.kind) }))
   const draftKey = `${account?.id ?? 'guest'}:${supplier.slug}`
   const draft = drafts.get(draftKey) ?? {}
   const [busy, setBusy] = useState(false)
@@ -70,6 +73,8 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
 
     const form = new FormData(event.currentTarget)
     const value = (key: string) => String(form.get(key) ?? '').trim()
+    // The API takes the offer's name; the Messenger text also says which one when a name is shared.
+    const picked = offers.find((item) => item.key === value('interest'))
     try {
       const result = await submitPublicInquiry(supplier.slug, {
         contact_name: value('contact_name'),
@@ -81,7 +86,7 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
         ...(value('location') ? { location: value('location') } : {}),
         ...(value('guest_count') ? { guest_count: Number(value('guest_count')) } : {}),
         ...(value('budget') ? { budget: Number(value('budget')) } : {}),
-        ...(value('interest') ? { interest: value('interest') } : {}),
+        ...(picked ? { interest: picked.name } : {}),
         ...(value('message') ? { message: value('message') } : {}),
         consent: true,
       })
@@ -99,7 +104,7 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
         contactName: value('contact_name'),
         email: value('contact_email'),
         mobile: value('contact_mobile'),
-        interest: value('interest'),
+        interest: picked ? (picked.clash ? `${picked.name} (${picked.kind}, ${picked.price})` : picked.name) : '',
         eventType: supplier.event_types.find((item) => item.slug === value('event_type'))?.name ?? value('event_type'),
         eventDate: value('event_date'),
         location: supplier.service_areas.find((item) => item.slug === value('location'))?.name ?? value('location'),
@@ -229,7 +234,7 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
               <label className={labelClass}>Service or package (optional)
                 <select name="interest" defaultValue={interest ?? draft.interest ?? ''} className={fieldClass}>
                   <option value="">Not sure yet</option>
-                  {offers.map((item) => <option key={item.name} value={item.name}>{item.name} · {item.price}</option>)}
+                  {offers.map((item) => <option key={item.key} value={item.key}>{item.name}{item.clash ? ` (${item.kind})` : ''} · {item.price}</option>)}
                 </select>
               </label>
             )}

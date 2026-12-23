@@ -66,14 +66,35 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
       contact: { messenger_url: 'https://m.me/bloomstudio' },
       inquiry_consent: 'I agree that foreventsPh will send my details to {supplier_name}.',
       packages: [{ name: 'Basic', price_type: 'fixed', price_from: '5000' }, { name: 'Full day', price_type: 'fixed', price_from: '25000', inclusions: ['Two shooters'] }],
+      // A service with the same name as a package must not hide the package in the form.
+      services: [{ name: 'Full day', price_from: '15000', price_unit: 'per_event' }],
     }))
     renderRoute('/suppliers/bloom-studio')
     await userEvent.click(await screen.findByRole('button', { name: /Full day/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Packages and services' })
     expect(dialog).toHaveTextContent('Two shooters')
     expect(within(dialog).queryByRole('button', { name: 'Message supplier' })).not.toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Send inquiry about Full day' }))
-    expect(await screen.findByLabelText('Service or package (optional)')).toHaveValue('Full day')
+    // Packages come first, then the service of the same name.
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Send inquiry about Full day' })[0])
+    const select = await screen.findByLabelText('Service or package (optional)')
+    expect(select).toHaveValue('package:Full day')
+    expect(within(select).getByRole('option', { selected: true })).toHaveTextContent('Full day (package) · ₱25,000')
+    expect(within(select).getByRole('option', { name: /Full day \(service\)/ })).toBeInTheDocument()
+  })
+
+  it('shows a package under the service it belongs to, and loose packages on their own', async () => {
+    vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({
+      ...supplier,
+      services: [{ name: 'Photo coverage', price_from: '15000', price_unit: 'per_event' }],
+      packages: [{ name: 'Gold', service: 'Photo coverage', price_type: 'fixed', price_from: '50000' }, { name: 'Prenup', price_type: 'fixed', price_from: '8000' }],
+    }))
+    renderRoute('/suppliers/bloom-studio')
+    await userEvent.click(await screen.findByRole('button', { name: /Gold/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Packages and services' })
+    const group = within(dialog).getByRole('heading', { name: 'Photo coverage packages' }).parentElement as HTMLElement
+    expect(within(group).getByRole('heading', { name: 'Gold' })).toBeInTheDocument()
+    expect(within(group).queryByRole('heading', { name: 'Prenup' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: 'Prenup' })).toBeInTheDocument()
   })
 
   it('an old ?tab=services link opens the packages dialog', async () => {

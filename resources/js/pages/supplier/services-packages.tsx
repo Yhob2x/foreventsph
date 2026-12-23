@@ -312,7 +312,13 @@ export function SupplierServicesPackagesPage() {
                     <p className="mt-1 text-sm text-muted-foreground">{packagePrice(item)}{item.category ? ` · ${item.category.name}` : ''}{item.service ? ` · ${item.service.name}` : ''}</p>
                     {item.min_guests || item.max_guests ? <p className="mt-1 text-xs text-muted-foreground">Guests: {item.min_guests ?? 'No minimum'}–{item.max_guests ?? 'No maximum'}</p> : null}
                     {item.description && <p className="mt-2 whitespace-pre-wrap text-sm">{item.description}</p>}
-                    {item.inclusions.length > 0 && <ul className="mt-2 list-inside list-disc text-sm text-muted-foreground">{item.inclusions.map((inclusion) => <li key={inclusion}>{inclusion}</li>)}</ul>}
+                    {item.inclusions.length > 0 ? <ul className="mt-2 list-inside list-disc text-sm text-muted-foreground">{item.inclusions.map((inclusion) => <li key={inclusion}>{inclusion}</li>)}</ul> : (
+                      // Without inclusions a package reads like a plain service on the profile (owner 2026-12-24).
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        No inclusions yet. Customers compare packages by what's included.{' '}
+                        <button type="button" onClick={() => openEditPackage(item)} className="font-semibold text-brand-strong underline">Add what's included</button>
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <Button type="button" variant="outline" onClick={() => openEditPackage(item)}>Edit</Button>

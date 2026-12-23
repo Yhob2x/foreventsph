@@ -186,4 +186,18 @@ describe('supplier services and packages', () => {
       inclusions: ['Ceremony coverage', 'Edited digital photos'],
     }))
   })
+
+  it('asks for inclusions on a package that has none, and opens it for editing', async () => {
+    const user = userEvent.setup()
+    supplier.getPackages.mockResolvedValue([{
+      id: '01jpackage000000000000000002', name: 'Gold', description: null, category: { slug: 'photography', name: 'Photography' }, service: null,
+      price_type: 'fixed', price_from: '50000.00', price_to: null, min_guests: null, max_guests: null, inclusions: [], specs: null,
+      is_active: true, sort_order: 0, created_at: null, updated_at: null,
+    }])
+    renderRoute('/supplier/test-supplier/services')
+
+    expect(await screen.findByText(/No inclusions yet/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: "Add what's included" }))
+    expect(screen.getByLabelText('Package name')).toHaveValue('Gold')
+  })
 })
