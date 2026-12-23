@@ -54,6 +54,7 @@ use App\Http\Controllers\Api\Supplier\EntitlementController;
 use App\Http\Controllers\Api\Supplier\InquiryController;
 use App\Http\Controllers\Api\Supplier\LeadController;
 use App\Http\Controllers\Api\Supplier\PackageController;
+use App\Http\Controllers\Api\Supplier\PointsController;
 use App\Http\Controllers\Api\Supplier\PortfolioAlbumController;
 use App\Http\Controllers\Api\Supplier\PortfolioController;
 use App\Http\Controllers\Api\Supplier\PromoDesignController;
@@ -191,6 +192,8 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/stats.csv', [StatsController::class, 'csv'])->name('stats.csv');
                 // Level and badges (recognition audit R-1).
                 Route::get('/{supplier:ulid}/recognition', RecognitionController::class)->name('recognition');
+                // Private points and weekly streak (owner decision 2026-12-24).
+                Route::get('/{supplier:ulid}/points', PointsController::class)->name('points');
                 // Plan and manual payments (WP-4.2).
                 Route::get('/{supplier:ulid}/billing', [BillingController::class, 'show'])->name('billing.show');
                 Route::post('/{supplier:ulid}/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');

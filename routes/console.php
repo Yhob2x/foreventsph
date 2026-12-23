@@ -2,6 +2,7 @@
 
 use App\Models\Supplier;
 use App\Services\Suppliers\ProfileCompleteness;
+use App\Services\Suppliers\SupplierPoints;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -20,3 +21,9 @@ Artisan::command('suppliers:refresh-completeness', function (ProfileCompleteness
         ->forceFill(['completeness_score' => $completeness->evaluate($supplier)['score']])->saveQuietly());
     $this->info('Completeness scores recomputed.');
 })->purpose('Recompute every supplier completeness score');
+
+// Private supplier points from recorded actions (owner decision 2026-12-24). Idempotent: safe to run any time.
+Artisan::command('suppliers:award-points', function (SupplierPoints $points) {
+    Supplier::query()->each(fn (Supplier $supplier) => $points->award($supplier));
+    $this->info('Supplier points awarded.');
+})->purpose('Record private supplier points earned from real actions');

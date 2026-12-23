@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Points: private supplier points and weekly streaks (branch `points`)
+
+- **Owner decision 2026-12-24 (BR-343):** points and streaks are visible to the supplier only, earned only from real actions, never lost, and never affect search, rankings, badges, levels or plan. No leaderboard.
+- **Ledger:** table `supplier_point_events` (migration `2026_12_24_600000`), one row per source, so awards are idempotent and auditable. `SupplierPoints::KINDS`: public work 5 (max 20 a week), profile at 100% 20 (once), verified 30 (once), inquiry answered within 24 hours 10 or later 5 (spam left out), proposal sent 5, service or package edited 2 (max 5 a week; once per item per week). Removing content keeps its points; a removed item cannot earn again.
+- **Streak:** consecutive Asia/Manila weeks (Monday to Sunday) with at least one point. This week counts once it has points; a whole missed week resets the current streak without any warning. Best streak is kept.
+- **Awarding:** `php artisan suppliers:award-points`, nightly at 00:30 Manila; the dashboard endpoint also awards before reading.
+- **Dashboard:** an "Activity" card under "Your level and badges": total, this week, weekly and best streak, the last 5 awards, and "Points are private and only show your own activity. They don't change your ranking or search position."
+- **API:** `GET /supplier/businesses/{supplier}/points` (members only).
+- **Owner, after pulling:** `php artisan migrate`, then `php artisan suppliers:award-points` once. The once-only "profile at 100%" award is dated the first run that sees it (no earlier timestamp exists).
+
 ## 2026-12-24 - Recognition UI polish (owner request)
 
 - **Dashboard "Your level and badges":** a five-step level track (reached steps filled, current marked, later ones muted), "Next: level" with the real "N of M done", each missing requirement as a row with a one-line reason and a button to the screen that fixes it (time-only ones get none), met ones folded under "Done". Earned badges as pills with their icon and rule; badges not earned yet shown muted with "To earn: rule". "Share your profile" and "Update your services and prices" are plain links, never marked done (not tracked).

@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { ChevronRightIcon } from 'dafyn'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { ActivityCard } from '@/components/supplier/activity-card'
 import { useNewCounts } from '@/components/supplier/new-counts'
 import { PublishCard } from '@/components/supplier/publish-card'
 import { DailyTrend } from '@/components/supplier/stats/daily-trend'
@@ -316,6 +317,7 @@ export function SupplierOverviewPage() {
           <GoLive businessId={business.id} />
           <NextStepsSection businessId={business.id} slug={business.slug} />
           <RecognitionSection businessId={business.id} slug={business.slug} />
+          <ActivityCard businessId={business.id} />
           <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} billing={billing.data} />
           <PlanSection businessId={business.id} />
           {billing.data && <UpgradeBand billing={billing.data} slug={business.slug} />}

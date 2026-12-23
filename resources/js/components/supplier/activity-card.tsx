@@ -1,0 +1,59 @@
+import { useQuery } from '@tanstack/react-query'
+import { FormAlert } from '@/components/auth/form-alert'
+import { formatDate } from '@/lib/admin/format'
+import { toApiError } from '@/lib/api'
+import { getPoints, pointsKey } from '@/lib/supplier/points-api'
+
+const weeks = (count: number) => `${count} ${count === 1 ? 'week' : 'weeks'}`
+
+/**
+ * Private points and weekly streak (owner decision 2026-12-24). Only the supplier sees it; it never changes search,
+ * rankings, badges, levels or plan. Calm by design: no leaderboard, no countdown, no "don't lose your streak".
+ */
+export function ActivityCard({ businessId }: { businessId: string }) {
+  const query = useQuery({ queryKey: pointsKey(businessId), queryFn: () => getPoints(businessId) })
+
+  let body
+  if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+  else if (!query.data) body = <p role="status" className="text-sm text-muted-foreground">Loading your activity…</p>
+  else {
+    const { total, this_week: thisWeek, current_streak: current, best_streak: best, recent } = query.data
+    const stats = [
+      { label: 'Total points', value: String(total) },
+      { label: 'This week', value: String(thisWeek) },
+      { label: 'Weekly streak', value: weeks(current) },
+      { label: 'Best streak', value: weeks(best) },
+    ]
+    body = (
+      <div className="grid gap-5 rounded-xl border border-border p-4 sm:p-6">
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {stats.map((stat) => (
+            <div key={stat.label}>
+              <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+              <dd className="text-xl font-semibold tabular-nums">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {recent.length === 0
+          ? <p className="text-sm text-muted-foreground">No points yet. They come from things you do, like adding work or answering inquiries.</p>
+          : (
+              <ul aria-label="Recent points" className="divide-y divide-border border-t border-border">
+                {recent.map((event, index) => (
+                  <li key={`${index}-${event.kind}`} className="flex items-baseline justify-between gap-4 py-2 text-sm">
+                    <span>{event.description}<span className="block text-xs text-muted-foreground">{formatDate(event.occurred_at)}</span></span>
+                    <span className="shrink-0 font-medium tabular-nums">+{event.points}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+        <p className="text-xs text-muted-foreground">Points are private and only show your own activity. They don't change your ranking or search position.</p>
+      </div>
+    )
+  }
+  return (
+    <section aria-labelledby="activity-heading" className="mt-6">
+      <h4 id="activity-heading" className="mb-3 font-medium">Activity</h4>
+      {body}
+    </section>
+  )
+}

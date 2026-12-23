@@ -284,6 +284,7 @@
 | BR-340 | The brand is written **foreventsPh** in every visible string, title, metadata, email, social card and manifest. | [C] | UI, Process (review) | All |
 | BR-341 | Suppliers, reviews, ratings, statistics, testimonials and market figures are never fabricated. Production seeds contain only taxonomy, plan and settings data — never suppliers. Test fixtures are clearly fake and stay in test/local environments. | [C] (ADR-0002) | Process, DB (seeders by environment) | All |
 | BR-342 | No production domain is invented, and no deploy, git push, credential change or paid/external service is introduced without owner approval. | [C] (ADR-0002) | Process | All |
+| BR-343 | Supplier points and weekly streaks are private to the supplier's own members, earned only from recorded actions (public work, profile at 100%, verification, answered inquiries, sent proposals, service or package edits; weekly caps on work and edits), never lost when content is removed, and never read by search, rankings, badges, levels or plans. No leaderboard and no pressure copy. | Owner decision 2026-12-24 | `SupplierPoints`, `supplier_point_events` | Supplier |
 
 ---
 
