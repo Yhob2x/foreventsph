@@ -99,7 +99,7 @@ function NextLevel({ next, slug }: { next: NonNullable<Recognition['next']>; slu
 
 /**
  * Level and badges on the dashboard (recognition audit R-1). Only the supplier sees the level (D-3); badges come from
- * recorded data and never change search order (D-5). Calm by design: no points, streaks or countdowns.
+ * recorded data and never change search order (D-5). Calm by design: no countdowns or pressure; private points and streaks live in the Activity card.
  */
 export function RecognitionSection({ businessId, slug }: { businessId: string; slug: string }) {
   const query = useQuery({ queryKey: recognitionKey(businessId), queryFn: () => getRecognition(businessId) })
