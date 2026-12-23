@@ -7,6 +7,8 @@
     "license": "proprietary",
     "require": {
         "php": "^8.3",
+        "ext-gd": "*",
+        "bacon/bacon-qr-code": "^3.0",
         "inertiajs/inertia-laravel": "3.0",
         "laravel/fortify": "1.45",
         "laravel/framework": "^13.17",

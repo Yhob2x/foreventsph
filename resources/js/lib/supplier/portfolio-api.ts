@@ -16,6 +16,9 @@ const itemSchema = z.object({
   created_at: z.string().nullable(),
 })
 export type PortfolioItem = z.infer<typeof itemSchema>
+/** Shown to everyone once the business is published, so it can be shared. */
+export const isPublicPhoto = (item: PortfolioItem) =>
+  item.type === 'image' && item.visibility === 'visible' && item.moderation_status === 'approved' && item.processing_status === 'ready'
 export type PortfolioItemChanges = Partial<{ caption: string | null; alt_text: string | null; visibility: 'visible' | 'hidden'; album: string | null }>
 
 const albumSchema = z.object({

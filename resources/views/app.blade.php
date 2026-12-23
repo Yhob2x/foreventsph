@@ -30,6 +30,8 @@
         @endisset
         @isset($meta['image'])
             <meta property="og:image" content="{{ $meta['image'] }}">
+            @isset($meta['image_width'])<meta property="og:image:width" content="{{ $meta['image_width'] }}"><meta property="og:image:height" content="{{ $meta['image_height'] }}">@endisset
+
             @isset($meta['image_alt'])<meta property="og:image:alt" content="{{ $meta['image_alt'] }}">@endisset
         @endisset
         <meta name="twitter:card" content="{{ isset($meta['image']) ? 'summary_large_image' : 'summary' }}">

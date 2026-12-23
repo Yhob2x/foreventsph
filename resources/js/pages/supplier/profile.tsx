@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
+import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
@@ -12,6 +12,7 @@ import { BusinessSwitcher } from '@/components/supplier/business-switcher'
 import { ContactSection } from '@/components/supplier/contact-section'
 import { DetailsSection } from '@/components/supplier/details-section'
 import { ImagesSection } from '@/components/supplier/images-section'
+import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SelectionSection } from '@/components/supplier/selection-section'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -21,7 +22,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
 import { businessStatusLabel, EDIT_SECTION } from '@/lib/supplier/status'
-import { getPortfolio, portfolioKey } from '@/lib/supplier/portfolio-api'
+import { getPortfolio, isPublicPhoto, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
 import { SupplierLeadsPage } from '@/pages/supplier/leads'
@@ -89,6 +90,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
     if (params.has('edit')) setParams({}, { replace: true })
   }
   const [imagesOpen, setImagesOpen] = useState(false)
+  // The share card dialog: for one work, or for the whole profile (no photo).
+  const [sharing, setSharing] = useState<{ photo?: string } | null>(null)
 
   // Start at the section the supplier asked for, not in Business name, where the first key would replace the name.
   const startAtSection = (event: Event) => {
@@ -163,9 +166,12 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       <div className="mt-6 grid gap-3">
         <Button size="lg" className="w-full" onClick={() => edit('details')}>Edit profile info</Button>
         {published && (
-          <Button asChild variant="outline" size="lg" className="w-full">
-            <Link href={`/suppliers/${data.slug}`}>View public profile</Link>
-          </Button>
+          <>
+            <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setSharing({})}><ShareIcon aria-hidden="true" /> Share profile</Button>
+            <Button asChild variant="outline" size="lg" className="w-full">
+              <Link href={`/suppliers/${data.slug}`}>View public profile</Link>
+            </Button>
+          </>
         )}
       </div>
       {data.verification_status !== 'verified' && data.verification_status !== 'pending' && (
@@ -244,7 +250,14 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
                   {items.map((item) => {
                     const image = item.image.card ?? item.image.thumb
                     return image ? (
-                      <img key={item.id} src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full rounded" />
+                      <div key={item.id} className="relative">
+                        <img src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full rounded" />
+                        {published && isPublicPhoto(item) && (
+                          <button type="button" aria-label={`Share ${item.caption || 'this work'}`} onClick={() => setSharing({ photo: item.id })} className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                            <ShareIcon aria-hidden="true" className="size-5" />
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       <p key={item.id} className="flex aspect-[4/3] items-center justify-center rounded bg-muted text-sm text-muted-foreground">
                         {item.moderation_status === 'removed' ? 'Removed by foreventsPh' : item.processing_status === 'failed' ? 'Could not process' : 'Processing…'}
@@ -263,6 +276,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         completeness={data.completeness}
         onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : EDIT_SECTION[key] ? edit(EDIT_SECTION[key]) : router.visit(`/supplier/${data.slug}/services`)}
       />}
+
+      {sharing && <ShareCardDialog slug={data.slug} photo={sharing.photo} onClose={() => setSharing(null)} />}
 
       <Dialog open={imagesOpen} onOpenChange={setImagesOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">

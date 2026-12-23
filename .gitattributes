@@ -9,3 +9,4 @@
 *.html diff=html
 *.md diff=markdown
 *.php diff=php
+*.ttf binary

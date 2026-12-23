@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\ShareCardController;
 use App\Http\Controllers\SharePreviewController;
 use App\Models\ConsentText;
 use App\Services\EventRequests\EventRequestService;
@@ -118,3 +119,9 @@ Route::get('/share/suppliers/{supplier:slug}', [SharePreviewController::class, '
     ->middleware('throttle:60,1')
     ->name('share.supplier')
     ->missing(PageController::movedSupplier(...));
+
+// The share card picture (1200 × 630). Outside the web group: a public, cacheable image must not set a session cookie.
+Route::get('/share/suppliers/{slug}/card', ShareCardController::class)
+    ->withoutMiddleware('web')
+    ->middleware('throttle:120,1')
+    ->name('share.supplier.card');

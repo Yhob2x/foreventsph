@@ -17,6 +17,7 @@ import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { PRICE_ON_REQUEST, packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { setAppreciated, takePendingAppreciation } from '@/lib/public/appreciations'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
+import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { shareLink, supplierShareUrl } from '@/lib/public/share'
 import { recordProfileView } from '@/lib/public/supplier-activity'
 
@@ -65,6 +66,7 @@ export function SupplierPage({ slug }: { slug: string }) {
   const [inquiryOpen, setInquiryOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [shareNote, setShareNote] = useState('')
+  const [cardOpen, setCardOpen] = useState(false)
   // A More Like This link opens another profile on this same page component: close the viewer.
   const [viewedSlug, setViewedSlug] = useState(slug)
   if (viewedSlug !== slug) {
@@ -223,7 +225,10 @@ export function SupplierPage({ slug }: { slug: string }) {
           variant="outline"
           size="lg"
           className="flex-1"
-          onClick={async () => setShareNote(await shareLink(`${supplier.name} on foreventsPh`, supplierShareUrl(supplier.slug)))}
+          // The business itself gets the share card designs; visitors share the link.
+          onClick={async () => me.data?.suppliers.some((s) => s.slug === slug)
+            ? setCardOpen(true)
+            : setShareNote(await shareLink(`${supplier.name} on foreventsPh`, supplierShareUrl(supplier.slug)))}
         >
           <ShareIcon aria-hidden="true" />
           Share
@@ -231,6 +236,7 @@ export function SupplierPage({ slug }: { slug: string }) {
       </div>
       {/* Always mounted so screen readers announce the text when it changes. */}
       <p role="status" className="mt-2 min-h-5 text-sm text-muted-foreground">{shareNote}</p>
+      {cardOpen && <ShareCardDialog slug={supplier.slug} onClose={() => setCardOpen(false)} />}
     </>
   )
 

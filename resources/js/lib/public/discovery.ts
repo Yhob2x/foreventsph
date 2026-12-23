@@ -31,6 +31,8 @@ export const supplierSchema = z.object({
   inquiry_consent: z.string().nullable().default(null),
   // WP-2.12: profile emphasis from the primary category, and details as stated by the supplier.
   presentation: z.enum(['gallery', 'menu', 'venue', 'catalog', 'performer']).catch('gallery').default('gallery'),
+  // The share card design suggested for the main category (WP-2.14); profile only.
+  share_template: z.enum(['editorial', 'minimalist', 'modern', 'luxury', 'bold']).optional().catch(undefined),
   highlights: z.array(z.string()).default([]),
   attributes: z.array(z.object({ category: z.object({ slug: z.string(), name: z.string() }), items: z.array(z.object({ key: z.string(), label: z.string(), values: z.array(z.string()) })) })).default([]),
 })

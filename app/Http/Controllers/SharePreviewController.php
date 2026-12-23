@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Models\Supplier;
+use App\Services\Suppliers\ShareCardService;
+use App\Support\ShareCards\CardCanvas;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
@@ -15,20 +17,24 @@ use Illuminate\Support\Str;
  */
 class SharePreviewController extends Controller
 {
-    public function supplier(Request $request, Supplier $supplier): Response
+    public function supplier(Request $request, Supplier $supplier, ShareCardService $cards): Response
     {
         $data = app(SupplierDiscoveryController::class)->show($supplier)->resolve($request);
 
         $portfolio = collect($data['portfolio'] ?? [])->map(fn ($item) => (array) $item);
-        $photoId = (string) $request->query('photo', '');
-        $photo = $photoId !== '' ? $portfolio->firstWhere('id', $photoId) : null;
-        $image = $photo['image_url'] ?? $data['cover_url'] ?? $portfolio->first()['image_url'] ?? null;
+        ['template' => $template, 'photo' => $photoId, 'feature' => $feature] = ShareCardController::choices($request);
+        $photo = $photoId !== null ? $portfolio->firstWhere('id', $photoId) : null;
+        $feature = $photo === null && $portfolio->contains('id', $feature) ? $feature : null;
+        $image = $cards->imageUrl($supplier, $cards->card($supplier, $template, $photo['id'] ?? null, $feature), $feature);
 
         $title = ($photo['caption'] ?? null) ? "{$photo['caption']} · {$data['name']} on foreventsPh" : "{$data['name']} on foreventsPh";
         $description = Str::limit(trim((string) ($data['tagline'] ?: $data['description'] ?: 'Event supplier in Negros on foreventsPh.')), 200);
         $target = rtrim((string) config('app.url'), '/').'/suppliers/'.rawurlencode($data['slug']).($photo ? '#photo-'.rawurlencode($photo['id']) : '');
         // Built from APP_URL, not the request: behind a proxy the request can read as http or an internal host.
-        $shareUrl = rtrim((string) config('app.url'), '/').'/share/suppliers/'.rawurlencode($data['slug']).($photo ? '?photo='.rawurlencode($photo['id']) : '');
+        $shareUrl = rtrim((string) config('app.url'), '/').'/share/suppliers/'.rawurlencode($data['slug']);
+        // Facebook reads the page again at og:url, so the supplier's choices must be in it.
+        $choices = http_build_query(array_filter(['photo' => $photo['id'] ?? null, 'feature' => $feature, 'template' => $template?->value]));
+        $shareUrl .= $choices === '' ? '' : "?{$choices}";
 
         $meta = [
             'og:type' => 'website',
@@ -37,8 +43,11 @@ class SharePreviewController extends Controller
             'og:description' => $description,
             'og:url' => $shareUrl,
             'og:image' => $image,
-            'og:image:alt' => $photo['alt_text'] ?? null,
-            'twitter:card' => $image ? 'summary_large_image' : 'summary',
+            'og:image:type' => 'image/jpeg',
+            'og:image:width' => CardCanvas::WIDTH,
+            'og:image:height' => CardCanvas::HEIGHT,
+            'og:image:alt' => $photo['alt_text'] ?? "{$data['name']} on foreventsPh",
+            'twitter:card' => 'summary_large_image',
         ];
         $tags = collect($meta)->filter()->map(fn ($value, $key) => '<meta property="'.e($key).'" content="'.e($value).'">')->implode("\n    ");
 

@@ -3,6 +3,7 @@ import { PlayIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { PortfolioAlbums, selectClass } from '@/components/supplier/portfolio-albums'
+import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SectionCard } from '@/components/supplier/section-card'
 import { VideoLinkDialog } from '@/components/supplier/video-link-dialog'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,7 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { getEntitlements, entitlementsKey } from '@/lib/supplier/api'
 import {
-  albumsKey, deletePortfolioItem, getAlbums, getPortfolio, portfolioKey, reorderPortfolio, updatePortfolioItem,
+  albumsKey, deletePortfolioItem, getAlbums, getPortfolio, isPublicPhoto, portfolioKey, reorderPortfolio, updatePortfolioItem,
   uploadPortfolioImage, type PortfolioItem, type PortfolioItemChanges,
 } from '@/lib/supplier/portfolio-api'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -46,6 +47,7 @@ export function SupplierPortfolioPage() {
   const [editing, setEditing] = useState<{ id: string; caption: string; alt: string } | null>(null)
   const [deleting, setDeleting] = useState<PortfolioItem | null>(null)
   const [videoOpen, setVideoOpen] = useState(false)
+  const [sharing, setSharing] = useState<string | null>(null)
   const itemsQuery = useQuery({
     queryKey: portfolioKey(active?.id ?? ''),
     queryFn: () => getPortfolio(active!.id),
@@ -279,6 +281,9 @@ export function SupplierPortfolioPage() {
                       <Button type="button" variant="outline" className={control} onClick={() => setEditing({ id: item.id, caption: item.caption ?? '', alt: item.alt_text ?? '' })}>Edit details</Button>
                     )}
                     <Button type="button" variant="outline" className={control} disabled={updating(item) || item.visibility === 'hidden_by_plan' || item.moderation_status === 'removed'} onClick={() => update.mutate({ item, changes: { visibility: item.visibility === 'visible' ? 'hidden' : 'visible' } })}>{item.visibility === 'visible' ? 'Hide' : item.visibility === 'hidden' ? 'Show' : 'Plan limit'}</Button>
+                    {active.status === 'published' && isPublicPhoto(item) && (
+                      <Button type="button" variant="outline" className={control} onClick={() => setSharing(item.id)}>Share</Button>
+                    )}
                     <Button type="button" variant="destructive" className={control} onClick={() => { remove.reset(); setDeleting(item) }}>Delete</Button>
                   </div>
                 </div>
@@ -291,6 +296,8 @@ export function SupplierPortfolioPage() {
       </SectionCard>
 
       <VideoLinkDialog businessId={active.id} open={videoOpen} onOpenChange={setVideoOpen} onAdded={refresh} />
+
+      {sharing && <ShareCardDialog slug={active.slug} photo={sharing} onClose={() => setSharing(null)} />}
 
       <Dialog open={!!deleting} onOpenChange={(open) => { if (!open) setDeleting(null) }}>
         <DialogContent className="sm:max-w-md">

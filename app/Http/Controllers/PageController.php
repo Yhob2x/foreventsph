@@ -9,6 +9,8 @@ use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
+use App\Services\Suppliers\ShareCardService;
+use App\Support\ShareCards\CardCanvas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -72,16 +74,18 @@ class PageController extends Controller
         ]);
     }
 
-    public function supplier(Request $request, Supplier $supplier): Response
+    public function supplier(Request $request, Supplier $supplier, ShareCardService $cards): Response
     {
         $data = app(SupplierDiscoveryController::class)->show($supplier)->resolve($request);
-        $image = $data['cover_url'] ?? collect($data['portfolio'] ?? [])->map(fn ($item) => (array) $item)->first()['image_url'] ?? null;
 
         return Inertia::render('public/supplier', ['slug' => $data['slug']])->withViewData('meta', [
             'title' => "{$data['name']} | Event supplier in Kabankalan City | foreventsPh",
             'description' => Str::limit(trim((string) ($data['tagline'] ?: $data['description'] ?: "View {$data['name']}'s public services, packages and portfolio.")), 200),
             'url' => url('/suppliers/'.rawurlencode($data['slug'])),
-            'image' => $image,
+            'image' => $cards->imageUrl($supplier, $cards->card($supplier)),
+            'image_width' => CardCanvas::WIDTH,
+            'image_height' => CardCanvas::HEIGHT,
+            'image_alt' => "{$data['name']} on foreventsPh",
         ]);
     }
 

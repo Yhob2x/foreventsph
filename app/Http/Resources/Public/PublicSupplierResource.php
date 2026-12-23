@@ -8,6 +8,7 @@ use App\Models\CategoryAttribute;
 use App\Models\ConsentText;
 use App\Support\Media\ImageSrcset;
 use App\Support\Media\VideoLink;
+use App\Support\ShareCards\ShareCardStyle;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use App\Support\Suppliers\OfferingSpecs;
 use App\Support\Suppliers\SupplierDetails;
@@ -116,6 +117,8 @@ class PublicSupplierResource extends JsonResource
             'cover_url' => $this->publicMediaUrl($supplier->cover),
             // Profile only: the wording an inquiry is stored with (BR-132), so the form never shows another version.
             'inquiry_consent' => $this->whenLoaded('services', fn () => ConsentText::current('inquiry.share_with_supplier')->value('body')),
+            // Profile only: the share card design suggested for the main category (WP-2.14).
+            'share_template' => $this->whenLoaded('services', fn () => ShareCardStyle::for($supplier->categories->first())->template->value),
             'contact' => [
                 'email' => $supplier->public_email,
                 'phone' => $supplier->public_phone,

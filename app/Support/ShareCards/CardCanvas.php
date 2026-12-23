@@ -1,0 +1,311 @@
+<?php
+
+namespace App\Support\ShareCards;
+
+use BaconQrCode\Common\ErrorCorrectionLevel;
+use BaconQrCode\Encoder\ByteMatrix;
+use BaconQrCode\Encoder\Encoder;
+use GdImage;
+use Normalizer;
+
+/**
+ * Small drawing layer over GD for share cards. Callers use 1200 × 630 coordinates; everything is drawn at
+ * twice that size and scaled down once, which smooths shapes and text.
+ */
+final class CardCanvas
+{
+    public const WIDTH = 1200;
+
+    public const HEIGHT = 630;
+
+    private const SCALE = 2;
+
+    /** Share of the font size between the top of a line and its baseline. */
+    private const BASELINE = 0.82;
+
+    private GdImage $image;
+
+    public function __construct(string $background)
+    {
+        $this->image = imagecreatetruecolor(self::WIDTH * self::SCALE, self::HEIGHT * self::SCALE);
+        imagealphablending($this->image, true);
+        $this->rect(0, 0, self::WIDTH, self::HEIGHT, $background);
+    }
+
+    public function encode(string $format): string
+    {
+        $final = imagecreatetruecolor(self::WIDTH, self::HEIGHT);
+        imagecopyresampled($final, $this->image, 0, 0, 0, 0, self::WIDTH, self::HEIGHT, self::WIDTH * self::SCALE, self::HEIGHT * self::SCALE);
+        ob_start();
+        try {
+            $format === 'png' ? imagepng($final, null, 7) : imagejpeg($final, null, 88);
+        } finally {
+            $bytes = (string) ob_get_clean();
+        }
+        if ($bytes === '') {
+            throw new \RuntimeException('The share card could not be encoded.');
+        }
+
+        return $bytes;
+    }
+
+    /** @param float $opacity 0 (invisible) to 1 */
+    public function rect(float $x, float $y, float $w, float $h, string $color, float $opacity = 1): void
+    {
+        imagefilledrectangle($this->image, $this->px($x), $this->px($y), $this->px($x + $w) - 1, $this->px($y + $h) - 1, $this->color($color, $opacity));
+    }
+
+    /** @param list<array{float, float}> $points */
+    public function polygon(array $points, string $color, float $opacity = 1): void
+    {
+        imagefilledpolygon($this->image, $this->flatten($points), $this->color($color, $opacity));
+    }
+
+    public function circle(float $cx, float $cy, float $radius, string $color, float $opacity = 1): void
+    {
+        $this->polygon(self::arc($cx, $cy, $radius, 0, 360), $color, $opacity);
+    }
+
+    public function frame(float $x, float $y, float $w, float $h, float $line, string $color): void
+    {
+        $this->rect($x, $y, $w, $line, $color);
+        $this->rect($x, $y + $h - $line, $w, $line, $color);
+        $this->rect($x, $y, $line, $h, $color);
+        $this->rect($x + $w - $line, $y, $line, $h, $color);
+    }
+
+    public function gradient(float $x, float $y, float $w, float $h, string $from, string $to, bool $across = false, float $fromOpacity = 1, float $toOpacity = 1): void
+    {
+        [$a, $b] = [self::rgb($from), self::rgb($to)];
+        $steps = $this->px($across ? $w : $h);
+        for ($i = 0; $i < $steps; $i++) {
+            $t = $i / max(1, $steps - 1);
+            $color = imagecolorallocatealpha($this->image,
+                (int) round($a[0] + ($b[0] - $a[0]) * $t), (int) round($a[1] + ($b[1] - $a[1]) * $t), (int) round($a[2] + ($b[2] - $a[2]) * $t),
+                self::alpha($fromOpacity + ($toOpacity - $fromOpacity) * $t));
+            $across
+                ? imagefilledrectangle($this->image, $this->px($x) + $i, $this->px($y), $this->px($x) + $i, $this->px($y + $h) - 1, $color)
+                : imagefilledrectangle($this->image, $this->px($x), $this->px($y) + $i, $this->px($x + $w) - 1, $this->px($y) + $i, $color);
+        }
+    }
+
+    /**
+     * Fills a shape with a photo, cropped to cover the shape's box. Tall photos keep more of their upper part,
+     * where faces and centrepieces usually are.
+     *
+     * @param  list<array{float, float}>  $shape
+     */
+    public function photo(GdImage $photo, array $shape, float $x, float $y, float $w, float $h): void
+    {
+        [$sw, $sh] = [imagesx($photo), imagesy($photo)];
+        $scale = max($w / $sw, $h / $sh);
+        [$cw, $ch] = [$w / $scale, $h / $scale];
+        $tile = imagecreatetruecolor(imagesx($this->image), imagesy($this->image));
+        // White behind it, so a transparent logo does not turn black.
+        imagefilledrectangle($tile, 0, 0, imagesx($tile), imagesy($tile), imagecolorallocate($tile, 255, 255, 255));
+        imagecopyresampled($tile, $photo, $this->px($x), $this->px($y), (int) round(($sw - $cw) / 2), (int) round(($sh - $ch) * 0.38),
+            $this->px($w), $this->px($h), (int) round($cw), (int) round($ch));
+        imagesettile($this->image, $tile);
+        imagefilledpolygon($this->image, $this->flatten($shape), IMG_COLOR_TILED);
+    }
+
+    /** One line of text; `$y` is the top of the line. */
+    public function text(string $text, float $x, float $y, float $size, CardFont $font, string $color, float $tracking = 0, string $align = 'left'): void
+    {
+        if ($align !== 'left') {
+            $x -= $this->measure($text, $size, $font, $tracking) / ($align === 'center' ? 2 : 1);
+        }
+        $baseline = $this->px($y + $size * self::BASELINE);
+        $ink = $this->color($color);
+        if ($tracking === 0.0) {
+            imagettftext($this->image, $this->points($size), 0, $this->px($x), $baseline, $ink, $font->path(), $text);
+
+            return;
+        }
+        foreach (mb_str_split($text) as $character) {
+            imagettftext($this->image, $this->points($size), 0, $this->px($x), $baseline, $ink, $font->path(), $character);
+            $x += $this->advance($character, $size, $font) + $tracking;
+        }
+    }
+
+    public function measure(string $text, float $size, CardFont $font, float $tracking = 0): float
+    {
+        if ($text === '') {
+            return 0;
+        }
+        if ($tracking === 0.0) {
+            return $this->width($text, $size, $font);
+        }
+
+        return array_sum(array_map(fn (string $character) => $this->advance($character, $size, $font) + $tracking, mb_str_split($text))) - $tracking;
+    }
+
+    /**
+     * The largest size at which the text fits the width in `$maxLines`; at the smallest size it ends with "…".
+     *
+     * @return array{lines: list<string>, size: float}
+     */
+    public function fit(string $text, float $width, int $maxLines, float $maxSize, float $minSize, CardFont $font): array
+    {
+        for ($size = $maxSize; ; $size = max($minSize, $size - 2)) {
+            $words = explode(' ', $text);
+            $fits = collect($words)->every(fn (string $word) => $this->width($word, $size, $font) <= $width);
+            $lines = $this->wrap($words, $width, $size, $font);
+            if ($fits && count($lines) <= $maxLines) {
+                return ['lines' => $lines, 'size' => $size];
+            }
+            if ($size <= $minSize) {
+                break;
+            }
+        }
+        $cut = count($lines) > $maxLines;
+        $lines = array_slice($lines, 0, $maxLines);
+        foreach ($lines as $i => $line) {
+            $shorten = $cut && $i === $maxLines - 1;
+            while (mb_strlen($line) > 1 && ($shorten || $this->width($line, $size, $font) > $width)) {
+                $line = rtrim(mb_substr(rtrim($line, '…'), 0, -1), ' ,.;:-').'…';
+                $shorten = false;
+            }
+            $lines[$i] = $line;
+        }
+
+        return ['lines' => $lines, 'size' => $size];
+    }
+
+    /** Three pixels per module, so phones can read it from a screen; long addresses give a bigger square. */
+    public function qrSize(string $content): int
+    {
+        return min(135, 3 * ($this->qrMatrix($content)->getWidth() + 4));
+    }
+
+    /** QR code on its own light square, which scanners need as a quiet zone. */
+    public function qr(string $content, float $x, float $y, float $size, string $dark = '#20231D', string $light = '#FFFFFF'): void
+    {
+        $matrix = $this->qrMatrix($content);
+        $count = $matrix->getWidth();
+        $this->rect($x, $y, $size, $size, $light);
+        // Whole pixels per module keep the code sharp after scaling down.
+        $module = max(1, (int) floor($size / ($count + 4)));
+        $offset = (int) floor(($size - $module * $count) / 2);
+        for ($row = 0; $row < $count; $row++) {
+            for ($column = 0; $column < $count; $column++) {
+                if ($matrix->get($column, $row) === 1) {
+                    $this->rect(round($x) + $offset + $column * $module, round($y) + $offset + $row * $module, $module, $module, $dark);
+                }
+            }
+        }
+    }
+
+    private function qrMatrix(string $content): ByteMatrix
+    {
+        return Encoder::encode($content, ErrorCorrectionLevel::L(), 'UTF-8', null, false)->getMatrix();
+    }
+
+    /** @return list<array{float, float}> */
+    public static function shape(string $shape, float $x, float $y, float $w, float $h, float $radius = 28): array
+    {
+        return match ($shape) {
+            'rounded' => [
+                ...self::arc($x + $w - $radius, $y + $radius, $radius, 270, 360), ...self::arc($x + $w - $radius, $y + $h - $radius, $radius, 0, 90),
+                ...self::arc($x + $radius, $y + $h - $radius, $radius, 90, 180), ...self::arc($x + $radius, $y + $radius, $radius, 180, 270),
+            ],
+            'arch' => (function () use ($x, $y, $w, $h): array {
+                // A half ellipse, so a wide photo keeps most of its height.
+                $rise = min($w / 2, $h * 0.42);
+                $top = array_map(fn (int $d) => [$x + $w / 2 + cos(deg2rad($d)) * $w / 2, $y + $rise + sin(deg2rad($d)) * $rise], range(180, 360, 2));
+
+                return [...$top, [$x + $w, $y + $h], [$x, $y + $h]];
+            })(),
+            'slant' => [[$x + min(90, $w * 0.16), $y], [$x + $w, $y], [$x + $w, $y + $h], [$x, $y + $h]],
+            'circle' => self::arc($x + $w / 2, $y + $h / 2, $w / 2, 0, 360),
+            default => [[$x, $y], [$x + $w, $y], [$x + $w, $y + $h], [$x, $y + $h]],
+        };
+    }
+
+    /** Text the card fonts can draw: styled letters become plain ones, emoji and control characters go. */
+    public static function clean(?string $text): ?string
+    {
+        if ($text === null) {
+            return null;
+        }
+        $text = Normalizer::normalize(mb_scrub($text), Normalizer::FORM_KC) ?: $text;
+        $text = preg_replace('/[^\p{Latin}\p{N}\p{P}\p{Sc}\p{Sm}\p{Zs}\s™®©°]/u', '', $text) ?? '';
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+
+        return $text === '' ? null : $text;
+    }
+
+    /** @return list<array{float, float}> */
+    private static function arc(float $cx, float $cy, float $radius, int $from, int $to): array
+    {
+        return array_map(fn (int $degrees) => [$cx + cos(deg2rad($degrees)) * $radius, $cy + sin(deg2rad($degrees)) * $radius], range($from, $to, 3));
+    }
+
+    /**
+     * @param  list<string>  $words
+     * @return list<string>
+     */
+    private function wrap(array $words, float $width, float $size, CardFont $font): array
+    {
+        $lines = [''];
+        foreach ($words as $word) {
+            $last = array_key_last($lines);
+            $longer = trim($lines[$last].' '.$word);
+            if ($lines[$last] === '' || $this->width($longer, $size, $font) <= $width) {
+                $lines[$last] = $longer;
+            } else {
+                $lines[] = $word;
+            }
+        }
+
+        return $lines;
+    }
+
+    private function width(string $text, float $size, CardFont $font): float
+    {
+        $box = imagettfbbox($this->points($size), 0, $font->path(), $text);
+
+        return $box === false ? 0 : ($box[2] - min(0, $box[0])) / self::SCALE;
+    }
+
+    /** Width of one character with its side spacing (a box alone would lose it, and spaces have none). */
+    private function advance(string $character, float $size, CardFont $font): float
+    {
+        return $this->width('H'.$character.'H', $size, $font) - $this->width('HH', $size, $font);
+    }
+
+    private function points(float $size): float
+    {
+        return $size * self::SCALE * 0.75;
+    }
+
+    private function px(float $value): int
+    {
+        return (int) round($value * self::SCALE);
+    }
+
+    /**
+     * @param  list<array{float, float}>  $points
+     * @return list<int>
+     */
+    private function flatten(array $points): array
+    {
+        return array_merge(...array_map(fn (array $point) => [$this->px($point[0]), $this->px($point[1])], $points));
+    }
+
+    private function color(string $hex, float $opacity = 1): int
+    {
+        return imagecolorallocatealpha($this->image, ...[...self::rgb($hex), self::alpha($opacity)]);
+    }
+
+    private static function alpha(float $opacity): int
+    {
+        return (int) round(127 * (1 - max(0, min(1, $opacity))));
+    }
+
+    /** @return array{int, int, int} */
+    private static function rgb(string $hex): array
+    {
+        return array_map(hexdec(...), str_split(ltrim($hex, '#'), 2));
+    }
+}
