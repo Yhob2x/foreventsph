@@ -13,7 +13,7 @@ import type { DiscoveryState } from '@/hooks/use-discovery'
 import { toApiError } from '@/lib/api'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
 import { getBestOf } from '@/lib/public/best-of'
-import type { FeedItem, FeedPage } from '@/lib/public/feed'
+import { feedItems, type FeedItem, type FeedPage } from '@/lib/public/feed'
 import { cn } from '@/lib/utils'
 
 /**
@@ -182,7 +182,7 @@ export function BestOfRow() {
 
 /** Work tab grid with endless scroll and the photo viewer (WP-2.2c). The caller renders the empty state. */
 export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode }) {
-  const items = feed.data?.pages.flatMap((page) => page.data) ?? []
+  const items = feedItems(feed.data?.pages)
   const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), feed.hasNextPage && !feed.isFetchingNextPage && !feed.isFetchNextPageError, feed.data?.pages.length ?? 0)
   // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
   const [openId, setOpenId] = useState<string | null>(null)

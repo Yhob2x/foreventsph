@@ -19,7 +19,7 @@ Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md` (1
 - Removed the unused packages `qrcode-generator` and the direct requirement on `pragmarx/google2fa` (Fortify still installs it).
 
 ### Fresh-eyes round
-- **Home feed: diversified newest first (owner decision).** Within each page of photos, suppliers take turns, so one large upload no longer fills the first screen. Not random; Most appreciated and Most viewed are unchanged.
+- **Home feed: diversified newest first (owner decision).** Suppliers take turns through the whole feed, also from page to page: first the newest photo of every supplier, then everyone's second newest. A few large uploads no longer fill the first pages. Not random; Most appreciated and Most viewed are unchanged.
 - Search also understands everyday and Filipino words ("food", "flowers", "planner", "kasal"), event types and places. A category named in the search still decides.
 - The review page lists what is missing before a profile can be submitted, with links that open that section (`?edit=`). The dashboard's next step does the same.
 - Prices may be typed as "25,000" and links without `https://`. The edit dialog fits phones.

@@ -238,7 +238,8 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
         options?.perPage === 3
           ? { data: [], meta: { next_cursor: null, per_page: 3 } }
           : cursor === 'c2'
-            ? { data: [second], meta: { next_cursor: null, per_page: 24 } }
+            // A photo published while someone scrolls can push one they already saw onto the next page.
+            ? { data: [photo, second], meta: { next_cursor: null, per_page: 24 } }
             : { data: [photo], meta: { next_cursor: 'c2', per_page: 24 } },
       )
     })
@@ -260,6 +261,7 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
       observed?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
       expect(await screen.findByRole('link', { name: /Church baptism/ })).toBeInTheDocument()
       expect(homeFeedCalls().some((call) => call[1] === 'c2')).toBe(true)
+      expect(screen.getAllByRole('link', { name: /Garden wedding/ })).toHaveLength(1)
       expect(await screen.findByText("You've seen all the work.")).toBeInTheDocument()
     })
 

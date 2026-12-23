@@ -2,10 +2,10 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { Button } from '@/components/ui/button'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
-import { getFeed } from '@/lib/public/feed'
+import { feedItems, getFeed } from '@/lib/public/feed'
 
 /**
- * "More Like This" in the profile photo viewer (WP-2.2): newest photos from other suppliers in the
+ * "More Like This" in the profile photo viewer (WP-2.2): photos from other suppliers in the
  * same category. Organic order only, same as the Home feed.
  */
 export function MoreLikeThis({ category, excludeSlug }: { category: string; excludeSlug: string }) {
@@ -15,7 +15,7 @@ export function MoreLikeThis({ category, excludeSlug }: { category: string; excl
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.meta.next_cursor,
   })
-  const items = query.data?.pages.flatMap((p) => p.data) ?? []
+  const items = feedItems(query.data?.pages)
 
   if (query.isPending) return <p role="status" className="text-sm text-white/80">Loading similar work…</p>
   if (query.isError && !query.data) {

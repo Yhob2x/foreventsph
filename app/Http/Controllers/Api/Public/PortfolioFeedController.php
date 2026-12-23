@@ -13,14 +13,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Behance-style discovery feed (ADR-0005, WP-1.15): visible, approved, processed portfolio photos
- * of publicly eligible suppliers. Newest first by default, with suppliers taking turns within a page (owner decision 2026-12-23); a visitor may choose Most appreciated or Most viewed (`sort`). The default order never reads counts.
+ * of publicly eligible suppliers. Newest first by default, with suppliers taking turns (owner decision 2026-12-23); a visitor may choose Most appreciated or Most viewed (`sort`). The default order never reads counts.
  */
 class PortfolioFeedController extends Controller
 {
@@ -99,8 +98,9 @@ class PortfolioFeedController extends Controller
             ->when($sort === 'appreciated', fn (Builder $q) => $q->orderByDesc('appreciations_count'))
             ->when($sort === 'viewed', fn (Builder $q) => $q->orderByDesc('views_count'))
             ->orderByDesc('id');
+        $ordered = $sort === 'newest' && ! $curated ? $this->takeTurns($feed) : $feed;
         try {
-            $page = $feed->cursorPaginate((int) ($filters['per_page'] ?? 24));
+            $page = $ordered->cursorPaginate((int) ($filters['per_page'] ?? 24));
         } catch (\UnexpectedValueException) {
             throw ValidationException::withMessages(['cursor' => 'This page belongs to another sort order. Start again from the first page.']);
         }
@@ -116,11 +116,7 @@ class PortfolioFeedController extends Controller
         $appreciated = $user ? DB::table('portfolio_appreciations')->where('user_id', $user->id)
             ->whereIn('portfolio_item_id', collect($page->items())->pluck('id'))->pluck('portfolio_item_id')->flip() : collect();
 
-        $items = collect($page->items());
-        if ($sort === 'newest' && ! $curated) {
-            $items = $this->takeTurns($items);
-        }
-        $data = $items->map(function (PortfolioItem $item) use ($appreciated): ?array {
+        $data = collect($page->items())->map(function (PortfolioItem $item) use ($appreciated): ?array {
             $variants = $item->mediaAsset?->variants ?? [];
             $card = $variants['card'] ?? null;
             $large = $variants['large'] ?? $card;
@@ -163,23 +159,26 @@ class PortfolioFeedController extends Controller
     }
 
     /**
-     * Suppliers take turns within the page, so one large upload cannot fill the first screen. Each supplier's
-     * photos stay newest first and the supplier with the newest photo goes first. Nothing is random, and the
-     * page holds the same photos as before, so the cursor still fits.
+     * Suppliers take turns through the whole feed, so one large upload cannot fill the first screen: first the
+     * newest photo of every matching supplier, then everyone's second newest, and so on. Every turn goes round in the
+     * same order, the supplier with the newest photo first, so two photos of one supplier are neighbours only when
+     * nobody else has photos left. Counted after all filters and visibility rules, never random. The cursor holds
+     * both order columns, so the next page goes on where this one stopped.
      *
-     * @param  Collection<int, PortfolioItem>  $items
-     * @return Collection<int, PortfolioItem>
+     * @param  Builder<PortfolioItem>  $feed
+     * @return Builder<PortfolioItem>
      */
-    private function takeTurns(Collection $items): Collection
+    private function takeTurns(Builder $feed): Builder
     {
-        $turns = [];
-        foreach ($items->groupBy('supplier_id')->values() as $supplier => $photos) {
-            foreach ($photos->values() as $turn => $photo) {
-                $turns[$turn][$supplier] = $photo;
-            }
-        }
+        $numbered = (clone $feed)->setEagerLoads([])->reorder()
+            ->select('portfolio_items.*')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY portfolio_items.supplier_id ORDER BY portfolio_items.id DESC) AS turn')
+            ->selectRaw('MAX(portfolio_items.id) OVER (PARTITION BY portfolio_items.supplier_id) AS supplier_newest_id');
 
-        return collect($turns)->flatten(1);
+        return PortfolioItem::query()->withoutGlobalScopes()
+            ->fromSub($numbered, 'portfolio_items')
+            ->setEagerLoads($feed->getEagerLoads())
+            ->orderBy('turn')->orderByDesc('supplier_newest_id');
     }
 
     private function logoUrl(Supplier $supplier): ?string

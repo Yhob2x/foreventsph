@@ -110,7 +110,7 @@ class PortfolioFeedApiTest extends TestCase
         $this->getJson('/api/v1/portfolio?per_page=100')->assertUnprocessable();
     }
 
-    public function test_suppliers_take_turns_within_a_page_without_losing_photos(): void
+    public function test_suppliers_take_turns_across_pages_without_losing_photos(): void
     {
         $names = [];
         $add = function (Supplier $supplier, string $name) use (&$names): void {
@@ -129,13 +129,64 @@ class PortfolioFeedApiTest extends TestCase
         $this->assertSame(['a4', 'b2', 'c1', 'a3', 'b1', 'a2', 'a1'], $order($feed()));
         $this->assertSame($order($feed()), $order($feed())); // Never random.
 
-        // Pages stay chronological, and no photo is skipped or repeated between them.
+        // The turns go on over the next page, and no photo is skipped or repeated between them.
         $first = $feed('per_page=5');
-        $this->assertSame(['a4', 'b2', 'a3', 'a2', 'a1'], $order($first));
-        $this->assertSame(['b1', 'c1'], $order($feed('per_page=5&cursor='.urlencode($first->json('meta.next_cursor')))));
+        $this->assertSame(['a4', 'b2', 'c1', 'a3', 'b1'], $order($first));
+        $this->assertSame(['a2', 'a1'], $order($feed('per_page=5&cursor='.urlencode($first->json('meta.next_cursor')))));
 
         // An order the visitor chose is left alone.
         $this->assertSame(['a4', 'a3', 'a2', 'a1', 'b2', 'b1', 'c1'], $order($feed('sort=viewed')));
+    }
+
+    public function test_a_supplier_does_not_follow_itself_when_a_new_turn_starts(): void
+    {
+        [$a, $b, $c] = [$this->supplier(), $this->supplier('catering'), $this->supplier('venues')];
+        // C has the oldest newest photo and the newest second photo.
+        foreach ([$a, $b, $c, $c, $a, $b] as $supplier) {
+            $this->photo($supplier);
+        }
+
+        $this->getJson('/api/v1/portfolio')->assertOk()
+            ->assertJsonPath('data.*.supplier.slug', [$b->slug, $a->slug, $c->slug, $b->slug, $a->slug, $c->slug]);
+    }
+
+    public function test_a_cursor_from_another_order_is_refused(): void
+    {
+        $studio = $this->supplier();
+        $this->photo($studio);
+        $this->photo($studio);
+        $cursor = $this->getJson('/api/v1/portfolio?per_page=1&sort=viewed')->assertOk()->json('meta.next_cursor');
+
+        $this->getJson('/api/v1/portfolio?per_page=1&cursor='.urlencode($cursor))->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['cursor']]]);
+    }
+
+    public function test_every_category_reaches_the_first_page_after_bulk_uploads(): void
+    {
+        // One supplier per category, each uploading 6 photos in one go: newest first would show 4 of them on page 1.
+        $slugs = SupplierCategory::where('is_active', true)->orderBy('id')->pluck('slug');
+        $this->assertGreaterThan(10, $slugs->count());
+        foreach ($slugs as $slug) {
+            $supplier = $this->supplier($slug);
+            foreach (range(1, 6) as $ignored) {
+                $this->photo($supplier);
+            }
+        }
+
+        $seen = [];
+        $cursor = null;
+        do {
+            $page = $this->getJson('/api/v1/portfolio?per_page=24'.($cursor ? '&cursor='.urlencode($cursor) : ''))->assertOk();
+            array_push($seen, ...$page->json('data'));
+            $cursor = $page->json('meta.next_cursor');
+        } while ($cursor);
+
+        $this->assertCount($slugs->count() * 6, $seen);
+        $this->assertCount(count($seen), array_unique(array_column($seen, 'id')));
+        $first = array_slice($seen, 0, $slugs->count());
+        $this->assertEqualsCanonicalizing($slugs->all(), array_map(fn (array $photo): string => $photo['supplier']['category']['slug'], $first));
+        foreach (range(1, count($seen) - 1) as $i) {
+            $this->assertNotSame($seen[$i - 1]['supplier']['slug'], $seen[$i]['supplier']['slug'], "Photos {$i} and the one before are from one supplier");
+        }
     }
 
     public function test_feed_excludes_a_supplier(): void

@@ -60,7 +60,7 @@ Left alone: security headers (set at hosting), no screen to create a second busi
 
 ## Decided by the owner
 
-- **Home feed order (58, P2).** One supplier uploading 12 photos filled the first screen. The owner chose a diversified chronological feed on 2026-12-23: newest first, with suppliers taking turns within each page. Built and tested. Limit: a page can still belong to one supplier when that supplier has more than 24 of the newest photos in a row; the free plan allows 12.
+- **Home feed order (58, P2).** One supplier uploading 12 photos filled the first screen. The owner chose a diversified chronological feed on 2026-12-23: newest first, with suppliers taking turns. The first version did this within each page only; since the owner's release request of the same day the turns run through the whole feed, so every supplier's newest photo comes before anyone's second. Built and tested.
 
 ## Needs the owner
 

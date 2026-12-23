@@ -27,6 +27,10 @@ const feedPageSchema = z.object({
 export type FeedItem = z.infer<typeof feedItemSchema>
 export type FeedPage = z.infer<typeof feedPageSchema>
 
+/** All loaded pages as one list. A photo published while someone scrolls can move an earlier one onto the next page, so repeats are dropped. */
+export const feedItems = (pages: FeedPage[] = []): FeedItem[] =>
+  [...new Map(pages.flatMap((page) => page.data).map((item) => [item.id, item])).values()]
+
 /** Home search and Filter panel (WP-2.2b): a photo matches when its supplier matches. */
 export type FeedFilters = { q?: string; location?: string; event?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: WorkSort }
 
