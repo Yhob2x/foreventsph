@@ -121,7 +121,7 @@ describe('supplier Google sign-in', () => {
     await user.click(await screen.findByRole('button', { name: /Catering/ }))
     await user.click(screen.getByRole('button', { name: /Photography/ }))
     expect(screen.getByRole('button', { name: /Catering/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('2 selected. Nice work!')).toBeInTheDocument()
+    expect(screen.getByText('2 selected.')).toBeInTheDocument()
 
     await user.click(continueButton)
     await waitFor(() =>

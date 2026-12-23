@@ -80,7 +80,7 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     })
     expect(await screen.findByRole('link', { name: 'Bloom Studio' })).toBeInTheDocument()
     expect(discovery.listSuppliers).toHaveBeenCalledWith(expect.objectContaining({ q: 'bloom', location: 'kabankalan-city' }))
-    expect(screen.getByRole('status')).toHaveTextContent('1 suppliers found')
+    expect(screen.getByRole('status')).toHaveTextContent('1 supplier found')
   })
 
   it('For you turns off while searching', async () => {

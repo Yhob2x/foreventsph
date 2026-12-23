@@ -140,19 +140,21 @@ class Supplier extends Model
 
         $term = trim((string) ($filters['q'] ?? ''));
         if ($term !== '') {
+            $named = SupplierCategory::idsNamedIn($term);
+            $inNamed = fn (Builder $q) => $named === [] ? $q : $q->orWhereHas('categories', fn (Builder $c) => $c->whereIn('supplier_categories.id', $named));
             if (DB::connection()->getDriverName() === 'mysql' && mb_strlen($term) >= 3) {
-                $query->where(function (Builder $q) use ($term) {
-                    $q->whereRaw('MATCH(suppliers.name, suppliers.tagline, suppliers.description) AGAINST (? IN NATURAL LANGUAGE MODE)', [$term])
+                $query->where(function (Builder $q) use ($term, $inNamed) {
+                    $inNamed($q->whereRaw('MATCH(suppliers.name, suppliers.tagline, suppliers.description) AGAINST (? IN NATURAL LANGUAGE MODE)', [$term]))
                         ->orWhere('suppliers.name', 'like', $term.'%')
                         ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)
                             ->whereRaw('MATCH(supplier_services.name, supplier_services.description) AGAINST (? IN NATURAL LANGUAGE MODE)', [$term]));
                 });
             } else {
                 $like = '%'.$term.'%';
-                $query->where(fn (Builder $q) => $q->where('suppliers.name', 'like', $like)
+                $query->where(fn (Builder $q) => $inNamed($q->where('suppliers.name', 'like', $like)
                     ->orWhere('suppliers.tagline', 'like', $like)
                     ->orWhere('suppliers.description', 'like', $like)
-                    ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('name', 'like', $like)));
+                    ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('name', 'like', $like))));
             }
         }
     }

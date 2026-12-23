@@ -29,9 +29,9 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
   const q = rawQ.trim().length >= 2 && rawQ.trim().length <= 100 ? rawQ.trim() : ''
   // Values the API would reject (422) are ignored, so a bad link or a typo never breaks the page.
   const valid = (key: (typeof PANEL_KEYS)[number], value: string) =>
-    key === 'max_price' ? /^\d+(\.\d+)?$/.test(value)
+    key === 'max_price' ? /^\d{1,10}(\.\d+)?$/.test(value)
       : key === 'verified' ? value === '1' || value === '0'
-      : key === 'guests' ? /^[1-9]\d{0,4}$/.test(value)
+      : key === 'guests' ? /^[1-9]\d{0,4}$/.test(value) && Number(value) <= 65535
       // Category details need exactly one category.
       : key === 'attr' ? category !== '' && ATTR_PATTERN.test(value)
       : value.length <= 160
@@ -85,8 +85,9 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
   const supplierFilters = {
     ...filters,
     category: category || undefined,
-    sort: (params.get('sort') || undefined) as FilterValues['sort'] | undefined,
-    page: Number(params.get('page') ?? 1),
+    // A value from another tab or a typo in the address means the default, never an error page.
+    sort: (view === 'suppliers' && sortValue !== 'relevance' ? sortValue : undefined) as FilterValues['sort'] | undefined,
+    page: /^[1-9]\d{0,5}$/.test(params.get('page') ?? '') ? Number(params.get('page')) : 1,
   }
 
   return {

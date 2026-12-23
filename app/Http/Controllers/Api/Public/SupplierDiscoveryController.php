@@ -148,6 +148,13 @@ class SupplierDiscoveryController extends Controller
             if (isset($filters['guests'])) {
                 $query->orderByRaw('CASE WHEN '.Supplier::GUESTS_MATCH_SQL.' THEN 0 ELSE 1 END', [(int) $filters['guests'], (int) $filters['guests']]);
             }
+            // Text relevance (BR-091): a name that starts with the search, then the category it names, then the score.
+            if ($term !== '') {
+                $query->orderByRaw('CASE WHEN suppliers.name LIKE ? THEN 0 ELSE 1 END', [$term.'%']);
+                if ($named = SupplierCategory::idsNamedIn($term)) {
+                    $query->orderByRaw('CASE WHEN EXISTS (SELECT 1 FROM supplier_category_assignments sca WHERE sca.supplier_id = suppliers.id AND sca.supplier_category_id IN ('.implode(',', array_fill(0, count($named), '?')).')) THEN 0 ELSE 1 END', $named);
+                }
+            }
             if ($fullText) {
                 $query->orderByDesc('search_score');
             }

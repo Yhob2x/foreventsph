@@ -118,7 +118,7 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
         empty
       ) : (
         <>
-          <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total} suppliers found</p>
+          <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total === 1 ? '1 supplier' : `${suppliers.data.meta.total} suppliers`} found</p>
           <SupplierResults
             result={suppliers.data}
             onPage={(page) => {

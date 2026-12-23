@@ -91,7 +91,7 @@ export function SupplierWelcomePage() {
               ? 'Choose at least one.'
               : atLimit
                 ? `${selected.length} selected. That is the maximum.`
-                : `${selected.length} selected. Nice work!`}
+                : `${selected.length} selected.`}
           </p>
           <Link href="/supplier/profile" className="text-sm text-muted-foreground underline underline-offset-4">
             Skip for now

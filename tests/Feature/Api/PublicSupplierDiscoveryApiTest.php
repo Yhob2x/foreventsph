@@ -90,6 +90,44 @@ class PublicSupplierDiscoveryApiTest extends TestCase
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Budget Video Team');
     }
 
+    public function test_search_finds_suppliers_by_the_category_a_customer_names(): void
+    {
+        $make = function (string $name, string $category, ?string $tagline = null): Supplier {
+            $supplier = Supplier::factory()->published()->create(['name' => $name, 'tagline' => $tagline, 'description' => 'We serve Kabankalan.']);
+            $supplier->categories()->attach(SupplierCategory::where('slug', $category)->value('id'), ['is_primary' => true, 'sort_order' => 0]);
+            $supplier->serviceAreas()->attach($this->city->id);
+
+            return $supplier;
+        };
+        $make('Lens Studio', 'photography');
+        $make('Reel Team', 'videography');
+        $make('Aling Nena', 'catering');
+        $make('Hacienda Hall', 'venues');
+        $make('Bloom House', 'event-styling-florists');
+        $make('Plan It', 'event-coordinators');
+        $make('Glow', 'hair-makeup');
+        $make('Chair Depot', 'rentals');
+        $names = fn (string $q): array => collect($this->getJson('/api/v1/suppliers?q='.urlencode($q))->assertOk()->json('data'))->pluck('name')->sort()->values()->all();
+
+        foreach ([
+            'photographer' => 'Lens Studio', 'Photographers' => 'Lens Studio', 'photo' => 'Lens Studio', 'wedding photographer' => 'Lens Studio',
+            'videographer' => 'Reel Team', 'caterer' => 'Aling Nena', 'cater' => 'Aling Nena', 'catering services' => 'Aling Nena', 'venue' => 'Hacienda Hall',
+            'florist' => 'Bloom House', 'stylists' => 'Bloom House', 'event coordinator' => 'Plan It', 'make-up' => 'Glow', 'rental' => 'Chair Depot',
+        ] as $q => $expected) {
+            $this->assertSame([$expected], $names($q), $q);
+        }
+        // Ordinary words never match a category by accident.
+        $this->assertSame([], $names('event'));
+        $this->assertSame([], $names('unrelated words'));
+
+        // A name that starts with the search still comes first, then the named category.
+        $make('Photographer Pals Catering', 'catering');
+        $this->assertSame(['Photographer Pals Catering', 'Lens Studio'], array_column($this->getJson('/api/v1/suppliers?q=photographer')->json('data'), 'name'));
+
+        SupplierCategory::where('slug', 'venues')->update(['is_active' => false]);
+        $this->assertSame([], $names('venue'));
+    }
+
     public function test_category_and_location_listing_endpoints_are_scoped(): void
     {
         $supplier = $this->makePublicSupplier();
