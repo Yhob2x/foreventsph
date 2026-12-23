@@ -270,7 +270,7 @@ describe('supplier business profile', () => {
     taxonomy.listLocations.mockResolvedValue([])
     await openEditor(userEvent.setup())
 
-    expect(await screen.findByText(/No places are open yet. foreventsPh starts in Kabankalan City; places/)).toBeInTheDocument()
+    expect(await screen.findByText(/No places are open yet. foreventsPh starts in City of Kabankalan; places/)).toBeInTheDocument()
   })
 
   it('lets an owner of two businesses switch between them', async () => {

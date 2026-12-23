@@ -42,7 +42,7 @@ Suppliers now take turns in the Home feed (58), see `AUDIT_REPORT.md`.
 
 Owner request: compare foreventsPh with the quality of strong creative platforms on Behance, with attention to motion, hover and touch behavior. Behance is used for patterns only (ADR-0005). Companion files in this folder: `INTERACTION_INVENTORY.md` (every component, current and missing), `MOTION_DESIGN_GUIDELINES.md` (the proposed standard) and `UXUI_IMPROVEMENT_ROADMAP.md` (order of work).
 
-**Status: built** on branch `ux-motion` (2026-12-23), except G-18 (owner decision). Results and measurements: `UXUI_IMPROVEMENT_ROADMAP.md`, Results.
+**Status: built** (2026-12-23); G-18 decided: "City of Kabankalan". Results and measurements: `UXUI_IMPROVEMENT_ROADMAP.md`, Results.
 
 ## A. Method and limits
 

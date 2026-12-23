@@ -11,7 +11,7 @@ export function AboutPage() {
       <p className="mt-4 text-lg">Discover trusted event suppliers. Showcase your work. Connect with customers.</p>
       <p className="mt-4 text-muted-foreground">
         foreventsPh helps people planning events find local event suppliers, see their work and contact them directly.
-        We start in Kabankalan City, then the rest of Negros.
+        We start in City of Kabankalan, then the rest of Negros.
       </p>
 
       <h2 className="mt-10 text-lg font-semibold">Planning an event</h2>

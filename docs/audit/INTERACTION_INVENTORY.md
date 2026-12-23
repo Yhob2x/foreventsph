@@ -2,7 +2,7 @@
 
 2026-12-23. What every interactive part of foreventsPh does today, and what is missing. Read from the code on `main` at `a2075f3` and checked in the running app (browser test server, synthetic data) at 1440, 768 and 360 px. Gap numbers (G-n) refer to `UX_UI_AUDIT.md` §B; phases refer to `UXUI_IMPROVEMENT_ROADMAP.md`. Motion values follow `MOTION_DESIGN_GUIDELINES.md`.
 
-**Status: built** on branch `ux-motion` (2026-12-23), except G-18. What was done per gap: `UXUI_IMPROVEMENT_ROADMAP.md`, Results.
+**Status: built** (2026-12-23). What was done per gap: `UXUI_IMPROVEMENT_ROADMAP.md`, Results.
 
 Priority: High, Medium, Low, or **Keep** (works; do not change).
 

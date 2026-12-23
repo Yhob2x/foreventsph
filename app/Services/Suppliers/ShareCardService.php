@@ -54,7 +54,7 @@ class ShareCardService
             byline: $title === null ? null : $name,
             category: CardCanvas::clean($category?->name),
             text: $work === null ? CardCanvas::clean(Str::limit((string) ($supplier->tagline ?: $supplier->description), 220)) : null,
-            location: CardCanvas::clean($album?->location?->name ? $this->placeName($album->location->name) : $this->base($supplier)),
+            location: CardCanvas::clean($album?->location?->name ?? $this->base($supplier)),
             url: rtrim((string) config('app.url'), '/').'/suppliers/'.rawurlencode($supplier->slug).($work === null ? '' : '#photo-'.$work->ulid),
             photoPath: $this->path($shown?->mediaAsset, 'large') ?? $this->path($supplier->cover, 'large'),
             logoPath: $this->path($supplier->logo, 'thumb'),
@@ -124,12 +124,6 @@ class ShareCardService
     {
         $place = $supplier->baseLocation;
 
-        return $place === null ? null : implode(', ', array_filter([$this->placeName($place->name), $place->parent?->name]));
-    }
-
-    /** "City of Kabankalan" (the official list) reads "Kabankalan City", as people say it. */
-    private function placeName(string $name): string
-    {
-        return (string) preg_replace('/^City of (.+)$/', '$1 City', $name);
+        return $place === null ? null : implode(', ', array_filter([$place->name, $place->parent?->name]));
     }
 }

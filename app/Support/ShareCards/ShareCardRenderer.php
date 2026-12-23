@@ -13,7 +13,7 @@ use GdImage;
 final class ShareCardRenderer
 {
     /** Raise when a design changes, so cached cards are drawn again. */
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     private const INK = '#20231D';
 

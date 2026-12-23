@@ -1,6 +1,6 @@
 # UX/UI improvement roadmap
 
-2026-12-23. **Status: built on branch `ux-motion`** (owner: "build until the goal is done"), except G-18, which waits for an owner decision. Results at the end. Order of work for the gaps in `UX_UI_AUDIT.md` §B (G-n), following `MOTION_DESIGN_GUIDELINES.md`. The older `foreventsph-ux-improvement-plan.md` (2026-12-22) is mostly built; this file replaces it for open UX/UI work.
+2026-12-23. **Status: built** (owner: "build until the goal is done"); G-18 decided by the owner. Results at the end. Order of work for the gaps in `UX_UI_AUDIT.md` §B (G-n), following `MOTION_DESIGN_GUIDELINES.md`. The older `foreventsph-ux-improvement-plan.md` (2026-12-22) is mostly built; this file replaces it for open UX/UI work.
 
 Scope for every phase:
 - Front end only (`resources/js`, `resources/css`). No migration, no API change, no new dependency.
@@ -68,7 +68,7 @@ Built in `resources/js` only. New shared parts: `components/public/fade-image.ts
 | G-14 | Supplier paging scrolls without animation under reduced motion |
 | G-15 | Explore and About carry `aria-current="page"` and an underline |
 | G-17 | Phone Home: shorter heading, no subtitle, the switch on the Filter and Sort row, Sort as an icon |
-| G-18 | Open: owner to choose "City of Kabankalan" or "Kabankalan City" |
+| G-18 | Owner decision 2026-12-23: **"City of Kabankalan"** (the official name) everywhere: page titles, descriptions, About, Terms and Privacy drafts, sign-in card, empty texts and share cards (`ShareCardService` no longer rewrites it; `ShareCardRenderer::VERSION` 3 redraws cached cards) |
 
 Measured on the browser test server (synthetic data; the fixture photos fail to load there, which also exercised the failure block):
 - Phone 360 x 800: first photo at 389 px (before: about 530 px).

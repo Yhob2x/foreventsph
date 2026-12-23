@@ -20,7 +20,7 @@ describe('routing and layout', () => {
 
   it('sets the home document title', async () => {
     renderRoute('/')
-    await waitFor(() => expect(document.title).toBe('foreventsPh — Event suppliers in Kabankalan City'))
+    await waitFor(() => expect(document.title).toBe('foreventsPh — Event suppliers in City of Kabankalan'))
   })
 
   it('renders the About page with the verified-badge meaning and no booking claim', async () => {

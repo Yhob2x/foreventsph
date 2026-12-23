@@ -37,8 +37,8 @@ class PageController extends Controller
     public function home(): Response
     {
         return Inertia::render('home')->withViewData('meta', [
-            'title' => 'foreventsPh | Event suppliers in Kabankalan City',
-            'description' => 'Discover event suppliers, portfolios, services and packages in Kabankalan City, Negros Occidental.',
+            'title' => 'foreventsPh | Event suppliers in City of Kabankalan',
+            'description' => 'Discover event suppliers, portfolios, services and packages in City of Kabankalan, Negros Occidental.',
             'url' => url('/'),
         ]);
     }
@@ -47,7 +47,7 @@ class PageController extends Controller
     {
         return Inertia::render('about')->withViewData('meta', [
             'title' => 'About | foreventsPh',
-            'description' => 'foreventsPh helps people planning events find local event suppliers in Kabankalan City, see their work and contact them directly.',
+            'description' => 'foreventsPh helps people planning events find local event suppliers in City of Kabankalan, see their work and contact them directly.',
             'url' => url('/about'),
         ]);
     }
@@ -58,7 +58,7 @@ class PageController extends Controller
 
         return Inertia::render('public/category', ['slug' => $category->slug])->withViewData('meta', [
             'title' => "{$data['name']} event suppliers | foreventsPh",
-            'description' => 'Browse published '.mb_strtolower($data['name']).' suppliers and portfolios in Kabankalan City.',
+            'description' => 'Browse published '.mb_strtolower($data['name']).' suppliers and portfolios in City of Kabankalan.',
             'url' => url('/categories/'.rawurlencode($category->slug)),
         ]);
     }
@@ -79,7 +79,7 @@ class PageController extends Controller
         $data = app(SupplierDiscoveryController::class)->show($supplier)->resolve($request);
 
         return Inertia::render('public/supplier', ['slug' => $data['slug']])->withViewData('meta', [
-            'title' => "{$data['name']} | Event supplier in Kabankalan City | foreventsPh",
+            'title' => "{$data['name']} | Event supplier in City of Kabankalan | foreventsPh",
             'description' => Str::limit(trim((string) ($data['tagline'] ?: $data['description'] ?: "View {$data['name']}'s public services, packages and portfolio.")), 200),
             'url' => url('/suppliers/'.rawurlencode($data['slug'])),
             'image' => $cards->imageUrl($supplier, $cards->card($supplier)),

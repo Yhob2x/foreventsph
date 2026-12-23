@@ -23,7 +23,7 @@ Gap audit against Behance-quality creative platforms, then built (front end only
 - Header marks the current page; header menus fade in.
 - Phone Home shows work higher: shorter heading, switch beside Filter and Sort.
 - Reduced motion also stops script scrolling.
-- Open for the owner: "City of Kabankalan" or "Kabankalan City" in copy (G-18).
+- **Owner decision (G-18): the place reads "City of Kabankalan"** (its official name) in titles, descriptions, About, the legal drafts, the sign-in card, empty texts and share cards. Share cards drop their "Kabankalan City" rewrite; `ShareCardRenderer::VERSION` 3 redraws cached cards.
 
 ## 2026-12-23 - Functionality and UX audit (owner request)
 

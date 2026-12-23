@@ -35,7 +35,7 @@ export function TermsPage() {
       <section>
         <h2>1. What foreventsPh is</h2>
         <p>
-          foreventsPh helps people find event suppliers in Kabankalan City and the rest of Negros, see their work and send
+          foreventsPh helps people find event suppliers in City of Kabankalan and the rest of Negros, see their work and send
           them inquiries. foreventsPh does not take bookings or payments and is not a party to any agreement between a
           customer and a supplier. An inquiry is not a booking.
         </p>
@@ -110,7 +110,7 @@ export function PrivacyPage() {
       <section>
         <h2>1. Who we are</h2>
         <p>
-          foreventsPh is an event supplier discovery platform for Kabankalan City and Negros. We handle personal data under
+          foreventsPh is an event supplier discovery platform for City of Kabankalan and Negros. We handle personal data under
           the Philippine Data Privacy Act of 2012 (Republic Act 10173).
         </p>
         {contactLine}

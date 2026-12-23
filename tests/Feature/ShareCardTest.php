@@ -136,7 +136,7 @@ class ShareCardTest extends TestCase
         $this->assertFalse($profile->work);
         $this->assertSame($liked->mediaAsset->variants['large']['path'], $profile->photoPath);
         $this->assertSame('Weddings and debuts', $profile->text);
-        $this->assertSame('Kabankalan City', $profile->location);
+        $this->assertSame('City of Kabankalan', $profile->location);
         $this->assertSame("https://foreventsph.test/suppliers/{$supplier->slug}", $profile->url);
         $this->assertSame(ShareCardTemplate::Editorial, $profile->template); // photography's suggestion
 

@@ -1,8 +1,8 @@
 @php
     // Server-rendered meta tags (ADR-0007, no SSR): controllers pass `meta` through Inertia view data.
     $meta = $meta ?? [];
-    $title = $meta['title'] ?? 'foreventsPh — Event suppliers in Kabankalan City';
-    $description = $meta['description'] ?? 'foreventsPh helps you discover trusted event suppliers in Kabankalan City, Negros Occidental.';
+    $title = $meta['title'] ?? 'foreventsPh — Event suppliers in City of Kabankalan';
+    $description = $meta['description'] ?? 'foreventsPh helps you discover trusted event suppliers in City of Kabankalan, Negros Occidental.';
 @endphp
 <!DOCTYPE html>
 <html lang="en-PH">

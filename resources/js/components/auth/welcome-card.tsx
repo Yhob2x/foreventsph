@@ -10,7 +10,7 @@ export function WelcomeCard({ person, intro, children }: { person: { name: strin
       <div className="hidden items-center justify-center bg-foreground p-12 text-white lg:flex">
         <div className="max-w-sm">
           <p className="text-4xl font-semibold tracking-tight">foreventsPh</p>
-          <p className="mt-4 text-lg text-white/80">Event suppliers and their real work, around Kabankalan City.</p>
+          <p className="mt-4 text-lg text-white/80">Event suppliers and their real work, around City of Kabankalan.</p>
         </div>
       </div>
       <div className="flex items-center justify-center px-4 py-10">

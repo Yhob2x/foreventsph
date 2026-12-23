@@ -154,7 +154,7 @@ export function ContactSection({ business, places }: { business: Business; place
           ) : (
             <p id="biz-base-hint" className="text-sm text-muted-foreground">
               {towns.length === 0
-                ? 'No places are open yet. foreventsPh starts in Kabankalan City.'
+                ? 'No places are open yet. foreventsPh starts in City of Kabankalan.'
                 : 'This is not the same as where you serve. Choose service areas below.'}
             </p>
           )}

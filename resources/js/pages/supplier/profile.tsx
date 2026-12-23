@@ -335,7 +335,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               max={entitlements.data?.limits.service_areas.max ?? null}
               maxReason={entitlements.data?.plan.name ? `${entitlements.data.plan.name} plan limit` : undefined}
               minOne
-              emptyText="No places are open yet. foreventsPh starts in Kabankalan City; places are added as we expand."
+              emptyText="No places are open yet. foreventsPh starts in City of Kabankalan; places are added as we expand."
             />
             <SelectionSection
               businessId={data.id}
