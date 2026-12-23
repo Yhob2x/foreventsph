@@ -8,6 +8,7 @@ use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Http\Resources\Supplier\SupplierProposalResource;
+use App\Models\Supplier;
 use App\Models\SupplierProposal;
 use App\Support\LocalDate;
 use Illuminate\Http\Request;
@@ -41,7 +42,7 @@ class MyProposalResource extends JsonResource
             'supplier' => [
                 'name' => $supplier->name,
                 'slug' => $supplier->slug,
-                'listed' => $supplier->status === SupplierStatus::Published, // without this the profile link is a 404
+                'listed' => Supplier::query()->publiclyEligible()->whereKey($supplier->id)->exists(), // without this the profile link is a 404
                 'logo_url' => PublicSupplierResource::publicMediaUrl($supplier->logo),
                 'verified' => $supplier->verification_status === VerificationStatus::Verified,
             ],

@@ -68,6 +68,27 @@ class LeadRulesTest extends TestCase
         $this->actingAs($this->customer)->getJson("/api/v1/me/event-requests/{$request->ulid}/proposals")->assertOk()->assertJsonPath('data.0.supplier.listed', false);
     }
 
+    public function test_a_published_supplier_without_an_open_area_is_not_listed_on_its_proposal(): void
+    {
+        [$owner, $request, $url] = $this->lead();
+        $this->actingAs($owner)->putJson($url, $this->draft())->assertOk();
+        $this->postJson("{$url}/send")->assertOk();
+        SupplierProposal::sole()->supplier->serviceAreas()->detach();
+
+        $this->actingAs($this->customer)->getJson("/api/v1/me/event-requests/{$request->ulid}/proposals")->assertOk()->assertJsonPath('data.0.supplier.listed', false);
+    }
+
+    public function test_a_price_in_another_category_gives_no_head_start(): void
+    {
+        $this->setting('lead_max_suppliers_per_category', 1);
+        $both = $this->supplier('Photo and Food', ['completeness_score' => 10], ['photography', 'catering']);
+        $this->package($both, ['price_type' => 'fixed', 'price_from' => 5000, 'supplier_category_id' => $this->category('catering')]);
+        $both->forceFill(['min_package_price' => 5000])->save();
+        $this->supplier('Lens', ['completeness_score' => 90, 'min_package_price' => null]);
+
+        $this->assertSame(['Lens'], $this->recipients($this->submit(['budget_total' => 10000])));
+    }
+
     public function test_guest_numbers_count_only_for_the_category_of_their_package(): void
     {
         $both = $this->supplier('Photo and Food', categories: ['photography', 'catering']);

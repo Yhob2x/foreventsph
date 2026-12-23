@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\User;
 use App\Support\ApiErrorRenderer;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
@@ -13,6 +15,8 @@ use Tests\TestCase;
 
 class ErrorRendererApiTest extends TestCase
 {
+    use RefreshDatabase;
+
     private function apiRequest(): Request
     {
         $request = Request::create('/api/v1/example', 'GET');
@@ -64,6 +68,16 @@ class ErrorRendererApiTest extends TestCase
         $this->assertSame(500, $response->getStatusCode());
         $this->assertStringNotContainsString('secret detail', (string) $response->getContent());
         $this->assertSame('SERVER_ERROR', json_decode((string) $response->getContent(), true)['error']['code']);
+    }
+
+    public function test_a_signed_in_account_has_its_own_api_rate_limit(): void
+    {
+        config(['app.api_rate_limit' => 2, 'app.api_guest_rate_limit' => 100]);
+        $this->actingAs(User::factory()->create());
+
+        $this->getJson('/api/v1/health')->assertOk();
+        $this->getJson('/api/v1/health')->assertOk();
+        $this->getJson('/api/v1/health')->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
     }
 
     public function test_api_rate_limit_is_enforced_end_to_end(): void

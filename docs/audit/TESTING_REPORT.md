@@ -1,18 +1,21 @@
 # Testing report
 
-2026-12-23, second fresh-eyes round, before the merge into `main`, Windows.
+2026-12-23, release round: the code of `main` after the second fresh-eyes round plus findings 79 to 81. Windows, from a copy on an SSD.
 
 | Check | Command | Result |
 |---|---|---|
-| PHP | `php artisan test` (run in parallel parts) | 480 passed, 7449 assertions |
-| Frontend | `npx vitest run` in two parts | 319 passed |
-| Browser, desktop and phone | `npm run build`, `npm run test:e2e` | 102 passed |
+| PHP | `php artisan test` (run in parallel parts) | 486 passed, 7548 assertions |
+| Frontend | `npx vitest run` in three parts | 319 passed |
+| Browser, desktop and phone | `npm run build`, `npm run test:e2e` in four parts, each with its own server and database | 102 passed |
 | PHP style, lint, types | `vendor/bin/pint --test`, `npm run lint`, `npm run typecheck` | Pass |
 | Production build | `npm run build` | Pass |
-| Search, feed, matching and proposals on MariaDB | Throwaway server, 6 test classes, plus an 11 MB photo upload | Passed |
+| Search, feed, matching, lead rules and proposals on MariaDB 10.11 | Throwaway server, 5 test classes | 55 passed |
+| Home feed speed on MariaDB | 12,000 visible photos of 300 suppliers, one request at a time | About 175 ms, 24 different suppliers on page 1 |
 | Known vulnerabilities | `composer audit`, `npm audit --omit=dev` | None |
 
 ## New tests
+
+- Release round: suppliers take turns across pages, all 12 categories reach the first 12 photos after bulk uploads, no supplier follows itself while others have photos left, a page link from another sort order is refused, a price in another category gives no head start, and the limit for signed-in accounts.
 
 - Second round: `SearchIntentTest` (what about 40 searches must find), `LeadRulesTest` (proposals, budget and guests, publishing, old links, closed categories, spam), and screen tests for unsaved text, saving, errors and filters.
 

@@ -58,6 +58,23 @@ Functionality, UX, customer, supplier and technical auditors worked separately a
 
 Left alone: security headers (set at hosting), no screen to create a second business, and reordering more than 100 photos at once.
 
+## Release round
+
+Two independent reviewers read the second round before it was published, and a third read the new feed order. No P0 or P1 was found. Three P2 findings were fixed before the merge (one business name hid every other photographer from "photo studio"; editing an item in a closed category erased its details; Clear filters led back to the same empty page). Fixed after it:
+
+| # | Severity | Problem | Root cause | Correction |
+|---|---|---|---|---|
+| 79 | P2 | A few bulk uploads could still fill the first pages of Home | Suppliers took turns only within a page of 24 | Turns run through the whole feed (58) |
+| 80 | P3 | A supplier with a price in another category was ranked ahead for a lead | The rank read the lowest price of any category | Only a price in the requested category counts |
+| 81 | P3 | A proposal could link to a supplier page that no longer opens | Only the published status was checked | Same rule as the public page |
+
+Known and left, all P3:
+- Escape while a save is running closes the dialog; if the server then refuses the save, the text is lost. Asking there was tried and undone: it also asked everyone who presses Save and then Close.
+- A space at the end of a saved text can leave the form marked as not saved.
+- Searching "tables" also finds caterers with a grazing table and cake makers with a dessert table.
+- A card filtered by a supplier's second category shows the guest number of its main category.
+- An inquiry a supplier closes as spam leaves the response-rate sample (BR-273). Changing that is the owner's decision.
+
 ## Decided by the owner
 
 - **Home feed order (58, P2).** One supplier uploading 12 photos filled the first screen. The owner chose a diversified chronological feed on 2026-12-23: newest first, with suppliers taking turns. The first version did this within each page only; since the owner's release request of the same day the turns run through the whole feed, so every supplier's newest photo comes before anyone's second. Built and tested.

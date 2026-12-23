@@ -4,7 +4,12 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
 ## 2026-12-23 - Functionality and UX audit (owner request)
 
-Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md` (1 to 42) and `docs/audit/AUDIT_REPORT.md` (43 to 78).
+Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md` (1 to 42) and `docs/audit/AUDIT_REPORT.md` (43 to 81).
+
+### Release round (79 to 81)
+- Home feed: suppliers now take turns through the whole feed, not only within a page. A `cursor` from another order gives `422`.
+- Lead ranking counts a price only in the requested category. A proposal links to its supplier only when that page is public.
+- Release notes: `docs/RELEASE_NOTES.md`.
 
 ### Second fresh-eyes round (59 to 78)
 - **Migration `2026_12_23_180000_allow_large_portfolio_originals`**: run `php artisan migrate`. Without it, photos over 10 MB fail on MySQL.

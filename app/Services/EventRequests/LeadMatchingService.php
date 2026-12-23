@@ -215,7 +215,12 @@ class LeadMatchingService
         $eligible = $remaining->isEmpty() ? collect() : Supplier::query()->whereIn('suppliers.id', $remaining)
             ->select('suppliers.*')
             ->selectRaw('CASE WHEN '.Supplier::guestsMatchSql($category->id).' THEN 1 ELSE 0 END AS fits_guests', [$guests, $guests])
-            ->withExists(['serviceAreas as covers_town' => fn (Builder $q) => $q->whereKey($town->id)])
+            ->withExists([
+                'serviceAreas as covers_town' => fn (Builder $q) => $q->whereKey($town->id),
+                // A price in this category; the budget step above already left out the ones that cost too much.
+                'packages as priced' => fn (Builder $q) => $q->where('is_active', true)->where('price_type', '!=', 'on_request')->whereNotNull('price_from')
+                    ->where(fn (Builder $c) => $c->whereNull('supplier_category_id')->orWhere('supplier_category_id', $category->id)),
+            ])
             ->get();
         [$allowed, $blocked] = $eligible->partition(fn (Supplier $supplier) => $this->entitlements->allows($supplier, 'leads.matching'));
         foreach ($blocked as $supplier) {
@@ -230,7 +235,7 @@ class LeadMatchingService
     {
         return [
             'fits_guests' => (int) $s->fits_guests,
-            'priced_within_budget' => $request->budget_total !== null && $s->min_package_price !== null ? 1 : 0,
+            'priced_within_budget' => $request->budget_total !== null && $s->priced ? 1 : 0,
             'covers_town' => (int) $s->covers_town,
             'completeness' => (int) $s->completeness_score,
             'verified' => $s->verification_status === VerificationStatus::Verified ? 1 : 0,
