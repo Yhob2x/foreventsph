@@ -86,7 +86,10 @@ class SupplierStatsApiTest extends TestCase
 
         $this->hit($supplier)->assertNoContent();
         $this->hit($supplier)->assertNoContent();
+        // Same IP, new user agent: still the same guest (the agent is chosen by the client).
         $this->hit($supplier, agent: 'Mozilla/5.0 Browser B')->assertNoContent();
+        $this->assertSame(1, $this->today($supplier, 'profile_views'));
+        $this->hit($supplier, ip: '198.51.100.7')->assertNoContent();
         $this->assertSame(2, $this->today($supplier, 'profile_views'));
 
         $this->travel(1)->day();

@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Count a photo view when the photo viewer opens it (WP-2.3): at most one per visitor, per photo,
- * per day. Visitors are a keyed daily hash (user id, or IP + user agent for guests); nothing raw is
- * stored. The supplier's own members are not counted. Display only, never ranking.
+ * per day. Visitors are a keyed daily hash (user id, or IP for guests); nothing raw is stored. Crawlers,
+ * admins and the supplier's own members are not counted. The count feeds the feed's "Most viewed" sort.
  */
 class PortfolioViewController extends Controller
 {
@@ -21,7 +21,8 @@ class PortfolioViewController extends Controller
     {
         abort_unless(PortfolioItem::query()->publiclyVisible()->whereKey($item->id)->exists(), 404);
         $user = $request->user('sanctum');
-        if ($user && $item->supplier->members()->whereKey($user->id)->exists()) {
+        if (VisitorCounter::isBot($request)
+            || ($user && ($user->hasAnyRole(['admin', 'super_admin']) || $item->supplier->members()->whereKey($user->id)->exists()))) {
             return response()->noContent();
         }
 

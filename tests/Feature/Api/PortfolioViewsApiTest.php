@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\PortfolioView;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -37,9 +38,32 @@ class PortfolioViewsApiTest extends TestCase
     {
         $photo = $this->publicPhoto($this->publicSupplier());
 
-        $this->recordView($photo->ulid, agent: 'Browser A')->assertNoContent();
-        $this->recordView($photo->ulid, agent: 'Browser B')->assertNoContent();
+        $this->recordView($photo->ulid, '203.0.113.5')->assertNoContent();
+        $this->recordView($photo->ulid, '198.51.100.7')->assertNoContent();
         $this->assertSame(2, $photo->fresh()->views_count);
+    }
+
+    public function test_changing_the_user_agent_does_not_count_a_guest_again(): void
+    {
+        $photo = $this->publicPhoto($this->publicSupplier());
+
+        foreach (['Browser A', 'Browser B', 'Browser C'] as $agent) {
+            $this->recordView($photo->ulid, agent: $agent)->assertNoContent();
+        }
+        $this->assertSame(1, $photo->fresh()->views_count);
+    }
+
+    public function test_crawlers_and_admins_are_not_counted(): void
+    {
+        $photo = $this->publicPhoto($this->publicSupplier());
+
+        $this->recordView($photo->ulid, agent: 'Googlebot/2.1')->assertNoContent();
+        $this->seed(RoleSeeder::class);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $this->actingAs($admin);
+        $this->recordView($photo->ulid, '198.51.100.7')->assertNoContent();
+        $this->assertSame(0, $photo->fresh()->views_count);
     }
 
     public function test_signed_in_user_counts_once_across_ips(): void

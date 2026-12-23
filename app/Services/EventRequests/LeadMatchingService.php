@@ -192,8 +192,10 @@ class LeadMatchingService
         $guests = (int) $request->guest_count;
         $verifiedOnly = (bool) PlatformSetting::valueOf('matching_require_verified', true);
 
+        // A requester's own businesses never get their request (self-leads would inflate stats and use up slots).
         $offering = fn () => Supplier::query()
-            ->whereHas('categories', fn (Builder $q) => $q->whereKey($category->id)->where('supplier_categories.is_active', true));
+            ->whereHas('categories', fn (Builder $q) => $q->whereKey($category->id)->where('supplier_categories.is_active', true))
+            ->when($request->customer_user_id, fn (Builder $q, $userId) => $q->whereDoesntHave('members', fn (Builder $m) => $m->whereKey($userId)));
         $steps = [
             LeadMatchReason::Location->value => fn (Builder $q) => $q->whereHas('serviceAreas', fn (Builder $a) => $a->whereIn('locations.id', $areas)->where('locations.is_active', true)),
             LeadMatchReason::Budget->value => fn (Builder $q) => $q->when($maxPrice !== null, fn (Builder $b) => $b->withinBudget($maxPrice, $guests, $category->id)),
@@ -216,7 +218,6 @@ class LeadMatchingService
             ->select('suppliers.*')
             ->selectRaw('CASE WHEN '.Supplier::guestsMatchSql($category->id).' THEN 1 ELSE 0 END AS fits_guests', [$guests, $guests])
             ->withExists([
-                'serviceAreas as covers_town' => fn (Builder $q) => $q->whereKey($town->id),
                 // A price in this category; the budget step above already left out the ones that cost too much.
                 'packages as priced' => fn (Builder $q) => $q->where('is_active', true)->where('price_type', '!=', 'on_request')->whereNotNull('price_from')
                     ->where(fn (Builder $c) => $c->whereNull('supplier_category_id')->orWhere('supplier_category_id', $category->id)),
@@ -236,7 +237,6 @@ class LeadMatchingService
         return [
             'fits_guests' => (int) $s->fits_guests,
             'priced_within_budget' => $request->budget_total !== null && $s->priced ? 1 : 0,
-            'covers_town' => (int) $s->covers_town,
             'completeness' => (int) $s->completeness_score,
             'verified' => $s->verification_status === VerificationStatus::Verified ? 1 : 0,
             'last_activity' => $s->last_activity_at?->toDateString() ?? '',
@@ -244,8 +244,9 @@ class LeadMatchingService
     }
 
     /**
-     * §7.4 relevance (no keyword): guests fit, then priced within budget before unpriced (§7.3), exact town
-     * before province-wide coverage, completeness, verified, most recent activity (by day). Ties: fewest
+     * §7.4 relevance (no keyword): guests fit, then priced within budget before unpriced (§7.3), completeness,
+     * verified, most recent activity (by day). Exact town vs province-wide coverage is not ranked: listing towns
+     * one by one needs a paid service-area limit, and paid plans never change order (blueprint §7.4 [R]). Ties: fewest
      * leads in the last 7 days (§8.4), then a stable per-request hash so the same input gives the same order.
      *
      * @param  Collection<int, Supplier>  $candidates
@@ -266,7 +267,9 @@ class LeadMatchingService
     /** @return array<int, int> leads per supplier id since the given time */
     private function leadCounts(Collection $ids, \DateTimeInterface $since): array
     {
+        // Leads from requests an admin marked spam do not use up the cap (fake requests must not block real leads).
         return LeadDistribution::query()->whereIn('supplier_id', $ids)->where('distributed_at', '>=', $since)
+            ->whereNotIn('event_request_id', EventRequest::query()->select('id')->where('status', EventRequestStatus::RejectedSpam))
             ->groupBy('supplier_id')->selectRaw('supplier_id, COUNT(*) AS leads')->pluck('leads', 'supplier_id')
             ->map(fn ($count) => (int) $count)->all();
     }

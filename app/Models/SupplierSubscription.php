@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BillingInterval;
 use App\Enums\SubscriptionStatus;
 use App\Models\Concerns\HasPublicUlid;
+use App\Services\Billing\SubscriptionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,6 +54,23 @@ class SupplierSubscription extends Model
     public function isGranted(): bool
     {
         return $this->granted_by_user_id !== null || (float) $this->price_amount === 0.0;
+    }
+
+    /**
+     * Whether the plan still applies at this moment, by date: the same end `SubscriptionService::advance()`
+     * applies, so a plan lapses on time even when the hourly scheduler did not run.
+     */
+    public function grantsPlanNow(): bool
+    {
+        if (! $this->isCurrent()) {
+            return false;
+        }
+        $end = $this->status === SubscriptionStatus::PastDue ? $this->grace_ends_at : $this->current_period_end;
+        if ($end !== null && $this->status === SubscriptionStatus::Active && ! $this->cancel_at_period_end && ! $this->isGranted()) {
+            $end = $end->copy()->addDays(SubscriptionService::graceDays());
+        }
+
+        return $end === null || $end->isFuture();
     }
 
     /** @return BelongsTo<Supplier, $this> */

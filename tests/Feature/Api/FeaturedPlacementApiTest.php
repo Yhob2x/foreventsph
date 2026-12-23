@@ -70,6 +70,19 @@ class FeaturedPlacementApiTest extends TestCase
         $this->getJson('/api/v1/featured?category=photography')->assertJsonCount(2, 'data');
     }
 
+    public function test_a_placement_without_a_category_shows_only_on_searches_the_business_matches(): void
+    {
+        $photographer = $this->premium($this->publicSupplier());
+        $caterer = $this->premium($this->publicSupplier());
+        $caterer->categories()->sync([SupplierCategory::where('slug', 'catering')->sole()->id => ['is_primary' => true, 'sort_order' => 0]]);
+        $this->place($photographer)->assertCreated();
+        $this->place($caterer)->assertCreated();
+
+        $this->getJson('/api/v1/featured?category=catering')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.supplier.slug', $caterer->slug);
+        $this->getJson('/api/v1/featured')->assertOk()->assertJsonCount(2, 'data');
+    }
+
     public function test_times_with_a_manila_offset_are_stored_as_the_same_instant(): void
     {
         $supplier = $this->premium($this->publicSupplier());

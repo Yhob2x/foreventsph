@@ -75,10 +75,13 @@ class MonthlyRankingService
     public function live(string $month, array $excluded = []): Collection
     {
         [$start, $end] = self::bounds($month);
+        // Only active accounts count: suspended ones and accounts waiting for deletion do not decide a public ranking.
         $counts = DB::table('portfolio_appreciations')
-            ->where('created_at', '>=', $start)->where('created_at', '<', $end)
-            ->groupBy('portfolio_item_id')
-            ->selectRaw('portfolio_item_id, count(*) as month_appreciations, max(created_at) as month_last_at');
+            ->join('users', 'users.id', '=', 'portfolio_appreciations.user_id')
+            ->where('users.status', UserStatus::Active->value)->whereNull('users.deletion_requested_at')
+            ->where('portfolio_appreciations.created_at', '>=', $start)->where('portfolio_appreciations.created_at', '<', $end)
+            ->groupBy('portfolio_appreciations.portfolio_item_id')
+            ->selectRaw('portfolio_appreciations.portfolio_item_id, count(*) as month_appreciations, max(portfolio_appreciations.created_at) as month_last_at');
 
         // shortcut: ranks every appreciated photo of the month in PHP; fine at Negros scale, move the per-supplier cap into SQL if months reach many thousands.
         $items = $this->withDisplay(PortfolioItem::query())

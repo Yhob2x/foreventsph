@@ -92,7 +92,10 @@ class FeaturedPlacementService
         return FeaturedPlacement::query()->where('slot', FeaturedPlacement::SLOT)->liveAt(now())
             ->where(fn ($q) => $q->whereNull('supplier_category_id')->when($category, fn ($q) => $q->orWhere('supplier_category_id', $category->id)))
             ->where(fn ($q) => $q->whereNull('location_id')->when($location, fn ($q) => $q->orWhere('location_id', $location->id)))
-            ->whereHas('supplier', fn ($q) => $q->publiclyEligible())->with('supplier')
+            // The business itself must match the search: a global placement never shows a photographer on a catering
+            // search, or a supplier in a town it does not serve.
+            ->whereHas('supplier', fn ($q) => $q->publiclyEligible()
+                ->matchingDiscovery(array_filter(['category' => $category?->slug, 'location' => $location?->slug])))->with('supplier')
             ->orderBy('starts_at')->orderBy('id')->get()
             ->unique('supplier_id')
             ->filter(fn (FeaturedPlacement $p) => $this->entitlements->allows($p->supplier, 'featured.eligible'))
