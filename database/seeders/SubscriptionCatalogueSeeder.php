@@ -35,16 +35,16 @@ class SubscriptionCatalogueSeeder extends Seeder
 
     /**
      * WP-4.1 seeds (§10.2, owner 2026-12-23). Pro photos stay 12 like Free (P4-2); admins edit them. Not offered until turned on.
-     * Premium promo templates are off until the owner decides which plans include them (WP-2.15).
+     * Both include the premium promo templates (WP-2.15, owner 2026-12-23).
      */
     public const PAID_PLANS = [
         ['code' => 'pro', 'name' => 'Pro', 'price_monthly' => 199, 'sort_order' => 20, 'limits' => [
             'portfolio.max_photos' => '12', 'service_areas.max' => '10', 'analytics.level' => 'standard',
-            'featured.eligible' => 'false', 'inquiries.direct' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'false',
+            'featured.eligible' => 'false', 'inquiries.direct' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
         ]],
         ['code' => 'premium', 'name' => 'Premium', 'price_monthly' => 399, 'sort_order' => 30, 'limits' => [
             'portfolio.max_photos' => '20', 'service_areas.max' => 'unlimited', 'analytics.level' => 'advanced',
-            'featured.eligible' => 'true', 'inquiries.direct' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'false',
+            'featured.eligible' => 'true', 'inquiries.direct' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
         ]],
     ];
 

@@ -104,9 +104,8 @@ foreach (PromoTemplate::all() as $template) {
     app(PromoStudioService::class)->sample($template);
 }
 $admin = $user('admin@example.test', 'Test Admin', 'super_admin');
-// Premium includes the premium promo templates here. Rival Studio has it, Sample Studio stays on Free (E2E-14, E2E-15).
+// Rival Studio has Premium with the premium promo templates, Sample Studio stays on Free (E2E-14, E2E-15).
 $premium = SubscriptionPlan::where('code', 'premium')->sole();
-$premium->limits()->whereRelation('feature', 'feature_key', PromoStudioService::FEATURE)->update(['value' => 'true']);
 app(SubscriptionService::class)->grant($rival, $premium, $admin, 365, 'Browser tests');
 $users = ['supplier' => $owner, 'rival' => $rivalOwner, 'admin' => $admin];
 // One customer per browser project, so parallel runs do not share saved suppliers or appreciations.

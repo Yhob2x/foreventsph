@@ -22,4 +22,4 @@ Suppliers turn their real services, packages and public photos into square, port
 
 ## Not built, and why
 - **Testimonial template:** genuine reviews do not exist before Phase 5 (BR-260).
-- **Payments and plans** belong to Phase 4 (WP-4.1, WP-4.2), which landed while this was built. This work only adds the plan feature `promo.premium_templates` (off on every plan until the owner turns it on), a link to the plan page, and a notice that leads back to the wanted template.
+- **Payments and plans** belong to Phase 4 (WP-4.1, WP-4.2), which landed while this was built. This work only adds the plan feature `promo.premium_templates` (on for Pro and Premium, owner decision 2026-12-23), a link to the plan page, and a notice that leads back to the wanted template.

@@ -68,6 +68,9 @@ class ReferenceSeedTest extends TestCase
             'promo.premium_templates' => 'false',
             'service_areas.max' => '3',
         ], $limits);
+        foreach (['pro', 'premium'] as $code) {
+            $this->assertSame('true', SubscriptionPlan::where('code', $code)->sole()->limits()->whereRelation('feature', 'feature_key', 'promo.premium_templates')->value('value'), $code);
+        }
     }
 
     public function test_admin_cannot_manage_settings_or_admins_but_super_admin_can(): void

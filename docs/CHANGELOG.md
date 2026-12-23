@@ -10,13 +10,13 @@ The request extends a "Supplier Promo Studio" that did not exist (only share car
 - **44 templates on 27 layouts:** 19 free and 25 premium. Free and premium share no layout. All 12 supplier categories have a premium design made for them. Christmas, Valentine's and other seasons appear only in their months.
 - **Real content only:** name, logo, category, place and contacts come from the profile; texts can start from a real service or package; photos only from the supplier's public work. A photo hidden later disappears from saved designs too. No template contains a price, claim or testimonial.
 - **Access is decided on the server.** Pictures are drawn by GD after the plan check. Without premium access a premium template gives a 720 px watermarked preview; saving, changing and exporting answer `403 PREMIUM_REQUIRED`.
-- **Plans decide:** premium templates need the new plan feature `promo.premium_templates`, read from the supplier's Phase 4 subscription (WP-4.2). It is **off on every plan** until the owner turns it on in Admin, Plans. When a plan ends, saved premium designs stay, locked, and work again when access returns.
+- **Plans decide:** premium templates need the new plan feature `promo.premium_templates`, read from the supplier's Phase 4 subscription (WP-4.2). Pro and Premium include it (owner decision 2026-12-23), Free does not; admins can change it per plan. When a plan ends, saved premium designs stay, locked, and work again when access returns.
 - **Upgrade path:** the button opens the supplier's plan page once an offered plan includes premium templates and payment instructions are set. Until then the studio says premium is not open yet and records the interest. After a new plan starts, a notification leads back to the wanted template.
 - **Admin, Promo templates:** create, edit with live preview, duplicate, publish and unpublish, seasons, collections, library picture and background artwork (private disk), and recorded use. Every change is audited. New permission `promo-templates.manage`.
 - **Recorded use:** views, selections, upgrade clicks, designs created and exports, per template and business. Creations and exports are recorded by the server only.
 - Four more open-licence fonts (Great Vibes, Abril Fatface, Italiana, Monoton). No new package and no paid service. `CardCanvas` now draws other sizes too; share cards are unchanged.
 - **Not built:** testimonial templates (no genuine reviews before Phase 5, BR-260).
-- **Migrations:** `2026_12_24_110000_create_promo_studio_tables` (new tables only) and `2026_12_24_110001_add_premium_templates_feature` (adds the feature, off, to existing plans).
+- **Migrations:** `2026_12_24_110000_create_promo_studio_tables` (new tables only) and `2026_12_24_110001_add_premium_templates_feature` (adds the feature: on for Pro and Premium, off for other plans).
 
 ## 2026-12-23 - Phase 4 monetization: WP-4.1, WP-4.2, WP-4.4 (owner decision)
 
