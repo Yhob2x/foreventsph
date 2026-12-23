@@ -60,7 +60,7 @@ Light theme only [R]. Dark mode is deferred: the portfolio-first white canvas is
 ## 3. Typography
 
 - **Family:** `Source Sans 3 Variable` (self-hosted via `@fontsource-variable/source-sans-3`, SIL OFL), the closest free match to Behance's type (ADR-0005). Headings bold (700), body regular. **Provisional** until OD-13; a change means editing `--font-sans` only. Geist (v1.0.0) is retired when WP-1.13 lands.
-- **Fallback:** `ui-sans-serif, system-ui, sans-serif`.
+- **Fallback:** `Arial, sans-serif` (close in width; wide system fonts pushed the header off 360 px phones while the web font loaded).
 - **Scale (Tailwind classes):**
 
 | Role | Mobile | ≥ md | Weight | Tracking | Example use |

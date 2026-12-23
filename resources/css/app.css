@@ -12,7 +12,8 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: "Source Sans 3 Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Arial until the web font loads: close in width. Some system fonts are much wider and push the header off a phone. */
+  --font-sans: "Source Sans 3 Variable", Arial, sans-serif;
 
   /* shadcn semantic colors */
   --color-ring: var(--ring);

@@ -444,9 +444,12 @@ for (const role of ['guest', 'customer', 'supplier', 'admin'] as Role[]) {
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     await page.setViewportSize({ width: 320, height: 640 })
     expect(await overflow()).toBeLessThanOrEqual(0)
-    // Until the web font loads, a wider system font is shown (this failed first on Linux).
+    // Before the web font loads, the substitute font must fit too (this failed first on Linux).
+    await page.route(/\.woff2/, (route) => route.abort())
     await page.setViewportSize({ width: 360, height: 800 })
-    await page.addStyleTag({ content: '* { font-family: Arial, sans-serif !important }' })
+    await page.reload()
+    await expect(page.locator('h1')).toHaveCount(1)
+    if (role !== 'guest') await expect(page.getByRole('banner').getByRole('link', { name: 'For suppliers' })).toHaveCount(0)
     expect(await overflow()).toBeLessThanOrEqual(0)
   })
 }
