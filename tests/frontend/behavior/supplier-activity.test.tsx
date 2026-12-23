@@ -42,7 +42,7 @@ describe('supplier activity card', () => {
     vi.mocked(pointsApi.getPoints).mockResolvedValue({
       total: 45, this_week: 10, current_streak: 3, best_streak: 5,
       recent: [
-        { kind: 'inquiry_answered_fast', description: 'Answered an inquiry within 24 hours', points: 10, occurred_at: '2026-12-23T02:00:00+00:00' },
+        { kind: 'inquiry_answered_fast', description: 'Replied to an inquiry within 24 hours', points: 10, occurred_at: '2026-12-23T02:00:00+00:00' },
         { kind: 'work_published', description: 'Published new work', points: 5, occurred_at: '2026-12-20T02:00:00+00:00' },
       ],
     })
@@ -55,7 +55,7 @@ describe('supplier activity card', () => {
     expect(within(card).getByText('Weekly streak').nextSibling).toHaveTextContent('3 weeks')
     expect(within(card).getByText('Best streak').nextSibling).toHaveTextContent('5 weeks')
     const recent = within(within(card).getByRole('list', { name: 'Recent points' })).getAllByRole('listitem')
-    expect(recent[0]).toHaveTextContent('Answered an inquiry within 24 hours')
+    expect(recent[0]).toHaveTextContent('Replied to an inquiry within 24 hours')
     expect(recent[0]).toHaveTextContent('23 Dec 2026')
     expect(recent[0]).toHaveTextContent('+10')
     expect(within(card).getByText(/Points are private and only show your own activity/)).toBeInTheDocument()
