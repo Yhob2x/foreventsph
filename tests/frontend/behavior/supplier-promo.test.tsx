@@ -152,7 +152,7 @@ describe('Promo Studio editor', () => {
   it('saves a new design, then exports it, and saves again only after a change', async () => {
     const user = open('?template=free1&new=1')
     const headline = await screen.findByLabelText('Headline')
-    expect(screen.queryByLabelText('Call to action')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Button text')).not.toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Show logo' })).toBeDisabled()
     await user.clear(headline)
     await user.type(headline, 'Debut offer')

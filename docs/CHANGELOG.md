@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - Shorter, easier admin and Promo Studio screens (owner request)
+
+- **Payments:** Give a plan opens in a dialog. **Plans:** each plan is one line that opens for editing. Shorter intros and hints on both, and on Featured and Promo templates.
+- **Promo Studio:** "Use this template" comes before the details, so phones show it without scrolling. The editor counts characters only near the limit, and "Call to action" is now "Button text".
+- **Plan tab:** a plan given by foreventsPh says "Active until", not "Paid until".
+
 ## 2026-12-23 - Promo Studio: discounts and seasonal promos (owner request)
 
 - The promo editor has **Add a discount or seasonal promo** on every template with a headline and a short line: occasion, percent or pesos off, regular price and last day. It writes the headline, short line and price, and works out the new price. The supplier can still change every text.

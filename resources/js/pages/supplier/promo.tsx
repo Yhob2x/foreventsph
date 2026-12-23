@@ -51,7 +51,7 @@ export function SupplierPromoPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-2xl font-semibold tracking-tight outline-none">Promo Studio</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Make promo pictures from your own services and photos, ready to post.</p>
+      {!editing && <p className="mt-1 text-sm text-muted-foreground">Make promo pictures from your own services and photos.</p>}
 
       {!editing && (
         <div role="group" aria-label="Promo Studio views" className="mt-4 flex gap-6 border-b border-border">

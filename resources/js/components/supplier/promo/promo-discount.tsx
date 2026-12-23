@@ -53,7 +53,7 @@ export function PromoDiscount({ hasPrice, onAdd }: { hasPrice: boolean; onAdd: (
         <div className="grid justify-items-start gap-2 sm:col-span-2">
           {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
           <Button type="button" variant="outline" size="lg" onClick={add}>Add discount</Button>
-          <p className="text-xs text-muted-foreground">This replaces the headline{hasPrice ? ', short line and price' : ' and short line'} below. You can still change them. Use your real regular price.</p>
+          <p className="text-xs text-muted-foreground">Replaces the headline{hasPrice ? ', short line and price' : ' and short line'} below.</p>
         </div>
       </div>
     </details>

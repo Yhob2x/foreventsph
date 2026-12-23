@@ -175,6 +175,7 @@ describe('admin subscriptions', () => {
     const user = userEvent.setup()
     api.grantSubscription.mockResolvedValue(subscription)
     renderRoute('/admin/payments')
+    await user.click(await screen.findByRole('button', { name: 'Give a plan' }))
     const form = await screen.findByRole('form', { name: 'Give a plan' })
     await waitFor(() => expect(within(form).getByLabelText('Plan')).toHaveValue('pro'))
     expect(within(form).queryByRole('option', { name: 'Free' })).not.toBeInTheDocument()

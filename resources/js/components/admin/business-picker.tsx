@@ -45,7 +45,7 @@ export function BusinessPicker({ id, value, onChange }: { id: string; value: Pic
   }
   return (
     <div ref={box} className="grid content-start gap-2">
-      <FormField id={id} label="Find business" type="search" maxLength={100} autoComplete="off" hint="Type at least 2 letters of its name, then choose it." value={text} onChange={(event) => setText(event.target.value)}
+      <FormField id={id} label="Find business" type="search" maxLength={100} autoComplete="off" hint="Type at least 2 letters of the name." value={text} onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
       {matches.isError && <FormAlert error={toApiError(matches.error)} onRetry={() => void matches.refetch()} />}
       {matches.data?.length === 0 && <p role="status" className="text-sm text-muted-foreground">No business matches.</p>}

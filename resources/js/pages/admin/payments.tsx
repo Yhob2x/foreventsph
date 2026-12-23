@@ -120,7 +120,7 @@ function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
 
   return (
     <section aria-labelledby="payments-heading" className="grid gap-4">
-      <h2 id="payments-heading" className="text-lg font-semibold">Payments</h2>
+      <h2 id="payments-heading" className="sr-only">Payments</h2>
       <div role="group" aria-label="Payment status" className="flex flex-wrap gap-2">
         {FILTERS.map((item) => (
           <button key={item.value} type="button" aria-pressed={status === item.value} onClick={() => { setStatus(item.value); setPage(1) }}
@@ -129,7 +129,6 @@ function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
           </button>
         ))}
       </div>
-      {status === 'pending' && <p className="text-sm text-muted-foreground">Oldest first. Check the reference in the GCash or bank account before you confirm; the plan starts or renews when you confirm.</p>}
       {query.isPending && <LoadingRows label="Loading payments…" />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data?.data.length === 0 && <EmptyState>{status === 'pending' ? 'No payments waiting for review.' : 'No payments with this status.'}</EmptyState>}
@@ -200,6 +199,7 @@ function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
   )
 }
 
+/** Gives a plan without payment, in a dialog so the page stays short. */
 function GrantForm({ onDone }: { onDone: (message: string) => void }) {
   const client = useQueryClient()
   const plans = useQuery({ queryKey: adminPlansKey, queryFn: getPlans })
@@ -210,16 +210,16 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
   const grant = useMutation({
     mutationFn: () => grantSubscription({ supplier: supplier?.slug ?? '', plan_code: form.plan_code || paid[0]?.code || '', days: Number(form.days), reason: form.reason.trim() }),
     onSuccess: (subscription) => {
-      setSupplier(null)
-      setForm({ plan_code: '', days: '30', reason: '' })
       onDone(`Gave ${subscription.plan.name} to ${subscription.supplier?.name ?? 'the business'}.`)
       void client.invalidateQueries({ queryKey: adminSubscriptionsKey })
     },
   })
   return (
-    <form onSubmit={(event) => { event.preventDefault(); grant.mutate() }} aria-labelledby="grant-heading" className="grid gap-4 rounded-lg border border-border p-4 sm:p-5">
-      <h3 id="grant-heading" tabIndex={-1} className="scroll-mt-24 font-semibold outline-none">Give a plan</h3>
-      <p className="-mt-2 text-sm text-muted-foreground">Without payment, for example for a partner or to fix a mistake. Only for a business without a current plan; for the others use Change plan or Extend above. Recorded in the audit log.</p>
+    <form onSubmit={(event) => { event.preventDefault(); grant.mutate() }} aria-label="Give a plan" className="grid gap-4">
+      <DialogHeader>
+        <DialogTitle>Give a plan</DialogTitle>
+        <DialogDescription>Free of charge, for a business without a plan.</DialogDescription>
+      </DialogHeader>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><BusinessPicker id="grant-business" value={supplier} onChange={(next) => { grant.reset(); setSupplier(next) }} /></div>
         <label className="grid gap-1.5 text-sm">
@@ -232,9 +232,9 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
           <span className="font-medium">Days</span>
           <Input type="number" inputMode="numeric" min={1} max={366} step={1} required value={form.days} onChange={(event) => set({ days: event.target.value })} />
         </label>
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-1.5 text-sm sm:col-span-2">
           <span className="font-medium">Reason</span>
-          <Input value={form.reason} required minLength={MIN_REASON} maxLength={255} onChange={(event) => set({ reason: event.target.value })} />
+          <Input value={form.reason} placeholder={`At least ${MIN_REASON} characters`} required minLength={MIN_REASON} maxLength={255} onChange={(event) => set({ reason: event.target.value })} />
         </label>
       </div>
       {plans.isError && <FormAlert error={toApiError(plans.error)} onRetry={() => void plans.refetch()} />}
@@ -313,7 +313,6 @@ function SubscriptionsSection({ onDone }: { onDone: (message: string) => void })
         </DataTable>
       )}
       {query.data && <Pagination meta={query.data.meta} page={page} noun={['subscription', 'subscriptions']} onPage={setPage} />}
-      <GrantForm onDone={onDone} />
       <FieldsDialog
         key={open?.action === 'extend' ? open.subscription.id : 'none'}
         open={open?.action === 'extend'}
@@ -364,17 +363,17 @@ function SubscriptionsSection({ onDone }: { onDone: (message: string) => void })
 export function AdminPaymentsPage() {
   usePageTitle('Payments')
   const [done, setDone] = useState('')
+  const [giving, setGiving] = useState(false)
   return (
-    <AdminPage title="Payments" intro="Suppliers pay by GCash or bank transfer and send the reference number. Confirm only after the money is in the account."
-      actions={<Button size="lg" variant="outline" onClick={() => {
-        const heading = document.getElementById('grant-heading')
-        heading?.scrollIntoView()
-        heading?.focus({ preventScroll: true })
-      }}>Give a plan</Button>}
+    <AdminPage title="Payments" intro="Confirm a payment only after the money is in your account."
+      actions={<Button size="lg" variant="outline" onClick={() => setGiving(true)}>Give a plan</Button>}
     >
       <Notice>{done}</Notice>
       <PaymentsSection onDone={setDone} />
       <SubscriptionsSection onDone={setDone} />
+      <Dialog open={giving} onOpenChange={setGiving}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"><GrantForm onDone={(message) => { setGiving(false); setDone(message) }} /></DialogContent>
+      </Dialog>
     </AdminPage>
   )
 }

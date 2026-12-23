@@ -55,7 +55,7 @@ describe('admin promo templates', () => {
     const user = userEvent.setup()
     renderWithQueryClient(<AdminPromoTemplatesPage />)
     await screen.findByText('Weddings', { selector: 'span' })
-    expect(within(row('Open dates')).getByText(/No use recorded yet/)).toBeInTheDocument()
+    expect(within(row('Open dates')).getByText('No use yet')).toBeInTheDocument()
     expect(within(row('Open dates')).getByText('All year')).toBeInTheDocument()
     const used = within(row('Christmas menu'))
     for (const text of ['1,200 views', '1 download', '3 businesses', '2 saved now', '1 Oct to 6 Jan, every year', 'Premium', 'Published']) expect(used.getByText(text)).toBeInTheDocument()

@@ -100,7 +100,7 @@ export function AdminFeaturedPage() {
   const now = query.dataUpdatedAt
 
   return (
-    <AdminPage title="Featured" intro="Only published businesses on a plan with featured placement can be placed. At most 3 share one category and place at a time. Featured places never change the order of normal results.">
+    <AdminPage title="Featured" intro="Shows a business above the normal results. It needs a plan with featured placement.">
       <Notice>{done}</Notice>
       <CreateForm onDone={setDone} />
       <section aria-labelledby="featured-list" className="grid gap-4">

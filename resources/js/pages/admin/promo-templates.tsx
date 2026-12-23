@@ -32,9 +32,9 @@ function season({ available_from: from, available_until: until, repeats_yearly }
   return from ? `From ${formatDate(from)}` : `Until ${formatDate(until)}`
 }
 
-function Usage({ usage, period }: { usage?: PromoUsage; period: UsagePeriod }) {
+function Usage({ usage }: { usage?: PromoUsage }) {
   const used = USES.filter(([key]) => usage?.[key])
-  if (!usage || used.length === 0) return <span className="text-muted-foreground">No use recorded yet{period !== 'all' && ' in this period'}</span>
+  if (!usage || used.length === 0) return <span className="text-muted-foreground">No use yet</span>
   return (
     <ul className="tabular-nums max-md:text-right">
       {used.map(([key, one, many]) => <li key={key}>{usage[key].toLocaleString('en-PH')} {usage[key] === 1 ? one : many}</li>)}
@@ -86,7 +86,7 @@ export function AdminPromoTemplatesPage() {
   return (
     <AdminPage
       title="Promo templates"
-      intro="Designs suppliers can use in the Promo Studio. Every change is recorded in the audit log."
+      intro="Designs suppliers can use in Promo Studio."
       actions={
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="lg" disabled={!data} onClick={() => setManagingCollections(true)}>Collections</Button>
@@ -94,11 +94,11 @@ export function AdminPromoTemplatesPage() {
         </div>
       }
     >
-      <FilterBar>
+      <FilterBar className="grid-cols-2">
         <FilterField label="Search"><Input type="search" maxLength={100} value={filters.q} onChange={(event) => filter({ q: event.target.value })} /></FilterField>
         <FilterField label="Access">
           <select value={filters.tier} onChange={(event) => filter({ tier: event.target.value })} className={controlClass}>
-            <option value="">Free and premium</option>
+            <option value="">All</option>
             <option value="free">Free</option>
             <option value="premium">Premium</option>
           </select>
@@ -163,7 +163,7 @@ export function AdminPromoTemplatesPage() {
               <Cell label="Categories"><span className="break-words max-md:text-right">{item.categories.map((slug) => categoryName.get(slug) ?? slug).join(', ') || 'All'}</span></Cell>
               <Cell label="Use">
                 <div className="md:min-w-32">
-                  <Usage usage={item.usage} period={period} />
+                  <Usage usage={item.usage} />
                   {item.designs_count > 0 && <p className="text-muted-foreground max-md:text-right">{item.designs_count.toLocaleString('en-PH')} saved now</p>}
                 </div>
               </Cell>

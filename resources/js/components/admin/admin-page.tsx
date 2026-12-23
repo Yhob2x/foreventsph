@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
 type Props = { title: string; intro?: ReactNode; actions?: ReactNode; children: ReactNode }
 
@@ -18,9 +19,9 @@ export function AdminPage({ title, intro, actions, children }: Props) {
   )
 }
 
-/** Row of filters above a list: full width on phones, side by side from `sm`. */
-export function FilterBar({ children }: { children: ReactNode }) {
-  return <div className="grid gap-4 sm:flex sm:flex-wrap sm:items-end">{children}</div>
+/** Row of filters above a list: full width on phones (or `grid-cols-2` for many), side by side from `sm`. */
+export function FilterBar({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn('grid gap-4 sm:flex sm:flex-wrap sm:items-end', className)}>{children}</div>
 }
 
 /** Visible label above a filter control. */

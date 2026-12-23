@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { toApiError } from '@/lib/api'
 import { getTemplate, promoKeys, ratioOf, recordPromoEvent, type GoTo, type PromoRatioKey, type PromoStudio, type PromoTemplate } from '@/lib/supplier/promo-api'
 
-const FIELD_NAME = { headline: 'headline', subline: 'short line', body: 'text', price: 'price', details: 'inclusions', cta: 'call to action' }
+const FIELD_NAME = { headline: 'headline', subline: 'short line', body: 'text', price: 'price', details: 'inclusions', cta: 'button text' }
 
 function editableText({ fields, photos }: PromoTemplate['editable']) {
   const words = fields.map((field) => FIELD_NAME[field])
@@ -54,11 +54,6 @@ export function TemplateDialog({ businessId, templateId, studio, go }: { busines
             </div>
             <div className="grid min-w-0 grid-cols-1 content-start gap-5">
               <div><TierBadge tier={template.tier} /></div>
-              <dl className="grid gap-3 text-sm">
-                <div><dt className="text-muted-foreground">You can change</dt><dd className="font-medium">{editableText(template.editable)}</dd></div>
-                <div><dt className="text-muted-foreground">Download as</dt><dd className="font-medium">{template.formats.map((format) => format.toUpperCase()).join(' or ')}</dd></div>
-                <div><dt className="text-muted-foreground">Made for</dt><dd className="font-medium">{template.categories.map((category) => category.name).join(', ') || 'Every category'}</dd></div>
-              </dl>
               {template.allowed ? (
                 <Button type="button" size="lg" className="justify-self-start" onClick={() => {
                   recordPromoEvent(businessId, template.id, 'select').catch(() => {})
@@ -67,6 +62,10 @@ export function TemplateDialog({ businessId, templateId, studio, go }: { busines
               ) : (
                 <PremiumPanel businessId={businessId} templateId={template.id} access={studio.access} />
               )}
+              <dl className="grid gap-3 text-sm">
+                <div><dt className="text-muted-foreground">You can change</dt><dd className="font-medium">{editableText(template.editable)}</dd></div>
+                <div><dt className="text-muted-foreground">Made for</dt><dd className="font-medium">{template.categories.map((category) => category.name).join(', ') || 'Every category'}</dd></div>
+              </dl>
             </div>
           </div>
         )}

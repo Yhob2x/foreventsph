@@ -64,6 +64,7 @@ test('E2E-11 and E2E-12 a supplier pays for Premium, an admin confirms it, then 
   await ending.getByLabel('Reason').fill('Browser test')
   await ending.getByRole('button', { name: 'End plan now' }).click()
   await expect(page.getByText(`Ended the Premium plan of ${name}.`)).toBeVisible()
+  await page.getByRole('button', { name: 'Give a plan' }).click()
   const give = page.getByRole('form', { name: 'Give a plan' })
   await give.getByLabel('Find business').fill(name)
   await give.getByRole('button', { name: new RegExp(`^${name}`) }).click()

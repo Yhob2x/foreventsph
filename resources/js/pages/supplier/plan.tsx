@@ -25,7 +25,7 @@ function CurrentPlan({ billing }: { billing: Billing }) {
         <ul className="mt-1 grid gap-1 text-sm text-muted-foreground">
           {sub.granted && <li>Given by foreventsPh</li>}
           {sub.status === 'past_due' && sub.grace_ends_at ? <li className="font-medium text-foreground">Renew by {manilaDate(sub.grace_ends_at)}</li>
-            : sub.current_period_end && <li>{sub.cancel_at_period_end ? 'Ends on' : 'Paid until'} {manilaDate(sub.current_period_end)}</li>}
+            : sub.current_period_end && <li>{sub.cancel_at_period_end ? 'Ends on' : sub.granted ? 'Active until' : 'Paid until'} {manilaDate(sub.current_period_end)}</li>}
         </ul>
       )}
     </section>

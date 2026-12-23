@@ -27,7 +27,7 @@ const TEXTS = [
   { key: 'subline', label: 'Short line' },
   { key: 'body', label: 'Text' },
   { key: 'price', label: 'Price' },
-  { key: 'cta', label: 'Call to action' },
+  { key: 'cta', label: 'Button text' },
 ] as const
 type TextField = (typeof TEXTS)[number]['key']
 
@@ -280,7 +280,7 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
                 </select>
                 <Button type="button" variant="outline" size="lg" disabled={!offer} onClick={fill}>Fill in</Button>
               </div>
-              <p className="text-xs text-muted-foreground">This replaces the texts below. You can still change them.</p>
+              <p className="text-xs text-muted-foreground">Replaces the texts below.</p>
             </div>
           )}
 
@@ -319,7 +319,6 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
                 focusNew.current = true
                 change({ details: [...content.details, ''] })
               }}><PlusIcon aria-hidden="true" /> Add inclusion</Button>
-              <p className="mt-1.5 text-xs text-muted-foreground">Up to {limits.detail_length} characters each.</p>
             </fieldset>
           )}
 
@@ -399,16 +398,17 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
 
 function Field({ id, label, length, max, children }: {
   id: string; label: string; length: number; max: number
-  children: (field: { id: string; maxLength: number; 'aria-describedby': string; 'aria-invalid'?: true }) => ReactNode
+  children: (field: { id: string; maxLength: number; 'aria-describedby'?: string; 'aria-invalid'?: true }) => ReactNode
 }) {
   const over = length > max
+  const near = length >= max * 0.8 // the count only matters close to the limit
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      {children({ id, maxLength: max, 'aria-describedby': `${id}-count`, 'aria-invalid': over || undefined })}
-      <p id={`${id}-count`} className={cn('text-xs', over ? 'text-destructive' : 'text-muted-foreground')}>
+      {children({ id, maxLength: max, 'aria-describedby': near ? `${id}-count` : undefined, 'aria-invalid': over || undefined })}
+      {near && <p id={`${id}-count`} className={cn('text-xs', over ? 'text-destructive' : 'text-muted-foreground')}>
         {over && `Keep this under ${max} characters. `}{length} of {max} characters
-      </p>
+      </p>}
     </div>
   )
 }
