@@ -66,7 +66,20 @@ class SupplierRecognitionApiTest extends TestCase
             ->assertJsonPath('data.next.name', 'Emerging')
             ->assertJsonPath('data.next.requirements.0', ['key' => 'published', 'label' => 'Profile published', 'met' => false, 'action' => 'publish'])
             ->assertJsonPath('data.next.met', 1)
-            ->assertJsonPath('data.badges', []);
+            ->assertJsonPath('data.badges', [])
+            ->assertJsonPath('data.levels', ['Newcomer', 'Emerging', 'Established', 'Professional', 'Elite']);
+    }
+
+    public function test_badges_to_earn_list_the_rest_with_their_rule_but_never_new_or_removed_ones(): void
+    {
+        $this->set(['status' => SupplierStatus::Published, 'published_at' => now()->subDays(200), 'completeness_score' => 100,
+            'verification_status' => VerificationStatus::Pending, 'last_activity_at' => now(), 'revoked_badges' => ['active']]);
+
+        $response = $this->actingAs($this->owner)->getJson($this->url())->assertOk();
+        $this->assertSame(['complete_profile'], array_column($response->json('data.badges'), 'key'));
+        // Active is earned but removed by an admin, New cannot be worked toward: neither is offered as a goal.
+        $this->assertSame(['verified', 'one_year'], array_column($response->json('data.to_earn'), 'key'));
+        $this->assertSame(SupplierRecognition::BADGES['verified']['description'], $response->json('data.to_earn.0.description'));
     }
 
     public function test_levels_follow_the_thresholds_and_stop_at_the_first_unmet_one(): void

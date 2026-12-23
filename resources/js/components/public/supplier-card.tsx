@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, LoaderIcon, MapPinIcon } from 'dafyn'
+import { LoaderIcon, MapPinIcon } from 'dafyn'
 import { useState } from 'react'
 import { Link } from '@inertiajs/react'
+import { BadgeIcon } from '@/components/public/badge-chip'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import { FadeImage } from '@/components/public/fade-image'
 import { compactCount } from '@/lib/format/count'
@@ -28,6 +29,11 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
   const category = supplier.categories[0]?.name
   // Main category plus at most one highlight, so cards stay comparable (WP-2.12, §7).
   const categoryLine = [category, supplier.highlights?.[0]].filter(Boolean).join(' · ')
+  const others = (supplier.badges ?? []).filter((badge) => badge.key !== 'verified')
+  const verified = supplier.verification_status === 'verified'
+    ? [{ key: 'verified', label: 'Verified', description: supplier.badges?.find((badge) => badge.key === 'verified')?.description ?? '' }]
+    : []
+  const badges = [...verified, ...others].slice(0, 2)
   const location = supplier.base_location?.name ?? supplier.service_areas[0]?.name
   const photos = supplier.preview_photos.slice(0, 4)
   const stats = [
@@ -56,17 +62,12 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
           <MapPinIcon aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{location}</span>
         </p>
       )}
-      <div className="mt-3 flex min-h-8 flex-wrap justify-center gap-2 px-3">
-        {supplier.verification_status === 'verified' && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-semibold text-success">
-            <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified
-          </span>
-        )}
-        {categoryLine && <span className="inline-flex max-w-full items-center truncate rounded-md border border-border px-2 py-1 text-xs font-semibold text-brand-strong">{categoryLine}</span>}
+      <div className="mt-3 flex min-h-7 flex-wrap justify-center gap-1.5 px-3">
+        {categoryLine && <span className="inline-flex h-6 max-w-full items-center truncate rounded-full border border-border px-2.5 text-xs font-semibold text-brand-strong">{categoryLine}</span>}
         {/* At most two badges on a card (D-2 clutter limit): Verified, then the first other one; its rule shows on hover. */}
-        {(supplier.badges ?? []).filter((badge) => badge.key !== 'verified').slice(0, supplier.verification_status === 'verified' ? 1 : 2).map((badge) => (
-          <span key={badge.key} title={badge.description} className="inline-flex items-center rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground">
-            {badge.label}<span className="sr-only">: {badge.description}</span>
+        {badges.map((badge) => (
+          <span key={badge.key} title={badge.description || undefined} className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2.5 text-xs font-medium text-foreground">
+            <BadgeIcon badgeKey={badge.key} />{badge.label}{badge.description && <span className="sr-only">: {badge.description}</span>}
           </span>
         ))}
       </div>

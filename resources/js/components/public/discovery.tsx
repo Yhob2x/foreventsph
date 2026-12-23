@@ -149,12 +149,12 @@ function SpotlightStrip() {
   if (items.length === 0) return null
   return (
     <section aria-labelledby="spotlight-heading" className="mb-8 rounded-xl border border-border p-4 sm:p-5">
-      <h3 id="spotlight-heading" className="font-bold">Editor&apos;s picks</h3>
-      <p className="pb-4 text-sm text-muted-foreground">Chosen by the foreventsPh team. Never paid for, and not a quality guarantee.</p>
+      <h3 id="spotlight-heading" className="text-lg font-bold">Editor&apos;s picks</h3>
+      <p className="mt-0.5 pb-4 text-sm text-muted-foreground">Chosen by the foreventsPh team. Never paid for, and not a quality guarantee.</p>
       <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(({ label, supplier }) => (
-          <li key={supplier.slug} className="grid gap-2">
-            <span className="w-fit rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand-strong">{label}</span>
+          <li key={supplier.slug} className="grid content-start gap-2">
+            <span className="inline-flex h-6 w-fit items-center rounded-full bg-brand/10 px-2.5 text-xs font-semibold text-brand-strong">{label}</span>
             <SupplierCard supplier={supplier} />
           </li>
         ))}
