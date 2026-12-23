@@ -196,7 +196,9 @@ describe('supplier portfolio', () => {
       title: 'Santos wedding', description: null, event_type: 'wedding', location: 'kabankalan-city', event_month: '2026-11',
       category: null, service: null, visibility: 'visible', layout: 'gallery', tags: [],
     }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // The new album stays open as "Edit album" with its photo picker (UX audit 2026-12-24).
+    const edit = await screen.findByRole('dialog', { name: 'Edit album' })
+    expect(within(edit).getByRole('group', { name: /Photos in this album/ })).toBeInTheDocument()
   })
 
   it('drops an event type and a tag that are no longer offered when an album is edited', async () => {

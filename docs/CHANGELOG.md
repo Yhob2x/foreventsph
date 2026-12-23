@@ -10,6 +10,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - **Data:** migration `2026_12_24_200000_create_portfolio_album_collaborators_table` (additive): one row per album and supplier (unique), role as category or free text, status, inviter, response time. No media is copied; credits never count toward plan photo limits and never change ranking. Every invite, accept, decline, removal and leave is audited (`supplier.collaborator.*`).
 - Owner decisions 2026-12-24 ("continue until it done"): free on every plan; credits stay when the album changes, with a notice. Spec `docs/superpowers/specs/2026-12-24-event-collaborators-design.md`, plan `docs/superpowers/plans/2026-12-24-event-collaborators.md`.
 - Not built: the photo viewer does not show the credits list; on phones the list is a viewport-wide popover, not a bottom sheet.
+- **Audit fixes (same day):** the album dialog has **Photos in this album**: tap a photo to add it, take it out, or move it from another album (saves at once, same as the Album menu under each photo). A new album stays open as Edit album after its first save so its photos can be chosen. **Credits** warns when the album is hidden or has no public photo, because credits show nowhere until it has one. Browser test E2E-17 covers both.
 
 ## 2026-12-24 - Supplier profile side column, Behance profile pattern (owner request)
 

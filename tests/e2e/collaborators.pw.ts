@@ -13,23 +13,35 @@ test('E2E-17 (WP-2.17) event collaborators: invite, accept, public team list, co
   const title = `Santos wedding ${project}`
   await stubExternal(page)
 
-  // The owner makes an album and puts a photo in it from "Your photos".
+  // The owner makes an album; it stays open so its photos can be chosen right there.
   await signIn(page, 'crediter')
   await page.goto(`/supplier/${slug}/photos`)
   await page.getByRole('button', { name: 'New album' }).click()
-  const albumDialog = page.getByRole('dialog', { name: 'New album' })
-  await albumDialog.getByLabel('Title').fill(title)
-  await albumDialog.getByRole('button', { name: 'Save album' }).click()
-  await expect(albumDialog).toBeHidden()
+  await page.getByRole('dialog', { name: 'New album' }).getByLabel('Title').fill(title)
+  await page.getByRole('dialog', { name: 'New album' }).getByRole('button', { name: 'Save album' }).click()
+  const albumDialog = page.getByRole('dialog', { name: 'Edit album' })
   const albums = page.getByRole('list', { name: 'Albums' })
   const row = albums.getByRole('listitem').filter({ hasText: title })
-  await expect(row).toContainText('0 items')
-  await page.getByRole('combobox', { name: 'Album', exact: true }).first().selectOption({ label: title })
+
+  // With no photo yet, Credits warns that credits would show nowhere.
+  await albumDialog.getByRole('button', { name: 'Cancel' }).click()
+  await row.getByRole('button', { name: 'Credits' }).click()
+  await expect(page.getByRole('dialog', { name: 'Credit suppliers' }).getByRole('note')).toContainText('no public photo yet')
+  await page.keyboard.press('Escape')
+
+  // Edit album: tap a photo to put it in the album.
+  await row.getByRole('button', { name: 'Edit album' }).click()
+  const picker = albumDialog.getByRole('group', { name: /Photos in this album/ })
+  await picker.getByRole('button').first().click()
+  await expect(picker.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(albumDialog.getByText('Photos in this album (1)')).toBeVisible()
+  await albumDialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(row).toContainText('1 item')
 
   // Credits: search, give a role, invite; the same supplier cannot be invited twice.
   await row.getByRole('button', { name: 'Credits' }).click()
   const credits = page.getByRole('dialog', { name: 'Credit suppliers' })
+  await expect(credits.getByRole('note')).toHaveCount(0)
   await credits.getByLabel('Supplier name').fill('Rival')
   const results = credits.getByRole('list', { name: 'Search results' })
   await results.getByLabel('Role of Rival Studio').fill('Second shooter')

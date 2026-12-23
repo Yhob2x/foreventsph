@@ -22,7 +22,13 @@ const STATUS_CLASS: Record<AlbumCredit['status'], string> = {
  * Album credits (WP-2.17): the owner credits other suppliers who worked the event. A credit shows on the
  * album only after that supplier accepts; it never gives them any access to the album.
  */
-export function AlbumCreditsDialog({ businessId, album, onClose }: { businessId: string; album: { id: string; title: string }; onClose: () => void }) {
+export function AlbumCreditsDialog({ businessId, album, publicItems, onClose }: {
+  businessId: string
+  album: { id: string; title: string; visibility: 'visible' | 'hidden' }
+  /** Public photos and videos in the album: credits show nowhere until there is one. */
+  publicItems: number
+  onClose: () => void
+}) {
   const queryClient = useQueryClient()
   const [q, setQ] = useState('')
   const [term, setTerm] = useState('')
@@ -63,6 +69,15 @@ export function AlbumCreditsDialog({ businessId, album, onClose }: { businessId:
             Name the suppliers who worked “{album.title}” with you. Each one is asked first; the credit shows on your album only after they accept. They cannot change your album.
           </DialogDescription>
         </DialogHeader>
+
+        {(album.visibility === 'hidden' || publicItems === 0) && (
+          // An accepted credit only shows on a public album with public work (UX audit 2026-12-24).
+          <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            {album.visibility === 'hidden'
+              ? 'This album is hidden, so credits will not show anywhere. Turn on “Show this album on my public profile” in Edit album.'
+              : 'This album has no public photo yet, so credits will not show anywhere. Add photos to it in Edit album first.'}
+          </p>
+        )}
 
         <section aria-labelledby="credits-current">
           <h3 id="credits-current" className="text-sm font-semibold">Credited</h3>

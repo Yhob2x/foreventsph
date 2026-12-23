@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { fieldClass } from '@/components/supplier/field-class'
 import { AlbumCreditsDialog } from '@/components/supplier/album-credits-dialog'
+import { AlbumPhotoPicker } from '@/components/supplier/album-photo-picker'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -14,7 +15,7 @@ import { businessKey, getBusiness, getServices, servicesKey } from '@/lib/suppli
 import { chip } from '@/lib/supplier/attribute-fields'
 import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
 import {
-  albumsKey, createAlbum, deleteAlbum, getAlbums, portfolioKey, reorderAlbums, updateAlbum,
+  albumsKey, createAlbum, deleteAlbum, getAlbums, isPublicPhoto, portfolioKey, reorderAlbums, updateAlbum,
   type AlbumInput, type PortfolioAlbum, type PortfolioItem,
 } from '@/lib/supplier/portfolio-api'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
@@ -38,7 +39,8 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
   const save = useMutation({
     mutationFn: ({ album, form }: { album: PortfolioAlbum | null; form: AlbumInput }) =>
       album ? updateAlbum(businessId, album.id, form) : createAlbum(businessId, form),
-    onSuccess: () => setEditing(null),
+    // A new album stays open, now as "Edit album", so its photos can be chosen straight away.
+    onSuccess: (saved, { album, form }) => setEditing(album ? null : { album: saved, form }),
     onSettled: refresh,
   })
   const remove = useMutation({
@@ -105,8 +107,9 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing?.album ? 'Edit album' : 'New album'}</DialogTitle>
-            <DialogDescription>Add photos to the album from “Your photos” below.</DialogDescription>
+            <DialogDescription>{editing?.album ? 'Choose its photos, then edit the details.' : 'Name the album, save it, then choose its photos.'}</DialogDescription>
           </DialogHeader>
+          {editing?.album && <AlbumPhotoPicker businessId={businessId} album={editing.album} albums={albums} items={items} />}
           {editing && (
             <AlbumForm
               businessId={businessId}
@@ -122,7 +125,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
         </DialogContent>
       </Dialog>
 
-      {crediting && <AlbumCreditsDialog businessId={businessId} album={crediting} onClose={() => setCrediting(null)} />}
+      {crediting && <AlbumCreditsDialog businessId={businessId} album={crediting} publicItems={items.filter((item) => item.album === crediting.id && (isPublicPhoto(item) || (item.type === 'video_link' && item.visibility === 'visible' && item.moderation_status === 'approved'))).length} onClose={() => setCrediting(null)} />}
       <Dialog open={!!deleting} onOpenChange={(isOpen) => { if (!isOpen) setDeleting(null) }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
