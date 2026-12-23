@@ -51,20 +51,30 @@ beforeEach(() => {
   supplier.updateInquiryStatus.mockResolvedValue({ ...inquiry, status: 'viewed' })
 })
 
+/** Rows open one at a time (owner feedback 2026-12-24); the row button is named by the customer. */
+const openRow = async (user: ReturnType<typeof userEvent.setup>, name = 'Jamie Customer') =>
+  user.click(await screen.findByRole('button', { name: new RegExp(name) }))
+
 describe('supplier inquiry inbox', () => {
-  it('shows verified customer details and marks a new inquiry viewed on open, keeping it in view', async () => {
+  it('lists inquiries as short rows; opening one shows the details and marks it viewed', async () => {
+    const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/inquiries')
 
     expect(await screen.findByRole('heading', { name: 'Inquiries' })).toBeInTheDocument()
-    expect(await screen.findByText('Jamie Customer')).toBeInTheDocument()
+    const row = await screen.findByRole('button', { name: /Jamie Customer/ })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('jamie@example.test')).not.toBeInTheDocument()
+    expect(supplier.updateInquiryStatus).not.toHaveBeenCalled()
+
+    await user.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('jamie@example.test')).toBeInTheDocument()
     expect(screen.getByText('Please send your available packages.')).toBeInTheDocument()
     await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'viewed'))
     expect(supplier.updateInquiryStatus).toHaveBeenCalledTimes(1)
-    // The card stays and moves on: one step to close with an outcome.
+    // It stays open and moves on: one step to close with an outcome.
     expect(await screen.findByRole('button', { name: 'Close inquiry' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mark as responded' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Mark as viewed' })).not.toBeInTheDocument()
     // The tab shows how many are new (same count as the dashboard).
     expect(await screen.findByRole('tab', { name: 'Inquiries, 1 new' })).toBeInTheDocument()
     expect(supplier.getInquiries).toHaveBeenCalledWith(businessId, { status: 'new' })
@@ -75,6 +85,7 @@ describe('supplier inquiry inbox', () => {
     supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     renderRoute('/supplier/test-supplier/inquiries')
 
+    await openRow(user)
     await user.click(await screen.findByRole('button', { name: 'Not booked' }))
     await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
     await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'closed', 'not_booked'))
@@ -86,6 +97,7 @@ describe('supplier inquiry inbox', () => {
     supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
     renderRoute('/supplier/test-supplier/inquiries')
+    await openRow(user)
     await user.click(await screen.findByRole('button', { name: 'Close as spam' }))
     expect(supplier.updateInquiryStatus).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Close as spam' }))
@@ -97,6 +109,7 @@ describe('supplier inquiry inbox', () => {
     const user = userEvent.setup()
     supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'responded' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     renderRoute('/supplier/test-supplier/inquiries')
+    await openRow(user)
     const booked = await screen.findByRole('button', { name: 'Booked' })
     await user.click(booked)
     expect(booked).toHaveAttribute('aria-pressed', 'true')
@@ -111,7 +124,11 @@ describe('supplier inquiry inbox', () => {
       meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 },
     })
     renderRoute('/supplier/test-supplier/inquiries')
+    const [responded, closed] = await screen.findAllByRole('button', { name: /Jamie Customer/ })
+    await user.click(closed)
     expect(await screen.findByText('Outcome: Not booked')).toBeInTheDocument()
+    await user.click(responded)
+    expect(screen.queryByText('Outcome: Not booked')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
     await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'closed', undefined))
   })
@@ -143,11 +160,11 @@ describe('supplier inquiry inbox', () => {
     supplier.getInquiries.mockResolvedValue({ data: [viewed, { ...second, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 } })
     supplier.updateInquiryStatus.mockReturnValue(new Promise(() => {}))
     renderRoute('/supplier/test-supplier/inquiries')
-    await screen.findByText('Riley Planner')
-    const [first, other] = screen.getAllByRole('button', { name: 'Close inquiry' })
-    await user.click(first)
+    await openRow(user)
+    await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
     expect(await screen.findByRole('button', { name: 'Updating…' })).toBeDisabled()
-    expect(other).toBeEnabled()
+    await openRow(user, 'Riley Planner')
+    expect(screen.getByRole('button', { name: 'Close inquiry' })).toBeEnabled()
   })
 
   it('pages through the inbox when the API has more than one page', async () => {

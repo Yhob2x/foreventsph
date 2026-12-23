@@ -134,8 +134,10 @@ describe('Inquiry messages, supplier side (WP-2.6)', () => {
   it('writes to a customer with an account; a guest inquiry has no messages', async () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/inquiries')
-    await screen.findByText('Guest Person')
+    // Rows open one at a time.
+    await user.click(await screen.findByRole('button', { name: /Guest Person/ }))
     expect(screen.getByText(/Sent without an account/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Jamie Customer/ }))
     await user.click(screen.getByRole('button', { name: 'Messages' })) // exactly one
     expect(await screen.findByText('No messages yet.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Write a message'), 'Hello Jamie')
