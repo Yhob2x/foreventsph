@@ -160,7 +160,7 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
                 {plan.price_annual && <span className="block text-muted-foreground">or {pesoExact(plan.price_annual)} per year</span>}
               </p>
               {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
-              <ul className="mt-3 grid flex-1 gap-1 text-sm">
+              <ul className="mt-3 grid flex-1 content-start gap-1 text-sm">
                 {planFeatures(plan.limits).map((line) => <li key={line}>{line}</li>)}
               </ul>
               {plan.is_current && <p className="mt-4 text-sm font-medium text-brand-strong">Your current plan</p>}
