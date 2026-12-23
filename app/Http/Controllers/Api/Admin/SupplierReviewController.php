@@ -74,6 +74,8 @@ class SupplierReviewController extends Controller
                 'caption' => $item->caption,
                 'alt_text' => $item->alt_text,
                 'visibility' => $item->visibility->value,
+                'moderation_status' => $item->moderation_status->value,
+                'type' => $item->item_type->value,
                 'processing_status' => $item->mediaAsset?->processing_status?->value,
                 'variants' => $item->mediaAsset?->publicVariants() ?? [],
                 'publicly_visible' => $public->has($item->id),

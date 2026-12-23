@@ -12,7 +12,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { formatDate, humanize } from '@/lib/admin/format'
 import {
-  adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, setCurated, type SupplierReviewDetail,
+  adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, moderatePhoto, setCurated, type SupplierReviewDetail,
 } from '@/lib/admin/review-api'
 import { packagePrice } from '@/lib/format/price'
 
@@ -48,6 +48,16 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   const curate = useMutation({
     mutationFn: ({ id, curated }: { id: string; curated: boolean }) => setCurated(id, curated),
     onSuccess: () => {
+      void client.invalidateQueries({ queryKey: adminSuppliersKey })
+      void client.invalidateQueries({ queryKey: adminBestOfKey })
+    },
+  })
+  // Take one photo down, or undo that (M33).
+  const [photo, setPhoto] = useState<{ id: string; caption: string | null; action: 'remove' | 'restore' } | null>(null)
+  const moderate = useMutation({
+    mutationFn: ({ id, action, reason }: { id: string; action: 'remove' | 'restore'; reason: string }) => moderatePhoto(id, action, reason),
+    onSuccess: () => {
+      setPhoto(null)
       void client.invalidateQueries({ queryKey: adminSuppliersKey })
       void client.invalidateQueries({ queryKey: adminBestOfKey })
     },
@@ -97,7 +107,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
                 <div className="aspect-[4/3] overflow-hidden rounded bg-muted">
                   {photo.thumb_url
                     ? <img src={photo.thumb_url} alt={photo.alt_text ?? photo.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="size-full object-cover" />
-                    : <span className="flex size-full items-center justify-center text-xs text-muted-foreground">{photo.processing_status === 'failed' ? 'Processing failed' : photo.processing_status === 'ready' ? 'Removed' : 'Processing'}</span>}
+                    : <span className="flex size-full items-center justify-center text-xs text-muted-foreground">{photo.moderation_status === 'removed' ? 'Removed' : photo.type === 'video_link' ? 'Video' : photo.processing_status === 'failed' ? 'Processing failed' : photo.processing_status === 'ready' ? 'No preview' : 'Processing'}</span>}
                 </div>
                 <p className="mt-1.5 truncate text-muted-foreground">{photo.caption || 'No caption'}</p>
                 {photo.visibility !== 'visible' && <StatusPill status={photo.visibility} />}
@@ -105,6 +115,12 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
                   <Button size="sm" variant={photo.curated ? 'default' : 'outline'} className="mt-2 h-11 w-full px-2 md:h-8" aria-pressed={photo.curated}
                     disabled={curate.isPending} onClick={() => curate.mutate({ id: photo.id!, curated: !photo.curated })}>
                     {photo.curated ? 'In Best of' : 'Add to Best of'}
+                  </Button>
+                )}
+                {photo.id && (photo.moderation_status === 'removed' || photo.type === 'video_link' || photo.processing_status === 'ready') && (
+                  <Button size="sm" variant="outline" className="mt-2 h-11 w-full px-2 md:h-8" aria-label={`${photo.moderation_status === 'removed' ? 'Restore' : 'Remove'} ${photo.caption || `item ${index + 1}`}`}
+                    onClick={() => { moderate.reset(); setPhoto({ id: photo.id!, caption: photo.caption, action: photo.moderation_status === 'removed' ? 'restore' : 'remove' }) }}>
+                    {photo.moderation_status === 'removed' ? 'Restore' : 'Remove'}
                   </Button>
                 )}
               </li>
@@ -122,6 +138,23 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         {['published', 'unpublished', 'pending_review'].includes(data.status) && <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAct('suspend')}>Suspend</Button>}
         {data.status === 'suspended' && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('reinstate')}>Reinstate</Button>}
       </div>
+      <ReasonDialog
+        open={photo !== null}
+        title={photo?.action === 'restore' ? 'Restore item' : 'Remove item'}
+        description={<>
+          <span className="mb-1 block font-medium text-foreground">{data.name}{photo?.caption && `: ${photo.caption}`}</span>
+          {photo?.action === 'restore'
+            ? 'It shows again on the profile and in the feed, unless the supplier hid it. The supplier is told.'
+            : 'It disappears from the profile and the feed. The supplier is told it was removed, without this reason. You can restore it.'}
+        </>}
+        label="Reason"
+        confirmLabel={photo?.action === 'restore' ? 'Restore' : 'Remove'}
+        destructive={photo?.action === 'remove'}
+        pending={moderate.isPending}
+        error={moderate.isError ? toApiError(moderate.error) : null}
+        onConfirm={(reason) => photo && moderate.mutate({ id: photo.id, action: photo.action, reason })}
+        onClose={() => setPhoto(null)}
+      />
     </div>
   )
 }

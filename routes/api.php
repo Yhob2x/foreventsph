@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Admin\KpiController as AdminKpiController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSettingsController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
+use App\Http\Controllers\Api\Admin\PortfolioModerationController as AdminPortfolioModerationController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
@@ -258,6 +259,9 @@ Route::prefix('v1')
                 // "Best of foreventsPh" picks (WP-2.4).
                 Route::post('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'store'])->name('portfolio.curate');
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');
+                // Take one photo or video down, or undo that (M33).
+                Route::post('/portfolio/{item:ulid}/remove', [AdminPortfolioModerationController::class, 'remove'])->name('portfolio.remove');
+                Route::post('/portfolio/{item:ulid}/restore', [AdminPortfolioModerationController::class, 'restore'])->name('portfolio.restore');
                 // Content reports (WP-2.11).
                 Route::get('/reports', [AdminContentReportController::class, 'index'])->name('reports.index');
                 Route::get('/reports/{report:ulid}/message', [AdminContentReportController::class, 'message'])->name('reports.message');

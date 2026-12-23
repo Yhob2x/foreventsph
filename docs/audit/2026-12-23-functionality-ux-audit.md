@@ -16,11 +16,14 @@ Owner request: audit every module, fix the highest-value gaps, test, repeat. Beh
 | 8 | Profile | "Packages from Price on request" | "Price on request" |
 | 9 | Inquiry | The consent text on screen was a copy in the code, while the server stored the database version | The form shows the database text and closes when there is none |
 | 10 | Categories | No category for souvenir suppliers | **Souvenirs & Giveaways** with its own details and the catalog layout |
+| 11 | Portfolio moderation | A photo could be removed only after a report, and never restored | Remove and restore with a reason in Publication review |
 
 ## Checked, no change needed
 
 - Menu, venue, catalog, performer and gallery layouts, category details and filters exist (WP-2.12, WP-2.13), so suppliers are not forced into photography fields.
 - Photo limits are enforced on the server from the plan. Feed, card and profile photos use responsive sources.
+- Inquiries flagged as spam are not lost silently: the filter needs two strong signals, and the sender is told and asked to revise the message. No admin page was added.
+- The main script is 215 kB compressed, almost all shared libraries (React, Inertia, Zod, axios). Making it much smaller means replacing working libraries, so it stays (KI-004).
 
 ## Blocked: needs the owner or an outside party
 
@@ -30,5 +33,6 @@ Owner request: audit every module, fix the highest-value gaps, test, repeat. Beh
 | Final Terms and Privacy, support and privacy contact on `/contact` | OD-11 |
 | Real email delivery | OD-16 |
 | Domain, hosting, deployment | OD-01, OD-09 |
+| Log of data-subject requests (planned admin page) | OD-11 |
 | Final logo | OD-13 |
 | Proof with real suppliers and customers | Owner real-data checks (`progress/HANDOFF.md` §5) |

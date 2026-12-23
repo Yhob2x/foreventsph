@@ -14,7 +14,7 @@ vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({ ...(await importOr
 vi.mock('@/lib/public/feed', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/feed')>()), getFeed: vi.fn() }))
 vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/review-api')>()),
-  listSuppliers: vi.fn(), getSupplierReview: vi.fn(), setCurated: vi.fn(),
+  listSuppliers: vi.fn(), getSupplierReview: vi.fn(), setCurated: vi.fn(), moderatePhoto: vi.fn(),
 }))
 
 const feedMock = vi.mocked(getFeed)
@@ -73,12 +73,12 @@ describe('admin Best of picks', () => {
     verification_status: 'unverified', completeness_score: 90, base_location: null, categories: [], service_count: 0,
     package_count: 0, portfolio_count: 2, submitted_at: null, published_at: null,
   }
-  const detail = (curated: boolean) => ({
+  const detail = (curated: boolean): reviewApi.SupplierReviewDetail => ({
     ...supplier, description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
     facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [],
     portfolio: [
-      { id: '01jpick000000000000000001', thumb_url: null, caption: 'Public photo', alt_text: null, visibility: 'visible', processing_status: 'ready', variants: {}, publicly_visible: true, curated },
-      { id: '01jpick000000000000000002', thumb_url: null, caption: 'Hidden photo', alt_text: null, visibility: 'hidden', processing_status: 'ready', variants: {}, publicly_visible: false, curated: false },
+      { id: '01jpick000000000000000001', thumb_url: null, caption: 'Public photo', alt_text: null, visibility: 'visible', moderation_status: 'approved', type: 'image', processing_status: 'ready', variants: {}, publicly_visible: true, curated },
+      { id: '01jpick000000000000000002', thumb_url: null, caption: 'Hidden photo', alt_text: null, visibility: 'hidden', moderation_status: 'approved', type: 'image', processing_status: 'ready', variants: {}, publicly_visible: false, curated: false },
     ],
   })
 
@@ -99,6 +99,22 @@ describe('admin Best of picks', () => {
     await user.click(add)
     expect(review.setCurated).toHaveBeenCalledWith('01jpick000000000000000001', true)
     expect(await screen.findByRole('button', { name: 'In Best of' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('removes a photo with a reason, then offers to restore it', async () => {
+    const user = userEvent.setup()
+    const removed = detail(false)
+    Object.assign(removed.portfolio[0], { moderation_status: 'removed', publicly_visible: false })
+    review.getSupplierReview.mockReset().mockResolvedValueOnce(detail(false)).mockResolvedValue(removed)
+    review.moderatePhoto.mockResolvedValue({ id: '01jpick000000000000000001', moderation_status: 'removed' })
+    renderRoute('/admin/publication-review')
+    await user.click(await screen.findByRole('button', { name: 'Inspect profile' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove Public photo' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove item' })
+    await user.type(within(dialog).getByLabelText('Reason'), 'Not their own work.')
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    expect(review.moderatePhoto).toHaveBeenCalledWith('01jpick000000000000000001', 'remove', 'Not their own work.')
+    expect(await screen.findByRole('button', { name: 'Restore Public photo' })).toBeInTheDocument()
   })
 
   it('lists current picks and removes one', async () => {

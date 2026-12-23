@@ -28,7 +28,7 @@ const supplierDetailSchema = supplierItemSchema.extend({
   event_types: z.array(z.string()),
   services: z.array(z.object({ name: z.string(), description: z.string().nullable(), is_active: z.boolean() })),
   packages: z.array(z.object({ name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
-  portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), processing_status: z.string().nullable(), variants: z.record(z.string(), z.unknown()), publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
+  portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), moderation_status: z.string().default('approved'), type: z.string().default('image'), processing_status: z.string().nullable(), variants: z.record(z.string(), z.unknown()), publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
 })
 export type VerificationQueueItem = z.infer<typeof verificationItemSchema>
 export type VerificationDetail = z.infer<typeof verificationDetailSchema>
@@ -81,6 +81,11 @@ export async function decideSupplier(id: string, action: 'publish' | 'unpublish'
 export async function setCurated(photoId: string, curated: boolean) {
   const url = '/admin/portfolio/' + encodeURIComponent(photoId) + '/curate'
   return (await parse(curated ? api.post(url) : api.delete(url), z.object({ data: z.object({ id: z.string(), curated: z.boolean() }) }))).data
+}
+/** Takes one photo or video down, or puts it back. The reason is audited. */
+export async function moderatePhoto(photoId: string, action: 'remove' | 'restore', reason: string) {
+  const url = '/admin/portfolio/' + encodeURIComponent(photoId) + '/' + action
+  return (await parse(api.post(url, { reason }), z.object({ data: z.object({ id: z.string(), moderation_status: z.string() }) }))).data
 }
 export async function listAuditLogs(action = '', page = 1) {
   return parse(api.get('/admin/audit-logs', { params: action ? { action, page } : { page } }), z.object({

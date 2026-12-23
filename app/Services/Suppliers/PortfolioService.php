@@ -281,6 +281,30 @@ final class PortfolioService
         DB::afterCommit(fn () => Storage::disk('public')->delete($public));
     }
 
+    /** Puts a restored photo's files back on the public disk. Call inside the transaction that restores it. */
+    public function makeFilesPublic(PortfolioItem $item): void
+    {
+        $asset = $item->mediaAsset;
+        $variants = $asset?->variants ?? [];
+        $private = [];
+        foreach ($variants as $name => $variant) {
+            if (($variant['disk'] ?? 'public') !== 'local') {
+                continue;
+            }
+            $file = Storage::disk('local')->get($variant['path']);
+            if ($file !== null && ! Storage::disk('public')->put($variant['path'], $file)) {
+                throw new \RuntimeException('Unable to move the restored photo to public storage.');
+            }
+            $private[] = $variant['path'];
+            $variants[$name]['disk'] = 'public';
+        }
+        if ($private === []) {
+            return;
+        }
+        $asset->forceFill(['variants' => $variants, 'visibility' => MediaVisibility::Public])->save();
+        DB::afterCommit(fn () => Storage::disk('local')->delete($private));
+    }
+
     private function deleteFilesAfterCommit(MediaAsset $asset): void
     {
         DB::afterCommit(function () use ($asset): void {

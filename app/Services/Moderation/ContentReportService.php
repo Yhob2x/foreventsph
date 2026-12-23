@@ -14,9 +14,7 @@ use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
-use App\Notifications\InAppNotice;
 use App\Services\Inquiries\InquiryMessageService;
-use App\Services\Suppliers\PortfolioService;
 use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,7 +34,7 @@ class ContentReportService
     public function __construct(
         private readonly SupplierVerificationService $reviews,
         private readonly AuditLogger $audit,
-        private readonly PortfolioService $portfolio,
+        private readonly PortfolioModerationService $moderation,
         private readonly InquiryMessageService $messages,
     ) {}
 
@@ -96,15 +94,7 @@ class ContentReportService
                 }
                 $item = PortfolioItem::withTrashed()->whereKey($locked->portfolio_item_id)->lockForUpdate()->firstOrFail();
                 if ($item->moderation_status !== ModerationStatus::Removed) {
-                    $before = $item->moderation_status->value;
-                    $item->forceFill(['moderation_status' => ModerationStatus::Removed])->save();
-                    $this->portfolio->makeFilesPrivate($item);
-                    $this->audit->record('portfolio.removed', $admin, $item, reason: $note, changes: [
-                        'supplier_id' => $item->supplier_id,
-                        'moderation_status' => ['before' => $before, 'after' => ModerationStatus::Removed->value],
-                    ]);
-                    $supplier = Supplier::withTrashed()->findOrFail($item->supplier_id);
-                    InAppNotice::toSupplier($supplier, 'portfolio.removed', 'A portfolio item was removed', "An admin removed a photo or video from {$supplier->name} after a content review.", 'portfolio');
+                    $this->moderation->remove($item, $admin, $note);
                 }
             } elseif ($action === 'remove_message') {
                 if ($locked->target_type !== ContentReportTarget::InquiryMessage) {

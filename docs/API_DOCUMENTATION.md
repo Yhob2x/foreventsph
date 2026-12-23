@@ -884,8 +884,7 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | PATCH / DELETE | `/admin/categories/{category}` | Edit / deactivate (no hard delete when in use) — **implemented, §5.6** | admin | M13 | 1 |
 | GET / POST / PATCH / DELETE | `/admin/event-types[/{eventType}]` | Event type CRUD — **implemented, §5.6** | admin | M13 | 1 |
 | GET / POST / PATCH / DELETE | `/admin/locations[/{location}]` | Location CRUD and activation — **implemented as list + activation only (§5.6)** (Negros only, §1.3) | admin | M13 | 1 |
-| GET | `/admin/portfolio-items` | Moderation list (`?reported=1`) | admin | M33 | 1 |
-| POST | `/admin/portfolio-items/{portfolioItem}/hide`, `/restore` | Takedown / restore with reason | admin | M33 | 1 |
+| POST | `/admin/portfolio/{item}/remove`, `/restore` | Takedown / restore with a reason (5 to 2000 characters); audited, the supplier is told, the files leave or return to the public disk. `409` when nothing would change or the photo is still processing. — **implemented** (reports have their own list, §5.13) | `suppliers.moderate` | M33 | 1 |
 | GET | `/admin/reports` | Content reports — **implemented, §5.13** | admin | M33 | 2 |
 | POST | `/admin/reports/{report}/dismiss`, `/action` | Resolve with a note — **implemented, §5.13** (replaces the planned `/resolve`) | admin | M33 | 2 |
 | GET | `/admin/inquiries` | Inquiry oversight (audited) | admin | M18 | 1 |
