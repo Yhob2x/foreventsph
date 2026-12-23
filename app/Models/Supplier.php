@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\Concerns\HasPublicUlid;
+use App\Support\Discovery\SearchWords;
 use Database\Factories\SupplierFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -142,7 +143,16 @@ class Supplier extends Model
         if ($term !== '') {
             $named = SupplierCategory::idsNamedIn($term);
             $details = CategoryAttributeOption::idsNamedIn($term);
+            // "birthday" or "Kabankalan" alone means who serves it. With a category in the search ("birthday
+            // photographer") the category decides, or every supplier serving birthdays would match.
+            $served = $named === [] && $details === [];
+            $events = $served ? SearchWords::eventTypeIds($term) : [];
+            $places = $served ? SearchWords::locationIds($term) : [];
+            $serves = fn (Builder $s) => $s
+                ->when($events !== [], fn (Builder $n) => $n->whereHas('eventTypes', fn (Builder $e) => $e->whereIn('event_types.id', $events)))
+                ->when($places !== [], fn (Builder $n) => $n->whereHas('serviceAreas', fn (Builder $l) => $l->whereIn('locations.id', $places)));
             $inNamed = fn (Builder $q) => $q
+                ->when($events !== [] || $places !== [], fn (Builder $n) => $n->orWhere($serves))
                 ->when($named !== [], fn (Builder $n) => $n->orWhereHas('categories', fn (Builder $c) => $c->whereIn('supplier_categories.id', $named)))
                 ->when($details !== [], fn (Builder $n) => $n->orWhereHas('attributeValues', fn (Builder $v) => $v->whereIn('category_attribute_option_id', $details)));
             if (DB::connection()->getDriverName() === 'mysql' && mb_strlen($term) >= 3) {

@@ -65,12 +65,13 @@ describe('admin lists reach every page', () => {
   it('pages through audit logs and starts again at page 1 for a new search', async () => {
     const user = userEvent.setup()
     review.listAuditLogs.mockResolvedValue({ ...page(120, 3), data: [{
-      row_ref: 'a', actor: null, actor_email: null, actor_role: null, action: 'supplier.published', auditable_type: null, auditable_ref: null,
+      row_ref: 'a', actor: null, actor_email: null, actor_role: null, action: 'supplier.published', auditable_type: null, subject: 'Bloom Studio', auditable_ref: null,
       reason: null, changes: { status: 'published' }, request_id: null, created_at: '2026-12-22T17:00:00Z',
     }] })
     renderRoute('/admin/audit-logs')
     expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: '23 Dec 2026, 1:00 AM' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Bloom Studio' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await waitFor(() => expect(review.listAuditLogs).toHaveBeenLastCalledWith('', 2))
     await user.type(screen.getByLabelText('Action'), 'verification')

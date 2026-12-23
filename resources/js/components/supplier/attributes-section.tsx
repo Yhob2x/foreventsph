@@ -158,6 +158,9 @@ function CategoryDetailsCard({ business, details }: { business: Business; detail
             For a venue, the address is part of what customers choose. Consider turning on “Show address” in your contact details.
           </p>
         )}
+        {details.presentation === 'venue' && (
+          <p className="text-sm text-muted-foreground">To show how many guests fit, add a package with a maximum number of guests under Services.</p>
+        )}
         {details.attributes.map((field) => (
           <Field
             key={field.key}
@@ -172,7 +175,7 @@ function CategoryDetailsCard({ business, details }: { business: Business; detail
           />
         ))}
         {generalError && <FormAlert error={withFieldMessage(generalError)} />}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button type="button" size="lg" className="h-11" disabled={mutation.isPending || !dirty} onClick={() => mutation.mutate()}>
             {mutation.isPending ? 'Saving…' : `Save ${details.name} details`}
           </Button>

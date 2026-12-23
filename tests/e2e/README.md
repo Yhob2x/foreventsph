@@ -10,5 +10,5 @@ Run from the repository root: `npm run build` (skip it while `npm run dev` runs)
 - With `CI=1` a run also writes `playwright-report/` with a trace for each failed test (`npx playwright show-report`). GitHub Actions uploads it when a test fails.
 - Only what lives outside the app is stubbed (`support/browser.ts`): fixture photo files, Messenger (m.me) and Google sign-in.
 - Uses the installed Microsoft Edge (`channel: 'msedge'`), at 1440 and 360 px.
-- `phase1.pw.ts` covers E2E-01…E2E-08 plus layout checks. E2E-06 deletes a separate `leaver-*` fixture customer per project. Google sign-in and uploads are covered by `php artisan test`.
+- `phase1.pw.ts` covers E2E-01…E2E-13 plus layout checks. E2E-13 takes a new supplier (`newcomer-*`, a caterer on desktop and a venue on the phone) from an empty account to a customer inquiry. E2E-06 deletes a separate `leaver-*` fixture customer per project. Google sign-in and uploads are covered by `php artisan test`.
 - Add new flows to the existing spec files (`<flow>.pw.ts`); do not add one script per work package.

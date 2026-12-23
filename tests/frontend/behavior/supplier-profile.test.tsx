@@ -157,15 +157,21 @@ describe('supplier business profile', () => {
     )
   })
 
-  it('rejects a social link that is not https before sending', async () => {
+  it('completes a link typed without https and rejects one that is not a link', async () => {
     const user = userEvent.setup()
     await openEditor(user)
 
-    await user.type(await screen.findByLabelText('Facebook Page (required to publish)'), 'facebook.com/test')
+    await user.type(await screen.findByLabelText('Facebook Page (required to publish)'), 'my page')
     await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
 
     expect(await screen.findByText('Enter the full link to your Facebook page, starting with https://.')).toBeInTheDocument()
     expect(supplier.updateBusiness).not.toHaveBeenCalled()
+
+    supplier.updateBusiness.mockResolvedValue(createBusiness())
+    await user.clear(screen.getByLabelText('Facebook Page (required to publish)'))
+    await user.type(screen.getByLabelText('Facebook Page (required to publish)'), 'facebook.com/testpage')
+    await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
+    await waitFor(() => expect(supplier.updateBusiness).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ facebook_url: 'https://facebook.com/testpage' })))
   })
 
   it('saves categories with the chosen main category first', async () => {

@@ -319,13 +319,14 @@ export function SupplierPage({ slug }: { slug: string }) {
             <ul aria-label="Catalog" className="grid gap-4 sm:grid-cols-2 md:col-span-2 lg:grid-cols-3">
               {supplier.services.map((service, i) => (
                 <li key={i} className="overflow-hidden rounded-lg border border-border">
-                  <div className="aspect-[4/3] bg-muted">
+                  {/* Empty picture boxes say nothing, so they only keep cards level beside ones with a photo. */}
+                  {supplier.services.some((s) => s.cover) && <div className="aspect-[4/3] bg-muted">
                     {service.cover ? (
                       <img src={service.cover.url} srcSet={service.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <span className="flex h-full items-center justify-center text-muted-foreground"><TagIcon aria-hidden="true" className="size-8" /></span>
                     )}
-                  </div>
+                  </div>}
                   <div className="p-4">
                     <h3 className="font-semibold">{service.name}</h3>
                     <p className="mt-1 text-sm font-semibold">{servicePrice(service)}</p>
@@ -350,7 +351,7 @@ export function SupplierPage({ slug }: { slug: string }) {
                 {guestRange(pkg.min_guests, pkg.max_guests) && <p className="mt-1 text-sm text-muted-foreground">{guestRange(pkg.min_guests, pkg.max_guests)}</p>}
                 {pkg.inclusions.length > 0 && (presentation === 'menu' ? (
                   <div className="mt-3">
-                    <h4 className="text-sm font-semibold">Menu</h4>
+                    <h4 className="text-sm font-semibold">Menu and inclusions</h4>
                     <ul aria-label={`${pkg.name} menu`} className="mt-1 divide-y divide-border border-y border-border text-sm">
                       {pkg.inclusions.map((dish, i) => <li key={i} className="py-1.5">{dish}</li>)}
                     </ul>

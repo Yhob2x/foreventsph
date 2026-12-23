@@ -128,6 +128,31 @@ class PublicSupplierDiscoveryApiTest extends TestCase
         $this->assertSame([], $names('venue'));
     }
 
+    public function test_search_understands_everyday_words_events_and_places(): void
+    {
+        $lens = $this->makePublicSupplier(['name' => 'Lens Studio']);
+        $kitchen = Supplier::factory()->published()->create(['name' => 'Aling Nena']);
+        $kitchen->categories()->attach(SupplierCategory::where('slug', 'catering')->value('id'), ['is_primary' => true, 'sort_order' => 0]);
+        $kitchen->serviceAreas()->attach($this->city->id);
+        $kitchen->eventTypes()->attach(EventType::where('slug', 'birthday')->value('id'));
+        $lens->eventTypes()->attach(EventType::where('slug', 'wedding')->value('id'));
+        $names = fn (string $q, string $path = 'suppliers'): array => collect($this->getJson("/api/v1/{$path}?q=".urlencode($q))->assertOk()->json('data'))->pluck('name')->sort()->values()->all();
+
+        foreach ([
+            'food' => ['Aling Nena'], 'pagkain' => ['Aling Nena'], 'litratista' => ['Lens Studio'],
+            'birthday' => ['Aling Nena'], 'kasal' => ['Lens Studio'], 'weddings' => ['Lens Studio'],
+            'Kabankalan' => ['Aling Nena', 'Lens Studio'], 'birthday in Kabankalan' => ['Aling Nena'],
+            // The category decides once it is named, also when that supplier did not list the event.
+            'birthday photographer' => ['Lens Studio'],
+            'city' => [], 'other' => [],
+        ] as $q => $expected) {
+            $this->assertSame($expected, $names($q), $q);
+        }
+
+        EventType::where('slug', 'birthday')->update(['is_active' => false]);
+        $this->assertSame([], $names('birthday'));
+    }
+
     public function test_category_and_location_listing_endpoints_are_scoped(): void
     {
         $supplier = $this->makePublicSupplier();

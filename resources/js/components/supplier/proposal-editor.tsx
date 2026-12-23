@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { toApiError, type ApiError } from '@/lib/api'
-import { peso } from '@/lib/format/price'
+import { cleanAmount, peso } from '@/lib/format/price'
 import {
   getPackages, packagesKey, saveProposal, sendProposal, withdrawProposal,
   type ProposalInput, type SupplierLead, type SupplierProposal,
@@ -154,7 +154,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
               <input className={field} required inputMode="decimal" value={item.quantity} onChange={(event) => setItem(i, { quantity: event.target.value })} />
             </label>
             <label className="grid gap-1 text-xs font-medium">Unit price (₱)
-              <input className={field} required inputMode="decimal" value={item.unit_price} onChange={(event) => setItem(i, { unit_price: event.target.value })} />
+              <input className={field} required inputMode="decimal" value={item.unit_price} onChange={(event) => setItem(i, { unit_price: cleanAmount(event.target.value) ?? '' })} />
             </label>
             <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-end">
               <span className="text-sm" aria-label={`Line ${i + 1} total`}>{pesoCents(lineCents(item))}</span>

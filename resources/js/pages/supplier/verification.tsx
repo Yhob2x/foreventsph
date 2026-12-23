@@ -5,6 +5,8 @@ import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useBusiness } from '@/hooks/use-business'
+import { Link } from '@inertiajs/react'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { withFieldMessage } from '@/lib/auth/form-errors'
@@ -54,6 +56,14 @@ export function SupplierVerificationPage() {
     refresh()
   } })
 
+  const profile = useBusiness(active?.id).data
+  // The server checks the same three (SupplierVerificationService::submitForPublication); listing them saves failed attempts.
+  const required = profile ? [
+    !profile.categories.some((category) => category.is_active) && { section: 'categories', label: 'Choose a category' },
+    profile.service_areas.length === 0 && { section: 'service-areas', label: 'Choose a service area' },
+    !profile.facebook_url && { section: 'contact', label: 'Add your Facebook Page, so customers can message you' },
+  ].filter((item) => item !== false) : []
+
   function updateEvidence(index: number, changes: Partial<EvidenceInput>) {
     setEvidence((current) => current.map((item, i) => i === index ? { ...item, ...changes } : item))
   }
@@ -100,8 +110,18 @@ export function SupplierVerificationPage() {
         <p className="mb-3 text-sm">Status: <strong>{businessStatusLabel(active.status)}</strong></p>
         {active.status === 'draft' || active.status === 'rejected' ? (
           <>
+            {required.length > 0 && (
+              <div className="mb-4 text-sm">
+                <p>Before you submit:</p>
+                <ul className="mt-1">
+                  {required.map((item) => (
+                    <li key={item.section}><Link href={`/supplier/${active.slug}?edit=${item.section}`} className="inline-flex min-h-11 items-center text-brand-strong underline">{item.label}</Link></li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {publish.isError && <div className="mb-3"><FormAlert error={withFieldMessage(publish.error)} /></div>}
-            <Button className="h-11" onClick={() => publish.mutate()} disabled={publish.isPending}>{publish.isPending ? 'Submitting…' : 'Submit for review'}</Button>
+            <Button className="h-11" onClick={() => publish.mutate()} disabled={publish.isPending || required.length > 0}>{publish.isPending ? 'Submitting…' : 'Submit for review'}</Button>
           </>
         ) : <p className="text-sm text-muted-foreground">{PUBLICATION_NOTE[active.status]}</p>}
       </SectionCard>

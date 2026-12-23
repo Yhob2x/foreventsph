@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
-import { usePageUrl } from '@/hooks/use-search-params'
+import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
@@ -20,7 +20,7 @@ import { useBusiness, useEntitlements } from '@/hooks/use-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
-import { businessStatusLabel } from '@/lib/supplier/status'
+import { businessStatusLabel, EDIT_SECTION } from '@/lib/supplier/status'
 import { getPortfolio, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
@@ -51,17 +51,6 @@ const TAB_PAGES: Record<string, ComponentType> = {
   dashboard: SupplierOverviewPage,
 }
 
-/** Section anchors inside the edit dialog, keyed by completeness item (ProfileCompleteness.php). */
-const ANCHOR: Record<string, string> = {
-  tagline: 'details',
-  description: 'details',
-  base_location: 'contact',
-  contact: 'contact',
-  categories: 'categories',
-  service_areas: 'service-areas',
-  event_types: 'event-types',
-}
-
 function AddRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
     <InfoRow icon={icon}>
@@ -88,15 +77,23 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, staleTime: 300_000 })
   const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, staleTime: 300_000 })
   const places = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
-  const [editAt, setEditAt] = useState<string | null>(null)
+  // "?edit=contact" opens the edit dialog at a section, so other tabs can link to what is missing.
+  const [params, setParams] = useSearchParams()
+  const [chosenSection, setEditAt] = useState<string | null>(null)
+  const editAt = chosenSection ?? params.get('edit')
+  const closeEdit = () => {
+    setEditAt(null)
+    if (params.has('edit')) setParams({}, { replace: true })
+  }
   const [imagesOpen, setImagesOpen] = useState(false)
 
-  // Scroll the edit dialog to the section the supplier asked for.
+  // Scroll the edit dialog to the section the supplier asked for, once the dialog can be drawn.
+  const ready = !!business.data && !!categories.data && !!eventTypes.data && !!places.data
   useEffect(() => {
-    if (!editAt) return
+    if (!editAt || !ready) return
     const id = window.setTimeout(() => document.getElementById(`${editAt}-heading`)?.scrollIntoView({ block: 'start' }), 50)
     return () => window.clearTimeout(id)
-  }, [editAt])
+  }, [editAt, ready])
 
   // Keep the URL on the business slug (e.g. /supplier/my-business), including after a business switch.
   const wrongSlug = active && slug !== active.slug ? active.slug : null
@@ -259,7 +256,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       {/* Only on the profile itself: over a work tab it would cover the forms and buttons (the Dashboard lists the next steps). */}
       {!outlet && <ProfileChecklist
         completeness={data.completeness}
-        onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : ANCHOR[key] ? edit(ANCHOR[key]) : router.visit(`/supplier/${data.slug}/services`)}
+        onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : EDIT_SECTION[key] ? edit(EDIT_SECTION[key]) : router.visit(`/supplier/${data.slug}/services`)}
       />}
 
       <Dialog open={imagesOpen} onOpenChange={setImagesOpen}>
@@ -272,13 +269,13 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         </DialogContent>
       </Dialog>
 
-      <Dialog open={editAt !== null} onOpenChange={(open) => !open && setEditAt(null)}>
+      <Dialog open={editAt !== null} onOpenChange={(open) => !open && closeEdit()}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Edit profile info</DialogTitle>
             <DialogDescription>Changes save per section. {data.status === 'published' ? 'Customers see them right away.' : 'Customers see your profile after it is reviewed and published.'}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-6">
+          <div className="grid grid-cols-1 gap-6">
             <DetailsSection business={data} />
             <ContactSection business={data} places={places.data} />
             <SelectionSection

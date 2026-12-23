@@ -12,7 +12,7 @@ import { toApiError } from '@/lib/api'
 import { formatDateTime, humanize } from '@/lib/admin/format'
 import { adminAuditLogsKey, listAuditLogs } from '@/lib/admin/review-api'
 
-const COLUMNS = [{ label: 'Action' }, { label: 'Date' }, { label: 'Actor' }, { label: 'Reason' }, { label: 'Changes' }]
+const COLUMNS = [{ label: 'Action' }, { label: 'About' }, { label: 'Date' }, { label: 'Actor' }, { label: 'Reason' }, { label: 'Changes' }]
 const hasChanges = (changes: unknown) => !!changes && typeof changes === 'object' && Object.keys(changes).length > 0
 
 export function AdminAuditLogsPage() {
@@ -48,6 +48,7 @@ export function AdminAuditLogsPage() {
           {query.data.data.map((log) => (
             <Row key={log.row_ref}>
               <RowHeader><span className="break-all">{log.action}</span></RowHeader>
+              <Cell label="About" className="max-w-xs"><span className="break-words max-md:text-right">{log.subject ?? '—'}</span></Cell>
               <Cell label="Date" className="text-muted-foreground md:whitespace-nowrap">{formatDateTime(log.created_at)}</Cell>
               <Cell label="Actor"><span className="max-md:text-right">{log.actor ?? 'System'}{log.actor_role && <span className="block text-xs text-muted-foreground">{humanize(log.actor_role)}</span>}</span></Cell>
               <Cell label="Reason" className="max-w-xs"><span className="break-words whitespace-pre-wrap">{log.reason ?? '—'}</span></Cell>

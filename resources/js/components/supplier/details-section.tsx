@@ -139,7 +139,7 @@ export function DetailsSection({ business }: { business: Business }) {
           error={errors.years_in_business?.message}
           {...register('years_in_business')}
         />
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button type="submit" size="lg" className="h-11" disabled={mutation.isPending || !isDirty}>
             {mutation.isPending ? 'Saving…' : 'Save details'}
           </Button>

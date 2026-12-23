@@ -63,15 +63,15 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
         )}
         {categoryLine && <span className="inline-flex max-w-full items-center truncate rounded-md border border-border px-2 py-1 text-xs font-semibold text-brand-strong">{categoryLine}</span>}
       </div>
-      <dl className="mt-4 flex min-h-11 justify-center divide-x divide-border px-3">
+      {stats.length > 0 && <dl className="mt-4 flex justify-center divide-x divide-border px-3">
         {stats.map(([n, label]) => (
           <div key={label} className="flex flex-col-reverse items-center px-4 text-center">
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="font-semibold">{compactCount(n)}</dd>
           </div>
         ))}
-      </dl>
-      <div className="mt-4 px-3">
+      </dl>}
+      <div className="mt-auto px-3 pt-4">
         {supplier.contact.messenger_url
           ? <button type="button" className={button} aria-busy={messageOpen && full.isFetching} onClick={openMessage}>Message {supplier.name}</button>
           : <Link href={profile} className={button}>View {supplier.name}</Link>}

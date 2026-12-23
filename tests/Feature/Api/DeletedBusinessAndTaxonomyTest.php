@@ -10,10 +10,13 @@ use App\Models\EventType;
 use App\Models\MediaAsset;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Models\SupplierService;
+use App\Models\SupplierVerification;
 use App\Models\User;
 use App\Services\Moderation\PortfolioModerationService;
 use App\Services\Suppliers\PortfolioService;
 use App\Services\Suppliers\SupplierProfileService;
+use App\Support\Audit\AuditLogger;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -195,7 +198,25 @@ class DeletedBusinessAndTaxonomyTest extends TestCase
     public function test_the_audit_log_opens_after_a_category_edit(): void
     {
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/categories/catering', ['name' => 'Catering and food'])->assertOk();
-        $this->getJson('/api/v1/admin/audit-logs')->assertOk()->assertJsonPath('data.0.action', 'taxonomy.category.updated')->assertJsonPath('data.0.auditable_ref', null);
+        $this->getJson('/api/v1/admin/audit-logs')->assertOk()->assertJsonPath('data.0.action', 'taxonomy.category.updated')->assertJsonPath('data.0.auditable_ref', null)
+            ->assertJsonPath('data.0.subject', 'Catering and food');
+    }
+
+    public function test_the_audit_log_names_the_supplier_also_after_it_is_deleted(): void
+    {
+        $supplier = Supplier::factory()->create(['name' => 'Aling Nena']);
+        $service = new SupplierService(['name' => 'Buffet', 'supplier_category_id' => SupplierCategory::where('slug', 'catering')->value('id')]);
+        $service->supplier()->associate($supplier)->save();
+        app(AuditLogger::class)->record('supplier.service.created', $this->admin, $service);
+        // No name, title or caption of its own.
+        $verification = new SupplierVerification;
+        $verification->forceFill(['supplier_id' => $supplier->id, 'status' => 'pending', 'submitted_at' => now()])->save();
+        app(AuditLogger::class)->record('supplier.verification.submitted', $this->admin, $verification);
+        $service->delete();
+        $supplier->delete();
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/audit-logs')->assertOk()
+            ->assertJsonPath('data.0.subject', 'Aling Nena')->assertJsonPath('data.1.subject', 'Aling Nena · Buffet');
     }
 
     public function test_followed_topics_can_be_saved_after_one_is_deactivated(): void

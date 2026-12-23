@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CategoryPresentation;
+use App\Support\Discovery\SearchWords;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -46,7 +47,7 @@ class SupplierCategory extends Model
      */
     public static function idsNamedIn(string $search): array
     {
-        $wanted = self::stems($search);
+        $wanted = self::stems(SearchWords::expand($search));
         if ($wanted === []) {
             return [];
         }

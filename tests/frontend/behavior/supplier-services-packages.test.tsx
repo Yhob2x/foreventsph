@@ -106,7 +106,7 @@ describe('supplier services and packages', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add service' }))
     await user.type(screen.getByLabelText('Service name'), 'Wedding photography')
-    await user.type(screen.getByLabelText('Starting price (₱, optional)'), '12000.00')
+    await user.type(screen.getByLabelText('Starting price (₱, optional)'), '₱12,000.00')
     await user.selectOptions(screen.getByLabelText('Price unit (optional)'), 'per_event')
     await user.click(screen.getByRole('button', { name: 'Save service' }))
 
@@ -119,6 +119,18 @@ describe('supplier services and packages', () => {
       price_unit: 'per_event',
       specs: {},
     }))
+  })
+
+  it('asks a caterer for a menu and says where the guest number is shown', async () => {
+    supplier.getBusiness.mockResolvedValue(createBusiness({
+      categories: [{ slug: 'catering', name: 'Catering', is_primary: true, is_active: true, presentation: 'menu' }],
+    }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+    expect(screen.getByLabelText('Menu and inclusions (one item per line)')).toBeInTheDocument()
+    expect(screen.getByText(/Serves up to … guests/)).toBeInTheDocument()
   })
 
   it('creates a package with price on request and multiline inclusions', async () => {

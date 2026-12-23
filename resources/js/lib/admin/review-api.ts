@@ -91,7 +91,7 @@ export async function listAuditLogs(action = '', page = 1) {
   return parse(api.get('/admin/audit-logs', { params: action ? { action, page } : { page } }), z.object({
     data: z.array(z.object({
       row_ref: z.string(), actor: z.string().nullable(), actor_email: z.string().nullable(), actor_role: z.string().nullable(),
-      action: z.string(), auditable_type: z.string().nullable(), auditable_ref: z.string().nullable(), reason: z.string().nullable(),
+      action: z.string(), auditable_type: z.string().nullable(), subject: z.string().nullable(), auditable_ref: z.string().nullable(), reason: z.string().nullable(),
       changes: z.unknown(), request_id: z.string().nullable(), created_at: z.string().nullable(),
     })), meta: metaSchema,
   }))

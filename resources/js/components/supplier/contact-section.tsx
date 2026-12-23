@@ -14,8 +14,11 @@ import { applyServerErrors } from '@/lib/auth/form-errors'
 import { updateBusiness, type Business } from '@/lib/supplier/api'
 import type { PublicLocation } from '@/lib/taxonomy/public'
 
+/** People paste "facebook.com/mypage" as often as the full link; only the https:// is missing. */
+const withHttps = (value: string) => (value === '' || /^https:/i.test(value) ? value : `https://${value.replace(/^http:\/\//i, '')}`)
+
 const optionalUrl = (message: string) =>
-  z.string().trim().refine((value) => value === '' || /^https:\/\/\S+$/i.test(value), message)
+  z.string().trim().transform(withHttps).refine((value) => value === '' || /^https:\/\/[^\s/]+\.\S+$/i.test(value), message)
 
 const facebookPageUrl = optionalUrl('Enter the full link to your Facebook page, starting with https://.').superRefine((value, context) => {
   if (!value || !/^https:\/\//i.test(value)) return
@@ -44,7 +47,7 @@ const schema = z.object({
   facebook_url: facebookPageUrl,
   instagram_url: optionalUrl('Enter the full link to your Instagram page, starting with https://.'),
   tiktok_url: optionalUrl('Enter the full link to your TikTok page, starting with https://.'),
-  website_url: z.string().trim().refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Enter a full link starting with https://.'),
+  website_url: z.string().trim().transform((v) => (/^https?:\/\//i.test(v) ? v : withHttps(v))).refine((v) => v === '' || /^https?:\/\/[^\s/]+\.\S+$/i.test(v), 'Enter a full link starting with https://.'),
 })
 
 type Values = z.infer<typeof schema>
@@ -185,7 +188,7 @@ export function ContactSection({ business, places }: { business: Business; place
         <FormField id="biz-instagram" label="Instagram (optional)" type="url" error={errors.instagram_url?.message} {...register('instagram_url')} />
         <FormField id="biz-tiktok" label="TikTok (optional)" type="url" error={errors.tiktok_url?.message} {...register('tiktok_url')} />
         <FormField id="biz-website" label="Website (optional)" type="url" error={errors.website_url?.message} {...register('website_url')} />
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button type="submit" size="lg" className="h-11" disabled={mutation.isPending || !isDirty}>
             {mutation.isPending ? 'Saving…' : 'Save location and contact'}
           </Button>

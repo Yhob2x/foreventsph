@@ -529,3 +529,70 @@ for (const [role, path] of pages) {
     expect(info).toEqual({ overflow: false, missingAlt: 0 })
   })
 }
+
+test('E2E-13 a new supplier goes from an empty account to a customer inquiry', async ({ page }) => {
+  test.setTimeout(90_000)
+  const project = test.info().project.name
+  const caterer = project === 'desktop'
+  const name = caterer ? 'Sample Kitchen' : 'Sample Pavilion'
+  const base = `/supplier/newcomer-${project}`
+  await open(page, 'newcomer', '/supplier/welcome')
+  await page.getByRole('button', { name: caterer ? 'Catering' : 'Venues' }).click()
+  await page.getByRole('button', { name: 'Continue to my dashboard' }).click()
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+
+  // The review page names what is missing and opens the right section.
+  await page.goto(`${base}/verification`)
+  await expect(page.getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+  await page.getByRole('link', { name: /Add your Facebook Page/ }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit profile info' })
+  await expect(editor.getByRole('heading', { name: 'Location and contact' })).toBeInViewport()
+  await page.reload()
+  await expect(editor.getByRole('heading', { name: 'Location and contact' })).toBeInViewport()
+  await editor.getByLabel('Facebook Page (required to publish)').fill('facebook.com/samplepage')
+  await editor.getByRole('button', { name: 'Save location and contact' }).click()
+  await expect(editor.getByText('Saved.')).toBeVisible()
+  // The dialog fits the screen: nothing is cut off at the side.
+  expect(await editor.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(0)
+  await editor.getByRole('checkbox', { name: /Kabankalan/ }).check()
+  await editor.getByRole('button', { name: 'Save service areas' }).click()
+  await editor.getByRole('button', { name: 'Close' }).click()
+  await expect(page).toHaveURL(new RegExp(`${base}$`))
+
+  // Fields and wording follow the category; an amount may be typed with a comma.
+  await page.goto(`${base}/services`)
+  await page.getByRole('button', { name: 'Add package' }).click()
+  await page.getByLabel('Package name').fill('Sample package')
+  await page.getByLabel('Price (₱)').fill('25,000')
+  await page.getByLabel('Maximum guests (optional)').fill('150')
+  await page.getByLabel(caterer ? 'Menu and inclusions (one item per line)' : "What's included (one item per line)").fill('First item\nSecond item')
+  await page.getByRole('button', { name: 'Save package' }).click()
+  await expect(page.getByText(/From ₱25,000/)).toBeVisible()
+
+  await page.goto(`${base}/verification`)
+  await page.getByRole('button', { name: 'Submit for review' }).click()
+  await expect(page.getByText('An admin is checking your profile. You can keep editing it.')).toBeVisible()
+
+  await signIn(page, 'admin')
+  await page.goto('/admin/publication-review')
+  await page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: /Inspect/ }).click()
+  await page.getByRole('button', { name: 'Publish supplier' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /Publish/ }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.goto('/admin/audit-logs')
+  await expect(page.getByRole('row').filter({ hasText: name }).first()).toBeVisible()
+
+  await signIn(page, 'guest')
+  await page.goto(`/?view=suppliers&q=${caterer ? 'food' : 'venue'}`)
+  await page.getByRole('link', { name }).click()
+  await expect(page.getByText(caterer ? 'Serves up to 150 guests' : 'Up to 150 guests', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Message supplier' }).click()
+  await page.getByLabel('Your name *').fill('Sample Guest')
+  await page.getByRole('dialog').getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Save and open Messenger' }).click()
+  await expect(page.getByText('Your inquiry has been saved')).toBeVisible()
+
+  await signIn(page, 'newcomer')
+  await page.goto(`${base}/inquiries`)
+  await expect(page.getByText('Sample Guest').first()).toBeVisible()
+})

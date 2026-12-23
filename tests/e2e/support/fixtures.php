@@ -102,6 +102,10 @@ foreach (['desktop', 'phone'] as $project) {
     $users["customer-{$project}"]->interests()->attach($photography->id);
     // E2E-06 deletes this account, so no other test signs in with it.
     $users["leaver-{$project}"] = $user("leaver-{$project}@example.test", 'Test Leaver', 'customer');
+    // A supplier straight after sign-up: a named business and nothing else (E2E-13).
+    $newcomer = Supplier::factory()->create(['slug' => "newcomer-{$project}", 'name' => $project === 'desktop' ? 'Sample Kitchen' : 'Sample Pavilion', 'tagline' => null, 'description' => null, 'base_location_id' => null]);
+    $users["newcomer-{$project}"] = $user("newcomer-{$project}@example.test", "Test Newcomer {$project}", 'supplier');
+    $newcomer->members()->attach($users["newcomer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
     // The admin suspends this account, so no other test signs in with it.
     $users["suspended-{$project}"] = $user("suspended-{$project}@example.test", "Test Suspended {$project}", 'customer');
 }

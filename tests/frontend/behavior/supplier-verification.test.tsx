@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as verificationApi from '@/lib/supplier/verification-api'
 import * as adminApi from '@/lib/admin/review-api'
+import { createBusiness } from '../fixtures/business'
+import * as supplierApi from '@/lib/supplier/api'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -77,7 +79,20 @@ describe('supplier business verification', () => {
     ))
   })
 
+  it('links to what is missing before a profile can be submitted', async () => {
+    renderRoute('/supplier/test-supplier/verification')
+
+    expect(await screen.findByRole('link', { name: /Add your Facebook Page/ })).toHaveAttribute('href', '/supplier/test-supplier?edit=contact')
+    expect(screen.getByRole('link', { name: 'Choose a category' })).toHaveAttribute('href', '/supplier/test-supplier?edit=categories')
+    expect(screen.getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+  })
+
   it('allows a business to enter the publication queue independently of verification', async () => {
+    vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness({
+      facebook_url: 'https://facebook.com/testpage',
+      categories: [{ slug: 'catering', name: 'Catering', is_primary: true, is_active: true, presentation: 'menu' }],
+      service_areas: [{ slug: 'kabankalan-city', name: 'Kabankalan City', type: 'city', province: 'Negros Occidental', is_active: true }],
+    }))
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/verification')
 

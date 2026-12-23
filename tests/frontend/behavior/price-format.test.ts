@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { packagePrice, peso, servicePrice } from '@/lib/format/price'
+import { AMOUNT_PATTERN, cleanAmount, packagePrice, peso, servicePrice } from '@/lib/format/price'
 
 describe('price wording', () => {
   it('drops empty centavos and keeps real ones', () => {
     expect(peso('50000.00')).toBe('₱50,000')
     expect(peso('1250.50')).toBe('₱1,250.50')
     expect(peso(null)).toBeNull()
+  })
+
+  it('accepts amounts the way people write them', () => {
+    const accepts = (value: string) => new RegExp(`^(?:${AMOUNT_PATTERN})$`, 'v').test(value)
+    expect(['25000', '25,000', '₱1,250.50', ' 350 '].every(accepts)).toBe(true)
+    expect(['25,00', '1.234', 'about 500', '-5'].some(accepts)).toBe(false)
+    expect(cleanAmount('₱25,000.50')).toBe('25000.50')
+    expect(cleanAmount(' ')).toBeNull()
   })
 
   it('reads services the same everywhere', () => {

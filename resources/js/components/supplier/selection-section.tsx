@@ -156,7 +156,7 @@ export function SelectionSection({
             </p>
           )}
           {serverError && serverError.status !== 422 && <FormAlert error={serverError} />}
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button type="button" size="lg" className="h-11" disabled={mutation.isPending || !dirty} onClick={save}>
               {mutation.isPending ? 'Saving…' : `Save ${title.toLowerCase()}`}
             </Button>

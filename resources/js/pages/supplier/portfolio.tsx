@@ -40,6 +40,7 @@ export function SupplierPortfolioPage() {
   const [uploading, setUploading] = useState(false)
   const [caption, setCaption] = useState('')
   const [altText, setAltText] = useState('')
+  const [uploaded, setUploaded] = useState(0)
   const [rightsAttested, setRightsAttested] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ id: string; caption: string; alt: string } | null>(null)
@@ -98,6 +99,7 @@ export function SupplierPortfolioPage() {
       ? `Not added: ${refused.map((file) => file.name).join(', ')}. Choose JPEG, PNG, WebP or HEIC images of 50 MB or smaller.`
       : null)
     const fresh = chosen.filter((file) => !refused.includes(file)).map((file): Upload => ({ file, preview: isHeicFile(file) ? null : URL.createObjectURL(file), status: 'waiting' }))
+    setUploaded(0)
     setUploads((all) => [...all.filter((upload) => upload.status !== 'done'), ...fresh])
   }
 
@@ -110,6 +112,7 @@ export function SupplierPortfolioPage() {
       return
     }
     setLocalError(null)
+    setUploaded(0)
     setUploading(true)
     let failed = 0
     for (const upload of waiting) {
@@ -130,6 +133,9 @@ export function SupplierPortfolioPage() {
     }
     setUploading(false)
     if (failed === 0) {
+      // They are in "Your photos" now; a second copy here would only push that list down.
+      setUploads([])
+      setUploaded(waiting.length)
       setCaption('')
       setAltText('')
       setRightsAttested(false)
@@ -195,17 +201,20 @@ export function SupplierPortfolioPage() {
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-caption">Caption (optional)</Label>
-            <Input id="portfolio-caption" maxLength={300} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="e.g. Garden wedding reception" />
+            <Input id="portfolio-caption" maxLength={300} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="e.g. Debut at a garden venue" />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-alt">Describe the photo (recommended)</Label>
-            <Input id="portfolio-alt" maxLength={300} value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="e.g. Bride and groom under a flower arch" />
+            <Input id="portfolio-alt" maxLength={300} value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="e.g. Long table with white flowers and candles" />
             <p className="text-xs text-muted-foreground">The description helps blind customers and search. Caption and description apply to every photo in this batch. Edit each photo below afterwards.</p>
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1" />
             <span>I own or have permission to use these images, and I have consent from the people shown (for example, clients in before-and-after photos and identifiable guests) to publish them.</span>
           </label>
+          <p role="status" className="text-sm empty:hidden">
+            {uploaded > 0 && <>{uploaded === 1 ? '1 photo uploaded.' : `${uploaded} photos uploaded.`} <a href="#portfolio-gallery-heading" className="text-brand-strong underline">See your photos</a></>}
+          </p>
           {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" className="h-11" disabled={uploading || entitlementQuery.isLoading || full}>

@@ -13,7 +13,7 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { specsFor } from '@/lib/supplier/attribute-fields'
 import { attributesKey, getAttributes, type Specs } from '@/lib/supplier/attributes-api'
-import { packagePrice, servicePrice } from '@/lib/format/price'
+import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount, packagePrice, servicePrice } from '@/lib/format/price'
 import {
   businessKey,
   createPackage,
@@ -142,6 +142,8 @@ export function SupplierServicesPackagesPage() {
   const packageItems = packages.data ?? []
   const failed = [business, services, packages].find((query) => query.isError)
 
+  const packagePresentation = categories.find((category) => category.slug === packageForm.category)?.presentation
+
   const openNewService = () => {
     setEditingService(null)
     setServiceForm({ ...emptyService, category: categories[0]?.slug ?? '' })
@@ -189,8 +191,8 @@ export function SupplierServicesPackagesPage() {
       category: serviceForm.category,
       name: serviceForm.name.trim(),
       description: serviceForm.description.trim() || null,
-      price_from: serviceForm.price_from.trim() || null,
-      price_to: serviceForm.price_to.trim() || null,
+      price_from: cleanAmount(serviceForm.price_from),
+      price_to: cleanAmount(serviceForm.price_to),
       price_unit: serviceForm.price_unit || null,
       ...(details.isSuccess ? { specs: specsFor(definitionsFor('service_attributes', serviceForm.category), serviceForm.specs) } : {}),
     })
@@ -203,8 +205,8 @@ export function SupplierServicesPackagesPage() {
       name: packageForm.name.trim(),
       description: packageForm.description.trim() || null,
       price_type: packageForm.price_type,
-      price_from: packageForm.price_from.trim() || null,
-      price_to: packageForm.price_to.trim() || null,
+      price_from: cleanAmount(packageForm.price_from),
+      price_to: cleanAmount(packageForm.price_to),
       min_guests: packageForm.min_guests ? Number(packageForm.min_guests) : null,
       max_guests: packageForm.max_guests ? Number(packageForm.max_guests) : null,
       inclusions: packageForm.inclusions.split('\n').map((line) => line.trim()).filter(Boolean),
@@ -329,11 +331,11 @@ export function SupplierServicesPackagesPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className={fieldClass}>
                 <Label htmlFor="service-price-from">Starting price (₱, optional)</Label>
-                <Input id="service-price-from" inputMode="decimal" pattern="\d+(\.\d{1,2})?" value={serviceForm.price_from} onChange={(event) => setServiceForm({ ...serviceForm, price_from: event.target.value })} />
+                <Input id="service-price-from" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={serviceForm.price_from} onChange={(event) => setServiceForm({ ...serviceForm, price_from: event.target.value })} />
               </div>
               <div className={fieldClass}>
                 <Label htmlFor="service-price-to">Upper price (₱, optional)</Label>
-                <Input id="service-price-to" inputMode="decimal" pattern="\d+(\.\d{1,2})?" value={serviceForm.price_to} onChange={(event) => setServiceForm({ ...serviceForm, price_to: event.target.value })} />
+                <Input id="service-price-to" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={serviceForm.price_to} onChange={(event) => setServiceForm({ ...serviceForm, price_to: event.target.value })} />
               </div>
             </div>
             <div className={fieldClass}>
@@ -411,12 +413,12 @@ export function SupplierServicesPackagesPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className={fieldClass}>
                   <Label htmlFor="package-price-from">{packageForm.price_type === 'range' ? 'Starting price (₱)' : 'Price (₱)'}</Label>
-                  <Input id="package-price-from" required inputMode="decimal" pattern="\d+(\.\d{1,2})?" value={packageForm.price_from} onChange={(event) => setPackageForm({ ...packageForm, price_from: event.target.value })} />
+                  <Input id="package-price-from" required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={packageForm.price_from} onChange={(event) => setPackageForm({ ...packageForm, price_from: event.target.value })} />
                 </div>
                 {packageForm.price_type === 'range' && (
                   <div className={fieldClass}>
                     <Label htmlFor="package-price-to">Upper price (₱)</Label>
-                    <Input id="package-price-to" required inputMode="decimal" pattern="\d+(\.\d{1,2})?" value={packageForm.price_to} onChange={(event) => setPackageForm({ ...packageForm, price_to: event.target.value })} />
+                    <Input id="package-price-to" required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={packageForm.price_to} onChange={(event) => setPackageForm({ ...packageForm, price_to: event.target.value })} />
                   </div>
                 )}
               </div>
@@ -430,10 +432,15 @@ export function SupplierServicesPackagesPage() {
                 <Label htmlFor="package-max-guests">Maximum guests (optional)</Label>
                 <Input id="package-max-guests" type="number" min={1} max={65535} value={packageForm.max_guests} onChange={(event) => setPackageForm({ ...packageForm, max_guests: event.target.value })} />
               </div>
+              {(packagePresentation === 'venue' || packagePresentation === 'menu') && (
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  Your largest maximum shows on your profile as “{packagePresentation === 'venue' ? 'Up to' : 'Serves up to'} … guests”, and customers can filter by it.
+                </p>
+              )}
             </div>
             <div className={fieldClass}>
-              <Label htmlFor="package-inclusions">What's included (one item per line)</Label>
-              <textarea id="package-inclusions" rows={4} maxLength={4000} className="w-full rounded-md border border-input bg-background p-3 text-sm" placeholder={'Setup and cleanup\n8 hours of service\nFree delivery within the city'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />
+              <Label htmlFor="package-inclusions">{packagePresentation === 'menu' ? 'Menu and inclusions (one item per line)' : "What's included (one item per line)"}</Label>
+              <textarea id="package-inclusions" rows={4} maxLength={4000} className="w-full rounded-md border border-input bg-background p-3 text-sm" placeholder={packagePresentation === 'menu' ? 'Chicken inasal\nPancit\nWaiters and buffet setup' : 'Setup and cleanup\n8 hours of service\nFree delivery within the city'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />
             </div>
             <SpecFields idPrefix="package-spec" definitions={definitionsFor('package_attributes', packageForm.category)} value={packageForm.specs} onChange={(specs) => setPackageForm({ ...packageForm, specs })} />
             {packageSave.isError && <FormAlert error={withFieldMessage(packageSave.error)} />}

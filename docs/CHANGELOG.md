@@ -4,7 +4,15 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
 ## 2026-12-23 - Functionality and UX audit (owner request)
 
-Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md`.
+Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md` (1 to 42) and `docs/audit/AUDIT_REPORT.md` (43 to 57).
+
+### Fresh-eyes round
+- Search also understands everyday and Filipino words ("food", "flowers", "planner", "kasal"), event types and places. A category named in the search still decides.
+- The review page lists what is missing before a profile can be submitted, with links that open that section (`?edit=`). The dashboard's next step does the same.
+- Prices may be typed as "25,000" and links without `https://`. The edit dialog fits phones.
+- Caterers and cake makers fill in "Menu and inclusions", the same words customers see. Venues are told where their guest number comes from.
+- The audit log names the supplier, photo or account each entry is about (`subject`), also after deletion.
+- Upload, catalog and supplier card clean-up. New tests: E2E-13 and access to every admin route.
 
 ### Added
 - **Admin users** (M33): `/admin/users` with `GET /admin/users`, `GET /admin/users/{user}`, `POST …/suspend` and `POST …/reinstate` (permission `users.manage`). A reason is required and audited; opening an account is audited too. Only a super admin changes admin accounts, nobody changes their own, and an account its owner deleted cannot be reinstated.

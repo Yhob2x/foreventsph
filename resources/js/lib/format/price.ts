@@ -4,6 +4,13 @@ type Amount = string | number | null | undefined
 const whole = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 })
 const withCentavos = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 })
 
+/** What a price box accepts: "25000", "25,000", "₱25,000.50". Send it through cleanAmount first. */
+export const AMOUNT_PATTERN = '\\s*₱?\\s*(\\d+|\\d{1,3}(,\\d{3})+)(\\.\\d{1,2})?\\s*'
+export const AMOUNT_HINT = 'Enter an amount, for example 25,000'
+
+/** "₱25,000" → "25000"; null when empty. */
+export const cleanAmount = (value: string): string | null => value.replace(/[₱,\s]/g, '') || null
+
 export const PRICE_ON_REQUEST = 'Price on request'
 
 /** "₱15,000" (centavos shown only when present, e.g. "₱1,250.50"); null when there is no amount. */

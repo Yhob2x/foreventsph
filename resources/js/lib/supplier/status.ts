@@ -12,6 +12,17 @@ const STATUS_LABEL: Record<string, string> = {
 
 export const businessStatusLabel = (status: string) => STATUS_LABEL[status] ?? status
 
+/** Section of the edit dialog for each completeness item (ProfileCompleteness.php). */
+export const EDIT_SECTION: Record<string, string> = {
+  tagline: 'details',
+  description: 'details',
+  base_location: 'contact',
+  contact: 'contact',
+  categories: 'categories',
+  service_areas: 'service-areas',
+  event_types: 'event-types',
+}
+
 export type NextStep = { key: string; title: string; text: string; /** Tab of the supplier's own profile; none when the supplier can only wait. */ tab?: string }
 
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString('en-PH')} ${count === 1 ? one : many}`
@@ -26,7 +37,7 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
 
   const { missing, score } = business.completeness
   if (counts.photos === 0) steps.push({ key: 'photos', title: 'Add photos of your work', text: 'Customers choose suppliers by their photos.', tab: '/photos' })
-  if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: '' })
+  if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: EDIT_SECTION[missing[0].key] ? `?edit=${EDIT_SECTION[missing[0].key]}` : '' })
 
   if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'An admin checks it before it is published. You can keep editing.' })
   if (business.status === 'draft') steps.push({ key: 'publish', title: 'Submit your profile for review', text: 'An admin checks it, then customers can find you.', tab: '/verification' })
