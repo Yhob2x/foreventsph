@@ -1,40 +1,75 @@
 import { Link, router } from '@inertiajs/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { CloseIcon, MenuIcon } from 'dafyn'
+import { Dialog as DialogPrimitive } from 'radix-ui'
+import { useState, type ComponentType, type ReactNode } from 'react'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { logout, meQueryKey } from '@/lib/auth/api'
 import { cn } from '@/lib/utils'
 
-export type DashboardNavItem = { to: string; label: string; end?: boolean }
+export type DashboardNavItem = { to: string; label: string; icon: ComponentType<{ className?: string }>; end?: boolean }
+export type DashboardNavGroup = { label?: string; items: DashboardNavItem[] }
 
 type Props = {
   area: string
   homeTo: string
   signInPath: string
-  nav: DashboardNavItem[]
-  topBarExtra?: ReactNode
+  nav: DashboardNavGroup[]
+  /** Items waiting, by nav path; 0 and unknown show nothing. */
+  counts?: Record<string, number | undefined>
   children: ReactNode
 }
 
-function navClass({ isActive }: { isActive: boolean }) {
-  return cn(
-    'flex min-h-11 items-center rounded-md border-l-2 px-3 text-sm whitespace-nowrap',
-    isActive
-      ? 'border-primary bg-sidebar-accent font-medium text-sidebar-accent-foreground'
-      : 'border-transparent text-sidebar-foreground hover:bg-sidebar-accent',
+function NavLinks({ nav, counts = {}, onNavigate }: Pick<Props, 'nav' | 'counts'> & { onNavigate?: () => void }) {
+  const { pathname } = usePageUrl()
+  return (
+    <div className="grid gap-5 p-3">
+      {nav.map((group, index) => (
+        <div key={group.label ?? index}>
+          {group.label && <p className="px-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground">{group.label}</p>}
+          <ul className="grid gap-0.5">
+            {group.items.map(({ to, label, icon: Icon, end }) => {
+              const isActive = end ? pathname === to : pathname.startsWith(to)
+              const count = counts[to]
+              return (
+                <li key={to}>
+                  <Link
+                    href={to}
+                    onClick={onNavigate}
+                    aria-current={isActive ? 'page' : undefined}
+                    aria-label={count ? `${label}, ${count} waiting` : undefined}
+                    className={cn(
+                      'flex min-h-11 items-center gap-3 rounded-md border-l-2 px-3 text-sm transition-colors lg:min-h-10',
+                      isActive
+                        ? 'border-primary bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
+                        : 'border-transparent text-sidebar-foreground hover:bg-sidebar-accent',
+                    )}
+                  >
+                    <span aria-hidden="true" className={isActive ? 'text-brand-strong' : 'text-muted-foreground'}><Icon className="size-5" /></span>
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    {!!count && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums">{count}</span>}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
   )
 }
 
 /**
- * Dashboard shell for the supplier and admin areas (UI_UX_GUIDELINES §8, §11, §12): sidebar on
- * large screens, a scrollable row of links on small ones, sign out in the top bar.
+ * Admin dashboard shell (UI_UX_GUIDELINES §8, §12): a fixed sidebar from `lg`, a menu button that
+ * opens the same links in a side sheet below it, sign out in the top bar.
  */
-export function DashboardShell({ area, homeTo, signInPath, nav, topBarExtra, children }: Props) {
+export function DashboardShell({ area, homeTo, signInPath, nav, counts, children }: Props) {
   const { data: me } = useMe()
-  const { pathname } = usePageUrl()
+  const [menuOpen, setMenuOpen] = useState(false)
   const queryClient = useQueryClient()
   const signOut = useMutation({
     mutationFn: () => logout(),
@@ -52,34 +87,44 @@ export function DashboardShell({ area, homeTo, signInPath, nav, topBarExtra, chi
       >
         Skip to content
       </a>
-      <header className="border-b border-border">
-        <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href={homeTo} aria-label={`foreventsPh ${area.toLowerCase()} home`} className="flex items-center gap-3 rounded-md">
-            <BrandWordmark />
-            <span className="text-sm text-muted-foreground">{area}</span>
-          </Link>
-          <div className="flex items-center gap-3">
-            {topBarExtra}
-            {me && <span className="hidden text-sm text-muted-foreground md:inline">{me.name}</span>}
-            <Button variant="outline" size="lg" className="h-11" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+      <header className="sticky top-0 z-30 border-b border-border bg-background">
+        <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+              <DialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="-ml-2 size-11 lg:hidden" aria-label="Open menu"><MenuIcon className="size-6" /></Button>
+              </DialogTrigger>
+              <DialogPortal>
+                <DialogOverlay />
+                <DialogPrimitive.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto bg-background pb-[env(safe-area-inset-bottom)] shadow-lg outline-none data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left">
+                  <div className="flex h-16 items-center justify-between border-b border-border pr-2 pl-6">
+                    <DialogTitle>{area} menu</DialogTitle>
+                    <DialogClose asChild>
+                      <Button variant="ghost" size="icon" className="size-11" aria-label="Close menu"><CloseIcon className="size-5" /></Button>
+                    </DialogClose>
+                  </div>
+                  <nav aria-label={area}><NavLinks nav={nav} counts={counts} onNavigate={() => setMenuOpen(false)} /></nav>
+                </DialogPrimitive.Content>
+              </DialogPortal>
+            </Dialog>
+            <Link href={homeTo} aria-label={`foreventsPh ${area.toLowerCase()} home`} className="flex min-h-11 items-center gap-3 rounded-md">
+              <BrandWordmark />
+              <span className="hidden rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">{area}</span>
+            </Link>
+          </div>
+          <div className="flex items-center gap-4">
+            <Link href="/" className="hidden min-h-11 items-center text-sm font-medium hover:text-brand-strong md:inline-flex">View site</Link>
+            {me && <span className="hidden max-w-48 truncate text-sm text-muted-foreground md:inline">{me.name}</span>}
+            <Button variant="outline" className="h-11 px-4 md:h-10" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
               {signOut.isPending ? 'Signing out…' : 'Sign out'}
             </Button>
           </div>
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col lg:flex-row">
-        <nav aria-label={area} className="border-b border-border bg-sidebar lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0">
-          <ul className="flex gap-1 overflow-x-auto p-2 lg:flex-col lg:p-3">
-            {nav.map((item) => {
-              const isActive = item.end ? pathname === item.to : pathname.startsWith(item.to)
-              return <li key={item.to}>
-                <Link href={item.to} className={navClass({ isActive })} aria-current={isActive ? 'page' : undefined}>
-                  {item.label}
-                </Link>
-              </li>
-            })}
-          </ul>
+      <div className="flex flex-1">
+        <nav aria-label={area} className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto border-r border-border bg-sidebar lg:block">
+          <NavLinks nav={nav} counts={counts} />
         </nav>
         <main id="main" className="min-w-0 flex-1">
           {children}

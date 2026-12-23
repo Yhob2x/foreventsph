@@ -1,28 +1,49 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
+import { controlClass, rowButtonClass } from '@/components/admin/control-class'
+import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
+import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
+import { ReasonDialog } from '@/components/admin/reason-dialog'
+import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, setCurated } from '@/lib/admin/review-api'
+import { formatDate, humanize } from '@/lib/admin/format'
+import {
+  adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, setCurated, type SupplierReviewDetail,
+} from '@/lib/admin/review-api'
+import { packagePrice } from '@/lib/format/price'
 
 type Action = 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate'
-const ACTION_LABEL: Record<Action, string> = { publish: 'Publish supplier', unpublish: 'Unpublish', reject: 'Reject submission', suspend: 'Suspend', reinstate: 'Reinstate' }
+const ACTION: Record<Action, { label: string; text: string; done: string }> = {
+  publish: { label: 'Publish supplier', text: 'The profile becomes public. You can add a note for the audit log.', done: 'Supplier published.' },
+  unpublish: { label: 'Unpublish', text: 'The profile goes offline. The supplier sees this reason.', done: 'Supplier unpublished.' },
+  reject: { label: 'Reject submission', text: 'The profile stays offline. The supplier sees this reason.', done: 'Submission rejected.' },
+  suspend: { label: 'Suspend', text: 'The whole profile goes offline. The supplier sees this reason.', done: 'Supplier suspended.' },
+  reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The supplier sees this reason.', done: 'Supplier reinstated.' },
+}
+const COLUMNS = [
+  { label: 'Business' }, { label: 'Category' }, { label: 'Area' }, { label: 'Profile', align: 'right' as const },
+  { label: 'Verification' }, { label: 'Submitted' }, { label: 'Actions', srOnly: true },
+]
 
-export function AdminPublicationQueuePage() {
-  usePageTitle('Publication review')
+function Facts({ title, items }: { title: string; items: (string | null)[] }) {
+  const shown = items.filter(Boolean)
+  return (
+    <div className="text-sm">
+      <h3 className="font-semibold">{title}</h3>
+      {shown.length === 0
+        ? <p className="mt-1 text-muted-foreground">None</p>
+        : <ul className="mt-1 grid gap-0.5 break-words">{shown.map((item, index) => <li key={index}>{item}</li>)}</ul>}
+    </div>
+  )
+}
+
+/** One supplier's submission: everything an admin needs to decide, with the decision at the end. */
+function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; busy: boolean; onAct: (action: Action) => void }) {
   const client = useQueryClient()
-  const [status, setStatus] = useState('pending_review')
-  const [selected, setSelected] = useState<string | null>(null)
-  const query = useQuery({ queryKey: [...adminSuppliersKey, status], queryFn: () => listSuppliers(status) })
-  const detail = useQuery({ queryKey: [...adminSuppliersKey, 'detail', selected], queryFn: () => getSupplierReview(selected!), enabled: !!selected })
-  const decision = useMutation({
-    mutationFn: ({ id, action, reason }: { id: string; action: Action; reason?: string }) =>
-      decideSupplier(id, action, reason),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: adminSuppliersKey }) },
-  })
-
   // "Best of foreventsPh" pick per publicly visible photo (WP-2.4).
   const curate = useMutation({
     mutationFn: ({ id, curated }: { id: string; curated: boolean }) => setCurated(id, curated),
@@ -31,153 +52,172 @@ export function AdminPublicationQueuePage() {
       void client.invalidateQueries({ queryKey: adminBestOfKey })
     },
   })
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { heading.current?.focus() }, [])
+  const links = ([['Website', data.website_url], ['Facebook', data.facebook_url], ['Instagram', data.instagram_url], ['TikTok', data.tiktok_url]] as const).filter(([, url]) => url)
 
-  // The decision opens an inline dialog; the API requires a reason for everything but publish.
-  const [pending, setPending] = useState<{ id: string; action: Action } | null>(null)
-  const [reason, setReason] = useState('')
-  const needsReason = pending ? pending.action !== 'publish' : false
-  const act = (id: string, action: Action) => {
-    setReason('')
-    decision.reset()
-    setPending({ id, action })
+  return (
+    <div className="grid gap-6 rounded-lg border border-border p-4 sm:p-6">
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 ref={heading} tabIndex={-1} className="mr-1 text-xl font-semibold outline-none">{data.name}</h2>
+          <StatusPill status={data.status} />
+          <StatusPill status={data.verification_status} label={`Verification: ${humanize(data.verification_status).toLowerCase()}`} />
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">{data.slug} · {data.base_location ?? 'No base location'} · Profile {data.completeness_score}% complete</p>
+        {data.tagline && <p className="mt-3 font-medium">{data.tagline}</p>}
+        <p className="mt-3 max-w-prose text-sm break-words whitespace-pre-line">{data.description || 'No business description provided.'}</p>
+        {data.status_reason && <p className="mt-3 text-sm break-words"><span className="font-medium">Previous decision:</span> {data.status_reason}</p>}
+      </div>
+
+      <div className="grid gap-5 border-t border-border pt-5 sm:grid-cols-2 xl:grid-cols-3">
+        <Facts title="Categories" items={data.categories} />
+        <Facts title="Event types" items={data.event_types} />
+        <div className="text-sm">
+          <h3 className="font-semibold">Contact and links</h3>
+          <p className="mt-1 break-words">{data.public_email || 'No public email'}</p>
+          <p>{data.public_phone || 'No public phone'}</p>
+          {links.length > 0 && (
+            <p className="flex flex-wrap gap-x-4">
+              {links.map(([label, url]) => <a key={label} className="inline-flex min-h-11 items-center text-brand-strong underline md:min-h-6" href={url!} target="_blank" rel="noopener noreferrer">{label}</a>)}
+            </p>
+          )}
+        </div>
+        <Facts title={`Services (${data.services.length})`} items={data.services.map((service) => `${service.name}${service.is_active ? '' : ' (inactive)'}`)} />
+        <Facts title={`Packages (${data.packages.length})`} items={data.packages.map((item) => `${item.name} · ${packagePrice(item)}`)} />
+      </div>
+
+      <div className="border-t border-border pt-5">
+        <h3 className="font-semibold">Photos ({data.portfolio.length})</h3>
+        {curate.isError && <div className="mt-3"><FormAlert error={toApiError(curate.error)} /></div>}
+        {data.portfolio.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">No photos uploaded.</p> : (
+          <ul className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+            {data.portfolio.map((photo, index) => (
+              <li key={photo.id ?? index} className="flex flex-col text-sm">
+                <div className="aspect-[4/3] overflow-hidden rounded bg-muted">
+                  {photo.thumb_url
+                    ? <img src={photo.thumb_url} alt={photo.alt_text ?? photo.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="size-full object-cover" />
+                    : <span className="flex size-full items-center justify-center text-xs text-muted-foreground">{photo.processing_status === 'failed' ? 'Processing failed' : 'Processing'}</span>}
+                </div>
+                <p className="mt-1.5 truncate text-muted-foreground">{photo.caption || 'No caption'}</p>
+                {photo.visibility !== 'visible' && <StatusPill status={photo.visibility} />}
+                {photo.id && photo.publicly_visible && (
+                  <Button size="sm" variant={photo.curated ? 'default' : 'outline'} className="mt-2 h-11 w-full px-2 md:h-8" aria-pressed={photo.curated}
+                    disabled={curate.isPending} onClick={() => curate.mutate({ id: photo.id!, curated: !photo.curated })}>
+                    {photo.curated ? 'In Best of' : 'Add to Best of'}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2 border-t border-border pt-5">
+        {data.status === 'pending_review' && <>
+          <Button size="lg" disabled={busy} onClick={() => onAct('publish')}>Publish supplier</Button>
+          <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAct('reject')}>Reject submission</Button>
+        </>}
+        {data.status === 'published' && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('unpublish')}>Unpublish</Button>}
+        {['published', 'unpublished', 'pending_review'].includes(data.status) && <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAct('suspend')}>Suspend</Button>}
+        {data.status === 'suspended' && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('reinstate')}>Reinstate</Button>}
+      </div>
+    </div>
+  )
+}
+
+export function AdminPublicationQueuePage() {
+  usePageTitle('Publication review')
+  const client = useQueryClient()
+  const [status, setStatus] = useState('pending_review')
+  const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [done, setDone] = useState('')
+  const query = useQuery({ queryKey: [...adminSuppliersKey, 'list', status, page], queryFn: () => listSuppliers(status, page) })
+  const detail = useQuery({ queryKey: [...adminSuppliersKey, 'detail', selected], queryFn: () => getSupplierReview(selected!), enabled: !!selected })
+
+  // The decision opens a dialog; the API requires a reason for everything but publish.
+  const [pending, setPending] = useState<{ id: string; name: string; action: Action } | null>(null)
+  const decision = useMutation({
+    mutationFn: ({ id, action, reason }: { id: string; action: Action; reason?: string }) => decideSupplier(id, action, reason),
+    onSuccess: (_, { action }) => {
+      setPending(null)
+      setDone(ACTION[action].done)
+      void client.invalidateQueries({ queryKey: adminSuppliersKey })
+    },
+  })
+  const select = (id: string | null) => {
+    setSelected(id)
+    setDone('')
   }
-  const confirm = (event: FormEvent) => {
-    event.preventDefault()
-    if (!pending || (needsReason && reason.trim().length < 5)) return
-    decision.mutate({ ...pending, reason: reason.trim() || undefined }, { onSuccess: () => setPending(null) })
+  const act = (action: Action) => {
+    if (!detail.data) return
+    decision.reset()
+    setDone('')
+    setPending({ id: detail.data.id, name: detail.data.name, action })
   }
 
   return (
-    <div className="grid gap-6 px-4 py-8 sm:px-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Publication review</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Review business profiles before they appear publicly. Publication is independent of verification.</p>
-      </header>
-      <label className="grid max-w-xs gap-1.5 text-sm">
-        <span className="font-medium">Publication status</span>
-        <select value={status} onChange={(event) => setStatus(event.target.value)} className="h-11 rounded-md border border-input bg-background px-3">
-          <option value="pending_review">Pending review</option>
-          <option value="published">Published</option>
-          <option value="unpublished">Unpublished</option>
-          <option value="rejected">Rejected</option>
-          <option value="suspended">Suspended</option>
-        </select>
-      </label>
-      {decision.isError && !pending && <FormAlert error={toApiError(decision.error)} />}
-      {query.isPending && <p className="text-sm text-muted-foreground">Loading suppliers…</p>}
-      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data?.data.length === 0 && <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted-foreground">No suppliers in this queue.</p>}
-      {query.data && query.data.data.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[850px] text-sm">
-            <thead className="bg-muted text-left"><tr>
-              <th className="px-4 py-3 font-medium">Business</th><th className="px-4 py-3 font-medium">Category / area</th>
-              <th className="px-4 py-3 text-right font-medium">Profile</th><th className="px-4 py-3 font-medium">Verification</th>
-              <th className="px-4 py-3 font-medium">Submitted</th><th className="px-4 py-3 font-medium">Actions</th>
-            </tr></thead>
-            <tbody>
+    <AdminPage
+      title="Publication review"
+      intro="Review business profiles before they appear publicly. Publication is independent of verification."
+      actions={selected && <Button variant="outline" className="h-11" onClick={() => select(null)}>Back to list</Button>}
+    >
+      <Notice>{done}</Notice>
+      {selected ? (
+        <>
+          {detail.isPending && <LoadingRows label="Loading supplier profile…" />}
+          {detail.isError && <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />}
+          {detail.data && <SupplierReview data={detail.data} busy={decision.isPending} onAct={act} />}
+        </>
+      ) : (
+        <>
+          <FilterBar>
+            <FilterField label="Publication status">
+              <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); setDone('') }} className={controlClass}>
+                <option value="pending_review">Pending review</option>
+                <option value="published">Published</option>
+                <option value="unpublished">Unpublished</option>
+                <option value="rejected">Rejected</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            </FilterField>
+          </FilterBar>
+          {query.isPending && <LoadingRows label="Loading suppliers…" />}
+          {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
+          {query.data?.data.length === 0 && <EmptyState>{status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
+          {query.data && query.data.data.length > 0 && (
+            <DataTable caption="Suppliers" columns={COLUMNS}>
               {query.data.data.map((item) => (
-                <tr key={item.id} className="border-t border-border align-top">
-                  <th scope="row" className="px-4 py-3 text-left">
-                    <p className="font-medium">{item.name}</p><p className="text-xs text-muted-foreground">{item.slug}</p>
-                    <p className="text-xs text-muted-foreground capitalize">{item.status.replaceAll('_', ' ')}</p>
-                  </th>
-                  <td className="px-4 py-3"><p>{item.categories.join(', ') || 'No categories'}</p><p className="text-xs text-muted-foreground">{item.base_location ?? 'No base location'}</p></td>
-                  <td className="px-4 py-3 text-right tabular-nums">{item.completeness_score}%</td>
-                  <td className="px-4 py-3 capitalize">{item.verification_status.replaceAll('_', ' ')}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{item.submitted_at ? new Date(item.submitted_at).toLocaleDateString() : '—'}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => setSelected(item.id)}>Inspect profile</Button>
-                    </div>
-                  </td>
-                </tr>
+                <Row key={item.id}>
+                  <RowHeader>{item.name}<span className="block text-xs font-normal text-muted-foreground">{item.slug}</span></RowHeader>
+                  <Cell label="Category"><span className="max-md:text-right">{item.categories.join(', ') || 'None'}</span></Cell>
+                  <Cell label="Area">{item.base_location ?? 'None'}</Cell>
+                  <Cell label="Profile" align="right">{item.completeness_score}%</Cell>
+                  <Cell label="Verification"><StatusPill status={item.verification_status} /></Cell>
+                  <Cell label="Submitted" className="text-muted-foreground md:whitespace-nowrap">{formatDate(item.submitted_at)}</Cell>
+                  <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-describedby={`supplier-${item.id}`} onClick={() => select(item.id)}>Inspect profile</Button><span id={`supplier-${item.id}`} hidden>{item.name}</span></ActionsCell>
+                </Row>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </DataTable>
+          )}
+          {query.data && <Pagination meta={query.data.meta} page={page} noun={['supplier', 'suppliers']} onPage={setPage} />}
+        </>
       )}
-      {selected && (
-        <section className="grid gap-4 rounded-lg border border-border p-4 sm:p-5">
-          {detail.isPending && <p className="text-sm text-muted-foreground">Loading supplier profile…</p>}
-          {detail.isError && <FormAlert error={toApiError(detail.error)} />}
-          {detail.data && <>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h2 className="text-xl font-semibold">{detail.data.name}</h2><p className="text-sm text-muted-foreground">{detail.data.slug} · {detail.data.base_location ?? 'No base location'}</p></div>
-              <Button variant="outline" onClick={() => setSelected(null)}>Close</Button>
-            </div>
-            <p className="text-sm">{detail.data.description || 'No business description provided.'}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-md bg-muted/40 p-3 text-sm"><strong>Categories</strong><p className="mt-1">{detail.data.categories.join(', ') || 'None'}</p><strong className="mt-3 block">Event types</strong><p>{detail.data.event_types.join(', ') || 'None'}</p></div>
-              <div className="rounded-md bg-muted/40 p-3 text-sm"><strong>Contact and links</strong><p className="mt-1">{detail.data.public_email || 'No public email'}</p><p>{detail.data.public_phone || 'No public phone'}</p>{detail.data.website_url && <a className="text-primary underline" href={detail.data.website_url} target="_blank" rel="noopener noreferrer">Website</a>}</div>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              <p className="text-sm">Services: <strong>{detail.data.services.length}</strong></p><p className="text-sm">Packages: <strong>{detail.data.packages.length}</strong></p><p className="text-sm">Photos: <strong>{detail.data.portfolio.length}</strong></p>
-            </div>
-            <div>
-              <h3 className="font-medium">Photos</h3>
-              {curate.isError && <FormAlert error={toApiError(curate.error)} />}
-              {detail.data.portfolio.length === 0 ? <p className="text-sm text-muted-foreground">No photos uploaded.</p> : (
-                <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-                  {detail.data.portfolio.map((photo, index) => (
-                    <li key={photo.id ?? index} className="text-xs text-muted-foreground">
-                      <div className="aspect-[4/3] overflow-hidden rounded bg-muted">
-                        {photo.thumb_url
-                          ? <img src={photo.thumb_url} alt={photo.alt_text ?? photo.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="size-full object-cover" />
-                          : <span className="flex size-full items-center justify-center">{photo.processing_status === 'failed' ? 'Processing failed' : 'Processing'}</span>}
-                      </div>
-                      <p className="mt-1 truncate">{photo.caption || 'No caption'}</p>
-                      {photo.visibility !== 'visible' && <p className="capitalize">{photo.visibility.replaceAll('_', ' ')}</p>}
-                      {photo.id && photo.publicly_visible && (
-                        <Button size="sm" variant={photo.curated ? 'default' : 'outline'} className="mt-1 w-full" aria-pressed={photo.curated}
-                          disabled={curate.isPending} onClick={() => curate.mutate({ id: photo.id!, curated: !photo.curated })}>
-                          {photo.curated ? 'In Best of' : 'Add to Best of'}
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div><h3 className="font-medium">Services</h3>{detail.data.services.map((service) => <p key={service.name} className="text-sm text-muted-foreground">{service.name} {service.is_active ? '' : '(inactive)'}</p>)}</div>
-              <div><h3 className="font-medium">Packages</h3>{detail.data.packages.map((pkg) => <p key={pkg.name} className="text-sm text-muted-foreground">{pkg.name} · {pkg.price_type}</p>)}</div>
-            </div>
-            {detail.data.status_reason && <p className="text-sm text-muted-foreground">Previous decision: {detail.data.status_reason}</p>}
-            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-              {detail.data.status === 'pending_review' && <>
-                <Button disabled={decision.isPending} onClick={() => act(detail.data!.id, 'publish')}>Publish supplier</Button>
-                <Button variant="destructive" disabled={decision.isPending} onClick={() => act(detail.data!.id, 'reject')}>Reject submission</Button>
-              </>}
-              {detail.data.status === 'published' && <Button variant="outline" disabled={decision.isPending} onClick={() => act(detail.data!.id, 'unpublish')}>Unpublish</Button>}
-              {['published', 'unpublished', 'pending_review'].includes(detail.data.status) && <Button variant="destructive" disabled={decision.isPending} onClick={() => act(detail.data!.id, 'suspend')}>Suspend</Button>}
-              {detail.data.status === 'suspended' && <Button variant="outline" disabled={decision.isPending} onClick={() => act(detail.data!.id, 'reinstate')}>Reinstate</Button>}
-            </div>
-          </>}
-        </section>
-      )}
-      <Dialog open={!!pending} onOpenChange={(open) => { if (!open) setPending(null) }}>
-        <DialogContent className="sm:max-w-md">
-          <form onSubmit={confirm} className="grid gap-4">
-            <DialogHeader>
-              <DialogTitle>{pending ? ACTION_LABEL[pending.action] : ''}</DialogTitle>
-              <DialogDescription>{needsReason ? 'The supplier sees this reason. Use at least 5 characters.' : 'Add an optional note for the audit log.'}</DialogDescription>
-            </DialogHeader>
-            <label className="grid gap-1.5 text-sm font-medium">
-              {needsReason ? 'Reason' : 'Note (optional)'}
-              <textarea value={reason} onChange={(event) => setReason(event.target.value)} required={needsReason} minLength={needsReason ? 5 : undefined} maxLength={2000} rows={4} className="rounded-md border border-input bg-background px-3 py-2 font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
-            </label>
-            {decision.isError && <FormAlert error={toApiError(decision.error)} />}
-            <DialogFooter>
-              <Button type="button" variant="outline" size="lg" onClick={() => setPending(null)}>Cancel</Button>
-              <Button type="submit" size="lg" variant={pending && ['reject', 'suspend'].includes(pending.action) ? 'destructive' : 'default'} disabled={decision.isPending || (needsReason && reason.trim().length < 5)}>
-                {decision.isPending ? 'Saving…' : 'Confirm'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </div>
+      <ReasonDialog
+        open={pending !== null}
+        title={pending ? `${ACTION[pending.action].label}: ${pending.name}` : ''}
+        description={pending ? ACTION[pending.action].text : ''}
+        label={pending?.action === 'publish' ? 'Note (optional)' : 'Reason'}
+        required={pending?.action !== 'publish'}
+        confirmLabel={pending ? ACTION[pending.action].label : ''}
+        destructive={!!pending && ['reject', 'suspend'].includes(pending.action)}
+        pending={decision.isPending}
+        error={decision.isError ? toApiError(decision.error) : null}
+        onConfirm={(reason) => pending && decision.mutate({ id: pending.id, action: pending.action, reason: reason || undefined })}
+        onClose={() => setPending(null)}
+      />
+    </AdminPage>
   )
 }
 

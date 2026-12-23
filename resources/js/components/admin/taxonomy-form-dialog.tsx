@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { controlClass, textareaClass } from '@/components/admin/control-class'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { Button } from '@/components/ui/button'
@@ -143,7 +144,7 @@ export function TaxonomyFormDialog({ kind, noun, item, open, onOpenChange }: Pro
                 <textarea
                   id="tx-description"
                   rows={3}
-                  className="rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+                  className={textareaClass}
                   aria-invalid={errors.description ? true : undefined}
                   aria-describedby={errors.description ? 'tx-description-error' : undefined}
                   {...register('description')}
@@ -166,7 +167,7 @@ export function TaxonomyFormDialog({ kind, noun, item, open, onOpenChange }: Pro
                 <select
                   id="tx-presentation"
                   aria-describedby="tx-presentation-hint"
-                  className="h-11 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className={controlClass}
                   {...register('presentation')}
                 >
                   {PRESENTATIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}

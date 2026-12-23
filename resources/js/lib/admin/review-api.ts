@@ -43,8 +43,8 @@ export const adminAuditLogsKey = ['admin', 'audit-logs'] as const
 async function parse<T>(promise: Promise<{ data: unknown }>, schema: z.ZodType<T>): Promise<T> {
   try { return schema.parse((await promise).data) } catch (error) { throw toApiError(error) }
 }
-export async function listVerifications(status = 'pending') {
-  return parse(api.get('/admin/verifications', { params: { status } }), z.object({ data: z.array(verificationItemSchema), meta: metaSchema }))
+export async function listVerifications(status = 'pending', page = 1) {
+  return parse(api.get('/admin/verifications', { params: { status, page } }), z.object({ data: z.array(verificationItemSchema), meta: metaSchema }))
 }
 export async function getVerification(id: string) {
   return (await parse(api.get('/admin/verifications/' + encodeURIComponent(id)), z.object({ data: verificationDetailSchema }))).data
@@ -68,8 +68,8 @@ export async function downloadVerificationEvidence(url: string) {
     URL.revokeObjectURL(blobUrl)
   } catch (error) { throw toApiError(error) }
 }
-export async function listSuppliers(status = 'pending_review') {
-  return parse(api.get('/admin/suppliers', { params: { status } }), z.object({ data: z.array(supplierItemSchema), meta: metaSchema }))
+export async function listSuppliers(status = 'pending_review', page = 1) {
+  return parse(api.get('/admin/suppliers', { params: { status, page } }), z.object({ data: z.array(supplierItemSchema), meta: metaSchema }))
 }
 export async function getSupplierReview(id: string) {
   return (await parse(api.get('/admin/suppliers/' + encodeURIComponent(id)), z.object({ data: supplierDetailSchema }))).data
@@ -82,8 +82,8 @@ export async function setCurated(photoId: string, curated: boolean) {
   const url = '/admin/portfolio/' + encodeURIComponent(photoId) + '/curate'
   return (await parse(curated ? api.post(url) : api.delete(url), z.object({ data: z.object({ id: z.string(), curated: z.boolean() }) }))).data
 }
-export async function listAuditLogs(action = '') {
-  return parse(api.get('/admin/audit-logs', { params: action ? { action } : {} }), z.object({
+export async function listAuditLogs(action = '', page = 1) {
+  return parse(api.get('/admin/audit-logs', { params: action ? { action, page } : { page } }), z.object({
     data: z.array(z.object({
       row_ref: z.string(), actor: z.string().nullable(), actor_email: z.string().nullable(), actor_role: z.string().nullable(),
       action: z.string(), auditable_type: z.string().nullable(), auditable_ref: z.string().nullable(), reason: z.string().nullable(),

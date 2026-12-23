@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { AdminPage } from '@/components/admin/admin-page'
+import { rowButtonClass } from '@/components/admin/control-class'
+import { ActionsCell, Cell, DataTable, Row, RowHeader, type Column } from '@/components/admin/data-table'
+import { EmptyState, LoadingRows } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { TaxonomyFormDialog } from '@/components/admin/taxonomy-form-dialog'
@@ -18,6 +22,11 @@ import {
 } from '@/lib/taxonomy/api'
 
 type Item = AdminCategory | AdminEventType
+
+const COLUMNS: Column[] = [
+  { label: 'Name' }, { label: 'URL name' }, { label: 'Suppliers', align: 'right' }, { label: 'Order', align: 'right' },
+  { label: 'Status' }, { label: 'Actions', srOnly: true },
+]
 
 /** `rowAction`: an extra button per row (categories: their details, WP-2.12). */
 type Props = { kind: TaxonomyKind; title: string; noun: string; intro: string; rowAction?: (item: Item) => ReactNode }
@@ -51,15 +60,12 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
   })
 
   return (
-    <div className="px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-1 text-muted-foreground">{intro}</p>
-        </div>
+    <AdminPage
+      title={title}
+      intro={intro}
+      actions={
         <Button
           size="lg"
-          className="h-11"
           onClick={() => {
             setEditing(null)
             setFormOpen(true)
@@ -67,96 +73,64 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
         >
           Add {noun}
         </Button>
-      </div>
-
-      {toggle.isError && (
-        <div className="mt-6">
-          <FormAlert error={toApiError(toggle.error)} />
-        </div>
-      )}
-
-      {query.isPending && (
-        <p role="status" aria-live="polite" className="mt-8 text-muted-foreground">
-          Loading {title.toLowerCase()}…
-        </p>
-      )}
-      {query.isError && (
-        <div className="mt-8">
-          <FormAlert error={toApiError(query.error)} />
-        </div>
-      )}
-      {query.isSuccess && query.data.length === 0 && (
-        <p className="mt-8 text-muted-foreground">No {title.toLowerCase()} yet. Add the first one.</p>
-      )}
+      }
+    >
+      {toggle.isError && <FormAlert error={toApiError(toggle.error)} />}
+      {query.isPending && <LoadingRows label={`Loading ${title.toLowerCase()}…`} rows={6} />}
+      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
+      {query.isSuccess && query.data.length === 0 && <EmptyState>No {title.toLowerCase()} yet. Add the first one.</EmptyState>}
 
       {query.isSuccess && query.data.length > 0 && (
-        <div className="mt-8 overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[640px] text-sm">
-            <caption className="sr-only">{title}</caption>
-            <thead className="bg-muted text-left">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Name</th>
-                <th scope="col" className="px-4 py-3 font-medium">URL name</th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">Suppliers</th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">Order</th>
-                <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                <th scope="col" className="px-4 py-3 font-medium"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {query.data.map((item) => (
-                <tr key={item.slug} className="border-t border-border">
-                  <th scope="row" className="px-4 py-3 text-left font-medium">{item.name}</th>
-                  <td className="px-4 py-3 text-muted-foreground">{item.slug}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{item.supplier_count}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{item.sort_order}</td>
-                  <td className="px-4 py-3"><StatusBadge active={item.is_active} /></td>
-                  <td className="px-4 py-2">
-                    <div className="flex justify-end gap-2">
-                      {rowAction?.(item)}
-                      <Button
-                        variant="outline"
-                        size="lg"
-                        className="h-11"
-                        aria-label={`Edit ${item.name}`}
-                        onClick={() => {
-                          setEditing(item)
-                          setFormOpen(true)
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="lg"
-                        className="h-11"
-                        aria-label={`${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`}
-                        disabled={toggle.isPending}
-                        onClick={() => toggle.mutate(item)}
-                      >
-                        {item.is_active ? 'Deactivate' : 'Activate'}
-                      </Button>
-                      {item.supplier_count === 0 && (
-                        <Button
-                          variant="destructive"
-                          size="lg"
-                          className="h-11"
-                          aria-label={`Delete ${item.name}`}
-                          onClick={() => {
-                            remove.reset()
-                            setDeleting(item)
-                          }}
-                        >
-                          Delete
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable caption={title} columns={COLUMNS}>
+          {query.data.map((item) => (
+            <Row key={item.slug}>
+              <RowHeader>{item.name}</RowHeader>
+              <Cell label="URL name" className="text-muted-foreground">{item.slug}</Cell>
+              <Cell label="Suppliers" align="right">{item.supplier_count}</Cell>
+              <Cell label="Order" align="right">{item.sort_order}</Cell>
+              <Cell label="Status"><StatusBadge active={item.is_active} /></Cell>
+              <ActionsCell>
+                {rowAction?.(item)}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={rowButtonClass}
+                  aria-label={`Edit ${item.name}`}
+                  onClick={() => {
+                    setEditing(item)
+                    setFormOpen(true)
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={rowButtonClass}
+                  aria-label={`${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`}
+                  disabled={toggle.isPending}
+                  onClick={() => toggle.mutate(item)}
+                >
+                  {item.is_active ? 'Deactivate' : 'Activate'}
+                </Button>
+                {item.supplier_count === 0 && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className={rowButtonClass}
+                    aria-label={`Delete ${item.name}`}
+                    onClick={() => {
+                      remove.reset()
+                      setDeleting(item)
+                    }}
+                  >
+                    Delete
+                  </Button>
+                )}
+              </ActionsCell>
+            </Row>
+          ))}
+        </DataTable>
       )}
 
       <TaxonomyFormDialog kind={kind} noun={noun} item={editing} open={formOpen} onOpenChange={setFormOpen} />
@@ -187,6 +161,6 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </AdminPage>
   )
 }

@@ -1,0 +1,148 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as authApi from '@/lib/auth/api'
+import * as requestsApi from '@/lib/admin/event-requests-api'
+import * as reportsApi from '@/lib/admin/reports-api'
+import * as reviewApi from '@/lib/admin/review-api'
+import { formatDate, formatDateTime } from '@/lib/admin/format'
+import { createMe } from '../fixtures/me'
+import { renderRoute } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
+vi.mock('@/lib/admin/event-requests-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/event-requests-api')>()), listAdminEventRequests: vi.fn() }))
+vi.mock('@/lib/admin/reports-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/reports-api')>()), listReports: vi.fn() }))
+vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/admin/review-api')>()),
+  listVerifications: vi.fn(), getVerification: vi.fn(), deleteVerificationEvidence: vi.fn(),
+  listSuppliers: vi.fn(), getSupplierReview: vi.fn(), decideSupplier: vi.fn(), listAuditLogs: vi.fn(),
+}))
+
+const review = vi.mocked(reviewApi)
+const page = (total: number, last_page = 1) => ({ data: [], meta: { current_page: 1, last_page, per_page: 20, total } })
+const supplier = {
+  id: '01jsupplier000000000000001', name: 'Bloom Studio', slug: 'bloom-studio', status: 'pending_review', status_reason: null,
+  verification_status: 'verified', completeness_score: 80, base_location: null, categories: ['Photography'], service_count: 0, package_count: 0,
+  portfolio_count: 0, submitted_at: '2026-12-22T17:00:00Z', published_at: null,
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
+  review.listVerifications.mockResolvedValue(page(3))
+  review.listSuppliers.mockResolvedValue(page(0))
+  vi.mocked(reportsApi.listReports).mockResolvedValue(page(2))
+  vi.mocked(requestsApi.listAdminEventRequests).mockRejectedValue(new Error('not allowed'))
+})
+
+describe('admin navigation and queue counts', () => {
+  it('shows real waiting counts, and nothing for an empty or unavailable queue', async () => {
+    renderRoute('/admin')
+    const nav = screen.getByRole('navigation', { name: 'Admin' })
+    expect(await within(nav).findByRole('link', { name: 'Verification review, 3 waiting' })).toBeInTheDocument()
+    expect(await within(nav).findByRole('link', { name: 'Reports, 2 waiting' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Publication review' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Event requests' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+
+    const main = screen.getByRole('main')
+    expect(within(main).getByRole('link', { name: /Publication review.*Nothing waiting/ })).toBeInTheDocument()
+    expect(within(main).getByRole('link', { name: /^Event requests/ })).not.toHaveTextContent(/waiting/)
+  })
+
+  it('opens the menu in a dialog and closes it after choosing a page', async () => {
+    const user = userEvent.setup()
+    review.listAuditLogs.mockResolvedValue(page(0))
+    renderRoute('/admin')
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Admin menu' })).getByRole('link', { name: 'Audit logs' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Audit logs' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})
+
+describe('admin lists reach every page', () => {
+  it('pages through audit logs and starts again at page 1 for a new search', async () => {
+    const user = userEvent.setup()
+    review.listAuditLogs.mockResolvedValue({ ...page(120, 3), data: [{
+      row_ref: 'a', actor: null, actor_email: null, actor_role: null, action: 'supplier.published', auditable_type: null, auditable_ref: null,
+      reason: null, changes: { status: 'published' }, request_id: null, created_at: '2026-12-22T17:00:00Z',
+    }] })
+    renderRoute('/admin/audit-logs')
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '23 Dec 2026, 1:00 AM' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(review.listAuditLogs).toHaveBeenLastCalledWith('', 2))
+    await user.type(screen.getByLabelText('Action'), 'verification')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await waitFor(() => expect(review.listAuditLogs).toHaveBeenLastCalledWith('verification', 1))
+  })
+
+  it('pages through the publication and verification queues', async () => {
+    const user = userEvent.setup()
+    review.listSuppliers.mockResolvedValue({ ...page(21, 2), data: [supplier] })
+    review.listVerifications.mockResolvedValue(page(21, 2))
+    const view = renderRoute('/admin/publication-review')
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(review.listSuppliers).toHaveBeenLastCalledWith('pending_review', 2))
+    view.unmount()
+
+    renderRoute('/admin/verifications')
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(review.listVerifications).toHaveBeenLastCalledWith('pending', 2))
+  })
+})
+
+describe('admin decisions', () => {
+  it('names the supplier in the decision dialog and requires a reason to reject', async () => {
+    const user = userEvent.setup()
+    review.listSuppliers.mockResolvedValue({ ...page(1), data: [supplier] })
+    review.getSupplierReview.mockResolvedValue({
+      ...supplier, description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [],
+    })
+    review.decideSupplier.mockResolvedValue({ ...supplier, status: 'rejected' })
+    renderRoute('/admin/publication-review')
+    await user.click(await screen.findByRole('button', { name: 'Inspect profile' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Bloom Studio' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Reject submission' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Reject submission: Bloom Studio' })
+    const confirm = within(dialog).getByRole('button', { name: 'Reject submission' })
+    expect(confirm).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Reason'), 'Add real photos')
+    await user.click(confirm)
+    expect(review.decideSupplier).toHaveBeenCalledWith(supplier.id, 'reject', 'Add real photos')
+    expect(await screen.findByText('Submission rejected.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back to list' }))
+    expect(await screen.findByLabelText('Publication status')).toHaveValue('pending_review')
+  })
+
+  it('removes evidence through a dialog with a reason', async () => {
+    const user = userEvent.setup()
+    review.listVerifications.mockResolvedValue({ ...page(1), data: [{
+      id: '01jverification0000000000001', status: 'pending', submitted_at: null, evidence_count: 1,
+      supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', publication_status: 'draft', verification_status: 'pending' },
+    }] })
+    review.getVerification.mockResolvedValue({
+      id: '01jverification0000000000001', status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null,
+      supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', status: 'draft' },
+      evidence: [{ id: '01jevidence00000000000000001', type: 'business_page', url: 'https://example.test/b', note: null, file_name: null, mime_type: null, size_bytes: null, download_url: null }],
+    })
+    review.deleteVerificationEvidence.mockResolvedValue()
+    renderRoute('/admin/verifications')
+    await user.click(await screen.findByRole('button', { name: /Bloom Studio/ }))
+    await user.click(await screen.findByRole('button', { name: 'Remove evidence: Business page' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove evidence' })
+    await user.type(within(dialog).getByLabelText('Reason'), 'Wrong business')
+    await user.click(within(dialog).getByRole('button', { name: 'Remove evidence' }))
+    expect(review.deleteVerificationEvidence).toHaveBeenCalledWith('01jverification0000000000001', '01jevidence00000000000000001', 'Wrong business')
+    expect(await screen.findByText('Evidence removed.')).toBeInTheDocument()
+  })
+})
+
+it('formats admin dates on the Manila calendar', () => {
+  expect(formatDate('2027-02-14')).toBe('14 Feb 2027')
+  expect(formatDateTime('2026-12-22T17:00:00Z')).toBe('23 Dec 2026, 1:00 AM')
+  expect(formatDate(null)).toBe('—')
+})

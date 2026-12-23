@@ -1,11 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
+import { controlClass } from '@/components/admin/control-class'
+import { LoadingRows } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import { formatDate } from '@/lib/admin/format'
 import { adminKpisKey, getKpis, type AdminKpis } from '@/lib/admin/kpis-api'
+import { cn } from '@/lib/utils'
 
 const NOT_ENOUGH = 'Not enough data'
+/** Table columns that hold counts, right-aligned like their cells. */
+const NUMBER_COLUMNS = new Set(['Suppliers', 'Inquiries', 'Event requests', 'Searches', 'Profile views'])
 const number = (value: number) => value.toLocaleString('en-PH')
 const percent = (ratio: { value: number | null; numerator: number; denominator: number }) =>
   ratio.value === null ? NOT_ENOUGH : `${Math.round(ratio.value * 1000) / 10}%`
@@ -13,7 +20,7 @@ const of = (ratio: { numerator: number; denominator: number }) => ratio.denomina
 
 function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="rounded-md border border-border p-4">
+    <div className="rounded-lg border border-border p-4">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className={value === NOT_ENOUGH ? 'mt-1 text-base text-muted-foreground' : 'mt-1 text-2xl font-semibold tabular-nums'}>{value}</dd>
       {detail && <dd className="mt-1 text-sm text-muted-foreground">{detail}</dd>}
@@ -23,7 +30,7 @@ function Tile({ label, value, detail }: { label: string; value: string; detail?:
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="grid gap-3">
+    <section aria-labelledby={id} className="grid min-w-0 gap-4 border-t border-border pt-6">
       <h2 id={id} className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -33,19 +40,19 @@ function Section({ id, title, children }: { id: string; title: string; children:
 /** A small table, or "Not enough data" when it has no rows. */
 function Table({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="h-fit min-w-0 overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
         <caption className="px-4 py-3 text-left font-medium">{caption}</caption>
-        <thead className="bg-muted text-left"><tr>{head.map((cell) => <th key={cell} className="px-4 py-2 font-medium">{cell}</th>)}</tr></thead>
+        <thead className="bg-muted text-left"><tr>{head.map((cell) => <th key={cell} scope="col" className={cn('px-4 py-2 font-medium', NUMBER_COLUMNS.has(cell) && 'text-right')}>{cell}</th>)}</tr></thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-t border-border">
-              {row.map((cell, j) => <td key={j} className={typeof cell === 'number' ? 'px-4 py-2 tabular-nums' : 'px-4 py-2'}>{typeof cell === 'number' ? number(cell) : cell}</td>)}
+            <tr key={i} className="border-t border-border hover:bg-accent/50">
+              {row.map((cell, j) => <td key={j} className={typeof cell === 'number' ? 'px-4 py-2 text-right tabular-nums' : 'px-4 py-2'}>{typeof cell === 'number' ? number(cell) : cell}</td>)}
             </tr>
           ))}
         </tbody>
       </table>
-      {rows.length === 0 && <p className="px-4 pb-3 text-sm text-muted-foreground">{NOT_ENOUGH}</p>}
+      {rows.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">{NOT_ENOUGH}</p>}
     </div>
   )
 }
@@ -111,22 +118,20 @@ export function AdminKpisPage() {
   const query = useQuery({ queryKey: [...adminKpisKey, days], queryFn: () => getKpis(days) })
 
   return (
-    <div className="grid gap-8 px-4 py-8 sm:px-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">KPI report</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Recorded data only: no targets, benchmarks or projections. A figure with nothing to count shows “{NOT_ENOUGH}”.</p>
-      </header>
-      <label className="grid max-w-xs gap-1.5 text-sm">
-        <span className="font-medium">Period</span>
-        <select value={days} onChange={(event) => setDays(Number(event.target.value) === 90 ? 90 : 30)} className="h-11 rounded-md border border-input bg-background px-3">
-          <option value={30}>Last 30 days</option>
-          <option value={90}>Last 90 days</option>
-        </select>
-      </label>
-      {query.isPending && <p role="status" className="text-sm text-muted-foreground">Loading the report…</p>}
+    <AdminPage title="KPI report" intro={<>Recorded data only: no targets, benchmarks or projections. A figure with nothing to count shows “{NOT_ENOUGH}”.</>}>
+      <FilterBar>
+        <FilterField label="Period">
+          <select value={days} onChange={(event) => setDays(Number(event.target.value) === 90 ? 90 : 30)} className={controlClass}>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+          </select>
+        </FilterField>
+        {query.data && <p className="text-sm text-muted-foreground sm:flex sm:h-11 sm:items-center">{formatDate(query.data.from)} to {formatDate(query.data.to)}</p>}
+      </FilterBar>
+      {query.isPending && <LoadingRows label="Loading the report…" rows={6} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data && <Report data={query.data} />}
-    </div>
+    </AdminPage>
   )
 }
 

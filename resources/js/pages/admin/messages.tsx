@@ -1,5 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { AdminPage } from '@/components/admin/admin-page'
+import { controlClass, textareaClass } from '@/components/admin/control-class'
+import { Notice } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { Button } from '@/components/ui/button'
@@ -81,21 +84,15 @@ export function AdminMessagesPage() {
   }
 
   return (
-    <div className="grid max-w-2xl gap-6 px-4 py-8 sm:px-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Message suppliers</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Email a service notice to supplier accounts. Each supplier gets their own email. Do not use this for promotions.
-        </p>
-      </header>
-      {sent !== null && <p role="status" className="rounded-md border border-border bg-muted px-4 py-3 text-sm">Queued {plural(sent, 'email')}.</p>}
+    <AdminPage title="Message suppliers" intro="Email a service notice to supplier accounts. Each supplier gets their own email. Do not use this for promotions.">
+      {sent !== null && <Notice>{`Queued ${plural(sent, 'email')}.`}</Notice>}
       <FormAlert error={formError} />
-      <form className="grid gap-5" onSubmit={preview}>
-        <fieldset className="grid gap-2">
+      <form className="grid max-w-2xl gap-6" onSubmit={preview}>
+        <fieldset className="grid gap-x-4 sm:grid-cols-2">
           <legend className="mb-1 text-sm font-medium">Send to</legend>
           {AUDIENCES.map((a) => (
-            <label key={a.value} className="flex min-h-11 items-center gap-3 text-sm">
-              <input type="radio" name="audience" value={a.value} checked={audience === a.value}
+            <label key={a.value} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+              <input type="radio" name="audience" className="size-5 accent-primary" value={a.value} checked={audience === a.value}
                 onChange={() => { setAudience(a.value); setConfirmCount(null) }} />
               {a.label}
             </label>
@@ -111,7 +108,7 @@ export function AdminMessagesPage() {
             ] as const).map(([name, label, all, value, set, options]) => (
               <div key={name} className="grid gap-2">
                 <Label htmlFor={`message-${name}`}>{label}</Label>
-                <select id={`message-${name}`} value={value} className="h-11 rounded-md border border-input bg-white px-3 text-base"
+                <select id={`message-${name}`} value={value} className={controlClass}
                   aria-invalid={fieldError(name) ? true : undefined}
                   onChange={(e) => { set(e.target.value); setConfirmCount(null) }}>
                   <option value="">{all}</option>
@@ -129,7 +126,7 @@ export function AdminMessagesPage() {
             {supplier ? (
               <p className="flex items-center gap-3 text-sm">
                 <span className="font-medium">{supplier.name}</span>
-                <Button ref={changeRef} type="button" size="sm" variant="outline" onClick={() => { setSupplier(null); setConfirmCount(null) }}>Change</Button>
+                <Button ref={changeRef} type="button" size="sm" className="h-11 md:h-9" variant="outline" onClick={() => { setSupplier(null); setConfirmCount(null) }}>Change</Button>
               </p>
             ) : (
               <>
@@ -139,7 +136,7 @@ export function AdminMessagesPage() {
                 {matches.data && matches.data.length > 0 && (
                   <ul className="grid gap-1">
                     {matches.data.map((s) => (
-                      <li key={s.id}><Button type="button" variant="outline" onClick={() => setSupplier(s)}>{s.name}</Button></li>
+                      <li key={s.id}><Button type="button" variant="outline" className="h-11 max-w-full" onClick={() => setSupplier(s)}>{s.name}</Button></li>
                     ))}
                   </ul>
                 )}
@@ -156,24 +153,24 @@ export function AdminMessagesPage() {
             aria-invalid={fieldError('body') ? true : undefined}
             aria-describedby={['message-body-hint', fieldError('body') ? 'message-body-error' : ''].filter(Boolean).join(' ')}
             onChange={(e) => { setBody(e.target.value); setConfirmCount(null) }}
-            className="rounded-md border border-input bg-white px-3 py-2 text-base" />
+            className={textareaClass} />
           <p id="message-body-hint" className="text-sm text-muted-foreground">Plain text. Leave a blank line between paragraphs.</p>
           {fieldError('body') && <p id="message-body-error" className="text-sm text-destructive">{fieldError('body')}</p>}
         </div>
 
         {confirmCount === null ? (
-          <div><Button type="submit" disabled={!ready || busy}>Send</Button></div>
+          <div><Button type="submit" size="lg" disabled={!ready || busy}>Send</Button></div>
         ) : (
-          <div className="grid gap-3 rounded-md border border-border p-4">
+          <div className="grid gap-3 rounded-lg border border-primary/40 bg-accent p-4">
             <p role="status" className="text-sm font-medium">This will email {plural(confirmCount, 'supplier')}.</p>
             <div className="flex gap-3">
-              <Button ref={confirmRef} type="button" disabled={busy} onClick={send}>Confirm send</Button>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmCount(null)}>Cancel</Button>
+              <Button ref={confirmRef} type="button" size="lg" disabled={busy} onClick={send}>Confirm send</Button>
+              <Button type="button" size="lg" variant="outline" disabled={busy} onClick={() => setConfirmCount(null)}>Cancel</Button>
             </div>
           </div>
         )}
       </form>
-    </div>
+    </AdminPage>
   )
 }
 

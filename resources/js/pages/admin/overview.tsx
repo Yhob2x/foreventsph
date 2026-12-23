@@ -1,40 +1,71 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
+import { ChevronRightIcon } from 'dafyn'
+import { AdminPage } from '@/components/admin/admin-page'
+import { useAdminQueues } from '@/hooks/use-admin-queues'
 import { usePageTitle } from '@/hooks/use-page-title'
-import { adminReportsKey, listReports } from '@/lib/admin/reports-api'
 
-const SECTIONS = [
+const QUEUES = [
   { to: '/admin/verifications', title: 'Verification review', text: 'Check the evidence suppliers send that their business is real.' },
   { to: '/admin/publication-review', title: 'Publication review', text: 'Review profiles and photos before they appear publicly.' },
   { to: '/admin/reports', title: 'Reports', text: 'Photos and profiles visitors reported for review.' },
+  { to: '/admin/event-requests', title: 'Event requests', text: 'Follow up with customers, by hand when nothing matched.' },
+]
+const SECTIONS = [
+  { to: '/admin/best-of', title: 'Best of foreventsPh', text: 'The photos picked for the Home page.' },
   { to: '/admin/messages', title: 'Message suppliers', text: 'Email a notice to all suppliers, a category, an area or one supplier.' },
   { to: '/admin/taxonomy/categories', title: 'Categories', text: 'The supplier categories customers browse.' },
   { to: '/admin/taxonomy/event-types', title: 'Event types', text: 'Weddings, birthdays and other occasions suppliers serve.' },
   { to: '/admin/taxonomy/locations', title: 'Locations', text: 'Turn on places as foreventsPh expands across Negros.' },
+  { to: '/admin/kpis', title: 'KPI report', text: 'Supply, demand and discovery from recorded data.' },
+  { to: '/admin/audit-logs', title: 'Audit logs', text: 'Who did what, when and why.' },
 ]
 
-/** Admin overview (WP-1.3): review queues and taxonomy. */
+/** Admin overview (WP-1.3): what waits for a decision first, then everything else. */
 export function AdminOverviewPage() {
   usePageTitle('Admin')
-  // Same query key as the Reports page's first Open page, so the count is shared.
-  const openReports = useQuery({ queryKey: [...adminReportsKey, 'open', 1], queryFn: () => listReports('open', 1) })
-  const openCount = openReports.data?.meta.total
+  const counts = useAdminQueues()
 
   return (
-    <div className="px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-      <ul className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {SECTIONS.map((section) => (
-          <li key={section.to}>
-            <Link href={section.to} className="block h-full rounded-lg border border-border p-5 hover:bg-muted">
-              <span className="font-medium">{section.title}</span>
-              {section.to === '/admin/reports' && openCount !== undefined && <span className="ml-2 text-sm text-muted-foreground">{openCount} open</span>}
-              <span className="mt-1 block text-sm text-muted-foreground">{section.text}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <AdminPage title="Overview" intro="What is waiting for a decision, and where to manage the rest.">
+      <section aria-labelledby="queues-heading" className="grid gap-3">
+        <h2 id="queues-heading" className="text-lg font-semibold">Review queues</h2>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {QUEUES.map((queue) => {
+            const count = counts[queue.to]
+            return (
+              <li key={queue.to}>
+                <Link href={queue.to} className="flex h-full flex-col rounded-lg border border-border p-5 transition-colors hover:bg-accent/50">
+                  <span className="font-semibold">{queue.title}</span>
+                  {/* The line keeps its height while the count loads, or when it is not available. */}
+                  <span className="mt-2 flex min-h-9 items-baseline gap-2">
+                    {count !== undefined && (count > 0
+                      ? <><span className="text-3xl font-semibold tabular-nums">{count.toLocaleString('en-PH')}</span> <span className="text-sm text-muted-foreground">waiting</span></>
+                      : <span className="text-sm text-muted-foreground">Nothing waiting</span>)}
+                  </span>
+                  <span className="mt-2 text-sm text-muted-foreground">{queue.text}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+      <section aria-labelledby="manage-heading" className="grid gap-3">
+        <h2 id="manage-heading" className="text-lg font-semibold">Manage</h2>
+        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+          {SECTIONS.map((section) => (
+            <li key={section.to}>
+              <Link href={section.to} className="flex min-h-14 items-center gap-4 px-5 py-3 -outline-offset-2 transition-colors hover:bg-accent/50">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{section.title}</span>
+                  <span className="block text-sm text-muted-foreground">{section.text}</span>
+                </span>
+                <ChevronRightIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </AdminPage>
   )
 }
 

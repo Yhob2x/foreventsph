@@ -1,49 +1,70 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { AdminPage } from '@/components/admin/admin-page'
+import { Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
+import { EmptyState, LoadingRows, Pagination } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import { formatDateTime, humanize } from '@/lib/admin/format'
 import { adminAuditLogsKey, listAuditLogs } from '@/lib/admin/review-api'
+
+const COLUMNS = [{ label: 'Action' }, { label: 'Date' }, { label: 'Actor' }, { label: 'Reason' }, { label: 'Changes' }]
+const hasChanges = (changes: unknown) => !!changes && typeof changes === 'object' && Object.keys(changes).length > 0
 
 export function AdminAuditLogsPage() {
   usePageTitle('Audit logs')
   const [action, setAction] = useState('')
   const [filter, setFilter] = useState('')
-  const query = useQuery({ queryKey: [...adminAuditLogsKey, filter], queryFn: () => listAuditLogs(filter) })
+  const [page, setPage] = useState(1)
+  const query = useQuery({ queryKey: [...adminAuditLogsKey, filter, page], queryFn: () => listAuditLogs(filter, page) })
+  const apply = (value: string) => {
+    setAction(value)
+    setFilter(value.trim())
+    setPage(1)
+  }
 
   return (
-    <div className="grid gap-6 px-4 py-8 sm:px-6">
-      <header><h1 className="text-2xl font-semibold tracking-tight">Audit logs</h1><p className="mt-1 text-sm text-muted-foreground">Append-only history of administrative and system actions.</p></header>
-      <form className="flex max-w-xl gap-2" onSubmit={(event) => { event.preventDefault(); setFilter(action.trim()) }}>
-        <Input value={action} onChange={(event) => setAction(event.target.value)} placeholder="Filter by action, e.g. supplier.verification" />
-        <button type="submit" className="h-11 rounded-md border border-border px-4 text-sm font-medium">Search</button>
-      </form>
-      {query.isPending && <p className="text-sm text-muted-foreground">Loading audit events…</p>}
-      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data && (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[900px] text-sm">
-            <thead className="bg-muted text-left"><tr>
-              <th className="px-4 py-3 font-medium">Date</th><th className="px-4 py-3 font-medium">Actor</th>
-              <th className="px-4 py-3 font-medium">Action</th><th className="px-4 py-3 font-medium">Reason</th><th className="px-4 py-3 font-medium">Changes</th>
-            </tr></thead>
-            <tbody>
-              {query.data.data.map((log) => (
-                <tr key={log.row_ref} className="border-t border-border align-top">
-                  <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{log.created_at ? new Date(log.created_at).toLocaleString() : '—'}</td>
-                  <td className="px-4 py-3"><p>{log.actor ?? 'System'}</p><p className="text-xs text-muted-foreground">{log.actor_role ?? '—'}</p></td>
-                  <td className="px-4 py-3 font-medium">{log.action}</td>
-                  <td className="max-w-xs whitespace-pre-wrap px-4 py-3">{log.reason ?? '—'}</td>
-                  <td className="max-w-sm px-4 py-3"><pre className="whitespace-pre-wrap break-words text-xs">{JSON.stringify(log.changes, null, 2)}</pre></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {query.data.data.length === 0 && <p className="p-5 text-sm text-muted-foreground">No audit events found.</p>}
+    <AdminPage title="Audit logs" intro="Append-only history of administrative and system actions. Times are in Manila time.">
+      <form role="search" className="grid max-w-xl gap-1.5" onSubmit={(event) => { event.preventDefault(); apply(action) }}>
+        <Label htmlFor="audit-action">Action</Label>
+        <div className="flex gap-2">
+          <Input id="audit-action" type="search" className="h-11" value={action} onChange={(event) => setAction(event.target.value)} placeholder="supplier.verification" />
+          <Button type="submit" variant="outline" className="h-11">Search</Button>
         </div>
+      </form>
+      {query.isPending && <LoadingRows label="Loading audit events…" />}
+      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
+      {query.data?.data.length === 0 && (
+        filter
+          ? <EmptyState action={<Button variant="outline" onClick={() => apply('')}>Clear search</Button>}>No audit events match “{filter}”.</EmptyState>
+          : <EmptyState>No audit events yet.</EmptyState>
       )}
-    </div>
+      {query.data && query.data.data.length > 0 && (
+        <DataTable caption="Audit events" columns={COLUMNS}>
+          {query.data.data.map((log) => (
+            <Row key={log.row_ref}>
+              <RowHeader><span className="break-all">{log.action}</span></RowHeader>
+              <Cell label="Date" className="text-muted-foreground md:whitespace-nowrap">{formatDateTime(log.created_at)}</Cell>
+              <Cell label="Actor"><span className="max-md:text-right">{log.actor ?? 'System'}{log.actor_role && <span className="block text-xs text-muted-foreground">{humanize(log.actor_role)}</span>}</span></Cell>
+              <Cell label="Reason" className="max-w-xs"><span className="break-words whitespace-pre-wrap">{log.reason ?? '—'}</span></Cell>
+              <Cell label="Changes" className="max-w-sm">
+                {hasChanges(log.changes) ? (
+                  <details className="min-w-0">
+                    <summary className="flex min-h-11 cursor-pointer items-center font-medium text-brand-strong md:min-h-8">View changes</summary>
+                    <pre className="mt-1 text-xs break-words whitespace-pre-wrap">{JSON.stringify(log.changes, null, 2)}</pre>
+                  </details>
+                ) : '—'}
+              </Cell>
+            </Row>
+          ))}
+        </DataTable>
+      )}
+      {query.data && <Pagination meta={query.data.meta} page={page} noun={['event', 'events']} onPage={setPage} />}
+    </AdminPage>
   )
 }
 

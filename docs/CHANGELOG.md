@@ -2,6 +2,23 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - Admin UI polish (owner request)
+
+### Changed
+- Admin shell: sidebar grouped (Review, Engage, Directory, Insights) with icons and real waiting counts for the four queues; it stays in view while scrolling. Below `lg` a menu button opens the same links in a side sheet (UI_UX_GUIDELINES §8) instead of a sideways-scrolling row.
+- Overview starts with the four review queues and their counts, then everything else (Best of, KPI report and Audit logs were missing).
+- One look for all admin pages: shared header, filters, status pills, loading skeletons, empty states, pagination and success messages (`resources/js/components/admin`). Tables become stacked cards below `md` (§7). Dates read "20 Dec 2026" in Manila time (§16).
+- Publication review: a supplier's profile opens in place of the list (it used to open below the table), with tagline, social links and package prices. Verification review: on phones the submission replaces the list.
+- Every decision dialog names the supplier affected and uses an explicit verb instead of "Confirm" (§12). Matching limits moved below the event request list.
+
+### Fixed
+- Audit logs, Publication review and Verification review showed only the first page (50 / 20 / 20 rows) with no way to reach the rest; they now have pagination.
+- Removing evidence used a browser prompt that ignored a too-short reason silently; it is now a dialog. A failed evidence download now shows an error.
+- The event request follow-up dialog could be taller than the screen without scrolling.
+
+### Added
+- Tests: `admin-shell.test.tsx` (7). No API, database or permission change.
+
 ## 2026-12-23 - WP-3.6 Phase 3 QA
 
 ### Decided

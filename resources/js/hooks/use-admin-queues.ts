@@ -1,0 +1,24 @@
+import { useQuery } from '@tanstack/react-query'
+import { adminEventRequestsKey, listAdminEventRequests } from '@/lib/admin/event-requests-api'
+import { adminReportsKey, listReports } from '@/lib/admin/reports-api'
+import { adminSuppliersKey, adminVerificationKey, listSuppliers, listVerifications } from '@/lib/admin/review-api'
+
+/**
+ * How many items wait in each review queue, by page path; undefined while unknown or not allowed.
+ * The keys are those of each queue page's first view, so the data is shared and a decision on the
+ * page refreshes the count.
+ */
+export function useAdminQueues(): Record<string, number | undefined> {
+  const staleTime = 60_000
+  const verifications = useQuery({ queryKey: [...adminVerificationKey, 'list', 'pending', 1], queryFn: () => listVerifications('pending', 1), staleTime })
+  const suppliers = useQuery({ queryKey: [...adminSuppliersKey, 'list', 'pending_review', 1], queryFn: () => listSuppliers('pending_review', 1), staleTime })
+  const reports = useQuery({ queryKey: [...adminReportsKey, 'open', 1], queryFn: () => listReports('open', 1), staleTime })
+  const requests = useQuery({ queryKey: [...adminEventRequestsKey, { status: 'submitted' }, 1], queryFn: () => listAdminEventRequests({ status: 'submitted' }, 1), staleTime })
+
+  return {
+    '/admin/verifications': verifications.data?.meta.total,
+    '/admin/publication-review': suppliers.data?.meta.total,
+    '/admin/reports': reports.data?.meta.total,
+    '/admin/event-requests': requests.data?.meta.total,
+  }
+}

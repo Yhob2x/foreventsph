@@ -1,21 +1,44 @@
 import type { ReactNode } from 'react'
-import { DashboardShell } from '@/components/layout/dashboard-shell'
+import { AwardIcon, CalendarHeartIcon, ChartBarIcon, FlagIcon, HistoryIcon, HomeIcon, MailIcon, MapPinIcon, PartyPopperIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon } from 'dafyn'
+import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
+import { useAdminQueues } from '@/hooks/use-admin-queues'
 
-const NAV = [
-  { to: '/admin', label: 'Overview', end: true },
-  { to: '/admin/taxonomy/categories', label: 'Categories' },
-  { to: '/admin/taxonomy/event-types', label: 'Event types' },
-  { to: '/admin/taxonomy/locations', label: 'Locations' },
-  { to: '/admin/verifications', label: 'Verification queue' },
-  { to: '/admin/publication-review', label: 'Publication review' },
-  { to: '/admin/best-of', label: 'Best of foreventsPh' },
-  { to: '/admin/reports', label: 'Reports' },
-  { to: '/admin/event-requests', label: 'Event requests' },
-  { to: '/admin/kpis', label: 'KPI report' },
-  { to: '/admin/messages', label: 'Message suppliers' },
-  { to: '/admin/audit-logs', label: 'Audit logs' },
+const NAV: DashboardNavGroup[] = [
+  { items: [{ to: '/admin', label: 'Overview', icon: HomeIcon, end: true }] },
+  {
+    label: 'Review',
+    items: [
+      { to: '/admin/verifications', label: 'Verification review', icon: ShieldCheckIcon },
+      { to: '/admin/publication-review', label: 'Publication review', icon: StoreFrontIcon },
+      { to: '/admin/reports', label: 'Reports', icon: FlagIcon },
+      { to: '/admin/event-requests', label: 'Event requests', icon: CalendarHeartIcon },
+    ],
+  },
+  {
+    label: 'Engage',
+    items: [
+      { to: '/admin/best-of', label: 'Best of foreventsPh', icon: AwardIcon },
+      { to: '/admin/messages', label: 'Message suppliers', icon: MailIcon },
+    ],
+  },
+  {
+    label: 'Directory',
+    items: [
+      { to: '/admin/taxonomy/categories', label: 'Categories', icon: TagsIcon },
+      { to: '/admin/taxonomy/event-types', label: 'Event types', icon: PartyPopperIcon },
+      { to: '/admin/taxonomy/locations', label: 'Locations', icon: MapPinIcon },
+    ],
+  },
+  {
+    label: 'Insights',
+    items: [
+      { to: '/admin/kpis', label: 'KPI report', icon: ChartBarIcon },
+      { to: '/admin/audit-logs', label: 'Audit logs', icon: HistoryIcon },
+    ],
+  },
 ]
 
 export function AdminLayout({ children }: { children: ReactNode }) {
-  return <DashboardShell area="Admin" homeTo="/admin" signInPath="/admin/login" nav={NAV}>{children}</DashboardShell>
+  const counts = useAdminQueues()
+  return <DashboardShell area="Admin" homeTo="/admin" signInPath="/admin/login" nav={NAV} counts={counts}>{children}</DashboardShell>
 }
