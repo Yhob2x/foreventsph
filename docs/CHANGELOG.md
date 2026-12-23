@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-0.9 CI workflow and stable browser tests
+
+### Added
+- `.github/workflows/ci.yml`: on pull requests and pushes to `main`, three parallel jobs: PHP tests and Pint (PHP 8.4); lint, typecheck, Vitest and build (Node 24); Playwright in Edge. Read-only permissions, SQLite only, a throwaway `APP_KEY`, no secrets, no deployment. Actions are pinned to commit SHAs. A failed browser run uploads the HTML report with traces for 7 days. Not run on GitHub yet: it needs a push.
+- `tests/e2e/support/serve.mjs` starts the browser-test server. It loads opcache only when PHP does not have it already (built in on 8.5, a separate file on 8.4), and stops PHP when Playwright is killed, so the port is free for the next run.
+
+### Fixed
+- Browser tests timed out. Cause: every SQLite write waited for the disk (about 170 ms each on a hard disk), and one PHP process serves all tests. The throwaway database no longer waits (`synchronous=OFF`). The PWA worker, which downloaded about 100 files again in every test, is blocked in browser tests, and the first page is loaded before the tests start. Same machine, 2 workers: 4 failures in 5.7 minutes before, 88 passed in under 2 minutes in every run after. No retries or longer timeouts.
+- Playwright uses 2 workers by default instead of half the CPU cores. No application code changed.
+
 ## 2026-12-23 - Admin UI polish (owner request)
 
 ### Changed
