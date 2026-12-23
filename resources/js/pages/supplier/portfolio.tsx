@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownIcon, ArrowUpIcon, PlayIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { CollaborationsSection } from '@/components/supplier/collaborations-section'
 import { PortfolioAlbums, selectClass } from '@/components/supplier/portfolio-albums'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SectionCard } from '@/components/supplier/section-card'
@@ -169,6 +170,9 @@ export function SupplierPortfolioPage() {
         <h2 className="text-2xl font-semibold tracking-tight">Manage photos</h2>
         <p className="mt-1 text-sm text-muted-foreground">Show your best work. Only the web copies are public; your original files stay private.</p>
       </header>
+
+      {/* Invitations first, so a collaboration notice lands on them (WP-2.17); nothing shows when there are none. */}
+      <CollaborationsSection businessId={active.id} />
 
       <SectionCard id="portfolio-upload" title="Add portfolio photos" description="JPEG, PNG, WebP or HEIC, up to 50 MB each. We compress them for the web automatically.">
         <p className="mb-4 text-sm"><strong>{used}</strong> of {max === 0 ? '—' : max} photos used</p>

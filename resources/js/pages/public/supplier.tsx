@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ChevronRightIcon, ClockIcon, EyeIcon, FlagIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon, ThumbsUpIcon } from 'dafyn'
+import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { InfoRow, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
+import { CollaboratorsPopover } from '@/components/public/collaborators-popover'
 import { Count } from '@/components/public/feed-card'
 import { FadeImage } from '@/components/public/fade-image'
 import { ProfileSkeleton } from '@/components/public/skeletons'
@@ -182,7 +184,8 @@ export function SupplierPage({ slug }: { slug: string }) {
   const { hash } = window.location
   // The open viewer: an album's items, or the loose "More work" items (album null).
   const [viewer, setViewer] = useState<{ album: string | null; index: number } | null>(null)
-  const [inquiryOpen, setInquiryOpen] = useState(false)
+  // ?inquire=1 (a collaborator's Contact link, WP-2.17) opens the inquiry form once the profile loads.
+  const [inquiryOpen, setInquiryOpen] = useState(() => params.get('inquire') === '1')
   // The package a "Message about this package" button picked, so the inquiry form starts on it.
   const [interest, setInterest] = useState<string>()
   // Packages and services open in a dialog (owner 2026-12-24); old ?tab=services links still land on them.
@@ -442,6 +445,8 @@ export function SupplierPage({ slug }: { slug: string }) {
                       </span>
                     )}
                   </button>
+                  {/* Accepted credits (WP-2.17): outside the button, so it opens its own list. */}
+                  <CollaboratorsPopover owner={{ name: supplier.name, slug: supplier.slug, logo_url: supplier.logo_url ?? null }} collaborators={album.collaborators} className="mt-1" />
                 </li>
               ))}
             </ul>
@@ -489,8 +494,32 @@ export function SupplierPage({ slug }: { slug: string }) {
                 </li>
               ))}
             </ul>
-          ) : albums.length > 0 ? null : (
+          ) : albums.length > 0 || supplier.collaborations.length > 0 ? null : (
             <p className="py-16 text-center text-muted-foreground">No public portfolio images are available yet.</p>
+          )}
+          {supplier.collaborations.length > 0 && (
+            // Other suppliers' albums that credit this one (WP-2.17): their work, labelled and linked to its owner.
+            <section aria-labelledby="collaborations-heading" className="mt-10 border-t border-border pt-6">
+              <h3 id="collaborations-heading" className="text-lg font-semibold">Collaborations</h3>
+              <p className="mb-4 text-sm text-muted-foreground">Events {supplier.name} worked on with other suppliers. The work belongs to the supplier named on each album.</p>
+              <ul aria-label="Collaborations" className="grid gap-x-6 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
+                {supplier.collaborations.map((entry) => (
+                  <li key={entry.album.id}>
+                    <Link href={`/suppliers/${entry.owner.slug}${entry.album.photo ? `#photo-${entry.album.photo}` : ''}`} className="group block">
+                      <span className="block aspect-[4/3] overflow-hidden rounded bg-muted">
+                        {entry.cover?.url ? (
+                          <FadeImage src={entry.cover.url} srcSet={entry.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover group-hover:scale-[1.02] group-focus-visible:scale-[1.02]" />
+                        ) : (
+                          <span className="flex h-full items-center justify-center text-muted-foreground"><AlbumIcon aria-hidden="true" className="size-8" /></span>
+                        )}
+                      </span>
+                      <span className="mt-2 block truncate font-semibold group-hover:underline">{entry.album.title}</span>
+                      <span className="block truncate text-sm text-muted-foreground">by {entry.owner.name}{entry.role ? ` · ${entry.role}` : ''}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </section>
       )}

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
+import { collaboratorSchema } from '@/lib/public/discovery'
 
 /** Mirrors App\Http\Controllers\Api\Public\PortfolioFeedController (WP-1.15; counts WP-2.3). */
 const feedItemSchema = z.object({
@@ -12,6 +13,8 @@ const feedItemSchema = z.object({
   views: z.number().int().nonnegative().default(0),
   appreciated: z.boolean().default(false),
   album: z.object({ title: z.string() }).nullable().optional(),
+  // Accepted credits on the photo's album (WP-2.17).
+  collaborators: z.array(collaboratorSchema).optional(),
   supplier: z.object({
     slug: z.string(),
     name: z.string(),

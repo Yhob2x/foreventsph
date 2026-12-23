@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { fieldClass } from '@/components/supplier/field-class'
+import { AlbumCreditsDialog } from '@/components/supplier/album-credits-dialog'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -30,6 +31,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
   const albums = albumsQuery.data ?? []
   const [editing, setEditing] = useState<{ album: PortfolioAlbum | null; form: AlbumInput } | null>(null)
   const [deleting, setDeleting] = useState<PortfolioAlbum | null>(null)
+  const [crediting, setCrediting] = useState<PortfolioAlbum | null>(null)
   const refresh = async () => {
     await Promise.all([albumsKey(businessId), portfolioKey(businessId)].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   }
@@ -91,6 +93,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
               <Button type="button" variant="outline" className={control} disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)} aria-label={`Move ${album.title} up`}>↑</Button>
               <Button type="button" variant="outline" className={control} disabled={index === albums.length - 1 || reorder.isPending} onClick={() => move(index, 1)} aria-label={`Move ${album.title} down`}>↓</Button>
               <Button type="button" variant="outline" className={control} onClick={() => open(album)}>Edit album</Button>
+              <Button type="button" variant="outline" className={control} onClick={() => setCrediting(album)}>Credits</Button>
               <Button type="button" variant="destructive" className={control} onClick={() => { remove.reset(); setDeleting(album) }}>Delete</Button>
             </li>
           ))}
@@ -119,6 +122,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
         </DialogContent>
       </Dialog>
 
+      {crediting && <AlbumCreditsDialog businessId={businessId} album={crediting} onClose={() => setCrediting(null)} />}
       <Dialog open={!!deleting} onOpenChange={(isOpen) => { if (!isOpen) setDeleting(null) }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

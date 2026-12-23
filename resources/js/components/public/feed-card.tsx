@@ -1,6 +1,7 @@
 import { EyeIcon, ThumbsUpIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
+import { CollaboratorsPopover } from '@/components/public/collaborators-popover'
 import { FadeImage } from '@/components/public/fade-image'
 import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
@@ -50,7 +51,12 @@ export function FeedCard({ item, onOpen }: { item: FeedItem; onOpen?: () => void
         <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-foreground text-xs font-bold text-white">
           {item.supplier.logo_url ? <img src={item.supplier.logo_url} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : item.supplier.name.charAt(0).toUpperCase()}
         </span>
-        <Link href={profile} className="min-w-0 truncate text-sm font-bold hover:underline">{item.supplier.name}</Link>
+        {item.collaborators?.length ? (
+          // Behance "Multiple Owners" (WP-2.17): the owner plus accepted credits on this photo's album.
+          <CollaboratorsPopover owner={{ name: item.supplier.name, slug: item.supplier.slug, logo_url: item.supplier.logo_url }} collaborators={item.collaborators} className="min-w-0" />
+        ) : (
+          <Link href={profile} className="min-w-0 truncate text-sm font-bold hover:underline">{item.supplier.name}</Link>
+        )}
         <span className="ml-auto flex shrink-0 items-center gap-3 text-xs font-semibold text-muted-foreground">
           <Count n={item.appreciations} label="appreciations" icon={<ThumbsUpIcon aria-hidden="true" className="size-4" />} />
           <Count n={item.views} label="views" wide icon={<EyeIcon aria-hidden="true" className="size-4" />} />
