@@ -1,0 +1,114 @@
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useId, useState, type FormEvent } from 'react'
+import { FormAlert } from '@/components/auth/form-alert'
+import { ReportDialog } from '@/components/public/report-dialog'
+import { Button } from '@/components/ui/button'
+import { toApiError } from '@/lib/api'
+import { listInquiryMessages, MESSAGE_MAX_LENGTH, sendInquiryMessage, threadKey, threadListKey, type InquiryMessage, type ThreadRef } from '@/lib/inquiry-messages'
+import type { ThreadSummary } from '@/lib/inquiry-thread-summary'
+import { cn } from '@/lib/utils'
+
+const formatWhen = (value: string | null) =>
+  value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : ''
+
+type Props = { thread: ThreadRef; summary: NonNullable<ThreadSummary>; /** Who is on the other side. */ otherName: string; defaultOpen?: boolean }
+
+/** Messages inside one inquiry (WP-2.6), the same for the customer and the supplier. Loads only when opened. */
+export function InquiryThread({ thread, summary, otherName, defaultOpen = false }: Props) {
+  const [open, setOpen] = useState(defaultOpen)
+  const id = useId()
+
+  return (
+    <div className="mt-4">
+      <Button type="button" variant="outline" className="h-11 px-4" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        {open ? 'Hide messages' : summary.total > 0 ? `Messages (${summary.total})` : 'Messages'}
+        {!open && summary.unread > 0 && <span className="ml-2 rounded-full bg-brand-subtle px-2 text-xs font-semibold text-brand-strong">{summary.unread} new</span>}
+      </Button>
+      <div id={id} hidden={!open}>{open && <OpenThread thread={thread} unread={summary.unread} otherName={otherName} />}</div>
+    </div>
+  )
+}
+
+function OpenThread({ thread, unread, otherName }: { thread: ThreadRef; unread: number; otherName: string }) {
+  const client = useQueryClient()
+  const hintId = useId()
+  const [body, setBody] = useState('')
+  const [reporting, setReporting] = useState<InquiryMessage | null>(null)
+  const query = useInfiniteQuery({
+    queryKey: threadKey(thread),
+    queryFn: async ({ pageParam }) => {
+      const page = await listInquiryMessages(thread, pageParam)
+      // Loading marked them read, so the list's "new" count is out of date.
+      if (unread > 0) void client.invalidateQueries({ queryKey: threadListKey(thread) })
+      return page
+    },
+    initialPageParam: 1,
+    getNextPageParam: ({ meta }) => (meta.current_page < meta.last_page ? meta.current_page + 1 : undefined),
+  })
+  const refresh = () => Promise.all([
+    client.invalidateQueries({ queryKey: threadKey(thread) }),
+    client.invalidateQueries({ queryKey: threadListKey(thread) }),
+  ])
+  const send = useMutation({
+    mutationFn: () => sendInquiryMessage(thread, body.trim()),
+    onSuccess: () => {
+      setBody('')
+      return refresh()
+    },
+    // The supplier may have closed the inquiry meanwhile: show the thread as it is now.
+    onError: (error) => { if (toApiError(error).status === 409) void refresh() },
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (body.trim() && !send.isPending) send.mutate()
+  }
+
+  if (query.isPending) return <p role="status" className="mt-4 text-sm text-muted-foreground">Loading messages…</p>
+  if (query.isError) return <div className="mt-4"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
+
+  // The API is newest first; a conversation reads oldest first. A message sent meanwhile can repeat across pages.
+  const messages = [...new Map(query.data.pages.flatMap((page) => page.data).map((message) => [message.id, message])).values()].reverse()
+
+  return (
+    <section aria-label={`Messages with ${otherName}`} className="mt-4 rounded-lg border border-border p-4">
+      {query.hasNextPage && (
+        <Button type="button" variant="ghost" className="mb-3 h-11 px-4" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          {query.isFetchingNextPage ? 'Loading…' : 'Show earlier messages'}
+        </Button>
+      )}
+      {messages.length === 0 ? <p className="text-sm text-muted-foreground">No messages yet.</p> : (
+        <ol className="grid gap-3">
+          {messages.map((message) => {
+            const mine = message.from === thread.side
+            return (
+              <li key={message.id} className={cn('max-w-[85%] min-w-0 rounded-lg px-4 py-2 text-sm', mine ? 'justify-self-end bg-brand-subtle' : 'justify-self-start bg-muted')}>
+                <p className="text-xs text-muted-foreground"><span className="font-semibold text-foreground">{mine ? 'You' : otherName}</span> · {formatWhen(message.created_at)}</p>
+                {message.removed
+                  ? <p className="mt-1 text-muted-foreground italic">Message removed by foreventsPh</p>
+                  : <p className="mt-1 leading-6 break-words whitespace-pre-wrap">{message.body}</p>}
+                {!mine && !message.removed && (
+                  <button type="button" onClick={() => setReporting(message)} className="inline-flex min-h-11 items-center text-xs text-muted-foreground underline hover:text-foreground">Report message</button>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      {query.data.pages[0].meta.can_send ? (
+        <form onSubmit={submit} className="mt-4 grid gap-2">
+          <label className="block text-sm font-medium">
+            Write a message
+            <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={MESSAGE_MAX_LENGTH} rows={3} aria-describedby={hintId}
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:text-sm" />
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p id={hintId} className="text-xs text-muted-foreground">Text only. {body.length} of {MESSAGE_MAX_LENGTH} characters.</p>
+            <Button type="submit" className="h-11 px-6" disabled={!body.trim() || send.isPending}>{send.isPending ? 'Sending…' : 'Send message'}</Button>
+          </div>
+        </form>
+      ) : <p className="mt-4 text-sm text-muted-foreground">This inquiry no longer takes messages.</p>}
+      {send.isError && <div className="mt-3"><FormAlert error={toApiError(send.error)} /></div>}
+      {reporting && <ReportDialog target={{ type: 'inquiry_message', id: reporting.id }} subject="this message" onClose={() => setReporting(null)} />}
+    </section>
+  )
+}

@@ -34,12 +34,16 @@ class InAppNotice extends Notification
         return ['type' => $this->type, 'title' => $this->title, 'body' => $this->body, 'link' => $this->link];
     }
 
-    /** Active, accepted members of the business only (BR-173 analogue: same visibility as the supplier area). */
-    public static function toSupplier(Supplier $supplier, string $type, string $title, string $body, string $tab): void
+    /**
+     * Active, accepted members of the business only (BR-173 analogue: same visibility as the supplier area).
+     *
+     * @param  array<string, string>  $query  extra link parameters
+     */
+    public static function toSupplier(Supplier $supplier, string $type, string $title, string $body, string $tab, array $query = []): void
     {
         $members = $supplier->members()->wherePivotNotNull('accepted_at')->where('users.status', UserStatus::Active)->get();
         // The /supplier/{tab}?business= redirect survives slug changes.
-        Notifier::send($members, new self($type, $title, $body, rtrim("/supplier/{$tab}", '/')."?business={$supplier->ulid}"));
+        Notifier::send($members, new self($type, $title, $body, rtrim("/supplier/{$tab}", '/').'?'.http_build_query(['business' => $supplier->ulid, ...$query])));
     }
 
     /** The customer only while their account is active. */

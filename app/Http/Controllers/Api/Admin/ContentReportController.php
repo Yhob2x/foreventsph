@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\ContentReportStatus;
+use App\Enums\ContentReportTarget;
 use App\Http\Controllers\Controller;
 use App\Models\ContentReport;
 use App\Services\Moderation\ContentReportService;
+use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -24,15 +26,15 @@ class ContentReportController extends Controller
         ]);
         $page = ContentReport::query()
             ->where('status', $filters['status'] ?? ContentReportStatus::Open->value)
-            ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed()->with('mediaAsset')])
+            ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed()->with('mediaAsset'), 'inquiryMessage' => fn ($q) => $q->withTrashed()])
             ->latest()->orderByDesc('id')->paginate(20);
 
         // Unresolved reports per target, for the "N open reports" hint on each card.
         $open = ContentReport::query()->whereIn('status', ContentReportService::UNRESOLVED)
             ->whereIn('supplier_id', $page->getCollection()->pluck('supplier_id')->unique())
-            ->selectRaw('target_type, supplier_id, portfolio_item_id, count(*) as total')
-            ->groupBy('target_type', 'supplier_id', 'portfolio_item_id')->get()
-            ->mapWithKeys(fn ($row) => [$this->targetKey($row->target_type, $row->supplier_id, $row->portfolio_item_id) => (int) $row->total]);
+            ->selectRaw('target_type, supplier_id, portfolio_item_id, inquiry_message_id, count(*) as total')
+            ->groupBy('target_type', 'supplier_id', 'portfolio_item_id', 'inquiry_message_id')->get()
+            ->mapWithKeys(fn ($row) => [$this->targetKey($row) => (int) $row->total]);
 
         return response()->json([
             'data' => $page->getCollection()->map(fn (ContentReport $report) => $this->summary($report, $open))->all(),
@@ -45,6 +47,16 @@ class ContentReportController extends Controller
         ]);
     }
 
+    /** The reported private message (WP-2.6): that one message only, and every read is audited (US-M18-01). */
+    public function message(Request $request, ContentReport $report, AuditLogger $audit): JsonResponse
+    {
+        abort_if($report->target_type !== ContentReportTarget::InquiryMessage, 404);
+        $message = $report->inquiryMessage()->withTrashed()->firstOrFail();
+        $audit->record('content_report.message_viewed', $request->user(), $report, changes: ['message_id' => $message->ulid]);
+
+        return response()->json(['data' => ['body' => $message->body]]);
+    }
+
     public function dismiss(Request $request, ContentReport $report): JsonResponse
     {
         $data = $request->validate(['note' => ['required', 'string', 'min:5', 'max:2000']]);
@@ -55,7 +67,7 @@ class ContentReportController extends Controller
     public function action(Request $request, ContentReport $report): JsonResponse
     {
         $data = $request->validate([
-            'action' => ['required', Rule::in(['remove_item', 'suspend_supplier'])],
+            'action' => ['required', Rule::in(['remove_item', 'remove_message', 'suspend_supplier'])],
             'note' => ['required', 'string', 'min:5', 'max:2000'],
         ]);
 
@@ -67,9 +79,9 @@ class ContentReportController extends Controller
         return response()->json(['data' => ['resolved_count' => $count]]);
     }
 
-    private function targetKey(mixed $type, mixed $supplierId, mixed $itemId): string
+    private function targetKey(ContentReport $report): string
     {
-        return ($type instanceof \BackedEnum ? $type->value : $type).'|'.$supplierId.'|'.($itemId ?? '');
+        return implode('|', [$report->target_type->value, $report->supplier_id, $report->portfolio_item_id, $report->inquiry_message_id]);
     }
 
     private function summary(ContentReport $report, Collection $open): array
@@ -77,6 +89,7 @@ class ContentReportController extends Controller
         $supplier = $report->supplier;
         $item = $report->portfolioItem;
         $variants = $item?->mediaAsset?->publicVariants() ?? [];
+        $message = $report->inquiryMessage;
         $thumb = $variants['thumb'] ?? $variants['card'] ?? null;
 
         return [
@@ -88,7 +101,7 @@ class ContentReportController extends Controller
             'created_at' => $report->created_at?->toIso8601String(),
             'resolved_at' => $report->resolved_at?->toIso8601String(),
             'resolution_note' => $report->resolution_note,
-            'open_reports_on_target' => $open->get($this->targetKey($report->target_type, $report->supplier_id, $report->portfolio_item_id), 0),
+            'open_reports_on_target' => $open->get($this->targetKey($report), 0),
             'target' => [
                 'type' => $report->target_type->value,
                 'supplier' => $supplier === null ? null : [
@@ -100,6 +113,13 @@ class ContentReportController extends Controller
                     'caption' => $item->caption,
                     'thumb_url' => $thumb['url'] ?? null,
                     'moderation_status' => $item->moderation_status->value,
+                ],
+                // Without the text: that needs the audited message endpoint.
+                'message' => $message === null ? null : [
+                    'id' => $message->ulid,
+                    'from' => $message->sender_role->value,
+                    'sent_at' => $message->created_at?->toIso8601String(),
+                    'removed' => $message->trashed(),
                 ],
             ],
         ];

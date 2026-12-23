@@ -12,6 +12,7 @@ use App\Http\Requests\Api\Account\UpdateAccountRequest;
 use App\Http\Resources\MeResource;
 use App\Models\ContentReport;
 use App\Models\EventRequest;
+use App\Models\InquiryMessage;
 use App\Models\LeadDistribution;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
@@ -88,9 +89,9 @@ class AccountController extends Controller
                     'supplier' => $row->name,
                     'appreciated_at' => $row->created_at ? Carbon::parse($row->created_at)->toIso8601String() : null,
                 ])->values()->all(),
-            // Inquiries the user sent while signed in (WP-2.6): only what they entered themselves.
+            // Inquiries the user sent while signed in (WP-2.6): what they entered, and the messages of both sides.
             'inquiries' => SupplierInquiry::query()->where('customer_user_id', $user->id)
-                ->with(['eventType', 'location', 'supplier' => fn ($q) => $q->withTrashed()])
+                ->with(['eventType', 'location', 'supplier' => fn ($q) => $q->withTrashed(), 'messages' => fn ($q) => $q->withTrashed()->orderBy('created_at')->orderBy('id')])
                 ->orderByDesc('created_at')->orderByDesc('id')->get()
                 ->map(fn (SupplierInquiry $inquiry) => [
                     'id' => $inquiry->ulid,
@@ -106,6 +107,14 @@ class AccountController extends Controller
                     'message' => $inquiry->message,
                     'status' => $inquiry->is_spam_flagged ? InquiryStatus::New->value : $inquiry->status?->value,
                     'sent_at' => $inquiry->created_at?->toIso8601String(),
+                    'messages' => $inquiry->messages->map(fn (InquiryMessage $message) => [
+                        'id' => $message->ulid,
+                        'from' => $message->sender_role->value,
+                        // A removed message keeps its text here only for the person who wrote it.
+                        'body' => $message->trashed() && $message->sender_user_id !== $user->id ? null : $message->body,
+                        'removed' => $message->trashed(),
+                        'sent_at' => $message->created_at?->toIso8601String(),
+                    ])->values()->all(),
                 ])->values()->all(),
             // Event requests (WP-2.5): what the customer entered, the consent time and the status.
             'event_requests' => $user->eventRequests()->with(['eventType', 'location', 'categories'])
@@ -146,13 +155,14 @@ class AccountController extends Controller
             ])->values()->all(),
             // Content reports the user filed while signed in (WP-2.11): what they entered and the status; never the admin's note.
             'content_reports' => ContentReport::query()->where('reporter_user_id', $user->id)
-                ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed()])
+                ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed(), 'inquiryMessage' => fn ($q) => $q->withTrashed()])
                 ->orderByDesc('created_at')->orderByDesc('id')->get()
                 ->map(fn (ContentReport $report) => [
                     'id' => $report->ulid,
                     'target_type' => $report->target_type->value,
                     'supplier' => $report->supplier?->name,
                     'photo_id' => $report->portfolioItem?->ulid,
+                    'message_id' => $report->inquiryMessage?->ulid,
                     'reason' => $report->reason->value,
                     'details' => $report->details,
                     'reporter_email' => $report->reporter_email,

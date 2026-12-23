@@ -12,7 +12,7 @@ export const REPORT_REASONS = [
 ] as const
 
 export type ReportReason = (typeof REPORT_REASONS)[number]['value']
-export type ReportTarget = { type: 'portfolio_item'; id: string } | { type: 'supplier'; slug: string }
+export type ReportTarget = { type: 'portfolio_item' | 'inquiry_message'; id: string } | { type: 'supplier'; slug: string }
 export type ReportInput = { target: ReportTarget; reason: ReportReason; details?: string; reporter_email?: string }
 
 /** POST /reports. The server answers 202 also for a repeat report; it never says whether one existed. */

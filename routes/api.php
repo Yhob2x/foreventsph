@@ -103,6 +103,9 @@ Route::prefix('v1')
             Route::patch('/me', [AccountController::class, 'update'])->name('me.update');
             Route::get('/me/export', [AccountController::class, 'export'])->name('me.export');
             Route::get('/me/inquiries', [MyInquiryController::class, 'index'])->name('me.inquiries.index');
+            // Inquiry messages (WP-2.6): the linked customer only.
+            Route::get('/me/inquiries/{inquiry}/messages', [MyInquiryController::class, 'messages'])->name('me.inquiries.messages.index');
+            Route::post('/me/inquiries/{inquiry}/messages', [MyInquiryController::class, 'sendMessage'])->middleware('throttle:inquiry-messages')->name('me.inquiries.messages.store');
             Route::get('/me/notifications', [MyNotificationController::class, 'index'])->name('me.notifications.index');
             Route::get('/me/notifications/unread-count', [MyNotificationController::class, 'unreadCount'])->name('me.notifications.unread-count');
             Route::post('/me/notifications/read-all', [MyNotificationController::class, 'readAll'])->name('me.notifications.read-all');
@@ -162,6 +165,8 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
                 Route::get('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'show'])->name('inquiries.show');
                 Route::patch('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');
+                Route::get('/{supplier:ulid}/inquiries/{inquiry}/messages', [InquiryController::class, 'messages'])->name('inquiries.messages.index');
+                Route::post('/{supplier:ulid}/inquiries/{inquiry}/messages', [InquiryController::class, 'sendMessage'])->middleware('throttle:inquiry-messages')->name('inquiries.messages.store');
                 // Lead inbox (WP-3.2): limited fields, no customer contact (§8.5).
                 Route::get('/{supplier:ulid}/leads', [LeadController::class, 'index'])->name('leads.index');
                 Route::get('/{supplier:ulid}/leads/{lead}', [LeadController::class, 'show'])->name('leads.show');
@@ -254,6 +259,7 @@ Route::prefix('v1')
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');
                 // Content reports (WP-2.11).
                 Route::get('/reports', [AdminContentReportController::class, 'index'])->name('reports.index');
+                Route::get('/reports/{report:ulid}/message', [AdminContentReportController::class, 'message'])->name('reports.message');
                 Route::post('/reports/{report:ulid}/dismiss', [AdminContentReportController::class, 'dismiss'])->name('reports.dismiss');
                 Route::post('/reports/{report:ulid}/action', [AdminContentReportController::class, 'action'])->name('reports.action');
             });

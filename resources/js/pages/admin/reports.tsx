@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/admin/format'
-import { adminReportsKey, decideReport, listReports, type AdminReport, type ReportDecision, type ReportStatus } from '@/lib/admin/reports-api'
+import { adminReportsKey, decideReport, listReports, readReportedMessage, type AdminReport, type ReportDecision, type ReportStatus } from '@/lib/admin/reports-api'
 import { REPORT_REASONS } from '@/lib/public/reports'
 
 const STATUSES: { value: ReportStatus; label: string }[] = [
@@ -22,12 +22,26 @@ const STATUSES: { value: ReportStatus; label: string }[] = [
 const DECISION: Record<ReportDecision, { title: string; text: string; confirm: string }> = {
   dismiss: { title: 'Dismiss report', text: 'Nothing changes for the supplier. Other open reports on the same target are dismissed too.', confirm: 'Dismiss' },
   remove_item: { title: 'Remove photo', text: 'The item disappears from the public feed and profile. The supplier sees it marked “Removed by foreventsPh”.', confirm: 'Remove photo' },
+  remove_message: { title: 'Remove message', text: 'Both sides see “Message removed by foreventsPh” instead of the text. The sender is told it was removed, not who reported it.', confirm: 'Remove message' },
   suspend_supplier: { title: 'Suspend supplier', text: 'The whole profile goes offline. The supplier sees this note as the suspension reason.', confirm: 'Suspend supplier' },
 }
 const reasonLabel = (value: string) => REPORT_REASONS.find((item) => item.value === value)?.label ?? value
 
+/** The text loads only on request, because each read of a private message is recorded. */
+function ReportedMessage({ report }: { report: AdminReport }) {
+  const read = useMutation({ mutationFn: () => readReportedMessage(report.id) })
+  if (read.isSuccess) return <blockquote className="rounded bg-muted px-3 py-2 break-words whitespace-pre-line">{read.data}</blockquote>
+  return (
+    <div className="grid justify-items-start gap-2">
+      <Button size="sm" variant="outline" className="h-11 md:h-9" disabled={read.isPending} onClick={() => read.mutate()}>{read.isPending ? 'Loading…' : 'Read message'}</Button>
+      <p className="text-muted-foreground">Private message. Reading it is recorded in the audit log.</p>
+      {read.isError && <FormAlert error={toApiError(read.error)} />}
+    </div>
+  )
+}
+
 function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (decision: ReportDecision) => void }) {
-  const { supplier, item } = report.target
+  const { supplier, item, message } = report.target
   const unresolved = report.status === 'open' || report.status === 'in_review'
   return (
     <li className="flex flex-col gap-4 rounded-lg border border-border p-4 sm:flex-row sm:p-5">
@@ -41,24 +55,27 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
         <p className="text-base font-semibold">{reasonLabel(report.reason)}</p>
         <p>
-          {item ? (item.type === 'video_link' ? 'Video' : 'Photo') : 'Profile'}
+          {item ? (item.type === 'video_link' ? 'Video' : 'Photo') : message ? (message.from === 'supplier' ? 'Message from the supplier' : 'Message from a customer to') : 'Profile'}
           {' · '}
           {supplier ? <a href={`/suppliers/${supplier.slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{supplier.name}</a> : 'Deleted supplier'}
         </p>
         <div className="flex flex-wrap gap-2 empty:hidden">
           {supplier && supplier.status !== 'published' && <StatusPill status={supplier.status} label={`Supplier ${supplier.status.replaceAll('_', ' ')}`} />}
           {item && item.moderation_status !== 'approved' && <StatusPill status={item.moderation_status} label={`Item ${item.moderation_status.replaceAll('_', ' ')}`} />}
+          {message?.removed && <StatusPill status="removed" label="Message removed" />}
         </div>
         {item?.caption && <p className="truncate text-muted-foreground">{item.caption}</p>}
+        {message && <ReportedMessage report={report} />}
         {report.details && <p className="break-words whitespace-pre-line">{report.details}</p>}
         <p className="break-words text-muted-foreground">{report.reporter_email ?? 'No reporter email'} · {formatDateTime(report.created_at)}</p>
-        {unresolved && report.open_reports_on_target > 1 && <p className="font-medium text-warning">{report.open_reports_on_target} open reports on this {item ? 'item' : 'profile'}</p>}
+        {unresolved && report.open_reports_on_target > 1 && <p className="font-medium text-warning">{report.open_reports_on_target} open reports on this {item ? 'item' : message ? 'message' : 'profile'}</p>}
         {report.resolution_note && <p className="break-words"><span className="font-medium">Decision:</span> {report.resolution_note}</p>}
         {unresolved && (
           <div className="mt-auto flex flex-wrap gap-2 pt-3">
             <Button size="sm" variant="outline" className="h-11 md:h-9" onClick={() => onDecide('dismiss')}>Dismiss</Button>
             {item && item.moderation_status !== 'removed' && <Button size="sm" variant="destructive" className="h-11 md:h-9" onClick={() => onDecide('remove_item')}>Remove photo</Button>}
-            {supplier && <Button size="sm" variant="destructive" className="h-11 md:h-9" onClick={() => onDecide('suspend_supplier')}>Suspend supplier</Button>}
+            {message && !message.removed && <Button size="sm" variant="destructive" className="h-11 md:h-9" onClick={() => onDecide('remove_message')}>Remove message</Button>}
+            {supplier && message?.from !== 'customer' && <Button size="sm" variant="destructive" className="h-11 md:h-9" onClick={() => onDecide('suspend_supplier')}>Suspend supplier</Button>}
           </div>
         )}
       </div>
@@ -66,7 +83,7 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
   )
 }
 
-/** Content reports (WP-2.11): visitors' reports on photos and profiles, newest first. */
+/** Content reports (WP-2.11): reports on photos, profiles and inquiry messages (WP-2.6), newest first. */
 export function AdminReportsPage() {
   usePageTitle('Reports')
   const client = useQueryClient()
@@ -83,10 +100,11 @@ export function AdminReportsPage() {
       void client.invalidateQueries({ queryKey: adminReportsKey })
     },
   })
-  const affected = pending?.report.target.supplier?.name
+  const target = pending?.report.target
+  const affected = target?.supplier && (target.message?.from === 'customer' ? `Customer's message to ${target.supplier.name}` : target.supplier.name)
 
   return (
-    <AdminPage title="Reports" intro="Photos and profiles visitors reported. Reporter emails are for admins only; never share them with the supplier.">
+    <AdminPage title="Reports" intro="Photos, profiles and inquiry messages people reported. Reporter emails are for admins only; never share them with the supplier or the sender.">
       <FilterBar>
         <FilterField label="Status">
           <select value={status} onChange={(event) => { setStatus(event.target.value as ReportStatus); setPage(1); setDone('') }} className={controlClass}>

@@ -36,4 +36,10 @@ class ContentReport extends Model
     {
         return $this->belongsTo(PortfolioItem::class);
     }
+
+    /** @return BelongsTo<InquiryMessage, $this> */
+    public function inquiryMessage(): BelongsTo
+    {
+        return $this->belongsTo(InquiryMessage::class);
+    }
 }

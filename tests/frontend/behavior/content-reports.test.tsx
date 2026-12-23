@@ -13,7 +13,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<
 vi.mock('@/lib/public/discovery', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/discovery')>()), getSupplier: vi.fn() }))
 vi.mock('@/lib/public/appreciations', () => ({ setAppreciated: vi.fn(async () => {}), recordView: vi.fn(async () => {}) }))
 vi.mock('@/lib/public/reports', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/reports')>()), submitReport: vi.fn() }))
-vi.mock('@/lib/admin/reports-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/reports-api')>()), listReports: vi.fn(), decideReport: vi.fn() }))
+vi.mock('@/lib/admin/reports-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/reports-api')>()), listReports: vi.fn(), decideReport: vi.fn(), readReportedMessage: vi.fn() }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listCategories: vi.fn(async () => []), listLocations: vi.fn(async () => []) }))
 
 const supplier = discovery.supplierSchema.parse({
@@ -76,6 +76,7 @@ const report: adminReports.AdminReport = {
     type: 'portfolio_item',
     supplier: { id: '01jsupplier000000000000001', name: 'Bloom Studio', slug: 'bloom-studio', status: 'published' },
     item: { id: '01jfake0000000000000000099', type: 'image', caption: 'Garden', thumb_url: 'https://example.test/t.webp', moderation_status: 'approved' },
+    message: null,
   },
 }
 
@@ -121,5 +122,31 @@ describe('Admin Reports page (WP-2.11)', () => {
 
     await user.selectOptions(screen.getByLabelText('Status'), 'dismissed')
     await waitFor(() => expect(adminReports.listReports).toHaveBeenLastCalledWith('dismissed', 1))
+  })
+
+  it('reads a reported message on request and removes it; only a supplier’s message can suspend', async () => {
+    const message = (id: string, from: 'supplier' | 'customer'): adminReports.AdminReport => ({
+      ...report, id, reason: 'inappropriate', details: null, open_reports_on_target: 1,
+      target: { ...report.target, type: 'inquiry_message', item: null, message: { id: `m-${id}`, from, sent_at: '2026-12-22T10:00:00+08:00', removed: false } },
+    })
+    vi.mocked(adminReports.listReports).mockResolvedValue({ data: [message('r1', 'supplier'), message('r2', 'customer')], meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 } })
+    vi.mocked(adminReports.readReportedMessage).mockResolvedValue('Rude words')
+    const user = userEvent.setup()
+    renderRoute('/admin/reports')
+    const [fromSupplier, fromCustomer] = (await screen.findAllByRole('button', { name: 'Read message' })).map((button) => button.closest('li') as HTMLElement)
+    expect(adminReports.readReportedMessage).not.toHaveBeenCalled()
+    expect(within(fromSupplier).getByRole('button', { name: 'Suspend supplier' })).toBeInTheDocument()
+    expect(within(fromCustomer).queryByRole('button', { name: 'Suspend supplier' })).not.toBeInTheDocument()
+    expect(within(fromCustomer).queryByRole('button', { name: 'Remove photo' })).not.toBeInTheDocument()
+
+    await user.click(within(fromSupplier).getByRole('button', { name: 'Read message' }))
+    expect(await within(fromSupplier).findByText('Rude words')).toBeInTheDocument()
+    expect(adminReports.readReportedMessage).toHaveBeenCalledWith('r1')
+
+    await user.click(within(fromSupplier).getByRole('button', { name: 'Remove message' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove message' })
+    await user.type(within(dialog).getByLabelText('Note'), 'Abusive words')
+    await user.click(within(dialog).getByRole('button', { name: 'Remove message' }))
+    await waitFor(() => expect(adminReports.decideReport).toHaveBeenCalledWith('r1', 'remove_message', 'Abusive words'))
   })
 })
