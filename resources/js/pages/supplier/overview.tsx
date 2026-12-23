@@ -4,6 +4,7 @@ import { ChevronRightIcon } from 'dafyn'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { PublishCard } from '@/components/supplier/publish-card'
+import { RecognitionSection } from '@/components/supplier/recognition-section'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
@@ -278,6 +279,7 @@ export function SupplierOverviewPage() {
       {business && (
         <>
           <NextStepsSection businessId={business.id} slug={business.slug} />
+          <RecognitionSection businessId={business.id} slug={business.slug} />
           <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} />
           <PlanSection businessId={business.id} />
           {billing.data && <UpgradeBand billing={billing.data} slug={business.slug} />}

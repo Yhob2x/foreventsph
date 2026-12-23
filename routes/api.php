@@ -56,6 +56,7 @@ use App\Http\Controllers\Api\Supplier\PortfolioController;
 use App\Http\Controllers\Api\Supplier\PromoDesignController;
 use App\Http\Controllers\Api\Supplier\PromoTemplateController;
 use App\Http\Controllers\Api\Supplier\ProposalController;
+use App\Http\Controllers\Api\Supplier\RecognitionController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Supplier\StatsController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
@@ -178,6 +179,8 @@ Route::prefix('v1')
                 Route::put('/{supplier:ulid}/attributes', [AttributeController::class, 'update'])->name('attributes.update');
                 Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
                 Route::get('/{supplier:ulid}/stats', StatsController::class)->name('stats');
+                // Level and badges (recognition audit R-1).
+                Route::get('/{supplier:ulid}/recognition', RecognitionController::class)->name('recognition');
                 // Plan and manual payments (WP-4.2).
                 Route::get('/{supplier:ulid}/billing', [BillingController::class, 'show'])->name('billing.show');
                 Route::post('/{supplier:ulid}/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
