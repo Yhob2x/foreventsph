@@ -13,10 +13,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class ResponseRate
 {
-    /** Provisional default, owner to confirm (BR-275, OD-21). */
+    /** Owner approved 2026-12-23 (BR-275, OD-21). */
     public const WINDOW_DAYS = 90;
 
-    /** Provisional default, owner to confirm (BR-275, OD-21): inquiries + leads. */
+    /** Owner approved 2026-12-23 (BR-275, OD-21): inquiries + leads. */
     public const MIN_SAMPLE = 5;
 
     /** @return array<int, array{responded: int, sample: int}> keyed by supplier id; suppliers with no sample are absent */

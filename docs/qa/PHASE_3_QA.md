@@ -78,6 +78,8 @@ The admin KPI report (`/admin/kpis`, WP-3.5) shows the Phase 3 lead-quality figu
 
 ## 3. Open items for the owner
 
+**Update 2026-12-23:** the owner approved items 2 to 6 as built (no daily lead cap; placeholder budget bands kept, review after the first real requests).
+
 1. **Lead-quality review (Phase 3 exit gate).** Review the KPI report figures with real data; decide whether N = 5 and the cap of 20 (OD-15) still fit.
 2. **Ranking default (new, provisional default, owner to confirm 2026-12-23):** a supplier without a response rate ranks as 50% in relevance.
 3. **BR-275** response rate over 90 days, minimum sample 5 inquiries + leads; **BR-276** search logs kept 90 days (provisional defaults, WP-3.5).

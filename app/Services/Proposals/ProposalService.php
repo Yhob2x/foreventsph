@@ -123,7 +123,7 @@ class ProposalService
         DB::transaction(function () use ($supplier, $leadUlid, $actor) {
             [, $lead] = $this->lock($supplier, $leadUlid);
             $proposal = $this->current($lead);
-            if ($proposal?->status === ProposalStatus::Accepted) { // BR-187 provisional default, owner to confirm
+            if ($proposal?->status === ProposalStatus::Accepted) { // BR-187, owner approved 2026-12-23
                 throw new ApiException(409, 'PROPOSAL_ACCEPTED', 'The customer accepted this proposal, so it can\'t be withdrawn.');
             }
             if ($proposal === null || ! in_array($proposal->status, ProposalStatus::PENDING, true)) {

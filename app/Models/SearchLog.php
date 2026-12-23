@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Prunable;
 /**
  * One discovery search or filter request (WP-3.5, technical-impact §8 "Admin search insights"). No user id,
  * no IP, no visitor hash. Written only for the first page of a filtered request. Kept 90 days (BR-276,
- * provisional default, owner to confirm).
+ * owner approved 2026-12-23).
  */
 class SearchLog extends Model
 {

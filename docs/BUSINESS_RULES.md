@@ -30,7 +30,7 @@
 | BR-005 | Submitting for review requires a verified email, at least one category and at least one service area (so that BR-001 can be met on approval). Any further minimum (e.g. number of portfolio photos) is [TBD, new]. | [R]† — derived from §4.2 order and BR-001 | Validation, Service | 1 |
 | BR-006 | Unpublishing, suspending or rejecting a supplier removes it **immediately** from every public surface and from new matching; its data is kept. | [R] (§7.2) | Service, Job (cache/sitemap refresh) | 1 |
 | BR-007 | Supplier slugs are unique, lowercase and stable. Changing a slug creates a redirect from the old slug to the new one. (FR-02) | [R] | DB (unique index), Service | 1 |
-| BR-008 | Whether edits to an already-published profile need re-review is not defined. Until decided, edits go live and admins moderate on report. | [TBD, new] | Process | 1 |
+| BR-008 | Edits to an already-published profile go live without re-review; admins moderate on report. | [C] owner approved 2026-12-23 | Process | 1 |
 
 ## 2. Supplier verification
 
@@ -109,7 +109,7 @@
 |---|---|---|---|---|
 | BR-110 | Direct inquiries stay available to **all** published suppliers, on every plan including Free. (§2.2) | [C] | Service | 1 |
 | BR-111 | An inquiry requires the consent checkbox; the consent timestamp and wording version are stored with it. (§9.1, §14.3, FR-05) | [C] | Validation, DB (non-null columns) | 1 |
-| BR-112 | Inquiries are rate-limited through the named `inquiries` limiter: 5/hour per IP and, when supplied, 3/day per contact per supplier. These thresholds are active but remain provisional and should be reviewed against launch traffic and abuse patterns. The named `uploads` limiter is active at 10/min per authenticated user (IP fallback). | [R] (§9.1, §12; WP-1.6/WP-1.10) | Service (named rate limiter) | 1 |
+| BR-112 | Inquiries are rate-limited through the named `inquiries` limiter: 5/hour per IP and, when supplied, 3/day per contact per supplier. Thresholds owner approved 2026-12-23; review them against launch traffic and abuse patterns. The named `uploads` limiter is active at 10/min per authenticated user (IP fallback). | [R] (§9.1, §12; WP-1.6/WP-1.10) | Service (named rate limiter) | 1 |
 | BR-113 | A spam heuristic runs before saving; suspected spam is not delivered to the supplier as a normal inquiry. | [R] (§9.1) | Service | 1 |
 | BR-114 | Guests may submit inquiries without an account or customer email/OTP verification. Submission requires consent, validation, rate limiting and spam checks; after saving, the browser copies a formatted inquiry message and opens the Messenger destination derived from the supplier's Facebook Page URL. The customer manually pastes and sends it. | [C] owner decision 2026-12-19 (OD-03) | Validation, Service, UI | 1 |
 | BR-115 | Inquiry states: `new` → `viewed` → `responded` → `closed`, with `outcome` ∈ {`booked`, `not_booked`, `no_response`, `spam`}. Outcome is self-reported and used for analytics only. (§9.2) | [R] | Service, DB (enum column) | 1 |
@@ -139,7 +139,7 @@
 | BR-150 | For **each requested category**, a supplier is a candidate only if **all** §8.3 criteria pass: offers the category; serves the event location (BR-041); not marked unavailable on the date; available if availability data exists; budget-compatible when both sides have prices; published, not suspended and verified (BR-027); within lead caps and not already holding this request; and the customer consented. | [C] (criteria) / [R] (verified, tolerance) | Service | 3 |
 | BR-151 | Budget compatibility: package `price_from` ≤ allocated budget × 1.2 (tolerance configurable). Applies only when both sides have price data. (§8.3) | [R] | Service | 3 |
 | BR-152 | Matching never sends a lead to an ineligible supplier. (FR-07) | [R] | Service, tests | 3 |
-| BR-153 | Each supplier has daily and monthly lead caps (values [TBD] OD-15). | [R] | Service | 3 |
+| BR-153 | Each supplier has a monthly lead cap (20 per Manila calendar month, admin-editable, OD-15). No daily cap. | [C] owner approved 2026-12-23 | Service | 3 |
 | BR-154 | At most N suppliers receive a lead per requested category (default 5, `platform_settings.lead_max_suppliers_per_category`). (§8.4) | [R] / [TBD] OD-15 | Service | 3 |
 | BR-155 | Recipients are ordered by the §7.4 relevance score; ties go to the supplier with the fewest leads in the last 7 days. The subscription plan does not affect this order. (§8.4, BR-092) | [R] | Service | 3 |
 | BR-156 | One `lead_matches` row is stored per candidate considered (with score and reason) and one `lead_distributions` row per actual recipient. (§8.4) | [R] | Service, DB | 3 |
@@ -153,7 +153,7 @@
 |---|---|---|---|---|
 | BR-170 | Until the customer acts (BR-171), a lead recipient sees only: event type, date, city/municipality, guest count, budget band, requested services and notes. Never the customer's name, phone or email. (§8.5) | [R] | Service (API Resource), tests (NFR-07) | 3 |
 | BR-171 | The customer's chosen contact details are revealed to a supplier **only after the customer acts**: accepting that supplier's proposal, or choosing "Share my contact" with that supplier. **Submitting a proposal alone never reveals contact details** (prevents contact harvesting). The reveal applies to that supplier only and is recorded with consent timestamp and wording version. Until then, communication goes through the proposal/inquiry thread. (§8.5, §9.4) | [R] | Policy, Service, DB (consent/reveal record) | 3 |
-| BR-172 | Budget is shown to suppliers as a band, not the exact figure (band boundaries [TBD, new]). | [R] (§8.5) | Service | 3 |
+| BR-172 | Budget is shown to suppliers as a band, not the exact figure in pesos: under 10,000; 10,000–29,999; 30,000–49,999; 50,000–99,999; 100,000–199,999; 200,000 and up. Review after the first real requests. | [C] owner approved 2026-12-23 (§8.5) | Service | 3 |
 | BR-173 | Notifications and emails about leads follow the same visibility as the lead screen. | [R] (§8.5) | Service | 3 |
 | BR-174 | Admin access to lead and event-request details is for operations and moderation only and is audited. (§11.3) | [R] | Policy, Service | 3 |
 
@@ -168,8 +168,8 @@
 | BR-184 | A proposal not accepted by its validity date becomes `expired` and cannot be accepted. | [C] (state) / [R] (automation) | Job (scheduler), Service | 3 |
 | BR-185 | **Accepting a proposal is not a booking or a payment.** It records the customer's intent and reveals the customer's contact details to that supplier per consent (BR-171); the UI says so. (§9.4) | [R] | Service, UI | 3 |
 | BR-186 | Payment and contract happen directly between customer and supplier; foreventsPh does not collect them. (§2.2, §9.4) | [R] | Process, UI | 3 |
-| BR-187 | A supplier may withdraw a `sent` or `viewed` proposal. Withdrawal after acceptance: **refused** (an accepted proposal can't be withdrawn) — provisional default (owner to confirm 2026-12-23), built in WP-3.4. | [C] (state) / provisional default | Service | 3 |
-| BR-188 | A customer may accept **at most one proposal per requested category per event request**; accepting another in the same category is refused, with no undo — provisional default (owner to confirm 2026-12-23), built in WP-3.4. | provisional default (owner to confirm) | Service | 3 |
+| BR-187 | A supplier may withdraw a `sent` or `viewed` proposal. Withdrawal after acceptance: **refused** (an accepted proposal can't be withdrawn) (WP-3.4). | [C] owner approved 2026-12-23 | Service | 3 |
+| BR-188 | A customer may accept **at most one proposal per requested category per event request**; accepting another in the same category is refused, with no undo (WP-3.4). | [C] owner approved 2026-12-23 | Service | 3 |
 | BR-189 | Proposals for a `cancelled`, `expired` or `rejected_spam` request cannot be accepted. | [R]† — follows from those states ending the request | Service | 3 |
 
 ## 12. Lead credits *(Phase 4, only if validated)*
@@ -241,8 +241,8 @@
 | BR-272 | A **contact click** is a click on a supplier's public contact channel. **A contact click is not an inquiry**, and the two are counted separately. | [R] (§9.5) | Service, UI | 1 |
 | BR-273 | An **inquiry** is a stored `supplier_inquiries` record that passed validation. Inquiries with outcome `spam` are excluded from KPIs. **An inquiry is not a booking.** | [R] (§9.2, §9.5) | Service | 1 |
 | BR-274 | `outcome = booked` is self-reported and always presented as "self-reported bookings", never as confirmed bookings or revenue. | [R] (§9.2, §9.5) | UI, Service | 1 |
-| BR-275 | Response rate = share of inquiries/leads that reached `responded` or received a proposal; measurement window **90 days** and minimum sample **5 inquiries + leads** — provisional default (owner to confirm 2026-12-23; OD-21). | [R] (§7.4) | Service | 2–3 |
-| BR-276 | Raw analytics events are kept 90 days, then only rollups remain; IPs are stored hashed or truncated. (§14.2) `search_logs` kept 90 days — provisional default (owner to confirm 2026-12-23). | [R] | Job | 1 |
+| BR-275 | Response rate = share of inquiries/leads that reached `responded` or received a proposal; measurement window **90 days** and minimum sample **5 inquiries + leads** (OD-21). In relevance, a supplier without a rate ranks as 50%. | [C] owner approved 2026-12-23 (§7.4) | Service | 2–3 |
+| BR-276 | Raw analytics events are kept 90 days, then only rollups remain; IPs are stored hashed or truncated. (§14.2) `search_logs` kept 90 days. | [C] owner approved 2026-12-23 | Job | 1 |
 | BR-277 | MRR is reported as revenue, never as profit. (§20.3) | [C] | UI | 4 |
 | BR-278 | Dashboards show only real recorded data; no invented benchmarks or projections. | [C] (ADR-0002) | UI | 2 |
 | BR-279 | No external analytics tool is enabled without owner approval. | [C] (ADR-0002 approval gates) | Process | All |

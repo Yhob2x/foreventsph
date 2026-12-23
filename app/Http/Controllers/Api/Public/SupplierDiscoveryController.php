@@ -154,7 +154,7 @@ class SupplierDiscoveryController extends Controller
             $query->orderByDesc('completeness_score')
                 ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 1 ELSE 0 END DESC")
                 // §7.4 step 5: response rate is null until its sample reaches the minimum (BR-275). "No data" ranks
-                // as a neutral 0.5 (WP-3.6; provisional default, owner to confirm 2026-12-23), so a measured low rate
+                // as a neutral 0.5 (WP-3.6; owner approved 2026-12-23), so a measured low rate
                 // never outranks a new supplier; with no supplier over the minimum this line changes nothing.
                 ->orderByRaw('COALESCE(response_rate, 0.5) DESC')
                 ->orderByDesc('last_activity_at')->orderBy('name');

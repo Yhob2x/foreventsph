@@ -59,7 +59,7 @@ class MyProposalResource extends JsonResource
         ];
     }
 
-    /** The same checks ContactShareService::accept makes (BR-184, BR-189, BR-188 provisional default). */
+    /** The same checks ContactShareService::accept makes (BR-184, BR-189, BR-188, owner approved 2026-12-23). */
     private function canAccept(): bool
     {
         return in_array($this->status, ProposalStatus::PENDING, true)
