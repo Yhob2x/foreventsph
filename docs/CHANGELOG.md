@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Plan value rounds 1-2, team members, Best of the month (branch `plan-value-fixes`)
+
+- **Plan limits (owner decision):** portfolio photos Free 12 / Pro 30 / Premium 60; new plan features `catalog.max_photos` (10 / 30 / 60: photos in albums linked to a service, a before/after pair is one slot) and `team.max_members` (1 / 2 / 5). Uploads stop at twice the combined limits. Lowering a limit hides, never deletes. No email alerts: Messenger already reaches suppliers.
+- **Analytics:** dashboard daily trend, top work, inquiries by package and a 365-day CSV export on plans with advanced analytics (`GET /supplier/businesses/{supplier}/stats.csv`). Every plan keeps the previous-period comparison.
+- **Promo:** 1080x1920 story shape, ready-made captions, transportation templates. Existing installs: `php artisan db:seed --class=PromoTemplateSeeder`.
+- **Transportation category** with vehicle type, driver, fuel and passenger attributes.
+- **Team members:** owner and editor roles. The owner copies a single-use invite link (7 days, hashed, the invited Google email must match); no email is sent. Remove, leave, audited ownership transfer (type the business name), owner-only activity log. Seats come from `team.max_members`; after a downgrade members stay but new invites stop. Legacy `staff` members become `editor`.
+- **Best of the month (owner request):** admins preview a month's ranking of public photos by appreciations received in that Asia/Manila month (top 10, at most 2 per supplier, zero left out), leave works out, publish once the month has ended, and unpublish. Publishing freezes the list, notifies each ranked supplier once in-app, and opens `/best-of/{YYYY-MM}` with Open Graph tags and a share image (1200x630 / 1080x1080). Home links last month's list. Never sold; search and feed order do not change. **Owner to confirm:** appreciations were "display only"; this list is the one place they rank.
+- **Inquiry close rule:** closing never counts as a reply; the close form's "I already replied" box marks it responded (owner to confirm, supersedes BR-275 note below).
+- **Badges:** quieter pills with an icon per badge; the rule opens in a small popover.
+- **Owner, after pulling:** `php artisan migrate` (migrations `2026_12_24_300000` to `2026_12_24_500000`, all additive except `staff` to `editor`), then the Promo seeder above. Team invite row locking is untested on MySQL (tests use SQLite).
+- Checks on the merged branch: `php artisan test` 645 passed; `npx vitest run` 449 passed; pint, typecheck, lint clean; `npm run build` ok. Browser tests not run.
+
 ## 2026-12-24 - Subscription audit R8: faster inquiry handling
 
 - **Short inbox (owner feedback):** inquiries are one-line rows (customer, event and date, status, received date, a line of the message, unread messages). Tapping a row opens its details, messages and actions; one is open at a time. A notification link opens its inquiry.

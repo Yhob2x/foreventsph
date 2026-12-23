@@ -46,6 +46,8 @@ The owner approved converting the two apps into one traditional Laravel app (ADR
 
 ## 1. Current state
 
+> **2026-12-24, plan value work merged into local `main` (not pushed):** plan limits 12/30/60, catalog item photos, team members (owner/editor, invite links), analytics CSV and trends, Promo story shape and captions, transportation category, Best of the month (admin-published). See `docs/CHANGELOG.md` 2026-12-24. Owner, after pulling: `php artisan migrate`, then `php artisan db:seed --class=PromoTemplateSeeder`. Open owner confirmations: appreciations used for the monthly list only; inquiry close never counts as a reply unless "I already replied" is ticked. Browser tests not run since.
+
 Phase 1 MVP (Kabankalan City). The code is complete through WP-1.12; WP-1.11's Terms and Privacy are drafts waiting for OD-11. The real-data run passed and the owner **signed off Phase 1** on 2026-12-20. No push or deployment has been made.
 
 | WP | State | Commit |

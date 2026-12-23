@@ -818,6 +818,21 @@ Admin, `can:promo-templates.manage`, under `/admin/promo`:
 
 Notification: `promo_premium_ready`, once a new plan (not a renewal) gives access to a premium template the supplier asked for in the last three months. `GET …/billing` lists `limits.premium_templates` per plan. Tests: `PromoStudioApiTest`, `AdminPromoTemplatesApiTest`, `PromoTemplateSeedTest`.
 
+### 5.21 Supplier team members — implemented (plan value round 2)
+
+All under `/api/v1/supplier/businesses/{supplier}` (`auth:sanctum`, members only, others `404`). Owner-only unless noted.
+- `GET /team` (owners and editors; editors do not see emails), `POST /team/invites` `{ email, role?: "editor" }` (10 per hour; `201` with the link once, never shown again), `DELETE /team/invites/{invite}`, `DELETE /team/members/{member}` (never an owner), `POST /team/leave` (any member but the last owner), `POST /team/transfer` `{ user, confirm_name }` (10 per hour, audited), `GET /team/activity` (20 per page).
+- `GET /api/v1/supplier-invites/{token}` (public, 30 per minute): business name and masked email. `POST /api/v1/supplier-invites/{token}/accept` (signed in, Google account, verified email equal to the invite's): seat check under a row lock.
+- Seats: `team.max_members`. Page `/supplier/invite/{token}`. Tests: `SupplierTeamApiTest`.
+
+### 5.22 Best of the month — implemented (owner request 2026-12-24)
+
+- Admin (`suppliers.moderate`): `GET /api/v1/admin/monthly-rankings/{YYYY-MM}` (live or frozen list with real counts), `POST|DELETE …/items/{item}/exclude`, `POST …/publish` (`409 MONTH_NOT_ENDED`, `409 RANKING_EMPTY`), `POST …/unpublish`. Leaving out or restoring while published: `409 RANKING_PUBLISHED`. All audited.
+- Public: page `/best-of/{YYYY-MM}` (published months only, else `404`), image `/best-of/{YYYY-MM}/image.png` (no session, 120 per minute, cached).
+- Ranking: appreciations created within the Asia/Manila month, top 10, at most 2 per supplier, ties to the earlier last appreciation then item id. Display only; never used for search or feed order. Tests: `MonthlyRankingApiTest`.
+
+Also: `GET /supplier/businesses/{supplier}/stats.csv` (members; plans with advanced analytics, else `403 PLAN_REQUIRED`): the last 365 days, one row per day (`date,profile_views,photo_views,messenger_opens,inquiries`).
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.
