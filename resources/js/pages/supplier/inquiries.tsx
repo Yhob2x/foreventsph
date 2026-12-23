@@ -22,6 +22,16 @@ const date = (value: string | null) => value
   ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value))
   : 'Not specified'
 
+type Outcome = NonNullable<SupplierInquiry['outcome']>
+const OUTCOME_LABEL: Record<Outcome, string> = {
+  booked: 'Booked',
+  not_booked: 'Not booked',
+  no_response: 'No response',
+  spam: 'Spam',
+}
+// "Spam" keeps its own button; these are the choices offered when closing normally.
+const CLOSE_OUTCOMES: Outcome[] = ['booked', 'not_booked', 'no_response']
+
 const money = (value: string | null) => peso(value) ?? 'Not specified'
 
 type Filter = SupplierInquiry['status'] | 'all'
@@ -55,6 +65,8 @@ export function SupplierInquiriesPage() {
   // Each card tracks its own update, so one change never disables the other cards.
   const [busy, setBusy] = useState<Set<string>>(new Set())
   const [updateError, setUpdateError] = useState<unknown>(null)
+  // Optional outcome picked per card before "Close inquiry"; it feeds the self-reported bookings KPI.
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome | undefined>>({})
   const update = useMutation({
     mutationFn: ({ inquiry, status, outcome }: { inquiry: SupplierInquiry; status: SupplierInquiry['status']; outcome?: SupplierInquiry['outcome'] }) =>
       updateInquiryStatus(active!.id, inquiry.id, status, outcome),
@@ -140,18 +152,29 @@ export function SupplierInquiriesPage() {
                   </div>
 
                   {item.status === 'closed' && item.outcome && (
-                    <p className="mt-3 text-sm text-muted-foreground">Outcome: {item.outcome.replaceAll('_', ' ')}</p>
+                    <p className="mt-3 text-sm text-muted-foreground">Outcome: {OUTCOME_LABEL[item.outcome]}</p>
                   )}
 
                   {item.thread
                     ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only} />
                     : <p className="mt-4 text-sm text-muted-foreground">Sent without an account, so reply by phone, email or Messenger.</p>}
 
+                  {next === 'closed' && (
+                    <div role="group" aria-label="Outcome (optional)" className="mt-5 flex flex-wrap items-center gap-2">
+                      <span className="text-sm text-muted-foreground">Outcome (optional)</span>
+                      {CLOSE_OUTCOMES.map((key) => (
+                        <button key={key} type="button" aria-pressed={outcomes[item.id] === key} disabled={busy.has(item.id)} onClick={() => setOutcomes((all) => ({ ...all, [item.id]: all[item.id] === key ? undefined : key }))} className={chip(outcomes[item.id] === key)}>
+                          {OUTCOME_LABEL[key]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {next && (
                     <div className="mt-5 flex flex-wrap justify-end gap-3">
                       {/* The sender is not told, and it leaves the response rate alone. */}
                       <Button type="button" variant="ghost" className="h-11" disabled={busy.has(item.id)} onClick={() => { if (window.confirm(`Close the inquiry from ${item.contact.name} as spam? This cannot be undone.`)) update.mutate({ inquiry: item, status: 'closed', outcome: 'spam' }) }}>Close as spam</Button>
-                      <Button type="button" variant={next === 'closed' ? 'outline' : 'default'} className="h-11" disabled={busy.has(item.id)} onClick={() => update.mutate({ inquiry: item, status: next })}>
+                      <Button type="button" variant={next === 'closed' ? 'outline' : 'default'} className="h-11" disabled={busy.has(item.id)} onClick={() => update.mutate({ inquiry: item, status: next, outcome: next === 'closed' ? outcomes[item.id] : undefined })}>
                         {busy.has(item.id) ? 'Updating…' : nextLabel}
                       </Button>
                     </div>

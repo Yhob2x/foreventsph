@@ -218,6 +218,7 @@ class ProposalsApiTest extends TestCase
         $this->postJson("/api/v1/me/proposals/{$draft->ulid}/decline")->assertStatus(409);
         $notice = Notification::where('notifiable_id', $this->owner->id)->where('data->type', 'proposal.declined')->sole();
         $this->assertSame('A customer declined your proposal for Photography.', $notice->data['body']);
+        $this->assertSame("/supplier/leads?business={$this->mine->ulid}&lead={$this->lead->ulid}", $notice->data['link']);
         $this->actingAs($this->owner)->getJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead->ulid}")
             ->assertJsonPath('data.proposal.status', 'declined')
             ->assertJsonPath('data.proposal.decline_reason', 'Went with another, call me [contact removed]');

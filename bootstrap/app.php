@@ -4,6 +4,7 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RedirectUnlessRole;
+use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiErrorRenderer;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
@@ -27,12 +28,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('event-requests:expire')->daily()->withoutOverlapping();
         $schedule->command('proposals:expire')->daily()->withoutOverlapping();
         $schedule->command('share-cards:prune')->daily()->withoutOverlapping();
+        // Failed jobs are kept 30 days for diagnosis, then removed.
+        $schedule->command('queue:prune-failed --hours=720')->daily()->withoutOverlapping();
         // "Most viewed" and response rate (WP-3.5): just after midnight in the Philippines.
         $schedule->command('suppliers:refresh-views')->dailyAt('00:15')->timezone('Asia/Manila')->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Correlation id on every request (web + api).
         $middleware->prepend(AssignRequestId::class);
+        $middleware->append(SecurityHeaders::class);
 
         // Outside local and tests, only the APP_URL host and its subdomains are answered.
         $middleware->trustHosts();
@@ -67,8 +71,20 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Missing pages show the app's own not-found page.
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
-            if ($response->getStatusCode() === 404 && ! $request->is('api/*') && ! $request->expectsJson()) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return $response;
+            }
+            $status = $response->getStatusCode();
+            if ($status === 404) {
                 return Inertia::render('not-found')->toResponse($request)->setStatusCode(404);
+            }
+            // An expired session on a form: go back to the page, which brings a fresh CSRF token.
+            if ($status === 419) {
+                return back();
+            }
+            // Branded pages instead of the stock ones; with APP_DEBUG on, developers keep the full error page.
+            if (in_array($status, [403, 500, 503], true) && (! config('app.debug') || $status !== 500)) {
+                return Inertia::render('error', ['status' => $status])->toResponse($request)->setStatusCode($status);
             }
 
             return $response;

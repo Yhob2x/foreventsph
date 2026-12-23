@@ -4,6 +4,7 @@ namespace App\Services\Moderation;
 
 use App\Enums\MediaProcessingStatus;
 use App\Enums\ModerationStatus;
+use App\Enums\PortfolioItemVisibility;
 use App\Exceptions\ApiException;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
@@ -52,7 +53,10 @@ class PortfolioModerationService
                 throw new ApiException(409, 'SUPPLIER_DELETED', 'This business was deleted, so its photos stay offline.');
             }
             $this->change($locked, $admin, ModerationStatus::Approved, $reason);
-            $this->portfolio->makeFilesPublic($locked);
+            // A photo the supplier hid keeps its files private until the supplier shows it again.
+            if ($locked->visibility !== PortfolioItemVisibility::Hidden) {
+                $this->portfolio->makeFilesPublic($locked);
+            }
             $this->notify($locked, 'portfolio.restored', 'A portfolio item was restored', 'An admin restored a photo or video on %s.');
 
             return $locked;

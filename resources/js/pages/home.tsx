@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
+import { FormAlert } from '@/components/auth/form-alert'
 import { CategoryChip } from '@/components/public/category-chip'
 import { ScrollRow } from '@/components/public/scroll-row'
 import { BestOfRow, DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
@@ -7,6 +8,7 @@ import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
+import { toApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
@@ -67,6 +69,7 @@ export function HomePage() {
               ))}
             </ScrollRow>
           )}
+          {categories.isError && <FormAlert error={toApiError(categories.error)} onRetry={() => void categories.refetch()} />}
         </div>
 
         {view === 'suppliers' ? (

@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
+import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { ChevronDownIcon } from 'dafyn'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { toApiError } from '@/lib/api'
 import { discoveryKeys, getCategory } from '@/lib/public/discovery'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
@@ -37,6 +39,8 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
   const events = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes })
+  // Without this a failed list leaves its dropdown silently empty.
+  const failed = [categories, locations, events].filter((query) => query.isError)
   // One selected category's guests filter and details (WP-2.12, §6); never with no category or several.
   const selected = useQuery({ queryKey: discoveryKeys.category(values.category), queryFn: () => getCategory(values.category), enabled: values.category !== '' })
   const category = values.category ? selected.data : undefined
@@ -72,6 +76,11 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
 
   return (
     <div onKeyDown={onKeyDown}>
+      {failed.length > 0 && (
+        <div className="mb-3">
+          <FormAlert error={toApiError(failed[0].error)} onRetry={() => failed.forEach((query) => void query.refetch())} />
+        </div>
+      )}
       {active && (
         <button
           type="button"

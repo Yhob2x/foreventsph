@@ -3,8 +3,12 @@
 namespace App\Jobs;
 
 use App\Enums\MediaProcessingStatus;
+use App\Enums\ModerationStatus;
+use App\Enums\PortfolioItemVisibility;
 use App\Models\MediaAsset;
+use App\Models\PortfolioItem;
 use App\Models\Supplier;
+use App\Services\Suppliers\PortfolioService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -112,6 +116,11 @@ class ProcessPortfolioImage implements ShouldQueue
                     'processing_error' => null,
                     'exif_stripped_at' => now(),
                 ])->save();
+                // Hidden by the supplier or removed by an admin while it was processing: the files go straight to the private disk.
+                $item = $current === null ? null : PortfolioItem::query()->where('media_asset_id', $current->id)->first();
+                if ($item !== null && ($item->visibility === PortfolioItemVisibility::Hidden || $item->moderation_status === ModerationStatus::Removed)) {
+                    app(PortfolioService::class)->makeFilesPrivate($item->setRelation('mediaAsset', $current));
+                }
 
                 return $current !== null;
             });

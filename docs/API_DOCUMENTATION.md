@@ -423,7 +423,7 @@ All endpoints are under `/api/v1/supplier/businesses/{supplier}`, protected by `
 
 | Method | Path | Body / behaviour | Success |
 |---|---|---|---|
-| GET | `/{supplier}/portfolio` | All non-deleted items, including hidden and processing items, ordered by `sort_order` | `200 { data: PortfolioItem[] }` |
+| GET | `/{supplier}/portfolio` | All non-deleted items, including hidden and processing items, ordered by `sort_order`. A photo the supplier hid has its files on the private disk; its `image` variants carry one-hour signed URLs for the owner (2026-12-23) | `200 { data: PortfolioItem[] }` |
 | POST | `/{supplier}/portfolio` | `multipart/form-data`: `image` (JPEG/PNG/WebP), optional `caption`, optional `alt_text`, required `rights_attested=1` | `201 { data: PortfolioItem }` |
 | POST | `/{supplier}/portfolio/videos` | JSON: `url` (YouTube, Vimeo or Facebook video link), optional `caption`, required `rights_attested` (WP-2.10). Throttle `uploads` | `201 { data: PortfolioItem }` |
 | PATCH | `/{supplier}/portfolio/{item}` | Partial `caption`, `alt_text`, `visibility: visible\|hidden` and/or `album` (album ULID of this business, or `null`; another business's album → 422 on `album`) | `200 { data: PortfolioItem }` |

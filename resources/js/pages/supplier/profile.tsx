@@ -10,6 +10,7 @@ import { ProfileChecklist } from '@/components/profile/profile-checklist'
 import { AttributesSection } from '@/components/supplier/attributes-section'
 import { BusinessSwitcher } from '@/components/supplier/business-switcher'
 import { ContactSection } from '@/components/supplier/contact-section'
+import { DeleteBusinessSection } from '@/components/supplier/delete-business-section'
 import { DetailsSection } from '@/components/supplier/details-section'
 import { ImagesSection } from '@/components/supplier/images-section'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
@@ -347,6 +348,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               max={null}
               emptyText="No event types are available yet."
             />
+            <DeleteBusinessSection business={data} />
           </div>
           </UnsavedContext>
         </DialogContent>

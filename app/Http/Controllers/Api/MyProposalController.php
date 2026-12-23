@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ProposalStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\AcceptProposalRequest;
 use App\Http\Requests\Api\DeclineProposalRequest;
 use App\Http\Requests\Api\ShareContactRequest;
 use App\Http\Resources\MyProposalResource;
+use App\Models\SupplierProposal;
 use App\Services\Proposals\ContactShareService;
 use App\Services\Proposals\ProposalService;
 use Illuminate\Http\JsonResponse;
@@ -26,10 +28,15 @@ class MyProposalController extends Controller
     {
         $eventRequest = $request->user()->eventRequests()->where('ulid', $ulid)->firstOrFail();
 
-        return MyProposalResource::collection(
-            $this->proposals->forCustomer($request->user())->where('event_request_id', $eventRequest->id)
-                ->orderByDesc('sent_at')->orderByDesc('id')->limit(100)->get(),
-        );
+        $proposals = $this->proposals->forCustomer($request->user())->where('event_request_id', $eventRequest->id)
+            ->orderByDesc('sent_at')->orderByDesc('id')->limit(100)->get();
+        // One query for the categories that already have an accepted proposal, instead of one per proposal.
+        $accepted = SupplierProposal::query()->where('supplier_proposals.event_request_id', $eventRequest->id)->where('supplier_proposals.status', ProposalStatus::Accepted)
+            ->join('lead_distributions', 'lead_distributions.id', '=', 'supplier_proposals.lead_distribution_id')
+            ->pluck('lead_distributions.supplier_category_id')->all();
+        $proposals->each(fn (SupplierProposal $proposal) => $proposal->setAttribute('accepted_in_category', in_array($proposal->lead?->supplier_category_id, $accepted)));
+
+        return MyProposalResource::collection($proposals);
     }
 
     /** The first open marks a sent proposal viewed. */

@@ -2,6 +2,24 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - Production readiness and completeness audit (owner request)
+
+Four read-only audits (security, backend data, dead or fake functionality, production readiness), then fixes. No migration, no new dependency.
+
+- **Hidden photos go offline:** a photo the supplier hides moves to private storage, so links people already have stop working; showing it again brings it back. The supplier still sees it through a one-hour signed address. A photo hidden or removed by an admin while it was still processing goes straight to private storage. An admin restoring a removed photo that the supplier had hidden keeps it private.
+- **Inquiry outcome:** closing an inquiry can record Booked, Not booked or No response, so the admin KPI "Self-reported bookings" can count.
+- **Delete business:** owners delete their business at the end of Edit profile info by typing its name (the endpoint existed without a screen). The account page points there instead of a support address that does not exist yet (OD-11).
+- **Lead notifications** open that lead (`?lead=`). The admin reports filter no longer offers "In review", which no action sets. Home and the Filter panel show a retry when their lists fail to load.
+- **Server:** security headers on every response (nosniff, `X-Frame-Options: SAMEORIGIN`, Referrer-Policy, HSTS over HTTPS); trusted proxies from `TRUSTED_PROXIES` (empty: none); branded pages for 403, 500 and 503 on page loads (404 unchanged); an expired session on a form goes back to the page; failed jobs pruned after 30 days; `model:prune` without overlap.
+- **Data:** verification evidence files are deleted when a submission rolls back; the customer's proposal list checks accepted categories in one query instead of one per proposal.
+- **`.env.example`:** `SANCTUM_STATEFUL_DOMAINS` is commented out (the default already covers `APP_URL`); `SESSION_DOMAIN` stays null (one origin, ADR-0007); `TRUSTED_PROXIES`, `CORS_ALLOWED_ORIGINS`, `LOG_DAILY_DAYS` listed; a commented production block.
+- **Not changed, waiting on decisions:** media backup and the S3 switch (OD-09; `infrastructure/README.md` now names `storage/app` in the backup), mail provider (OD-16), the health check's `environment` field (open in API §, owner decision), the 30-day "Most viewed" window (kept as tested: today plus the 29 days before).
+- Tests: `ProductionHardeningTest`, `HiddenPhotoFilesTest`, and new cases in the inquiry, profile, leads, Home, reports, lead matching, contact share and proposal tests. PHP 500, Vitest 343, browser 103, all passed.
+
+## 2026-12-23 - Supplier workspace and admin UX pass (owner request)
+
+Front end only (`docs/audit/2026-12-23-workspace-admin-ux.md`): checklist in the page flow on phones, sticky edit-dialog header, Manage photos without nested cards, verification badge; admin confirm before hiding a used category or place, active places first with Show all, waiting count on the phone menu, masked emails in the users list.
+
 ## 2026-12-23 - WP-2.14 Social share cards (owner request)
 
 - Suppliers turn their profile (**Share profile** on the profile, **Share** on the public page when it is their own) or one work (**Share** on a portfolio photo) into a 1200 × 630 promo card. Five designs: Editorial, Minimalist, Modern, Luxury, Bold. The main category changes the photo size, shape, side, accent and the suggested design (for example arch photos for florists, dark slanted layout for sounds and lights).

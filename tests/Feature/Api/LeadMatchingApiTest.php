@@ -289,10 +289,11 @@ class LeadMatchingApiTest extends TestCase
         $request = $this->submit(['categories' => ['photography', 'venues']]);
 
         $notice = $owner->notifications()->sole()->data;
+        $lead = LeadDistribution::query()->where('supplier_id', $matched->id)->sole();
         $this->assertSame([
             'type' => 'lead.new', 'title' => 'New event request lead',
             'body' => 'New event request lead for Photography in City of Kabankalan.',
-            'link' => "/supplier/leads?business={$matched->ulid}",
+            'link' => "/supplier/leads?business={$matched->ulid}&lead={$lead->ulid}",
         ], $notice);
         $this->assertSame(0, $outsider->notifications()->count());
 
@@ -306,8 +307,8 @@ class LeadMatchingApiTest extends TestCase
         }
         $this->assertStringNotContainsString('Matched Studio', $customerNotice['body']);
 
-        // The notice link opens the lead inbox tab (WP-3.2).
-        $this->actingAs($owner)->get($notice['link'])->assertRedirect("/supplier/{$matched->slug}/leads?business={$matched->ulid}");
+        // The notice link opens that lead in the inbox tab (WP-3.2).
+        $this->actingAs($owner)->get($notice['link'])->assertRedirect("/supplier/{$matched->slug}/leads?business={$matched->ulid}&lead={$lead->ulid}");
     }
 
     public function test_admin_detail_lists_leads_and_run_again_is_audited_and_admin_only(): void

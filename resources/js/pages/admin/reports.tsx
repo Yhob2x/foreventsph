@@ -15,7 +15,6 @@ import { REPORT_REASONS } from '@/lib/public/reports'
 
 const STATUSES: { value: ReportStatus; label: string }[] = [
   { value: 'open', label: 'Open' },
-  { value: 'in_review', label: 'In review' },
   { value: 'actioned', label: 'Actioned' },
   { value: 'dismissed', label: 'Dismissed' },
 ]

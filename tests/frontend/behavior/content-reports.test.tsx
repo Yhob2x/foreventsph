@@ -120,6 +120,8 @@ describe('Admin Reports page (WP-2.11)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(adminReports.decideReport).toHaveBeenCalledTimes(1)
 
+    // Nothing sets "in review" yet, so it is not offered as a filter.
+    expect(within(screen.getByLabelText('Status')).queryByRole('option', { name: 'In review' })).not.toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Status'), 'dismissed')
     await waitFor(() => expect(adminReports.listReports).toHaveBeenLastCalledWith('dismissed', 1))
   })

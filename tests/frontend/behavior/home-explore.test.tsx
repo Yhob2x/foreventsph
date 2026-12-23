@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
 import * as feed from '@/lib/public/feed'
+import * as taxonomy from '@/lib/taxonomy/public'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -173,6 +174,26 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     await userEvent.click(screen.getByLabelText('Verified suppliers only'))
     await waitFor(() => expect(search(router.state.location.search).get('verified')).toBe('1'))
     expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
+  })
+
+  it('the Filter panel says when its lists fail to load, and retries them', async () => {
+    const user = userEvent.setup()
+    vi.mocked(taxonomy.listEventTypes).mockRejectedValueOnce(new Error('down'))
+    renderRoute('/')
+    await user.click(await screen.findByRole('button', { name: 'Filter' }))
+    const panel = document.getElementById('discovery-filters') as HTMLElement
+    await user.click(await within(panel).findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(within(panel).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument())
+    expect(taxonomy.listEventTypes).toHaveBeenCalledTimes(2)
+  })
+
+  it('Home says when the category chips fail to load, and retries them', async () => {
+    const user = userEvent.setup()
+    vi.mocked(taxonomy.listCategories).mockRejectedValueOnce(new Error('down'))
+    renderRoute('/')
+    await user.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('navigation', { name: 'Filter by category' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
   it('Escape closes the Filter panel and returns focus', async () => {

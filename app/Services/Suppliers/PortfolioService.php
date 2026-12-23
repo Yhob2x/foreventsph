@@ -5,6 +5,7 @@ namespace App\Services\Suppliers;
 use App\Enums\MediaCollection;
 use App\Enums\MediaProcessingStatus;
 use App\Enums\MediaVisibility;
+use App\Enums\ModerationStatus;
 use App\Enums\PortfolioItemType;
 use App\Enums\PortfolioItemVisibility;
 use App\Enums\SupplierStatus;
@@ -159,8 +160,18 @@ final class PortfolioService
                 $this->clearCovers($item);
             }
             $dirty = array_keys($item->getDirty());
+            $wasVisible = $item->getOriginal('visibility') === PortfolioItemVisibility::Visible;
             if ($dirty !== []) {
                 $item->save();
+                // A photo the supplier hides leaves the public disk, so a link someone already has stops working
+                // (for example after a client withdraws consent). A photo an admin removed stays offline.
+                if (in_array('visibility', $dirty, true) && $item->moderation_status !== ModerationStatus::Removed) {
+                    if ($wasVisible && $item->visibility === PortfolioItemVisibility::Hidden) {
+                        $this->makeFilesPrivate($item->load('mediaAsset'));
+                    } elseif (! $wasVisible && $item->visibility === PortfolioItemVisibility::Visible) {
+                        $this->makeFilesPublic($item->load('mediaAsset'));
+                    }
+                }
                 $this->audit->record('supplier.portfolio.updated', $user, $item, changes: ['fields' => $dirty]);
             }
 

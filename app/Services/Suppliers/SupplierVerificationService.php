@@ -18,6 +18,7 @@ use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -83,6 +84,8 @@ final class SupplierVerificationService
                     if (! $path) {
                         throw new \RuntimeException('Unable to store verification evidence.');
                     }
+                    // A later failure rolls the rows back; the file must not stay behind, unseen by the purge.
+                    DB::afterRollBack(fn () => Storage::disk('local')->delete($path));
 
                     $asset = new MediaAsset;
                     $asset->forceFill([

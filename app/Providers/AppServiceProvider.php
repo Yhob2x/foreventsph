@@ -11,6 +11,7 @@ use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Console\ServeCommand;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -41,6 +42,11 @@ class AppServiceProvider extends ServiceProvider
         // Catch lazy loading (N+1), silently discarded attributes and missing
         // attributes during development and tests; never in production.
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        $proxies = trim((string) config('app.trusted_proxies'));
+        if ($proxies !== '') {
+            TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
 
         // Default API budget: per signed-in user, otherwise per IP address.
         RateLimiter::for('api', function (Request $request) {

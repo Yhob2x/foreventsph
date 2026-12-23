@@ -9,4 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Prunable models, e.g. PortfolioView de-duplication rows (WP-2.3). Runs once hosting has a scheduler.
-Schedule::command('model:prune')->daily();
+Schedule::command('model:prune')->daily()->withoutOverlapping();

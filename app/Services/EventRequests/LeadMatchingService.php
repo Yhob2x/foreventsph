@@ -146,7 +146,7 @@ class LeadMatchingService
                 $thisMonth[$supplier->id] = ($thisMonth[$supplier->id] ?? 0) + 1;
                 $perCategory[$category->id] = ($perCategory[$category->id] ?? 0) + 1;
                 $slots--;
-                $new->push([$supplier, $category]);
+                $new->push([$supplier, $category, $lead]);
             }
         }
         foreach (array_chunk($matches, 500) as $chunk) {
@@ -164,9 +164,9 @@ class LeadMatchingService
             'leads' => ['before' => $existing->count(), 'after' => $total],
         ]);
 
-        foreach ($new as [$supplier, $category]) {
+        foreach ($new as [$supplier, $category, $lead]) {
             InAppNotice::toSupplier($supplier, 'lead.new', 'New event request lead',
-                "New event request lead for {$category->name} in {$locked->location->name}.", 'leads');
+                "New event request lead for {$category->name} in {$locked->location->name}.", 'leads', ['lead' => $lead->ulid]);
         }
         $this->notifyCustomer($locked, $total, $new->count(), $firstRun, $perCategory);
 

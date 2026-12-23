@@ -7,6 +7,7 @@ import { ProposalEditor } from '@/components/supplier/proposal-editor'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { declineLead, getLead, getLeads, LEAD_DECLINE_REASONS, leadsKey, type LeadDeclineReason, type SupplierLead } from '@/lib/supplier/api'
 import { PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
@@ -46,7 +47,15 @@ export function SupplierLeadsPage() {
   const client = useQueryClient()
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(1)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  const linked = params.get('lead') // a lead notification links to one lead
+  const [selectedId, setSelectedId] = useState<string | null>(linked)
+  // A later notification click on this page opens its lead too.
+  const [openedLink, setOpenedLink] = useState(linked)
+  if (linked !== openedLink) {
+    setOpenedLink(linked)
+    if (linked) setSelectedId(linked)
+  }
   const [declining, setDeclining] = useState(false)
   const [reason, setReason] = useState<LeadDeclineReason | ''>('')
   const status = filter === 'all' ? undefined : filter

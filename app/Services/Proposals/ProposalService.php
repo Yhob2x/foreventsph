@@ -180,7 +180,7 @@ class ProposalService
             $this->audit->record('proposal.declined', $customer, $proposal, changes: ['status' => ['before' => $before, 'after' => 'declined']]);
             $category = $proposal->lead?->category?->name ?? 'an event';
             InAppNotice::toSupplier($proposal->supplier, 'proposal.declined', 'Proposal declined',
-                "A customer declined your proposal for {$category}.", 'leads');
+                "A customer declined your proposal for {$category}.", 'leads', $proposal->lead ? ['lead' => $proposal->lead->ulid] : []);
 
             return $proposal;
         });

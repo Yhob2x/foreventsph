@@ -87,6 +87,29 @@ describe('supplier inquiry inbox', () => {
     confirm.mockRestore()
   })
 
+  it('records the optional outcome picked when closing a responded inquiry', async () => {
+    const user = userEvent.setup()
+    supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'responded' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
+    renderRoute('/supplier/test-supplier/inquiries')
+    const booked = await screen.findByRole('button', { name: 'Booked' })
+    await user.click(booked)
+    expect(booked).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
+    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'closed', 'booked'))
+  })
+
+  it('closes without an outcome when none is picked, and shows a recorded outcome in sentence case', async () => {
+    const user = userEvent.setup()
+    supplier.getInquiries.mockResolvedValue({
+      data: [{ ...inquiry, status: 'responded' }, { ...inquiry, id: '01jinquiry00000000000000002', status: 'closed', outcome: 'not_booked' }],
+      meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 },
+    })
+    renderRoute('/supplier/test-supplier/inquiries')
+    expect(await screen.findByText('Outcome: Not booked')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
+    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'closed', undefined))
+  })
+
   it('filters by status and asks the API for that status', async () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/inquiries')

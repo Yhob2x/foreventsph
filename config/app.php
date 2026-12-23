@@ -55,6 +55,13 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+    | Proxies or load balancers in front of the app whose X-Forwarded-* headers are trusted
+    | (comma-separated IPs or CIDR ranges, or * when the host guarantees it). Empty: none.
+    | Without it, behind a proxy every visitor shares one IP for rate limits and URLs read http.
+    */
+    'trusted_proxies' => env('TRUSTED_PROXIES', ''),
+
+    /*
     |--------------------------------------------------------------------------
     | foreventsPh API settings
     |--------------------------------------------------------------------------

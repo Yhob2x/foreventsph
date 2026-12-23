@@ -189,7 +189,7 @@ class AccountController extends Controller
         $user = $request->user();
 
         if ($user->suppliers()->exists()) {
-            throw new ApiException(409, 'SUPPLIER_ACCOUNT', 'This account manages a supplier business. Contact foreventsPh support to close a supplier account.');
+            throw new ApiException(409, 'SUPPLIER_ACCOUNT', 'This account manages a supplier business. Delete the business first: on your business profile, open Edit profile info and use Delete business at the end. Only the owner can delete a business.');
         }
         if ($user->hasAnyRole(['admin', 'super_admin'])) {
             throw new ApiException(409, 'ADMIN_ACCOUNT', 'Admin accounts cannot be deleted here.');

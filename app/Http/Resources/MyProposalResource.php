@@ -68,7 +68,7 @@ class MyProposalResource extends JsonResource
             && $this->valid_until->toDateString() >= LocalDate::today()
             && $this->eventRequest->status->isLive()
             && $this->supplier->status !== SupplierStatus::Suspended
-            && ! SupplierProposal::query()->where('event_request_id', $this->event_request_id)->where('status', ProposalStatus::Accepted)
-                ->whereHas('lead', fn ($q) => $q->where('supplier_category_id', $this->lead?->supplier_category_id))->exists();
+            && ! ($this->resource->getAttributes()['accepted_in_category'] ?? SupplierProposal::query()->where('event_request_id', $this->event_request_id)->where('status', ProposalStatus::Accepted)
+                ->whereHas('lead', fn ($q) => $q->where('supplier_category_id', $this->lead?->supplier_category_id))->exists());
     }
 }

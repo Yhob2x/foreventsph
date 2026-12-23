@@ -110,6 +110,7 @@ class ContactShareApiTest extends TestCase
         // In-app notice to the supplier, without contact data.
         $notice = Notification::where('notifiable_id', $this->owner->id)->where('data->type', 'proposal.accepted')->sole();
         $this->assertStringContainsString('shared their contact details', $notice->data['body']);
+        $this->assertSame("/supplier/leads?business={$this->mine->ulid}&lead={$lead->ulid}", $notice->data['link']);
         foreach (['Bea Secret', 'bea-secret@example.test', '09175550123'] as $secret) {
             $this->assertStringNotContainsString($secret, json_encode($notice->data));
         }
@@ -185,6 +186,7 @@ class ContactShareApiTest extends TestCase
         $this->assertSame('Bea Secret', $this->contactSeenBy($this->mine, $this->owner)['name']);
         $this->assertNull($this->contactSeenBy($this->rival, $this->rivalOwner));
         $this->assertSame(1, Notification::where('notifiable_id', $this->owner->id)->where('data->type', 'lead.contact_shared')->count());
+        $this->assertSame("/supplier/leads?business={$this->mine->ulid}&lead={$lead->ulid}", Notification::where('notifiable_id', $this->owner->id)->where('data->type', 'lead.contact_shared')->sole()->data['link']);
 
         // Sharing again keeps the first consent record; accepting later keeps it too.
         $at = $lead->contact_shared_at;

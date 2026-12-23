@@ -57,6 +57,15 @@ beforeEach(() => {
 })
 
 describe('supplier lead inbox', () => {
+  it('opens the lead a notification links to', async () => {
+    const other = { ...lead, id: '01jlead00000000000000000002', category: 'Catering' }
+    supplier.getLeads.mockResolvedValue({ data: [lead, other], meta: { ...meta, total: 2 } })
+    supplier.getLead.mockResolvedValue({ ...other, status: 'viewed' })
+    renderRoute(`/supplier/test-supplier/leads?lead=${other.id}`)
+    await waitFor(() => expect(supplier.getLead).toHaveBeenCalledWith(businessId, other.id))
+    expect(await screen.findByRole('button', { name: /Catering · Birthday/ })).toHaveAttribute('aria-current', 'true')
+  })
+
   it('brings the details into view when they are below the list', async () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/leads')

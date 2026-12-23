@@ -79,7 +79,7 @@ class ContactShareService
 
             $category = $lead->category()->value('name') ?? 'an event';
             InAppNotice::toSupplier(Supplier::query()->findOrFail($proposal->supplier_id), 'proposal.accepted', 'Proposal accepted',
-                "Your proposal for {$category} was accepted".($alreadyShared ? '.' : ' — the customer shared their contact details.'), 'leads');
+                "Your proposal for {$category} was accepted".($alreadyShared ? '.' : ' — the customer shared their contact details.'), 'leads', ['lead' => $lead->ulid]);
 
             return $proposal->load(['items', 'eventRequest', 'supplier.logo', 'lead.category']);
         });
@@ -114,7 +114,7 @@ class ContactShareService
             $this->assertNotSuspended($supplierId);
             $this->grant($lead, $customer, $consent, ContactShareReason::CustomerShared);
             InAppNotice::toSupplier(Supplier::query()->findOrFail($supplierId), 'lead.contact_shared', 'Contact details shared',
-                'A customer shared their contact details with you. Open the lead to see them.', 'leads');
+                'A customer shared their contact details with you. Open the lead to see them.', 'leads', ['lead' => $lead->ulid]);
 
             return $lead;
         });

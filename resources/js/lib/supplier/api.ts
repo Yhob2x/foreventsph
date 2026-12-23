@@ -261,6 +261,15 @@ async function call<T>(run: () => Promise<{ data: unknown }>, schema: z.ZodType<
 export const getBusiness = (id: string) => call(() => api.get(base(id)), businessSchema)
 export const updateBusiness = (id: string, input: ProfileInput) => call(() => api.patch(base(id), input), businessSchema)
 
+/** Soft delete, owner only; the server checks the typed name (case and outer spaces ignored). */
+export async function deleteBusiness(id: string, confirmName: string) {
+  try {
+    await api.delete(base(id), { data: { confirm_name: confirmName } })
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
 /** Replaces a whole selection; for categories the first slug becomes the primary category. */
 export function replaceSelection(id: string, kind: SelectionKind, slugs: string[]) {
   const field = kind.replace('-', '_')

@@ -15,7 +15,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
-  return { ...actual, getBusiness: vi.fn(), updateBusiness: vi.fn(), uploadBusinessImage: vi.fn(), replaceSelection: vi.fn(), getEntitlements: vi.fn() }
+  return { ...actual, getBusiness: vi.fn(), updateBusiness: vi.fn(), uploadBusinessImage: vi.fn(), replaceSelection: vi.fn(), getEntitlements: vi.fn(), deleteBusiness: vi.fn() }
 })
 vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
@@ -305,5 +305,42 @@ describe('supplier business profile', () => {
     await waitFor(() => expect(supplier.updateBusiness).toHaveBeenCalled())
     await waitFor(() => expect(auth.fetchMe.mock.calls.length).toBeGreaterThan(1))
     expect(supplier.getBusiness).not.toHaveBeenCalledWith(first.id)
+  })
+
+  it('owner deletes the business only after typing its name, then lands on the supplier profile', async () => {
+    const user = userEvent.setup()
+    supplier.deleteBusiness.mockResolvedValue()
+    renderRoute('/supplier/test-supplier')
+    await user.click(await screen.findByRole('button', { name: 'Edit profile info' }))
+    const section = await screen.findByRole('region', { name: 'Delete business' })
+    const button = within(section).getByRole('button', { name: 'Delete business' })
+    expect(button).toBeDisabled()
+    await user.type(within(section).getByLabelText('Type Test Supplier to confirm'), 'Test')
+    expect(button).toBeDisabled()
+    await user.type(within(section).getByLabelText('Type Test Supplier to confirm'), ' Supplier')
+    auth.fetchMe.mockResolvedValue(createMe({ suppliers: [] }))
+    await user.click(button)
+    await waitFor(() => expect(supplier.deleteBusiness).toHaveBeenCalledWith('01jfake0000000000000000001', 'Test Supplier'))
+    expect(await screen.findByText('This account has no business yet.')).toBeInTheDocument()
+  })
+
+  it('shows a refused deletion and stays on the page', async () => {
+    const user = userEvent.setup()
+    supplier.deleteBusiness.mockRejectedValue(new ApiError({ message: 'Invalid', status: 422, code: 'VALIDATION_FAILED', details: { confirm_name: ['The name does not match. Type it exactly as shown.'] } }))
+    const view = renderRoute('/supplier/test-supplier')
+    await user.click(await screen.findByRole('button', { name: 'Edit profile info' }))
+    await user.type(await screen.findByLabelText('Type Test Supplier to confirm'), 'Test Supplier')
+    await user.click(screen.getByRole('button', { name: 'Delete business' }))
+    expect(await screen.findByText('The name does not match. Type it exactly as shown.')).toBeInTheDocument()
+    expect(view.router.state.location.pathname).toBe('/supplier/test-supplier')
+  })
+
+  it('does not offer deletion to staff', async () => {
+    const user = userEvent.setup()
+    supplier.getBusiness.mockResolvedValue(createBusiness({ role: 'staff' }))
+    renderRoute('/supplier/test-supplier')
+    await user.click(await screen.findByRole('button', { name: 'Edit profile info' }))
+    await screen.findByRole('heading', { name: 'Categories' })
+    expect(screen.queryByRole('region', { name: 'Delete business' })).not.toBeInTheDocument()
   })
 })
