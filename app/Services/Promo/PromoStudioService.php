@@ -82,18 +82,21 @@ final class PromoStudioService
         (new PromoTemplateEvent)->forceFill(['promo_template_id' => $template->id, 'supplier_id' => $supplier->id, 'type' => $type])->save();
     }
 
-    /** Small JPEG for the screen, watermarked when the plan does not cover the template. @param array<string, mixed> $content */
+    /** Small JPEG for the screen, watermarked when the supplier could not export it. @param array<string, mixed> $content */
     public function preview(Supplier $supplier, PromoTemplate $template, PromoRatio $ratio, array $content): string
     {
+        $this->makeRoom();
+        $clean = $supplier->status !== SupplierStatus::Suspended && $this->allows($supplier, $template);
         $drawn = $this->contents->build($supplier, $template, $content);
 
-        return $this->draw($template, $drawn, $ratio, 'jpg', $content['accent'] ?? null, self::PREVIEW_WIDTH, $this->allows($supplier, $template) ? null : 'PREVIEW');
+        return $this->draw($template, $drawn, $ratio, 'jpg', $content['accent'] ?? null, self::PREVIEW_WIDTH, $clean ? null : 'PREVIEW');
     }
 
     /** The full-size picture. @param 'jpg'|'png' $format */
     public function export(PromoDesign $design, string $format): string
     {
         $this->assertUsable($design->supplier, $design->template);
+        $this->makeRoom();
         $content = $this->contents->build($design->supplier, $design->template, $design->content);
         $bytes = $this->draw($design->template, $content, $design->ratio, $format, $design->content['accent'] ?? null);
         $this->record($design->template, $design->supplier, PromoEventType::Export);
@@ -122,6 +125,7 @@ final class PromoStudioService
     /** The template with placeholder content; also for admins trying settings that are not saved yet. */
     public function drawSample(PromoTemplate $template, ?PromoRatio $ratio = null): string
     {
+        $this->makeRoom();
         $ratio ??= PromoRatio::from($template->ratios[0]);
 
         return $this->draw($template, $this->contents->sample($template), $ratio, 'jpg', null, self::SAMPLE_WIDTH);
@@ -135,13 +139,16 @@ final class PromoStudioService
 
     private function draw(PromoTemplate $template, PromoContent $content, PromoRatio $ratio, string $format, ?string $accent, ?int $width = null, ?string $watermark = null): string
     {
-        // Full size is drawn at twice the size, next to up to five decoded photos.
+        return $this->renderer->render($template->composition, PromoLook::from($template->look, $accent), $content, $ratio, $format, $width, $watermark);
+    }
+
+    /** Before the photos are opened: full size is drawn at twice the size, next to up to five decoded photos. */
+    private function makeRoom(): void
+    {
         // shortcut: drawn in the web request (throttled), move to the queue if hosting memory is small.
         $limit = ini_parse_quantity((string) ini_get('memory_limit'));
         if ($limit > 0 && $limit < 512 * 1024 * 1024) {
             ini_set('memory_limit', '512M');
         }
-
-        return $this->renderer->render($template->composition, PromoLook::from($template->look, $accent), $content, $ratio, $format, $width, $watermark);
     }
 }

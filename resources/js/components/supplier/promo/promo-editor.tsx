@@ -150,11 +150,11 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
   const { limits, profile } = studio
   const id = useId()
   const [draft, setDraft] = useState<Draft>(() => ({
-    name: start.name, ratio: start.ratio,
-    // A photo hidden or deleted since the last save can no longer be used.
-    content: { ...start.content, photos: start.content.photos.filter((photo) => studio.photos.some((item) => item.id === photo)) },
+    // An admin may have taken away the shape or places for photos, and a photo may be hidden or deleted since the last save.
+    name: start.name, ratio: ratioOf(template, start.ratio).key,
+    content: { ...start.content, photos: start.content.photos.filter((photo) => studio.photos.some((item) => item.id === photo)).slice(0, template.editable.photos) },
   }))
-  const [saved, setSaved] = useState(() => ({ id: design, content: snapshot(draft) }))
+  const [saved, setSaved] = useState(() => ({ id: design, content: snapshot({ ...draft, ratio: start.ratio }) }))
   const [busy, setBusy] = useState<'save' | PromoFormat | 'share' | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const [note, setNote] = useState('')

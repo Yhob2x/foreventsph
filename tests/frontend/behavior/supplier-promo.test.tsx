@@ -224,7 +224,7 @@ describe('Promo Studio saved designs', () => {
     server.getDesigns.mockResolvedValue([locked])
     server.getDesign.mockResolvedValue(locked)
     const user = open('?view=designs')
-    expect(await screen.findByText('Premium access ended. Your design is kept.')).toBeInTheDocument()
+    expect(await screen.findByText('This design needs premium access. It is kept for you.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'My designs (1)' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Download|Open/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'I want premium access: My promo' })).toBeInTheDocument()

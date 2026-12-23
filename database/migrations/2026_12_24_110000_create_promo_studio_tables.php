@@ -50,10 +50,10 @@ return new class extends Migration
             $table->index(['status', 'sort_order']);
         });
 
-        // No rows for a template: it suits every category.
+        // No rows for a template: it suits every category. So a category in use cannot be deleted.
         Schema::create('promo_template_categories', function (Blueprint $table) {
             $table->foreignId('promo_template_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('supplier_category_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('supplier_category_id')->constrained()->restrictOnDelete();
             $table->primary(['promo_template_id', 'supplier_category_id'], 'promo_template_categories_primary');
         });
 

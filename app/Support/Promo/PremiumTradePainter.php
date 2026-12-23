@@ -506,7 +506,7 @@ final class PremiumTradePainter extends PromoPainter
         if ($text === null) {
             return null;
         }
-        $font = self::face($font, $text);
+        $font = self::readableFace($font, $text);
         $size = max($this->wide() ? 18 : 20, $size);
         $min = max($this->wide() ? 17 : 18, $size * 0.4);
 
@@ -833,7 +833,7 @@ final class PremiumTradePainter extends PromoPainter
     /** Neon lettering: dark halo, coloured glow and a nearly white core. */
     private function sign(string $text, float $x, float $width, float $size, string $glow, string $align): array
     {
-        $font = self::face($this->look->font, $text);
+        $font = self::readableFace($this->look->font, $text);
         $size = max(30, $size);
         $fit = $this->balance($text, $width, 4, $size, max(28, $size * 0.35), $font);
 
@@ -1205,15 +1205,5 @@ final class PremiumTradePainter extends PromoPainter
         [$from, $to] = [str_split(ltrim($a, '#'), 2), str_split(ltrim($b, '#'), 2)];
 
         return '#'.implode('', array_map(fn (string $x, string $y) => sprintf('%02X', (int) round(hexdec($x) + (hexdec($y) - hexdec($x)) * $share)), $from, $to));
-    }
-
-    /** Most display fonts have no peso sign and Italiana has no dashes; such a text gets a face that has them. */
-    private static function face(CardFont $font, string $text): CardFont
-    {
-        return match (true) {
-            str_contains($text, '₱') && ! in_array($font, [CardFont::Sans, CardFont::SansSemibold, CardFont::SansBold], true) => CardFont::SansBold,
-            $font === CardFont::Fine && preg_match('/[–—]/u', $text) === 1 => CardFont::Roman,
-            default => $font,
-        };
     }
 }

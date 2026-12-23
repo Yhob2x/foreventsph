@@ -16,6 +16,7 @@ use App\Models\SupplierService;
 use App\Support\Promo\PromoContent;
 use App\Support\ShareCards\CardCanvas;
 use GdImage;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -51,19 +52,27 @@ final class PromoContentBuilder
     {
         $supplier->loadMissing(['categories', 'baseLocation']);
         $copy = $template->copy;
-        $text = fn (?string $value) => $value === null ? null : $this->fill($value, [
-            'name' => $supplier->name, 'category' => $supplier->categories->first()?->name, 'location' => $supplier->baseLocation?->name,
-        ]);
-        $content = ['details' => array_values(array_filter(array_map($text, $copy['details'] ?? [])))];
-        foreach (array_keys(self::LIMITS) as $field) {
-            $content[$field] = $text($copy[$field] ?? null);
+        // A wording that gets too long with a long business name is left out; the layouts then show the name itself.
+        $text = function (?string $value, int $limit) use ($supplier): ?string {
+            $filled = $value === null ? null : $this->fill($value, [
+                'name' => $supplier->name, 'category' => $supplier->categories->first()?->name, 'location' => $supplier->baseLocation?->name,
+            ]);
+
+            return mb_strlen((string) $filled) > $limit ? null : $filled;
+        };
+        // Inclusions are claims about the supplier, so they only come from a real package below. The lists of booking
+        // templates are steps and moments of the event.
+        $lines = $template->purpose === PromoPurpose::Booking ? $copy['details'] ?? [] : [];
+        $content = ['details' => array_values(array_filter(array_map(fn (string $line) => $text($line, self::DETAIL_LENGTH), $lines)))];
+        foreach (self::LIMITS as $field => $limit) {
+            $content[$field] = $text($copy[$field] ?? null, $limit);
         }
         if ($template->purpose === PromoPurpose::Introduction && filled($supplier->tagline ?: $supplier->description)) {
             $content['body'] = Str::limit((string) ($supplier->description ?: $supplier->tagline), self::LIMITS['body'] - 3);
         }
         $offer = collect($this->offers($supplier))->firstWhere('type', $template->purpose->value);
         if ($offer !== null) {
-            $content = array_merge($content, array_filter($offer['content']));
+            $content = array_merge($content, array_filter($offer['content']), Arr::only($offer['content'], ['price', 'details']));
         }
         $fields = $template->composition->fields();
         foreach (PromoComposition::TEXT_FIELDS as $field) {

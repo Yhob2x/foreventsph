@@ -11,6 +11,7 @@ use App\Models\PromoTemplate;
 use App\Models\SubscriptionFeature;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
+use App\Models\SupplierCategory;
 use App\Models\SupplierPackage;
 use App\Models\SupplierSubscription;
 use App\Models\User;
@@ -19,6 +20,7 @@ use App\Services\Promo\PromoContentBuilder;
 use App\Services\Subscriptions\SubscriptionService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -386,5 +388,29 @@ class PromoStudioApiTest extends TestCase
             $this->artisan('subscriptions:activate', [...$good, ...$bad])->assertFailed();
         }
         $this->assertSame(0, SupplierSubscription::query()->entitled()->count());
+    }
+
+    public function test_starting_content_never_invents_inclusions_and_always_fits(): void
+    {
+        $list = ['composition' => 'package_list', 'purpose' => 'package', 'copy' => ['headline' => 'All for {name}', 'details' => ['Dessert table']]];
+        $template = $this->template(attributes: $list);
+        $this->getJson($this->url("/templates/{$template->ulid}"))->assertOk()->assertJsonPath('data.defaults.details', []);
+
+        $this->supplier->packages()->forceCreate(['supplier_id' => $this->supplier->id, 'name' => 'Basic', 'price_type' => 'fixed', 'price_from' => 15000, 'inclusions' => [], 'is_active' => true]);
+        $this->getJson($this->url("/templates/{$template->ulid}"))->assertOk()
+            ->assertJsonPath('data.defaults.headline', 'Basic')->assertJsonPath('data.defaults.details', []);
+
+        $this->supplier->update(['name' => str_repeat('Long name ', 7)]);
+        $hello = $this->template();
+        $defaults = $this->getJson($this->url("/templates/{$hello->ulid}"))->assertOk()->assertJsonPath('data.defaults.headline', null)->json('data.defaults');
+        $this->postJson($this->url("/templates/{$hello->ulid}/preview"), ['ratio' => 'square', 'content' => $defaults])->assertOk();
+    }
+
+    public function test_a_category_with_promo_templates_cannot_be_deleted(): void
+    {
+        $category = SupplierCategory::query()->firstOrFail();
+        $this->template()->categories()->attach($category);
+        $this->expectException(QueryException::class);
+        $category->delete();
     }
 }

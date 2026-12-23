@@ -147,4 +147,14 @@ abstract class PromoPainter
     {
         $this->c->text('foreventsPh', $x, $y, $size, CardFont::SansSemibold, $color, align: $align);
     }
+
+    /** Most display fonts have no peso sign and Italiana has no dashes; such a text gets a face that has them. */
+    protected static function readableFace(CardFont $font, string $text): CardFont
+    {
+        return match (true) {
+            str_contains($text, '₱') && ! in_array($font, [CardFont::Sans, CardFont::SansSemibold, CardFont::SansBold], true) => CardFont::SansBold,
+            $font === CardFont::Fine && preg_match('/[–—]/u', $text) === 1 => CardFont::Roman,
+            default => $font,
+        };
+    }
 }

@@ -412,6 +412,7 @@ final class PremiumGalleryPainter extends PromoPainter
      */
     private function row(?string $text, CardFont $font, float $max, float $min, string $color, int $lines = 1, float $gap = 0, float $leading = 1.2, float $tracking = 0, ?string $rule = null, ?string $fill = null): array
     {
+        $font = self::readableFace($font, (string) $text);
         if ($font === CardFont::Script) {
             $max *= 1.2; // its small letters are much lower than its capitals
         }

@@ -471,10 +471,10 @@ final class FreePainter extends PromoPainter
 
     // Type and small parts.
 
-    /** The display font, or the text font for the peso sign, which most display fonts lack. */
+    /** The display font, or another one when it lacks a sign in the text. */
     private function face(?string $text): CardFont
     {
-        return $text !== null && str_contains($text, '₱') ? CardFont::SansBold : $this->look->font;
+        return self::readableFace($this->look->font, (string) $text);
     }
 
     /** Small type needs 4.5:1, which an accent picked by the supplier may not have. */
