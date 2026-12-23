@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { AdminPage, FilterField } from '@/components/admin/admin-page'
-import { controlClass, textareaClass } from '@/components/admin/control-class'
+import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
@@ -68,17 +68,20 @@ export function AdminVerificationQueuePage() {
 
   return (
     <AdminPage title="Verification review" intro="Review business-activity evidence and make an audited decision. Government IDs are not required.">
+      {/* Above both panes, so the list and the details start level. */}
+      <div className={cn(selected && 'max-lg:hidden')}>
+        <FilterField label="Queue status">
+          <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); select(null) }} className={controlClass}>
+            <option value="pending">Pending</option>
+            <option value="needs_info">Needs information</option>
+            <option value="verified">Verified</option>
+            <option value="rejected">Rejected</option>
+            <option value="revoked">Revoked</option>
+          </select>
+        </FilterField>
+      </div>
       <div className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
         <section aria-label="Submissions" className={cn('grid gap-3', selected && 'max-lg:hidden')}>
-          <FilterField label="Queue status">
-            <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); select(null) }} className={controlClass}>
-              <option value="pending">Pending</option>
-              <option value="needs_info">Needs information</option>
-              <option value="verified">Verified</option>
-              <option value="rejected">Rejected</option>
-              <option value="revoked">Revoked</option>
-            </select>
-          </FilterField>
           {list.isPending && <LoadingRows label="Loading submissions…" />}
           {list.isError && <FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} />}
           {list.data?.data.length === 0 && <EmptyState>No submissions with this status.</EmptyState>}
@@ -102,7 +105,7 @@ export function AdminVerificationQueuePage() {
         <section aria-label="Submission details" className={cn('grid min-w-0 gap-4', !selected && 'max-lg:hidden')}>
           {selected && <Button variant="outline" className="h-11 w-fit lg:hidden" onClick={() => select(null)}>Back to submissions</Button>}
           <Notice>{done}</Notice>
-          {!selected && <EmptyState>Select a submission to inspect its evidence and review it.</EmptyState>}
+          {!selected && !!list.data?.data.length && <EmptyState>Select a submission to inspect its evidence and review it.</EmptyState>}
           {selected && detail.isPending && <LoadingRows label="Loading evidence…" rows={3} />}
           {detail.isError && <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />}
           {record && (
@@ -129,8 +132,8 @@ export function AdminVerificationQueuePage() {
                           {item.download_url && <p className="break-all text-muted-foreground">{item.file_name ?? 'File'}{item.mime_type && ` (${item.mime_type})`}</p>}
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          {item.download_url && <Button variant="outline" size="sm" className="h-11 md:h-9" disabled={download.isPending} aria-label={`Download ${item.file_name ?? 'file'}`} onClick={() => download.mutate(item.download_url!)}>Download</Button>}
-                          <Button variant="destructive" size="sm" className="h-11 md:h-9" aria-label={`Remove evidence: ${humanize(item.type)}`} onClick={() => { removeEvidence.reset(); setRemoving(item.id) }}>Remove</Button>
+                          {item.download_url && <Button variant="outline" size="sm" className={rowButtonClass} disabled={download.isPending} aria-label={`Download ${item.file_name ?? 'file'}`} onClick={() => download.mutate(item.download_url!)}>Download</Button>}
+                          <Button variant="destructive" size="sm" className={rowButtonClass} aria-label={`Remove evidence: ${humanize(item.type)}`} onClick={() => { removeEvidence.reset(); setRemoving(item.id) }}>Remove</Button>
                         </div>
                       </li>
                     ))}

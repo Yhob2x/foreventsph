@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
-import { controlClass, textareaClass } from '@/components/admin/control-class'
+import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -140,12 +140,15 @@ export function AdminEventRequestsPage() {
             {(locations.data ?? []).filter((item) => item.type === 'city' || item.type === 'municipality').map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select>
         </FilterField>
-        <FilterField label="Event from">
-          <input type="date" value={filters.date_from ?? ''} onChange={(event) => filter('date_from', event.target.value)} className={controlClass} />
-        </FilterField>
-        <FilterField label="Event to">
-          <input type="date" value={filters.date_to ?? ''} onChange={(event) => filter('date_to', event.target.value)} className={controlClass} />
-        </FilterField>
+        {/* Side by side on phones; from `sm` they join the filter row. */}
+        <div className="grid grid-cols-2 gap-3 sm:contents">
+          <FilterField label="Event from">
+            <input type="date" value={filters.date_from ?? ''} onChange={(event) => filter('date_from', event.target.value)} className={controlClass} />
+          </FilterField>
+          <FilterField label="Event to">
+            <input type="date" value={filters.date_to ?? ''} onChange={(event) => filter('date_to', event.target.value)} className={controlClass} />
+          </FilterField>
+        </div>
       </FilterBar>
       <Notice>{done}</Notice>
       {query.isPending && <LoadingRows label="Loading requests…" />}
@@ -166,7 +169,7 @@ export function AdminEventRequestsPage() {
               <p>{item.categories.join(', ')}</p>
               <p className="text-muted-foreground">{item.guest_count.toLocaleString('en-PH')} guests{item.budget_total ? ` · Budget ${peso(item.budget_total)}` : ''} · Sent {formatDate(item.created_at)}</p>
               {item.notes && <p className="line-clamp-4 break-words whitespace-pre-line">{item.notes}</p>}
-              <div className="mt-auto pt-3"><Button size="sm" variant="outline" className="h-11 md:h-9" onClick={() => open(item.id)}>Follow up</Button></div>
+              <div className="mt-auto pt-3"><Button size="sm" variant="outline" className={rowButtonClass} onClick={() => open(item.id)}>Follow up</Button></div>
             </li>
           ))}
         </ul>

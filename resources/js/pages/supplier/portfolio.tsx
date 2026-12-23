@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { PlayIcon } from 'dafyn'
+import { ArrowDownIcon, ArrowUpIcon, PlayIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { PortfolioAlbums, selectClass } from '@/components/supplier/portfolio-albums'
@@ -231,10 +231,10 @@ export function SupplierPortfolioPage() {
 
       <SectionCard id="portfolio-gallery" title="Your photos" description="Reorder photos, update visibility or remove an item. Pending images appear after processing finishes.">
         {itemsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading portfolio…</p> : itemsQuery.isError ? <FormAlert error={toApiError(itemsQuery.error)} onRetry={() => void itemsQuery.refetch()} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No portfolio photos yet.</p> : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-4 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((item, index) => (
-              <article key={item.id} className="overflow-hidden rounded-lg border border-border">
-                <div className="aspect-[4/3] bg-muted">
+              <article key={item.id}>
+                <div className="aspect-[4/3] overflow-hidden rounded-lg bg-muted">
                   {item.type === 'video_link' ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2 bg-foreground text-sm text-white">
                       <PlayIcon aria-hidden="true" className="size-8" />
@@ -242,7 +242,7 @@ export function SupplierPortfolioPage() {
                     </div>
                   ) : item.image.card?.url ? <img src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.moderation_status === 'removed' ? 'Removed' : item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
                 </div>
-                <div className="grid gap-3 p-3">
+                <div className="grid gap-3 pt-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">{item.type === 'video_link' ? 'Video link' : `${item.processing_status === 'ready' ? 'Ready' : item.processing_status === 'failed' ? 'Failed' : 'Processing'} · ${formatBytes(item.size_bytes)}`}</span>
                     <span className="text-xs capitalize text-muted-foreground">{item.visibility.replaceAll('_', ' ')}</span>
@@ -274,17 +274,22 @@ export function SupplierPortfolioPage() {
                       </select>
                     </div>
                   )}
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" className={control} disabled={index === 0 || reorder.isPending} onClick={() => move(item, -1)} aria-label="Move photo up">↑</Button>
-                    <Button type="button" variant="outline" className={control} disabled={index === items.length - 1 || reorder.isPending} onClick={() => move(item, 1)} aria-label="Move photo down">↓</Button>
+                  {/* Two fixed rows: what the photo shows, then its order and removal. */}
+                  <div className="-ml-3 flex flex-wrap items-center gap-1">
                     {editing?.id !== item.id && (
-                      <Button type="button" variant="outline" className={control} onClick={() => setEditing({ id: item.id, caption: item.caption ?? '', alt: item.alt_text ?? '' })}>Edit details</Button>
+                      <Button type="button" variant="ghost" className={control} onClick={() => setEditing({ id: item.id, caption: item.caption ?? '', alt: item.alt_text ?? '' })}>Edit details</Button>
                     )}
-                    <Button type="button" variant="outline" className={control} disabled={updating(item) || item.visibility === 'hidden_by_plan' || item.moderation_status === 'removed'} onClick={() => update.mutate({ item, changes: { visibility: item.visibility === 'visible' ? 'hidden' : 'visible' } })}>{item.visibility === 'visible' ? 'Hide' : item.visibility === 'hidden' ? 'Show' : 'Plan limit'}</Button>
+                    <Button type="button" variant="ghost" className={control} disabled={updating(item) || item.visibility === 'hidden_by_plan' || item.moderation_status === 'removed'} onClick={() => update.mutate({ item, changes: { visibility: item.visibility === 'visible' ? 'hidden' : 'visible' } })}>{item.visibility === 'visible' ? 'Hide' : item.visibility === 'hidden' ? 'Show' : 'Plan limit'}</Button>
                     {active.status === 'published' && isPublicPhoto(item) && (
-                      <Button type="button" variant="outline" className={control} onClick={() => setSharing(item.id)}>Share</Button>
+                      <Button type="button" variant="ghost" className={control} onClick={() => setSharing(item.id)}>Share</Button>
                     )}
-                    <Button type="button" variant="destructive" className={control} onClick={() => { remove.reset(); setDeleting(item) }}>Delete</Button>
+                  </div>
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex gap-1">
+                      <Button type="button" variant="outline" size="icon" className={control} disabled={index === 0 || reorder.isPending} onClick={() => move(item, -1)} aria-label="Move photo up"><ArrowUpIcon aria-hidden="true" /></Button>
+                      <Button type="button" variant="outline" size="icon" className={control} disabled={index === items.length - 1 || reorder.isPending} onClick={() => move(item, 1)} aria-label="Move photo down"><ArrowDownIcon aria-hidden="true" /></Button>
+                    </div>
+                    <Button type="button" variant="ghost" className={`${control} text-destructive hover:bg-destructive/10 hover:text-destructive`} onClick={() => { remove.reset(); setDeleting(item) }}>Delete</Button>
                   </div>
                 </div>
               </article>

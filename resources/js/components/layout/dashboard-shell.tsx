@@ -71,6 +71,7 @@ export function DashboardShell({ area, homeTo, signInPath, nav, counts, children
   const { data: me } = useMe()
   const [menuOpen, setMenuOpen] = useState(false)
   const queryClient = useQueryClient()
+  const waiting = Object.values(counts ?? {}).reduce<number>((sum, count) => sum + (count ?? 0), 0)
   const signOut = useMutation({
     mutationFn: () => logout(),
     onSettled: () => {
@@ -92,7 +93,10 @@ export function DashboardShell({ area, homeTo, signInPath, nav, counts, children
           <div className="flex min-w-0 items-center gap-2">
             <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
               <DialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="-ml-2 size-11 lg:hidden" aria-label="Open menu"><MenuIcon className="size-6" /></Button>
+                <Button variant="ghost" size="icon" className="relative -ml-2 size-11 lg:hidden" aria-label={waiting ? `Open menu, ${waiting} waiting` : 'Open menu'}>
+                  <MenuIcon className="size-6" />
+                  {waiting > 0 && <span aria-hidden="true" className="absolute top-1 right-0.5 min-w-4 rounded-full bg-primary px-1 text-[0.625rem] leading-4 font-semibold text-primary-foreground tabular-nums">{waiting > 99 ? '99+' : waiting}</span>}
+                </Button>
               </DialogTrigger>
               <DialogPortal>
                 <DialogOverlay />
@@ -107,9 +111,9 @@ export function DashboardShell({ area, homeTo, signInPath, nav, counts, children
                 </DialogPrimitive.Content>
               </DialogPortal>
             </Dialog>
-            <Link href={homeTo} aria-label={`foreventsPh ${area.toLowerCase()} home`} className="flex min-h-11 items-center gap-3 rounded-md">
+            <Link href={homeTo} aria-label={`foreventsPh ${area.toLowerCase()} home`} className="flex min-h-11 min-w-0 items-center gap-2 rounded-md sm:gap-3">
               <BrandWordmark />
-              <span className="hidden rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">{area}</span>
+              <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">{area}</span>
             </Link>
           </div>
           <div className="flex items-center gap-4">
