@@ -95,6 +95,32 @@ test('photo viewer: a sideways swipe on a touch screen moves to the next photo (
   await expect(viewer).toContainText(/2 of \d+/)
 })
 
+test('supplier profile: every section on one page, reached from the menu, with Message always near', async ({ page }) => {
+  const phone = test.info().project.name === 'phone'
+  await open(page, 'guest', '/suppliers/sample-studio-0')
+  const menu = page.getByRole('navigation', { name: 'Profile sections' })
+  await expect(menu.getByRole('link', { name: 'Work' })).toHaveAttribute('aria-current', 'true')
+  const bar = page.getByRole('region', { name: 'Contact this supplier' })
+  await expect(bar).toBeHidden()
+
+  // Halfway through the work: the menu stays, and Message is in the info column (desktop) or the bottom bar (phone).
+  await page.locator('[id^="photo-"]').nth(4).scrollIntoViewIfNeeded()
+  await expect(menu).toBeInViewport()
+  if (phone) await expect(bar.getByRole('button', { name: 'Message' })).toBeInViewport()
+  else await expect(page.getByRole('button', { name: 'Message supplier' })).toBeInViewport()
+
+  await menu.getByRole('link', { name: 'Contact' }).click()
+  await expect(page.getByRole('button', { name: 'Message Sample Studio' })).toBeInViewport()
+  await expect(menu.getByRole('link', { name: 'Contact' })).toHaveAttribute('aria-current', 'true')
+  await expect(page).toHaveURL(/#contact$/)
+  await expect(bar).toBeHidden() // never two Message buttons, never over the footer
+
+  // The address works on its own.
+  await page.goto('about:blank')
+  await page.goto('/suppliers/sample-studio-0#about')
+  await expect(page.getByRole('heading', { name: 'About Sample Studio' })).toBeInViewport()
+})
+
 test('E2E-05 guest sends an inquiry with consent and Messenger opens with the copied message', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page, 'guest', '/suppliers/sample-studio-0')

@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - WP-2.16: Public supplier profile as a portfolio and landing page (owner request)
+
+- **One page instead of tabs:** Work, Services, About and Contact follow each other under a sticky menu. Menu and catalog suppliers (catering, cakes, sounds and lights, rentals) start with their offer, the others with their work. Empty sections are left out. Links to `#services` work, and old `?tab=services` links still open the right place.
+- **Work:** photos keep their own proportions in full-width rows; nothing is cropped. Albums are larger and show their town and description; before/after albums show the first pair. After 12 photos, "Show all".
+- **Asking is closer:** Message stays in view on desktop, and in a bottom bar on phones. Each service and package has "Ask about this ...", which opens the inquiry form with it chosen. Without a Messenger link the button leads to the contact details.
+- **Also new:** "Why choose ..." from the supplier's real details only, "Share on Facebook", and up to four other suppliers of the same main category (same town first, then the usual order).
+- **Fixed:** the cover was blurred on wide screens (the API now returns `cover_srcset`), and a supplier with prices only on services read "Price on request".
+- No migration, no new dependency. Reviews are not included: they are Phase 5 and wait for OD-14.
+
 ## 2026-12-23 - WP-2.15: Design polish of the promo templates (owner request)
 
 - All 44 templates, in all three shapes: supporting text, labels and buttons are larger and shrink more slowly than the headline when a design is full.

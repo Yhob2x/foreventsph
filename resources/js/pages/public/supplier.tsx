@@ -1,11 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ClockIcon, FlagIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon } from 'dafyn'
+import { BadgeCheckIcon, ChatIcon, ClockIcon, FlagIcon, MapPinIcon, ShareIcon, TagIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
-import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
-import { FadeImage } from '@/components/public/fade-image'
+import { InfoRow, ProfileLayout } from '@/components/profile/profile-layout'
+import { AboutSection } from '@/components/public/profile/about-section'
+import { ContactSection } from '@/components/public/profile/contact-section'
+import { InquiryBar } from '@/components/public/profile/inquiry-bar'
+import { OffersSection } from '@/components/public/profile/offers-section'
+import { SectionNav } from '@/components/public/profile/section-nav'
+import { SimilarSuppliers } from '@/components/public/profile/similar-suppliers'
+import { WorkSection } from '@/components/public/profile/work-section'
 import { ProfileSkeleton } from '@/components/public/skeletons'
-import { tabClass } from '@/components/profile/tab-class'
 import { PageLoadError } from '@/components/public/page-load-error'
 import { PhotoViewer, type ViewerPhoto } from '@/components/public/photo-viewer'
 import { ReportDialog } from '@/components/public/report-dialog'
@@ -15,48 +20,24 @@ import { Button } from '@/components/ui/button'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
-import { IMAGE_SIZES } from '@/lib/format/image-sizes'
-import { PRICE_ON_REQUEST, packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
+import { PRICE_ON_REQUEST, perHead, peso, priceUnitLabel } from '@/lib/format/price'
+import { yearsInBusiness } from '@/lib/format/years'
 import { setAppreciated, takePendingAppreciation } from '@/lib/public/appreciations'
-import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
+import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
-import { shareLink, supplierShareUrl } from '@/lib/public/share'
+import { facebookShareUrl, shareLink, supplierShareUrl } from '@/lib/public/share'
 import { recordProfileView } from '@/lib/public/supplier-activity'
+import { scrollBehavior } from '@/lib/motion/reduced-motion'
+import { cn } from '@/lib/utils'
 
-type Tab = 'work' | 'services' | 'about'
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'work', label: 'Work' },
-  { key: 'services', label: 'Services' },
-  { key: 'about', label: 'About' },
-]
-/** Menu and catalog suppliers open on their offer (WP-2.12, §7); the tab keeps its own name elsewhere. */
-const SERVICES_LABEL: Record<string, string> = { menu: 'Menus & packages', catalog: 'Catalog' }
-
-type Spec = { label: string; value: string; unit: string | null }
-/** Service and package specs as stated by the supplier (WP-2.13); display only. */
-function SpecList({ specs }: { specs: Spec[] }) {
-  if (specs.length === 0) return null
-  return (
-    <dl className="mt-3 grid gap-1 text-sm">
-      {specs.map((spec) => (
-        <div key={spec.label} className="flex flex-wrap gap-x-2">
-          <dt className="text-muted-foreground">{spec.label}:</dt>
-          <dd>{spec.unit ? `${spec.value} ${spec.unit}` : spec.value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
+/** What the offer is called and whether it comes before the work, by the main category's presentation (WP-2.12, §7). */
+const OFFERS: Record<PublicSupplier['presentation'], { nav: string; heading: string; first?: boolean }> = {
+  gallery: { nav: 'Services', heading: 'Services and packages' },
+  venue: { nav: 'Packages', heading: 'Packages and rates' },
+  performer: { nav: 'Packages', heading: 'Packages and rates' },
+  menu: { nav: 'Menus & packages', heading: 'Menus and packages', first: true },
+  catalog: { nav: 'Catalog', heading: 'Catalog', first: true },
 }
-
-/** The guest range the supplier entered for a package; null when they gave none. */
-function guestRange(min?: number | null, max?: number | null): string | null {
-  const n = (value: number) => value.toLocaleString('en-PH')
-  if (min && max) return min === max ? `For ${n(min)} guests` : `For ${n(min)} to ${n(max)} guests`
-  if (max) return `For up to ${n(max)} guests`
-  return min ? `For at least ${n(min)} guests` : null
-}
-
-const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : null
 
 /** Public supplier profile, Behance profile layout (ADR-0005, UI_UX_GUIDELINES §9). */
 export function SupplierPage({ slug }: { slug: string }) {
@@ -65,7 +46,9 @@ export function SupplierPage({ slug }: { slug: string }) {
   const { hash } = window.location
   // The open viewer: an album's items, or the loose "More work" items (album null).
   const [viewer, setViewer] = useState<{ album: string | null; index: number } | null>(null)
-  const [inquiryOpen, setInquiryOpen] = useState(false)
+  // The open inquiry form, with the service or package it is about (null: none chosen).
+  const [inquiry, setInquiry] = useState<{ about?: string } | null>(null)
+  const messageButton = useRef<HTMLButtonElement>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [shareNote, setShareNote] = useState('')
   const [cardOpen, setCardOpen] = useState(false)
@@ -76,13 +59,7 @@ export function SupplierPage({ slug }: { slug: string }) {
     setViewer(null)
   }
   const query = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug), enabled: !!slug })
-  // Tabs live in the URL so a shared link opens the same tab (UI_UX_GUIDELINES §7); the default follows the presentation.
-  const presentation = query.data?.presentation ?? 'gallery'
-  const defaultTab: Tab = SERVICES_LABEL[presentation] ? 'services' : 'work'
-  // A link to one photo opens where the photo is, also on suppliers that start on their menu or catalog.
   const photoLink = hash.startsWith('#photo-')
-  const tab: Tab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as Tab) : photoLink ? 'work' : defaultTab
-  const setTab = (next: Tab) => setParams(next === defaultTab && !photoLink ? {} : { tab: next }, { replace: true })
   usePublicSeo(
     query.data?.name ?? 'Supplier profile',
     query.data?.tagline ?? query.data?.description ?? 'View this event supplier profile, services, packages, and portfolio.',
@@ -94,6 +71,17 @@ export function SupplierPage({ slug }: { slug: string }) {
     const album = query.data.albums.find((entry) => entry.items.includes(hash.slice(7)))
     document.getElementById(album ? `album-${album.id}` : hash.slice(1))?.scrollIntoView({ block: 'center' })
   }, [query.data, hash, photoLink])
+
+  // A shared section link (#services, or ?tab=services from before the profile was one page) opens there. Only on
+  // arrival: the section menu changes the address too, and must not pull the page back later.
+  const arrived = useRef('')
+  const oldTab = params.get('tab')
+  useEffect(() => {
+    if (!query.data || arrived.current === slug) return
+    arrived.current = slug
+    const section = photoLink ? null : hash.slice(1) || oldTab
+    if (section) document.getElementById(section)?.scrollIntoView({ block: 'start' })
+  }, [query.data, slug, hash, photoLink, oldTab])
 
   // One profile view per page load once the profile is shown (WP-2.8); the server skips members, admins and repeats.
   const viewRecorded = useRef('')
@@ -140,16 +128,13 @@ export function SupplierPage({ slug }: { slug: string }) {
 
   const supplier = query.data
   const portfolio = supplier.portfolio
-  const contacts = [
-    ['Email', supplier.contact.email],
-    ['Phone', supplier.contact.phone],
-    ['Facebook', supplier.contact.facebook],
-    ['Instagram', supplier.contact.instagram],
-    ['TikTok', supplier.contact.tiktok],
-    ['Website', supplier.contact.website],
-  ] as const
-  const web = supplier.contact.website ?? supplier.contact.facebook
   const cheapest = supplier.packages.find((pkg) => pkg.price_from != null && Number(pkg.price_from) === Number(supplier.min_package_price))
+  const minPrice = peso(supplier.min_package_price)
+  // Without package prices, the lowest service price with its unit; "Price on request" only when there is neither.
+  const cheapestService = supplier.services.filter((service) => peso(service.price_from)).sort((a, b) => Number(a.price_from) - Number(b.price_from))[0]
+  const price = minPrice
+    ? { label: 'Packages from', amount: `${minPrice}${cheapest ? perHead(supplier.presentation, cheapest) : ''}` }
+    : cheapestService ? { label: 'Services from', amount: `${peso(cheapestService.price_from)} ${priceUnitLabel(cheapestService.price_unit)}`.trim() } : null
   const albums = supplier.albums
   const inAlbum = new Set(albums.flatMap((album) => album.items))
   const loose = portfolio.filter((item) => !item.id || !inAlbum.has(item.id))
@@ -172,52 +157,46 @@ export function SupplierPage({ slug }: { slug: string }) {
     : loose
   const viewerPhotos = viewerItems.map(toViewer)
 
+  const canMessage = !!supplier.contact.messenger_url
+  const ask = canMessage ? (about: string) => setInquiry({ about }) : undefined
+  const shareUrl = supplierShareUrl(supplier.slug)
+  const offers = OFFERS[supplier.presentation]
+  const years = yearsInBusiness(supplier.years_in_business)
+
+  const work = { id: 'work', nav: 'Work', heading: 'Work', show: portfolio.length > 0,
+    body: <WorkSection key={slug} supplier={supplier} loose={loose} linkedPhoto={photoLink ? hash.slice(7) : null} onOpen={(album, index) => setViewer({ album, index })} /> }
+  const services = { id: 'services', nav: offers.nav, heading: offers.heading, show: supplier.services.length + supplier.packages.length > 0,
+    body: <OffersSection supplier={supplier} onAsk={ask} /> }
+  // An empty section is left out, with its menu entry.
+  const sections = [
+    ...(offers.first ? [services, work] : [work, services]),
+    { id: 'about', nav: 'About', heading: `About ${supplier.name}`, show: true, body: <AboutSection supplier={supplier} /> },
+    { id: 'contact', nav: 'Contact', heading: `Contact ${supplier.name}`, show: true, body: <ContactSection supplier={supplier} onMessage={canMessage ? () => setInquiry({}) : undefined} /> },
+  ].filter((section) => section.show)
+
   const side = (
     <>
       {supplier.verification_status === 'verified' && (
-        <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-success">
+        <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-success">
           <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
         </p>
       )}
-      {supplier.tagline && <p className="mt-3 text-muted-foreground">{supplier.tagline}</p>}
-      {supplier.highlights?.length > 0 && (
-        <div className="mt-4">
-          <ul aria-label="Highlights" className="flex flex-wrap gap-2">
-            {supplier.highlights.map((highlight) => (
-              <li key={highlight} className="rounded-full border border-border px-3 py-1 text-sm">{highlight}</li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-xs text-muted-foreground">As stated by the supplier.</p>
-        </div>
-      )}
-      <ul className="mt-5 grid gap-1">
+      {supplier.tagline && <p className="mt-2 text-lg text-pretty">{supplier.tagline}</p>}
+      <ul className="mt-4">
         {supplier.categories.length > 0 && <InfoRow icon={<TagIcon />}>{supplier.categories.map((c) => c.name).join(', ')}</InfoRow>}
         {supplier.base_location && <InfoRow icon={<MapPinIcon />}>{supplier.base_location.name}</InfoRow>}
-        {supplier.years_in_business != null && supplier.years_in_business > 0 && (
-          <InfoRow icon={<ClockIcon />}>{supplier.years_in_business} {supplier.years_in_business === 1 ? 'year' : 'years'} in business</InfoRow>
-        )}
-        {supplier.event_types.length > 0 && (
-          <InfoRow icon={<CalendarHeartIcon />}>Events: {supplier.event_types.map((e) => e.name).join(' · ')}</InfoRow>
-        )}
-        {supplier.service_areas.length > 0 && (
-          <InfoRow icon={<NavigationArrowIcon />}>Serves {supplier.service_areas.map((a) => a.name).join(', ')}</InfoRow>
-        )}
-        {web && (
-          <InfoRow icon={<GlobeIcon />}>
-            <a href={web} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">
-              {web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
-            </a>
-          </InfoRow>
-        )}
+        {years && <InfoRow icon={<ClockIcon />}>{years}</InfoRow>}
       </ul>
-      <p className="mt-5 text-sm text-muted-foreground">
-        {peso(supplier.min_package_price) === null
-          ? <span className="font-semibold text-foreground">{PRICE_ON_REQUEST}</span>
-          : <>Packages from <span className="font-semibold text-foreground">{peso(supplier.min_package_price)}</span>{cheapest && perHead(presentation, cheapest)}</>}
+      <p className="mt-3 text-sm text-muted-foreground">
+        {price ? <>{price.label} <span className="text-lg font-semibold text-foreground">{price.amount}</span></> : <span className="font-semibold text-foreground">{PRICE_ON_REQUEST}</span>}
       </p>
-      {supplier.contact.messenger_url && (
-        <Button size="lg" className="mt-5 w-full" onClick={() => setInquiryOpen(true)}>
-          Message supplier
+      {canMessage ? (
+        <Button ref={messageButton} size="lg" className="mt-4 w-full" onClick={() => setInquiry({})}>
+          <ChatIcon aria-hidden="true" /> Message supplier
+        </Button>
+      ) : (
+        <Button size="lg" className="mt-4 w-full" onClick={() => document.getElementById('contact')?.scrollIntoView({ block: 'start', behavior: scrollBehavior() })}>
+          See contact details
         </Button>
       )}
       <div className="mt-3 flex gap-3">
@@ -230,216 +209,45 @@ export function SupplierPage({ slug }: { slug: string }) {
           // The business itself gets the share card designs; visitors share the link.
           onClick={async () => me.data?.suppliers.some((s) => s.slug === slug)
             ? setCardOpen(true)
-            : setShareNote(await shareLink(`${supplier.name} on foreventsPh`, supplierShareUrl(supplier.slug)))}
+            : setShareNote(await shareLink(`${supplier.name} on foreventsPh`, shareUrl))}
         >
           <ShareIcon aria-hidden="true" />
           Share
         </Button>
       </div>
+      <a href={facebookShareUrl(shareUrl)} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-brand-strong hover:underline">Share on Facebook</a>
       {/* Always mounted so screen readers announce the text when it changes. */}
-      <p role="status" className="mt-2 min-h-5 text-sm text-muted-foreground">{shareNote}</p>
+      <p role="status" className="text-sm text-muted-foreground">{shareNote}</p>
+      {supplier.highlights.length > 0 && (
+        <div className="mt-3">
+          <ul aria-label="Highlights" className="flex flex-wrap gap-2">
+            {supplier.highlights.map((highlight) => (
+              <li key={highlight} className="rounded-full border border-border px-3 py-1 text-sm">{highlight}</li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs text-muted-foreground">As stated by the supplier.</p>
+        </div>
+      )}
       {cardOpen && <ShareCardDialog slug={supplier.slug} onClose={() => setCardOpen(false)} />}
     </>
   )
 
   return (
-    <ProfileLayout name={supplier.name} bannerUrl={supplier.cover_url} avatarUrl={supplier.logo_url} side={side}>
-      <ProfileTabs label="Supplier information">
-        {TABS.map((item) => (
-          <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} onClick={() => setTab(item.key)} className={tabClass(tab === item.key)}>
-            {item.key === 'services' ? (SERVICES_LABEL[presentation] ?? item.label) : item.label}
-          </button>
-        ))}
-      </ProfileTabs>
-
-      {tab === 'work' && (
-        <section className="pt-6">
-          <h2 className="sr-only">Portfolio</h2>
-          {albums.length > 0 && (
-            <ul aria-label="Albums" className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {albums.map((album) => (
-                <li key={album.id}>
-                  <button id={`album-${album.id}`} type="button" onClick={() => setViewer({ album: album.id, index: 0 })} className="group block w-full scroll-mt-24 text-left">
-                    <span className="block aspect-[4/3] overflow-hidden rounded bg-muted">
-                      {album.cover ? (
-                        <FadeImage src={album.cover.url} srcSet={album.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover group-hover:scale-[1.02] group-focus-visible:scale-[1.02]" />
-                      ) : (
-                        <span className="flex h-full items-center justify-center text-muted-foreground"><AlbumIcon aria-hidden="true" className="size-8" /></span>
-                      )}
-                    </span>
-                    <span className="mt-2 block truncate font-semibold">{album.title}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
-                      {[album.event_type?.name, monthLabel(album.event_month), album.layout === 'pairs' ? 'Before & after' : null, `${album.count} ${album.count === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ')}
-                    </span>
-                    {album.tags.length > 0 && (
-                      <span className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Tags">
-                        {album.tags.map((tag) => <span key={tag} className="rounded-full border border-border px-2.5 py-0.5 text-xs">{tag}</span>)}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {albums.length > 0 && loose.length > 0 && <h3 className="mb-3 text-lg font-semibold">More work</h3>}
-          {loose.length ? (
-            <Masonry>
-              {loose.map((item, index) => item.video ? (
-                <button key={item.id} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ album: null, index })} aria-label={`Play video: ${item.caption ?? supplier.name}`} className="group relative block aspect-video w-full scroll-mt-24 overflow-hidden rounded bg-foreground text-white">
-                  {/* Branded placeholder: third-party thumbnails are never hotlinked (UI_UX §19). */}
-                  <span className="flex h-full flex-col items-center justify-center gap-2 p-4">
-                    <PlayIcon aria-hidden="true" className="size-10" />
-                    {item.caption && <span className="line-clamp-2 text-center text-sm font-semibold">{item.caption}</span>}
-                  </span>
-                </button>
-              ) : (
-                <button key={item.id ?? item.image_url} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ album: null, index })} className="group relative block w-full scroll-mt-24 overflow-hidden rounded bg-muted">
-                  <FadeImage
-                    src={item.image_url ?? undefined}
-                    srcSet={item.srcset ?? undefined}
-                    sizes={IMAGE_SIZES.profile}
-                    alt={item.alt_text ?? item.caption ?? supplier.name}
-                    width={item.width ?? undefined}
-                    height={item.height ?? undefined}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-auto w-full group-hover:scale-[1.02] group-focus-visible:scale-[1.02]"
-                  />
-                  {/* Hover details (Behance pattern); the viewer shows the same caption, so nothing is hover-only. */}
-                  <span data-hover-details aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-4 pt-12 text-left text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-                    {item.caption && <span className="block truncate font-semibold">{item.caption}</span>}
-                    <span className="block truncate text-sm text-white/85">{supplier.name}</span>
-                  </span>
-                </button>
-              ))}
-            </Masonry>
-          ) : albums.length > 0 ? null : (
-            <p className="py-16 text-center text-muted-foreground">No public portfolio images are available yet.</p>
-          )}
+    <ProfileLayout landing name={supplier.name} bannerUrl={supplier.cover_url} bannerSrcSet={supplier.cover_srcset} avatarUrl={supplier.logo_url} side={side}>
+      <SectionNav key={slug} sections={sections.map(({ id, nav }) => ({ id, label: nav }))} />
+      {sections.map((section, i) => (
+        <section key={section.id} id={section.id} aria-labelledby={`${section.id}-heading`} className={cn('scroll-mt-32', i === 0 ? 'pt-6' : 'pt-14')}>
+          {/* The first section starts right under the menu that names it. */}
+          <h2 id={`${section.id}-heading`} className={i === 0 ? 'sr-only' : 'mb-5 text-2xl font-semibold tracking-tight break-words'}>{section.heading}</h2>
+          {section.body}
         </section>
-      )}
+      ))}
+      <SimilarSuppliers supplier={supplier} />
+      <button type="button" onClick={() => setReportOpen(true)} className="mt-8 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground underline hover:text-foreground">
+        <FlagIcon aria-hidden="true" className="size-4" /> Report this profile
+      </button>
 
-      {tab === 'services' && (
-        <section className="grid gap-4 pt-6 md:grid-cols-2">
-          <h2 className="sr-only">Packages and services</h2>
-          {/* Catalog presentation (§7): service cards with the linked album's cover, unit price and specs first. */}
-          {presentation === 'catalog' && supplier.services.length > 0 && (
-            <ul aria-label="Catalog" className="grid gap-4 sm:grid-cols-2 md:col-span-2 lg:grid-cols-3">
-              {supplier.services.map((service, i) => (
-                <li key={i} className="overflow-hidden rounded-lg border border-border">
-                  {/* Empty picture boxes say nothing, so they only keep cards level beside ones with a photo. */}
-                  {supplier.services.some((s) => s.cover) && <div className="aspect-[4/3] bg-muted">
-                    {service.cover ? (
-                      <FadeImage src={service.cover.url} srcSet={service.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                    ) : (
-                      <span className="flex h-full items-center justify-center text-muted-foreground"><TagIcon aria-hidden="true" className="size-8" /></span>
-                    )}
-                  </div>}
-                  <div className="p-4">
-                    <h3 className="font-semibold">{service.name}</h3>
-                    <p className="mt-1 text-sm font-semibold">{servicePrice(service)}</p>
-                    {service.description && <p className="mt-2 text-sm text-muted-foreground">{service.description}</p>}
-                    <SpecList specs={service.specs} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          {presentation === 'catalog' && supplier.packages.length > 0 && <h3 className="mt-4 font-semibold md:col-span-2">Packages</h3>}
-          {supplier.packages.length ? (
-            supplier.packages.map((pkg, index) => (
-              <article key={index} className="rounded-lg border border-border p-5">
-                <h3 className="text-lg font-semibold">{pkg.name}</h3>
-                {pkg.description && <p className="mt-2 text-sm text-muted-foreground">{pkg.description}</p>}
-                <p className="mt-4 font-semibold">
-                  {packagePrice(pkg)}
-                  {/* Menus read "per head" only when the linked service is priced per head (never assumed). */}
-                  {perHead(presentation, pkg)}
-                </p>
-                {guestRange(pkg.min_guests, pkg.max_guests) && <p className="mt-1 text-sm text-muted-foreground">{guestRange(pkg.min_guests, pkg.max_guests)}</p>}
-                {pkg.inclusions.length > 0 && (presentation === 'menu' ? (
-                  <div className="mt-3">
-                    <h4 className="text-sm font-semibold">Menu and inclusions</h4>
-                    <ul aria-label={`${pkg.name} menu`} className="mt-1 divide-y divide-border border-y border-border text-sm">
-                      {pkg.inclusions.map((dish, i) => <li key={i} className="py-1.5">{dish}</li>)}
-                    </ul>
-                  </div>
-                ) : (
-                  <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-                    {pkg.inclusions.map((v, i) => <li key={i}>{v}</li>)}
-                  </ul>
-                ))}
-                <SpecList specs={pkg.specs} />
-              </article>
-            ))
-          ) : presentation === 'catalog' && supplier.services.length > 0 ? null : (
-            <p className="text-muted-foreground">No public packages listed.</p>
-          )}
-          {presentation !== 'catalog' && supplier.services.length > 0 && (
-            <div className="md:col-span-2">
-              <h3 className="mt-4 font-semibold">Services</h3>
-              <ul className="mt-3 space-y-3">
-                {supplier.services.map((service, i) => (
-                  <li key={i}>
-                    <p className="font-medium">{service.name} <span className="font-normal text-muted-foreground">· {servicePrice(service)}</span></p>
-                    {service.description && <p className="text-sm text-muted-foreground">{service.description}</p>}
-                    <SpecList specs={service.specs} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-      )}
-
-      {tab === 'about' && (
-        <section className="grid gap-8 pt-6 md:grid-cols-[1.4fr_1fr]">
-          <div>
-            <h2 className="text-lg font-semibold">About {supplier.name}</h2>
-            <p className="mt-3 whitespace-pre-line text-muted-foreground">{supplier.description || 'More information about this supplier will be added soon.'}</p>
-            {supplier.attributes?.length > 0 && (
-              <div className="mt-6">
-                <h3 className="font-semibold">Details</h3>
-                <p className="text-sm text-muted-foreground">As stated by the supplier. The Verified badge does not cover these.</p>
-                {supplier.attributes.map((group) => (
-                  <div key={group.category.slug} className="mt-4">
-                    {supplier.attributes.length > 1 && <h4 className="text-sm font-semibold">{group.category.name}</h4>}
-                    <dl className="mt-1 grid gap-1 text-sm">
-                      {group.items.map((item) => (
-                        <div key={item.key} className="flex flex-wrap gap-x-2">
-                          <dt className="text-muted-foreground">{item.label}:</dt>
-                          <dd>{item.values.join(', ')}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-                ))}
-              </div>
-            )}
-            <button type="button" onClick={() => setReportOpen(true)} className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground underline hover:text-foreground">
-              <FlagIcon aria-hidden="true" className="size-4" /> Report this profile
-            </button>
-          </div>
-          <aside className="rounded-lg bg-muted p-5">
-            <h2 className="font-semibold">Contact information</h2>
-            {contacts.filter(([, value]) => value).map(([label, value]) => (
-              <p key={label} className="mt-3 text-sm break-words">
-                <span className="text-muted-foreground">{label}: </span>
-                {value?.startsWith('http') ? (
-                  <a className="text-brand-strong underline" href={value} target="_blank" rel="noreferrer">{value}</a>
-                ) : value?.includes('@') && label === 'Email' ? (
-                  <a className="text-brand-strong underline" href={`mailto:${value}`}>{value}</a>
-                ) : (
-                  value
-                )}
-              </p>
-            ))}
-            {supplier.contact.address && <p className="mt-3 text-sm">{supplier.contact.address}</p>}
-            {!contacts.some(([, v]) => v) && !supplier.contact.address && <p className="mt-3 text-sm text-muted-foreground">No public contact details provided.</p>}
-          </aside>
-        </section>
-      )}
-
+      {canMessage && <InquiryBar name={supplier.name} price={price ? `${price.label} ${price.amount}` : null} after={messageButton} before="contact" onMessage={() => setInquiry({})} />}
       {viewer !== null && viewerPhotos[viewer.index] && (
         <PhotoViewer
           photos={viewerPhotos}
@@ -450,7 +258,7 @@ export function SupplierPage({ slug }: { slug: string }) {
           pairs={openAlbum?.layout === 'pairs'}
         />
       )}
-      {inquiryOpen && supplier.contact.messenger_url && <SupplierInquiryDialog supplier={supplier} onClose={() => setInquiryOpen(false)} />}
+      {inquiry && canMessage && <SupplierInquiryDialog supplier={supplier} interest={inquiry.about} onClose={() => setInquiry(null)} />}
       {reportOpen && <ReportDialog target={{ type: 'supplier', slug: supplier.slug }} subject="this profile" onClose={() => setReportOpen(false)} />}
     </ProfileLayout>
   )

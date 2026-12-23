@@ -99,7 +99,7 @@ describe('Services tab presentations (WP-2.13)', () => {
     }))
     renderRoute('/suppliers/negros-rentals')
 
-    expect(await screen.findByRole('tab', { name: 'Catalog' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('link', { name: 'Catalog' })).toHaveAttribute('aria-current', 'true')
     const grid = screen.getByRole('list', { name: 'Catalog' })
     const [chairs, tents] = within(grid).getAllByRole('listitem')
     expect(chairs).toHaveTextContent('Tiffany chairs')
@@ -108,7 +108,7 @@ describe('Services tab presentations (WP-2.13)', () => {
     expect(chairs).toHaveTextContent('Size or dimensions:40 x 40 cm')
     expect(chairs.querySelector('img')).toHaveAttribute('src', 'https://example.test/chairs.webp')
     expect(tents.querySelector('img')).toBeNull()
-    expect(screen.queryByText('No public packages listed.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Packages' })).not.toBeInTheDocument()
   })
 
   it('menu: packages first, inclusions as the menu list, per head only when stated', async () => {
@@ -122,7 +122,7 @@ describe('Services tab presentations (WP-2.13)', () => {
     }))
     renderRoute('/suppliers/negros-rentals')
 
-    expect(await screen.findByRole('tab', { name: 'Menus & packages' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('link', { name: 'Menus & packages' })).toHaveAttribute('aria-current', 'true')
     const menu = screen.getByRole('list', { name: 'Fiesta buffet menu' })
     expect(within(menu).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Lechon', 'Pancit'])
     expect(screen.getByText('From ₱450 per head')).toBeInTheDocument()

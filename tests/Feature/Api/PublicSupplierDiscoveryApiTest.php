@@ -7,12 +7,14 @@ use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\EventType;
 use App\Models\Location;
+use App\Models\MediaAsset;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PublicSupplierDiscoveryApiTest extends TestCase
@@ -196,6 +198,24 @@ class PublicSupplierDiscoveryApiTest extends TestCase
 
         $supplier->forceFill(['status' => SupplierStatus::Suspended])->save();
         $this->getJson('/api/v1/suppliers/'.$supplier->slug)->assertNotFound();
+    }
+
+    public function test_the_cover_comes_in_every_size_and_only_when_public(): void
+    {
+        $supplier = $this->makePublicSupplier(['name' => 'Cover Studio']);
+        $variant = fn (string $name, int $width) => ['disk' => 'public', 'path' => "covers/{$name}.webp", 'width' => $width];
+        $cover = MediaAsset::forceCreate([
+            'ulid' => (string) Str::ulid(), 'supplier_id' => $supplier->id, 'collection' => 'cover', 'disk' => 'local', 'path' => 'covers/original.jpg',
+            'visibility' => 'public', 'mime_type' => 'image/jpeg', 'size_bytes' => 1, 'checksum_sha256' => str_repeat('a', 64), 'processing_status' => 'ready',
+            'variants' => ['card' => $variant('card', 800), 'large' => $variant('large', 1600)],
+        ]);
+        $supplier->forceFill(['cover_media_asset_id' => $cover->id])->save();
+
+        $url = '/api/v1/suppliers/'.$supplier->slug;
+        $this->assertMatchesRegularExpression('~card\.webp 800w, .*large\.webp 1600w$~', $this->getJson($url)->assertOk()->json('data.cover_srcset'));
+
+        $cover->forceFill(['visibility' => 'private'])->save();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.cover_srcset', null)->assertJsonPath('data.cover_url', null);
     }
 
     public function test_filters_are_validated_and_page_size_is_capped(): void

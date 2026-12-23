@@ -159,19 +159,21 @@ describe('Presentation (WP-2.12)', () => {
   it('a menu supplier opens on "Menus & packages" with highlights as stated', async () => {
     disc.getSupplier.mockResolvedValue(supplier({ presentation: 'menu', highlights: ['Serves up to 300 guests', 'Filipino'] }))
     renderRoute('/suppliers/lechon-house')
-    const tab = await screen.findByRole('tab', { name: 'Menus & packages' })
-    expect(tab).toHaveAttribute('aria-selected', 'true')
+    const menu = await screen.findByRole('navigation', { name: 'Profile sections' })
+    // No photos: the Work section and its menu entry are left out.
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Menus & packages', 'About', 'Contact'])
     expect(screen.getByText('Fiesta buffet')).toBeInTheDocument()
     const highlights = screen.getByRole('list', { name: 'Highlights' })
     expect(within(highlights).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Serves up to 300 guests', 'Filipino'])
     expect(screen.getByText('As stated by the supplier.')).toBeInTheDocument()
   })
 
-  it('a gallery supplier opens on Work and keeps the Services name', async () => {
-    disc.getSupplier.mockResolvedValue(supplier({ presentation: 'gallery', categories: [{ slug: 'photography', name: 'Photography' }] }))
+  it('a gallery supplier shows its work first and keeps the Services name', async () => {
+    disc.getSupplier.mockResolvedValue(supplier({ presentation: 'gallery', categories: [{ slug: 'photography', name: 'Photography' }], portfolio: [{ id: 'p1', caption: 'Garden', image_url: 'https://example.test/p1.webp' }] }))
     renderRoute('/suppliers/lechon-house')
-    expect(await screen.findByRole('tab', { name: 'Work' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Services' })).toBeInTheDocument()
+    const menu = await screen.findByRole('navigation', { name: 'Profile sections' })
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Work', 'Services', 'About', 'Contact'])
+    expect(within(menu).getByRole('link', { name: 'Work' })).toHaveAttribute('aria-current', 'true')
     expect(screen.queryByRole('list', { name: 'Highlights' })).not.toBeInTheDocument()
   })
 

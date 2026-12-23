@@ -57,7 +57,7 @@ describe('public profile albums and video links (WP-2.10)', () => {
 
     const albums = await screen.findByRole('list', { name: 'Albums' })
     const card = within(albums).getByRole('button', { name: /Santos wedding/ })
-    expect(card).toHaveTextContent('Wedding · November 2026 · 2 items')
+    expect(card).toHaveTextContent('Wedding · City of Kabankalan · November 2026 · 2 items')
     expect(card.querySelector('img')).toHaveAttribute('src', 'https://example.test/01jphoto0000000000000000002.webp')
     expect(screen.getByRole('heading', { name: 'More work' })).toBeInTheDocument()
     // Album photos are not repeated as loose work.

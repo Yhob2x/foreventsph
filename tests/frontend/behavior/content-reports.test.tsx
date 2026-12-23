@@ -32,11 +32,10 @@ describe('Report a profile or photo (WP-2.11)', () => {
     submit.mockResolvedValue('Thanks — an admin will review this.')
   })
 
-  it('a guest reports the profile from the About tab; Other needs details', async () => {
+  it('a guest reports the profile; Other needs details', async () => {
     const user = userEvent.setup()
     renderRoute('/suppliers/bloom-studio')
-    await user.click(await screen.findByRole('tab', { name: 'About' }))
-    await user.click(screen.getByRole('button', { name: 'Report this profile' }))
+    await user.click(await screen.findByRole('button', { name: 'Report this profile' }))
 
     const dialog = await screen.findByRole('dialog', { name: 'Report this profile' })
     const send = within(dialog).getByRole('button', { name: 'Send report' })

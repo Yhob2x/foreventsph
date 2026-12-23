@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 
-type Props = { supplier: PublicSupplier; onClose: () => void }
+type Props = { supplier: PublicSupplier; onClose: () => void; /** Service or package the visitor asked about; chosen in the form. */ interest?: string }
 
 const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const labelClass = 'block text-sm font-medium'
@@ -39,7 +39,7 @@ function messengerLinkWithText(url: string, build: (notes: string) => string, no
 /** What was typed, per account and supplier, so closing the form by accident loses nothing. In memory only: a reload clears it. */
 const drafts = new Map<string, Record<string, string>>()
 
-export function SupplierInquiryDialog({ supplier, onClose }: Props) {
+export function SupplierInquiryDialog({ supplier, onClose, interest }: Props) {
   // Signed-in customers start with their account name, email and mobile (WP-2.6); they can edit them.
   const { data: account } = useMe()
   const me = account?.roles.includes('customer') ? account : null
@@ -226,7 +226,7 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
             </div>
             {offers.length > 0 && (
               <label className={labelClass}>Service or package (optional)
-                <select name="interest" defaultValue={draft.interest ?? ''} className={fieldClass}>
+                <select name="interest" defaultValue={interest ?? draft.interest ?? ''} className={fieldClass}>
                   <option value="">Not sure yet</option>
                   {offers.map((item) => <option key={item.name} value={item.name}>{item.name} · {item.price}</option>)}
                 </select>

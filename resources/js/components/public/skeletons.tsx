@@ -53,18 +53,18 @@ export function ProfileSkeleton() {
     <div role="status">
       <span className="sr-only">Loading supplier profile…</span>
       <div aria-hidden="true">
-        <div className={cn(block, 'h-40 rounded-none sm:h-[310px]')} />
+        <div className={cn(block, 'h-40 rounded-none sm:h-[clamp(160px,calc(50vh-140px),310px)]')} />
         <div className="mx-auto grid w-full max-w-[1600px] gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-12 lg:px-8">
           <div className="-mt-14 sm:-mt-16">
             <div className={cn(block, 'size-28 rounded-full border-4 border-white sm:size-32')} />
             <div className={cn(block, 'mt-4 h-8 w-3/4')} />
             <div className={cn(block, 'mt-3 h-4 w-1/2')} />
-            <div className={cn(block, 'mt-8 h-11 rounded-full')} />
+            <div className={cn(block, 'mt-40 h-11 rounded-full')} />
           </div>
           <div className="lg:pt-8">
             <div className={cn(block, 'h-11 w-64')} />
-            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {[0, 1, 2].map((i) => <div key={i} className={cn(block, 'aspect-[4/3]')} />)}
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {[0, 1].map((i) => <div key={i} className={cn(block, 'aspect-[4/3]')} />)}
             </div>
           </div>
         </div>
