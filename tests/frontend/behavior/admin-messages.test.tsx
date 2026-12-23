@@ -79,7 +79,7 @@ describe('Admin Message suppliers', () => {
 
   it('sends to one picked supplier', async () => {
     const user = userEvent.setup()
-    api.searchSuppliers.mockResolvedValue([{ id: '01jlens0000000000000000001', name: 'Lens Studio' }])
+    api.searchSuppliers.mockResolvedValue([{ id: '01jlens0000000000000000001', slug: 'lens-studio', name: 'Lens Studio' }])
     api.countRecipients.mockResolvedValue(1)
     api.sendSupplierMessage.mockResolvedValue(1)
     renderRoute('/admin/messages')

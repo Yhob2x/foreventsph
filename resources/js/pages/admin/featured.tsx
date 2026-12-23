@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
 import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
@@ -17,7 +18,7 @@ import { withFieldMessage } from '@/lib/auth/form-errors'
 import { adminTaxonomyKey, listAdminLocations, listTaxonomy } from '@/lib/taxonomy/api'
 
 const COLUMNS = [{ label: 'Business' }, { label: 'Category' }, { label: 'Place' }, { label: 'Runs' }, { label: 'Label' }, { label: 'Actions', srOnly: true }]
-const EMPTY = { supplier: '', category: '', location: '', starts_at: '', ends_at: '', label: 'Featured' as FeaturedPlacement['label'] }
+const EMPTY = { supplier: null as PickedBusiness | null, category: '', location: '', starts_at: '', ends_at: '', label: 'Featured' as FeaturedPlacement['label'] }
 /** A datetime-local value is Manila wall time (UI_UX_GUIDELINES §16). */
 const manila = (value: string) => `${value}:00+08:00`
 
@@ -30,7 +31,7 @@ function CreateForm({ onDone }: { onDone: (message: string) => void }) {
   const set = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }))
   const create = useMutation({
     mutationFn: () => createFeatured({
-      supplier: form.supplier.trim().replace(/^.*\/suppliers\//, '').replace(/[/?#].*$/, ''),
+      supplier: form.supplier?.slug ?? '',
       category: form.category || null, location: form.location || null,
       starts_at: manila(form.starts_at), ends_at: manila(form.ends_at), label: form.label,
     }),
@@ -45,10 +46,7 @@ function CreateForm({ onDone }: { onDone: (message: string) => void }) {
     <form onSubmit={(event) => { event.preventDefault(); create.mutate() }} aria-labelledby="featured-new" className="grid gap-4 rounded-lg border border-border p-4 sm:p-5">
       <h2 id="featured-new" className="text-lg font-semibold">Schedule a featured place</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-sm sm:col-span-2">
-          <span className="font-medium">Business address</span>
-          <Input value={form.supplier} required maxLength={200} placeholder="e.g. lens-and-light" onChange={(event) => set({ supplier: event.target.value })} />
-        </label>
+        <div className="sm:col-span-2"><BusinessPicker id="featured-business" value={form.supplier} onChange={(supplier) => { create.reset(); set({ supplier }) }} /></div>
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Category (optional)</span>
           <select value={form.category} onChange={(event) => set({ category: event.target.value })} className={controlClass}>
@@ -81,7 +79,7 @@ function CreateForm({ onDone }: { onDone: (message: string) => void }) {
       </div>
       {(categories.isError || places.isError) && <FormAlert error={toApiError(categories.error ?? places.error)} onRetry={() => { void categories.refetch(); void places.refetch() }} />}
       <FormAlert error={create.isError ? withFieldMessage(create.error) : null} />
-      <div><Button type="submit" size="lg" className="h-11" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Schedule'}</Button></div>
+      <div><Button type="submit" size="lg" className="h-11" disabled={create.isPending || !form.supplier}>{create.isPending ? 'Saving…' : 'Schedule'}</Button></div>
     </form>
   )
 }

@@ -16,6 +16,7 @@ vi.mock('@/lib/admin/billing', async (importOriginal) => ({
   listSubscriptions: vi.fn(), extendSubscription: vi.fn(), endSubscription: vi.fn(), grantSubscription: vi.fn(),
   listFeatured: vi.fn(), createFeatured: vi.fn(), endFeatured: vi.fn(),
 }))
+vi.mock('@/lib/admin/messages-api', () => ({ searchSuppliers: vi.fn().mockResolvedValue([{ id: '01jsupp0000000000000000001', slug: 'bloom-studio', name: 'Bloom Studio' }]) }))
 vi.mock('@/lib/taxonomy/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/taxonomy/api')>()), listTaxonomy: vi.fn(), listAdminLocations: vi.fn() }))
 
 const api = vi.mocked(billing)
@@ -170,14 +171,16 @@ describe('admin subscriptions', () => {
     expect(await screen.findByText('Extended Bloom Studio to 15 Jan 2027.')).toBeInTheDocument()
   })
 
-  it('gives a paid plan to a business by its address', async () => {
+  it('gives a paid plan to a business found by name', async () => {
     const user = userEvent.setup()
     api.grantSubscription.mockResolvedValue(subscription)
     renderRoute('/admin/payments')
     const form = await screen.findByRole('form', { name: 'Give a plan' })
     await waitFor(() => expect(within(form).getByLabelText('Plan')).toHaveValue('pro'))
     expect(within(form).queryByRole('option', { name: 'Free' })).not.toBeInTheDocument()
-    await user.type(within(form).getByLabelText('Business address'), 'https://foreventsph.test/suppliers/bloom-studio')
+    await user.type(within(form).getByLabelText('Find business'), 'bloom')
+    await user.click(await within(form).findByRole('button', { name: /^Bloom Studio/ }))
+    expect(within(form).getByRole('button', { name: 'Change business, now Bloom Studio' })).toHaveFocus()
     await user.type(within(form).getByLabelText('Reason'), 'Launch partner.')
     await user.click(within(form).getByRole('button', { name: 'Give plan' }))
     expect(api.grantSubscription).toHaveBeenCalledWith({ supplier: 'bloom-studio', plan_code: 'pro', days: 30, reason: 'Launch partner.' })
@@ -201,7 +204,8 @@ describe('admin featured', () => {
     renderRoute('/admin/featured')
     expect(await screen.findByText('No featured places are live or scheduled.')).toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Business address'), 'bloom-studio')
+    await user.type(screen.getByLabelText('Find business'), 'bloom')
+    await user.click(await screen.findByRole('button', { name: /^Bloom Studio/ }))
     await user.selectOptions(await screen.findByLabelText('Category (optional)'), await screen.findByRole('option', { name: 'Photography' }))
     await user.type(screen.getByLabelText('Starts (Manila time)'), '2026-12-24T10:00')
     await user.type(screen.getByLabelText('Ends (Manila time)'), '2026-12-31T10:00')

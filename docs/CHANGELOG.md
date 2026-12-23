@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - Admin: find a business by name (owner feedback)
+
+- **Give a plan** (Admin, Payments) and **Schedule a featured place** (Admin, Featured) now search a business by name instead of asking for its address. The list shows each business's address, so two with the same name can be told apart.
+- A **Give a plan** button at the top of Payments jumps to the form.
+- `GET /admin/supplier-messages/suppliers` also returns `slug`. No migration.
+
 ## 2026-12-23 - WP-2.15 Promo Studio: free and premium templates (owner request)
 
 The request extends a "Supplier Promo Studio" that did not exist (only share cards, WP-2.14), so the studio itself is part of this work. Spec: `docs/superpowers/specs/2026-12-24-promo-studio-design.md`.

@@ -28,8 +28,8 @@ class SupplierMessageController extends Controller
         $like = '%'.addcslashes($q, '%_\\').'%';
 
         return response()->json(['data' => Supplier::query()->where('name', 'like', $like)
-            ->orderBy('name')->limit(10)->get(['ulid', 'name'])
-            ->map(fn (Supplier $s) => ['id' => $s->ulid, 'name' => $s->name])]);
+            ->orderBy('name')->limit(10)->get(['ulid', 'slug', 'name'])
+            ->map(fn (Supplier $s) => ['id' => $s->ulid, 'slug' => $s->slug, 'name' => $s->name])]);
     }
 
     public function count(SupplierMessageRequest $request): JsonResponse

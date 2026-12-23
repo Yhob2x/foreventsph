@@ -15,7 +15,7 @@ async function parse<T>(promise: Promise<{ data: unknown }>, schema: z.ZodType<T
 
 export async function searchSuppliers(q: string) {
   return (await parse(api.get('/admin/supplier-messages/suppliers', { params: { q } }),
-    z.object({ data: z.array(z.object({ id: z.string(), name: z.string() })) }))).data
+    z.object({ data: z.array(z.object({ id: z.string(), slug: z.string(), name: z.string() })) }))).data
 }
 
 export async function countRecipients(target: MessageTarget) {

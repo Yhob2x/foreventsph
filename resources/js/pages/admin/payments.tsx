@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
+import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
 import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
@@ -197,25 +198,24 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
   const client = useQueryClient()
   const plans = useQuery({ queryKey: adminPlansKey, queryFn: getPlans })
   const paid = plans.data?.plans.filter((plan) => !plan.is_default && plan.is_active) ?? []
-  const [form, setForm] = useState({ supplier: '', plan_code: '', days: '30', reason: '' })
+  const [supplier, setSupplier] = useState<PickedBusiness | null>(null)
+  const [form, setForm] = useState({ plan_code: '', days: '30', reason: '' })
   const set = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }))
   const grant = useMutation({
-    mutationFn: () => grantSubscription({ supplier: form.supplier.trim().replace(/^.*\/suppliers\//, '').replace(/[/?#].*$/, ''), plan_code: form.plan_code || paid[0]?.code || '', days: Number(form.days), reason: form.reason.trim() }),
+    mutationFn: () => grantSubscription({ supplier: supplier?.slug ?? '', plan_code: form.plan_code || paid[0]?.code || '', days: Number(form.days), reason: form.reason.trim() }),
     onSuccess: (subscription) => {
-      setForm({ supplier: '', plan_code: '', days: '30', reason: '' })
+      setSupplier(null)
+      setForm({ plan_code: '', days: '30', reason: '' })
       onDone(`Gave ${subscription.plan.name} to ${subscription.supplier?.name ?? 'the business'}.`)
       void client.invalidateQueries({ queryKey: adminSubscriptionsKey })
     },
   })
   return (
     <form onSubmit={(event) => { event.preventDefault(); grant.mutate() }} aria-labelledby="grant-heading" className="grid gap-4 rounded-lg border border-border p-4 sm:p-5">
-      <h3 id="grant-heading" className="font-semibold">Give a plan</h3>
+      <h3 id="grant-heading" tabIndex={-1} className="scroll-mt-24 font-semibold outline-none">Give a plan</h3>
       <p className="-mt-2 text-sm text-muted-foreground">Without payment, for example for a partner or to fix a mistake. Only for a business without a current plan; extend or end that first. Recorded in the audit log.</p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-sm">
-          <span className="font-medium">Business address</span>
-          <Input value={form.supplier} required maxLength={200} placeholder="e.g. lens-and-light" onChange={(event) => set({ supplier: event.target.value })} />
-        </label>
+        <div className="sm:col-span-2"><BusinessPicker id="grant-business" value={supplier} onChange={(next) => { grant.reset(); setSupplier(next) }} /></div>
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Plan</span>
           <select value={form.plan_code || paid[0]?.code || ''} required onChange={(event) => set({ plan_code: event.target.value })} className={controlClass}>
@@ -233,7 +233,7 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
       </div>
       {plans.isError && <FormAlert error={toApiError(plans.error)} onRetry={() => void plans.refetch()} />}
       <FormAlert error={grant.isError ? withFieldMessage(grant.error) : null} />
-      <div><Button type="submit" size="lg" className="h-11" disabled={grant.isPending || paid.length === 0 || form.reason.trim().length < MIN_REASON}>{grant.isPending ? 'Saving…' : 'Give plan'}</Button></div>
+      <div><Button type="submit" size="lg" className="h-11" disabled={grant.isPending || !supplier || paid.length === 0 || form.reason.trim().length < MIN_REASON}>{grant.isPending ? 'Saving…' : 'Give plan'}</Button></div>
     </form>
   )
 }
@@ -335,7 +335,13 @@ export function AdminPaymentsPage() {
   usePageTitle('Payments')
   const [done, setDone] = useState('')
   return (
-    <AdminPage title="Payments" intro="Suppliers pay by GCash or bank transfer and send the reference number. Confirm only after the money is in the account.">
+    <AdminPage title="Payments" intro="Suppliers pay by GCash or bank transfer and send the reference number. Confirm only after the money is in the account."
+      actions={<Button size="lg" variant="outline" onClick={() => {
+        const heading = document.getElementById('grant-heading')
+        heading?.scrollIntoView()
+        heading?.focus({ preventScroll: true })
+      }}>Give a plan</Button>}
+    >
       <Notice>{done}</Notice>
       <PaymentsSection onDone={setDone} />
       <SubscriptionsSection onDone={setDone} />

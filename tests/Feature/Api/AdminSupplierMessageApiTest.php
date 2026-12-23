@@ -220,7 +220,7 @@ class AdminSupplierMessageApiTest extends TestCase
 
         $this->assertCount(10, $data);
         $this->assertSame('Lens Studio 01', $data[0]['name']);
-        $this->assertSame(['id', 'name'], array_keys($data[0]));
+        $this->assertSame(['id', 'slug', 'name'], array_keys($data[0]));
         $this->actingAs($this->admin)->getJson('/api/v1/admin/supplier-messages/suppliers?q=l')->assertUnprocessable();
     }
 
