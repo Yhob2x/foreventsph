@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 /** Event albums (WP-2.10): every change runs in a transaction under the supplier row lock. */
 final class PortfolioAlbumService
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly AlbumCollaboratorService $collaborators) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -71,6 +71,10 @@ final class PortfolioAlbumService
             }
             if ($dirty !== []) {
                 $this->audit->record('supplier.portfolio.album.updated', $user, $album, changes: ['fields' => $dirty]);
+            }
+            // Accepted collaborators hear when the event they are credited on changes (WP-2.17).
+            if (array_intersect($dirty, AlbumCollaboratorService::NOTIFY_FIELDS) !== []) {
+                $this->collaborators->albumUpdated($album, $locked);
             }
 
             return $album->unsetRelation('tagOptions');

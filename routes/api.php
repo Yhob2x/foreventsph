@@ -40,11 +40,13 @@ use App\Http\Controllers\Api\Public\PortfolioViewController;
 use App\Http\Controllers\Api\Public\SupplierActivityController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
+use App\Http\Controllers\Api\Supplier\AlbumCollaboratorController;
 use App\Http\Controllers\Api\Supplier\AttributeController;
 use App\Http\Controllers\Api\Supplier\BillingController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
 use App\Http\Controllers\Api\Supplier\BusinessImageController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
+use App\Http\Controllers\Api\Supplier\CollaborationController;
 use App\Http\Controllers\Api\Supplier\EntitlementController;
 use App\Http\Controllers\Api\Supplier\InquiryController;
 use App\Http\Controllers\Api\Supplier\LeadController;
@@ -231,6 +233,14 @@ Route::prefix('v1')
                 Route::patch('/{supplier:ulid}/albums/reorder', [PortfolioAlbumController::class, 'reorder'])->name('albums.reorder');
                 Route::patch('/{supplier:ulid}/albums/{album}', [PortfolioAlbumController::class, 'update'])->name('albums.update');
                 Route::delete('/{supplier:ulid}/albums/{album}', [PortfolioAlbumController::class, 'destroy'])->name('albums.destroy');
+                // Event collaborators (WP-2.17): the album owner's credits, then the credited supplier's side.
+                Route::get('/{supplier:ulid}/albums/{album}/collaborators', [AlbumCollaboratorController::class, 'index'])->name('albums.collaborators.index');
+                Route::post('/{supplier:ulid}/albums/{album}/collaborators', [AlbumCollaboratorController::class, 'store'])->middleware('throttle:30,1')->name('albums.collaborators.store');
+                Route::delete('/{supplier:ulid}/albums/{album}/collaborators/{collaborator}', [AlbumCollaboratorController::class, 'destroy'])->name('albums.collaborators.destroy');
+                Route::get('/{supplier:ulid}/collaborator-search', [AlbumCollaboratorController::class, 'search'])->name('collaborators.search');
+                Route::get('/{supplier:ulid}/collaborations', [CollaborationController::class, 'index'])->name('collaborations.index');
+                Route::post('/{supplier:ulid}/collaborations/{collaborator}/{action}', [CollaborationController::class, 'respond'])
+                    ->whereIn('action', ['accept', 'decline', 'leave'])->name('collaborations.respond');
                 Route::get('/{supplier:ulid}/verification', [SupplierVerificationController::class, 'show'])->name('verification.show');
                 Route::post('/{supplier:ulid}/verification', [SupplierVerificationController::class, 'store'])->middleware('throttle:uploads')->name('verification.store');
                 Route::post('/{supplier:ulid}/submit-for-review', [SupplierVerificationController::class, 'submitForReview'])->name('publication.submit');

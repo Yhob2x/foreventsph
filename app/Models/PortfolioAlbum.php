@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AlbumLayout;
 use App\Enums\AlbumVisibility;
+use App\Enums\CollaboratorStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -79,5 +80,23 @@ class PortfolioAlbum extends Model
     {
         return $this->belongsToMany(CategoryAttributeOption::class, 'portfolio_album_attribute_values')
             ->withPivot('category_attribute_id')->withTimestamps();
+    }
+
+    /** Credited suppliers in every state (WP-2.17). @return HasMany<PortfolioAlbumCollaborator, $this> */
+    public function collaborators(): HasMany
+    {
+        return $this->hasMany(PortfolioAlbumCollaborator::class);
+    }
+
+    /**
+     * Credits the public may see: accepted, supplier publicly eligible, in invitation order.
+     *
+     * @return HasMany<PortfolioAlbumCollaborator, $this>
+     */
+    public function publicCollaborators(): HasMany
+    {
+        return $this->collaborators()->where('status', CollaboratorStatus::Accepted)
+            ->whereHas('supplier', fn ($q) => $q->publiclyEligible())
+            ->with(['supplier.logo', 'category'])->orderBy('id');
     }
 }
