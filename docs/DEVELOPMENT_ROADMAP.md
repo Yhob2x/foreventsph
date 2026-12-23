@@ -136,10 +136,10 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 |---|---|---|---|---|
 | WP-4.1 | Admin plan editor; seed paid plans (Pro, Premium) and a Behance-style "Upgrade to Pro" band listing only built features (owner request 2026-12-20); full entitlement resolution from subscriptions (tables and Free plan already exist from WP-1.1) | M26 | Done in code and tests; owner check pending. Seeds not offered until an admin turns them on; final prices OD-04/OD-05 still open | Gate waived 2026-12-23 |
 | WP-4.2 | Subscriptions with manual payment confirmation, grace period, expiry, cancellation, refunds, adjustments; downgrade hides (never deletes) | M27 | Done in code and tests; owner check pending. Needs the owner's real payment instructions before any supplier can pay | WP-4.1 |
-| WP-4.3 | Payment gateway integration | M27 | Not started | WP-4.2, OD-06, separate approval |
+| WP-4.3 | Payment gateway integration | M27 | Not started. Owner 2026-12-23: structure in place, connect a payment API later; plug-in points in `docs/superpowers/plans/2026-12-23-phase-4-monetization.md` | WP-4.2, OD-06, separate approval |
 | WP-4.4 | Featured placements (labeled, separate from organic) | M28 | Done in code and tests (provisional OD-07: one `search_top` slot, 3 per category and place, admin-scheduled for Premium) | WP-4.1 |
 | WP-4.5 | Lead credits | M29 | **Deferred** | Proven lead quality + owner approval |
-| WP-4.6 | Phase 4 QA: E2E-11…E2E-12, payment idempotency tests, terms update | — | Not started | WP-4.1…WP-4.4 |
+| WP-4.6 | Phase 4 QA: E2E-11…E2E-12, payment idempotency tests, terms update | — | Partly done: E2E-11 and E2E-12 (`tests/e2e/phase4.pw.ts`) and idempotency tests (`BillingApiTest`) pass. Open: terms update (OD-11 legal review) and the `2026_12_24` migrations on MariaDB/MySQL | WP-4.1…WP-4.4 |
 
 **Exit gate:** pricing and terms approved; payment idempotency tests pass.
 
