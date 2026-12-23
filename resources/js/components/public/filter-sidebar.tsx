@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
 import { ChevronDownIcon } from 'dafyn'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { discoveryKeys, getCategory } from '@/lib/public/discovery'
@@ -163,6 +164,8 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
           Verified suppliers only
         </label>
       </Section>
+      {/* Below lg the panel sits above the results and fills the screen. */}
+      <Button type="button" className="mt-4 h-11 w-full lg:hidden" onClick={onClose}>Show results</Button>
     </div>
   )
 }

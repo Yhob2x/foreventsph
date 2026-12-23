@@ -258,7 +258,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
           )}
         </div>
 
-        <div role="toolbar" aria-label="Supplier actions" className="flex justify-center gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
+        <div role="toolbar" aria-label="Supplier actions" className="grid grid-cols-3 justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
             <Link href={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
               {avatar}

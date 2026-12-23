@@ -132,6 +132,9 @@ describe('customer accounts (WP-2.1)', () => {
     await user.click(await screen.findByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     await user.click(await screen.findByRole('button', { name: /I’ll do both/ }))
+    // A wrong pick is not a dead end: Back returns to the choice.
+    await user.click(await screen.findByRole('button', { name: 'Back' }))
+    await user.click(await screen.findByRole('button', { name: /I’ll do both/ }))
     await user.type(await screen.findByLabelText('Business name'), 'Sample Lights')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 

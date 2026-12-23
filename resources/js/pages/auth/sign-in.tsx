@@ -117,6 +117,7 @@ export function SignInPage() {
       pending={pending}
       error={createSupplier.error}
       busy={createSupplier.isPending}
+      onBack={() => { createSupplier.reset(); setStep('role') }}
       onSubmit={(business_name) => createSupplier.mutate({ credential: pending.credential, business_name })}
     />
   )
@@ -209,11 +210,13 @@ function BusinessStep({
   pending,
   error,
   busy,
+  onBack,
   onSubmit,
 }: {
   pending: Pending
   error: unknown
   busy: boolean
+  onBack: () => void
   onSubmit: (businessName: string) => void
 }) {
   const {
@@ -238,7 +241,8 @@ function BusinessStep({
           error={errors.business_name?.message}
           {...register('business_name')}
         />
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between">
+          <button type="button" disabled={busy} onClick={onBack} className="min-h-11 font-semibold text-brand-strong hover:underline">Back</button>
           <SubmitButton pending={busy} label="Continue" pendingLabel="Creating your account…" />
         </div>
       </form>

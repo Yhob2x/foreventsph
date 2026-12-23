@@ -22,13 +22,19 @@ Owner request: audit every module, fix the highest-value gaps, test, repeat. Beh
 | 14 | Portfolio upload | Only file names before uploading; no way to drop one photo or retry a failed one; more than 10 fast uploads failed one by one | Previews, Remove, retry, and a clear stop at the 10-a-minute limit |
 | 15 | Search | "photographer" or "caterer" found nobody unless the supplier wrote that word; the search box suggests exactly these words | Search also matches the category the words name, on Work and Suppliers |
 | 16 | Discovery address | A sort from the other tab, or a wrong page or number in a link, showed an error | Wrong values are ignored |
+| 17 | Search on phones | The Work and Suppliers switch left about 10 visible characters | The search has its own row; the switch sits below it |
+| 18 | Filters on phones | The open panel filled the screen with no way on to the results | Show results button |
+| 19 | Sign-up | Choosing "I run an event business" by mistake could not be undone | Back button |
+| 20 | Photo viewer on phones | Profile and Report were cut off at 360 px and could not be reached | Two rows of three actions |
 
 ## Checked, no change needed
 
 - Menu, venue, catalog, performer and gallery layouts, category details and filters exist (WP-2.12, WP-2.13), so suppliers are not forced into photography fields.
 - Photo limits are enforced on the server from the plan. Feed, card and profile photos use responsive sources.
 - Inquiries flagged as spam are not lost silently: the filter needs two strong signals, and the sender is told and asked to revise the message. No admin page was added.
+- Accessibility (axe-core 4.14.1, WCAG 2.2 AA and best practices): 27 pages plus the main dialogs, desktop and phone. One finding, a missing main landmark on the supplier category step, is fixed.
 - The main script is 215 kB compressed, almost all shared libraries (React, Inertia, Zod, axios). Making it much smaller means replacing working libraries, so it stays (KI-004).
+- Planned admin pages left unbuilt on purpose: admin accounts (the `app:create-admin` command does it) and inquiry oversight (no confirmed need; reports cover abuse).
 
 ## Blocked: needs the owner or an outside party
 

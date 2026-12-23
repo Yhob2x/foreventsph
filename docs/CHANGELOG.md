@@ -10,6 +10,7 @@ Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md`.
 - **Admin users** (M33): `/admin/users` with `GET /admin/users`, `GET /admin/users/{user}`, `POST …/suspend` and `POST …/reinstate` (permission `users.manage`). A reason is required and audited; opening an account is audited too. Only a super admin changes admin accounts, nobody changes their own, and an account its owner deleted cannot be reinstated.
 - Supplier, category and location pages say "not found" only when that is true; a lost connection or server error shows the error and Try again.
 - **Search understands categories:** "photographer", "caterers" or "florist" finds suppliers in that category even if they never wrote the word. A business name that starts with the search still comes first. Wrong sort, page or number values in a link are ignored.
+- Phones: the search field has its own row, and the filter panel ends with Show results, and all photo viewer actions fit the screen. Sign-up has a Back button after choosing the business account.
 - Portfolio upload shows a preview of each chosen photo, can drop one, retries failed ones, and pauses at the limit of 10 uploads a minute.
 - Public packages show the guest range the supplier entered.
 - **Remove and restore a photo or video** in Publication review, without waiting for a report. Before, only a reported photo could be removed, and a mistaken removal could not be undone. A reason is required and audited; the supplier is told.

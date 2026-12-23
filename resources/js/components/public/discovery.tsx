@@ -49,10 +49,13 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
         </Button>
         <form role="search" aria-label="Search foreventsPh" onSubmit={state.search} className="order-last w-full md:order-none md:w-auto md:flex-1">
           <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
-          <div className="flex h-12 items-center gap-2 rounded-full border border-border bg-white pr-1 pl-4 has-[input:focus]:border-ring">
-            <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
-            <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-1">
+          {/* On phones the switch gets its own row, so the whole search stays readable. */}
+          <div className="flex flex-wrap items-center gap-2 border-border bg-white has-[input:focus]:border-ring sm:h-12 sm:flex-nowrap sm:rounded-full sm:border sm:pr-1 sm:pl-4">
+            <div className="flex h-12 w-full min-w-0 items-center gap-2 rounded-full border border-inherit px-4 sm:h-full sm:w-auto sm:flex-1 sm:border-0 sm:px-0">
+              <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
+            </div>
+            <div role="radiogroup" aria-label="Show" className="flex w-full shrink-0 gap-1 rounded-full bg-muted p-1 sm:w-auto sm:bg-transparent sm:p-0">
               {(['work', 'suppliers'] as const).map((option) => (
                 <button
                   key={option}
@@ -60,7 +63,7 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
                   role="radio"
                   aria-checked={view === option}
                   onClick={() => state.showView(option)}
-                  className={cn('min-h-10 rounded-full px-3 text-sm font-semibold sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
+                  className={cn('min-h-10 flex-1 rounded-full px-3 text-sm font-semibold sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
                 >
                   {option === 'work' ? 'Work' : 'Suppliers'}
                 </button>

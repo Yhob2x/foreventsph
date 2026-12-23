@@ -45,7 +45,19 @@ test('E2E-04 guest searches on Home, switches to Suppliers, opens a profile and 
   await open(page, 'guest', '/')
   // Room for the scrollbar is always kept, so switching tabs never shifts the page sideways.
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter)).toBe('stable')
-  await page.getByLabel('Search work and suppliers').fill('photographer')
+  // The search border changes only while typing, not when the Work | Suppliers switch has focus.
+  const searchField = page.getByLabel('Search work and suppliers')
+  const border = () => searchField.evaluate((input) => {
+    let box = input.parentElement!
+    while (getComputedStyle(box).borderTopWidth === '0px') box = box.parentElement!
+    return getComputedStyle(box).borderTopColor
+  })
+  const idle = await border()
+  await searchField.focus()
+  expect(await border()).not.toBe(idle)
+  await page.getByRole('radio', { name: 'Work' }).focus()
+  expect(await border()).toBe(idle)
+  await searchField.fill('photographer')
   await page.getByLabel('Search work and suppliers').press('Enter')
   await expect(page).toHaveURL(/\/\?q=photographer$/)
   // Home scrolls without end, so its footer is a bar fixed at the bottom (WP-2.2c).
@@ -107,6 +119,13 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   const viewer = page.getByRole('dialog', { name: /Photo by/ })
   await expect(viewer).toBeVisible()
   await expect(page).toHaveURL(/\/\?feed=all$/)
+  // Every action fits the screen; on phones the first and last were once cut off.
+  const actions = viewer.getByRole('toolbar', { name: 'Supplier actions' }).locator('a, button')
+  for (const action of await actions.all()) {
+    const box = (await action.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  }
   await viewer.getByRole('button', { name: 'More Like This' }).click()
   await expect(viewer.getByRole('region', { name: 'More Like This' })).toBeVisible()
   await viewer.getByRole('button', { name: 'Save' }).click()

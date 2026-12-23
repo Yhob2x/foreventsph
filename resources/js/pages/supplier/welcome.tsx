@@ -36,7 +36,7 @@ export function SupplierWelcomePage() {
   const atLimit = selected.length >= MAX_CATEGORIES
 
   return (
-    <div className="min-h-dvh bg-muted px-4 py-8 sm:py-14">
+    <main className="min-h-dvh bg-muted px-4 py-8 sm:py-14">
       <section className="mx-auto flex w-full max-w-4xl flex-col rounded-xl bg-white shadow-xl">
         <header className="px-6 pt-8 sm:px-10 sm:pt-10">
           <h1 className="text-3xl font-semibold tracking-tight">What does your business offer?</h1>
@@ -101,7 +101,7 @@ export function SupplierWelcomePage() {
           </Button>
         </footer>
       </section>
-    </div>
+    </main>
   )
 }
 
