@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
+import { PageLoadError } from '@/components/public/page-load-error'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { Button } from '@/components/ui/button'
 import { usePublicSeo } from '@/hooks/use-public-seo'
@@ -17,13 +18,7 @@ export function LocationPage({ slug }: { slug: string }) {
   )
 
   if (location.isError) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-16">
-        <h1 className="text-2xl font-semibold">Location not available</h1>
-        <p className="mt-2 text-muted-foreground">This location is not open on foreventsPh yet.</p>
-        <Link href="/?view=suppliers" className="mt-4 inline-block underline">Browse all suppliers</Link>
-      </div>
-    )
+    return <PageLoadError error={location.error} title="Location not available" text="This location is not open on foreventsPh yet." back="Browse all suppliers" onRetry={() => void location.refetch()} />
   }
 
   const filtered = !!state.q || state.activeFilters > 0

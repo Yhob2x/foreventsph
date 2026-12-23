@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import { SpecFields } from '@/components/supplier/attributes-section'
 import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
@@ -58,6 +59,33 @@ describe('Services tab presentations (WP-2.13)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
+  })
+
+  it('says a profile is missing only on 404, and offers a retry for any other failure', async () => {
+    const user = userEvent.setup()
+    disc.getSupplier.mockRejectedValueOnce(new ApiError({ message: 'Cannot reach the foreventsPh server.', status: null, code: 'NETWORK_ERROR' }))
+      .mockRejectedValueOnce(new ApiError({ message: 'Not found', status: 404, code: 'NOT_FOUND' }))
+    renderRoute('/suppliers/negros-rentals')
+    expect(await screen.findByRole('heading', { name: 'This page could not load' })).toBeInTheDocument()
+    expect(screen.queryByText('Supplier not found')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Supplier not found' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('shows the guest range of a package only when the supplier gave one', async () => {
+    disc.getSupplier.mockResolvedValue(supplier({
+      presentation: 'menu',
+      packages: [
+        { name: 'Buffet A', min_guests: 50, max_guests: 1200 }, { name: 'Buffet B', max_guests: 80 },
+        { name: 'Buffet C', min_guests: 30 }, { name: 'Buffet D' },
+      ],
+    }))
+    renderRoute('/suppliers/negros-rentals')
+    expect(await screen.findByText('For 50 to 1,200 guests')).toBeInTheDocument()
+    expect(screen.getByText('For up to 80 guests')).toBeInTheDocument()
+    expect(screen.getByText('For at least 30 guests')).toBeInTheDocument()
+    expect(screen.getAllByText(/^For .* guests$/)).toHaveLength(3)
   })
 
   it('catalog: a grid of service cards with album cover, unit price and specs', async () => {

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApi from '@/lib/supplier/api'
 import * as portfolioApi from '@/lib/supplier/portfolio-api'
@@ -87,6 +88,9 @@ const album: portfolioApi.PortfolioAlbum = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // jsdom has no object URLs; the page uses them for previews.
+  URL.createObjectURL = vi.fn((file: Blob | MediaSource) => `blob:${(file as File).name}`)
+  URL.revokeObjectURL = vi.fn()
   auth.fetchMe.mockResolvedValue(createMe())
   supplier.getBusiness.mockResolvedValue(createBusiness())
   supplier.getEntitlements.mockResolvedValue({
@@ -143,6 +147,37 @@ describe('supplier portfolio', () => {
     await waitFor(() => expect(portfolio.uploadPortfolioImage).toHaveBeenCalledWith(
       businessId, file, 'Garden wedding', 'Wedding reception under a canopy', true,
     ))
+  })
+
+  it('previews chosen photos, drops one and retries only the one that failed', async () => {
+    const user = userEvent.setup()
+    const file = (name: string) => new File(['image'], name, { type: 'image/jpeg' })
+    const [a, b, c] = [file('a.jpg'), file('b.jpg'), file('c.jpg')]
+    portfolio.uploadPortfolioImage.mockResolvedValueOnce(photo).mockRejectedValueOnce(new ApiError({ message: 'Server error.', status: 500, code: 'HTTP_ERROR' }))
+    renderRoute('/supplier/test-supplier/photos')
+
+    await user.upload(await screen.findByLabelText('Image files'), [a, b, c])
+    expect(screen.getByRole('img', { name: 'Preview of a.jpg' })).toHaveAttribute('src', 'blob:a.jpg')
+    await user.click(screen.getByRole('button', { name: 'Do not upload b.jpg' }))
+    expect(screen.queryByRole('img', { name: 'Preview of b.jpg' })).toBeNull()
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Upload 2 photos' }))
+    expect(await screen.findByText(/Failed: Server error/)).toBeInTheDocument()
+
+    await user.click(await screen.findByRole('button', { name: 'Upload photo' }))
+    await waitFor(() => expect(portfolio.uploadPortfolioImage.mock.calls.map((call) => call[1])).toEqual([a, c, c]))
+  })
+
+  it('stops at the upload limit and keeps the rest ready', async () => {
+    const user = userEvent.setup()
+    portfolio.uploadPortfolioImage.mockRejectedValue(new ApiError({ message: 'Too many requests.', status: 429, code: 'RATE_LIMITED' }))
+    renderRoute('/supplier/test-supplier/photos')
+    await user.upload(await screen.findByLabelText('Image files'), ['a.jpg', 'b.jpg'].map((name) => new File(['image'], name, { type: 'image/jpeg' })))
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Upload 2 photos' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wait a minute, then upload the rest.')
+    expect(portfolio.uploadPortfolioImage).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Upload 2 photos' })).toBeEnabled()
   })
 
   it('creates an event album in a dialog', async () => {

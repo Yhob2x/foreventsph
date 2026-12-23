@@ -26,7 +26,8 @@ const formatBytes = (bytes: number) => bytes < 1024 * 1024
   : `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 const control = 'h-11 min-w-11'
 
-type Upload = { file: File; status: 'waiting' | 'uploading' | 'done' | 'failed'; error?: string }
+/** `preview` is a temporary browser link to the chosen file; null when the browser cannot show it (HEIC). */
+type Upload = { file: File; preview: string | null; status: 'waiting' | 'uploading' | 'done' | 'failed'; error?: string }
 const STATUS_TEXT: Record<Upload['status'], string> = { waiting: 'Waiting', uploading: 'Uploading…', done: 'Uploaded', failed: 'Failed' }
 
 export function SupplierPortfolioPage() {
@@ -62,7 +63,8 @@ export function SupplierPortfolioPage() {
   const used = entitlementQuery.data?.limits.portfolio_photos.used ?? items.filter((item) => item.visibility !== 'hidden').length
   const full = max > 0 && used >= max
   const storageBytes = items.reduce((total, item) => total + item.size_bytes, 0)
-  const waiting = uploads.filter((upload) => upload.status === 'waiting')
+  // A failed photo stays in the batch, so uploading again retries it.
+  const waiting = uploads.filter((upload) => upload.status === 'waiting' || upload.status === 'failed')
   const refresh = () => {
     if (!active?.id) return
     void queryClient.invalidateQueries({ queryKey: portfolioKey(active.id) })
@@ -95,8 +97,8 @@ export function SupplierPortfolioPage() {
     setLocalError(refused.length
       ? `Not added: ${refused.map((file) => file.name).join(', ')}. Choose JPEG, PNG, WebP or HEIC images of 50 MB or smaller.`
       : null)
-    const fresh = chosen.filter((file) => !refused.includes(file)).map((file): Upload => ({ file, status: 'waiting' }))
-    setUploads((all) => [...all.filter((upload) => upload.status === 'waiting'), ...fresh])
+    const fresh = chosen.filter((file) => !refused.includes(file)).map((file): Upload => ({ file, preview: isHeicFile(file) ? null : URL.createObjectURL(file), status: 'waiting' }))
+    setUploads((all) => [...all.filter((upload) => upload.status !== 'done'), ...fresh])
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -111,12 +113,18 @@ export function SupplierPortfolioPage() {
     setUploading(true)
     let failed = 0
     for (const upload of waiting) {
-      setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'uploading' } : entry)))
+      setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'uploading', error: undefined } : entry)))
       try {
         await uploadPortfolioImage(active!.id, await prepareImage(upload.file), caption.trim(), altText.trim(), rightsAttested)
         setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'done' } : entry)))
       } catch (error) {
         failed += 1
+        // The server takes 10 uploads a minute: keep the rest ready instead of failing them one by one.
+        if (toApiError(error).status === 429) {
+          setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'waiting' } : entry)))
+          setLocalError('You can upload 10 photos a minute. Wait a minute, then upload the rest.')
+          break
+        }
         setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'failed', error: toApiError(error).message } : entry)))
       }
     }
@@ -168,13 +176,21 @@ export function SupplierPortfolioPage() {
             <Label htmlFor="portfolio-image">Image files</Label>
             <Input id="portfolio-image" type="file" multiple accept={IMAGE_ACCEPT} onChange={chooseFiles} disabled={uploading} />
             {uploads.length > 0 && (
-              <ul aria-label="Selected photos" aria-live="polite" className="grid gap-1 text-xs">
+              <ul aria-label="Selected photos" aria-live="polite" className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3 lg:grid-cols-4">
                 {uploads.map((upload, index) => (
-                  <li key={index} className="flex flex-wrap gap-x-2">
+                  <li key={upload.preview ?? `${upload.file.name}-${index}`} className="grid content-start gap-1">
+                    <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded bg-muted text-muted-foreground">
+                      {upload.preview
+                        ? <img src={upload.preview} alt={`Preview of ${upload.file.name}`} onLoad={(event) => URL.revokeObjectURL(event.currentTarget.src)} className="size-full object-cover" />
+                        : 'Preview after upload'}
+                    </div>
                     <span className="min-w-0 truncate">{upload.file.name} · {formatBytes(upload.file.size)}</span>
                     <span className={upload.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}>
                       {STATUS_TEXT[upload.status]}{upload.error ? `: ${upload.error}` : ''}
                     </span>
+                    {!uploading && upload.status !== 'done' && (
+                      <Button type="button" variant="outline" className="h-11 md:h-8" aria-label={`Do not upload ${upload.file.name}`} onClick={() => setUploads((all) => all.filter((entry) => entry !== upload))}>Remove</Button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -218,14 +234,14 @@ export function SupplierPortfolioPage() {
                       <PlayIcon aria-hidden="true" className="size-8" />
                       <span className="capitalize">{item.video?.provider ?? 'Video'} video</span>
                     </div>
-                  ) : item.image.card?.url ? <img src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.moderation_status === 'removed' ? 'Removed' : item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
+                  ) : item.image.card?.url ? <img src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.moderation_status === 'removed' ? 'Removed' : item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
                 </div>
                 <div className="grid gap-3 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">{item.type === 'video_link' ? 'Video link' : `${item.processing_status === 'ready' ? 'Ready' : item.processing_status === 'failed' ? 'Failed' : 'Processing'} · ${formatBytes(item.size_bytes)}`}</span>
                     <span className="text-xs capitalize text-muted-foreground">{item.visibility.replaceAll('_', ' ')}</span>
                   </div>
-                  {/* An admin removed it after a report (WP-2.11). It stays private and still uses a slot until deleted. */}
+                  {/* An admin removed it (WP-2.11, M33). It stays private and still uses a slot until deleted. */}
                   {item.moderation_status === 'removed' && (
                     <p className="rounded-md bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">Removed by foreventsPh. It is not shown publicly; delete it to free the slot.</p>
                   )}

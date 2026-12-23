@@ -17,6 +17,9 @@ Owner request: audit every module, fix the highest-value gaps, test, repeat. Beh
 | 9 | Inquiry | The consent text on screen was a copy in the code, while the server stored the database version | The form shows the database text and closes when there is none |
 | 10 | Categories | No category for souvenir suppliers | **Souvenirs & Giveaways** with its own details and the catalog layout |
 | 11 | Portfolio moderation | A photo could be removed only after a report, and never restored | Remove and restore with a reason in Publication review |
+| 12 | Supplier, category and location pages | A lost connection or server error read "Supplier not found" | "Not found" only on a 404; otherwise the error and Try again |
+| 13 | Packages on the public profile | The guest range suppliers enter was never shown | Shown under the price when given |
+| 14 | Portfolio upload | Only file names before uploading; no way to drop one photo or retry a failed one; more than 10 fast uploads failed one by one | Previews, Remove, retry, and a clear stop at the 10-a-minute limit |
 
 ## Checked, no change needed
 

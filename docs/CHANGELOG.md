@@ -8,6 +8,9 @@ Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md`.
 
 ### Added
 - **Admin users** (M33): `/admin/users` with `GET /admin/users`, `GET /admin/users/{user}`, `POST …/suspend` and `POST …/reinstate` (permission `users.manage`). A reason is required and audited; opening an account is audited too. Only a super admin changes admin accounts, nobody changes their own, and an account its owner deleted cannot be reinstated.
+- Supplier, category and location pages say "not found" only when that is true; a lost connection or server error shows the error and Try again.
+- Portfolio upload shows a preview of each chosen photo, can drop one, retries failed ones, and pauses at the limit of 10 uploads a minute.
+- Public packages show the guest range the supplier entered.
 - **Remove and restore a photo or video** in Publication review, without waiting for a report. Before, only a reported photo could be removed, and a mistaken removal could not be undone. A reason is required and audited; the supplier is told.
 - Supplier dashboard: next steps from real data (new inquiries, new leads, photos, profile, publication, verification) and the plan with used limits.
 - Category **Souvenirs & Giveaways** (`souvenirs`, catalog layout) with item type, personalization, minimum order and days needed. Existing databases: run `php artisan db:seed --class=SupplierCategorySeeder`, then `--class=CategoryAttributeSeeder`; both only add missing rows.

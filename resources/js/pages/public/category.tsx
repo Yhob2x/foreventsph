@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
+import { PageLoadError } from '@/components/public/page-load-error'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { discoveryKeys, getCategory } from '@/lib/public/discovery'
@@ -17,13 +18,7 @@ export function CategoryPage({ slug }: { slug: string }) {
   )
 
   if (category.isError) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-16">
-        <h1 className="text-2xl font-semibold">Category not available</h1>
-        <p className="mt-2 text-muted-foreground">This category is inactive or has no published suppliers.</p>
-        <Link href="/?view=suppliers" className="mt-4 inline-block underline">Browse all suppliers</Link>
-      </div>
-    )
+    return <PageLoadError error={category.error} title="Category not available" text="This category is inactive or has no published suppliers." back="Browse all suppliers" onRetry={() => void category.refetch()} />
   }
 
   return (

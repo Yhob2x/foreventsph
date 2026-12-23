@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ClockIcon, FlagIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
+import { PageLoadError } from '@/components/public/page-load-error'
 import { PhotoViewer, type ViewerPhoto } from '@/components/public/photo-viewer'
 import { ReportDialog } from '@/components/public/report-dialog'
 import { SaveButton } from '@/components/public/save-button'
@@ -42,6 +42,14 @@ function SpecList({ specs }: { specs: Spec[] }) {
       ))}
     </dl>
   )
+}
+
+/** The guest range the supplier entered for a package; null when they gave none. */
+function guestRange(min?: number | null, max?: number | null): string | null {
+  const n = (value: number) => value.toLocaleString('en-PH')
+  if (min && max) return min === max ? `For ${n(min)} guests` : `For ${n(min)} to ${n(max)} guests`
+  if (max) return `For up to ${n(max)} guests`
+  return min ? `For at least ${n(min)} guests` : null
 }
 
 const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : null
@@ -103,14 +111,9 @@ export function SupplierPage({ slug }: { slug: string }) {
   }, [params, query.data, me.isLoading, me.data, favoritesLoading, slug, isSaved, toggle, setParams])
 
   if (query.isPending) return <div role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading supplier profile…</div>
-  if (query.isError)
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-16">
-        <h1 className="text-2xl font-semibold">Supplier not found</h1>
-        <p className="mt-2 text-muted-foreground">This profile is unavailable or is no longer published.</p>
-        <Link href="/?view=suppliers" className="mt-4 inline-block underline">Back to suppliers</Link>
-      </div>
-    )
+  if (query.isError) {
+    return <PageLoadError error={query.error} title="Supplier not found" text="This profile is unavailable or is no longer published." back="Back to suppliers" onRetry={() => void query.refetch()} />
+  }
 
   const supplier = query.data
   const portfolio = supplier.portfolio
@@ -324,6 +327,7 @@ export function SupplierPage({ slug }: { slug: string }) {
                   {/* Menus read "per head" only when the linked service is priced per head (never assumed). */}
                   {presentation === 'menu' && pkg.price_unit === 'per_head' && pkg.price_type !== 'on_request' ? ' per head' : ''}
                 </p>
+                {guestRange(pkg.min_guests, pkg.max_guests) && <p className="mt-1 text-sm text-muted-foreground">{guestRange(pkg.min_guests, pkg.max_guests)}</p>}
                 {pkg.inclusions.length > 0 && (presentation === 'menu' ? (
                   <div className="mt-3">
                     <h4 className="text-sm font-semibold">Menu</h4>
