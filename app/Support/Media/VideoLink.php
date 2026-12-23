@@ -22,7 +22,7 @@ final class VideoLink
         $youtube = match (true) {
             $host === 'youtu.be' => self::segment($path, 0),
             $host === 'youtube.com' && $path === '/watch' => is_string($query['v'] ?? null) ? $query['v'] : null,
-            $host === 'youtube.com' && str_starts_with($path, '/shorts/') => self::segment($path, 1),
+            $host === 'youtube.com' && preg_match('#^/(shorts|live)/#', $path) === 1 => self::segment($path, 1),
             default => null,
         };
         if ($youtube !== null) {
@@ -36,10 +36,14 @@ final class VideoLink
         if ($host === 'vimeo.com' || $host === 'player.vimeo.com') {
             $id = $host === 'vimeo.com' ? self::segment($path, 0) : (self::segment($path, 0) === 'video' ? self::segment($path, 1) : null);
 
+            // An unlisted video plays only with its key: vimeo.com/{id}/{key} or ?h={key}.
+            $key = $host === 'vimeo.com' ? (self::segment($path, 1) ?? $query['h'] ?? null) : ($query['h'] ?? null);
+            $key = is_string($key) && preg_match('/^[a-f0-9]{6,20}$/', $key) ? $key : null;
+
             return $id !== null && preg_match('/^\d{1,12}$/', $id) ? [
                 'provider' => 'vimeo',
-                'url' => "https://vimeo.com/{$id}",
-                'embed_url' => "https://player.vimeo.com/video/{$id}",
+                'url' => "https://vimeo.com/{$id}".($key ? "/{$key}" : ''),
+                'embed_url' => "https://player.vimeo.com/video/{$id}".($key ? "?h={$key}" : ''),
             ] : null;
         }
 

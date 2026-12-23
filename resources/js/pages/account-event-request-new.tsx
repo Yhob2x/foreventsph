@@ -5,6 +5,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { createEventRequest, myEventRequestsKey } from '@/lib/public/event-requests'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
@@ -58,7 +59,7 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
   }
 
   const towns = (locations.data ?? []).filter((item) => item.type === 'city' || item.type === 'municipality')
-  const loadError = categories.isError || eventTypes.isError || locations.isError
+  const failed = [categories, eventTypes, locations].find((query) => query.isError)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -80,13 +81,12 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
   return wrap(<>
     <h1 className="text-3xl font-semibold tracking-tight">Plan an event</h1>
     <p className="mt-2 text-muted-foreground">Tell us about your event and the services you need. We share the event details, not your name, phone or email, with a few matching suppliers per service.</p>
-    {loadError ? (
-      <p role="alert" className="mt-8 text-destructive">We could not load the form. Please try again.</p>
+    {failed ? (
+      <div className="mt-8"><FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} /></div>
     ) : !consent ? (
       <p role="alert" className="mt-8 text-destructive">Event requests are temporarily unavailable. Please try again later.</p>
     ) : (
       <form onSubmit={submit} className="mt-8 grid gap-5">
-        {create.isError && <FormAlert error={withFieldMessage(create.error)} />}
         <fieldset>
           <legend className={labelClass}>Services you need * <span className="font-normal text-muted-foreground">(up to {MAX_SERVICES})</span></legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -138,9 +138,11 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
           <input name="consent" type="checkbox" required className="mt-1 size-4 accent-primary" />
           <span>{consent}</span>
         </label>
+        {create.isError && <FormAlert error={withFieldMessage(create.error)} />}
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+          {services.length === 0 && <p id="send-hint" className="mr-auto text-sm text-muted-foreground">Choose at least one service above to send.</p>}
           <Button asChild variant="outline" className="h-11 px-5"><Link href="/account/event-requests">Cancel</Link></Button>
-          <Button type="submit" className="h-11 px-6" disabled={create.isPending || services.length === 0}>{create.isPending ? 'Sending…' : 'Send request'}</Button>
+          <Button type="submit" className="h-11 px-6" aria-describedby={services.length === 0 ? 'send-hint' : undefined} disabled={create.isPending || services.length === 0}>{create.isPending ? 'Sending…' : 'Send request'}</Button>
         </div>
       </form>
     )}

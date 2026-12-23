@@ -230,7 +230,7 @@ final class SupplierVerificationService
             if (! $locked->categories()->where('supplier_categories.is_active', true)->exists()) {
                 throw ValidationException::withMessages(['categories' => 'Add at least one active category before submitting.']);
             }
-            if (! $locked->serviceAreas()->exists()) {
+            if (! $locked->serviceAreas()->where('locations.is_active', true)->exists()) {
                 throw ValidationException::withMessages(['service_areas' => 'Add at least one service area before submitting.']);
             }
             // Inquiries go to the supplier through Messenger (WP-1.10); owner decision 2026-12-20.
@@ -281,8 +281,14 @@ final class SupplierVerificationService
             }
 
             if ($action === 'publish') {
-                if (! $locked->categories()->where('supplier_categories.is_active', true)->exists() || ! $locked->serviceAreas()->exists()) {
-                    throw ValidationException::withMessages(['supplier' => 'The business needs at least one active category and service area before publication.']);
+                // The same conditions as Supplier::scopePubliclyEligible, or "published" would still be invisible.
+                $missing = array_keys(array_filter([
+                    'an active category' => ! $locked->categories()->where('supplier_categories.is_active', true)->exists(),
+                    'an active service area' => ! $locked->serviceAreas()->where('locations.is_active', true)->exists(),
+                    'a Facebook Page link' => FacebookMessengerUrl::fromFacebookUrl($locked->facebook_url) === null,
+                ]));
+                if ($missing !== []) {
+                    throw ValidationException::withMessages(['supplier' => 'Before publication the business still needs '.implode(', ', $missing).'.']);
                 }
             }
 

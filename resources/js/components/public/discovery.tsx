@@ -124,6 +124,7 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
           <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total === 1 ? '1 supplier' : `${suppliers.data.meta.total} suppliers`} found</p>
           <SupplierResults
             result={suppliers.data}
+            clearHref={state.clearHref}
             onPage={(page) => {
               state.setParams(state.withParams({ page: String(page) }))
               window.scrollTo({ top: 0, behavior: 'smooth' })

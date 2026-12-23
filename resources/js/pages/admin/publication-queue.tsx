@@ -10,6 +10,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDate, humanize } from '@/lib/admin/format'
 import {
   adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, moderatePhoto, setCurated, type SupplierReviewDetail,
@@ -178,8 +179,8 @@ export function AdminPublicationQueuePage() {
     onSuccess: (_, { action }) => {
       setPending(null)
       setDone(ACTION[action].done)
-      void client.invalidateQueries({ queryKey: adminSuppliersKey })
     },
+    onSettled: () => void client.invalidateQueries({ queryKey: adminSuppliersKey }),
   })
   const select = (id: string | null) => {
     setSelected(id)
@@ -248,7 +249,7 @@ export function AdminPublicationQueuePage() {
         confirmLabel={pending ? ACTION[pending.action].label : ''}
         destructive={!!pending && ['reject', 'suspend'].includes(pending.action)}
         pending={decision.isPending}
-        error={decision.isError ? toApiError(decision.error) : null}
+        error={decision.isError ? withFieldMessage(decision.error) : null}
         onConfirm={(reason) => pending && decision.mutate({ id: pending.id, action: pending.action, reason: reason || undefined })}
         onClose={() => setPending(null)}
       />

@@ -10,6 +10,10 @@
 | D. Supplier manages portfolio and plan | Six photos uploaded and plan limits shown, by hand; captions, order, hide and delete by automated tests | Works. **Changing to a paid plan does not exist yet** (Phase 4) |
 | E. Admin reviews and moderates | Queue → inspect → publish; remove a photo with a reason; audit log | Works. The log did not name its subject (50, fixed) |
 
+## Second round: failures and edge cases
+
+About 20 browser scenarios with lost connections, slow answers, two tabs, two businesses, and items changed elsewhere, plus about 125 searches run against the API. Broken and fixed: 59 to 72, 74, 76, 77. Sound: double clicks, retry after a failed upload, album and cover handling, switching between businesses, verification and publication with a rejection in between, reports, account settings, sign-out in another tab.
+
 ## Also opened
 
 All 13 admin pages behind sign-in, the supplier tabs, and the customer's account, saved, inquiries, event request and notification pages. No sideways scroll and no console errors.

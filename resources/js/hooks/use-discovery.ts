@@ -93,6 +93,8 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
   return {
     params, setParams, view, category, rawQ, q, filters, activeFilters, workSort, sortOptions, sortDefault, sortValue,
     sidebarValues, supplierFilters, withParams, href, locked,
+    /** This page without search or filters. The chosen category goes last, once nothing else is left to clear, so an empty category is no dead end. */
+    clearHref: href({ ...(rawQ || activeFilters > 0 ? {} : { category: '' }), q: '', location: '', event: '', max_price: '', verified: '', guests: '', attr: '', page: '' }),
     search: (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault()
       setParams(withParams({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() }))

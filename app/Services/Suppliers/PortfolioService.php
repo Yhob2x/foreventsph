@@ -180,7 +180,7 @@ final class PortfolioService
             $items = $locked->portfolioItems()->whereIn('ulid', $ids)->lockForUpdate()->get()->keyBy('ulid');
             if ($items->count() !== count($ids) || count($ids) !== $total) {
                 throw ValidationException::withMessages([
-                    'items' => 'Submit the complete ordered list of portfolio items belonging to this business.',
+                    'items' => 'Your photos changed in another window. The list is updated now, so try again.',
                 ]);
             }
 
@@ -235,6 +235,8 @@ final class PortfolioService
         if (! $path) {
             throw new \RuntimeException('Unable to store the original image.');
         }
+        // Without its row nothing would ever process or remove this private original.
+        DB::afterRollBack(fn () => Storage::disk('local')->delete($path));
 
         $asset = new MediaAsset;
         $asset->forceFill([

@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { Link } from '@inertiajs/react'
+import { useEffect, useRef, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { ProposalEditor } from '@/components/supplier/proposal-editor'
@@ -72,6 +73,16 @@ export function SupplierLeadsPage() {
       return client.invalidateQueries({ queryKey: leadsKey(active!.id) })
     },
   })
+  // On a phone the details sit below the whole list, so bring them into view.
+  const detailBox = useRef<HTMLElement>(null)
+  const open = (id: string) => {
+    setSelectedId(id)
+    const box = detailBox.current
+    const top = box?.getBoundingClientRect().top ?? 0
+    if (!box || (top >= 0 && top < window.innerHeight / 2)) return
+    box.focus({ preventScroll: true })
+    box.scrollIntoView?.({ block: 'start' })
+  }
   const choose = (next: Filter) => {
     setFilter(next)
     setPage(1)
@@ -86,9 +97,8 @@ export function SupplierLeadsPage() {
   const { current_page: current, last_page: last } = list.data.meta
   const lead = detail.data ?? listed
 
-  // Bottom room so the floating profile checklist never covers the proposal buttons.
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-48 sm:px-6">
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Leads</h2>
@@ -112,13 +122,14 @@ export function SupplierLeadsPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             {filter === 'all' ? 'When a customer’s event request matches your services and area, it appears here.' : 'Leads with this status appear here.'}
           </p>
+          {list.data.meta.needs_verification && <p className="mt-3 text-sm">Leads go to verified businesses only. <Link href={`/supplier/${active.slug}/verification`} className="text-brand-strong underline">Get verified</Link> to receive them.</p>}
         </div>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <ul className="grid content-start gap-3" aria-label="Leads">
             {leads.map((item) => (
               <li key={item.id}>
-                <button type="button" aria-current={item.id === selectedId ? 'true' : undefined} onClick={() => setSelectedId(item.id)}
+                <button type="button" aria-current={item.id === selectedId ? 'true' : undefined} onClick={() => open(item.id)}
                   className={`w-full rounded-lg border p-4 text-left hover:bg-muted ${item.id === selectedId ? 'border-foreground' : 'border-border'}`}>
                   <span className="flex items-start justify-between gap-3">
                     <span className="font-semibold">{item.category ?? 'Event request'} · {item.event_type ?? 'Event'}</span>
@@ -131,7 +142,7 @@ export function SupplierLeadsPage() {
             ))}
           </ul>
 
-          <section aria-label="Lead details" className="rounded-lg border border-border p-5">
+          <section ref={detailBox} tabIndex={-1} aria-label="Lead details" className="scroll-mt-20 rounded-lg outline-none border border-border p-5">
             {!lead ? (
               <p className="text-sm text-muted-foreground">Select a lead to see the event details.</p>
             ) : (
@@ -143,7 +154,6 @@ export function SupplierLeadsPage() {
                   </div>
                   <span className="flex items-center gap-3">
                     <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{STATUS_LABEL[lead.status]}</span>
-                    {/* Kept at the top: the floating profile checklist can cover the bottom of the page. */}
                     {(lead.status === 'delivered' || lead.status === 'viewed') && (
                       <Button type="button" variant="outline" className="h-11" onClick={() => { setReason(''); decline.reset(); setDeclining(true) }}>Decline</Button>
                     )}
@@ -186,7 +196,7 @@ export function SupplierLeadsPage() {
                   client.setQueryData([...leadsKey(active.id), 'detail', updated.id], updated)
                   void client.invalidateQueries({ queryKey: [...leadsKey(active.id), { status, page }] })
                 }} />
-                {detail.isError && <div className="mt-4"><FormAlert error={toApiError(detail.error)} /></div>}
+                {detail.isError && <div className="mt-4"><FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} /></div>}
               </>
             )}
           </section>

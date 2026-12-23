@@ -24,6 +24,9 @@ class ProcessPortfolioImage implements ShouldQueue
 
     private const WIDTHS = ['thumb' => 400, 'card' => 800, 'large' => 1600];
 
+    /** WebP cannot be taller than this; a long menu screenshot is scaled down instead of failing. */
+    private const WEBP_MAX_SIDE = 16383;
+
     public int $tries = 3;
 
     public int $timeout = 120;
@@ -60,7 +63,7 @@ class ProcessPortfolioImage implements ShouldQueue
             $variants = [];
 
             foreach (self::WIDTHS as $name => $maxWidth) {
-                $scale = min(1, $maxWidth / $width);
+                $scale = min(1, $maxWidth / $width, self::WEBP_MAX_SIDE / $height);
                 $targetWidth = max(1, (int) round($width * $scale));
                 $targetHeight = max(1, (int) round($height * $scale));
                 $canvas = imagecreatetruecolor($targetWidth, $targetHeight);

@@ -96,7 +96,9 @@ class InquiryController extends Controller
                 InquiryStatus::Closed => [],
             };
 
-            if (! in_array($next, $allowed, true)) {
+            // Junk is closed at once: going through "responded" would tell the sender that the supplier replied.
+            $spam = $next === InquiryStatus::Closed && $current !== InquiryStatus::Closed && ($data['outcome'] ?? null) === InquiryOutcome::Spam->value;
+            if (! $spam && ! in_array($next, $allowed, true)) {
                 throw ValidationException::withMessages([
                     'status' => 'This inquiry cannot move from its current status to the requested status.',
                 ]);

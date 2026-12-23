@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
 import { PageLoadError } from '@/components/public/page-load-error'
+import { Button } from '@/components/ui/button'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { discoveryKeys, getCategory } from '@/lib/public/discovery'
@@ -38,6 +39,7 @@ export function CategoryPage({ slug }: { slug: string }) {
               empty={(
                 <EmptyPanel title={state.q || state.activeFilters > 0 ? 'No work matches your search.' : 'No published work in this category yet.'}>
                   <p className="mt-2 text-muted-foreground">{state.q || state.activeFilters > 0 ? 'Try other words, or remove a filter.' : 'Suppliers are still adding photos.'}</p>
+                  {(state.q || state.activeFilters > 0) && <Button asChild variant="outline" className="mt-5 h-11"><Link href={state.clearHref}>Clear search and filters</Link></Button>}
                 </EmptyPanel>
               )}
             />

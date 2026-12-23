@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Taxonomy\LocationController;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Models\SupplierSlugRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -21,6 +22,16 @@ use Inertia\Response;
  */
 class PageController extends Controller
 {
+    /** An old profile address leads to the current one (BR-007), with its query (`?photo=`). */
+    public static function movedSupplier(Request $request): RedirectResponse
+    {
+        $supplier = Supplier::query()->publiclyEligible()
+            ->whereIn('id', SupplierSlugRedirect::query()->where('old_slug', (string) $request->route('supplier'))->select('supplier_id'))->first();
+        abort_if($supplier === null, 404);
+
+        return redirect()->route((string) $request->route()->getName(), ['supplier' => $supplier->slug, ...$request->query()], 301);
+    }
+
     public function home(): Response
     {
         return Inertia::render('home')->withViewData('meta', [
@@ -72,6 +83,20 @@ class PageController extends Controller
             'url' => url('/suppliers/'.rawurlencode($data['slug'])),
             'image' => $image,
         ]);
+    }
+
+    /** The supplier's own profile. A bookmark with an older link name leads to the same business, not to their first one. */
+    public function business(Request $request, string $slug, ?string $tab = null): Response|RedirectResponse
+    {
+        $businesses = $request->user()->suppliers;
+        if (! $businesses->contains('slug', $slug)) {
+            $moved = $businesses->firstWhere('id', SupplierSlugRedirect::query()->where('old_slug', $slug)->value('supplier_id'));
+            if ($moved !== null) {
+                return redirect()->route('supplier.business', ['slug' => $moved->slug, 'tab' => $tab, ...$request->query()]);
+            }
+        }
+
+        return Inertia::render('supplier/profile', ['slug' => $slug, 'tab' => $tab]);
     }
 
     /** Older supplier addresses (/supplier, /supplier/inquiries, …) open that tab of the supplier's own profile. */

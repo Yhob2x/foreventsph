@@ -258,13 +258,13 @@ class CatalogSpecsAlbumTagsApiTest extends TestCase
         $this->assertSame([$a->ulid], $ids('theme:rustic'));
         $this->assertSame([$b->ulid, $a->ulid], $ids('theme:rustic,theme:boho'));
         $this->assertSame([], $ids('theme:garden'));
-        $this->getJson('/api/v1/portfolio?category='.self::STYLING.'&attr=theme:martian')->assertUnprocessable()->assertJsonValidationErrors('attr', 'error.details');
+        $this->getJson('/api/v1/portfolio?category='.self::STYLING.'&attr=theme:martian')->assertOk(); // unknown choices are ignored
 
         $slugs = collect($this->getJson('/api/v1/suppliers?category='.self::STYLING.'&attr=theme:rustic')->assertOk()->json('data'))->pluck('slug')->all();
         $this->assertSame([$styling->slug], $slugs);
 
         // A non-filterable album detail is not a filter.
         $this->supplierIn('hair-makeup');
-        $this->getJson('/api/v1/portfolio?category=hair-makeup&attr=look:glam')->assertUnprocessable();
+        $this->getJson('/api/v1/portfolio?category=hair-makeup&attr=look:glam')->assertOk();
     }
 }

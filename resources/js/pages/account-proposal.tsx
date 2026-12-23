@@ -40,7 +40,7 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
     return (
       <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
         <h1 className="text-3xl font-semibold tracking-tight">Proposal</h1>
-        <div className="mt-6"><FormAlert error={toApiError(proposal.error)} /></div>
+        <div className="mt-6"><FormAlert error={toApiError(proposal.error)} onRetry={() => void proposal.refetch()} /></div>
       </section>
     )
   }
@@ -62,8 +62,10 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
           ? <img src={p.supplier.logo_url} alt={`${p.supplier.name} logo`} className="size-12 rounded-full object-cover" />
           : <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-muted font-semibold">{p.supplier.name.charAt(0)}</span>}
         <div>
-          <Link href={`/suppliers/${p.supplier.slug}`} className="font-semibold hover:underline">{p.supplier.name}</Link>
-          {p.supplier.verified && <p className="text-sm text-primary">Verified business</p>}
+          {p.supplier.listed
+            ? <Link href={`/suppliers/${p.supplier.slug}`} className="font-semibold hover:underline">{p.supplier.name}</Link>
+            : <p className="font-semibold">{p.supplier.name} <span className="font-normal text-muted-foreground">(no longer listed)</span></p>}
+          {p.supplier.listed && p.supplier.verified && <p className="text-sm text-primary">Verified business</p>}
         </div>
       </div>
 
@@ -111,7 +113,7 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Decline this proposal?</DialogTitle>
-            <DialogDescription>{p.supplier.name} is told the proposal was declined. Your contact details stay hidden.</DialogDescription>
+            <DialogDescription>{p.supplier.name} is told the proposal was declined. {p.contact_shared_at ? 'They can still see the contact details you shared.' : 'Your contact details stay hidden.'}</DialogDescription>
           </DialogHeader>
           <label className="grid gap-1.5 text-sm font-medium">
             Reason (optional)

@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { useBusinessSaved } from '@/hooks/use-business'
 import { toApiError } from '@/lib/api'
 import { replaceSelection, type SelectionKind } from '@/lib/supplier/api'
+import { useReportUnsaved } from '@/lib/unsaved'
 
 export type SelectionOption = { slug: string; label: string; hint?: string }
 
@@ -70,6 +71,7 @@ export function SelectionSection({
 
   const atLimit = max !== null && selected.length >= max
   const dirty = !sameList(selected, offered(initial))
+  useReportUnsaved(dirty && !mutation.isPending) // a save in progress finishes after closing
   const serverError = mutation.isError ? toApiError(mutation.error) : null
   const fieldError =
     clientError ??

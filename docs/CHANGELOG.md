@@ -4,7 +4,19 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
 ## 2026-12-23 - Functionality and UX audit (owner request)
 
-Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md` (1 to 42) and `docs/audit/AUDIT_REPORT.md` (43 to 57).
+Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md` (1 to 42) and `docs/audit/AUDIT_REPORT.md` (43 to 78).
+
+### Second fresh-eyes round (59 to 78)
+- **Migration `2026_12_23_180000_allow_large_portfolio_originals`**: run `php artisan migrate`. Without it, photos over 10 MB fail on MySQL.
+- **Search rewritten** (`SearchIntent`, replaces `SearchWords`): offers, events, places and business names are understood together, for example "photographer in Kabankalan", "debut" or "photobooth".
+- Budget and guests: per-head prices are multiplied by the guests, and only packages of the requested category count, in search and in lead matching.
+- Proposals: unsent drafts never reach the customer; a new proposal is possible after the last one expired while the request is open.
+- Inquiries: Close as spam in one step without a notice; answers in Messages count toward the response rate (BR-275).
+- Profile links: old public links redirect; a supplier with several businesses stays on the one they renamed.
+- Publishing checks everything the public page needs. Services keep a category an admin closed. Province-wide suppliers appear in town filters.
+- Supplier forms ask before discarding typed text, stay open while saving and show errors where they can be seen.
+- Guests may make 300 API requests a minute per address (`API_GUEST_RATE_LIMIT_PER_MINUTE`), accounts 60.
+- Removed the unused packages `qrcode-generator` and the direct requirement on `pragmarx/google2fa` (Fortify still installs it).
 
 ### Fresh-eyes round
 - **Home feed: diversified newest first (owner decision).** Within each page of photos, suppliers take turns, so one large upload no longer fills the first screen. Not random; Most appreciated and Most viewed are unchanged.

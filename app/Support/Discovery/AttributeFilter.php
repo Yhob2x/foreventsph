@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
  * Parses the `attr=key:option,key2:option` discovery param (category architecture §6). Only a single
  * selected category's active, filterable supplier- or album-scope attributes are allowed; a boolean
  * attribute takes `key:yes`. Album tags (WP-2.13) are returned apart: the feed matches them per photo.
- * Problems are 422 field messages, never SQL errors.
+ * Unknown or closed details and choices are ignored, so old shared links keep working; a malformed filter is a 422.
  */
 final class AttributeFilter
 {
@@ -46,7 +46,7 @@ final class AttributeFilter
             [$key, $value] = array_pad(explode(':', $pair, 2), 2, '');
             $attribute = $attributes->get($key);
             if ($attribute === null) {
-                self::fail("Unknown detail \"{$key}\" for this category.");
+                continue; // a shared link may name a detail an admin has closed since
             }
             if ($attribute->value_type === CategoryAttributeValueType::Boolean) {
                 if ($value !== 'yes') {
@@ -58,7 +58,7 @@ final class AttributeFilter
             }
             $option = $attribute->options->firstWhere('key', $value);
             if ($option === null) {
-                self::fail("Unknown choice \"{$value}\" for {$attribute->label}.");
+                continue;
             }
             $scope = $attribute->scope->value;
             $resolved[$scope][$attribute->id] = [...($resolved[$scope][$attribute->id] ?? []), $option->id];

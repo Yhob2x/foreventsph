@@ -140,6 +140,23 @@ describe('supplier business profile', () => {
     expect(supplier.updateBusiness).not.toHaveBeenCalled()
   })
 
+  it('asks before closing the editor with unsaved text, and does not start in the name field', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await openEditor(user)
+    const tagline = await screen.findByLabelText('Tagline (optional)')
+    expect(screen.getByLabelText('Business name')).not.toHaveFocus()
+    await user.type(tagline, 'Weddings')
+    await user.keyboard('{Escape}')
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(screen.getByRole('dialog', { name: 'Edit profile info' })).toBeInTheDocument()
+    await user.clear(tagline)
+    await user.keyboard('{Escape}')
+    expect(confirm).toHaveBeenCalledOnce()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    confirm.mockRestore()
+  })
+
   it('saves contact details, sending empty fields as null', async () => {
     const user = userEvent.setup()
     supplier.updateBusiness.mockResolvedValue(createBusiness({ public_phone: '+639171234567' }))
@@ -270,5 +287,23 @@ describe('supplier business profile', () => {
 
     await user.selectOptions(await screen.findByLabelText('Business'), '01jfake0000000000000000002')
     await waitFor(() => expect(supplier.getBusiness).toHaveBeenCalledWith('01jfake0000000000000000002'))
+  })
+
+  it('stays on the same business after its profile link changes, not on the first one', async () => {
+    const user = userEvent.setup()
+    const first = { id: '01jfake0000000000000000002', name: 'First Brand', slug: 'first-brand', status: 'draft' as const, role: 'owner' as const }
+    const mine = { id: '01jfake0000000000000000001', name: 'Test Supplier', slug: 'test-supplier', status: 'draft' as const, role: 'owner' as const }
+    auth.fetchMe.mockResolvedValue(createMe({ suppliers: [first, mine] }))
+    renderRoute('/supplier/test-supplier')
+    await user.click(await screen.findByRole('button', { name: 'Edit profile info' }))
+    const link = await screen.findByLabelText('foreventsPh profile link')
+    await user.clear(link)
+    await user.type(link, 'renamed')
+    supplier.updateBusiness.mockResolvedValue(createBusiness({ slug: 'renamed' }))
+    auth.fetchMe.mockResolvedValue(createMe({ suppliers: [first, { ...mine, slug: 'renamed' }] }))
+    await user.click(screen.getByRole('button', { name: 'Save details' }))
+    await waitFor(() => expect(supplier.updateBusiness).toHaveBeenCalled())
+    await waitFor(() => expect(auth.fetchMe.mock.calls.length).toBeGreaterThan(1))
+    expect(supplier.getBusiness).not.toHaveBeenCalledWith(first.id)
   })
 })

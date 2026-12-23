@@ -72,7 +72,19 @@ describe('supplier inquiry inbox', () => {
       businessId,
       inquiry.id,
       'viewed',
+      undefined,
     ))
+  })
+
+  it('closes junk as spam in one step, after asking', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    renderRoute('/supplier/test-supplier/inquiries')
+    await user.click(await screen.findByRole('button', { name: 'Close as spam' }))
+    expect(supplier.updateInquiryStatus).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Close as spam' }))
+    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'closed', 'spam'))
+    confirm.mockRestore()
   })
 
   it('filters by status and asks the API for that status', async () => {

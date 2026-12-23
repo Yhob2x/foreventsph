@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\Supplier;
 
 use App\Enums\LeadDeclineReason;
 use App\Enums\LeadDistributionStatus;
+use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Supplier\DeclineLeadRequest;
 use App\Http\Resources\Supplier\SupplierLeadResource;
+use App\Models\PlatformSetting;
 use App\Models\Supplier;
 use App\Services\Leads\LeadInboxService;
 use Illuminate\Http\JsonResponse;
@@ -39,6 +41,8 @@ class LeadController extends Controller
                 'last_page' => $page->lastPage(),
                 'per_page' => $page->perPage(),
                 'total' => $page->total(),
+                // Leads go to verified businesses (BR-027); the empty inbox says so.
+                'needs_verification' => (bool) PlatformSetting::valueOf('matching_require_verified', true) && $supplier->verification_status !== VerificationStatus::Verified,
             ],
         ]);
     }

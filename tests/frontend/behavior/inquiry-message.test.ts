@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
 
 describe('Messenger inquiry text', () => {
+  it.each([
+    ['Wedding', 'planning a wedding.'], ['Birthday', 'planning a birthday.'], ['Debut', 'planning a debut.'], ['Christening', 'planning a christening.'],
+    ['Anniversary', 'planning an anniversary.'], ['Corporate', 'planning a corporate event.'], ['Other', 'planning an event.'], [undefined, 'planning an event.'],
+  ])('names the event %s the way people say it', (eventType, expected) => {
+    const base = { supplierName: 'Studio', reference: 'R', contactName: 'Jamie', eventType }
+    expect(buildInquiryMessage(base)).toContain(expected)
+    if (eventType === 'Other') expect(buildInquiryMessage({ ...base, interest: 'Buffet' })).toContain('offer for my event.')
+  })
+
   it('reads as a polite, grouped message', () => {
     const text = buildInquiryMessage({
       supplierName: 'Sample Studio', reference: 'REF1', contactName: 'Jamie Customer', email: 'jamie@example.test',

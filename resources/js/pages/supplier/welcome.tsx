@@ -97,7 +97,7 @@ export function SupplierWelcomePage() {
             Skip for now
           </Link>
           <Button size="lg" disabled={selected.length === 0 || mutation.isPending || !active} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? 'Saving…' : 'Continue to my dashboard'}
+            {mutation.isPending ? 'Saving…' : 'Continue to my profile'}
           </Button>
         </footer>
       </section>

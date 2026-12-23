@@ -29,6 +29,35 @@ The five scenarios (customer finds a supplier, caterer joins, venue joins, suppl
 | 56 | P3 | A support reference under errors people can fix themselves | Shown for every error | Hidden for form errors |
 | 57 | P3 | Upload examples were about photographing a couple | Written for photographers | Examples fit any supplier |
 
+## Second fresh-eyes round: five parallel auditors
+
+Functionality, UX, customer, supplier and technical auditors worked separately and could not change code. Each finding was checked again in the code or by a test before it was fixed. A sixth reviewer then checked the fixes and found two mistakes in them (a search ignored unknown words next to a place; a catering price blocked photography leads); both are fixed and tested. The browser tests found a third: the new "not saved" question also appeared right after pressing Save. A second independent review found three more, also fixed: correcting an item in a closed category wiped its details, one business named "… Photo Studio" hid other photographers from "photo studio", and Clear filters led nowhere in an empty category.
+
+| # | Severity | Problem | Root cause | Correction |
+|---|---|---|---|---|
+| 59 | P1 | Changing the profile link of a second business opened the supplier's other business, so later edits could go to the wrong one | The page still held the old link and fell back to the first business | The same business stays open; old bookmarks lead to it |
+| 60 | P1 | Old public profile links stopped working after a link change, although the form promises they keep working | Redirects were stored but never used | Permanent redirect, with the photo in the link kept |
+| 61 | P1 | A customer could read a proposal the supplier had never sent, after cancelling the request | Drafts became "expired", a status customers see | Only sent proposals are shown |
+| 62 | P1 | Photos between 10 and 50 MB failed on the real database | The database still had the old 10 MB limit; tests use SQLite, which had none | Migration raises it to 50 MB; checked with an 11 MB photo on MariaDB |
+| 63 | P1 | Common searches found nothing or the wrong suppliers ("debut", "corporate", "photobooth", "photographer in Kabankalan", a business name containing a town) | Words were matched one by one | Search rewritten: it recognises offers, events, places and names, and tries them in that order |
+| 64 | P2 | A caterer at ₱450 per head matched a ₱10,000 budget for 200 guests | Per-head prices were compared as totals | Multiplied by the guests |
+| 65 | P2 | Guest limits of one service counted for another service of the same business | No category in the comparison | Only packages of the requested category count |
+| 66 | P2 | After a proposal expired, the supplier could not send another, though the request was open | One proposal per lead, expired included | A new proposal is possible |
+| 67 | P2 | Suppliers who answered in Messages counted as not responding | Only the status was counted | Messages count |
+| 68 | P2 | Spam had to be marked viewed and answered before it could be closed, and the customer was told "replied" | Strict status order | Close as spam in one step, without a notice |
+| 69 | P2 | A profile could be published and still be invisible (no active service area or Facebook Page) | Publishing checked less than the public page does | Publishing names what is missing |
+| 70 | P2 | Services in a category an admin closed could not be corrected | The category had to be active | An item keeps its category |
+| 71 | P2 | Suppliers serving the whole province were missing from town filters | Only direct towns matched | Included |
+| 72 | P2 | Many visitors on one mobile carrier shared 60 requests a minute | One limit for guests and accounts | 300 a minute per address for guests |
+| 73 | P2 | Errors appeared outside the visible part of long forms; on phones a tapped lead opened below the list | No scrolling to the result | Both come into view |
+| 74 | P2 | Closing a form lost typed text without a question; a slow save closed the next form | No check | Asks first; a form stays open while it saves |
+| 75 | P2 | A failed load looked like "not submitted" on Verification, or like an empty list elsewhere | Errors were not shown | Error with Try again |
+| 76 | P3 | Two quick moves of a photo lost one; actions on items changed in another window left the old list on screen | The list reloaded late, and only after success | Waits for the new list, and reloads after a refusal |
+| 77 | P3 | YouTube live links were refused, unlisted Vimeo links lost their key, Facebook share links got an unhelpful message | Narrow link rules | Accepted, kept, explained |
+| 78 | P3 | Smaller fixes: very tall photos, stored files left after a failed upload, odd input giving a server error, negative prices, "a anniversary", closed details in old links, small touch targets, wording | Various | Fixed |
+
+Left alone: security headers (set at hosting), no screen to create a second business, and reordering more than 100 photos at once.
+
 ## Decided by the owner
 
 - **Home feed order (58, P2).** One supplier uploading 12 photos filled the first screen. The owner chose a diversified chronological feed on 2026-12-23: newest first, with suppliers taking turns within each page. Built and tested. Limit: a page can still belong to one supplier when that supplier has more than 24 of the newest photos in a row; the free plan allows 12.

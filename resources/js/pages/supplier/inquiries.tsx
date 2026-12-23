@@ -55,8 +55,8 @@ export function SupplierInquiriesPage() {
   const [busy, setBusy] = useState<Set<string>>(new Set())
   const [updateError, setUpdateError] = useState<unknown>(null)
   const update = useMutation({
-    mutationFn: ({ inquiry, status }: { inquiry: SupplierInquiry; status: SupplierInquiry['status'] }) =>
-      updateInquiryStatus(active!.id, inquiry.id, status),
+    mutationFn: ({ inquiry, status, outcome }: { inquiry: SupplierInquiry; status: SupplierInquiry['status']; outcome?: SupplierInquiry['outcome'] }) =>
+      updateInquiryStatus(active!.id, inquiry.id, status, outcome),
     onMutate: ({ inquiry }) => {
       setUpdateError(null)
       setBusy((ids) => new Set(ids).add(inquiry.id))
@@ -125,8 +125,8 @@ export function SupplierInquiriesPage() {
                   </div>
 
                   <div className="mt-4 grid gap-3 rounded-md bg-muted/40 p-4 text-sm sm:grid-cols-2">
-                    <div><span className="text-muted-foreground">Email</span><p className="break-all font-medium">{item.contact.email ?? 'Not provided'}</p></div>
-                    <div><span className="text-muted-foreground">Mobile</span><p className="font-medium">{item.contact.mobile ?? 'Not provided'}</p></div>
+                    <div><span className="text-muted-foreground">Email</span><p className="break-all font-medium">{item.contact.email ? <a href={`mailto:${item.contact.email}`} className="underline">{item.contact.email}</a> : 'Not provided'}</p></div>
+                    <div><span className="text-muted-foreground">Mobile</span><p className="font-medium">{item.contact.mobile ? <a href={`tel:${item.contact.mobile}`} className="underline">{item.contact.mobile}</a> : 'Not provided'}</p></div>
                     <div><span className="text-muted-foreground">Event</span><p className="font-medium">{item.event.type ?? 'Not specified'}</p></div>
                     <div><span className="text-muted-foreground">Event date</span><p className="font-medium">{date(item.event.date)}</p></div>
                     <div><span className="text-muted-foreground">Location</span><p className="font-medium">{item.event.location ?? 'Not specified'}</p></div>
@@ -135,7 +135,7 @@ export function SupplierInquiriesPage() {
 
                   <div className="mt-4">
                     <h4 className="text-sm font-medium">Message</h4>
-                    <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{item.message}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{item.message || <span className="text-muted-foreground">No message. See the event details above.</span>}</p>
                   </div>
 
                   {item.status === 'closed' && item.outcome && (
@@ -147,7 +147,9 @@ export function SupplierInquiriesPage() {
                     : <p className="mt-4 text-sm text-muted-foreground">Sent without an account, so reply by phone, email or Messenger.</p>}
 
                   {next && (
-                    <div className="mt-5 flex justify-end">
+                    <div className="mt-5 flex flex-wrap justify-end gap-3">
+                      {/* The sender is not told, and it leaves the response rate alone. */}
+                      <Button type="button" variant="ghost" className="h-11" disabled={busy.has(item.id)} onClick={() => { if (window.confirm(`Close the inquiry from ${item.contact.name} as spam? This cannot be undone.`)) update.mutate({ inquiry: item, status: 'closed', outcome: 'spam' }) }}>Close as spam</Button>
                       <Button type="button" variant={next === 'closed' ? 'outline' : 'default'} className="h-11" disabled={busy.has(item.id)} onClick={() => update.mutate({ inquiry: item, status: next })}>
                         {busy.has(item.id) ? 'Updating…' : nextLabel}
                       </Button>

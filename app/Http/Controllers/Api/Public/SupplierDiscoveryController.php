@@ -10,8 +10,8 @@ use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Support\Discovery\AttributeFilter;
+use App\Support\Discovery\SearchIntent;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class SupplierDiscoveryController extends Controller
@@ -106,7 +106,7 @@ class SupplierDiscoveryController extends Controller
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
             'attributeValues' => Supplier::publicAttributeValues(...),
-        ])->loadPublicCounts()->loadMax(['packages as guest_capacity' => fn ($q) => $q->where('is_active', true)], 'max_guests');
+        ])->loadPublicCounts()->loadMax(['packages as guest_capacity' => Supplier::mainCategoryPackages(...)], 'max_guests');
 
         return new PublicSupplierResource($supplier);
     }
@@ -122,16 +122,7 @@ class SupplierDiscoveryController extends Controller
         $filters['album_attributes'] = $parsed['album'];
         $query->matchingDiscovery($filters);
 
-        // Rank full-text matches first; the WHERE part lives in Supplier::scopeMatchingDiscovery.
         $term = trim((string) ($filters['q'] ?? ''));
-        $fullText = $term !== '' && DB::connection()->getDriverName() === 'mysql' && mb_strlen($term) >= 3;
-        if ($fullText) {
-            $query->select('suppliers.*')->selectRaw(
-                'MATCH(suppliers.name, suppliers.tagline, suppliers.description) AGAINST (? IN NATURAL LANGUAGE MODE) AS search_score',
-                [$term]
-            );
-        }
-
         $sort = $filters['sort'] ?? 'relevance';
         if ($sort === 'newest') {
             $query->orderByDesc('published_at')->orderByDesc('id');
@@ -146,17 +137,15 @@ class SupplierDiscoveryController extends Controller
         } else {
             // Guests (§6): suppliers whose packages fit come before those without guest data.
             if (isset($filters['guests'])) {
-                $query->orderByRaw('CASE WHEN '.Supplier::GUESTS_MATCH_SQL.' THEN 0 ELSE 1 END', [(int) $filters['guests'], (int) $filters['guests']]);
+                $categoryId = empty($filters['category']) ? null : SupplierCategory::query()->where('slug', $filters['category'])->value('id');
+                $query->orderByRaw('CASE WHEN '.Supplier::guestsMatchSql($categoryId).' THEN 0 ELSE 1 END', [(int) $filters['guests'], (int) $filters['guests']]);
             }
-            // Text relevance (BR-091): a name that starts with the search, then the category it names, then the score.
+            // Text relevance (BR-091): a name that starts with the search, then the category it names.
             if ($term !== '') {
                 $query->orderByRaw('CASE WHEN suppliers.name LIKE ? THEN 0 ELSE 1 END', [$term.'%']);
-                if ($named = SupplierCategory::idsNamedIn($term)) {
+                if ($named = SearchIntent::parse($term)->categories) {
                     $query->orderByRaw('CASE WHEN EXISTS (SELECT 1 FROM supplier_category_assignments sca WHERE sca.supplier_id = suppliers.id AND sca.supplier_category_id IN ('.implode(',', array_fill(0, count($named), '?')).')) THEN 0 ELSE 1 END', $named);
                 }
-            }
-            if ($fullText) {
-                $query->orderByDesc('search_score');
             }
             $query->orderByDesc('completeness_score')
                 ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 1 ELSE 0 END DESC")

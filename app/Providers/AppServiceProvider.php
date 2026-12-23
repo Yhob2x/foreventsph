@@ -44,8 +44,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Default API budget: per signed-in user, otherwise per IP address.
         RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute((int) config('app.api_rate_limit', 60))
-                ->by($request->user()?->id ?: $request->ip());
+            // Guests share an address behind a mobile carrier or a venue's Wi-Fi, so they get a wider limit.
+            // Sign-in, inquiries, reports and uploads keep their own strict limits.
+            return ($user = $request->user())
+                ? Limit::perMinute((int) config('app.api_rate_limit', 60))->by($user->id)
+                : Limit::perMinute((int) config('app.api_guest_rate_limit', 300))->by($request->ip());
         });
 
         // Named auth limiters (docs/API_DOCUMENTATION.md §3.2). Keys are hashed so raw emails
@@ -99,7 +102,7 @@ class AppServiceProvider extends ServiceProvider
             ];
 
             foreach (['contact_email', 'contact_mobile'] as $field) {
-                $contact = mb_strtolower(trim((string) $request->input($field)));
+                $contact = mb_strtolower(self::text($request, $field));
                 if ($contact !== '') {
                     $limits[] = Limit::perDay(3)->by('inquiries:contact:'.self::limiterKey($supplierKey.'|'.$field.'|'.$contact))->after($saved);
                 }
@@ -158,7 +161,15 @@ class AppServiceProvider extends ServiceProvider
     /** MySQL finds "ádmin@…" and "admin@…" as the same account, so both must share one limit. */
     private static function emailKey(Request $request): string
     {
-        return Str::lower(Str::ascii(trim((string) $request->input('email'))));
+        return Str::lower(Str::ascii(self::text($request, 'email')));
+    }
+
+    /** A field as text; an array or other shape counts as empty here and is refused by validation. */
+    private static function text(Request $request, string $field): string
+    {
+        $value = $request->input($field);
+
+        return is_string($value) ? trim($value) : '';
     }
 
     private static function limiterKey(string $value): string

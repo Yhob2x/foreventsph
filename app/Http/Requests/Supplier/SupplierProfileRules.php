@@ -139,6 +139,7 @@ trait SupplierProfileRules
             'slug.regex' => 'Use lowercase letters, numbers and single hyphens only, for example lens-and-light.',
             'public_email.email' => 'Enter an email address like name@example.com.',
             'public_phone.regex' => 'Enter a Philippine number, for example 0917 123 4567.',
+            'facebook_url.required' => 'Your Facebook Page is required while your profile is published or in review.',
             '*.url' => 'Enter a full link starting with https://.',
             'years_in_business.max' => 'Enter a number from 0 to 100.',
         ];

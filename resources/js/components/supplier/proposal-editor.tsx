@@ -23,7 +23,7 @@ function fromProposal(proposal: SupplierProposal | null): ProposalInput {
   return {
     title: proposal.title,
     summary: proposal.summary,
-    valid_until: proposal.valid_until,
+    valid_until: proposal.status === 'expired' ? '' : proposal.valid_until, // passed: choose a new date
     terms_note: proposal.terms_note,
     items: proposal.items.map(({ description, quantity, unit_price }) => ({ description, quantity, unit_price })),
   }
@@ -66,7 +66,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
   })
 
   const live = lead.status === 'delivered' || lead.status === 'viewed' || lead.status === 'responded'
-  const writable = live && (!proposal || proposal.status === 'draft' || proposal.status === 'withdrawn')
+  const writable = live && (!proposal || proposal.status === 'draft' || proposal.status === 'withdrawn' || proposal.status === 'expired')
   const setItem = (index: number, patch: Partial<Item>) => setForm({ ...form, items: form.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) })
   const total = form.items.reduce((sum, item) => sum + lineCents(item), 0)
 
@@ -118,6 +118,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
           {proposal?.status === 'draft' ? 'Edit draft proposal' : 'Send a proposal'}
         </Button>
         {proposal?.status === 'withdrawn' && <span className="text-sm text-muted-foreground">You withdrew your last proposal.</span>}
+        {proposal?.status === 'expired' && <span className="text-sm text-muted-foreground">Your last proposal passed its valid-until date. The request is still open, so you can send a new one.</span>}
       </div>
     )
   }

@@ -7,7 +7,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Supplier response rate (BR-275, WP-3.5): (inquiries the supplier marked responded, also when later closed,
+ * Supplier response rate (BR-275, WP-3.5): (inquiries the supplier answered in Messages or marked responded, also when later closed,
  * + leads with a sent proposal) / (non-spam inquiries received + leads delivered), over the trailing window.
  * Shown or ranked only once the sample reaches MIN_SAMPLE.
  */
@@ -61,7 +61,8 @@ final class ResponseRate
             ->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', '!=', InquiryOutcome::Spam->value))
             ->where('created_at', '>=', $since)
             ->when($until, fn ($q) => $q->where('created_at', '<=', $until))
-            ->selectRaw('supplier_id, CASE WHEN responded_at IS NOT NULL THEN 1 ELSE 0 END AS responded'), 'i');
+            ->selectRaw('supplier_id, CASE WHEN responded_at IS NOT NULL OR EXISTS (SELECT 1 FROM inquiry_messages m'
+                ." WHERE m.supplier_inquiry_id = supplier_inquiries.id AND m.sender_role = 'supplier') THEN 1 ELSE 0 END AS responded"), 'i');
     }
 
     private static function leads(Carbon $since, ?Carbon $until)

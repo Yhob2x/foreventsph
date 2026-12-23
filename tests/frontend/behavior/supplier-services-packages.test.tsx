@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApi from '@/lib/supplier/api'
 import { createBusiness } from '../fixtures/business'
@@ -44,6 +45,36 @@ vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
 const auth = vi.mocked(authApi)
 const supplier = vi.mocked(supplierApi)
 const businessId = '01jfake0000000000000000001'
+
+it('keeps the form open while it is saving, so a late save cannot close the next form', async () => {
+  const user = userEvent.setup()
+  supplier.createService.mockReturnValue(new Promise(() => {}))
+  renderRoute('/supplier/test-supplier/services')
+  await user.click(await screen.findByRole('button', { name: 'Add service' }))
+  await user.type(await screen.findByLabelText('Service name'), 'Drone')
+  await user.click(screen.getByRole('button', { name: 'Save service' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled())
+  await user.keyboard('{Escape}')
+  expect(screen.getByLabelText('Service name')).toHaveValue('Drone')
+})
+
+it('forgets an old save error and asks before discarding a typed service', async () => {
+  const user = userEvent.setup()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  supplier.createService.mockRejectedValue(new ApiError({ message: 'Could not save.', status: 500, code: 'SERVER_ERROR' }))
+  renderRoute('/supplier/test-supplier/services')
+  await user.click(await screen.findByRole('button', { name: 'Add service' }))
+  await user.type(await screen.findByLabelText('Service name'), 'Drone')
+  await user.click(screen.getByRole('button', { name: 'Save service' }))
+  expect(await screen.findByText('Could not save.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(confirm).toHaveBeenCalledOnce()
+  await user.click(await screen.findByRole('button', { name: 'Add service' }))
+  expect(screen.queryByText('Could not save.')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(confirm).toHaveBeenCalledOnce()
+  confirm.mockRestore()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -117,7 +148,6 @@ describe('supplier services and packages', () => {
       price_from: '12000.00',
       price_to: null,
       price_unit: 'per_event',
-      specs: {},
     }))
   })
 
@@ -154,7 +184,6 @@ describe('supplier services and packages', () => {
       min_guests: null,
       max_guests: null,
       inclusions: ['Ceremony coverage', 'Edited digital photos'],
-      specs: {},
     }))
   })
 })

@@ -26,6 +26,8 @@ Fields come from the database and admins can edit them. No category needs its ow
 
 Phone dialog (44), review page guidance (45), upload page (51), direct links to a field (52), empty space in cards (55), error references (56), example text (57).
 
+Second round: error position and phone lead details (73), unsaved text (74), honest load errors (75), visible keyboard focus, 44 px fields and close buttons, Clear filters keeps the category or place you are on, and wording (78).
+
 ## Accessibility
 
 axe-core on the changed screens (review page, edit dialog, photos, audit log, supplier list), both sizes: no findings except the admin home link, whose spoken name contains the visible text and more. Left as it is.

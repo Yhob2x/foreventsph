@@ -196,6 +196,9 @@ class PortfolioFeedApiTest extends TestCase
         $match->eventTypes()->attach(EventType::where('slug', 'wedding')->value('id'));
         $this->photo($match);
         $this->photo($this->supplier(attributes: ['min_package_price' => '8500.00']));
+        foreach (Supplier::whereNotNull('min_package_price')->get() as $priced) {
+            $priced->packages()->forceCreate(['supplier_id' => $priced->id, 'name' => 'Package', 'price_type' => 'fixed', 'price_from' => $priced->min_package_price, 'is_active' => true]);
+        }
 
         foreach (['event=wedding', 'max_price=5000', 'verified=1'] as $filter) {
             $this->getJson("/api/v1/portfolio?{$filter}")->assertOk()

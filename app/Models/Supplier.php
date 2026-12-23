@@ -5,7 +5,7 @@ namespace App\Models;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\Concerns\HasPublicUlid;
-use App\Support\Discovery\SearchWords;
+use App\Support\Discovery\SearchIntent;
 use Database\Factories\SupplierFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,7 +15,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\DB;
 
 /**
  * A supplier business. Status, verification, scores and denormalized ranking fields are
@@ -28,13 +27,51 @@ use Illuminate\Support\Facades\DB;
 ])]
 class Supplier extends Model
 {
-    /** An active package serves N guests (bindings: N, N). Category architecture §6. */
-    public const GUESTS_MATCH_SQL = 'EXISTS (SELECT 1 FROM supplier_packages gp WHERE gp.supplier_id = suppliers.id AND gp.is_active = 1 AND gp.deleted_at IS NULL'
-        .' AND (gp.max_guests >= ? OR (gp.max_guests IS NULL AND gp.min_guests <= ?)))';
+    /**
+     * An active package serves N guests (bindings: N, N). Category architecture §6. With a category, only its
+     * packages and those without a category count: a photographer's catering package says nothing about photos.
+     */
+    public static function guestsMatchSql(?int $categoryId = null): string
+    {
+        return 'EXISTS (SELECT 1 FROM supplier_packages gp WHERE gp.supplier_id = suppliers.id AND gp.is_active = 1 AND gp.deleted_at IS NULL'
+        .' AND (gp.max_guests >= ? OR (gp.max_guests IS NULL AND gp.min_guests <= ?))'.self::packageOf('gp', $categoryId).')';
+    }
 
-    /** Any active package states a guest count. */
-    public const GUESTS_DATA_SQL = '(EXISTS (SELECT 1 FROM supplier_packages gd WHERE gd.supplier_id = suppliers.id AND gd.is_active = 1 AND gd.deleted_at IS NULL'
-        .' AND (gd.min_guests IS NOT NULL OR gd.max_guests IS NOT NULL)))';
+    /** Any active package (of the category) states a guest count. */
+    public static function guestsDataSql(?int $categoryId = null): string
+    {
+        return '(EXISTS (SELECT 1 FROM supplier_packages gd WHERE gd.supplier_id = suppliers.id AND gd.is_active = 1 AND gd.deleted_at IS NULL'
+        .' AND (gd.min_guests IS NOT NULL OR gd.max_guests IS NOT NULL)'.self::packageOf('gd', $categoryId).'))';
+    }
+
+    private static function packageOf(string $alias, ?int $categoryId): string
+    {
+        return $categoryId === null ? '' : " AND ({$alias}.supplier_category_id IS NULL OR {$alias}.supplier_category_id = {$categoryId})";
+    }
+
+    /**
+     * No prices, or at least one active package within the amount. A per-head price counts for all guests when
+     * their number is known: ₱450 per head for 200 guests is ₱90,000, not ₱450.
+     */
+    public function scopeWithinBudget(Builder $query, float|string $max, ?int $guests = null, ?int $categoryId = null): void
+    {
+        $priced = fn ($q) => $q->selectRaw('1')->from('supplier_packages as bp')
+            ->leftJoin('supplier_services as bs', 'bs.id', '=', 'bp.supplier_service_id')
+            ->whereColumn('bp.supplier_id', 'suppliers.id')->where('bp.is_active', true)->whereNull('bp.deleted_at')
+            ->where('bp.price_type', '!=', 'on_request')->whereNotNull('bp.price_from')
+            ->when($categoryId !== null, fn ($c) => $c->where(fn ($w) => $w->whereNull('bp.supplier_category_id')->orWhere('bp.supplier_category_id', $categoryId)));
+        $query->where(fn (Builder $q) => $q->whereNotExists($priced)
+            ->orWhereExists(fn ($p) => $priced($p)->whereRaw("bp.price_from * (CASE WHEN bs.price_unit = 'per_head' THEN CAST(? AS DECIMAL(10,0)) ELSE 1 END) <= CAST(? AS DECIMAL(14,2))", [$guests ?? 1, $max])));
+    }
+
+    /** The largest guest number among active packages of the main category (profile highlight). */
+    public static function mainCategoryPackages(Builder $query): void
+    {
+        $query->where('is_active', true)->where(fn (Builder $q) => $q->whereNull('supplier_packages.supplier_category_id')
+            ->orWhereExists(fn ($a) => $a->selectRaw('1')->from('supplier_category_assignments as pa')
+                ->whereColumn('pa.supplier_id', 'supplier_packages.supplier_id')->whereColumn('pa.supplier_category_id', 'supplier_packages.supplier_category_id')
+                ->where('pa.is_primary', true)));
+    }
 
     /** @use HasFactory<SupplierFactory> */
     use HasFactory, HasPublicUlid, SoftDeletes;
@@ -77,6 +114,7 @@ class Supplier extends Model
      */
     public function scopeMatchingDiscovery(Builder $query, array $filters): void
     {
+        $categoryId = empty($filters['category']) ? null : SupplierCategory::query()->where('slug', $filters['category'])->value('id');
         if (! empty($filters['category'])) {
             $query->whereHas('categories', fn (Builder $q) => $q
                 ->where('supplier_categories.slug', $filters['category'])->where('supplier_categories.is_active', true));
@@ -90,6 +128,9 @@ class Supplier extends Model
                 $ids = [$location->id];
                 if ($location->type->value === 'province') {
                     $ids = array_merge($ids, $location->children()->active()->pluck('id')->all());
+                } else {
+                    // Serving a whole province covers every town in it (BR-041), as lead matching already does.
+                    $ids = array_merge($ids, array_filter([$location->parent_id, $location->province_id]));
                 }
                 $query->whereHas('serviceAreas', fn (Builder $q) => $q
                     ->whereIn('locations.id', $ids)->where('locations.is_active', true));
@@ -110,8 +151,7 @@ class Supplier extends Model
         }
 
         if (isset($filters['max_price'])) {
-            $max = $filters['max_price'];
-            $query->where(fn (Builder $q) => $q->whereNull('min_package_price')->orWhere('min_package_price', '<=', $max));
+            $query->withinBudget($filters['max_price'], isset($filters['guests']) ? (int) $filters['guests'] : null, $categoryId);
         }
 
         // Category details (WP-2.12, §6): options within one attribute OR, across attributes AND. Narrow only.
@@ -136,39 +176,12 @@ class Supplier extends Model
         // Guests (§6): suppliers with a matching package, plus those without guest data (sorted after matches by the caller).
         if (isset($filters['guests'])) {
             $guests = (int) $filters['guests'];
-            $query->whereRaw('('.self::GUESTS_MATCH_SQL.' OR NOT '.self::GUESTS_DATA_SQL.')', [$guests, $guests]);
+            $query->whereRaw('('.self::guestsMatchSql($categoryId).' OR NOT '.self::guestsDataSql($categoryId).')', [$guests, $guests]);
         }
 
         $term = trim((string) ($filters['q'] ?? ''));
         if ($term !== '') {
-            $named = SupplierCategory::idsNamedIn($term);
-            $details = CategoryAttributeOption::idsNamedIn($term);
-            // "birthday" or "Kabankalan" alone means who serves it. With a category in the search ("birthday
-            // photographer") the category decides, or every supplier serving birthdays would match.
-            $served = $named === [] && $details === [];
-            $events = $served ? SearchWords::eventTypeIds($term) : [];
-            $places = $served ? SearchWords::locationIds($term) : [];
-            $serves = fn (Builder $s) => $s
-                ->when($events !== [], fn (Builder $n) => $n->whereHas('eventTypes', fn (Builder $e) => $e->whereIn('event_types.id', $events)))
-                ->when($places !== [], fn (Builder $n) => $n->whereHas('serviceAreas', fn (Builder $l) => $l->whereIn('locations.id', $places)));
-            $inNamed = fn (Builder $q) => $q
-                ->when($events !== [] || $places !== [], fn (Builder $n) => $n->orWhere($serves))
-                ->when($named !== [], fn (Builder $n) => $n->orWhereHas('categories', fn (Builder $c) => $c->whereIn('supplier_categories.id', $named)))
-                ->when($details !== [], fn (Builder $n) => $n->orWhereHas('attributeValues', fn (Builder $v) => $v->whereIn('category_attribute_option_id', $details)));
-            if (DB::connection()->getDriverName() === 'mysql' && mb_strlen($term) >= 3) {
-                $query->where(function (Builder $q) use ($term, $inNamed) {
-                    $inNamed($q->whereRaw('MATCH(suppliers.name, suppliers.tagline, suppliers.description) AGAINST (? IN NATURAL LANGUAGE MODE)', [$term]))
-                        ->orWhere('suppliers.name', 'like', $term.'%')
-                        ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)
-                            ->whereRaw('MATCH(supplier_services.name, supplier_services.description) AGAINST (? IN NATURAL LANGUAGE MODE)', [$term]));
-                });
-            } else {
-                $like = '%'.$term.'%';
-                $query->where(fn (Builder $q) => $inNamed($q->where('suppliers.name', 'like', $like)
-                    ->orWhere('suppliers.tagline', 'like', $like)
-                    ->orWhere('suppliers.description', 'like', $like)
-                    ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('name', 'like', $like))));
-            }
+            SearchIntent::parse($term)->apply($query, $term);
         }
     }
 
@@ -181,7 +194,7 @@ class Supplier extends Model
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
             'attributeValues' => self::publicAttributeValues(...),
-        ])->withMax(['packages as guest_capacity' => fn ($q) => $q->where('is_active', true)], 'max_guests')
+        ])->withMax(['packages as guest_capacity' => self::mainCategoryPackages(...)], 'max_guests')
             ->withCount(['portfolioItems as public_portfolio_count' => fn ($q) => $q->publicWork(), 'favoritedBy as saves_count'])
             ->withSum(['portfolioItems as public_appreciations' => fn ($q) => $q->publicWork()], 'appreciations_count')
             ->withSum(['portfolioItems as public_views' => fn ($q) => $q->publicWork()], 'views_count');

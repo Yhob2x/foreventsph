@@ -27,7 +27,7 @@ Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('/explore', fn (Request $request) => redirect('/?'.http_build_query(['view' => 'suppliers', ...$request->query()])));
 Route::get('/categories/{category:slug}', [PageController::class, 'category'])->name('categories.show');
 Route::get('/locations/{location:slug}', [PageController::class, 'location'])->name('locations.show');
-Route::get('/suppliers/{supplier:slug}', [PageController::class, 'supplier'])->name('suppliers.show');
+Route::get('/suppliers/{supplier:slug}', [PageController::class, 'supplier'])->name('suppliers.show')->missing(PageController::movedSupplier(...));
 Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::inertia('/contact', 'contact')->name('contact');
 Route::inertia('/terms', 'terms')->name('terms');
@@ -82,7 +82,7 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
     Route::get('/services-packages', [PageController::class, 'supplierTab'])->defaults('tab', 'services');
     Route::get('/portfolio', [PageController::class, 'supplierTab'])->defaults('tab', 'photos');
     Route::get('/verification', [PageController::class, 'supplierTab'])->defaults('tab', 'verification');
-    Route::get('/{slug}/{tab?}', fn (string $slug, ?string $tab = null) => inertia('supplier/profile', ['slug' => $slug, 'tab' => $tab]))
+    Route::get('/{slug}/{tab?}', [PageController::class, 'business'])
         ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'verification', 'dashboard'])
         ->name('supplier.business');
 });
@@ -116,4 +116,5 @@ Route::get('/manifest.webmanifest', fn () => response()->file(public_path('build
 // Link previews for social sharing: Open Graph tags for crawlers, then a redirect to the supplier page.
 Route::get('/share/suppliers/{supplier:slug}', [SharePreviewController::class, 'supplier'])
     ->middleware('throttle:60,1')
-    ->name('share.supplier');
+    ->name('share.supplier')
+    ->missing(PageController::movedSupplier(...));

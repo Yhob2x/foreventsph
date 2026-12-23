@@ -358,11 +358,12 @@ class CategoryDetailsApiTest extends TestCase
         $this->supplierIn('catering');
         $this->getJson('/api/v1/suppliers?attr=cuisine:filipino')->assertUnprocessable()->assertJsonValidationErrors('attr', 'error.details');
         $this->getJson('/api/v1/portfolio?attr=cuisine:filipino')->assertUnprocessable()->assertJsonValidationErrors('attr', 'error.details');
-        $this->getJson('/api/v1/suppliers?category=catering&attr=wifi:yes')->assertUnprocessable()->assertJsonValidationErrors('attr', 'error.details');
-        $this->getJson('/api/v1/suppliers?category=catering&attr=cuisine:martian')->assertUnprocessable()->assertJsonValidationErrors('attr', 'error.details');
+        $this->getJson('/api/v1/suppliers?category=catering&attr=wifi:yes')->assertOk()->assertJsonCount(1, 'data');
+        // An old shared link may name a detail that was closed since: ignored, never an error page.
+        $this->getJson('/api/v1/suppliers?category=catering&attr=cuisine:martian')->assertOk()->assertJsonCount(1, 'data');
         // Not filterable, or another category's detail.
-        $this->getJson('/api/v1/suppliers?category=catering&attr=specialty:lechon')->assertUnprocessable()->assertJsonValidationErrors('attr', 'error.details');
-        $this->getJson('/api/v1/suppliers?category=catering&attr=setting:garden')->assertUnprocessable()->assertJsonValidationErrors('attr', 'error.details');
+        $this->getJson('/api/v1/suppliers?category=catering&attr=specialty:lechon')->assertOk();
+        $this->getJson('/api/v1/suppliers?category=catering&attr=setting:garden')->assertOk();
         $this->getJson('/api/v1/suppliers?category=catering&attr=cuisine:filipino,cuisine:chinese,cuisine:international,cuisine:negrense-ilonggo,service-style:buffet,service-style:plated,service-style:packed-meals')
             ->assertUnprocessable()->assertJsonValidationErrors('attr', 'error.details');
         $this->getJson('/api/v1/suppliers?category=catering&attr=cuisine:filipino,cuisine:chinese,cuisine:international,cuisine:negrense-ilonggo,service-style:buffet,service-style:plated')->assertOk();

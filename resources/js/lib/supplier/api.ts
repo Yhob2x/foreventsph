@@ -154,7 +154,7 @@ const leadSchema = z.object({
   }).nullable(),
   proposal: proposalSchema.nullable(),
 })
-const leadPageSchema = inquiryPageSchema.extend({ data: z.array(leadSchema) })
+const leadPageSchema = z.object({ data: z.array(leadSchema), meta: inquiryPageSchema.shape.meta.extend({ needs_verification: z.boolean().optional() }) })
 
 const packageSchema = z.object({
   id: z.string().length(26),

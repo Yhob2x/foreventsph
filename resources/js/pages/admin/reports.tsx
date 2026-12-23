@@ -97,8 +97,8 @@ export function AdminReportsPage() {
     onSuccess: (count) => {
       setPending(null)
       setDone(`Resolved ${count} ${count === 1 ? 'report' : 'reports'}.`)
-      void client.invalidateQueries({ queryKey: adminReportsKey })
     },
+    onSettled: () => void client.invalidateQueries({ queryKey: adminReportsKey }),
   })
   const target = pending?.report.target
   const affected = target?.supplier && (target.message?.from === 'customer' ? `Customer's message to ${target.supplier.name}` : target.supplier.name)

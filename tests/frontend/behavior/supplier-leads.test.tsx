@@ -57,6 +57,22 @@ beforeEach(() => {
 })
 
 describe('supplier lead inbox', () => {
+  it('brings the details into view when they are below the list', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/leads')
+    const button = await screen.findByRole('button', { name: /Photography · Birthday/ })
+    const detail = screen.getByRole('region', { name: 'Lead details' })
+    detail.getBoundingClientRect = () => ({ top: 2000 }) as DOMRect
+    await user.click(button)
+    expect(detail).toHaveFocus()
+  })
+
+  it('tells an unverified business why no leads arrive', async () => {
+    supplier.getLeads.mockResolvedValue({ data: [], meta: { ...meta, total: 0, needs_verification: true } })
+    renderRoute('/supplier/test-supplier/leads')
+    expect(await screen.findByRole('link', { name: 'Get verified' })).toHaveAttribute('href', '/supplier/test-supplier/verification')
+  })
+
   it('is a profile tab and lists leads with status badges and the privacy line', async () => {
     renderRoute('/supplier/test-supplier/leads')
     expect(await screen.findByRole('heading', { name: 'Leads' })).toBeInTheDocument()

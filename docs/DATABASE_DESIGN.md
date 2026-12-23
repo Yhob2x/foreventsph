@@ -1039,7 +1039,7 @@ Columns: std, `supplier_id` FK **CASCADE**, `unavailable_on DATE`, `note VARCHAR
 | deleted_at | TIMESTAMP | yes | NULL | |
 
 **Indexes.** UK `ulid`, `(supplier_id, collection)`, `(checksum_sha256)`, `(processing_status)`.
-**Constraints.** CHECK `size_bytes <= 10485760` for portfolio images. App enforces this too (≤ 10 MB, JPEG/PNG/WebP, dimension limits, §15). [R] `original_filename` is **not stored**, so client metadata is not retained.
+**Constraints.** CHECK `size_bytes <= 52428800` for portfolio images. App enforces this too (≤ 50 MB, JPEG/PNG/WebP, dimension limits, §15). [R] `original_filename` is **not stored**, so client metadata is not retained.
 **Soft delete: yes.** A purge job deletes the files from disk and then hard-deletes the row after a grace window [R 7 days]. `payment_proof` and `verification_evidence` assets follow their parent's retention.
 
 #### `portfolio_albums`: Phase 1
@@ -1545,13 +1545,13 @@ All seed values are **hypotheses** until the owner approves them. Production see
 
 ## 10. Indexing and query notes for search (§7)
 
-1. **Keyword search.** InnoDB `FULLTEXT suppliers_search_ft(name, tagline, description)` and `supplier_services_search_ft(name, description)`, queried in `NATURAL LANGUAGE MODE`. `MATCH()` must list exactly the indexed column set. Combine the results as `GREATEST(supplier_score, max_service_score)` through a derived table or `EXISTS` subquery on services. For queries shorter than `innodb_ft_min_token_size` (default 3) or single-token prefixes, fall back to `name LIKE 'prefix%'` (uses the `(name)` B-tree index). Never use a leading `%`. The default InnoDB stopword list is English. Filipino and Hiligaynon words are tokenized by whitespace correctly, and the stopword list can be tuned later [R].
+1. **Keyword search.** Since 2026-12-23 the app searches with `LIKE` and the taxonomy tables (`App\Support\Discovery\SearchIntent`); the FULLTEXT indexes below exist but are unused. Original design: InnoDB `FULLTEXT suppliers_search_ft(name, tagline, description)` and `supplier_services_search_ft(name, description)`, queried in `NATURAL LANGUAGE MODE`. `MATCH()` must list exactly the indexed column set. Combine the results as `GREATEST(supplier_score, max_service_score)` through a derived table or `EXISTS` subquery on services. For queries shorter than `innodb_ft_min_token_size` (default 3) or single-token prefixes, fall back to `name LIKE 'prefix%'` (uses the `(name)` B-tree index). Never use a leading `%`. The default InnoDB stopword list is English. Filipino and Hiligaynon words are tokenized by whitespace correctly, and the stopword list can be tuned later [R].
 2. **Eligibility first.** Every search starts from the composite `(status, deleted_at, verification_status)` index and the eligibility scope (I-01).
 3. **Location filter.** Resolve the slug to `locations.id` and `province_id`, then use `EXISTS (SELECT 1 FROM supplier_service_areas ssa WHERE ssa.supplier_id = s.id AND ssa.location_id IN (:city_id, :province_id))`, supported by the `(location_id, supplier_id)` index.
 4. **Category and event type.** `EXISTS` on `supplier_category_assignments (supplier_category_id, supplier_id)` and `supplier_event_types (event_type_id, supplier_id)`.
 5. **Budget.** `EXISTS` on active packages with `price_from <= :max` (`(supplier_category_id, price_from)` index). Suppliers with no priced package are kept and ordered after priced matches with `ORDER BY (min_package_price IS NULL)`.
 6. **Availability.** `NOT EXISTS` on `supplier_unavailable_dates (unavailable_on, supplier_id)`. "No data" means unknown, which is displayed honestly.
-7. **Ranking (§7.4).** FULLTEXT score → coverage match → `completeness_score` → `verification_status = 'verified'` → `last_activity_at`. Always end with `suppliers.id` as a deterministic tie-breaker so pagination is stable. "Most viewed" uses `views_30d`, "Newest" uses `published_at`, and "Price" uses `min_package_price`. **No plan, subscription or featured column appears in the organic ORDER BY** (I-20).
+7. **Ranking (§7.4).** Name starts with the search → coverage match → `completeness_score` → `verification_status = 'verified'` → `last_activity_at`. Always end with `suppliers.id` as a deterministic tie-breaker so pagination is stable. "Most viewed" uses `views_30d`, "Newest" uses `published_at`, and "Price" uses `min_package_price`. **No plan, subscription or featured column appears in the organic ORDER BY** (I-20).
 8. **Pagination.** Offset pagination with `per_page` ≤ 50 (NFR-08). The `meta.total` count reuses the same filtered query without ORDER BY. Cursor pagination is reserved for future large feeds.
 9. **N+1.** Eager-load the cover image, primary category and base location for result cards (`Model::shouldBeStrict()` in dev and tests, NFR-09).
 10. **Testing.** FULLTEXT and locking behavior is verified in the optional MySQL CI job (§17). SQLite tests use the `LIKE` fallback path.

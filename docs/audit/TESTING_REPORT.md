@@ -1,18 +1,20 @@
 # Testing report
 
-2026-12-23, `main` at `4b3bac2`, Windows, run again after the merge.
+2026-12-23, second fresh-eyes round, before the merge into `main`, Windows.
 
 | Check | Command | Result |
 |---|---|---|
-| PHP | `php artisan test` (run in parallel parts) | 465 passed, 7193 assertions |
-| Frontend | `npx vitest run` in two parts | 302 passed |
+| PHP | `php artisan test` (run in parallel parts) | 480 passed, 7449 assertions |
+| Frontend | `npx vitest run` in two parts | 319 passed |
 | Browser, desktop and phone | `npm run build`, `npm run test:e2e` | 102 passed |
 | PHP style, lint, types | `vendor/bin/pint --test`, `npm run lint`, `npm run typecheck` | Pass |
 | Production build | `npm run build` | Pass |
-| Search, feed and audit log on MariaDB | Throwaway server, 3 test classes | 28 passed |
+| Search, feed, matching and proposals on MariaDB | Throwaway server, 6 test classes, plus an 11 MB photo upload | Passed |
 | Known vulnerabilities | `composer audit`, `npm audit --omit=dev` | None |
 
 ## New tests
+
+- Second round: `SearchIntentTest` (what about 40 searches must find), `LeadRulesTest` (proposals, budget and guests, publishing, old links, closed categories, spam), and screen tests for unsaved text, saving, errors and filters.
 
 - E2E-13: an empty supplier account to a customer inquiry, as a caterer (desktop) and a venue (phone).
 - Every admin API route refuses guests, customers and suppliers.
@@ -23,6 +25,10 @@ E2E-13 found two mistakes in this round's own changes before they were committed
 ## Earlier fixes
 
 Findings 1 to 42 were retested through the full suites above, which include their regression tests. They were not all repeated by hand.
+
+## Slow disk
+
+The browser tests need a fast disk. On a hard disk, single requests stalled for up to 16 seconds and 4 to 9 tests failed on 5-second waits, different ones each time. The same files on an SSD: 102 of 102 in 1.6 minutes.
 
 ## Not tested
 

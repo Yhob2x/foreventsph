@@ -9,6 +9,7 @@ import { attributesKey, getAttributes, replaceAttributes, type AttributeDefiniti
 import { businessKey, type Business } from '@/lib/supplier/api'
 import { chip } from '@/lib/supplier/attribute-fields'
 import { cn } from '@/lib/utils'
+import { useReportUnsaved } from '@/lib/unsaved'
 
 
 /** One detail, rendered from its definition: chips for single/multi, a number with its unit, a switch for yes, a short text box. */
@@ -148,6 +149,7 @@ function CategoryDetailsCard({ business, details }: { business: Business; detail
   const fieldErrors = error?.status === 422 && error.details && typeof error.details === 'object' ? (error.details as Record<string, string[]>) : {}
   const generalError = error && (error.status !== 422 || Object.keys(fieldErrors).some((key) => !key.startsWith('values.'))) ? error : null
   const dirty = JSON.stringify(values) !== initialKey
+  useReportUnsaved(dirty && !mutation.isPending) // a save in progress finishes after closing
   const id = `attributes-${details.slug}`
 
   return (

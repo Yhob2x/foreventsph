@@ -1,10 +1,12 @@
 import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { useMarkRead } from '@/hooks/use-notifications'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
 import type { AppNotification } from '@/lib/public/notifications'
 import { listNotifications, notificationsKey } from '@/lib/public/notifications'
 
@@ -41,7 +43,7 @@ export function AccountNotificationsPage() {
         )}
       </div>
       {list.isError ? (
-        <p role="alert" className="mt-8 text-destructive">We could not load your notifications. Please try again.</p>
+        <div className="mt-8"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
       ) : !result ? (
         <p role="status" className="mt-8 text-muted-foreground">Loading your notifications…</p>
       ) : result.data.length === 0 ? (

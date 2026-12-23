@@ -56,6 +56,9 @@ trait MatchingFixtures
             $supplier->categories()->attach(SupplierCategory::where('slug', $slug)->value('id'), ['is_primary' => $i === 0, 'sort_order' => $i]);
         }
         $supplier->serviceAreas()->attach($areas ?? [$this->town->id]);
+        if (isset($attributes['min_package_price'])) {
+            $this->package($supplier, ['price_type' => 'fixed', 'price_from' => $attributes['min_package_price']]);
+        }
 
         return $supplier;
     }

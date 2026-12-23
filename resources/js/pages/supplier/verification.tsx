@@ -9,6 +9,7 @@ import { useBusiness } from '@/hooks/use-business'
 import { Link } from '@inertiajs/react'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey } from '@/lib/supplier/api'
 import { businessStatusLabel } from '@/lib/supplier/status'
@@ -60,7 +61,7 @@ export function SupplierVerificationPage() {
   // The server checks the same three (SupplierVerificationService::submitForPublication); listing them saves failed attempts.
   const required = profile ? [
     !profile.categories.some((category) => category.is_active) && { section: 'categories', label: 'Choose a category' },
-    profile.service_areas.length === 0 && { section: 'service-areas', label: 'Choose a service area' },
+    !profile.service_areas.some((area) => area.is_active) && { section: 'service-areas', label: 'Choose a service area' },
     !profile.facebook_url && { section: 'contact', label: 'Add your Facebook Page, so customers can message you' },
   ].filter((item) => item !== false) : []
 
@@ -126,6 +127,7 @@ export function SupplierVerificationPage() {
         ) : <p className="text-sm text-muted-foreground">{PUBLICATION_NOTE[active.status]}</p>}
       </SectionCard>
 
+      {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading verification…</p> : query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <>
       <SectionCard id="verification-status" title="Verification status" description="Verification confirms business activity only. It is not a quality guarantee or identity check.">
         <p className="text-sm"><strong className="capitalize">{status.replaceAll('_', ' ')}</strong></p>
         {latest?.decision_reason && <p className="mt-2 text-sm text-muted-foreground">Admin feedback: {latest.decision_reason}</p>}
@@ -183,6 +185,7 @@ export function SupplierVerificationPage() {
           </form>
         )}
       </SectionCard>
+      </>}
     </div>
   )
 }

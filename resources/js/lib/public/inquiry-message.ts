@@ -21,12 +21,19 @@ function longDate(value: string) {
   return new Intl.DateTimeFormat('en-PH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(y, m - 1, d))
 }
 
+/** "wedding", "corporate event", "event": the event type as people say it in a sentence. */
+function eventNoun(type?: string) {
+  const name = type?.trim().toLowerCase()
+  if (!name || name === 'other') return 'event'
+  return name === 'corporate' ? 'corporate event' : name
+}
+
 /** Polite, scannable Messenger text. Empty fields and sections are left out. */
 export function buildInquiryMessage(input: InquiryMessageInput): string {
-  const event = input.eventType?.toLowerCase()
+  const event = eventNoun(input.eventType)
   const opening = input.interest
-    ? `I found your business on foreventsPh and I am interested in your "${input.interest}" offer${event ? ` for my ${event}` : ''}. May I ask about your availability and rates?`
-    : `I found your business on foreventsPh and I am planning ${event ? `a ${event}` : 'an event'}. May I ask about your availability and rates?`
+    ? `I found your business on foreventsPh and I am interested in your "${input.interest}" offer${input.eventType ? ` for my ${event}` : ''}. May I ask about your availability and rates?`
+    : `I found your business on foreventsPh and I am planning ${/^[aeiou]/.test(event) ? 'an' : 'a'} ${event}. May I ask about your availability and rates?`
 
   const section = (title: string, rows: [string, string | undefined | null][]) => {
     const filled = rows.filter((row): row is [string, string] => Boolean(row[1]))

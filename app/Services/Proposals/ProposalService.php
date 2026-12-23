@@ -143,6 +143,7 @@ class ProposalService
     {
         return SupplierProposal::query()
             ->where('status', '!=', ProposalStatus::Draft)
+            ->whereNotNull('sent_at') // an unsent draft becomes expired when the request ends
             ->whereHas('eventRequest', fn ($q) => $q->where('customer_user_id', $customer->id))
             ->whereHas('supplier')
             ->with(['items', 'eventRequest', 'supplier.logo', 'lead.category']);
@@ -238,11 +239,11 @@ class ProposalService
         return [$request, $lead];
     }
 
-    /** The lead's proposal that is not withdrawn, locked. */
+    /** The lead's proposal that still counts, locked: a withdrawn one, or one past its date, may be followed by a new one. */
     private function current(LeadDistribution $lead): ?SupplierProposal
     {
         return SupplierProposal::query()->where('lead_distribution_id', $lead->id)
-            ->where('status', '!=', ProposalStatus::Withdrawn)->latest('id')->lockForUpdate()->first();
+            ->whereNotIn('status', [ProposalStatus::Withdrawn, ProposalStatus::Expired])->latest('id')->lockForUpdate()->first();
     }
 
     /** Valid from today up to the event date (a calendar date, BR-184). */

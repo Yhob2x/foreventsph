@@ -68,7 +68,7 @@ class ErrorRendererApiTest extends TestCase
 
     public function test_api_rate_limit_is_enforced_end_to_end(): void
     {
-        config(['app.api_rate_limit' => 2]);
+        config(['app.api_guest_rate_limit' => 2]);
         RateLimiter::clear('127.0.0.1');
 
         $this->getJson('/api/v1/health')->assertOk();

@@ -47,6 +47,7 @@ export function LocationPage({ slug }: { slug: string }) {
               empty={filtered ? (
                 <EmptyPanel title="No work matches your search.">
                   <p className="mt-2 text-muted-foreground">Try other words, or remove a filter.</p>
+                  <Button asChild variant="outline" className="mt-5 h-11"><Link href={state.clearHref}>Clear search and filters</Link></Button>
                 </EmptyPanel>
               ) : none}
             />

@@ -196,8 +196,8 @@ class LeadMatchingService
             ->whereHas('categories', fn (Builder $q) => $q->whereKey($category->id)->where('supplier_categories.is_active', true));
         $steps = [
             LeadMatchReason::Location->value => fn (Builder $q) => $q->whereHas('serviceAreas', fn (Builder $a) => $a->whereIn('locations.id', $areas)->where('locations.is_active', true)),
-            LeadMatchReason::Budget->value => fn (Builder $q) => $q->when($maxPrice !== null, fn (Builder $b) => $b->where(fn (Builder $p) => $p->whereNull('min_package_price')->orWhere('min_package_price', '<=', $maxPrice))),
-            LeadMatchReason::Guests->value => fn (Builder $q) => $q->whereRaw('('.Supplier::GUESTS_MATCH_SQL.' OR NOT '.Supplier::GUESTS_DATA_SQL.')', [$guests, $guests]),
+            LeadMatchReason::Budget->value => fn (Builder $q) => $q->when($maxPrice !== null, fn (Builder $b) => $b->withinBudget($maxPrice, $guests, $category->id)),
+            LeadMatchReason::Guests->value => fn (Builder $q) => $q->whereRaw('('.Supplier::guestsMatchSql($category->id).' OR NOT '.Supplier::guestsDataSql($category->id).')', [$guests, $guests]),
             LeadMatchReason::NotPublished->value => fn (Builder $q) => $q->publiclyEligible(),
             LeadMatchReason::NotVerified->value => fn (Builder $q) => $q->when($verifiedOnly, fn (Builder $v) => $v->where('verification_status', VerificationStatus::Verified)),
         ];
@@ -214,7 +214,7 @@ class LeadMatchingService
 
         $eligible = $remaining->isEmpty() ? collect() : Supplier::query()->whereIn('suppliers.id', $remaining)
             ->select('suppliers.*')
-            ->selectRaw('CASE WHEN '.Supplier::GUESTS_MATCH_SQL.' THEN 1 ELSE 0 END AS fits_guests', [$guests, $guests])
+            ->selectRaw('CASE WHEN '.Supplier::guestsMatchSql($category->id).' THEN 1 ELSE 0 END AS fits_guests', [$guests, $guests])
             ->withExists(['serviceAreas as covers_town' => fn (Builder $q) => $q->whereKey($town->id)])
             ->get();
         [$allowed, $blocked] = $eligible->partition(fn (Supplier $supplier) => $this->entitlements->allows($supplier, 'leads.matching'));

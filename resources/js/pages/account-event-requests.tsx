@@ -32,7 +32,7 @@ const formatDate = (value: string | null) =>
 /** Proposals received for one request, compared per requested service (WP-3.3, WP-3.4). Drafts never appear. */
 function RequestProposals({ requestId, consent }: { requestId: string; consent: string | null | undefined }) {
   const proposals = useQuery({ queryKey: myProposalsKey(requestId), queryFn: () => listMyProposals(requestId) })
-  if (proposals.isError) return <p role="alert" className="mt-2 text-sm text-destructive">We could not load proposals for this request.</p>
+  if (proposals.isError) return <div className="mt-2"><FormAlert error={toApiError(proposals.error)} onRetry={() => void proposals.refetch()} /></div>
   if (!proposals.data) return null
   if (proposals.data.length === 0) return <p className="mt-2 text-sm text-muted-foreground">No proposals yet.</p>
 
@@ -54,7 +54,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
   })
   const cancel = useMutation({
     mutationFn: cancelEventRequest,
-    onSuccess: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }),
+    onSettled: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }),
   })
 
   if (isPending) return <p role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading…</p>
@@ -75,7 +75,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
       {!isCustomer ? (
         <p className="mt-8 text-muted-foreground">Event requests are for customer accounts.</p>
       ) : requests.isError ? (
-        <p role="alert" className="mt-8 text-destructive">We could not load your requests. Please try again.</p>
+        <div className="mt-8"><FormAlert error={toApiError(requests.error)} onRetry={() => void requests.refetch()} /></div>
       ) : !result ? (
         <p role="status" className="mt-8 text-muted-foreground">Loading your requests…</p>
       ) : result.data.length === 0 ? (

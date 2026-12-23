@@ -300,7 +300,15 @@ export function SiteHeader() {
         {!home && <HeaderSearch />}
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           {/* Phones: the search pill is hidden, so offer a search icon (UI_UX_GUIDELINES §8). */}
-          <Link href="/" onClick={startOver} aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
+          <Link
+            href="/"
+            onClick={(event) => {
+              const box = document.getElementById('home-search')
+              if (!box) return startOver()
+              event.preventDefault() // already on Home: go to its search box, keep the filters
+              box.focus()
+            }}
+            aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
             <SearchIcon aria-hidden="true" className="size-5" />
           </Link>
           {isSupplier ? (

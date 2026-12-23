@@ -29,6 +29,7 @@ import { SupplierOverviewPage } from '@/pages/supplier/overview'
 import { SupplierPortfolioPage } from '@/pages/supplier/portfolio'
 import { SupplierServicesPackagesPage } from '@/pages/supplier/services-packages'
 import { SupplierVerificationPage } from '@/pages/supplier/verification'
+import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
 
 /** Profile tabs (Behance-style): each opens under the same banner and info column. */
 const TABS = [
@@ -81,19 +82,23 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const [params, setParams] = useSearchParams()
   const [chosenSection, setEditAt] = useState<string | null>(null)
   const editAt = chosenSection ?? params.get('edit')
+  const [unsaved] = useState(() => new Set<string>())
   const closeEdit = () => {
+    if (unsaved.size > 0 && !confirmDiscard()) return
     setEditAt(null)
     if (params.has('edit')) setParams({}, { replace: true })
   }
   const [imagesOpen, setImagesOpen] = useState(false)
 
-  // Scroll the edit dialog to the section the supplier asked for, once the dialog can be drawn.
-  const ready = !!business.data && !!categories.data && !!eventTypes.data && !!places.data
-  useEffect(() => {
-    if (!editAt || !ready) return
-    const id = window.setTimeout(() => document.getElementById(`${editAt}-heading`)?.scrollIntoView({ block: 'start' }), 50)
-    return () => window.clearTimeout(id)
-  }, [editAt, ready])
+  // Start at the section the supplier asked for, not in Business name, where the first key would replace the name.
+  const startAtSection = (event: Event) => {
+    event.preventDefault()
+    const heading = document.getElementById(`${editAt}-heading`)
+    if (!heading) return (event.currentTarget as HTMLElement).focus()
+    heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
+    heading.scrollIntoView?.({ block: 'start' })
+  }
 
   // Keep the URL on the business slug (e.g. /supplier/my-business), including after a business switch.
   const wrongSlug = active && slug !== active.slug ? active.slug : null
@@ -163,13 +168,13 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           </Button>
         )}
       </div>
-      {data.verification_status !== 'verified' && (
+      {data.verification_status !== 'verified' && data.verification_status !== 'pending' && (
         <section aria-labelledby="verify-card" className="mt-6 rounded-lg border border-border p-5">
           <ShieldCheckIcon aria-hidden="true" className="size-8 text-brand" />
           <h2 id="verify-card" className="mt-3 font-semibold">Get the Verified badge</h2>
           <p className="mt-1 text-sm text-muted-foreground">Show customers your business is real. An admin reviews your documents.</p>
           <Button asChild variant="outline" className="mt-4 w-full">
-            <Link href={`/supplier/${data.slug}/verification`}>Start verification</Link>
+            <Link href={`/supplier/${data.slug}/verification`}>{data.verification_status === 'not_submitted' ? 'Start verification' : 'Send more proof'}</Link>
           </Button>
         </section>
       )}
@@ -270,7 +275,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       </Dialog>
 
       <Dialog open={editAt !== null} onOpenChange={(open) => !open && closeEdit()}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl" onOpenAutoFocus={startAtSection}>
+          <UnsavedContext value={unsaved}>
           <DialogHeader>
             <DialogTitle>Edit profile info</DialogTitle>
             <DialogDescription>Changes save per section. {data.status === 'published' ? 'Customers see them right away.' : 'Customers see your profile after it is reviewed and published.'}</DialogDescription>
@@ -316,6 +322,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               emptyText="No event types are available yet."
             />
           </div>
+          </UnsavedContext>
         </DialogContent>
       </Dialog>
     </>

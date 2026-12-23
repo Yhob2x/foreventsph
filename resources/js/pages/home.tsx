@@ -28,7 +28,7 @@ export function HomePage() {
   const area = useServiceAreaName()
   usePublicSeo('', `Discover local event suppliers, explore their portfolios, and compare services for your celebration in ${area}.`)
   const state = useDiscoveryState()
-  const { view, category, q, activeFilters, workSort, href, params } = state
+  const { view, category, q, activeFilters, workSort, href, clearHref, params } = state
   // Signed-in users with topics see "For you" first (WP-2.1); any search or filter shows matches from everyone.
   const me = useMe().data
   const interests = me?.interests ?? []
@@ -95,7 +95,7 @@ export function HomePage() {
                 ) : q || activeFilters > 0 ? (
                   <EmptyPanel title="No work matches your search.">
                     <p className="mt-2 text-muted-foreground">Try other words, or remove a filter.</p>
-                    <Button asChild variant="outline" className="mt-5 h-11"><Link href={href({ q: '', location: '', event: '', max_price: '', verified: '', guests: '', attr: '' })}>Clear search and filters</Link></Button>
+                    <Button asChild variant="outline" className="mt-5 h-11"><Link href={clearHref}>Clear search and filters</Link></Button>
                   </EmptyPanel>
                 ) : (
                   <EmptyPanel title="No published work here yet.">

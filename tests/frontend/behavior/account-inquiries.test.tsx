@@ -80,7 +80,8 @@ describe('Customer inquiries page', () => {
   it('shows an error when the list cannot load', async () => {
     list.mockRejectedValue(new Error('nope'))
     renderRoute('/account/inquiries')
-    expect(await screen.findByRole('alert')).toHaveTextContent('We could not load your inquiries.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unexpected error.')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
   it('avatar menu has Inquiries', async () => {

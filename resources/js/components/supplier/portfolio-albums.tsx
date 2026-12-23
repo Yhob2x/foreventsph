@@ -29,20 +29,21 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
   const albums = albumsQuery.data ?? []
   const [editing, setEditing] = useState<{ album: PortfolioAlbum | null; form: AlbumInput } | null>(null)
   const [deleting, setDeleting] = useState<PortfolioAlbum | null>(null)
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: albumsKey(businessId) })
-    void queryClient.invalidateQueries({ queryKey: portfolioKey(businessId) })
+  const refresh = async () => {
+    await Promise.all([albumsKey(businessId), portfolioKey(businessId)].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   }
   const save = useMutation({
     mutationFn: ({ album, form }: { album: PortfolioAlbum | null; form: AlbumInput }) =>
       album ? updateAlbum(businessId, album.id, form) : createAlbum(businessId, form),
-    onSuccess: () => { setEditing(null); refresh() },
+    onSuccess: () => setEditing(null),
+    onSettled: refresh,
   })
   const remove = useMutation({
     mutationFn: (albumId: string) => deleteAlbum(businessId, albumId),
-    onSuccess: () => { setDeleting(null); refresh() },
+    onSuccess: () => setDeleting(null),
+    onSettled: refresh,
   })
-  const reorder = useMutation({ mutationFn: (ids: string[]) => reorderAlbums(businessId, ids), onSuccess: refresh })
+  const reorder = useMutation({ mutationFn: (ids: string[]) => reorderAlbums(businessId, ids), onSettled: refresh })
 
   function open(album: PortfolioAlbum | null) {
     save.reset()

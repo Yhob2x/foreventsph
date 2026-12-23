@@ -66,27 +66,25 @@ export function SupplierPortfolioPage() {
   const full = max > 0 && used >= max
   // A failed photo stays in the batch, so uploading again retries it.
   const waiting = uploads.filter((upload) => upload.status === 'waiting' || upload.status === 'failed')
-  const refresh = () => {
+  // Changes wait for the fresh list, so the next move starts from the real order. A refused change reloads it too:
+  // the photo may be gone in another window.
+  const refresh = async () => {
     if (!active?.id) return
-    void queryClient.invalidateQueries({ queryKey: portfolioKey(active.id) })
-    void queryClient.invalidateQueries({ queryKey: entitlementsKey(active.id) })
-    void queryClient.invalidateQueries({ queryKey: albumsKey(active.id) })
+    await Promise.all([portfolioKey(active.id), entitlementsKey(active.id), albumsKey(active.id)].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   }
   const update = useMutation({
     mutationFn: ({ item, changes }: { item: PortfolioItem; changes: PortfolioItemChanges }) =>
       updatePortfolioItem(active!.id, item.id, changes),
-    onSuccess: refresh,
+    onSettled: refresh,
   })
   const remove = useMutation({
     mutationFn: (itemId: string) => deletePortfolioItem(active!.id, itemId),
-    onSuccess: () => {
-      setDeleting(null)
-      refresh()
-    },
+    onSuccess: () => setDeleting(null),
+    onSettled: refresh,
   })
   const reorder = useMutation({
     mutationFn: (ids: string[]) => reorderPortfolio(active!.id, ids),
-    onSuccess: refresh,
+    onSettled: refresh,
   })
   // Per-card busy state: only the card being changed waits.
   const updating = (item: PortfolioItem) => update.isPending && update.variables?.item.id === item.id
@@ -289,7 +287,7 @@ export function SupplierPortfolioPage() {
           </div>
         )}
         {update.isError && <div className="mt-4"><FormAlert error={withFieldMessage(update.error)} /></div>}
-        {reorder.isError && <div className="mt-4"><FormAlert error={toApiError(reorder.error)} /></div>}
+        {reorder.isError && <div className="mt-4"><FormAlert error={withFieldMessage(reorder.error)} /></div>}
       </SectionCard>
 
       <VideoLinkDialog businessId={active.id} open={videoOpen} onOpenChange={setVideoOpen} onAdded={refresh} />

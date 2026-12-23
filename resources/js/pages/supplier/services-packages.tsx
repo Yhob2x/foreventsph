@@ -32,6 +32,7 @@ import {
   type SupplierService,
 } from '@/lib/supplier/api'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { confirmDiscard } from '@/lib/unsaved'
 
 type ServiceForm = {
   category: string
@@ -92,12 +93,18 @@ export function SupplierServicesPackagesPage() {
   const definitionsFor = (scope: 'service_attributes' | 'package_attributes', category: string) =>
     details.data?.find((item) => item.slug === category)?.[scope] ?? []
 
+  // A category an admin closed has no definitions here: leave its stored details out of the save instead of wiping them.
+  const specsInput = (scope: 'service_attributes' | 'package_attributes', category: string, specs: Specs) =>
+    details.isSuccess && (!category || details.data.some((item) => item.slug === category)) ? { specs: specsFor(definitionsFor(scope, category), specs) } : {}
+
   const [serviceOpen, setServiceOpen] = useState(false)
   const [packageOpen, setPackageOpen] = useState(false)
   const [editingService, setEditingService] = useState<SupplierService | null>(null)
   const [editingPackage, setEditingPackage] = useState<SupplierPackage | null>(null)
   const [serviceForm, setServiceForm] = useState<ServiceForm>(emptyService)
   const [packageForm, setPackageForm] = useState<PackageForm>(emptyPackage)
+  const [serviceStart, setServiceStart] = useState<ServiceForm>(emptyService)
+  const [packageStart, setPackageStart] = useState<PackageForm>(emptyPackage)
 
   const refresh = () => {
     if (!active?.id) return
@@ -142,16 +149,39 @@ export function SupplierServicesPackagesPage() {
   const packageItems = packages.data ?? []
   const failed = [business, services, packages].find((query) => query.isError)
 
+  // An item in a category an admin closed keeps it, so its price can still be corrected.
+  const closedCategory = (item: { category?: { slug: string; name: string } | null } | null) =>
+    item?.category && !categories.some((category) => category.slug === item.category!.slug) ? <option value={item.category.slug}>{item.category.name} (closed)</option> : null
   const packagePresentation = categories.find((category) => category.slug === packageForm.category)?.presentation
 
-  const openNewService = () => {
-    setEditingService(null)
-    setServiceForm({ ...emptyService, category: categories[0]?.slug ?? '' })
+  // The form as it was opened, to notice unsaved changes. An old error never returns in a new form.
+  const startService = (item: SupplierService | null, form: ServiceForm) => {
+    serviceSave.reset()
+    setEditingService(item)
+    setServiceForm(form)
+    setServiceStart(form)
     setServiceOpen(true)
   }
+  // A save in progress keeps its form open: closing it here would close the next form when the save ends.
+  const closeService = () => {
+    if (serviceSave.isPending) return
+    if (JSON.stringify(serviceForm) === JSON.stringify(serviceStart) || confirmDiscard()) setServiceOpen(false)
+  }
+  const startPackage = (item: SupplierPackage | null, form: PackageForm) => {
+    packageSave.reset()
+    setEditingPackage(item)
+    setPackageForm(form)
+    setPackageStart(form)
+    setPackageOpen(true)
+  }
+  const closePackage = () => {
+    if (packageSave.isPending) return
+    if (JSON.stringify(packageForm) === JSON.stringify(packageStart) || confirmDiscard()) setPackageOpen(false)
+  }
+
+  const openNewService = () => startService(null, { ...emptyService, category: categories[0]?.slug ?? '' })
   const openEditService = (item: SupplierService) => {
-    setEditingService(item)
-    setServiceForm({
+    startService(item, {
       category: item.category?.slug ?? '',
       name: item.name,
       description: item.description ?? '',
@@ -160,16 +190,10 @@ export function SupplierServicesPackagesPage() {
       price_unit: item.price_unit ?? '',
       specs: item.specs ?? {},
     })
-    setServiceOpen(true)
   }
-  const openNewPackage = () => {
-    setEditingPackage(null)
-    setPackageForm({ ...emptyPackage, category: categories[0]?.slug ?? '' })
-    setPackageOpen(true)
-  }
+  const openNewPackage = () => startPackage(null, { ...emptyPackage, category: categories[0]?.slug ?? '' })
   const openEditPackage = (item: SupplierPackage) => {
-    setEditingPackage(item)
-    setPackageForm({
+    startPackage(item, {
       category: item.category?.slug ?? '',
       service: item.service?.id ?? '',
       name: item.name,
@@ -182,7 +206,6 @@ export function SupplierServicesPackagesPage() {
       inclusions: item.inclusions.join('\n'),
       specs: item.specs ?? {},
     })
-    setPackageOpen(true)
   }
 
   const submitService = (event: FormEvent<HTMLFormElement>) => {
@@ -194,7 +217,7 @@ export function SupplierServicesPackagesPage() {
       price_from: cleanAmount(serviceForm.price_from),
       price_to: cleanAmount(serviceForm.price_to),
       price_unit: serviceForm.price_unit || null,
-      ...(details.isSuccess ? { specs: specsFor(definitionsFor('service_attributes', serviceForm.category), serviceForm.specs) } : {}),
+      ...specsInput('service_attributes', serviceForm.category, serviceForm.specs),
     })
   }
   const submitPackage = (event: FormEvent<HTMLFormElement>) => {
@@ -210,12 +233,12 @@ export function SupplierServicesPackagesPage() {
       min_guests: packageForm.min_guests ? Number(packageForm.min_guests) : null,
       max_guests: packageForm.max_guests ? Number(packageForm.max_guests) : null,
       inclusions: packageForm.inclusions.split('\n').map((line) => line.trim()).filter(Boolean),
-      ...(details.isSuccess ? { specs: specsFor(definitionsFor('package_attributes', packageForm.category), packageForm.specs) } : {}),
+      ...specsInput('package_attributes', packageForm.category, packageForm.specs),
     })
   }
 
   if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
-  if (failed) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(failed.error)} /></div>
+  if (failed) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} /></div>
   if (!business.data || !services.data || !packages.data) {
     return <p role="status" aria-live="polite" className="px-4 py-8 text-muted-foreground sm:px-6">Loading services and packages…</p>
   }
@@ -264,7 +287,6 @@ export function SupplierServicesPackagesPage() {
               ))}
             </ul>
           )}
-          {serviceSave.isError && <div className="mt-4"><FormAlert error={toApiError(serviceSave.error)} /></div>}
           {serviceDelete.isError && <div className="mt-4"><FormAlert error={withFieldMessage(serviceDelete.error)} /></div>}
           {serviceToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(serviceToggle.error)} /></div>}
         </SectionCard>
@@ -301,13 +323,12 @@ export function SupplierServicesPackagesPage() {
               ))}
             </ul>
           )}
-          {packageSave.isError && <div className="mt-4"><FormAlert error={toApiError(packageSave.error)} /></div>}
-          {packageDelete.isError && <div className="mt-4"><FormAlert error={toApiError(packageDelete.error)} /></div>}
-          {packageToggle.isError && <div className="mt-4"><FormAlert error={toApiError(packageToggle.error)} /></div>}
+          {packageDelete.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageDelete.error)} /></div>}
+          {packageToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageToggle.error)} /></div>}
         </SectionCard>
       </div>
 
-      <Dialog open={serviceOpen} onOpenChange={setServiceOpen}>
+      <Dialog open={serviceOpen} onOpenChange={(open) => { if (!open) closeService() }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{editingService ? 'Edit service' : 'Add service'}</DialogTitle>
@@ -321,6 +342,7 @@ export function SupplierServicesPackagesPage() {
             <div className={fieldClass}>
               <Label htmlFor="service-category">Category</Label>
               <select id="service-category" required className={selectClass} value={serviceForm.category} onChange={(event) => setServiceForm({ ...serviceForm, category: event.target.value, specs: {} })}>
+                {closedCategory(editingService)}
                 {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
               </select>
             </div>
@@ -352,14 +374,14 @@ export function SupplierServicesPackagesPage() {
             <SpecFields idPrefix="service-spec" definitions={definitionsFor('service_attributes', serviceForm.category)} value={serviceForm.specs} onChange={(specs) => setServiceForm({ ...serviceForm, specs })} />
             {serviceSave.isError && <FormAlert error={withFieldMessage(serviceSave.error)} />}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setServiceOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={serviceSave.isPending || categories.length === 0}>{serviceSave.isPending ? 'Saving…' : 'Save service'}</Button>
+              <Button type="button" variant="outline" disabled={serviceSave.isPending} onClick={closeService}>Cancel</Button>
+              <Button type="submit" disabled={serviceSave.isPending || (categories.length === 0 && !editingService)}>{serviceSave.isPending ? 'Saving…' : 'Save service'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={packageOpen} onOpenChange={setPackageOpen}>
+      <Dialog open={packageOpen} onOpenChange={(open) => { if (!open) closePackage() }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{editingPackage ? 'Edit package' : 'Add package'}</DialogTitle>
@@ -375,6 +397,7 @@ export function SupplierServicesPackagesPage() {
                 <Label htmlFor="package-category">Category (optional)</Label>
                 <select id="package-category" className={selectClass} value={packageForm.category} onChange={(event) => setPackageForm({ ...packageForm, category: event.target.value, specs: {} })}>
                   <option value="">Not specified</option>
+                  {closedCategory(editingPackage)}
                   {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
                 </select>
               </div>
@@ -445,7 +468,7 @@ export function SupplierServicesPackagesPage() {
             <SpecFields idPrefix="package-spec" definitions={definitionsFor('package_attributes', packageForm.category)} value={packageForm.specs} onChange={(specs) => setPackageForm({ ...packageForm, specs })} />
             {packageSave.isError && <FormAlert error={withFieldMessage(packageSave.error)} />}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setPackageOpen(false)}>Cancel</Button>
+              <Button type="button" variant="outline" disabled={packageSave.isPending} onClick={closePackage}>Cancel</Button>
               <Button type="submit" disabled={packageSave.isPending}>{packageSave.isPending ? 'Saving…' : 'Save package'}</Button>
             </DialogFooter>
           </form>

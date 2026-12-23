@@ -9,6 +9,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDateTime, humanize } from '@/lib/admin/format'
 import {
   adminVerificationKey, decideVerification, deleteVerificationEvidence, downloadVerificationEvidence, getVerification, listVerifications,
@@ -36,8 +37,9 @@ export function AdminVerificationQueuePage() {
     onSuccess: (_, action) => {
       setReason('')
       setDone(DONE[action])
-      void client.invalidateQueries({ queryKey: adminVerificationKey })
     },
+    // Also after a refusal: another admin may have decided it already.
+    onSettled: () => void client.invalidateQueries({ queryKey: adminVerificationKey }),
   })
   const removeEvidence = useMutation({
     mutationFn: ({ evidenceId, reason }: { evidenceId: string; reason: string }) => deleteVerificationEvidence(selected!, evidenceId, reason),
@@ -137,6 +139,8 @@ export function AdminVerificationQueuePage() {
                 {download.isError && <FormAlert error={toApiError(download.error)} />}
               </div>
               {record.decision_reason && <p className="text-sm break-words"><span className="font-medium">Previous decision:</span> {record.decision_reason}</p>}
+              {/* Outside the form: after "no longer awaiting review" the reloaded record may have no form left. */}
+              {decide.isError && <FormAlert error={withFieldMessage(decide.error)} />}
               {['pending', 'needs_info', 'verified'].includes(record.status) && (
                 <div className="grid gap-3 border-t border-border pt-5">
                   <div className="grid gap-1.5 text-sm">
@@ -146,7 +150,6 @@ export function AdminVerificationQueuePage() {
                       {record.status === 'verified' ? 'Required to revoke' : 'Optional to approve. Required to request information or reject'}: at least {MIN_REASON} characters.
                     </p>
                   </div>
-                  {decide.isError && <FormAlert error={toApiError(decide.error)} />}
                   {record.status === 'verified' ? (
                     <Button variant="destructive" size="lg" className="w-fit" disabled={decide.isPending || tooShort} onClick={() => decide.mutate('revoke')}>Revoke verification</Button>
                   ) : (

@@ -63,7 +63,7 @@ final class SupplierOfferingService
             $service = $supplier->services()->whereKey($service->getKey())->lockForUpdate()->firstOrFail();
 
             if (array_key_exists('category', $data)) {
-                $newCategoryId = $this->assignedCategory($supplier, $data['category'])->id;
+                $newCategoryId = $this->assignedCategory($supplier, $data['category'], $service->supplier_category_id)->id;
                 if ($newCategoryId !== $service->supplier_category_id
                     && $supplier->packages()->where('supplier_service_id', $service->id)->exists()) {
                     throw ValidationException::withMessages(['category' => 'Unlink or update packages using this service before changing its category.']);
@@ -151,7 +151,7 @@ final class SupplierOfferingService
                 [$categoryId, $serviceId] = $this->resolvePackageLinks($supplier, [
                     'category' => $categorySlug,
                     'service' => $serviceUlid,
-                ], $package->supplier_service_id);
+                ], $package->supplier_service_id, $package->supplier_category_id);
                 $data['supplier_category_id'] = $categoryId;
                 $data['supplier_service_id'] = $serviceId;
                 unset($data['category'], $data['service']);
@@ -212,11 +212,12 @@ final class SupplierOfferingService
         return $locked;
     }
 
-    private function assignedCategory(Supplier $supplier, string $slug): SupplierCategory
+    /** An item may keep the category it has after an admin closes it; only a new choice needs an active one. */
+    private function assignedCategory(Supplier $supplier, string $slug, ?int $currentId = null): SupplierCategory
     {
         $category = $supplier->categories()
             ->where('supplier_categories.slug', $slug)
-            ->where('supplier_categories.is_active', true)
+            ->where(fn ($q) => $q->where('supplier_categories.is_active', true)->orWhere('supplier_categories.id', $currentId))
             ->first();
 
         if ($category === null) {
@@ -232,9 +233,9 @@ final class SupplierOfferingService
      * @param  array<string, mixed>  $data
      * @return array{int|null, int|null}
      */
-    private function resolvePackageLinks(Supplier $supplier, array $data, ?int $linkedServiceId = null): array
+    private function resolvePackageLinks(Supplier $supplier, array $data, ?int $linkedServiceId = null, ?int $currentCategoryId = null): array
     {
-        $category = filled($data['category'] ?? null) ? $this->assignedCategory($supplier, $data['category']) : null;
+        $category = filled($data['category'] ?? null) ? $this->assignedCategory($supplier, $data['category'], $currentCategoryId) : null;
         $service = null;
 
         if (filled($data['service'] ?? null)) {

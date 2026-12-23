@@ -2,9 +2,11 @@ import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { InquiryThread } from '@/components/inquiry-thread'
+import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
 import { useSearchParams } from '@/hooks/use-search-params'
 import type { MyInquiry } from '@/lib/public/my-inquiries'
 import { listMyInquiries, myInquiriesKey } from '@/lib/public/my-inquiries'
@@ -45,7 +47,7 @@ export function AccountInquiriesPage() {
       <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list.</p>
       {only && <Button variant="outline" className="mt-4 h-11 px-5" onClick={() => setParams({})}>Show all inquiries</Button>}
       {inquiries.isError ? (
-        <p role="alert" className="mt-8 text-destructive">We could not load your inquiries. Please try again.</p>
+        <div className="mt-8"><FormAlert error={toApiError(inquiries.error)} onRetry={() => void inquiries.refetch()} /></div>
       ) : !result ? (
         <p role="status" className="mt-8 text-muted-foreground">Loading your inquiries…</p>
       ) : result.data.length === 0 ? (

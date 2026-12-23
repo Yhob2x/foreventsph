@@ -1,0 +1,235 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\SupplierStatus;
+use App\Models\EventRequest;
+use App\Models\LeadDistribution;
+use App\Models\Location;
+use App\Models\Notification;
+use App\Models\SupplierCategory;
+use App\Models\SupplierInquiry;
+use App\Models\SupplierProposal;
+use App\Models\User;
+use App\Services\Analytics\ResponseRate;
+use App\Services\Suppliers\SupplierProfileService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MatchingFixtures;
+use Tests\TestCase;
+
+/** Defects found by the 2026-12-23 multi-agent audit (docs/audit/AUDIT_REPORT.md, rows 59 on). */
+class LeadRulesTest extends TestCase
+{
+    use MatchingFixtures, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpMatching();
+    }
+
+    public function test_a_customer_never_sees_a_draft_the_supplier_did_not_send(): void
+    {
+        [$owner, $request, $url] = $this->lead();
+        $this->actingAs($owner)->putJson($url, $this->draft())->assertOk();
+        $draft = SupplierProposal::sole();
+
+        $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertOk();
+
+        $this->assertSame('expired', $draft->fresh()->status->value);
+        $this->getJson("/api/v1/me/event-requests/{$request->ulid}/proposals")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/me/proposals/{$draft->ulid}")->assertNotFound();
+    }
+
+    public function test_after_a_proposal_expires_the_supplier_can_send_a_new_one_while_the_request_is_open(): void
+    {
+        [$owner, $request, $url] = $this->lead();
+        $this->actingAs($owner)->putJson($url, $this->draft())->assertOk();
+        $this->postJson("{$url}/send")->assertOk();
+        $this->travel(8)->days();
+        $this->artisan('proposals:expire')->assertSuccessful();
+
+        $this->actingAs($owner)->putJson($url, $this->draft())->assertOk()->assertJsonPath('data.proposal.status', 'draft');
+        $this->postJson("{$url}/send")->assertOk()->assertJsonPath('data.proposal.status', 'sent');
+        $this->actingAs($this->customer)->getJson("/api/v1/me/event-requests/{$request->ulid}/proposals")->assertOk()->assertJsonCount(2, 'data');
+
+        $this->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertOk();
+        $this->actingAs($owner)->putJson($url, $this->draft())->assertStatus(409);
+    }
+
+    public function test_a_proposal_says_when_its_supplier_is_no_longer_listed(): void
+    {
+        [$owner, $request, $url] = $this->lead();
+        $this->actingAs($owner)->putJson($url, $this->draft())->assertOk();
+        $this->postJson("{$url}/send")->assertOk();
+        SupplierProposal::sole()->supplier->forceFill(['status' => SupplierStatus::Unpublished])->save();
+
+        $this->actingAs($this->customer)->getJson("/api/v1/me/event-requests/{$request->ulid}/proposals")->assertOk()->assertJsonPath('data.0.supplier.listed', false);
+    }
+
+    public function test_guest_numbers_count_only_for_the_category_of_their_package(): void
+    {
+        $both = $this->supplier('Photo and Food', categories: ['photography', 'catering']);
+        $this->package($both, ['max_guests' => 50, 'supplier_category_id' => $this->category('catering')]);
+
+        $this->assertSame(['Photo and Food'], $this->recipients($this->submit(['guest_count' => 150])));
+        $this->assertSame([], $this->recipients($this->submit(['guest_count' => 150, 'categories' => ['catering']])));
+        $this->getJson('/api/v1/suppliers?category=photography&guests=150')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/suppliers?category=catering&guests=150')->assertOk()->assertJsonCount(0, 'data');
+
+        $hall = $this->supplier('Hall', categories: ['venues', 'catering']);
+        $this->package($hall, ['max_guests' => 80, 'supplier_category_id' => $this->category('venues')]);
+        $this->package($hall, ['max_guests' => 500, 'supplier_category_id' => $this->category('catering')]);
+        $this->assertContains('Up to 80 guests', $this->getJson("/api/v1/suppliers/{$hall->slug}")->assertOk()->json('data.highlights'));
+        $this->assertContains('Up to 80 guests', $this->getJson('/api/v1/suppliers?category=venues')->assertOk()->json('data.0.highlights'));
+    }
+
+    public function test_a_price_per_head_is_compared_for_all_guests(): void
+    {
+        $caterer = $this->supplier('Per Head', categories: ['catering']);
+        $service = $caterer->services()->create(['name' => 'Buffet', 'price_from' => 450, 'price_unit' => 'per_head', 'supplier_category_id' => $this->category('catering')]);
+        $this->package($caterer, ['price_type' => 'starting_at', 'price_from' => 450, 'supplier_service_id' => $service->id, 'supplier_category_id' => $this->category('catering')]);
+        $ask = fn (int $budget): array => $this->recipients($this->submit(['categories' => ['catering'], 'guest_count' => 200, 'budget_total' => $budget]));
+
+        $this->assertSame([], $ask(10000)); // ₱90,000 is needed
+        $this->assertSame(['Per Head'], $ask(100000));
+        $this->getJson('/api/v1/suppliers?category=catering&guests=200&max_price=10000')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/suppliers?category=catering&guests=200&max_price=90000')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/suppliers?category=catering&max_price=500')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_a_price_in_one_category_does_not_block_another(): void
+    {
+        $both = $this->supplier('Photo and Food', ['min_package_price' => null], ['photography', 'catering']);
+        $this->package($both, ['price_type' => 'fixed', 'price_from' => 50000, 'supplier_category_id' => $this->category('catering')]);
+        $both->forceFill(['min_package_price' => 50000])->save();
+
+        $this->assertSame(['Photo and Food'], $this->recipients($this->submit(['budget_total' => 10000])));
+        $this->assertSame([], $this->recipients($this->submit(['budget_total' => 10000, 'categories' => ['catering']])));
+        $this->getJson('/api/v1/suppliers?category=photography&max_price=10000')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/suppliers?category=catering&max_price=10000')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_the_lead_inbox_says_when_verification_is_needed(): void
+    {
+        $supplier = $this->supplier('New Here', ['verification_status' => 'not_submitted']);
+        $owner = $this->member($supplier, 'new@example.test');
+        $url = "/api/v1/supplier/businesses/{$supplier->ulid}/leads";
+
+        $this->actingAs($owner)->getJson($url)->assertOk()->assertJsonPath('meta.needs_verification', true);
+        $this->setting('matching_require_verified', false);
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.needs_verification', false);
+    }
+
+    public function test_an_answer_in_messages_counts_as_a_response_and_spam_can_be_closed_quietly(): void
+    {
+        $supplier = $this->supplier('Lens');
+        $owner = $this->member($supplier, 'lens@example.test');
+        $inquire = function () use ($supplier): SupplierInquiry {
+            $id = $this->actingAs($this->customer)->postJson("/api/v1/suppliers/{$supplier->slug}/inquiries", ['contact_name' => 'Bea', 'message' => 'Hello', 'consent' => true])->assertCreated()->json('data.id');
+
+            return SupplierInquiry::where('ulid', $id)->sole();
+        };
+        $url = fn (SupplierInquiry $inquiry): string => "/api/v1/supplier/businesses/{$supplier->ulid}/inquiries/{$inquiry->ulid}";
+        [$answered, , $spam] = [$inquire(), $inquire(), $inquire()];
+
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->actingAs($owner)->postJson($url($answered).'/messages', ['body' => 'Yes, we are free.'])->assertCreated();
+        $this->assertSame(['sample' => 3, 'responded' => 1], ResponseRate::bySupplier(now()->subDay())[$supplier->id]);
+
+        $before = Notification::where('notifiable_id', $this->customer->id)->count();
+        $this->patchJson($url($spam), ['status' => 'closed'])->assertUnprocessable(); // only spam skips the steps
+        $this->patchJson($url($spam), ['status' => 'closed', 'outcome' => 'spam'])->assertOk()->assertJsonPath('data.status', 'closed');
+        $this->assertSame($before, Notification::where('notifiable_id', $this->customer->id)->count());
+        $this->assertSame(2, ResponseRate::bySupplier(now()->subDay())[$supplier->id]['sample']);
+    }
+
+    public function test_publishing_needs_everything_that_makes_a_profile_visible(): void
+    {
+        $supplier = $this->supplier('Hidden', ['status' => SupplierStatus::Unpublished, 'facebook_url' => null]);
+        $admin = $this->user('admin', 'admin@example.test');
+        $publish = fn () => $this->actingAs($admin)->postJson("/api/v1/admin/suppliers/{$supplier->ulid}/publish");
+
+        $this->assertStringContainsString('a Facebook Page link', $publish()->assertUnprocessable()->getContent());
+        $supplier->forceFill(['facebook_url' => 'https://facebook.com/hidden'])->save();
+        Location::whereKey($this->town->id)->update(['is_active' => false]);
+        $this->assertStringContainsString('an active service area', $publish()->assertUnprocessable()->getContent());
+        Location::whereKey($this->town->id)->update(['is_active' => true]);
+        $publish()->assertOk();
+        $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk();
+    }
+
+    public function test_an_old_profile_link_leads_to_the_new_address(): void
+    {
+        $supplier = $this->supplier('Renamed');
+        $owner = $this->member($supplier, 'renamed@example.test');
+        $old = $supplier->slug;
+        app(SupplierProfileService::class)->update($supplier, $owner, ['slug' => 'new-name']);
+
+        $this->get("/suppliers/{$old}?photo=abc")->assertStatus(301)->assertRedirect('/suppliers/new-name?photo=abc');
+        $this->get("/share/suppliers/{$old}")->assertStatus(301)->assertRedirect('/share/suppliers/new-name');
+        // The supplier's own bookmark opens the same business, also when it is not the account's first one.
+        $first = $this->supplier('First');
+        $first->members()->attach($owner->id, ['role' => 'owner', 'accepted_at' => now()]);
+        $this->actingAs($owner->fresh())->get("/supplier/{$old}/services?a=1")->assertRedirect('/supplier/new-name/services?a=1');
+        $this->get("/supplier/{$old}")->assertRedirect('/supplier/new-name');
+        $this->get('/supplier/new-name/services')->assertOk();
+
+        $supplier->fresh()->forceFill(['status' => SupplierStatus::Unpublished])->save();
+        $this->get("/suppliers/{$old}")->assertNotFound();
+        $this->get('/suppliers/never-existed')->assertNotFound();
+    }
+
+    public function test_an_item_in_a_closed_category_can_still_be_corrected(): void
+    {
+        $supplier = $this->supplier('Two Trades', categories: ['photography', 'catering']);
+        $owner = $this->member($supplier, 'two@example.test');
+        $base = "/api/v1/supplier/businesses/{$supplier->ulid}";
+        $service = $this->actingAs($owner)->postJson("{$base}/services", ['name' => 'Buffet', 'category' => 'catering', 'price_from' => '500'])->assertCreated()->json('data.id');
+        $package = $this->postJson("{$base}/packages", ['name' => 'Feast', 'category' => 'catering', 'price_type' => 'fixed', 'price_from' => '500'])->assertCreated()->json('data.id');
+        $other = $this->postJson("{$base}/services", ['name' => 'Photos', 'category' => 'photography'])->assertCreated()->json('data.id');
+        DB::table('supplier_categories')->where('slug', 'catering')->update(['is_active' => false]);
+
+        $this->patchJson("{$base}/services/{$service}", ['category' => 'catering', 'price_from' => '600'])->assertOk()->assertJsonPath('data.price_from', '600.00');
+        $stored = $supplier->services()->where('name', 'Buffet')->sole();
+        $stored->forceFill(['specs' => ['min_order' => 50]])->save();
+        $this->patchJson("{$base}/services/{$service}", ['category' => 'catering', 'price_from' => '650'])->assertOk();
+        $this->assertSame(['min_order' => 50], $stored->fresh()->specs); // left out of the save: kept
+        $this->patchJson("{$base}/packages/{$package}", ['category' => 'catering', 'price_type' => 'fixed', 'price_from' => '600'])->assertOk();
+        $this->patchJson("{$base}/services/{$other}", ['category' => 'catering'])->assertUnprocessable();
+        $this->patchJson("{$base}/services/{$other}", ['price_from' => '-5'])->assertUnprocessable();
+    }
+
+    public function test_odd_requests_are_refused_and_many_guests_can_browse(): void
+    {
+        $supplier = $this->supplier('Lens');
+        $this->postJson("/api/v1/suppliers/{$supplier->slug}/inquiries", ['contact_name' => 'Bea', 'contact_email' => ['x'], 'consent' => true])->assertUnprocessable();
+        $this->postJson('/login', ['email' => ['x'], 'password' => 'x'])->assertUnprocessable();
+        for ($i = 0; $i < 70; $i++) {
+            $this->getJson('/api/v1/categories')->assertOk(); // one mobile carrier address, many visitors
+        }
+    }
+
+    private function category(string $slug): int
+    {
+        return SupplierCategory::where('slug', $slug)->value('id');
+    }
+
+    /** @return array{User, EventRequest, string} */
+    private function lead(): array
+    {
+        $supplier = $this->supplier('Mine Studio');
+        $owner = $this->member($supplier, 'owner@example.test');
+        $request = $this->submit();
+
+        return [$owner, $request, "/api/v1/supplier/businesses/{$supplier->ulid}/leads/".LeadDistribution::sole()->ulid.'/proposal'];
+    }
+
+    /** @return array<string, mixed> */
+    private function draft(): array
+    {
+        return ['title' => 'Coverage', 'valid_until' => now()->addWeek()->toDateString(), 'items' => [['description' => 'Photos', 'quantity' => '1', 'unit_price' => '15000']]];
+    }
+}

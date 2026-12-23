@@ -96,7 +96,7 @@ final class PortfolioAlbumService
             $total = $locked->portfolioAlbums()->count();
             $albums = $locked->portfolioAlbums()->whereIn('ulid', $ids)->lockForUpdate()->get()->keyBy('ulid');
             if ($albums->count() !== count($ids) || count($ids) !== $total) {
-                throw ValidationException::withMessages(['albums' => 'Submit the complete ordered list of albums belonging to this business.']);
+                throw ValidationException::withMessages(['albums' => 'Your albums changed in another window. The list is updated now, so try again.']);
             }
             foreach ($ids as $index => $ulid) {
                 $albums[$ulid]->forceFill(['sort_order' => $index])->save();

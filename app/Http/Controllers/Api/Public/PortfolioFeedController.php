@@ -16,6 +16,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Behance-style discovery feed (ADR-0005, WP-1.15): visible, approved, processed portfolio photos
@@ -74,7 +75,7 @@ class PortfolioFeedController extends Controller
                 }
             }))
             ->whereHas('supplier', function (Builder $q) use ($filters) {
-                $q->matchingDiscovery(Arr::only($filters, ['q', 'location', 'max_price', 'verified', 'guests', 'attributes']));
+                $q->matchingDiscovery(Arr::only($filters, ['q', 'category', 'location', 'max_price', 'verified', 'guests', 'attributes']));
                 if (! empty($filters['exclude_supplier'])) {
                     $q->where('slug', '!=', $filters['exclude_supplier']);
                 }
@@ -98,7 +99,11 @@ class PortfolioFeedController extends Controller
             ->when($sort === 'appreciated', fn (Builder $q) => $q->orderByDesc('appreciations_count'))
             ->when($sort === 'viewed', fn (Builder $q) => $q->orderByDesc('views_count'))
             ->orderByDesc('id');
-        $page = $feed->cursorPaginate((int) ($filters['per_page'] ?? 24));
+        try {
+            $page = $feed->cursorPaginate((int) ($filters['per_page'] ?? 24));
+        } catch (\UnexpectedValueException) {
+            throw ValidationException::withMessages(['cursor' => 'This page belongs to another sort order. Start again from the first page.']);
+        }
 
         // Admin search insights (WP-3.5): the first page of a visitor's search or filter only; endless-scroll
         // pages, More Like This and Best of are not searches.

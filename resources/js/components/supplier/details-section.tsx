@@ -8,10 +8,12 @@ import { FormField } from '@/components/auth/form-field'
 import { SavedNote, SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusinessSaved } from '@/hooks/use-business'
 import type { ApiError } from '@/lib/api'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { updateBusiness, type Business } from '@/lib/supplier/api'
+import { useReportUnsaved } from '@/lib/unsaved'
 
 const DESCRIPTION_MIN = 80
 const DESCRIPTION_MAX = 5000
@@ -40,6 +42,7 @@ const FIELDS = ['name', 'slug', 'tagline', 'description', 'years_in_business'] a
 
 export function DetailsSection({ business }: { business: Business }) {
   const saved = useBusinessSaved()
+  const { select } = useActiveBusiness()
   const [formError, setFormError] = useState<ApiError | null>(null)
   const [justSaved, setJustSaved] = useState(false)
 
@@ -70,11 +73,14 @@ export function DetailsSection({ business }: { business: Business }) {
         years_in_business: values.years_in_business === '' ? null : Number(values.years_in_business),
       }),
     onSuccess: (result) => {
+      // The page address still has the old link name: keep this business open, not the account's first one.
+      if (result.slug !== business.slug) select(business.id)
       saved(result)
       setJustSaved(true)
     },
     onError: (error) => setFormError(applyServerErrors(error, setError, FIELDS)),
   })
+  useReportUnsaved(isDirty && !mutation.isPending) // a save in progress finishes after closing
 
   const descriptionLength = (useWatch({ control, name: 'description' }) ?? '').trim().length
   const slugChanged = useWatch({ control, name: 'slug' }) !== business.slug

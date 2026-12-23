@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as verificationApi from '@/lib/supplier/verification-api'
 import * as adminApi from '@/lib/admin/review-api'
@@ -65,6 +66,15 @@ beforeEach(() => {
 })
 
 describe('supplier business verification', () => {
+  it('never shows a wrong status when it cannot load', async () => {
+    supplierVerification.getSupplierVerification.mockRejectedValue(new ApiError({ message: 'Server error.', status: 500, code: 'SERVER_ERROR' }))
+    renderRoute('/supplier/test-supplier/verification')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByText(/not submitted/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Submit for verification' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit for review' })).toBeInTheDocument()
+  })
+
   it('explains that government ID is not required and accepts business evidence', async () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/verification')

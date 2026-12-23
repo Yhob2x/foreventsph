@@ -1,3 +1,4 @@
-# foreventsPh API: not a website. Public pages are served by the frontend app.
+# foreventsPh is not launched yet, so nothing may be crawled. At launch (owner approval, OD-08), open this file
+# and remove the noindex tag together: docs/DEPLOYMENT.md, launch checklist.
 User-agent: *
 Disallow: /

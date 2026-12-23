@@ -115,7 +115,7 @@ describe('supplier Google sign-in', () => {
     supplierApi.replaceSelection.mockResolvedValue({ id: createMe().suppliers[0].id } as never)
     renderRoute('/supplier/welcome')
 
-    const continueButton = await screen.findByRole('button', { name: 'Continue to my dashboard' })
+    const continueButton = await screen.findByRole('button', { name: 'Continue to my profile' })
     expect(continueButton).toBeDisabled()
 
     await user.click(await screen.findByRole('button', { name: /Catering/ }))

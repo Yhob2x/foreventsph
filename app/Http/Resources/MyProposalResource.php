@@ -41,6 +41,7 @@ class MyProposalResource extends JsonResource
             'supplier' => [
                 'name' => $supplier->name,
                 'slug' => $supplier->slug,
+                'listed' => $supplier->status === SupplierStatus::Published, // without this the profile link is a 404
                 'logo_url' => PublicSupplierResource::publicMediaUrl($supplier->logo),
                 'verified' => $supplier->verification_status === VerificationStatus::Verified,
             ],

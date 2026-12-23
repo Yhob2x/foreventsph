@@ -740,5 +740,5 @@ No external analytics or monitoring service is enabled without owner approval.
 - [ ] Backups running off-site; **restore drill passed**
 - [ ] Uptime and error monitoring active (OD-12)
 - [ ] Phase 1 E2E exit gate green (`TESTING_STRATEGY.md` §8)
-- [ ] API `robots.txt` set to `Disallow: /`; SPA `noindex` removed only with owner approval and only for public routes (OD-08)
+- [ ] `public/robots.txt` (blocks everything until launch) and the `noindex` tag opened **together**, only with owner approval and only for public routes (OD-08). One without the other keeps search engines and link previews out
 - [ ] Owner sign-off recorded in `CHANGELOG.md`

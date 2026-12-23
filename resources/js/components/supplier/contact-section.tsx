@@ -13,6 +13,7 @@ import type { ApiError } from '@/lib/api'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { updateBusiness, type Business } from '@/lib/supplier/api'
 import type { PublicLocation } from '@/lib/taxonomy/public'
+import { useReportUnsaved } from '@/lib/unsaved'
 
 /** People paste "facebook.com/mypage" as often as the full link; only the https:// is missing. */
 const withHttps = (value: string) => (value === '' || /^https:/i.test(value) ? value : `https://${value.replace(/^http:\/\//i, '')}`)
@@ -110,6 +111,7 @@ export function ContactSection({ business, places }: { business: Business; place
     },
     onError: (error) => setFormError(applyServerErrors(error, setError, FIELDS)),
   })
+  useReportUnsaved(isDirty && !mutation.isPending) // a save in progress finishes after closing
 
   return (
     <SectionCard

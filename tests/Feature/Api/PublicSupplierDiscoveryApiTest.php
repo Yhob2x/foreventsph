@@ -76,6 +76,10 @@ class PublicSupplierDiscoveryApiTest extends TestCase
 
         $match->eventTypes()->attach(EventType::where('slug', 'wedding')->value('id'));
 
+        foreach (Supplier::whereNotNull('min_package_price')->get() as $priced) {
+            $priced->packages()->forceCreate(['supplier_id' => $priced->id, 'name' => 'Package', 'price_type' => 'fixed', 'price_from' => $priced->min_package_price, 'is_active' => true]);
+        }
+
         $this->getJson('/api/v1/suppliers?q=Southern')->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', $match->slug);
         $this->getJson('/api/v1/suppliers?category=photography&location=kabankalan-city')->assertOk()

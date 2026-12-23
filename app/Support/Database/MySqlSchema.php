@@ -24,10 +24,11 @@ final class MySqlSchema
         }
     }
 
+    /** DROP CONSTRAINT works on MySQL 8.0.19+ and MariaDB; DROP CHECK only on MySQL. */
     public static function dropCheck(string $table, string $name): void
     {
         if (self::isMySql()) {
-            DB::statement("ALTER TABLE `{$table}` DROP CHECK `{$name}`");
+            DB::statement("ALTER TABLE `{$table}` DROP CONSTRAINT `{$name}`");
         }
     }
 

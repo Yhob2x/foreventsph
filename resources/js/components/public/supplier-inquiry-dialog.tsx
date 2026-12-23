@@ -191,7 +191,6 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
               drafts.set(draftKey, typed)
             }}
             className="mt-6 grid gap-4">
-            {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
             <p className="text-sm text-muted-foreground">Only your name is required. The more you share, the better the reply.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>Your name *
@@ -242,6 +241,7 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
                 <span>{supplier.inquiry_consent.replaceAll('{supplier_name}', supplier.name)}</span>
               </label>
             ) : <p role="alert" className="text-sm text-destructive">Inquiries are temporarily unavailable. Please try again later.</p>}
+            {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
             <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
               <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Cancel</Button>
               <Button type="submit" className="h-11 px-5" disabled={busy || !supplier.inquiry_consent}>{busy ? 'Saving inquiry…' : 'Save and open Messenger'}</Button>

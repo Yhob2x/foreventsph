@@ -538,7 +538,7 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   const base = `/supplier/newcomer-${project}`
   await open(page, 'newcomer', '/supplier/welcome')
   await page.getByRole('button', { name: caterer ? 'Catering' : 'Venues' }).click()
-  await page.getByRole('button', { name: 'Continue to my dashboard' }).click()
+  await page.getByRole('button', { name: 'Continue to my profile' }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
 
   // The review page names what is missing and opens the right section.

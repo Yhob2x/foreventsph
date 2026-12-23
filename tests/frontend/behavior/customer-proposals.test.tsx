@@ -26,7 +26,7 @@ const proposal: MyProposal = {
   contact_shared_at: null,
   can_share_contact: true,
   category: { slug: 'photography', name: 'Photography' },
-  supplier: { name: 'Lens Studio', slug: 'lens-studio', logo_url: null, verified: true },
+  supplier: { name: 'Lens Studio', slug: 'lens-studio', listed: true, logo_url: null, verified: true },
   title: 'Birthday coverage',
   summary: 'Six hours, two shooters.',
   items: [{ description: 'Coverage', quantity: '1.00', unit_price: '15000.00', line_total: '15000.00' }],
@@ -58,7 +58,7 @@ const eventRequestPage = () => {
   })
 }
 const rival: MyProposal = {
-  ...proposal, id: '01jprop0000000000000000002', supplier: { name: 'Flash Co', slug: 'flash-co', logo_url: null, verified: false },
+  ...proposal, id: '01jprop0000000000000000002', supplier: { name: 'Flash Co', slug: 'flash-co', listed: true, logo_url: null, verified: false },
   title: 'Party package', total_amount: '12000.00', valid_until: '2027-01-20',
   items: [{ description: 'Photos', quantity: '1.00', unit_price: '12000.00', line_total: '12000.00' }, { description: 'Album', quantity: '2.00', unit_price: '0.00', line_total: '0.00' }],
 }
