@@ -1,10 +1,10 @@
 # Testing report
 
-2026-12-23, local branch `ux-audit`, Windows, final code of the fresh-eyes round.
+2026-12-23, `main` at `4b3bac2`, Windows, run again after the merge.
 
 | Check | Command | Result |
 |---|---|---|
-| PHP | `php artisan test` (run in parallel parts) | 464 passed, 7182 assertions |
+| PHP | `php artisan test` (run in parallel parts) | 465 passed, 7193 assertions |
 | Frontend | `npx vitest run` in two parts | 302 passed |
 | Browser, desktop and phone | `npm run build`, `npm run test:e2e` | 102 passed |
 | PHP style, lint, types | `vendor/bin/pint --test`, `npm run lint`, `npm run typecheck` | Pass |
