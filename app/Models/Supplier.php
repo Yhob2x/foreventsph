@@ -90,6 +90,7 @@ class Supplier extends Model
             'verified_at' => 'datetime',
             'min_package_price' => 'decimal:2',
             'last_activity_at' => 'datetime',
+            'rankings_excluded_at' => 'datetime',
         ];
     }
 

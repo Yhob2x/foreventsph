@@ -594,7 +594,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 | OD-16 | Email provider for transactional mail (SMTP/API) | Phase 1 email verification | Log mailer locally |
 | OD-17 | GitHub owner/organization and repository visibility | First push | **Resolved (ADR-0003):** one public repository `github.com/Yhob2x/foreventsph` |
 | OD-18 | Install Laravel Boost (Laravel's AI-agent tooling, dev-only)? | Optional | Not installed |
-| OD-20 | Keep the old organic discovery signals (Most Visited, Most Inquired, Trending) as public sections, and if so from which phase? | Phase 1 home / Phase 3 analytics | Not shown until real data exists |
+| OD-20 | Keep the old organic discovery signals (Most Visited, Most Inquired, Trending) as public sections, and if so from which phase? | Phase 1 home / Phase 3 analytics | Not shown until real data exists. **2026-12-24 owner:** public rankings at `/rankings` (recognition audit D-2 changed, D-4 kept: at least 5 eligible suppliers per list); never paid, never change search order (§7.4). |
 | OD-21 | Minor configurable values marked TBD in BUSINESS_RULES.md (rate-limit values, view de-dup window, image dimension limits, budget bands, audit-log retention, re-review of edits to published profiles, proposal rules on cancellation and withdrawal, proration) | Respective phases | Conservative defaults proposed in BUSINESS_RULES.md |
 | OD-19 | Order in which Negros cities/municipalities open after Kabankalan (e.g. nearby southern Negros first?) | First expansion | Kabankalan only |
 

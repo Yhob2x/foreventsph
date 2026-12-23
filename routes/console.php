@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Supplier;
+use App\Services\Rankings\SupplierRankingService;
 use App\Services\Suppliers\ProfileCompleteness;
 use App\Services\Suppliers\SupplierPoints;
 use Illuminate\Foundation\Inspiring;
@@ -27,3 +28,8 @@ Artisan::command('suppliers:award-points', function (SupplierPoints $points) {
     Supplier::query()->each(fn (Supplier $supplier) => $points->award($supplier));
     $this->info('Supplier points awarded.');
 })->purpose('Record private supplier points earned from real actions');
+// Ranking fairness (owner decision 2026-12-24): flags sudden jumps in counted appreciations for admin review; removes nothing.
+Artisan::command('rankings:flag-spikes', function (SupplierRankingService $rankings) {
+    $this->info('Flagged '.count($rankings->flagSpikes()).' supplier(s) for review.');
+})->purpose('Flag suppliers whose counted appreciations jumped this week');
+Schedule::command('rankings:flag-spikes')->hourly()->withoutOverlapping();

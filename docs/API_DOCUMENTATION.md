@@ -833,6 +833,14 @@ All under `/api/v1/supplier/businesses/{supplier}` (`auth:sanctum`, members only
 - Public: page `/best-of/{YYYY-MM}` (published months only, else `404`), image `/best-of/{YYYY-MM}/image.png` (no session, 120 per minute, cached).
 - Ranking: appreciations created within the Asia/Manila month, top 10, at most 2 per supplier, ties to the earlier last appreciation then item id. Display only; never used for search or feed order. Tests: `MonthlyRankingApiTest`.
 
+### 5.23 Supplier rankings — implemented (owner request 2026-12-24)
+
+- Pages (Inertia props; 60 per minute): `/rankings` (lists; categories, towns and pairs with at least 5 rankable suppliers) and `/rankings/{top|rising|most-viewed|most-engaged}` with optional `?category={slug}&town={slug}` (unknown or inactive slug `404`; town = active city or municipality). Props: `title`, `rules[]`, `minimum`, `eligible`, `entries[]` (`rank`, `slug`, `name`, `category`, `town`, `logo_url`, `photos[]`); `entries` is empty when `eligible < 5`. Never view or appreciation counts.
+- Share: `/rankings/{list}/share/{slug}` (Open Graph page, then on to the list; 60 per minute) and `/rankings/{list}/share/{slug}/image.png` (`?size=square`, `?download=1`; no session; 120 per minute). Both `404` unless the supplier holds a rank in that list and scope now.
+- Supplier (members): `GET /api/v1/supplier/businesses/{supplier}/rankings` → `places[]` (`list`, `rank`, `title`, `url`, `share_url`, `image_url`, `square_image_url`), `lists[]` (`key`, `title`, `rules[]`), `open_inquiries`.
+- Admin (`suppliers.moderate`): `GET /api/v1/admin/rankings` (`flags[]` of the last 60 days, `excluded[]`), `POST /api/v1/admin/rankings/exclusions` `{slug, reason}` (5–500 chars), `DELETE /api/v1/admin/rankings/exclusions/{supplier}` `{reason}`. Audited as `ranking.supplier_excluded` / `ranking.supplier_restored`.
+- Rules and fairness: `SupplierRankingService`. Lists cached 1 hour. Hourly `rankings:flag-spikes`. Tests: `SupplierRankingTest`.
+
 Also: `GET /supplier/businesses/{supplier}/stats.csv` (members; plans with advanced analytics, else `403 PLAN_REQUIRED`): the last 365 days, one row per day (`date,profile_views,photo_views,messenger_opens,inquiries`).
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
