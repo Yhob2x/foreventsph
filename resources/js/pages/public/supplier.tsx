@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { InfoRow, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { CollaboratorsPopover } from '@/components/public/collaborators-popover'
+import { BadgeChip } from '@/components/public/badge-chip'
 import { Count } from '@/components/public/feed-card'
 import { FadeImage } from '@/components/public/fade-image'
 import { ProfileSkeleton } from '@/components/public/skeletons'
@@ -323,6 +324,11 @@ export function SupplierPage({ slug }: { slug: string }) {
         <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-success">
           <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
         </p>
+      )}
+      {supplier.badges.some((badge) => badge.key !== 'verified') && (
+        <ul aria-label="Badges" className="mt-3 flex flex-wrap gap-2">
+          {supplier.badges.filter((badge) => badge.key !== 'verified').map((badge) => <li key={badge.key}><BadgeChip label={badge.label} description={badge.description} /></li>)}
+        </ul>
       )}
       {supplier.tagline && <p className="mt-3 text-muted-foreground">{supplier.tagline}</p>}
       {supplier.highlights?.length > 0 && (

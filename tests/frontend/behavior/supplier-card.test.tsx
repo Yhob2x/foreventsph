@@ -47,6 +47,24 @@ describe('SupplierCard (WP-2.3)', () => {
     expect(card).not.toHaveTextContent('₱')
   })
 
+  it('shows at most two badges, Verified first, each with its rule', () => {
+    const badges = [
+      { key: 'verified', label: 'Verified', description: 'An admin checked evidence.' },
+      { key: 'complete_profile', label: 'Complete profile', description: 'Every part is filled in.' },
+      { key: 'active', label: 'Active', description: 'Updated in the last 30 days.' },
+    ]
+    show(supplier({ badges }))
+    const card = screen.getByRole('article')
+    expect(card).toHaveTextContent('Complete profile')
+    expect(within(card).getByTitle('Every part is filled in.')).toBeInTheDocument()
+    expect(card).not.toHaveTextContent('Updated in the last 30 days.')
+
+    show(supplier({ slug: 'other', verification_status: 'not_submitted', badges: badges.slice(1) }))
+    const second = screen.getAllByRole('article')[1]
+    expect(second).toHaveTextContent('Complete profile')
+    expect(second).toHaveTextContent('Active')
+  })
+
   it('fills missing photos with muted slots and shows the initial without a logo', () => {
     show(supplier({ logo_url: null, verification_status: 'pending', preview_photos: [{ url: 'https://cdn.example.test/p1.webp' }, { url: 'https://cdn.example.test/p2.webp' }], appreciations: 0, saves: 0 }))
     const card = screen.getByRole('article')

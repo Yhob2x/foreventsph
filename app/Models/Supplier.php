@@ -85,6 +85,7 @@ class Supplier extends Model
             'verification_status' => VerificationStatus::class,
             'submitted_at' => 'datetime',
             'published_at' => 'datetime',
+            'revoked_badges' => 'array',
             'suspended_at' => 'datetime',
             'verified_at' => 'datetime',
             'min_package_price' => 'decimal:2',

@@ -66,6 +66,21 @@ class PublicSupplierDiscoveryApiTest extends TestCase
             ->assertJsonStructure(['data', 'links', 'meta' => ['current_page', 'per_page', 'total']]);
     }
 
+    public function test_public_badges_are_factual_and_the_level_stays_private(): void
+    {
+        $supplier = $this->makePublicSupplier(['verification_status' => VerificationStatus::Verified, 'completeness_score' => 100,
+            'published_at' => now()->subDays(3), 'last_activity_at' => null]);
+
+        $list = $this->getJson('/api/v1/suppliers')->assertOk()->json('data.0');
+        $this->assertSame(['verified', 'complete_profile', 'newcomer'], array_column($list['badges'], 'key'));
+        $this->assertArrayNotHasKey('level', $list);
+
+        $profile = $this->getJson('/api/v1/suppliers/'.$supplier->slug)->assertOk()->json('data');
+        $this->assertSame('Published in the last 60 days.', collect($profile['badges'])->firstWhere('key', 'newcomer')['description']);
+        $this->assertArrayNotHasKey('level', $profile);
+        $this->assertArrayNotHasKey('completeness_score', $profile);
+    }
+
     public function test_search_category_location_event_and_price_filters_work(): void
     {
         $match = $this->makePublicSupplier([

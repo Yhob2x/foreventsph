@@ -5,9 +5,11 @@ namespace Tests\Feature\Api;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
+use App\Models\AuditLog;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Suppliers\SupplierRecognition;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -134,5 +136,40 @@ class SupplierRecognitionApiTest extends TestCase
         $stranger = User::factory()->create();
         $stranger->assignRole('supplier');
         $this->actingAs($stranger)->getJson($this->url())->assertNotFound();
+    }
+
+    public function test_an_admin_removes_and_restores_a_badge_with_a_reason_in_the_audit_log(): void
+    {
+        $this->set(['status' => SupplierStatus::Published, 'published_at' => now()->subDays(5), 'completeness_score' => 100, 'last_activity_at' => now()]);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $url = '/api/v1/admin/suppliers/'.$this->supplier->ulid.'/badges/complete_profile';
+
+        $this->actingAs($admin)->putJson($url, ['revoked' => true, 'reason' => 'no'])->assertUnprocessable();
+        $this->actingAs($admin)->putJson($url, ['revoked' => true, 'reason' => 'Photos are stock images.'])->assertOk()
+            ->assertJsonPath('data.revoked', true);
+
+        $this->assertSame(['active', 'newcomer'], array_column(app(SupplierRecognition::class)->badges($this->supplier->fresh()), 'key'));
+        $this->actingAs($this->owner)->getJson($this->url())->assertOk()->assertJsonPath('data.badges.0.key', 'active');
+        $state = collect($this->actingAs($admin)->getJson('/api/v1/admin/suppliers/'.$this->supplier->ulid)->assertOk()->json('data.badges'))->firstWhere('key', 'complete_profile');
+        $this->assertSame(['earned' => true, 'revoked' => true, 'revocable' => true], array_intersect_key($state, array_flip(['earned', 'revoked', 'revocable'])));
+
+        $log = AuditLog::where('action', 'supplier.badge_revoked')->sole();
+        $this->assertSame($admin->id, $log->actor_user_id);
+        $this->assertSame('Photos are stock images.', $log->reason);
+
+        $this->actingAs($admin)->putJson($url, ['revoked' => false, 'reason' => 'Supplier replaced the photos.'])->assertOk();
+        $this->assertNull($this->supplier->fresh()->revoked_badges);
+        $this->assertSame(1, AuditLog::where('action', 'supplier.badge_restored')->count());
+    }
+
+    public function test_verified_cannot_be_removed_here_and_suppliers_cannot_remove_badges(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $base = '/api/v1/admin/suppliers/'.$this->supplier->ulid.'/badges/';
+
+        $this->actingAs($admin)->putJson($base.'verified', ['revoked' => true, 'reason' => 'Use the verification review.'])->assertNotFound();
+        $this->actingAs($this->owner)->putJson($base.'active', ['revoked' => true, 'reason' => 'Trying to hide it.'])->assertForbidden();
     }
 }

@@ -6,10 +6,12 @@ use App\Enums\SupplierStatus;
 use App\Http\Controllers\Controller;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
+use App\Services\Suppliers\SupplierRecognition;
 use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class SupplierReviewController extends Controller
@@ -81,7 +83,35 @@ class SupplierReviewController extends Controller
                 'publicly_visible' => $public->has($item->id),
                 'curated' => $item->curated_at !== null,
             ]),
+            // Badges with their rule and whether an admin removed one (recognition audit R-2, D-7).
+            'badges' => collect(app(SupplierRecognition::class)->badgeStates($record))
+                ->map(fn (array $state, string $key) => ['key' => $key, ...$state, 'revocable' => in_array($key, SupplierRecognition::REVOCABLE, true)])->values(),
         ]]);
+    }
+
+    /** Removes a badge from a supplier, or gives it back (D-7). Always with a written reason in the audit log. */
+    public function badge(Request $request, string $supplier, string $badge, SupplierRecognition $recognition): JsonResponse
+    {
+        abort_unless(in_array($badge, SupplierRecognition::REVOCABLE, true), 404);
+        $data = $request->validate([
+            'revoked' => ['required', 'boolean'],
+            'reason' => ['required', 'string', 'min:5', 'max:2000'],
+        ]);
+
+        $record = DB::transaction(function () use ($request, $supplier, $badge, $data) {
+            $record = Supplier::where('ulid', $supplier)->lockForUpdate()->firstOrFail();
+            $revoked = collect($record->revoked_badges ?? [])->reject(fn ($key) => $key === $badge);
+            if ($data['revoked']) {
+                $revoked->push($badge);
+            }
+            $record->forceFill(['revoked_badges' => $revoked->isEmpty() ? null : $revoked->values()->all()])->saveQuietly();
+            $this->audit->record($data['revoked'] ? 'supplier.badge_revoked' : 'supplier.badge_restored', $request->user(), $record,
+                reason: $data['reason'], changes: ['badge' => $badge]);
+
+            return $record;
+        });
+
+        return response()->json(['data' => ['key' => $badge, 'revoked' => $data['revoked'], 'badges' => $recognition->badges($record)]]);
     }
 
     public function publish(Request $request, string $supplier): JsonResponse

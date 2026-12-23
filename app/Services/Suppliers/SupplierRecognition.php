@@ -41,12 +41,33 @@ final class SupplierRecognition
         'one_year' => ['label' => '1 year on foreventsPh', 'description' => 'Published for at least a year and still active.'],
     ];
 
+    /** Badges an admin may remove (D-7). Verified is not one: it is withdrawn by revoking the verification. */
+    public const REVOCABLE = ['complete_profile', 'active', 'newcomer', 'one_year'];
+
     /**
-     * Badges earned now, Verified first. Reads columns only, so lists can use it without extra queries.
+     * Badges shown now, Verified first: earned and not removed by an admin. Reads columns only, so lists can use it
+     * without extra queries.
      *
      * @return list<array{key: string, label: string, description: string}>
      */
     public function badges(Supplier $supplier): array
+    {
+        $badges = [];
+        foreach ($this->badgeStates($supplier) as $key => $state) {
+            if ($state['earned'] && ! $state['revoked']) {
+                $badges[] = ['key' => $key, 'label' => $state['label'], 'description' => $state['description']];
+            }
+        }
+
+        return $badges;
+    }
+
+    /**
+     * Every badge with whether the supplier meets its rule and whether an admin removed it (admin review).
+     *
+     * @return array<string, array{label: string, description: string, earned: bool, revoked: bool}>
+     */
+    public function badgeStates(Supplier $supplier): array
     {
         $published = $supplier->status === SupplierStatus::Published ? $supplier->published_at : null;
         $earned = [
@@ -56,15 +77,14 @@ final class SupplierRecognition
             'newcomer' => $published !== null && $published->gt(now()->subDays(self::NEWCOMER_DAYS)),
             'one_year' => $published !== null && $published->lte(now()->subYear()) && $this->isActive($supplier),
         ];
+        $revoked = $supplier->revoked_badges ?? [];
 
-        $badges = [];
+        $states = [];
         foreach (self::BADGES as $key => $badge) {
-            if ($earned[$key]) {
-                $badges[] = ['key' => $key, ...$badge];
-            }
+            $states[$key] = [...$badge, 'earned' => $earned[$key], 'revoked' => in_array($key, $revoked, true)];
         }
 
-        return $badges;
+        return $states;
     }
 
     /**

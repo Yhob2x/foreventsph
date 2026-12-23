@@ -316,6 +316,7 @@ Route::prefix('v1')
             ->group(function () {
                 Route::get('/suppliers', [AdminSupplierReviewController::class, 'index'])->name('suppliers.index');
                 Route::get('/suppliers/{supplier}', [AdminSupplierReviewController::class, 'show'])->name('suppliers.show');
+                Route::put('/suppliers/{supplier}/badges/{badge}', [AdminSupplierReviewController::class, 'badge'])->name('suppliers.badge');
                 Route::post('/suppliers/{supplier}/publish', [AdminSupplierReviewController::class, 'publish'])->name('suppliers.publish');
                 Route::post('/suppliers/{supplier}/unpublish', [AdminSupplierReviewController::class, 'unpublish'])->name('suppliers.unpublish');
                 Route::post('/suppliers/{supplier}/reject', [AdminSupplierReviewController::class, 'reject'])->name('suppliers.reject');
