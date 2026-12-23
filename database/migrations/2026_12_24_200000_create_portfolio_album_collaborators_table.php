@@ -24,7 +24,7 @@ return new class extends Migration
             $table->foreignId('invited_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('responded_at')->nullable();
             $table->timestamps();
-            $table->unique(['portfolio_album_id', 'supplier_id']);
+            $table->unique(['portfolio_album_id', 'supplier_id'], 'album_collaborators_album_supplier_unique');
             $table->index(['supplier_id', 'status']);
         });
     }

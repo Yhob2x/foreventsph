@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Public;
 
 use App\Enums\PortfolioItemType;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\PortfolioItem;
 use App\Models\SearchLog;
 use App\Models\Supplier;
@@ -88,7 +89,7 @@ class PortfolioFeedController extends Controller
             })
             ->with([
                 'mediaAsset',
-                'album' => fn ($q) => $q->where('visibility', 'visible'),
+                'album' => fn ($q) => $q->where('visibility', 'visible')->with('publicCollaborators'), // credits, WP-2.17
                 'supplier' => fn ($q) => $q->with([
                     'logo',
                     'categories' => fn ($c) => $c->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
@@ -143,6 +144,8 @@ class PortfolioFeedController extends Controller
                 'views' => $item->views_count,
                 'appreciated' => $appreciated->has($item->id),
                 'album' => $item->album ? ['title' => $item->album->title] : null,
+                // Accepted, publicly eligible credits on the photo's album (WP-2.17); display only, never ranking.
+                'collaborators' => $item->album ? PublicSupplierResource::collaborators($item->album->publicCollaborators) : [],
                 'supplier' => [
                     'slug' => $supplier->slug,
                     'name' => $supplier->name,

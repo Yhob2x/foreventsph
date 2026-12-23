@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CollaboratorStatus;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\Concerns\HasPublicUlid;
@@ -277,6 +278,23 @@ class Supplier extends Model
     public function portfolioAlbums(): HasMany
     {
         return $this->hasMany(PortfolioAlbum::class);
+    }
+
+    /**
+     * Other suppliers' albums that credit this one, as the public may see them (WP-2.17): accepted, the album
+     * visible with public work, its owner publicly eligible. Newest credit first.
+     *
+     * @return HasMany<PortfolioAlbumCollaborator, $this>
+     */
+    public function publicCollaborations(): HasMany
+    {
+        return $this->hasMany(PortfolioAlbumCollaborator::class)->where('status', CollaboratorStatus::Accepted)
+            ->whereHas('album', fn (Builder $album) => $album->where('visibility', 'visible')
+                ->whereHas('supplier', fn (Builder $owner) => $owner->publiclyEligible())
+                ->whereHas('items', fn (Builder $item) => $item->publicWork()))
+            ->with(['category', 'album.supplier', 'album.coverItem.mediaAsset',
+                'album.items' => fn ($item) => $item->publicWork()->orderBy('sort_order')->orderBy('id')->with('mediaAsset')])
+            ->latest('id');
     }
 
     /** @return HasMany<PortfolioItem, $this> */

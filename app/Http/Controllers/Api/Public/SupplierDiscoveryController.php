@@ -102,7 +102,8 @@ class SupplierDiscoveryController extends Controller
                 ->with(['mediaAsset' => fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public')]),
             // Event albums (WP-2.10): the resource keeps only those with at least one public item.
             'portfolioAlbums' => fn ($q) => $q->where('visibility', 'visible')->orderBy('sort_order')->orderBy('id')
-                ->with(['eventType' => fn ($e) => $e->where('is_active', true), 'location', 'category' => fn ($c) => $c->where('is_active', true), 'tagOptions']),
+                ->with(['eventType' => fn ($e) => $e->where('is_active', true), 'location', 'category' => fn ($c) => $c->where('is_active', true), 'tagOptions', 'publicCollaborators']),
+            'publicCollaborations', // WP-2.17
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
             'attributeValues' => Supplier::publicAttributeValues(...),

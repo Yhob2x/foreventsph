@@ -99,9 +99,26 @@ class PublicSupplierResource extends JsonResource
             'portfolio' => $this->whenLoaded('portfolioItems', fn () => $portfolio->values()),
             'albums' => $this->when($albums !== null, fn () => $albums->map(function (array $album) use ($definitions) {
                 $tags = $this->albumTags($album['_model'], $definitions->get(CategoryAttributeScope::Album->value, collect()));
+                $album['_collaborators'] = $album['_model']->relationLoaded('publicCollaborators') ? $album['_model']->publicCollaborators : collect();
                 unset($album['_model']);
 
-                return $album + ['tags' => $tags];
+                $credits = $album['_collaborators'];
+                unset($album['_collaborators']);
+
+                return $album + ['tags' => $tags, 'collaborators' => self::collaborators($credits)];
+            })->values()),
+            // Albums of other suppliers that credit this one, accepted only (WP-2.17); never this supplier's own work.
+            'collaborations' => $this->whenLoaded('publicCollaborations', fn () => $supplier->publicCollaborations->map(function ($row) {
+                $album = $row->album;
+                $first = $album->items->first();
+                $cover = $album->coverItem !== null && $album->items->contains('id', $album->coverItem->id) ? $album->coverItem : $first;
+
+                return [
+                    'album' => ['id' => $album->ulid, 'title' => $album->title, 'photo' => $first?->ulid],
+                    'cover' => $cover?->mediaAsset ? ['url' => self::publicMediaUrl($cover->mediaAsset), 'srcset' => ImageSrcset::from($cover->mediaAsset->variants)] : null,
+                    'owner' => ['name' => $album->supplier->name, 'slug' => $album->supplier->slug],
+                    'role' => $row->roleName(),
+                ];
             })->values()),
             // Real totals over public photos and saves; display only, never ranking (WP-2.3).
             'appreciations' => (int) ($supplier->public_appreciations ?? 0),
@@ -243,6 +260,22 @@ class PublicSupplierResource extends JsonResource
     private function serviceCover(int $serviceId, ?Collection $albums): ?array
     {
         return $albums?->first(fn (array $album) => (int) $album['_model']->supplier_service_id === $serviceId && $album['cover'] !== null)['cover'] ?? null;
+    }
+
+    /**
+     * Accepted, publicly eligible credits on an album (WP-2.17): public card fields only.
+     *
+     * @return list<array{id: string, name: string, slug: string, logo_url: ?string, role: ?string}>
+     */
+    public static function collaborators(Collection $rows): array
+    {
+        return $rows->map(fn ($row) => [
+            'id' => $row->supplier->ulid,
+            'name' => $row->supplier->name,
+            'slug' => $row->supplier->slug,
+            'logo_url' => self::publicMediaUrl($row->supplier->logo),
+            'role' => $row->roleName(),
+        ])->values()->all();
     }
 
     public static function publicMediaUrl($media): ?string

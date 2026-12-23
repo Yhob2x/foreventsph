@@ -218,7 +218,7 @@ class PortfolioAlbumsApiTest extends TestCase
 
         $this->assertCount(1, $data['albums']);
         $album = $data['albums'][0];
-        $this->assertSame(['id', 'title', 'description', 'event_type', 'location', 'event_month', 'category', 'cover', 'layout', 'items', 'count', 'tags'], array_keys($album));
+        $this->assertSame(['id', 'title', 'description', 'event_type', 'location', 'event_month', 'category', 'cover', 'layout', 'items', 'count', 'tags', 'collaborators'], array_keys($album));
         $this->assertSame($wedding->ulid, $album['id']);
         $this->assertSame(['slug' => 'wedding', 'name' => EventType::where('slug', 'wedding')->value('name')], $album['event_type']);
         $this->assertSame('City of Kabankalan', $album['location']);
