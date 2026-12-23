@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { ChevronRightIcon } from 'dafyn'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { PublishCard } from '@/components/supplier/publish-card'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
@@ -227,6 +228,7 @@ export function SupplierOverviewPage() {
   const resend = useMutation({ mutationFn: () => resendVerificationEmail() })
   const billing = useQuery({ queryKey: billingKey(business?.id ?? ''), queryFn: () => fetchBilling(business!.id), enabled: !!business })
   const level = billing.data?.plans.find((plan) => plan.is_current)?.limits.analytics_level
+  const full = useBusiness(business?.id).data
 
   if (!me) return null
 
@@ -270,6 +272,8 @@ export function SupplierOverviewPage() {
           Profile status: <span className="font-medium">{businessStatusLabel(business.status)}</span>
         </p>
       )}
+
+      {full && <PublishCard business={full} className="mt-6" />}
 
       {business && (
         <>

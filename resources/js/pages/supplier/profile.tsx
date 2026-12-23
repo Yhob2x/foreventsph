@@ -7,6 +7,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
 import { ProfileChecklist } from '@/components/profile/profile-checklist'
+import { PublishCard } from '@/components/supplier/publish-card'
 import { AttributesSection } from '@/components/supplier/attributes-section'
 import { BusinessSwitcher } from '@/components/supplier/business-switcher'
 import { ContactSection } from '@/components/supplier/contact-section'
@@ -185,6 +186,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           </>
         )}
       </div>
+      {/* Tab pages (Dashboard, Verification) show their own publish card. */}
+      {!outlet && <PublishCard business={data} className="mt-6" />}
       {data.verification_status !== 'verified' && data.verification_status !== 'pending' && (
         <section aria-labelledby="verify-card" className="mt-6 rounded-lg border border-border p-5">
           <ShieldCheckIcon aria-hidden="true" className="size-8 text-brand" />

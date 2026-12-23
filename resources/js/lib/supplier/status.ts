@@ -40,9 +40,8 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
   if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: EDIT_SECTION[missing[0].key] ? `?edit=${EDIT_SECTION[missing[0].key]}` : '' })
 
   if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'An admin checks it before it is published. You can keep editing.' })
-  if (business.status === 'draft') steps.push({ key: 'publish', title: 'Submit your profile for review', text: 'An admin checks it, then customers can find you.', tab: '/verification' })
+  // Draft and sent-back profiles get the publish card above these steps (PublishCard).
   if (business.status === 'unpublished') steps.push({ key: 'publish', title: 'Your profile is offline', text: 'foreventsPh took it offline. Only an admin can publish it again; contact foreventsPh support.' })
-  if (business.status === 'rejected') steps.push({ key: 'publish', title: 'Update your profile and submit it again', text: 'The last review asked for changes.', tab: '/verification' })
 
   switch (business.verification_status) {
     case 'not_submitted': steps.push({ key: 'verify', title: 'Get the Verified badge', text: 'Send proof that your business is real. No government ID needed.', tab: '/verification' }); break
