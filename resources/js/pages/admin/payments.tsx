@@ -15,7 +15,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError, type ApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
 import {
-  adminPaymentsKey, adminPlansKey, adminSubscriptionsKey, confirmPayment, endSubscription, extendSubscription, getPlans, grantSubscription,
+  adminPaymentsKey, adminPlansKey, adminSubscriptionsKey, changeSubscription, confirmPayment, endSubscription, extendSubscription, getPlans, grantSubscription,
   listPayments, listSubscriptions, METHOD_LABEL, peso, refundPayment, rejectPayment, type AdminPayment, type AdminSubscription, type PaymentFilter,
 } from '@/lib/admin/billing'
 import { withFieldMessage } from '@/lib/auth/form-errors'
@@ -38,16 +38,16 @@ const remaining = (payment: AdminPayment) => ((cents(payment.amount) - cents(pay
 const business = (slug: string, name: string) => <a href={`/suppliers/${slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{name}</a>
 
 type FieldsProps = {
-  title: string; description: ReactNode; numberLabel: string; min: number; max: number; step: string; initial: string; confirmLabel: string
+  title: string; description: ReactNode; fieldLabel: string; min?: number; max?: number; step?: string; /** Choices instead of a number. */ options?: { value: string; label: string }[]; initial: string; confirmLabel: string
   destructive?: boolean; pending: boolean; error: ApiError | null; onConfirm: (value: string, reason: string) => void; onClose: () => void
 }
 
-/** A number and a reason, both required (refund amount, extra days). */
-function FieldsForm({ title, description, numberLabel, min, max, step, initial, confirmLabel, destructive, pending, error, onConfirm, onClose }: FieldsProps) {
+/** A number or a choice, and a reason, all required (refund amount, extra days, another plan). */
+function FieldsForm({ title, description, fieldLabel, min = 0, max = Infinity, step, options, initial, confirmLabel, destructive, pending, error, onConfirm, onClose }: FieldsProps) {
   const id = useId()
   const [value, setValue] = useState(initial)
   const [reason, setReason] = useState('')
-  const missing = reason.trim().length < MIN_REASON || value === '' || Number(value) < min || Number(value) > max
+  const missing = reason.trim().length < MIN_REASON || value === '' || (!options && (Number(value) < min || Number(value) > max))
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!missing) onConfirm(value, reason.trim())
@@ -59,8 +59,14 @@ function FieldsForm({ title, description, numberLabel, min, max, step, initial, 
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <div className="grid gap-1.5 text-sm">
-        <label htmlFor={`${id}-n`} className="font-medium">{numberLabel}</label>
-        <Input id={`${id}-n`} type="number" inputMode="decimal" min={min} max={max} step={step} required value={value} onChange={(event) => setValue(event.target.value)} />
+        <label htmlFor={`${id}-n`} className="font-medium">{fieldLabel}</label>
+        {options ? (
+          <select id={`${id}-n`} required value={value} onChange={(event) => setValue(event.target.value)} className={controlClass}>
+            {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        ) : (
+          <Input id={`${id}-n`} type="number" inputMode="decimal" min={min} max={max} step={step} required value={value} onChange={(event) => setValue(event.target.value)} />
+        )}
       </div>
       <div className="grid gap-1.5 text-sm">
         <label htmlFor={`${id}-r`} className="font-medium">Reason</label>
@@ -178,7 +184,7 @@ function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
         open={open?.action === 'refund'}
         title="Refund payment"
         description={<>{who}Send the money back first, then record it here. The plan is not ended by a refund; use End now for that.</>}
-        numberLabel={open ? `Amount (₱, at most ${peso(remaining(open.payment))})` : 'Amount'}
+        fieldLabel={open ? `Amount (₱, at most ${peso(remaining(open.payment))})` : 'Amount'}
         min={0.01}
         max={open ? Number(remaining(open.payment)) : 0}
         step="0.01"
@@ -213,7 +219,7 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
   return (
     <form onSubmit={(event) => { event.preventDefault(); grant.mutate() }} aria-labelledby="grant-heading" className="grid gap-4 rounded-lg border border-border p-4 sm:p-5">
       <h3 id="grant-heading" tabIndex={-1} className="scroll-mt-24 font-semibold outline-none">Give a plan</h3>
-      <p className="-mt-2 text-sm text-muted-foreground">Without payment, for example for a partner or to fix a mistake. Only for a business without a current plan; extend or end that first. Recorded in the audit log.</p>
+      <p className="-mt-2 text-sm text-muted-foreground">Without payment, for example for a partner or to fix a mistake. Only for a business without a current plan; for the others use Change plan or Extend above. Recorded in the audit log.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><BusinessPicker id="grant-business" value={supplier} onChange={(next) => { grant.reset(); setSupplier(next) }} /></div>
         <label className="grid gap-1.5 text-sm">
@@ -238,22 +244,31 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
   )
 }
 
+type SubscriptionAction = 'extend' | 'change' | 'end'
+
 function SubscriptionsSection({ onDone }: { onDone: (message: string) => void }) {
   const client = useQueryClient()
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const query = useQuery({ queryKey: [...adminSubscriptionsKey, q, page], queryFn: () => listSubscriptions(q, page) })
-  const [open, setOpen] = useState<{ subscription: AdminSubscription; action: 'extend' | 'end' } | null>(null)
+  const plans = useQuery({ queryKey: adminPlansKey, queryFn: getPlans })
+  const others = (subscription: AdminSubscription) => plans.data?.plans.filter((plan) => !plan.is_default && plan.is_active && plan.code !== subscription.plan.code) ?? []
+  const [open, setOpen] = useState<{ subscription: AdminSubscription; action: SubscriptionAction } | null>(null)
   const act = useMutation({
-    mutationFn: ({ subscription, action, reason, days }: { subscription: AdminSubscription; action: 'extend' | 'end'; reason: string; days?: number }) =>
-      action === 'extend' ? extendSubscription(subscription.id, days ?? 0, reason) : endSubscription(subscription.id, reason),
+    mutationFn: ({ subscription, action, reason, value = '' }: { subscription: AdminSubscription; action: SubscriptionAction; reason: string; /** Days or a plan code. */ value?: string }) =>
+      action === 'extend' ? extendSubscription(subscription.id, Number(value), reason)
+        : action === 'change' ? changeSubscription(subscription.id, value, reason)
+          : endSubscription(subscription.id, reason),
     onSuccess: (subscription, { action }) => {
       setOpen(null)
-      onDone(action === 'extend' ? `Extended ${subscription.supplier?.name ?? 'the plan'} to ${formatDate(subscription.current_period_end)}.` : `Ended the ${subscription.plan.name} plan of ${subscription.supplier?.name ?? 'the business'}.`)
+      const name = subscription.supplier?.name ?? 'the business'
+      onDone(action === 'extend' ? `Extended ${name} to ${formatDate(subscription.current_period_end)}.`
+        : action === 'change' ? `Changed ${name} to ${subscription.plan.name} until ${formatDate(subscription.current_period_end)}.`
+          : `Ended the ${subscription.plan.name} plan of ${name}.`)
     },
     onSettled: () => void client.invalidateQueries({ queryKey: adminSubscriptionsKey }),
   })
-  const start = (subscription: AdminSubscription, action: 'extend' | 'end') => {
+  const start = (subscription: AdminSubscription, action: SubscriptionAction) => {
     act.reset()
     setOpen({ subscription, action })
   }
@@ -288,6 +303,7 @@ function SubscriptionsSection({ onDone }: { onDone: (message: string) => void })
                 <Cell label="Period ends">{formatDate(subscription.current_period_end)}{subscription.grace_ends_at && <span className="block text-muted-foreground">Grace to {formatDate(subscription.grace_ends_at)}</span>}</Cell>
                 <Cell label="Given by admin">{subscription.granted ? 'Yes' : 'No'}</Cell>
                 <ActionsCell>
+                  {others(subscription).length > 0 && <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'change')} aria-label={`Change plan of ${name}`}>Change plan</Button>}
                   <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'extend')} aria-label={`Extend ${name}`}>Extend</Button>
                   <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => start(subscription, 'end')} aria-label={`End plan of ${name} now`}>End now</Button>
                 </ActionsCell>
@@ -303,7 +319,7 @@ function SubscriptionsSection({ onDone }: { onDone: (message: string) => void })
         open={open?.action === 'extend'}
         title="Extend plan"
         description={<>{who}Adds days to the current period. The supplier is not charged.</>}
-        numberLabel="Days to add"
+        fieldLabel="Days to add"
         min={1}
         max={366}
         step="1"
@@ -311,7 +327,21 @@ function SubscriptionsSection({ onDone }: { onDone: (message: string) => void })
         confirmLabel="Extend"
         pending={act.isPending}
         error={act.isError ? withFieldMessage(act.error) : null}
-        onConfirm={(days, reason) => open && act.mutate({ ...open, reason, days: Number(days) })}
+        onConfirm={(days, reason) => open && act.mutate({ ...open, reason, value: days })}
+        onClose={() => setOpen(null)}
+      />
+      <FieldsDialog
+        key={open?.action === 'change' ? `change-${open.subscription.id}` : 'no-change'}
+        open={open?.action === 'change'}
+        title="Change plan"
+        description={<>{who}Starts now and keeps the same end date. The supplier is told and not charged, and no money is refunded.</>}
+        fieldLabel="New plan"
+        options={open ? others(open.subscription).map((plan) => ({ value: plan.code, label: plan.name })) : []}
+        initial={(open && others(open.subscription)[0]?.code) ?? ''}
+        confirmLabel="Change plan"
+        pending={act.isPending}
+        error={act.isError ? withFieldMessage(act.error) : null}
+        onConfirm={(code, reason) => open && act.mutate({ ...open, reason, value: code })}
         onClose={() => setOpen(null)}
       />
       <ReasonDialog

@@ -86,6 +86,8 @@ export const listSubscriptions = (q: string, page = 1) =>
   send(api.get('/admin/subscriptions', { params: { q: q || undefined, status: 'current', page } }), z.object({ data: z.array(subscriptionSchema), meta }))
 export const extendSubscription = (subscriptionId: string, days: number, reason: string) =>
   send(api.post(`/admin/subscriptions/${id(subscriptionId)}/extend`, { days, reason }), one(subscriptionSchema))
+export const changeSubscription = (subscriptionId: string, planCode: string, reason: string) =>
+  send(api.post(`/admin/subscriptions/${id(subscriptionId)}/change`, { plan_code: planCode, reason }), one(subscriptionSchema))
 export const endSubscription = (subscriptionId: string, reason: string) => send(api.post(`/admin/subscriptions/${id(subscriptionId)}/end`, { reason }), one(subscriptionSchema))
 export const grantSubscription = (input: { supplier: string; plan_code: string; days: number; reason: string }) =>
   send(api.post('/admin/subscriptions/grant', input), one(subscriptionSchema))

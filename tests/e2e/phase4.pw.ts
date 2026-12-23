@@ -70,4 +70,12 @@ test('E2E-11 and E2E-12 a supplier pays for Premium, an admin confirms it, then 
   await give.getByLabel('Reason').fill('Friend')
   await give.getByRole('button', { name: 'Give plan' }).click()
   await expect(page.getByText(`Gave Pro to ${name}.`)).toBeVisible()
+
+  // And moves it from Pro to Premium in one step.
+  await page.getByRole('button', { name: `Change plan of ${name}` }).click()
+  const changing = page.getByRole('dialog', { name: 'Change plan' })
+  await expect(changing.getByLabel('New plan')).toHaveValue('premium')
+  await changing.getByLabel('Reason').fill('Browser test')
+  await changing.getByRole('button', { name: 'Change plan' }).click()
+  await expect(page.getByText(new RegExp(`^Changed ${name} to Premium until`))).toBeVisible()
 })

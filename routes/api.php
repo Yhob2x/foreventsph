@@ -289,6 +289,7 @@ Route::prefix('v1')
             Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
             Route::post('/subscriptions/grant', [AdminSubscriptionController::class, 'grant'])->name('subscriptions.grant');
             Route::post('/subscriptions/{subscription:ulid}/extend', [AdminSubscriptionController::class, 'extend'])->name('subscriptions.extend');
+            Route::post('/subscriptions/{subscription:ulid}/change', [AdminSubscriptionController::class, 'change'])->name('subscriptions.change');
             Route::post('/subscriptions/{subscription:ulid}/end', [AdminSubscriptionController::class, 'end'])->name('subscriptions.end');
         });
         Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:featured.manage'])->group(function () {

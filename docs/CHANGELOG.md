@@ -10,6 +10,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 ## 2026-12-23 - Admin: find a business by name (owner feedback)
 
 - **Give a plan** (Admin, Payments) and **Schedule a featured place** (Admin, Featured) now search a business by name instead of asking for its address. The list shows each business's address, so two with the same name can be told apart.
+- **Change plan** on a subscription (Admin, Payments) moves a business between Pro and Premium in one step: at once, same end date, no charge. The old subscription and its payments stay on record. New: `POST /admin/subscriptions/{id}/change`.
 - A **Give a plan** button at the top of Payments jumps to the form.
 - `GET /admin/supplier-messages/suppliers` also returns `slug`. No migration.
 - Fixed: **Give a plan** saved the plan but showed "Unexpected error.", because the reply had `cancel_at_period_end: null` for a just-created plan. It is now `false`.

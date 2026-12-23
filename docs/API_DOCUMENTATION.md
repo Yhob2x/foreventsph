@@ -764,6 +764,7 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | POST | `/admin/payments/{payment}/refund` | `amount`, `reason`, `idempotency_key` | `200`; same key recorded once; `422` above the remaining amount. Does not end the plan |
 | GET | `/admin/subscriptions?q=&status=current\|all` | — | `200` paginated `Subscription[]` with `supplier` |
 | POST | `/admin/subscriptions/{subscription}/extend` | `days` (1–366), `reason` | `200` |
+| POST | `/admin/subscriptions/{subscription}/change` | `plan_code` (another active paid plan), `reason` | `201`: the new plan, at once, same end date, price 0; the old row becomes `cancelled`. `409 SUBSCRIPTION_NOT_CURRENT`, `SUBSCRIPTION_PAST_DUE` or `PAYMENT_PENDING` |
 | POST | `/admin/subscriptions/{subscription}/end` | `reason` | `200` (→ `expired`) |
 | POST | `/admin/subscriptions/grant` | `supplier` (slug), `plan_code`, `days`, `reason` | `201` (price 0, no grace); `409 SUBSCRIPTION_EXISTS` |
 | GET | `/admin/featured?status=upcoming\|all` | — | `200 { data: Placement[] }` |

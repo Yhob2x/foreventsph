@@ -327,24 +327,11 @@ class SubscriptionService
     {
         return DB::transaction(function () use ($supplier, $plan, $admin, $days, $reason) {
             $locked = $this->lock($supplier);
-            if ($plan->is_default || ! $plan->is_active) {
-                throw ValidationException::withMessages(['plan_code' => 'Choose an active paid plan.']);
-            }
+            $this->assertGivable($plan);
             if (self::current($locked) !== null) {
                 throw new ApiException(409, 'SUBSCRIPTION_EXISTS', 'This business already has a plan. Extend or end it first.');
             }
-            $now = now();
-            $subscription = SupplierSubscription::query()->forceCreate([
-                'supplier_id' => $locked->id,
-                'subscription_plan_id' => $plan->id,
-                'status' => SubscriptionStatus::Active,
-                'billing_interval' => BillingInterval::Monthly,
-                'price_amount' => 0,
-                'started_at' => $now,
-                'current_period_start' => $now,
-                'current_period_end' => $now->copy()->addDays($days),
-                'granted_by_user_id' => $admin->id,
-            ]);
+            $subscription = $this->give($locked, $plan, $admin, now()->addDays($days));
             $this->audit->record('subscription.granted', $admin, $subscription, reason: $reason, changes: ['plan' => $plan->code, 'days' => $days]);
             $this->planChanged($locked);
             InAppNotice::toSupplier($locked, 'subscription_granted', "{$plan->name} plan added", "foreventsPh gave your business the {$plan->name} plan for {$days} days.", 'plan');
@@ -352,6 +339,64 @@ class SubscriptionService
 
             return $subscription;
         });
+    }
+
+    /**
+     * Moves a business to another paid plan at once, until the same end date and without payment. The old row stays
+     * as it was sold, so its payments keep their plan; the new one ends without a grace period, like every given plan.
+     */
+    public function change(SupplierSubscription $subscription, SubscriptionPlan $plan, User $admin, string $reason): SupplierSubscription
+    {
+        return DB::transaction(function () use ($subscription, $plan, $admin, $reason) {
+            $locked = $this->lock($subscription->supplier);
+            $old = SupplierSubscription::query()->whereKey($subscription->getKey())->lockForUpdate()->firstOrFail();
+            $this->assertGivable($plan);
+            if ($old->subscription_plan_id === $plan->id) {
+                throw ValidationException::withMessages(['plan_code' => 'The business already has this plan.']);
+            }
+            if (! $old->isCurrent()) {
+                throw new ApiException(409, 'SUBSCRIPTION_NOT_CURRENT', 'This subscription has already ended.');
+            }
+            if (! $old->current_period_end->isFuture()) {
+                throw new ApiException(409, 'SUBSCRIPTION_PAST_DUE', 'The paid period is over. Extend it first, then change the plan.');
+            }
+            // Confirming that payment later would switch the plan again.
+            if ($locked->subscriptions()->whereHas('payments', fn ($q) => $q->where('status', PaymentStatus::Pending))->exists()) {
+                throw new ApiException(409, 'PAYMENT_PENDING', 'This business has a payment waiting. Confirm or reject it first.');
+            }
+            $old->forceFill(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => now()])->save();
+            $new = $this->give($locked, $plan, $admin, $old->current_period_end);
+            $this->audit->record('subscription.replaced', $admin, $old, reason: $reason, changes: ['by' => $new->ulid, 'plan' => $plan->code]);
+            $this->planChanged($locked);
+            InAppNotice::toSupplier($locked, 'subscription_granted', "Your plan is now {$plan->name}", "foreventsPh changed your plan to {$plan->name} until {$new->current_period_end->timezone('Asia/Manila')->format('F j, Y')}.", 'plan');
+            $this->promo->leadBack($locked);
+
+            return $new;
+        });
+    }
+
+    private function assertGivable(SubscriptionPlan $plan): void
+    {
+        if ($plan->is_default || ! $plan->is_active) {
+            throw ValidationException::withMessages(['plan_code' => 'Choose an active paid plan.']);
+        }
+    }
+
+    private function give(Supplier $locked, SubscriptionPlan $plan, User $admin, CarbonInterface $until): SupplierSubscription
+    {
+        $now = now();
+
+        return SupplierSubscription::query()->forceCreate([
+            'supplier_id' => $locked->id,
+            'subscription_plan_id' => $plan->id,
+            'status' => SubscriptionStatus::Active,
+            'billing_interval' => BillingInterval::Monthly,
+            'price_amount' => 0,
+            'started_at' => $now,
+            'current_period_start' => $now,
+            'current_period_end' => $until,
+            'granted_by_user_id' => $admin->id,
+        ]);
     }
 
     /** Hourly (§10.4): period end → past_due with grace, or cancelled/expired; grace end → expired. */

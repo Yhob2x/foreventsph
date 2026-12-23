@@ -13,7 +13,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Current subscriptions and admin adjustments (§10.4): extend, end, or give a plan without payment. All audited. */
+/** Current subscriptions and admin adjustments (§10.4): extend, change, end, or give a plan without payment. All audited. */
 class SubscriptionController extends Controller
 {
     public function __construct(private readonly SubscriptionService $billing) {}
@@ -47,6 +47,14 @@ class SubscriptionController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:255']]);
 
         return new SubscriptionResource($this->billing->end($subscription, $request->user(), $data['reason'])->load(['plan', 'supplier']));
+    }
+
+    public function change(Request $request, SupplierSubscription $subscription): SubscriptionResource
+    {
+        $data = $request->validate(['plan_code' => ['required', 'string', 'max:32'], 'reason' => ['required', 'string', 'min:5', 'max:255']]);
+        $plan = SubscriptionPlan::query()->where('code', $data['plan_code'])->firstOrFail();
+
+        return new SubscriptionResource($this->billing->change($subscription, $plan, $request->user(), $data['reason'])->load(['plan', 'supplier']));
     }
 
     public function grant(Request $request)

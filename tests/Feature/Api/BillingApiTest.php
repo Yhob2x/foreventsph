@@ -186,6 +186,45 @@ class BillingApiTest extends TestCase
         $this->actingAs($this->admin)->postJson('/api/v1/admin/subscriptions/grant', ['supplier' => $this->supplier->slug, 'plan_code' => 'free', 'days' => 5, 'reason' => 'Wrong plan'])->assertUnprocessable();
     }
 
+    public function test_admin_changes_a_plan_at_once_and_keeps_the_end_date_and_the_paid_history(): void
+    {
+        $this->confirmed('pro');
+        $old = SupplierSubscription::sole();
+        $url = "/api/v1/admin/subscriptions/{$old->ulid}/change";
+        $body = ['plan_code' => 'premium', 'reason' => 'Free upgrade'];
+        $this->actingAs($this->owner)->postJson($url, $body)->assertForbidden();
+        foreach (['pro', 'free'] as $code) {
+            $this->actingAs($this->admin)->postJson($url, ['plan_code' => $code] + $body)->assertUnprocessable();
+        }
+
+        $this->actingAs($this->admin)->postJson($url, $body)->assertCreated()
+            ->assertJsonPath('data.plan.code', 'premium')->assertJsonPath('data.status', 'active')->assertJsonPath('data.granted', true)
+            ->assertJsonPath('data.current_period_end', $old->current_period_end->toIso8601String());
+        $this->actingAs($this->owner)->getJson($this->url('entitlements'))->assertJsonPath('data.plan.code', 'premium');
+        $this->assertSame('cancelled', $old->fresh()->status->value);
+        $this->assertSame('pro', $old->payments()->sole()->subscription->plan->code);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'subscription.replaced', 'reason' => 'Free upgrade']);
+
+        $this->actingAs($this->admin)->postJson($url, $body)->assertConflict()->assertJsonPath('error.code', 'SUBSCRIPTION_NOT_CURRENT');
+    }
+
+    public function test_a_plan_is_not_changed_while_a_payment_waits_or_after_the_paid_period(): void
+    {
+        $this->confirmed('pro');
+        $subscription = SupplierSubscription::sole();
+        $url = "/api/v1/admin/subscriptions/{$subscription->ulid}/change";
+        $body = ['plan_code' => 'premium', 'reason' => 'Free upgrade'];
+        $payment = $subscription->payments()->sole();
+        $payment->forceFill(['status' => 'pending'])->save();
+        $this->actingAs($this->admin)->postJson($url, $body)->assertConflict()->assertJsonPath('error.code', 'PAYMENT_PENDING');
+        $payment->forceFill(['status' => 'confirmed'])->save();
+
+        $this->travelTo($subscription->current_period_end->copy()->addMinute());
+        app(SubscriptionService::class)->advance();
+        $this->actingAs($this->admin)->postJson($url, $body)->assertConflict()->assertJsonPath('error.code', 'SUBSCRIPTION_PAST_DUE');
+        $this->assertSame('pro', SupplierSubscription::sole()->plan->code);
+    }
+
     public function test_plan_editor_changes_values_audits_them_and_reapplies_photo_limits(): void
     {
         $this->confirmed('premium');
