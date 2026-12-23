@@ -15,6 +15,20 @@ class RecognitionController extends Controller
     {
         Gate::authorize('view', $supplier);
 
-        return response()->json(['data' => [...$recognition->level($supplier), 'badges' => $recognition->badges($supplier)]]);
+        // Badges not earned yet, with their rule as the way to earn them. "New on foreventsPh" is left out: it cannot be
+        // worked toward. A badge an admin removed is in neither list.
+        $toEarn = [];
+        foreach ($recognition->badgeStates($supplier) as $key => $state) {
+            if (! $state['earned'] && $key !== 'newcomer') {
+                $toEarn[] = ['key' => $key, 'label' => $state['label'], 'description' => $state['description']];
+            }
+        }
+
+        return response()->json(['data' => [
+            ...$recognition->level($supplier),
+            'levels' => array_values(array_column(SupplierRecognition::LEVELS, 'name')),
+            'badges' => $recognition->badges($supplier),
+            'to_earn' => $toEarn,
+        ]]);
     }
 }

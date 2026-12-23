@@ -8,7 +8,10 @@ const recognitionSchema = z.object({
     number: z.number().int(), name: z.string(), met: z.number().int(), total: z.number().int(),
     requirements: z.array(z.object({ key: z.string(), label: z.string(), met: z.boolean(), action: z.string().nullable() })),
   }).nullable(),
+  levels: z.array(z.string()),
   badges: z.array(badgeSchema),
+  /** Badges not earned yet; the description is how to earn one. */
+  to_earn: z.array(badgeSchema),
 })
 
 export type Recognition = z.infer<typeof recognitionSchema>

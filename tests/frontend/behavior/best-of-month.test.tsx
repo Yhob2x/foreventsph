@@ -90,4 +90,10 @@ describe('Public Best of the month page', () => {
     expect(within(items[1]).getByText('Photography · 1 appreciation in November 2026')).toBeInTheDocument()
     expect(document.title).toBe('Best of November 2026 · foreventsPh')
   })
+
+  it('says so when no work made the list', () => {
+    render(<BestOfMonthPage month="2026-11" title="Best of November 2026" label="November 2026" entries={[]} />)
+    expect(screen.getByText('No work made this list for November 2026.')).toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
 })

@@ -58,6 +58,8 @@ describe('SupplierCard (WP-2.3)', () => {
     expect(card).toHaveTextContent('Complete profile')
     expect(within(card).getByTitle('Every part is filled in.')).toBeInTheDocument()
     expect(card).not.toHaveTextContent('Updated in the last 30 days.')
+    expect(card).not.toHaveTextContent('Active')
+    expect(within(card).getByTitle('An admin checked evidence.')).toHaveTextContent('Verified')
 
     show(supplier({ slug: 'other', verification_status: 'not_submitted', badges: badges.slice(1) }))
     const second = screen.getAllByRole('article')[1]

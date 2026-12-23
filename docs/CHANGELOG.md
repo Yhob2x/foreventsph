@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Recognition UI polish (owner request)
+
+- **Dashboard "Your level and badges":** a five-step level track (reached steps filled, current marked, later ones muted), "Next: level" with the real "N of M done", each missing requirement as a row with a one-line reason and a button to the screen that fixes it (time-only ones get none), met ones folded under "Done". Earned badges as pills with their icon and rule; badges not earned yet shown muted with "To earn: rule". "Share your profile" and "Update your services and prices" are plain links, never marked done (not tracked).
+- **API:** `GET /supplier/businesses/{supplier}/recognition` also returns `levels` (names) and `to_earn` (badges not earned, without "New on foreventsPh" and without badges an admin removed). Read-only, no new rule.
+- **Supplier cards:** badges are compact rounded pills with the same icons as the profile chips; at most two, Verified first.
+- **Editor's picks and Best of the month:** tidier headings; Best of the month shows the rank as a numeral beside the supplier name and says so when no work made the list.
+- Not built: rating badges (Top Rated, Customer Favorite, Most Recommended) wait for reviews (OD-14); category and town rankings, rising and most-viewed lists wait for launch (D-2, D-4); no points, streaks or countdowns. No migration.
+
 ## 2026-12-24 - Plan value rounds 1-2, team members, Best of the month (branch `plan-value-fixes`)
 
 - **Plan limits (owner decision):** portfolio photos Free 12 / Pro 30 / Premium 60; new plan features `catalog.max_photos` (10 / 30 / 60: photos in albums linked to a service, a before/after pair is one slot) and `team.max_members` (1 / 2 / 5). Uploads stop at twice the combined limits. Lowering a limit hides, never deletes. No email alerts: Messenger already reaches suppliers.
