@@ -55,6 +55,18 @@ Public: `GET /featured?category=&location=` → `{ data: PublicSupplierCard[] (m
 - Confirm/refund write an append-only `payment_transactions` row; confirming twice is a no-op (idempotency key `confirm:{payment}`).
 - Everything is audited (`plan.updated`, `billing.settings.updated`, `payment.submitted|confirmed|rejected|refunded|withdrawn`, `subscription.cancel_requested|resumed|extended|ended|granted|expired`, `featured.created|ended`).
 
+## Where a payment gateway plugs in later (WP-4.3, owner: "the structure now, the API in time")
+
+The tables and service already carry what a gateway needs; nothing is built for it yet.
+
+- `subscription_payments.method`: add a `gateway` case to `PaymentMethod`. `payer_reference` holds the gateway's checkout or payment id.
+- `payment_transactions.provider` (`manual` today) and `provider_reference`: one row per gateway charge or refund. Add a unique key on `(provider, provider_reference)` and a redacted `provider_payload` JSON column in that work package (DATABASE_DESIGN §6.9).
+- Checkout: `SubscriptionService::checkout` already creates the pending payment with an idempotency key; a gateway checkout creates the same row, then redirects to the gateway.
+- Confirmation: a verified webhook calls the same logic as `SubscriptionService::confirm` (activation, period, ledger row, photo cap, notice). `confirm` takes an admin today; the gateway version records the provider instead. A second webhook for the same payment is already a no-op.
+- Refunds: `SubscriptionService::refund` with the gateway's refund id as the idempotency key.
+- Renewal, grace and expiry (`subscriptions:advance`) do not change.
+- Still needed then: choice of provider (OD-06), keys in `.env` only (never `VITE_*`), webhook signature check, and the owner's approval for a paid external service.
+
 ## Not built
 
 Payment gateway (WP-4.3), lead credits (WP-4.5), proration, invoices/receipts and BIR tax treatment (legal review), terms update (OD-11), email notices (OD-16), payment proof upload.
