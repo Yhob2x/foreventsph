@@ -15,7 +15,8 @@ class HealthApiTest extends TestCase
             ->assertJsonPath('service', 'foreventsPh API')
             ->assertJsonPath('version', 'v1')
             ->assertJsonPath('checks.database', 'ok')
-            ->assertJsonStructure(['status', 'service', 'version', 'environment', 'time', 'checks' => ['database']])
+            ->assertJsonPath('checks.storage', 'ok')
+            ->assertJsonStructure(['status', 'service', 'version', 'environment', 'time', 'checks' => ['database', 'storage', 'queue']])
             ->assertHeader('X-Request-Id');
     }
 

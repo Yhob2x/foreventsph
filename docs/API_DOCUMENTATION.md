@@ -237,7 +237,7 @@ X-RateLimit-Remaining: 59
   "version": "v1",
   "environment": "local",
   "time": "2026-12-19T08:30:00+00:00",
-  "checks": { "database": "ok" }
+  "checks": { "database": "ok", "storage": "ok", "queue": "ok" }
 }
 ```
 
@@ -262,6 +262,8 @@ X-RateLimit-Remaining: 59
 | `environment` | string | `APP_ENV` value (`local`, `testing`, `staging`, `production`) |
 | `time` | string | ISO-8601 server time (UTC) |
 | `checks.database` | string | `ok` \| `unavailable` |
+| `checks.storage` | string | `ok` \| `unavailable`: a test file can be written to and deleted from the private disk (2026-12-23). `unavailable` makes the status `degraded` (503) |
+| `checks.queue` | string | `ok` \| `delayed` \| `unknown`: `delayed` when a database-queue job has waited over 10 minutes (worker likely stopped); informational, the status stays `ok` |
 
 Guarantees (tested in `HealthApiTest`): no `SQLSTATE`, host, username or password appears in the body; only the exception **class** is logged (`Log::warning`), never its message. The frontend accepts both 200 and 503 and validates the body with `healthSchema` (`resources/js/lib/system/health.ts`).
 

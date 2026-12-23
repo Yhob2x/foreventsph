@@ -9,6 +9,8 @@ export const healthSchema = z.object({
   time: z.string(),
   checks: z.object({
     database: z.enum(['ok', 'unavailable']),
+    storage: z.enum(['ok', 'unavailable']).optional(),
+    queue: z.enum(['ok', 'delayed', 'unknown']).optional(),
   }),
 })
 

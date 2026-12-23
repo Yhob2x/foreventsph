@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Models\User;
+use App\Services\Suppliers\SupplierVerificationService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,5 +68,27 @@ class HiddenPhotoFilesTest extends TestCase
         $this->postJson("/api/v1/admin/portfolio/{$photo->ulid}/restore", ['reason' => 'Mistake.'])->assertOk();
 
         $paths->each(fn (string $path) => Storage::disk('public')->assertMissing($path));
+    }
+
+    public function test_suspending_takes_the_business_files_offline_and_reinstating_brings_back_only_public_ones(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $this->seed(RoleSeeder::class);
+        $supplier = $this->publicSupplier();
+        $shown = $this->publicPhoto($supplier);
+        $hidden = $this->publicPhoto($supplier, ['visibility' => 'hidden']);
+        $files = fn ($photo) => collect($photo->mediaAsset->variants)->pluck('path');
+        $files($shown)->merge($files($hidden))->each(fn (string $path) => Storage::disk('public')->put($path, 'webp'));
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $reviews = app(SupplierVerificationService::class);
+
+        $reviews->publicationDecision($supplier, $admin, 'suspend', 'Fake business.');
+        $files($shown)->merge($files($hidden))->each(fn (string $path) => Storage::disk('public')->assertMissing($path));
+
+        $reviews->publicationDecision($supplier->fresh(), $admin, 'reinstate', 'Checked again.');
+        $files($shown)->each(fn (string $path) => Storage::disk('public')->assertExists($path));
+        $files($hidden)->each(fn (string $path) => Storage::disk('public')->assertMissing($path));
     }
 }

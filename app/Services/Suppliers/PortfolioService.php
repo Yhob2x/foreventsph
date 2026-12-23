@@ -309,7 +309,24 @@ final class PortfolioService
     /** Puts a restored photo's files back on the public disk. Call inside the transaction that restores it. */
     public function makeFilesPublic(PortfolioItem $item): void
     {
-        $asset = $item->mediaAsset;
+        $this->bringOnline($item->mediaAsset);
+    }
+
+    /**
+     * After a suspension ends: the logo, the cover and every photo that was public before (visible or hidden by
+     * the plan, not removed by an admin) go back on the public disk. Photos the supplier hid stay private.
+     */
+    public function makePublicFilesOnline(Supplier $supplier): void
+    {
+        $supplier->portfolioItems()->with('mediaAsset')
+            ->whereIn('visibility', [PortfolioItemVisibility::Visible, PortfolioItemVisibility::HiddenByPlan])->where('moderation_status', '!=', ModerationStatus::Removed)
+            ->get()->each(fn (PortfolioItem $item) => $this->bringOnline($item->mediaAsset));
+        $this->bringOnline($supplier->logo);
+        $this->bringOnline($supplier->cover);
+    }
+
+    private function bringOnline(?MediaAsset $asset): void
+    {
         $variants = $asset?->variants ?? [];
         $private = [];
         foreach ($variants as $name => $variant) {

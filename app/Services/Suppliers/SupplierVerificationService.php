@@ -30,6 +30,7 @@ final class SupplierVerificationService
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly SupplierPolicy $policy,
+        private readonly PortfolioService $portfolio,
     ) {}
 
     public function submit(Supplier $supplier, User $user, array $data): SupplierVerification
@@ -301,6 +302,12 @@ final class SupplierVerificationService
                 'published_at' => $status === SupplierStatus::Published ? now() : $locked->published_at,
                 'suspended_at' => $status === SupplierStatus::Suspended ? now() : null,
             ])->save();
+            // A suspended business's files leave the public disk, so photo links already shared stop working too.
+            if ($action === 'suspend') {
+                $this->portfolio->makeAllFilesPrivate($locked);
+            } elseif ($action === 'reinstate') {
+                $this->portfolio->makePublicFilesOnline($locked);
+            }
 
             $this->audit->record($auditAction, $admin, $locked, reason: $reason, changes: [
                 'status' => ['before' => $before, 'after' => $status->value],

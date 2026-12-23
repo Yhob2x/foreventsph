@@ -14,7 +14,10 @@ Four read-only audits (security, backend data, dead or fake functionality, produ
 - **Data:** verification evidence files are deleted when a submission rolls back; the customer's proposal list checks accepted categories in one query instead of one per proposal.
 - **`.env.example`:** `SANCTUM_STATEFUL_DOMAINS` is commented out (the default already covers `APP_URL`); `SESSION_DOMAIN` stays null (one origin, ADR-0007); `TRUSTED_PROXIES`, `CORS_ALLOWED_ORIGINS`, `LOG_DAILY_DAYS` listed; a commented production block.
 - **Not changed, waiting on decisions:** media backup and the S3 switch (OD-09; `infrastructure/README.md` now names `storage/app` in the backup), mail provider (OD-16), the health check's `environment` field (open in API §, owner decision), the 30-day "Most viewed" window (kept as tested: today plus the 29 days before).
-- Tests: `ProductionHardeningTest`, `HiddenPhotoFilesTest`, and new cases in the inquiry, profile, leads, Home, reports, lead matching, contact share and proposal tests. PHP 500, Vitest 343, browser 103, all passed.
+- **Suspension takes files offline:** suspending a business moves its photos, logo and cover to private storage; reinstating brings back the logo, cover and photos that were public before (visible or hidden by the plan, not removed). Photos the supplier hid stay private.
+- **Health check** (`GET /api/v1/health`): `checks.storage` (private disk writable; failing makes it 503) and `checks.queue` (`delayed` when a job waited over 10 minutes; informational).
+- Photos hidden before this change keep their files on the public disk until they are hidden again (no data migration).
+- Tests: `ProductionHardeningTest`, `HiddenPhotoFilesTest`, `HealthQueueApiTest`, and new cases in the inquiry, profile, leads, Home, reports, lead matching, contact share and proposal tests. PHP 502, Vitest 343, browser 103, all passed.
 
 ## 2026-12-23 - Supplier workspace and admin UX pass (owner request)
 
