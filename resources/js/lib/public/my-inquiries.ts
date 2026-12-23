@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
+import { threadSummarySchema } from '@/lib/inquiry-thread-summary'
 
 /** Mirrors App\Http\Controllers\Api\MyInquiryController (WP-2.6). */
 const myInquirySchema = z.object({
@@ -10,6 +11,7 @@ const myInquirySchema = z.object({
   event_date: z.string().nullable(),
   created_at: z.string().nullable(),
   status: z.enum(['sent', 'seen', 'replied', 'closed']),
+  thread: threadSummarySchema,
 })
 
 const pageSchema = z.object({
@@ -22,9 +24,10 @@ export type MyInquiryPage = z.infer<typeof pageSchema>
 
 export const myInquiriesKey = ['me', 'inquiries'] as const
 
-export async function listMyInquiries(page: number): Promise<MyInquiryPage> {
+/** `inquiry` narrows the list to the one a notification links to. */
+export async function listMyInquiries(page: number, inquiry?: string): Promise<MyInquiryPage> {
   try {
-    return pageSchema.parse((await api.get('/me/inquiries', { params: { page } })).data)
+    return pageSchema.parse((await api.get('/me/inquiries', { params: { page, inquiry } })).data)
   } catch (error) {
     throw toApiError(error)
   }

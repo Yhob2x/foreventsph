@@ -1,9 +1,11 @@
 import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { InquiryThread } from '@/components/inquiry-thread'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { useSearchParams } from '@/hooks/use-search-params'
 import type { MyInquiry } from '@/lib/public/my-inquiries'
 import { listMyInquiries, myInquiriesKey } from '@/lib/public/my-inquiries'
 
@@ -23,9 +25,11 @@ export function AccountInquiriesPage() {
   usePageTitle('Your inquiries')
   const { data: me, isPending } = useMe()
   const [page, setPage] = useState(1)
+  const [params, setParams] = useSearchParams()
+  const only = params.get('inquiry') // a message notification links to one inquiry
   const inquiries = useQuery({
-    queryKey: [...myInquiriesKey, page],
-    queryFn: () => listMyInquiries(page),
+    queryKey: [...myInquiriesKey, only ?? page],
+    queryFn: () => (only ? listMyInquiries(1, only) : listMyInquiries(page)),
     enabled: !!me,
     placeholderData: keepPreviousData,
   })
@@ -39,6 +43,7 @@ export function AccountInquiriesPage() {
     <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Inquiries</h1>
       <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list.</p>
+      {only && <Button variant="outline" className="mt-4 h-11 px-5" onClick={() => setParams({})}>Show all inquiries</Button>}
       {inquiries.isError ? (
         <p role="alert" className="mt-8 text-destructive">We could not load your inquiries. Please try again.</p>
       ) : !result ? (
@@ -51,7 +56,7 @@ export function AccountInquiriesPage() {
       ) : (
         <>
           <ul className="mt-8 divide-y divide-border border-y border-border">
-            {result.data.map((inquiry) => <InquiryRow key={inquiry.id} inquiry={inquiry} />)}
+            {result.data.map((inquiry) => <InquiryRow key={`${inquiry.id}${only ?? ''}`} inquiry={inquiry} openThread={!!only} />)}
           </ul>
           {result.meta.last_page > 1 && (
             <nav aria-label="Inquiry pages" className="mt-6 flex items-center justify-between gap-4">
@@ -66,12 +71,13 @@ export function AccountInquiriesPage() {
   )
 }
 
-function InquiryRow({ inquiry }: { inquiry: MyInquiry }) {
+function InquiryRow({ inquiry, openThread }: { inquiry: MyInquiry; openThread: boolean }) {
   const name = inquiry.supplier.name ?? 'Supplier'
   const eventDate = formatDate(inquiry.event_date)
 
   return (
-    <li className="flex items-start gap-4 py-4">
+    <li className="py-4">
+      <div className="flex items-start gap-4">
       <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted font-semibold" aria-hidden="true">
         {inquiry.supplier.logo_url ? <img src={inquiry.supplier.logo_url} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}
       </div>
@@ -86,6 +92,8 @@ function InquiryRow({ inquiry }: { inquiry: MyInquiry }) {
         <p className="text-sm text-muted-foreground">Sent {formatDate(inquiry.created_at)}</p>
       </div>
       <span className="shrink-0 rounded-full border border-border px-3 py-1 text-sm">{STATUS_LABEL[inquiry.status]}</span>
+      </div>
+      {inquiry.thread && <InquiryThread thread={{ side: 'customer', inquiry: inquiry.id }} summary={inquiry.thread} otherName={name} defaultOpen={openThread} />}
     </li>
   )
 }

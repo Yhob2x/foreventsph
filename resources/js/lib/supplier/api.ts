@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
+import { threadSummarySchema } from '@/lib/inquiry-thread-summary'
 
 const imageSchema = z.object({ processing_status: z.enum(['pending', 'processing', 'ready', 'failed']), url: z.string().nullable() }).nullable()
 
@@ -90,6 +91,7 @@ const inquirySchema = z.object({
   responded_at: z.string().nullable(),
   closed_at: z.string().nullable(),
   created_at: z.string().nullable(),
+  thread: threadSummarySchema,
 })
 
 const inquiryPageSchema = z.object({
@@ -280,9 +282,9 @@ export async function deleteService(id: string, serviceId: string) {
   }
 }
 
-export async function getInquiries(id: string, filters: { status?: SupplierInquiry['status']; page?: number } = {}): Promise<SupplierInquiryPage> {
+export async function getInquiries(id: string, filters: { status?: SupplierInquiry['status']; page?: number; inquiry?: string } = {}): Promise<SupplierInquiryPage> {
   try {
-    return inquiryPageSchema.parse((await api.get(`${base(id)}/inquiries`, { params: { status: filters.status, page: filters.page && filters.page > 1 ? filters.page : undefined } })).data)
+    return inquiryPageSchema.parse((await api.get(`${base(id)}/inquiries`, { params: { inquiry: filters.inquiry, status: filters.status, page: filters.page && filters.page > 1 ? filters.page : undefined } })).data)
   } catch (error) {
     throw toApiError(error)
   }

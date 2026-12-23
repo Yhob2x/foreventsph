@@ -125,7 +125,7 @@ class CustomerInquiryHistoryApiTest extends TestCase
         $byId = collect($response->json('data'))->keyBy('id');
         $this->assertSame(['sent', 'seen', 'replied', 'closed', 'sent'], $rows->map(fn ($r) => $byId[$r->ulid]['status'])->all());
         $first = $byId[$rows[0]->ulid];
-        $this->assertSame(['id', 'supplier', 'event_type', 'event_date', 'created_at', 'status'], array_keys($first));
+        $this->assertSame(['id', 'supplier', 'event_type', 'event_date', 'created_at', 'status', 'thread'], array_keys($first));
         $this->assertSame(['name', 'slug', 'logo_url'], array_keys($first['supplier']));
         $this->assertSame($this->supplier->slug, $first['supplier']['slug']);
         $this->assertSame('Wedding', $first['event_type']);

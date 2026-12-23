@@ -13,9 +13,11 @@ const reportSchema = z.object({
   resolution_note: z.string().nullable(),
   open_reports_on_target: z.number(),
   target: z.object({
-    type: z.enum(['supplier', 'portfolio_item']),
+    type: z.enum(['supplier', 'portfolio_item', 'inquiry_message']),
     supplier: z.object({ id: z.string(), name: z.string(), slug: z.string(), status: z.string() }).nullable(),
     item: z.object({ id: z.string(), type: z.string(), caption: z.string().nullable(), thumb_url: z.string().nullable(), moderation_status: z.string() }).nullable(),
+    // Without the text: readReportedMessage loads it and the server records that it was read.
+    message: z.object({ id: z.string(), from: z.enum(['customer', 'supplier']), sent_at: z.string().nullable(), removed: z.boolean() }).nullable(),
   }),
 })
 const pageSchema = z.object({
@@ -25,12 +27,22 @@ const pageSchema = z.object({
 
 export type AdminReport = z.infer<typeof reportSchema>
 export type ReportStatus = AdminReport['status']
-export type ReportDecision = 'dismiss' | 'remove_item' | 'suspend_supplier'
+export type ReportDecision = 'dismiss' | 'remove_item' | 'remove_message' | 'suspend_supplier'
 export const adminReportsKey = ['admin', 'reports'] as const
 
 export async function listReports(status: ReportStatus, page = 1) {
   try {
     return pageSchema.parse((await api.get('/admin/reports', { params: { status, page } })).data)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** The text of a reported private message (WP-2.6). Every call is audited. */
+export async function readReportedMessage(id: string): Promise<string> {
+  try {
+    const response = await api.get(`/admin/reports/${encodeURIComponent(id)}/message`)
+    return z.object({ data: z.object({ body: z.string() }) }).parse(response.data).data.body
   } catch (error) {
     throw toApiError(error)
   }

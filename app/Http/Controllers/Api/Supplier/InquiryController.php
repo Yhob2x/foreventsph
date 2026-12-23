@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers\Api\Supplier;
 
+use App\Enums\InquiryMessageSender;
 use App\Enums\InquiryOutcome;
 use App\Enums\InquiryStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreInquiryMessageRequest;
 use App\Http\Resources\Supplier\SupplierInquiryResource;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Notifications\InAppNotice;
+use App\Services\Inquiries\InquiryMessageService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
@@ -27,16 +30,18 @@ class InquiryController extends Controller
 
         $data = $request->validate([
             'status' => ['sometimes', Rule::enum(InquiryStatus::class)],
+            'inquiry' => ['sometimes', 'string', 'max:26'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ]);
 
-        $query = $supplier->inquiries()
-            ->where('is_spam_flagged', false)
-            ->with(['eventType', 'location'])
-            ->latest();
+        $query = $this->visibleInquiries($supplier)->latest();
 
         if (isset($data['status'])) {
             $query->where('status', $data['status']);
+        }
+
+        if (isset($data['inquiry'])) {
+            $query->where('ulid', $data['inquiry']);
         }
 
         $page = $query->paginate($data['per_page'] ?? 20);
@@ -136,11 +141,30 @@ class InquiryController extends Controller
         return response()->json(['data' => new SupplierInquiryResource($item)]);
     }
 
+    /** Messages with the customer inside one inquiry (WP-2.6), newest first. */
+    public function messages(Supplier $supplier, string $inquiry, InquiryMessageService $messages): JsonResponse
+    {
+        Gate::authorize('view', $supplier);
+
+        return $messages->thread($this->visibleInquiries($supplier)->where('ulid', $inquiry)->firstOrFail(), InquiryMessageSender::Supplier);
+    }
+
+    public function sendMessage(StoreInquiryMessageRequest $request, Supplier $supplier, string $inquiry, InquiryMessageService $messages): JsonResponse
+    {
+        Gate::authorize('update', $supplier);
+
+        return $messages->send(
+            $this->visibleInquiries($supplier)->where('ulid', $inquiry)->firstOrFail(),
+            $request->user(), InquiryMessageSender::Supplier, $request->validated('body'),
+        );
+    }
+
     /** @return HasMany<SupplierInquiry, Supplier> */
     private function visibleInquiries(Supplier $supplier): HasMany
     {
         return $supplier->inquiries()
             ->where('is_spam_flagged', false)
-            ->with(['eventType', 'location']);
+            ->with(['eventType', 'location', 'supplier'])
+            ->withThread(InquiryMessageSender::Supplier);
     }
 }

@@ -1,9 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { InquiryThread } from '@/components/inquiry-thread'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { peso } from '@/lib/format/price'
 import { getInquiries, inquiriesKey, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
@@ -28,7 +30,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ]
 const chip = (on: boolean) => `inline-flex h-11 items-center rounded-full border px-4 text-sm font-semibold ${on ? 'border-foreground bg-foreground text-white' : 'border-border hover:bg-muted'}`
 
-/** Supplier inbox for direct inquiries (WP-1.10), with status filter and paging (WP-2.3a). */
+/** Supplier inbox for direct inquiries (WP-1.10), with status filter and paging (WP-2.3a) and messages (WP-2.6). */
 export function SupplierInquiriesPage() {
   usePageTitle('Inquiries')
   const { active } = useActiveBusiness()
@@ -36,9 +38,16 @@ export function SupplierInquiriesPage() {
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(1)
   const status = filter === 'all' ? undefined : filter
+  const [params, setParams] = useSearchParams()
+  const only = params.get('inquiry') ?? undefined // a message notification links to one inquiry
+  const showAll = () => {
+    const next = new URLSearchParams(params)
+    next.delete('inquiry')
+    setParams(next)
+  }
   const query = useQuery({
-    queryKey: [...inquiriesKey(active?.id ?? ''), { status, page }],
-    queryFn: () => getInquiries(active!.id, { status, page }),
+    queryKey: [...inquiriesKey(active?.id ?? ''), only ? { inquiry: only } : { status, page }],
+    queryFn: () => getInquiries(active!.id, only ? { inquiry: only } : { status, page }),
     enabled: !!active?.id,
     placeholderData: keepPreviousData,
   })
@@ -84,13 +93,13 @@ export function SupplierInquiriesPage() {
         <span className="text-sm text-muted-foreground">{query.data.meta.total} total</span>
       </div>
 
-      <div role="group" aria-label="Filter by status" className="mt-6 flex flex-wrap gap-2">
+      {only ? <Button type="button" variant="outline" className="mt-6 h-11" onClick={showAll}>Show all inquiries</Button> : <div role="group" aria-label="Filter by status" className="mt-6 flex flex-wrap gap-2">
         {FILTERS.map((item) => (
           <button key={item.key} type="button" aria-pressed={filter === item.key} onClick={() => choose(item.key)} className={chip(filter === item.key)}>
             {item.label}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className="mt-6">
         {inquiries.length === 0 ? (
@@ -106,7 +115,7 @@ export function SupplierInquiriesPage() {
               const next = item.status === 'new' ? 'viewed' : item.status === 'viewed' ? 'responded' : item.status === 'responded' ? 'closed' : null
               const nextLabel = item.status === 'new' ? 'Mark as viewed' : item.status === 'viewed' ? 'Mark as responded' : 'Close inquiry'
               return (
-                <li key={item.id} className="rounded-lg border border-border p-5">
+                <li key={`${item.id}${only ?? ''}`} className="rounded-lg border border-border p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h3 className="font-semibold">{item.contact.name}</h3>
@@ -132,6 +141,10 @@ export function SupplierInquiriesPage() {
                   {item.status === 'closed' && item.outcome && (
                     <p className="mt-3 text-sm text-muted-foreground">Outcome: {item.outcome.replaceAll('_', ' ')}</p>
                   )}
+
+                  {item.thread
+                    ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only} />
+                    : <p className="mt-4 text-sm text-muted-foreground">Sent without an account, so reply by phone, email or Messenger.</p>}
 
                   {next && (
                     <div className="mt-5 flex justify-end">

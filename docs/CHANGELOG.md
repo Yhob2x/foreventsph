@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-2.6 Inquiry messages
+
+### Decided
+- Owner override of rule 10 for this work. **Provisional defaults, owner to confirm:** 30 saved messages an hour per account (the value API_DOCUMENTATION already proposed); one notice until the other side opens the thread; no new messages once the inquiry is closed, the supplier is suspended or the customer account is not active.
+- **Proposal for OD-11:** on account purge the messages follow their inquiry (Q-05): the supplier keeps the thread and only the link to the account is cleared. No retention period was set.
+
+### Added
+- Customers and suppliers exchange short text messages inside an inquiry (**Messages** on `/account/inquiries` and the supplier's Inquiries tab). Up to 2,000 characters, no files. Inquiries sent without an account have no messages.
+- In-app notice to the other side, without the message text and without email (OD-16). It opens that one inquiry (`?inquiry=` on both lists).
+- **Report message** for messages received. Admin Reports shows who sent it; the text loads only through **Read message**, which is audited. New action **Remove message**: both sides see "Message removed by foreventsPh". A supplier can be suspended only for a message the supplier sent.
+- `/me/export`: messages under each inquiry, `message_id` on filed reports.
+- Migration `2026_12_23_190000_create_inquiry_messages_table` (additive: `inquiry_messages`, `content_reports.inquiry_message_id`). Not run on the local database.
+- Tests: `InquiryMessagesApiTest` (16), message secrets in `Phase2LeakageApiTest`, `inquiry-messages.test.tsx` (7), one admin reports test, and a message exchange in E2E-08.
+
 ## 2026-12-23 - Admin UI polish (owner request)
 
 ### Changed

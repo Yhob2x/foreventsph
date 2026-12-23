@@ -37,6 +37,8 @@ class SupplierInquiryResource extends JsonResource
             'responded_at' => $inquiry->responded_at?->toISOString(),
             'closed_at' => $inquiry->closed_at?->toISOString(),
             'created_at' => $inquiry->created_at?->toISOString(),
+            // Messages with the customer (WP-2.6); null for a guest inquiry.
+            'thread' => $inquiry->threadSummary(),
         ];
     }
 }

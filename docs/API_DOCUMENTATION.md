@@ -151,7 +151,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `uploads` | authenticated user id (IP fallback) | 10/min [implemented WP-1.6] | 1 |
 | `reports` | IP **and** signed-in user | 5/hour each [implemented WP-2.11] | 2 |
 | `contact` (site contact form) | IP | 5/hour | 1 |
-| `inquiry-messages` | user | 30/hour | 2 |
+| `inquiry-messages` | user | 30/hour; only saved messages count [implemented WP-2.6; provisional default, owner to confirm] | 2 |
 | `event-requests` | user | 5/day | 2 |
 | `proposals` | supplier | 60/day | 3 |
 | `payments` / `credits` | supplier | 10/min | 4 |
@@ -323,8 +323,8 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 | GET | `/auth/email/verify/{user}/{hash}` | signed query (`expires`, `signature`) | `200` `{ message, already_verified }`; no session needed | `403` (bad signature or hash), `404` |
 | GET | `/me` | — | `200` `{ data: Me }` | `401`, `403 ACCOUNT_SUSPENDED` |
 | PATCH | `/me` | `name` (2–100), `mobile_number?` (`09XXXXXXXXX` or `+639XXXXXXXXX`; spaces and dashes removed; empty clears it). Email is not editable (comes from Google) | `200` `{ data: Me }` (WP-2.1) | `401`, `422` |
-| GET | `/me/export` | — | `200` `{ data: { exported_at, account, profile, interests, favorites, appreciations: [{ photo_id, supplier, appreciated_at }], inquiries: [{ id, supplier, contact_name, contact_email, contact_mobile, event_type, event_date, location, guest_count, budget, message, status, sent_at }], event_requests, notifications: [{ type, title, body, read_at, created_at }], content_reports: [{ id, target_type, supplier, photo_id, reason, details, reporter_email, status, reported_at }], businesses } }` with `Content-Disposition: attachment`; audit `account.data_exported` (WP-2.1; appreciations WP-2.3; inquiries WP-2.6, a spam-flagged one shows status `new`; notifications and content reports filed while signed in WP-2.9, never the admin's resolution note). The 30-day purge deletes the user's appreciations and lowers the photos' counts, clears `customer_user_id` on their inquiries (the supplier keeps the inquiry, Q-05) and clears `reporter_user_id` and `reporter_email` on reports they filed | `401` |
-| GET | `/me/inquiries` | `page?` | `200` `{ data: [{ id (inquiry ULID), supplier: { name, slug (null when no longer listed), logo_url (null when none or not listed) }, event_type, event_date, created_at, status: sent\|seen\|replied\|closed }], meta: { current_page, last_page, per_page (20), total } }`, newest first, own rows only (WP-2.6). Status mapping `new→sent`, `viewed→seen`, `responded→replied`, `closed→closed`; spam-flagged rows show `sent`. Never returns IP hash, spam fields, outcome or contact details | `401`, `403 ACCOUNT_SUSPENDED` |
+| GET | `/me/export` | — | `200` `{ data: { exported_at, account, profile, interests, favorites, appreciations: [{ photo_id, supplier, appreciated_at }], inquiries: [{ id, supplier, contact_name, contact_email, contact_mobile, event_type, event_date, location, guest_count, budget, message, status, sent_at, messages: [{ id, from, body, removed, sent_at }] }], event_requests, notifications: [{ type, title, body, read_at, created_at }], content_reports: [{ id, target_type, supplier, photo_id, message_id, reason, details, reporter_email, status, reported_at }], businesses } }` with `Content-Disposition: attachment`; audit `account.data_exported` (WP-2.1; appreciations WP-2.3; inquiries WP-2.6, a spam-flagged one shows status `new`; notifications and content reports filed while signed in WP-2.9, never the admin's resolution note). The 30-day purge deletes the user's appreciations and lowers the photos' counts, clears `customer_user_id` on their inquiries (the supplier keeps the inquiry, Q-05) and clears `reporter_user_id` and `reporter_email` on reports they filed, and clears `sender_user_id` on inquiry messages they sent (§5.12a) | `401` |
+| GET | `/me/inquiries` | `page?`, `inquiry?` (ULID; narrows the list to one, used by message notices) | `200` `{ data: [{ id (inquiry ULID), supplier: { name, slug (null when no longer listed), logo_url (null when none or not listed) }, event_type, event_date, created_at, status: sent\|seen\|replied\|closed, thread: { total, unread, can_send } }], meta: { current_page, last_page, per_page (20), total } }`, newest first, own rows only (WP-2.6). Status mapping `new→sent`, `viewed→seen`, `responded→replied`, `closed→closed`; spam-flagged rows show `sent`. Never returns IP hash, spam fields, outcome or contact details | `401`, `403 ACCOUNT_SUSPENDED` |
 | PUT | `/me/interests` | `categories: string[]` (active category slugs, max 20; `[]` clears) | `200` `{ data: Me }`; replaces the set. Targets only the user's own "For you" feed (WP-2.1) | `401`, `422` |
 | DELETE | `/me` | `confirm: true` | `204`; status `deactivated`, `deletion_requested_at` set, signed out; audit `account.deletion_requested`. Live event requests are cancelled at once, so their leads and pending proposals expire (WP-3.6). `account:purge-deleted` (daily) anonymizes and soft-deletes the account 30 days later; audit `account.purged` (WP-2.1) | `401`, `409 SUPPLIER_ACCOUNT` (member of a supplier business), `409 ADMIN_ACCOUNT`, `422` |
 
@@ -492,11 +492,11 @@ The supplier inbox endpoints are implemented as the first WP-1.10 increment. All
 
 | Method | Path | Query / body | Success |
 |---|---|---|---|
-| GET | /supplier/businesses/{supplier}/inquiries | Optional status (new, viewed, responded, closed), page, and per_page (1–50; default 20). The inbox's status chips and paging use these (WP-2.3a) | 200 paginated data and meta |
+| GET | /supplier/businesses/{supplier}/inquiries | Optional status (new, viewed, responded, closed), inquiry (ULID; narrows the list to one), page, and per_page (1–50; default 20). The inbox's status chips and paging use these (WP-2.3a) | 200 paginated data and meta |
 | GET | /supplier/businesses/{supplier}/inquiries/{inquiry} | Inquiry ULID scoped to the supplier; spam-flagged records are hidden | 200 data; 404 if not visible or not owned by this supplier |
 | PATCH | /supplier/businesses/{supplier}/inquiries/{inquiry} | status: viewed, responded or closed; optional outcome only when closing | 200 data; 422 for invalid transition |
 
-The supplier resource is an explicit allowlist. It returns customer contact and inquiry/event details only to accepted members of the addressed supplier, and omits sequential IDs, IP hashes, spam score and consent internals. Status changes are transactionally locked and audited without recording customer contact values. The enforced transition sequence is new → viewed → responded → closed. Tests cover supplier isolation, unverified inquiry visibility, spam exclusion, private-field leakage, status transitions and audit records.
+The supplier resource is an explicit allowlist. It returns customer contact and inquiry/event details only to accepted members of the addressed supplier, and omits sequential IDs, IP hashes, spam score and consent internals. Status changes are transactionally locked and audited without recording customer contact values. The enforced transition sequence is new → viewed → responded → closed. Each row also has `thread: { total, unread, can_send }`, or `null` for an inquiry sent without an account (§5.12a). Tests cover supplier isolation, unverified inquiry visibility, spam exclusion, private-field leakage, status transitions and audit records.
 
 Public guest submission is now implemented at `POST /suppliers/{slug}/inquiries` (§5.12). It is guest-accessible, limited by the named `inquiries` limiter, validates the published supplier and submitted fields, captures the active versioned consent, hashes the source IP, and applies a spam heuristic. Customer email and mobile are optional because the primary contact handoff is Messenger. The public profile exposes a derived `contact.messenger_url` only when the stored Facebook URL has a supported Page-username format. The React profile now opens the inquiry dialog; successful submissions are saved, formatted and copied to the clipboard, then Messenger is opened when browser permissions allow. The customer must still paste and tap Send. The supplier inbox continues to show non-spam inquiries without customer email/OTP verification. No customer email notification is required.
 
@@ -510,20 +510,42 @@ The route accepts guests, but only for publicly eligible suppliers with a conver
 
 The endpoint validates and stores consent against the current `inquiry.share_with_supplier` consent version, keeps `contact_verified_at` null, hashes the request IP with the application key, applies the named `inquiries` limiter and flags suspicious submissions as spam. Spam-flagged rows are excluded from the supplier inbox; no manual spam-review queue is part of this increment. No customer email verification or email notification is used. The client copies a formatted summary and opens Messenger; the customer manually pastes and sends. Clipboard and popup failures have a visible manual fallback. The seeded consent wording remains draft pending OD-11 legal/DPO review; do not enable real customer use until that gate is approved.
 
+### 5.12a Inquiry messages — implemented (WP-2.6)
+
+A short text exchange inside one inquiry (MASTER_BLUEPRINT §9.3), not a general chat.
+
+| Method | Path | Access | Body / query | Success | Errors |
+|---|---|---|---|---|---|
+| GET | `/me/inquiries/{inquiry}/messages` | the linked customer | `page?` | `200` list + `meta` | `401`, `404` |
+| POST | `/me/inquiries/{inquiry}/messages` | the linked customer, `throttle:inquiry-messages` | `body` (required, max 2000) | `201` message | `401`, `404`, `409 INQUIRY_MESSAGES_CLOSED`, `422`, `429` |
+| GET | `/supplier/businesses/{supplier}/inquiries/{inquiry}/messages` | accepted members | `page?` | `200` list + `meta` | `401`, `403` (no supplier role), `404` |
+| POST | `/supplier/businesses/{supplier}/inquiries/{inquiry}/messages` | accepted members, `throttle:inquiry-messages` | `body` (required, max 2000) | `201` message | as above, `409`, `422`, `429` |
+
+- Message: `{ id (ULID), from: customer\|supplier, body, removed, created_at }`. `meta` is the usual paging (30 per page, newest first) plus `can_send`. Never the member who typed it, and never whether the other side has read it.
+- `InquiryMessagePolicy`: only the customer in `customer_user_id` and accepted members of the addressed supplier; everyone else, admins included, gets `404` (or `403` on supplier routes without the supplier role). Spam-flagged inquiries are `404` for the supplier.
+- `can_send` is false, and sending is `409`, when the inquiry is closed or spam-flagged, was sent without an account, the customer account is not active, or the supplier is suspended or deleted. Existing messages stay readable.
+- Text only: `attachments` or any uploaded file is `422` on `attachments` (US-M18-02).
+- Reading marks the other side's messages read (`thread.unread` in the lists). Sending never changes the inquiry status or the response rate; "responded" stays the supplier's own mark.
+- Notice `inquiry.message` to the other side, in-app only, without the text; one until that side opens the thread. It links to the inquiry (`?inquiry={ulid}`).
+- Report: `POST /reports` with `target_type: inquiry_message` (§5.13). A removed message stays in the thread with `removed: true` and `body: null`.
+- `/me/export`: both sides' messages under each inquiry, oldest first; a removed message keeps its text only for the person who wrote it. `account:purge-deleted` clears `sender_user_id`; the messages follow the inquiry, which the supplier keeps (Q-05; **proposal, OD-11 to confirm**).
+
 ### 5.13 Content reports — implemented (WP-2.11)
 
 | Method | Path | Access | Body / query | Success |
 |---|---|---|---|---|
-| POST | `/reports` | public (optional session user), `throttle:reports` | `target_type` (`portfolio_item` \| `supplier`), `target` (item ULID or supplier slug), `reason` (`copyright`, `impersonation`, `inappropriate`, `spam`, `fraud`, `other`), `details` (max 1000; required when `reason=other`), `reporter_email` (optional) | `202` `{ data: { message: "Thanks — an admin will review this." } }` |
+| POST | `/reports` | public (optional session user), `throttle:reports` | `target_type` (`portfolio_item` \| `supplier` \| `inquiry_message`), `target` (item or message ULID, or supplier slug), `reason` (`copyright`, `impersonation`, `inappropriate`, `spam`, `fraud`, `other`), `details` (max 1000; required when `reason=other`), `reporter_email` (optional) | `202` `{ data: { message: "Thanks — an admin will review this." } }` |
 | GET | `/admin/reports?status=open\|in_review\|actioned\|dismissed&page=` | `suppliers.moderate` | default `open`; 20 per page, newest first | `200` list + `meta` |
+| GET | `/admin/reports/{report:ulid}/message` | `suppliers.moderate` | — | `200` `{ data: { body } }`: the reported message only; every read is audited (WP-2.6); `404` for other targets |
 | POST | `/admin/reports/{report:ulid}/dismiss` | `suppliers.moderate` | `note` (5–2000) | `200` `{ data: { resolved_count } }` |
-| POST | `/admin/reports/{report:ulid}/action` | `suppliers.moderate` | `action` (`remove_item` \| `suspend_supplier`), `note` (5–2000) | `200` `{ data: { resolved_count } }` |
+| POST | `/admin/reports/{report:ulid}/action` | `suppliers.moderate` | `action` (`remove_item` \| `remove_message` \| `suspend_supplier`), `note` (5–2000) | `200` `{ data: { resolved_count } }` |
 
-- Only publicly visible targets can be reported (`PortfolioItem::publiclyVisible`, `Supplier::publiclyEligible`); anything else is `404`.
+- Only publicly visible targets can be reported (`PortfolioItem::publiclyVisible`, `Supplier::publiclyEligible`); anything else is `404`. An inquiry message can be reported only by a signed-in party who received it (WP-2.6): `403` for a message from their own side, `404` for everyone else.
 - A signed-in active user is stored as `reporter_user_id` and, without `reporter_email`, their account email. The IP is stored as an HMAC (app key), like inquiries.
 - A repeat from the same reporter (user id or IP hash) on a target that still has an unresolved report returns `202` without a second row. No email is sent.
-- List rows: `id` (ULID), `status`, `reason`, `details`, `reporter_email` (admins only), `created_at`, `resolved_at`, `resolution_note`, `open_reports_on_target`, `target { type, supplier { id, name, slug, status }, item { id, type, caption, thumb_url, moderation_status } | null }`. No sequential ids, no IP hash.
+- List rows: `id` (ULID), `status`, `reason`, `details`, `reporter_email` (admins only), `created_at`, `resolved_at`, `resolution_note`, `open_reports_on_target`, `target { type, supplier { id, name, slug, status }, item { id, type, caption, thumb_url, moderation_status } | null, message { id, from, sent_at, removed } | null }`. The list never holds the message text. No sequential ids, no IP hash.
 - Resolving sets `status`, `resolved_by_user_id`, `resolved_at`, `resolution_note` on this report **and every other unresolved report on the same target**, in one transaction. `remove_item` (photo/video reports only, else `422 NOT_A_PORTFOLIO_ITEM`) sets the item's `moderation_status = removed`, so it leaves the feed and profile. `suspend_supplier` calls the existing suspend transition (`SupplierVerificationService::publicationDecision`) with the note as reason; an already suspended supplier is left as is. A resolved report returns `409 REPORT_ALREADY_RESOLVED`.
+- `remove_message` (message reports only, else `422 NOT_A_MESSAGE`) soft-deletes the message and sends the sender's side `inquiry.message_removed`, without the note or the reporter. `suspend_supplier` on a message the customer sent is `422 NOT_SENT_BY_SUPPLIER`. Audit: `inquiry_message.removed`, `content_report.message_viewed` (ids only, never the text).
 - Audit: `content_report.dismissed` / `content_report.actioned` (action, target type, supplier id, item id, resolved report ids), `portfolio.removed`, and `supplier.suspended` from the existing flow. No reporter email.
 - The supplier's own portfolio list already returns `moderation_status`; a removed item shows "Removed by foreventsPh" and keeps its cap slot until deleted. Suppliers never see reports or reporters.
 
@@ -692,7 +714,7 @@ Database channel on the existing `notifications` table; **no email** (OD-16 open
 | POST | `/me/notifications/{id}/read` | — | `204` | `404` (not yours or unknown) |
 | POST | `/me/notifications/read-all` | — | `204` | `401`, `403` |
 
-- Types: supplier members (active, accepted) get `inquiry.received` (not for spam-flagged inquiries), `supplier.published|unpublished|rejected|suspended|reinstated`, `verification.verified|needs_info|rejected|revoked`, `portfolio.removed`. Linked active customers get `inquiry.seen`, `inquiry.replied`, `event_request.closed` (also for a spam rejection), `event_request.expired`.
+- Types: supplier members (active, accepted) get `inquiry.received` (not for spam-flagged inquiries), `supplier.published|unpublished|rejected|suspended|reinstated`, `verification.verified|needs_info|rejected|revoked`, `portfolio.removed`, `inquiry.message`, `inquiry.message_removed`. Linked active customers get `inquiry.seen`, `inquiry.replied`, `inquiry.message`, `inquiry.message_removed` (WP-2.6), `event_request.closed` (also for a spam rejection), `event_request.expired`.
 - `data` holds the type, display text (business name at most) and a relative link. Never contact details, messages, budgets, notes, admin reasons or IPs.
 - Retention: `model:prune` (daily) deletes read notifications older than 90 days and all older than 180 days (`App\Models\Notification`). `account:purge-deleted` deletes the user's notifications.
 
@@ -760,7 +782,7 @@ The register, login, logout, password-reset, verification and `GET /me` rows are
 | POST | `/me/event-requests/{eventRequest}/close` | Mark done | customer (owner) | M17 | 2 |
 | GET | `/me/inquiries` | Inquiries sent while signed in — **implemented (WP-2.6), see §5 account table** | any signed-in user (only customer-linked rows exist) | M18 | 2 |
 | GET | `/me/inquiries/{inquiry}` | Inquiry detail | customer (party) | M18 | 2 |
-| GET / POST | `/me/inquiries/{inquiry}/messages` | Read / send short text message (no attachments) | customer (party, throttle `inquiry-messages`) | M18 | 2 |
+| GET / POST | `/me/inquiries/{inquiry}/messages` | Read / send short text message (no attachments) — **implemented (WP-2.6), §5.12a** | customer (party, throttle `inquiry-messages`) | M18 | 2 |
 | POST | `/me/inquiries/{inquiry}/outcome` | Self-report outcome (`booked`, `not_booked`, …) for analytics | customer (party) | M18 | 2 |
 | GET | `/me/event-requests/{eventRequest}/proposals` | Side-by-side comparison per category | customer (owner) | M24 | 3 |
 | GET | `/me/proposals/{proposal}` | Proposal detail (marks `viewed`) | customer (recipient) | M23 | 3 |
@@ -812,7 +834,7 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | GET | `/supplier/businesses/{supplier}/inquiries` | Inquiry inbox (`?status=`) | supplier-member | M07 / M18 | 1 |
 | GET | `/supplier/businesses/{supplier}/inquiries/{inquiry}` | Inquiry detail incl. contact the customer chose to send (marks `viewed`) | supplier-member | M07 / M18 | 1 |
 | PATCH | `/supplier/businesses/{supplier}/inquiries/{inquiry}` | Status (`responded`, `closed`) + outcome | supplier-member | M18 | 1 |
-| GET / POST | `/supplier/businesses/{supplier}/inquiries/{inquiry}/messages` | Inquiry messages | supplier-member (throttle) | M18 | 2 |
+| GET / POST | `/supplier/businesses/{supplier}/inquiries/{inquiry}/messages` | Inquiry messages — **implemented (WP-2.6), §5.12a** | supplier-member (throttle) | M18 | 2 |
 | GET | `/supplier/businesses/{supplier}/dashboard` | Overview counters (new inquiries, leads, profile completeness) | supplier-member | M20 | 2 |
 | GET / POST / DELETE | `/supplier/businesses/{supplier}/members[/{member}]` | Staff accounts [TBD OD-10] | supplier-owner | M09 | 2+ |
 | GET | `/supplier/businesses/{supplier}/leads` | Lead inbox (lead distributions, `?status=`) | supplier-member | M22 | 3 |

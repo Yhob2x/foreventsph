@@ -368,8 +368,8 @@ test('E2E-06 (WP-2.1) customer edits settings, downloads their data and deletes 
   await expect(page).toHaveURL(/\/sign-in\?redirect=/)
 })
 
-test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: supplier marks it viewed and replied, customer sees the status and notifications', async ({ page, context }) => {
-  // Inquiry messages are not built (WP-2.6), so this covers the inquiry status loop and in-app notifications instead.
+test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: both sides exchange messages, the customer sees the status and notifications', async ({ page, context }) => {
+  test.slow() // four sign-ins and two-way messages: longer than the default limit on a busy machine
   const name = `E2E-08 ${test.info().project.name}`
   await open(page, 'customer', '/suppliers/sample-studio-0')
   await page.getByRole('button', { name: 'Message supplier' }).click()
@@ -386,9 +386,46 @@ test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: supplier marks it view
   await signIn(page, 'supplier')
   await page.goto('/supplier/sample-studio-0/inquiries')
   const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) })
+  await page.getByRole('button', { name: 'Hide checklist' }).click() // it floats over the card's buttons
   await card.getByRole('button', { name: 'Mark as viewed' }).click()
   await card.getByRole('button', { name: 'Mark as responded' }).click()
   await expect(card.getByText('Responded', { exact: true })).toBeVisible()
+  const pageScrollsSideways = () => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+  const question = `Is a half-day package fine for you? ${name} ${'x'.repeat(120)}`
+  await card.getByRole('button', { name: 'Messages' }).click()
+  await card.getByLabel('Write a message').fill(question)
+  await card.getByRole('button', { name: 'Send message' }).click()
+  await expect(card.getByRole('listitem').filter({ hasText: question })).toBeVisible()
+  await expect(card.getByLabel('Write a message')).toHaveValue('')
+  expect(await pageScrollsSideways()).toBe(false)
+
+  // The customer opens the notice, which holds no message text, reads the message and answers.
+  await signIn(page, 'customer')
+  await page.goto('/account/notifications')
+  const notice = page.getByRole('listitem').filter({ hasText: 'New message on an inquiry' }).first()
+  await expect(notice).not.toContainText('half-day')
+  await notice.getByRole('link', { name: 'Open' }).click()
+  await expect(page).toHaveURL(/\/account\/inquiries\?inquiry=/)
+  const thread = page.getByRole('region', { name: 'Messages with Sample Studio' })
+  await expect(thread.getByText(question)).toBeVisible()
+  await expect(thread.getByRole('button', { name: 'Report message' })).toHaveCount(1)
+  await thread.getByLabel('Write a message').fill(`Yes, half-day is fine. ${name}`)
+  await thread.getByRole('button', { name: 'Send message' }).click()
+  await expect(thread.getByRole('listitem').filter({ hasText: `Yes, half-day is fine. ${name}` })).toBeVisible() // the list, not the text box
+  expect(await pageScrollsSideways()).toBe(false)
+
+  await signIn(page, 'supplier')
+  await page.goto('/supplier/sample-studio-0/inquiries')
+  await page.getByRole('button', { name: 'Hide checklist' }).click()
+  await card.getByRole('button', { name: /Messages \(2\)\s*1 new/ }).click()
+  await expect(card.getByText(`Yes, half-day is fine. ${name}`)).toBeVisible()
+
+  // Another supplier's owner cannot reach the thread.
+  const threadUrl = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name).find((url) => url.includes('/messages?page=')))
+  expect(threadUrl).toBeTruthy()
+  await signIn(page, 'rival')
+  await page.goto('/')
+  expect(await page.evaluate(async (url) => (await fetch(url, { headers: { Accept: 'application/json' } })).status, threadUrl!)).toBe(404)
 
   await signIn(page, 'customer')
   await page.goto('/account/inquiries')

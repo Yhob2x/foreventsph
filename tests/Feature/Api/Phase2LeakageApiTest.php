@@ -52,6 +52,8 @@ class Phase2LeakageApiTest extends TestCase
         'SECRET-REPORT-DETAILS',
         'SECRET-RESOLUTION-NOTE',
         'SECRET-ADMIN-NOTE',
+        'SECRET-MESSAGE-CUSTOMER',
+        'SECRET-MESSAGE-SUPPLIER',
     ];
 
     /** Values the first customer may see about themselves, but only in their own /me responses. */
@@ -60,7 +62,7 @@ class Phase2LeakageApiTest extends TestCase
     /** Internal keys that never appear even in the customer's own /me responses. */
     private const INTERNAL_KEYS = [
         'ip_hash', 'reporter_ip_hash', 'visitor_hash', 'spam_score', 'is_spam_flagged', 'outcome', 'admin_note', 'admin_notes',
-        'resolution_note', 'resolved_by_user_id', 'reporter_user_id', 'customer_user_id', 'user_id', 'consent_text_id', 'anonymized_at',
+        'resolution_note', 'resolved_by_user_id', 'reporter_user_id', 'customer_user_id', 'sender_user_id', 'user_id', 'consent_text_id', 'anonymized_at',
         'supplier_id', 'password', 'remember_token', 'google_id',
     ];
 
@@ -73,6 +75,8 @@ class Phase2LeakageApiTest extends TestCase
         // WP-2.5, WP-2.8, WP-2.11 private columns.
         'reporter_email', 'reporter_user_id', 'reporter_ip_hash', 'resolution_note', 'resolved_by_user_id', 'visitor_hash',
         'spam_score', 'is_spam_flagged', 'outcome', 'budget', 'budget_total', 'anonymized_at', 'customer', 'reports', 'google_id',
+        // WP-2.6 inquiry messages.
+        'sender_user_id', 'sender_role', 'thread', 'messages',
     ];
 
     private Supplier $supplier;
@@ -138,6 +142,7 @@ class Phase2LeakageApiTest extends TestCase
             'message' => 'SECRET-EVENT-DETAILS',
             'consent' => true,
         ])->assertCreated();
+        $this->postJson('/api/v1/me/inquiries/'.SupplierInquiry::query()->sole()->ulid.'/messages', ['body' => 'SECRET-MESSAGE-CUSTOMER'])->assertCreated();
         // An event request (WP-2.5): no supplier and no public endpoint may show it in Phase 2.
         $this->postJson('/api/v1/me/event-requests', [
             'categories' => ['photography'], 'event_type' => 'wedding', 'event_date' => now()->addMonth()->toDateString(),
@@ -149,6 +154,7 @@ class Phase2LeakageApiTest extends TestCase
 
         // The supplier marks the inquiry seen (customer notification); an admin closes the request and dismisses the guest's report.
         $this->actingAs($owner)->patchJson("{$business}/inquiries/".SupplierInquiry::query()->sole()->ulid, ['status' => 'viewed'])->assertOk();
+        $this->postJson("{$business}/inquiries/".SupplierInquiry::query()->sole()->ulid.'/messages', ['body' => 'SECRET-MESSAGE-SUPPLIER'])->assertCreated();
         $this->actingAs($admin)->postJson('/api/v1/admin/event-requests/'.EventRequest::query()->sole()->ulid.'/close', ['note' => 'SECRET-ADMIN-NOTE'])->assertOk();
         $this->postJson('/api/v1/admin/reports/'.ContentReport::whereNull('reporter_user_id')->sole()->ulid.'/dismiss', ['note' => 'SECRET-RESOLUTION-NOTE'])->assertOk();
         // Start each test as a fresh browser: no guard user, no session.
@@ -308,9 +314,10 @@ class Phase2LeakageApiTest extends TestCase
         $this->assertSame([$this->supplier->slug], array_column($data['favorites'], 'slug'));
         $this->assertSame([$this->photo->ulid], array_column($data['appreciations'], 'photo_id'));
         $this->assertSame('SECRET-EVENT-DETAILS', $data['inquiries'][0]['message']);
+        $this->assertSame(['SECRET-MESSAGE-CUSTOMER', 'SECRET-MESSAGE-SUPPLIER'], array_column($data['inquiries'][0]['messages'], 'body'));
         $this->assertSame('SECRET-REQUEST-NOTES', $data['event_requests'][0]['notes']);
-        // Notifications (inquiry seen, request closed) and the report the customer filed; not the guest's report.
-        $this->assertEqualsCanonicalizing(['inquiry.seen', 'event_request.no_match', 'event_request.closed'], array_column($data['notifications'], 'type'));
+        // Notifications (inquiry seen, new message, request closed) and the report the customer filed; not the guest's report.
+        $this->assertEqualsCanonicalizing(['inquiry.seen', 'inquiry.message', 'event_request.no_match', 'event_request.closed'], array_column($data['notifications'], 'type'));
         $this->assertCount(1, $data['content_reports']);
         $this->assertSame(['portfolio_item', $this->photo->ulid, 'copyright', 'customer-secret@example.test', 'open'], [
             $data['content_reports'][0]['target_type'], $data['content_reports'][0]['photo_id'], $data['content_reports'][0]['reason'],
@@ -344,6 +351,8 @@ class Phase2LeakageApiTest extends TestCase
         $this->actingAs($this->user('customer', 'other-customer@example.test', 'Other Customer'));
         $this->getJson('/api/v1/me/favorites')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/me/inquiries')->assertOk()->assertJsonCount(0, 'data');
+        $thread = $this->getJson('/api/v1/me/inquiries/'.SupplierInquiry::query()->sole()->ulid.'/messages')->assertNotFound();
+        $this->assertNoSecrets($thread, 'inquiry messages');
         $this->getJson('/api/v1/me/event-requests')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/me/notifications/unread-count')->assertOk()->assertJsonPath('data.unread', 0);
@@ -369,8 +378,8 @@ class Phase2LeakageApiTest extends TestCase
     public function test_supplier_notifications_carry_no_inquiry_or_request_details(): void
     {
         $this->actingAs($this->supplier->members()->sole());
-        $response = $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.type', 'inquiry.received');
+        $response = $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(2, 'data');
+        $this->assertEqualsCanonicalizing(['inquiry.received', 'inquiry.message'], $response->json('data.*.type'));
         $this->assertNoSecrets($response, '/api/v1/me/notifications');
         $this->assertNoPrivateKeys($response->json(), '/api/v1/me/notifications');
     }

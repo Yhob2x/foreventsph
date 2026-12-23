@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Enums\InquiryMessageSender;
 use App\Enums\InquiryOutcome;
 use App\Enums\InquiryStatus;
+use App\Enums\SupplierStatus;
+use App\Enums\UserStatus;
 use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -40,6 +45,55 @@ class SupplierInquiry extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    /**
+     * The signed-in customer who sent it; null for guests and purged accounts.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'customer_user_id');
+    }
+
+    /** @return HasMany<InquiryMessage, $this> */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(InquiryMessage::class);
+    }
+
+    /**
+     * Whether either side may still write (WP-2.6): never for guests, closed or spam-flagged inquiries, or
+     * when one side is gone (customer account not active, supplier suspended or deleted).
+     */
+    public function acceptsMessages(): bool
+    {
+        return $this->status !== InquiryStatus::Closed
+            && ! $this->is_spam_flagged
+            && $this->customer?->status === UserStatus::Active
+            && $this->supplier !== null
+            && ! $this->supplier->trashed()
+            && $this->supplier->status !== SupplierStatus::Suspended;
+    }
+
+    /** Loads what threadSummary() needs, counting unread messages for the side that reads the list. */
+    public function scopeWithThread(Builder $query, InquiryMessageSender $reader): void
+    {
+        $query->with('customer')->withCount([
+            'messages as thread_total',
+            'messages as thread_unread' => fn (Builder $q) => $q->where('sender_role', $reader->other())->whereNull('read_at'),
+        ]);
+    }
+
+    /** @return array{total: int, unread: int, can_send: bool}|null null when there is no thread (guest inquiry) */
+    public function threadSummary(): ?array
+    {
+        if ($this->customer_user_id === null && $this->thread_total === 0) {
+            return null;
+        }
+
+        return ['total' => $this->thread_total, 'unread' => $this->thread_unread, 'can_send' => $this->acceptsMessages()];
     }
 
     /** @return BelongsTo<ConsentText, $this> */

@@ -111,6 +111,11 @@ class AppServiceProvider extends ServiceProvider
             return $limits;
         });
 
+        // Inquiry messages (WP-2.6): provisional default, owner to confirm. Only saved messages count.
+        RateLimiter::for('inquiry-messages', fn (Request $request) => Limit::perHour(30)
+            ->by('inquiry-messages:'.self::limiterKey((string) $request->user()?->id))
+            ->after(fn ($response) => $response->getStatusCode() === 201));
+
         RateLimiter::for('verification-resend', fn (Request $request) => Limit::perHour(6)
             ->by('verification:'.($request->user()?->id ?: self::limiterKey((string) $request->ip()))));
 

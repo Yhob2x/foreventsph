@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\InquiryMessageSender;
 use App\Enums\InquiryStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreInquiryMessageRequest;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
+use App\Services\Inquiries\InquiryMessageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,8 +21,11 @@ class MyInquiryController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $filters = $request->validate(['inquiry' => ['sometimes', 'string', 'max:26'], 'page' => ['sometimes', 'integer', 'min:1']]);
         $page = SupplierInquiry::query()
             ->where('customer_user_id', $request->user()->id)
+            ->when($filters['inquiry'] ?? null, fn ($q, string $ulid) => $q->where('ulid', $ulid))
+            ->withThread(InquiryMessageSender::Customer)
             ->with(['eventType', 'supplier' => fn ($q) => $q->withTrashed()->with('logo')])
             ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate(20);
@@ -44,6 +50,7 @@ class MyInquiryController extends Controller
                     'event_date' => $inquiry->event_date?->toDateString(),
                     'created_at' => $inquiry->created_at?->toIso8601String(),
                     'status' => $this->status($inquiry),
+                    'thread' => $inquiry->threadSummary(),
                 ];
             })->values(),
             'meta' => [
@@ -53,6 +60,22 @@ class MyInquiryController extends Controller
                 'total' => $page->total(),
             ],
         ]);
+    }
+
+    /** Messages with the supplier inside one inquiry (WP-2.6), newest first. */
+    public function messages(Request $request, string $inquiry, InquiryMessageService $messages): JsonResponse
+    {
+        return $messages->thread($this->own($request, $inquiry), InquiryMessageSender::Customer);
+    }
+
+    public function sendMessage(StoreInquiryMessageRequest $request, string $inquiry, InquiryMessageService $messages): JsonResponse
+    {
+        return $messages->send($this->own($request, $inquiry), $request->user(), InquiryMessageSender::Customer, $request->validated('body'));
+    }
+
+    private function own(Request $request, string $ulid): SupplierInquiry
+    {
+        return SupplierInquiry::query()->where('customer_user_id', $request->user()->id)->where('ulid', $ulid)->firstOrFail();
     }
 
     /** Customer-facing status. A spam-flagged inquiry reads as "sent" so the spam check is not revealed. */
