@@ -83,6 +83,7 @@ export function HomePage({ bestOfMonth }: HomeProps) {
             {!category && !q && activeFilters === 0 && !workSort && bestOfMonth && (
               <p className="pb-4">
                 <Link href={`/best-of/${bestOfMonth.month}`} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold hover:border-foreground">{bestOfMonth.title}</Link>
+                <Link href="/rankings" className="ml-2 inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold hover:border-foreground">Supplier rankings</Link>
               </p>
             )}
             {!category && !q && activeFilters === 0 && !workSort && <BestOfRow />}

@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\Admin\PromoCollectionController as AdminPromoCollec
 use App\Http\Controllers\Api\Admin\PromoTemplateController as AdminPromoTemplateController;
 use App\Http\Controllers\Api\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
+use App\Http\Controllers\Api\Admin\SupplierRankingController as AdminSupplierRankingController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
@@ -62,6 +63,7 @@ use App\Http\Controllers\Api\Supplier\ProposalController;
 use App\Http\Controllers\Api\Supplier\RecognitionController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Supplier\StatsController;
+use App\Http\Controllers\Api\Supplier\SupplierRankingController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
 use App\Http\Controllers\Api\Supplier\TeamController;
 use App\Http\Controllers\Api\SupplierInviteController;
@@ -191,6 +193,8 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/stats.csv', [StatsController::class, 'csv'])->name('stats.csv');
                 // Level and badges (recognition audit R-1).
                 Route::get('/{supplier:ulid}/recognition', RecognitionController::class)->name('recognition');
+                // Public ranks this business holds now (owner request 2026-12-24).
+                Route::get('/{supplier:ulid}/rankings', SupplierRankingController::class)->name('rankings');
                 // Plan and manual payments (WP-4.2).
                 Route::get('/{supplier:ulid}/billing', [BillingController::class, 'show'])->name('billing.show');
                 Route::post('/{supplier:ulid}/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
@@ -353,6 +357,10 @@ Route::prefix('v1')
                 Route::delete('/monthly-rankings/{month}/items/{item:ulid}/exclude', [AdminMonthlyRankingController::class, 'restore'])->name('monthly-rankings.restore');
                 Route::post('/monthly-rankings/{month}/publish', [AdminMonthlyRankingController::class, 'publish'])->name('monthly-rankings.publish');
                 Route::post('/monthly-rankings/{month}/unpublish', [AdminMonthlyRankingController::class, 'unpublish'])->name('monthly-rankings.unpublish');
+                // Supplier rankings review (owner request 2026-12-24): spike flags and exclusions.
+                Route::get('/rankings', [AdminSupplierRankingController::class, 'index'])->name('rankings.index');
+                Route::post('/rankings/exclusions', [AdminSupplierRankingController::class, 'exclude'])->name('rankings.exclude');
+                Route::delete('/rankings/exclusions/{supplier:ulid}', [AdminSupplierRankingController::class, 'restore'])->name('rankings.restore');
                 // Editorial spotlight (recognition audit R-3).
                 Route::get('/spotlight', [AdminEditorialPickController::class, 'index'])->name('spotlight.index');
                 Route::post('/spotlight', [AdminEditorialPickController::class, 'store'])->name('spotlight.store');

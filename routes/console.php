@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Supplier;
+use App\Services\Rankings\SupplierRankingService;
 use App\Services\Suppliers\ProfileCompleteness;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -20,3 +21,9 @@ Artisan::command('suppliers:refresh-completeness', function (ProfileCompleteness
         ->forceFill(['completeness_score' => $completeness->evaluate($supplier)['score']])->saveQuietly());
     $this->info('Completeness scores recomputed.');
 })->purpose('Recompute every supplier completeness score');
+
+// Ranking fairness (owner decision 2026-12-24): flags sudden jumps in counted appreciations for admin review; removes nothing.
+Artisan::command('rankings:flag-spikes', function (SupplierRankingService $rankings) {
+    $this->info('Flagged '.count($rankings->flagSpikes()).' supplier(s) for review.');
+})->purpose('Flag suppliers whose counted appreciations jumped this week');
+Schedule::command('rankings:flag-spikes')->hourly()->withoutOverlapping();

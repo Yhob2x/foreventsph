@@ -7,6 +7,7 @@ import { useNewCounts } from '@/components/supplier/new-counts'
 import { PublishCard } from '@/components/supplier/publish-card'
 import { DailyTrend } from '@/components/supplier/stats/daily-trend'
 import { InquiriesByPackage, TopWork } from '@/components/supplier/stats/plan-insights'
+import { RankingsCard } from '@/components/supplier/rankings-card'
 import { RecognitionSection } from '@/components/supplier/recognition-section'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -316,6 +317,7 @@ export function SupplierOverviewPage() {
           <GoLive businessId={business.id} />
           <NextStepsSection businessId={business.id} slug={business.slug} />
           <RecognitionSection businessId={business.id} slug={business.slug} />
+          <RankingsCard businessId={business.id} slug={business.slug} />
           <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} billing={billing.data} />
           <PlanSection businessId={business.id} />
           {billing.data && <UpgradeBand billing={billing.data} slug={business.slug} />}
