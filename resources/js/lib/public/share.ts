@@ -21,9 +21,6 @@ export async function shareLink(title: string, url: string, copyUrl = url): Prom
   return (await copyToClipboard(copyUrl)) ? 'Link copied' : 'Copy failed'
 }
 
-/** Facebook's own share window for a page; it reads the preview page's Open Graph tags. */
-export const facebookShareUrl = (url: string) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`
-
 /** The server's preview page: it carries Open Graph tags (Facebook does not run the app) and redirects to the profile. */
 export function supplierShareUrl(slug: string, photoId?: string) {
   return `${window.location.origin}/share/suppliers/${encodeURIComponent(slug)}${photoId ? `?photo=${encodeURIComponent(photoId)}` : ''}`

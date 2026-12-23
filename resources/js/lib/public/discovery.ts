@@ -26,7 +26,7 @@ export const supplierSchema = z.object({
   // Photos and video links (WP-2.10). A video has no image: it shows a placeholder tile and plays in the viewer.
   portfolio: z.array(z.object({ id: z.string().optional(), type: z.enum(['image', 'video_link']).default('image'), video: z.object({ provider: z.string(), embed_url: z.string().url() }).nullable().default(null), album: z.object({ id: z.string(), title: z.string() }).nullable().default(null), appreciations: z.number().int().nonnegative().default(0), views: z.number().int().nonnegative().default(0), appreciated: z.boolean().default(false), caption: z.string().nullable().optional(), alt_text: z.string().nullable().optional(), image_url: z.string().url().nullable(), srcset: z.string().nullable().optional(), width: z.number().nullable().optional(), height: z.number().nullable().optional() })).default([]),
   albums: z.array(z.object({ id: z.string(), title: z.string(), description: z.string().nullable(), event_type: z.object({ slug: z.string(), name: z.string() }).nullable(), location: z.string().nullable(), event_month: z.string().nullable(), category: z.object({ slug: z.string(), name: z.string() }).nullable(), cover: z.object({ url: z.string().url(), srcset: z.string().nullable() }).nullable(), items: z.array(z.string()), count: z.number().int(), layout: z.enum(['gallery', 'pairs']).default('gallery'), tags: z.array(z.string()).default([]) })).default([]),
-  logo_url: z.string().url().nullable().optional(), cover_url: z.string().url().nullable().optional(), cover_srcset: z.string().nullable().optional(), contact: contactSchema.default({}),
+  logo_url: z.string().url().nullable().optional(), cover_url: z.string().url().nullable().optional(), contact: contactSchema.default({}),
   // The active consent wording from the server; none means inquiries are closed for now.
   inquiry_consent: z.string().nullable().default(null),
   // WP-2.12: profile emphasis from the primary category, and details as stated by the supplier.
@@ -70,13 +70,6 @@ const cleanFilters = (filters: DiscoveryFilters) => ({
   page: filters.page ?? 1, per_page: 12,
 })
 export const listSuppliers = (filters: DiscoveryFilters = {}) => get('/suppliers', pageSchema, cleanFilters(filters))
-/** Suppliers of one category. Unlike `listSuppliers`, this list is not counted as a search in the admin insights. */
-export const listCategorySuppliers = (slug: string) => get(`/categories/${encodeURIComponent(slug)}/suppliers`, pageSchema, { per_page: 12 })
-/** Up to four others for "More in …": same town first, then the API's own (organic) order. */
-export function similarSuppliers(supplier: PublicSupplier, others: PublicSupplier[]): PublicSupplier[] {
-  const elsewhere = (other: PublicSupplier) => Number(!supplier.base_location || other.base_location?.slug !== supplier.base_location.slug)
-  return others.filter((other) => other.slug !== supplier.slug).sort((a, b) => elsewhere(a) - elsewhere(b)).slice(0, 4)
-}
 export const getSupplier = (slug: string) => get(`/suppliers/${encodeURIComponent(slug)}`, z.object({ data: supplierSchema }).transform(v => v.data))
 
 const inquiryResultSchema = z.object({ id: z.string().length(26), saved: z.boolean(), spam_flagged: z.boolean(), supplier_name: z.string(), messenger_url: z.string().url() })

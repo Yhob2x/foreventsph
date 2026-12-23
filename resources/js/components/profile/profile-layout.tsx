@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils'
 type ProfileLayoutProps = {
   name: string
   bannerUrl?: string | null
-  bannerSrcSet?: string | null
   /** Owner-only control over the banner (bottom-right), e.g. "Upload a cover photo". */
   bannerAction?: ReactNode
   avatarUrl?: string | null
@@ -15,8 +14,6 @@ type ProfileLayoutProps = {
   side: ReactNode
   /** Low banner for the owner's work tabs, so the tools start near the top of the screen. */
   compact?: boolean
-  /** Public profile: the banner leaves room for the name on low screens, and the info column stays in view on desktop. */
-  landing?: boolean
   children: ReactNode
 }
 
@@ -24,15 +21,15 @@ type ProfileLayoutProps = {
  * Behance-style profile (ADR-0005): full-width banner, round avatar overlapping it, a left info
  * column and a right content column with tabs. Used by the public profile and the owner's editor.
  */
-export function ProfileLayout({ name, bannerUrl, bannerSrcSet, bannerAction, avatarUrl, avatarAction, side, compact = false, landing = false, children }: ProfileLayoutProps) {
+export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatarAction, side, compact = false, children }: ProfileLayoutProps) {
   return (
     <div>
-      <div className={cn('relative overflow-hidden bg-muted', compact ? 'h-20 sm:h-28' : bannerUrl ? (landing ? 'h-40 sm:h-[clamp(160px,calc(50vh-140px),310px)]' : 'h-40 sm:h-[310px]') : 'h-32 sm:h-40')}>
-        {bannerUrl && <FadeImage key={bannerUrl} src={bannerUrl} srcSet={bannerSrcSet ?? undefined} sizes="max(100vw, 800px)" alt="" fetchPriority="high" className="h-full w-full object-cover" />}
+      <div className={cn('relative overflow-hidden bg-muted', compact ? 'h-20 sm:h-28' : bannerUrl ? 'h-40 sm:h-[310px]' : 'h-32 sm:h-40')}>
+        {bannerUrl && <FadeImage key={bannerUrl} src={bannerUrl} alt="" fetchPriority="high" className="h-full w-full object-cover" />}
         {bannerAction && <div className="absolute right-4 bottom-4 sm:right-8 sm:bottom-6">{bannerAction}</div>}
       </div>
       <div className="mx-auto grid w-full max-w-[1600px] gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-12 lg:px-8">
-        <aside className={cn('-mt-14 sm:-mt-16', landing && 'lg:sticky lg:top-20 lg:self-start')}>
+        <aside className="-mt-14 sm:-mt-16">
           <div className="relative size-28 sm:size-32">
             <div className="size-full overflow-hidden rounded-full border-4 border-white bg-muted shadow-sm">
               {avatarUrl ? (
