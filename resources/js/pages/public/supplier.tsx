@@ -325,9 +325,9 @@ export function SupplierPage({ slug }: { slug: string }) {
           <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
         </p>
       )}
-      {supplier.badges.some((badge) => badge.key !== 'verified') && (
+      {(supplier.badges ?? []).some((badge) => badge.key !== 'verified') && (
         <ul aria-label="Badges" className="mt-3 flex flex-wrap gap-2">
-          {supplier.badges.filter((badge) => badge.key !== 'verified').map((badge) => <li key={badge.key}><BadgeChip label={badge.label} description={badge.description} /></li>)}
+          {(supplier.badges ?? []).filter((badge) => badge.key !== 'verified').map((badge) => <li key={badge.key}><BadgeChip label={badge.label} description={badge.description} /></li>)}
         </ul>
       )}
       {supplier.tagline && <p className="mt-3 text-muted-foreground">{supplier.tagline}</p>}

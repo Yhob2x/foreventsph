@@ -103,3 +103,20 @@ export async function listAuditLogs(action = '', page = 1) {
     })), meta: metaSchema,
   }))
 }
+
+/** Editorial spotlight picks (recognition audit R-3). Every pick and early end needs a reason, kept in the audit log. */
+const spotlightPickSchema = z.object({
+  id: z.string(), supplier: z.object({ name: z.string(), slug: z.string() }), kind: z.enum(['supplier_of_the_week', 'new_supplier']),
+  label: z.string(), starts_at: z.string(), ends_at: z.string(),
+})
+export type SpotlightPick = z.infer<typeof spotlightPickSchema>
+export const adminSpotlightKey = ['admin', 'spotlight'] as const
+export async function listSpotlight() {
+  return (await parse(api.get('/admin/spotlight'), z.object({ data: z.array(spotlightPickSchema) }))).data
+}
+export async function createSpotlight(input: { supplier: string; kind: SpotlightPick['kind']; starts_at: string; ends_at: string; reason: string }) {
+  return (await parse(api.post('/admin/spotlight', input), z.object({ data: spotlightPickSchema }))).data
+}
+export async function endSpotlight(pickId: string, reason: string) {
+  return (await parse(api.post('/admin/spotlight/' + encodeURIComponent(pickId) + '/end', { reason }), z.object({ data: spotlightPickSchema }))).data
+}

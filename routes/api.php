@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Admin\AuditLogController as AdminAuditLogController
 use App\Http\Controllers\Api\Admin\CategoryAttributeController as AdminCategoryAttributeController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
+use App\Http\Controllers\Api\Admin\EditorialPickController as AdminEditorialPickController;
 use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\FeaturedPlacementController as AdminFeaturedPlacementController;
@@ -37,6 +38,7 @@ use App\Http\Controllers\Api\Public\ContentReportController;
 use App\Http\Controllers\Api\Public\FeaturedController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
+use App\Http\Controllers\Api\Public\SpotlightController;
 use App\Http\Controllers\Api\Public\SupplierActivityController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
@@ -96,6 +98,7 @@ Route::prefix('v1')
         Route::get('/suppliers', [SupplierDiscoveryController::class, 'index'])->name('suppliers.index');
         // Labeled featured businesses (WP-4.4), shown apart from organic results.
         Route::get('/featured', FeaturedController::class)->name('featured');
+        Route::get('/spotlight', SpotlightController::class)->name('spotlight');
         Route::get('/portfolio', PortfolioFeedController::class)->name('portfolio.feed');
         Route::post('/portfolio/{item:ulid}/views', PortfolioViewController::class)->middleware('throttle:views')->name('portfolio.views.store');
         Route::get('/categories/{category:slug}/suppliers', [SupplierDiscoveryController::class, 'byCategory'])->name('categories.suppliers');
@@ -329,6 +332,10 @@ Route::prefix('v1')
                 // "Best of foreventsPh" picks (WP-2.4).
                 Route::post('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'store'])->name('portfolio.curate');
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');
+                // Editorial spotlight (recognition audit R-3).
+                Route::get('/spotlight', [AdminEditorialPickController::class, 'index'])->name('spotlight.index');
+                Route::post('/spotlight', [AdminEditorialPickController::class, 'store'])->name('spotlight.store');
+                Route::post('/spotlight/{pick:ulid}/end', [AdminEditorialPickController::class, 'end'])->name('spotlight.end');
                 // Take one photo or video down, or undo that (M33).
                 Route::post('/portfolio/{item:ulid}/remove', [AdminPortfolioModerationController::class, 'remove'])->name('portfolio.remove');
                 Route::post('/portfolio/{item:ulid}/restore', [AdminPortfolioModerationController::class, 'restore'])->name('portfolio.restore');

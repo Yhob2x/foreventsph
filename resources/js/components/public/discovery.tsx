@@ -17,6 +17,7 @@ import { toApiError } from '@/lib/api'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
 import { getBestOf } from '@/lib/public/best-of'
 import { getFeatured } from '@/lib/public/featured'
+import { getSpotlight } from '@/lib/public/spotlight'
 import { feedItems, type FeedItem, type FeedPage } from '@/lib/public/feed'
 import { scrollBehavior } from '@/lib/motion/reduced-motion'
 import { cn } from '@/lib/utils'
@@ -138,6 +139,30 @@ function FeaturedStrip({ category, location }: { category?: string; location?: s
   )
 }
 
+/**
+ * Editor's picks (recognition audit R-3): suppliers the team chose for a while, on the unfiltered suppliers view only.
+ * Labeled apart from paid Featured and from organic results, whose order it never changes. Hidden when there are none.
+ */
+function SpotlightStrip() {
+  const spotlight = useQuery({ queryKey: ['public-spotlight'], queryFn: getSpotlight })
+  const items = spotlight.data ?? []
+  if (items.length === 0) return null
+  return (
+    <section aria-labelledby="spotlight-heading" className="mb-8 rounded-xl border border-border p-4 sm:p-5">
+      <h3 id="spotlight-heading" className="font-bold">Editor&apos;s picks</h3>
+      <p className="pb-4 text-sm text-muted-foreground">Chosen by the foreventsPh team. Never paid for, and not a quality guarantee.</p>
+      <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map(({ label, supplier }) => (
+          <li key={supplier.slug} className="grid gap-2">
+            <span className="w-fit rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand-strong">{label}</span>
+            <SupplierCard supplier={supplier} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** Suppliers tab: cards and paging. `empty` replaces the list when nothing is published here yet. */
 export function SupplierSection({ state, empty }: { state: DiscoveryState; empty?: ReactNode }) {
   const suppliers = useQuery({
@@ -156,6 +181,7 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
         empty
       ) : (
         <>
+          {unfiltered && <SpotlightStrip />}
           <FeaturedStrip category={state.supplierFilters.category} location={state.supplierFilters.location} />
           <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total === 1 ? '1 supplier' : `${suppliers.data.meta.total} suppliers`} found</p>
           <SupplierResults

@@ -64,7 +64,7 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
         )}
         {categoryLine && <span className="inline-flex max-w-full items-center truncate rounded-md border border-border px-2 py-1 text-xs font-semibold text-brand-strong">{categoryLine}</span>}
         {/* At most two badges on a card (D-2 clutter limit): Verified, then the first other one; its rule shows on hover. */}
-        {supplier.badges.filter((badge) => badge.key !== 'verified').slice(0, supplier.verification_status === 'verified' ? 1 : 2).map((badge) => (
+        {(supplier.badges ?? []).filter((badge) => badge.key !== 'verified').slice(0, supplier.verification_status === 'verified' ? 1 : 2).map((badge) => (
           <span key={badge.key} title={badge.description} className="inline-flex items-center rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground">
             {badge.label}<span className="sr-only">: {badge.description}</span>
           </span>
