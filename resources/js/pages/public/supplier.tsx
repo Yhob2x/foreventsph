@@ -289,7 +289,9 @@ export function SupplierPage({ slug }: { slug: string }) {
   ] as const
   const web = supplier.contact.website ?? supplier.contact.facebook
   // Venue facts from the supplier's own data only: the largest package size and the public address.
-  const capacity = presentation === 'venue' ? Math.max(0, ...supplier.packages.map((pkg) => pkg.max_guests ?? 0)) : 0
+  // Skipped when the highlights already state a capacity (from the category details), so it is not said twice.
+  const capacity = presentation === 'venue' && !(supplier.highlights ?? []).some((line) => / guests$/.test(line))
+    ? Math.max(0, ...supplier.packages.map((pkg) => pkg.max_guests ?? 0)) : 0
   const mapUrl = presentation === 'venue' && supplier.contact.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(supplier.contact.address)}`
     : null
