@@ -54,7 +54,7 @@ function LimitField({ feature, value, onChange }: { feature: PlanFeature; value:
 
 function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: PlanFeature[]; onSaved: (data: PlanCatalogue, name: string) => void }) {
   const [draft, setDraft] = useState({
-    name: plan.name, description: plan.description ?? '', price_monthly: plan.price_monthly, price_annual: plan.price_annual ?? '',
+    name: plan.name, description: plan.description ?? '', price_monthly: String(Number(plan.price_monthly)), price_annual: plan.price_annual === null ? '' : String(Number(plan.price_annual)),
     is_public: plan.is_public, is_active: plan.is_active, limits: plan.limits,
   })
   const set = (changes: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...changes }))

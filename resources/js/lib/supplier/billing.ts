@@ -1,3 +1,4 @@
+import { peso } from '@/lib/format/price'
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
 
@@ -97,9 +98,8 @@ export const withdrawPayment = (businessId: string, paymentId: string) =>
 export const cancelPlan = (businessId: string) => call(api.post(`${base(businessId)}/cancel`), subscriptionSchema)
 export const resumePlan = (businessId: string) => call(api.post(`${base(businessId)}/resume`), subscriptionSchema)
 
-const centavos = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 })
-/** "₱199.00". */
-export const pesoExact = (value: string | number) => centavos.format(Number(value))
+/** "₱199", or "₱199.50" when there are centavos (lib/format/price). */
+export const pesoExact = (value: string | number) => peso(value) ?? '₱0'
 
 const DATE = new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Manila' })
 /** A Manila calendar date from an ISO timestamp or a plain "YYYY-MM-DD". */

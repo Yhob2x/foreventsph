@@ -1,3 +1,4 @@
+import { peso as formatPeso } from '@/lib/format/price'
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
 
@@ -95,6 +96,6 @@ export const createFeatured = (input: { supplier: string; category: string | nul
   send(api.post('/admin/featured', input), one(placementSchema))
 export const endFeatured = (placementId: string) => send(api.post(`/admin/featured/${id(placementId)}/end`), one(placementSchema))
 
-/** "₱1,234.50" for a decimal string from the API. */
-export const peso = (value: string | null) => (value === null ? '—' : `₱${Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+/** "₱1,234" or "₱1,234.50": centavos only when present (lib/format/price). */
+export const peso = (value: string | null) => (value === null ? '—' : formatPeso(value) ?? '—')
 export const METHOD_LABEL: Record<AdminPayment['method'], string> = { gcash_manual: 'GCash', bank_transfer_manual: 'Bank transfer' }

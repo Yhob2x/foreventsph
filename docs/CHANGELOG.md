@@ -2,6 +2,10 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - Prices without ".00" (owner request)
+
+- Every peso amount shows centavos only when there are any: "₱199", "₱1,250.50". The plan cards, checkout, payment history, admin plans, payments and refund amounts now use the same formatter as service and package prices (`lib/format/price.ts`). The refund limit message follows the same rule. API values are unchanged (decimal strings such as `"199.00"`).
+
 ## 2026-12-23 - Admin: find a business by name (owner feedback)
 
 - **Give a plan** (Admin, Payments) and **Schedule a featured place** (Admin, Featured) now search a business by name instead of asking for its address. The list shows each business's address, so two with the same name can be told apart.

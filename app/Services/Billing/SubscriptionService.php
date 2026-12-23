@@ -243,7 +243,7 @@ class SubscriptionService
             $left = $cents((string) $payment->amount) - $cents((string) $payment->refunded_amount);
             $asked = $cents($amount);
             if ($asked <= 0 || $asked > $left) {
-                throw ValidationException::withMessages(['amount' => 'Refund between ₱0.01 and ₱'.number_format($left / 100, 2, '.', '').'.']);
+                throw ValidationException::withMessages(['amount' => 'Refund between ₱0.01 and ₱'.($left % 100 === 0 ? number_format($left / 100) : number_format($left / 100, 2)).'.']);
             }
             $refunded = $cents((string) $payment->refunded_amount) + $asked;
             $amount = number_format($asked / 100, 2, '.', '');
