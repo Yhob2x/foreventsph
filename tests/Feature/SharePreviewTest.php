@@ -53,7 +53,9 @@ class SharePreviewTest extends TestCase
 
         $this->assertStringContainsString('<meta property="og:title" content="Garden wedding · Sulyap &lt;Studio&gt; on foreventsPh">', $html);
         $this->assertStringContainsString('<meta property="og:description" content="Weddings in Kabankalan">', $html);
-        $this->assertStringContainsString("p/{$photo->mediaAsset->ulid}/large.webp", $html);
+        // The preview picture is the share card for that photo, never the raw upload.
+        $this->assertStringContainsString("<meta property=\"og:image\" content=\"https://foreventsph.test/share/suppliers/{$supplier->slug}/card?photo={$photo->ulid}&amp;template=", $html);
+        $this->assertStringNotContainsString('large.webp', $html);
         $this->assertStringContainsString('<meta property="og:image:alt" content="Couple under trees">', $html);
         $this->assertStringContainsString("https://foreventsph.test/suppliers/{$supplier->slug}#photo-{$photo->ulid}", $html);
         $this->assertStringContainsString("<meta property=\"og:url\" content=\"https://foreventsph.test/share/suppliers/{$supplier->slug}?photo={$photo->ulid}\">", $html);

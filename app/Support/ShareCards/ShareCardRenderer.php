@@ -13,7 +13,7 @@ use GdImage;
 final class ShareCardRenderer
 {
     /** Raise when a design changes, so cached cards are drawn again. */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     private const INK = '#20231D';
 
@@ -134,21 +134,23 @@ final class ShareCardRenderer
         $bar = 92;
         $height = self::H - $bar;
         $tall = $this->photo !== null && $this->aspect() < 1.15;
-        if ($tall) {
-            // Filling a wide card would cut most of a tall photo away: it gets its own side instead.
-            $this->canvas->polygon([[560, 0], [650, 0], [560, $height], [470, $height]], $style->accent);
-            $this->canvas->photo($this->photo, [[640, 0], [self::W, 0], [self::W, $height], [550, $height]], 550, 0, self::W - 550, $height);
+        // A tall photo would be cut to a strip across the card, and on a work card no type may cover the work:
+        // either way the photo gets its own side, wider for a wide work photo.
+        $side = $this->photo !== null && ($tall || $this->card->work);
+        $split = $tall ? 550 : 460;
+        if ($side) {
+            $this->canvas->polygon([[$split + 10, 0], [$split + 100, 0], [$split + 10, $height], [$split - 80, $height]], $style->accent);
+            $this->canvas->photo($this->photo, [[$split + 90, 0], [self::W, 0], [self::W, $height], [$split, $height]], $split, 0, self::W - $split, $height);
         } elseif ($this->photo !== null) {
             $this->canvas->photo($this->photo, CardCanvas::shape('rect', 0, 0, self::W, $height), 0, 0, self::W, $height);
-            // Work cards darken less: the photo is the message.
-            $this->canvas->gradient(0, 0, 900, $height, '#0B0C0E', '#0B0C0E', across: true, fromOpacity: $this->card->work ? 0.62 : 0.86, toOpacity: 0);
+            $this->canvas->gradient(0, 0, 900, $height, '#0B0C0E', '#0B0C0E', across: true, fromOpacity: 0.86, toOpacity: 0);
             $this->canvas->gradient(0, $height - 300, self::W, 300, '#0B0C0E', '#0B0C0E', fromOpacity: 0, toOpacity: 0.72);
         } else {
             $this->canvas->polygon([[760, 0], [self::W, 0], [self::W, $height], [640, $height]], $style->accent);
             $this->initial(960, $height / 2, 300, '#FFFFFF');
         }
 
-        $width = $tall ? 440 : 700;
+        $width = $side ? $split - 110 : 700;
         $this->wordmark(52, 40, 26, '#FFFFFF', '#FFFFFF');
         if ($this->photo !== null) {
             $this->cornerLogo(self::W - 40, 36, '#FFFFFF');
@@ -160,7 +162,7 @@ final class ShareCardRenderer
         $space = $height - 34 - $subHeight - 156;
         $size = $this->card->work ? 76 : 112;
         do {
-            $title = $this->canvas->fit(mb_strtoupper($this->card->title), $width, $this->card->work && ! $tall ? 2 : 4, $size, 38, CardFont::Poster);
+            $title = $this->canvas->fit(mb_strtoupper($this->card->title), $width, $this->card->work && ! $side ? 2 : 4, $size, 38, CardFont::Poster);
             $line = $title['size'] * 1.2;
             $size = $title['size'] - 4;
         } while (count($title['lines']) * $line > $space && $size >= 38);
@@ -180,7 +182,7 @@ final class ShareCardRenderer
         $this->canvas->text($cta, 52, $height + 28, 34, CardFont::Poster, '#FFFFFF');
         $from = 52 + $this->canvas->measure($cta, 34, CardFont::Poster) + 36;
         $space = self::W - 176 - $from;
-        $details = array_values(array_filter([$this->card->location, $this->address($space, 22)]));
+        $details = array_values(array_filter([$this->card->location, $this->address($space, 22)[0] ?? null]));
         foreach ($details as $i => $detail) {
             $fit = $this->canvas->fit($detail, $space, 1, 22, 16, CardFont::SansSemibold);
             $this->lines($fit, $from, $height + (count($details) === 1 ? 34 : 18 + $i * 28), 28, CardFont::SansSemibold, '#FFFFFF');
@@ -251,18 +253,18 @@ final class ShareCardRenderer
         $left = $x + $qr + 18;
         $space = $width - $qr - 18;
         $cta = $this->canvas->fit($this->cta(), $space - ($button ? 40 : 0), $button ? 1 : 2, 26, 17, CardFont::SansBold);
-        $address = $this->address($space, 18);
+        $address = $this->address($space, 18, 2);
         $height = $button ? 46 : count($cta['lines']) * $cta['size'] * 1.2;
-        $top = $y + ($qr - $height - ($address === null ? 0 : 30)) / 2;
+        $top = $y + ($qr - $height - ($address === [] ? 0 : 8 + 22 * count($address))) / 2;
         if ($button) {
             $this->canvas->polygon(CardCanvas::shape('rounded', $left, $top, $this->canvas->measure($cta['lines'][0], $cta['size'], CardFont::SansBold) + 40, 46, 23), $accent);
             $this->canvas->text($cta['lines'][0], $left + 20, $top + 23 - $cta['size'] * 0.52, $cta['size'], CardFont::SansBold, $this->card->style->dark ? '#0C1222' : '#FFFFFF');
         } else {
             $this->lines($cta, $left, $top, $cta['size'] * 1.2, CardFont::SansBold, $accent === self::GOLD ? $accent : $ink);
         }
-        if ($address !== null) {
-            $fit = $this->canvas->fit($address, $space, 1, 18, 14, CardFont::Sans);
-            $this->lines($fit, $left, $top + $height + 8, 22, CardFont::Sans, $muted);
+        foreach ($address as $i => $line) {
+            $fit = $this->canvas->fit($line, $space, 1, 18, 14, CardFont::Sans);
+            $this->lines($fit, $left, $top + $height + 8 + $i * 22, 22, CardFont::Sans, $muted);
         }
     }
 
@@ -271,17 +273,28 @@ final class ShareCardRenderer
         return $this->card->work ? 'View portfolio' : $this->card->style->cta;
     }
 
-    /** The full address when it can be read whole, else the site alone; the QR code has the full one. */
-    private function address(float $width, float $size): ?string
+    /**
+     * The full address on one line, else (with room for two) the site over the profile path, else the site
+     * alone; the QR code always has the full one.
+     *
+     * @return list<string>
+     */
+    private function address(float $width, float $size, int $maxLines = 1): array
     {
         $address = $this->card->displayUrl();
-        foreach ([$address, strtok($address, '/') ?: ''] as $option) {
-            if ($option !== '' && $this->canvas->measure($option, $size * 0.8, CardFont::SansSemibold) <= $width) {
-                return $option;
+        $site = strtok($address, '/') ?: '';
+        $options = [[$address]];
+        if ($maxLines > 1 && $site !== $address) {
+            $options[] = [$site, mb_substr($address, mb_strlen($site))];
+        }
+        $options[] = [$site];
+        foreach ($options as $lines) {
+            if ($lines[0] !== '' && collect($lines)->every(fn (string $line) => $this->canvas->measure($line, $size * 0.8, CardFont::SansSemibold) <= $width)) {
+                return $lines;
             }
         }
 
-        return null;
+        return [];
     }
 
     /** The photo in its shape, or a tinted panel with the business's initial when there is none. */

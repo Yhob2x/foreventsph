@@ -277,13 +277,17 @@ Public, `web` middleware group, not throttled by `api`. No HTML.
 
 ### 5.2a `GET /share/suppliers/{slug}?photo={ulid}` — share link preview (`routes/web.php`)
 
-Public, `web` group, `throttle:60,1`. The only HTML the API returns: a page without a UI for link crawlers (Facebook, Messenger, X). Crawlers do not run the SPA, so this page carries Open Graph tags (`og:title`, `og:description`, `og:image`, `og:image:alt`, `og:url`, `twitter:card`) and then uses JavaScript to send people to `APP_URL/suppliers/{slug}#photo-{ulid}`. Data comes from the public supplier detail (§5.10), so only publicly visible fields and photos appear. A `photo` that is not public falls back to the cover or first photo. 404 when the supplier is not publicly visible. The SPA's Share button sends this URL.
+Public, `web` group, `throttle:60,1`. The only HTML the API returns: a page without a UI for link crawlers (Facebook, Messenger, X). Crawlers do not run the SPA, so this page carries Open Graph tags (`og:title`, `og:description`, `og:image`, `og:image:alt`, `og:url`, `twitter:card`) and then uses JavaScript to send people to `APP_URL/suppliers/{slug}#photo-{ulid}`. Data comes from the public supplier detail (§5.10), so only publicly visible fields and photos appear. A `photo` that is not public falls back to the profile card. `og:image` is the share card (§5.2b), never a raw upload. 404 when the supplier is not publicly visible. The SPA's Share button sends this URL.
 
 Previews only work when crawlers can reach the API, never on `localhost`. Production needs:
 - `.env`: `APP_URL` = the public HTTPS origin (`og:url`, photo URLs and the redirect target are built from it; the Share button uses the page's own origin).
 - `php artisan storage:link` (or a public S3-compatible disk), so `og:image` loads without signing in.
 - nginx sends every path that is not a file to Laravel's `public/index.php`, `/share/` included.
 - After deploy, check a link in Facebook's Sharing Debugger (developers.facebook.com/tools/debug) and use **Scrape Again** after changes.
+
+### 5.2b `GET /share/suppliers/{slug}/card` — share card image (WP-2.14, `routes/web.php`)
+
+Public, **outside** the `web` group (no session, no cookies), `throttle:120,1`. Returns the 1200 × 630 share card: `image/jpeg` by default, `image/png` with `format=png` (the supplier's download). Query: `template` = `editorial` | `minimalist` | `modern` | `luxury` | `bold` (default: the one suggested for the main category, `share_template` in §5.10); `photo={ulid}` = a card for that work; `feature={ulid}` = a profile card showing that photo (default: the photo with the most appreciations); `v` = content hash, ignored by the server, so link previews refetch when the card changes. An id that is not a public photo of this supplier is ignored. 404 unless the supplier is publicly visible (§5.10). `Cache-Control: public, max-age=3600` with an `ETag` (`304` on `If-None-Match`). Drawn with GD and FreeType from public profile data only; files are kept in `storage/app/private/share-cards/{supplier ulid}/` and `php artisan share-cards:prune` (daily) deletes those older than 30 days. `/share/suppliers/{slug}` (§5.2a) and the profile page use it as `og:image` (with `og:image:width`/`height`), and §5.2a also accepts `template` and `feature`. Tests: `tests/Feature/ShareCardTest.php`, `tests/Feature/SharePreviewTest.php`.
 
 ### 5.3 `GET /up` — Laravel liveness (framework `HealthCheck`)
 

@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-2.14 Social share cards (owner request)
+
+- Suppliers turn their profile (**Share profile** on the profile, **Share** on the public page when it is their own) or one work (**Share** on a portfolio photo) into a 1200 × 630 promo card. Five designs: Editorial, Minimalist, Modern, Luxury, Bold. The main category changes the photo size, shape, side, accent and the suggested design (for example arch photos for florists, dark slanted layout for sounds and lights).
+- In the dialog: choose a design and the photo, then **Download image** (PNG), **Share** (Web Share API with the picture where supported), **Copy link** or **Post to Facebook**. Messenger: paste the link; its preview is the card.
+- The card is the `og:image` of the profile page and of share links (`GET /share/suppliers/{slug}/card`, API §5.2b). It holds only public data: name, category, logo, photo, tagline, location, foreventsPh wordmark, call to action, QR code and address.
+- Drawn on the server with GD (already needed for photos), bundled open-licence fonts (OFL) and `bacon/bacon-qr-code` (MIT). No browser, no paid service. Cached on the local disk; `share-cards:prune` runs daily and deletes cards older than 30 days.
+- Fixes after the audit: on Bold, a work's photo now has its own side, with no type over it; the printed address wraps to a second line instead of shrinking to the site name. `ShareCardRenderer::VERSION` 2 redraws cached cards.
+- Tests: `ShareCardTest` (8: every design for profile, wide and tall work, no photo; hidden, removed and other suppliers' photos never reach a card; most liked and chosen photo; category styles; cache, ETag and `304`; prune), `SharePreviewTest` updated (`og:image` is the card); `share-card-dialog.test.tsx` (5).
+- Not built: a direct Messenger button (needs a Facebook App ID, an outside service), card designs for visitors (they share the plain link).
+
 ## 2026-12-23 - Functionality and UX audit (owner request)
 
 Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md` (1 to 42) and `docs/audit/AUDIT_REPORT.md` (43 to 81).
