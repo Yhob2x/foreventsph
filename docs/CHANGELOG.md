@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Points: honest inquiry, proposal and dating rules; abuse loops closed (branch `points-fix`)
+
+- **Owner decision 2026-12-24 (BR-343 updated):** inquiry within 24 hours (10) needs a real supplier message in Messages within 24 hours of the inquiry; the "mark responded" button alone, or a later reply, earns 5. Inquiry awards wait until the inquiry is 24 hours old, skip spam-flagged or closed-as-spam inquiries, and share a cap of 50 a week. Proposal points are once per lead (send, withdraw, send again earns once). Service or package edits are 1 point, max 5 a week, once per item per week.
+- **No self-dealing:** inquiries and event requests from a member of the business, or of any business sharing a member with it (by account or contact email), earn nothing.
+- **Dating:** the first run for a supplier dates history truthfully (server timestamps); every later award that comes from a past week lands in the current week, so a streak cannot be rebuilt. Work and offer edits earn only for something done this week, so capped items are not banked for later weeks. The nightly run moves to 23:50 Manila so Sunday's actions stay in their week.
+- **Abuse loops closed:** the same photo (checksum) or video link earns once, even after delete and upload again; work an admin removes gives its points back (documented exception to "never lost"); suspended businesses earn nothing; awards run under a lock on the supplier row; the dashboard endpoint awards at most every 5 minutes per business.
+- **Migration `2026_12_24_610000`:** moves existing proposal rows onto their lead; a second row for the same lead (from the loop) is dropped.
+
 ## 2026-12-24 - Points: private supplier points and weekly streaks (branch `points`)
 
 - **Owner decision 2026-12-24 (BR-343):** points and streaks are visible to the supplier only, earned only from real actions, never lost, and never affect search, rankings, badges, levels or plan. No leaderboard.
