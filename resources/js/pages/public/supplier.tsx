@@ -184,7 +184,9 @@ export function SupplierPage({ slug }: { slug: string }) {
         )}
       </ul>
       <p className="mt-5 text-sm text-muted-foreground">
-        Packages from <span className="font-semibold text-foreground">{peso(supplier.min_package_price) ?? PRICE_ON_REQUEST}</span>
+        {peso(supplier.min_package_price) === null
+          ? <span className="font-semibold text-foreground">{PRICE_ON_REQUEST}</span>
+          : <>Packages from <span className="font-semibold text-foreground">{peso(supplier.min_package_price)}</span></>}
       </p>
       {supplier.contact.messenger_url && (
         <Button size="lg" className="mt-5 w-full" onClick={() => setInquiryOpen(true)}>

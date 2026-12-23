@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
 type ProfileLayoutProps = {
   name: string
@@ -10,6 +11,8 @@ type ProfileLayoutProps = {
   avatarAction?: ReactNode
   /** Left info column under the name (UI_UX_GUIDELINES §9, §11.1). */
   side: ReactNode
+  /** Low banner for the owner's work tabs, so the tools start near the top of the screen. */
+  compact?: boolean
   children: ReactNode
 }
 
@@ -17,10 +20,10 @@ type ProfileLayoutProps = {
  * Behance-style profile (ADR-0005): full-width banner, round avatar overlapping it, a left info
  * column and a right content column with tabs. Used by the public profile and the owner's editor.
  */
-export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatarAction, side, children }: ProfileLayoutProps) {
+export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatarAction, side, compact = false, children }: ProfileLayoutProps) {
   return (
     <div>
-      <div className="relative h-40 overflow-hidden bg-gradient-to-br from-brand via-brand-hover to-foreground sm:h-[310px]">
+      <div className={cn('relative overflow-hidden bg-gradient-to-br from-brand via-brand-hover to-foreground', compact ? 'h-20 sm:h-28' : 'h-40 sm:h-[310px]')}>
         {bannerUrl && <img src={bannerUrl} alt="" fetchPriority="high" className="h-full w-full object-cover" />}
         {bannerAction && <div className="absolute right-4 bottom-4 sm:right-8 sm:bottom-6">{bannerAction}</div>}
       </div>
@@ -49,8 +52,15 @@ export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatar
 
 /** Underlined tab bar (Behance profile tabs). Items are buttons (in-page) or links (other pages). */
 export function ProfileTabs({ label, children }: { label: string; children: ReactNode }) {
+  const list = useRef<HTMLDivElement>(null)
+  // On phones the bar scrolls sideways: start with the open tab in view.
+  useEffect(() => {
+    const bar = list.current
+    const tab = bar?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (bar && tab) bar.scrollLeft = tab.offsetLeft - bar.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2
+  }, [])
   return (
-    <div role="tablist" aria-label={label} className="flex gap-6 overflow-x-auto border-b border-border">
+    <div ref={list} role="tablist" aria-label={label} className="flex gap-6 overflow-x-auto border-b border-border">
       {children}
     </div>
   )

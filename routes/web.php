@@ -49,7 +49,7 @@ Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->
 Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:password-reset')->name('password.update');
 
 // Any signed-in account.
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     Route::inertia('/account', 'account')->name('account');
     Route::inertia('/account/saved', 'account-saved')->name('account.saved');
     Route::inertia('/account/inquiries', 'account-inquiries')->name('account.inquiries');
@@ -72,7 +72,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // Supplier area: the supplier's sections are tabs of their own profile at /supplier/{slug}.
-Route::prefix('supplier')->middleware('role.page:supplier,/supplier/login')->group(function () {
+Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/login'])->group(function () {
     Route::inertia('/welcome', 'supplier/welcome')->name('supplier.welcome');
     Route::inertia('/profile', 'supplier/profile')->name('supplier.profile');
     Route::get('/', [PageController::class, 'supplierTab'])->defaults('tab', 'dashboard');
@@ -88,7 +88,7 @@ Route::prefix('supplier')->middleware('role.page:supplier,/supplier/login')->gro
 });
 
 // Admin area.
-Route::prefix('admin')->middleware('role.page:admin|super_admin,/admin/login')->group(function () {
+Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admin/login'])->group(function () {
     Route::inertia('/', 'admin/overview')->name('admin.overview');
     Route::inertia('/taxonomy/categories', 'admin/categories')->name('admin.categories');
     Route::inertia('/taxonomy/event-types', 'admin/event-types')->name('admin.event-types');
@@ -99,6 +99,7 @@ Route::prefix('admin')->middleware('role.page:admin|super_admin,/admin/login')->
     Route::inertia('/messages', 'admin/messages')->name('admin.messages');
     Route::inertia('/reports', 'admin/reports')->name('admin.reports');
     Route::inertia('/event-requests', 'admin/event-requests')->name('admin.event-requests');
+    Route::inertia('/users', 'admin/users')->name('admin.users');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
     Route::inertia('/kpis', 'admin/kpis')->name('admin.kpis');
 });

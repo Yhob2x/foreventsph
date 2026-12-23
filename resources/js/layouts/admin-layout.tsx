@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AwardIcon, CalendarHeartIcon, ChartBarIcon, FlagIcon, HistoryIcon, HomeIcon, MailIcon, MapPinIcon, PartyPopperIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon } from 'dafyn'
+import { AwardIcon, CalendarHeartIcon, ChartBarIcon, FlagIcon, HistoryIcon, HomeIcon, MailIcon, MapPinIcon, PartyPopperIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
 
@@ -24,6 +24,7 @@ const NAV: DashboardNavGroup[] = [
   {
     label: 'Directory',
     items: [
+      { to: '/admin/users', label: 'Users', icon: UsersIcon },
       { to: '/admin/taxonomy/categories', label: 'Categories', icon: TagsIcon },
       { to: '/admin/taxonomy/event-types', label: 'Event types', icon: PartyPopperIcon },
       { to: '/admin/taxonomy/locations', label: 'Locations', icon: MapPinIcon },

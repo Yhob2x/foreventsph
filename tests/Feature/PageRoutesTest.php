@@ -113,6 +113,7 @@ class PageRoutesTest extends TestCase
         $admin = User::factory()->create();
         $admin->assignRole('admin');
         $this->actingAs($admin)->get('/admin/audit-logs')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/audit-logs'));
+        $this->get('/admin/users')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/users'));
         $this->get('/admin/best-of')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/best-of'));
         $this->get('/admin/messages')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/messages'));
         $this->get('/admin/reports')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/reports'));

@@ -199,13 +199,15 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
             <label className={labelClass}>Message (optional)
               <textarea name="message" maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
             </label>
-            <label className="flex items-start gap-3 text-sm text-muted-foreground">
-              <input name="consent" type="checkbox" required className="mt-1 size-4 accent-primary" />
-              <span>I agree that foreventsPh will send my name, the contact details I entered and my event details to {supplier.name} so they can reply to this inquiry. foreventsPh handles my personal data as described in its Privacy Notice.</span>
-            </label>
+            {supplier.inquiry_consent ? (
+              <label className="flex items-start gap-3 text-sm text-muted-foreground">
+                <input name="consent" type="checkbox" required className="mt-1 size-4 accent-primary" />
+                <span>{supplier.inquiry_consent.replaceAll('{supplier_name}', supplier.name)}</span>
+              </label>
+            ) : <p role="alert" className="text-sm text-destructive">Inquiries are temporarily unavailable. Please try again later.</p>}
             <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
               <button type="button" onClick={onClose} className="min-h-11 rounded-md px-4 text-sm">Cancel</button>
-              <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60">{busy ? 'Saving inquiry…' : 'Save and open Messenger'}</button>
+              <button type="submit" disabled={busy || !supplier.inquiry_consent} className="min-h-11 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60">{busy ? 'Saving inquiry…' : 'Save and open Messenger'}</button>
             </div>
             <p className="text-xs text-muted-foreground">No customer email verification is required. Messenger opens with your message filled in; nothing is sent until you tap Send.</p>
           </form>

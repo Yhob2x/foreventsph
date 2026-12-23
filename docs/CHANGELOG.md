@@ -2,6 +2,25 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - Functionality and UX audit (owner request)
+
+Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md`.
+
+### Added
+- **Admin users** (M33): `/admin/users` with `GET /admin/users`, `GET /admin/users/{user}`, `POST …/suspend` and `POST …/reinstate` (permission `users.manage`). A reason is required and audited; opening an account is audited too. Only a super admin changes admin accounts, nobody changes their own, and an account its owner deleted cannot be reinstated.
+- Supplier dashboard: next steps from real data (new inquiries, new leads, photos, profile, publication, verification) and the plan with used limits.
+- Category **Souvenirs & Giveaways** (`souvenirs`, catalog layout) with item type, personalization, minimum order and days needed. Existing databases: run `php artisan db:seed --class=SupplierCategorySeeder`, then `--class=CategoryAttributeSeeder`; both only add missing rows.
+
+### Fixed
+- A suspended user is signed out when opening a page, not only when loading data.
+- Suppliers waiting for review, rejected or suspended no longer read "Draft".
+- The inquiry form shows the consent text stored in the database (`inquiry_consent` on the public profile), the same version that is saved with the inquiry.
+
+### Changed
+- The floating profile checklist appears only on the profile, not over the work tabs. Work tabs have a low banner, and on phones the tab bar starts at the open tab.
+- Home shows one search box. Supplier results show paging only when there is more than one page. "Packages from Price on request" now reads "Price on request".
+- No migration.
+
 ## 2026-12-23 - Owner approved the built defaults
 
 - Accepted as built, no code change: no daily lead cap (BR-153); budget bands shown to suppliers (BR-172); no withdrawal after acceptance (BR-187); one accepted proposal per service per request, no undo (BR-188); response rate over 90 days from 5 inquiries and leads (BR-275); search logs kept 90 days (BR-276); a supplier without a response rate ranks as 50%; inquiry limits (BR-112); edits to a published profile go live without re-review (BR-008).

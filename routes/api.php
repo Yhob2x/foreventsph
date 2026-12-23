@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSe
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
+use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\GoogleSignInController;
@@ -282,6 +283,16 @@ Route::prefix('v1')
             ->group(function () {
                 Route::get('/matching-settings', [AdminMatchingSettingsController::class, 'show'])->name('matching-settings.show');
                 Route::put('/matching-settings', [AdminMatchingSettingsController::class, 'update'])->name('matching-settings.update');
+            });
+
+        // User accounts (M33).
+        Route::prefix('admin')->name('admin.')
+            ->middleware(['auth:sanctum', 'active', 'can:users.manage'])
+            ->group(function () {
+                Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+                Route::get('/users/{user:ulid}', [AdminUserController::class, 'show'])->name('users.show');
+                Route::post('/users/{user:ulid}/suspend', [AdminUserController::class, 'suspend'])->name('users.suspend');
+                Route::post('/users/{user:ulid}/reinstate', [AdminUserController::class, 'reinstate'])->name('users.reinstate');
             });
 
         // KPI report (WP-3.5, §20): aggregates only.

@@ -66,7 +66,7 @@ The ten seeded categories (`database/seeders/SupplierCategorySeeder.php`) match 
 | Transportation and Logistics | **missing** | **Add** `transport` ("Bridal Cars & Transport") when the first real supplier applies |
 | Entertainment and Performers | `hosts-entertainment` | Keep |
 | Event Planning and Coordination | `event-coordinators` | Keep |
-| Printing, Souvenirs, Giveaways | **missing** | **Add** `souvenirs-printing` ("Invitations, Souvenirs & Printing") when the first real supplier applies |
+| Printing, Souvenirs, Giveaways | **missing** | **Added 2026-12-23** (owner named souvenir suppliers) as `souvenirs` ("Souvenirs & Giveaways"); invitations and printed items are item types in it |
 | Other Event-Related Services | — | **Do not add.** A catch-all category empties discovery: nobody filters by "Other". Admins add a named category when a real supplier needs one. |
 
 Adding a category needs no code: admins use the taxonomy page. Two small code touches remain:

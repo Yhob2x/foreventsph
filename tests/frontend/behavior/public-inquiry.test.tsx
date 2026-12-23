@@ -26,7 +26,7 @@ const supplier={
  service_areas:[{slug:'kabankalan-city',name:'Kabankalan City'}],
  services:[{name:'Wedding photography',price_from:'15000.00',price_to:'30000.00',price_unit:'per_event'}],
  packages:[{name:'Full-day package',price_type:'fixed',price_from:'50000.00',price_to:null,inclusions:[]}],
- contact:{messenger_url:'https://m.me/samplepage'},
+ contact:{messenger_url:'https://m.me/samplepage'}, inquiry_consent:'I agree that foreventsPh will send my details to {supplier_name}.',
 } as unknown as PublicSupplier
 
 describe('public supplier inquiry handoff',()=>{
@@ -55,6 +55,15 @@ describe('public supplier inquiry handoff',()=>{
   await user.clear(screen.getByLabelText('Your name *'))
   await user.type(screen.getByLabelText('Your name *'),'Bea S.')
   expect(screen.getByLabelText('Your name *')).toHaveValue('Bea S.')
+ })
+
+ it('shows the consent wording from the server with the supplier name, and closes the form without one',()=>{
+  const {unmount}=render(<SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/>)
+  expect(screen.getByRole('checkbox',{name:`I agree that foreventsPh will send my details to ${supplier.name}.`})).toBeInTheDocument()
+  unmount()
+  render(<SupplierInquiryDialog supplier={{...supplier,inquiry_consent:null}} onClose={vi.fn()}/>)
+  expect(screen.getByRole('alert')).toHaveTextContent('Inquiries are temporarily unavailable')
+  expect(screen.getByRole('button',{name:'Save and open Messenger'})).toBeDisabled()
  })
 
  it('leaves the form empty for a guest and for a supplier-only account',async()=>{

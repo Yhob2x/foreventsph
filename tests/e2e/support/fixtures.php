@@ -102,6 +102,8 @@ foreach (['desktop', 'phone'] as $project) {
     $users["customer-{$project}"]->interests()->attach($photography->id);
     // E2E-06 deletes this account, so no other test signs in with it.
     $users["leaver-{$project}"] = $user("leaver-{$project}@example.test", 'Test Leaver', 'customer');
+    // The admin suspends this account, so no other test signs in with it.
+    $users["suspended-{$project}"] = $user("suspended-{$project}@example.test", "Test Suspended {$project}", 'customer');
 }
 
 // A signed-in session per role, stored like a real sign-in, and its cookie as the browser would hold it.

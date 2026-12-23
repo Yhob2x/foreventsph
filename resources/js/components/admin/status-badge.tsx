@@ -12,7 +12,7 @@ const TONE_CLASS: Record<Tone, string> = {
 }
 /** Supplier, verification, report and event request states; anything else is neutral. */
 const STATUS_TONE: Record<string, Tone> = {
-  published: 'success', verified: 'success', approved: 'success',
+  published: 'success', active: 'success', verified: 'success', approved: 'success',
   pending: 'warning', pending_review: 'warning', needs_info: 'warning', submitted: 'warning', in_review: 'warning',
   rejected: 'danger', suspended: 'danger', revoked: 'danger', rejected_spam: 'danger', removed: 'danger',
   open: 'info', matching: 'info',

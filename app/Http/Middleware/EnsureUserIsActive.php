@@ -11,7 +11,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Suspended or deactivated users keep their roles but fail every authenticated request
- * (USER_ROLES_PERMISSIONS §1.4). Their session is ended.
+ * (USER_ROLES_PERMISSIONS §1.4). Their session is ended. A page request then starts again as a guest,
+ * so the page's own guard sends the visitor to the right sign-in page.
  */
 class EnsureUserIsActive
 {
@@ -24,6 +25,10 @@ class EnsureUserIsActive
             if ($request->hasSession()) {
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
+            }
+
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
+                return redirect()->to($request->fullUrl());
             }
 
             throw ApiException::accountSuspended();

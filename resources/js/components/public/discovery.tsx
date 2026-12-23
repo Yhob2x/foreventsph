@@ -51,7 +51,7 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
           <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
           <div className="flex h-12 items-center gap-2 rounded-full border border-border bg-white pr-1 pl-4 has-[input:focus]:border-ring">
             <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base outline-none" />
+            <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
             <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-1">
               {(['work', 'suppliers'] as const).map((option) => (
                 <button

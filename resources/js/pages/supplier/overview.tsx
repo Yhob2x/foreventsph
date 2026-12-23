@@ -1,20 +1,18 @@
+import { Link } from '@inertiajs/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { ChevronRightIcon } from 'dafyn'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
+import { useBusiness, useEntitlements } from '@/hooks/use-business'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { resendVerificationEmail } from '@/lib/auth/api'
+import { getInquiries, getLeads, inquiriesKey, leadsKey } from '@/lib/supplier/api'
 import { getSupplierStats, type SupplierStats } from '@/lib/supplier/stats-api'
-
-const STATUS_LABEL: Record<string, string> = {
-  draft: 'Draft — not visible to customers',
-  pending_review: 'Waiting for review',
-  published: 'Published',
-  suspended: 'Suspended',
-}
+import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
 
 const INQUIRY_STATUS: [keyof SupplierStats['current']['inquiries'], string][] = [
   ['new', 'new'],
@@ -95,7 +93,76 @@ function PerformanceSection({ businessId }: { businessId: string }) {
   )
 }
 
-/** Supplier overview: status, last-30-days numbers (WP-2.8) and next steps. */
+/** What to do now (REQ-M20-01): waiting customers first, then the profile, publication and verification. */
+function NextStepsSection({ businessId, slug }: { businessId: string; slug: string }) {
+  const business = useBusiness(businessId)
+  const entitlements = useEntitlements(businessId)
+  const inquiries = useQuery({ queryKey: [...inquiriesKey(businessId), 'new-count'], queryFn: () => getInquiries(businessId, { status: 'new' }) })
+  const leads = useQuery({ queryKey: [...leadsKey(businessId), 'new-count'], queryFn: () => getLeads(businessId, { status: 'delivered' }) })
+  const queries = [business, entitlements, inquiries, leads]
+  const failed = queries.find((query) => query.isError)
+
+  let body
+  if (failed) body = <FormAlert error={toApiError(failed.error)} onRetry={() => queries.forEach((query) => { if (query.isError) void query.refetch() })} />
+  else if (!business.data || !entitlements.data || !inquiries.data || !leads.data) body = <p role="status" className="text-sm text-muted-foreground">Checking what needs your attention…</p>
+  else {
+    const steps = nextSteps(business.data, {
+      inquiries: inquiries.data.meta.total, leads: leads.data.meta.total, photos: entitlements.data.limits.portfolio_photos.used,
+    })
+    body = steps.length === 0 ? <p className="text-sm text-muted-foreground">Nothing is waiting for you. New inquiries and leads appear here.</p> : (
+      <ul className="divide-y divide-border border-y border-border">
+        {steps.map((step) => {
+          const text = <span className="min-w-0 flex-1"><span className="block font-medium">{step.title}</span><span className="block text-sm text-muted-foreground">{step.text}</span></span>
+          return (
+            <li key={step.key}>
+              {step.tab === undefined ? <div className="flex py-3">{text}</div> : (
+                <Link href={`/supplier/${slug}${step.tab}`} className="flex items-center gap-3 py-3 hover:text-brand-strong">
+                  {text}<ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    )
+  }
+  return (
+    <section aria-labelledby="next-heading" className="mt-8">
+      <h3 id="next-heading" className="mb-3 text-lg font-medium">What&apos;s next</h3>
+      {body}
+    </section>
+  )
+}
+
+/** The current plan and how much of each limit is used (M26). No paid plan exists yet, so nothing is offered. */
+function PlanSection({ businessId }: { businessId: string }) {
+  const { data } = useEntitlements(businessId)
+  if (!data) return null
+  const limits = [
+    { label: 'Photos and videos', ...data.limits.portfolio_photos },
+    { label: 'Service areas', ...data.limits.service_areas },
+  ]
+  return (
+    <section aria-labelledby="plan-heading" className="mt-10">
+      <h3 id="plan-heading" className="text-lg font-medium">{data.plan.name} plan</h3>
+      <dl className="mt-3 grid gap-5 sm:grid-cols-2">
+        {limits.map(({ label, used, max }) => (
+          <div key={label}>
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-sm font-medium tabular-nums">{max === null ? `${used} used, no limit` : `${used} of ${max} used`}</dd>
+            {max !== null && max > 0 && (
+              <dd aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} />
+              </dd>
+            )}
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+/** Supplier overview: status, what needs attention, last-30-days numbers (WP-2.8) and plan limits. */
 export function SupplierOverviewPage() {
   usePageTitle('Supplier dashboard')
   const { data: me } = useMe()
@@ -141,24 +208,19 @@ export function SupplierOverviewPage() {
       )}
 
       <h2 className="text-2xl font-semibold tracking-tight">Dashboard</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Signed in as {me.name}</p>
       {business && (
-        <p className="mt-2 text-sm">
-          Profile status: <span className="font-medium">{STATUS_LABEL[business.status] ?? business.status}</span>
+        <p className="mt-1 text-sm">
+          Profile status: <span className="font-medium">{businessStatusLabel(business.status)}</span>
         </p>
       )}
 
-      {business && <PerformanceSection businessId={business.id} />}
-
-      <section aria-labelledby="next-heading" className="mt-10">
-        <h3 id="next-heading" className="text-lg font-medium">
-          What&apos;s next
-        </h3>
-        <p className="mt-2 text-muted-foreground">
-          Add your photos, services and packages, then start verification. An admin reviews your business before it
-          is published. Customers&apos; inquiries arrive in the Inquiries tab.
-        </p>
-      </section>
+      {business && (
+        <>
+          <NextStepsSection businessId={business.id} slug={business.slug} />
+          <PerformanceSection businessId={business.id} />
+          <PlanSection businessId={business.id} />
+        </>
+      )}
     </div>
   )
 }

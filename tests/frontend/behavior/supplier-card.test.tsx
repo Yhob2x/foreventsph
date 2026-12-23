@@ -17,7 +17,7 @@ const supplier = (over: Record<string, unknown> = {}) => discovery.supplierSchem
   logo_url: 'https://cdn.example.test/logo.webp',
   appreciations: 395600, saves: 12, views: 0,
   preview_photos: [1, 2, 3, 4].map((n) => ({ url: `https://cdn.example.test/p${n}.webp` })),
-  contact: { messenger_url: 'https://m.me/bloom' },
+  contact: { messenger_url: 'https://m.me/bloom' }, inquiry_consent: 'I agree that foreventsPh will send my details to {supplier_name}.',
   ...over,
 })
 const show = (s = supplier()) => render(

@@ -190,8 +190,6 @@ test('E2E-10 (WP-3.3, part) supplier sends a proposal with the contact still hid
 
   await signIn(page, 'supplier')
   await page.goto('/supplier/sample-studio-0/leads')
-  // On a phone the floating profile checklist covers the bottom of the screen; a supplier hides it to work.
-  await page.getByRole('button', { name: 'Hide checklist' }).click()
   const shown = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
   await page.getByRole('button', { name: new RegExp(`Photography · .*${shown}`) }).click()
   const detail = page.getByRole('region', { name: 'Lead details' })
@@ -247,7 +245,6 @@ async function sendPhotographyRequest(page: Page, daysAhead: number): Promise<st
 async function openLead(page: Page, role: 'supplier' | 'rival', slug: string, shown: string) {
   await signIn(page, role)
   await page.goto(`/supplier/${slug}/leads`)
-  await page.getByRole('button', { name: 'Hide checklist' }).click()
   await page.getByRole('button', { name: new RegExp(`Photography · .*${shown}`) }).click()
   return page.getByRole('region', { name: 'Lead details' })
 }
@@ -385,7 +382,6 @@ test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: both sides exchange me
   await signIn(page, 'supplier')
   await page.goto('/supplier/sample-studio-0/inquiries')
   const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) })
-  await page.getByRole('button', { name: 'Hide checklist' }).click() // it floats over the card's buttons
   await card.getByRole('button', { name: 'Mark as viewed' }).click()
   await card.getByRole('button', { name: 'Mark as responded' }).click()
   await expect(card.getByText('Responded', { exact: true })).toBeVisible()
@@ -415,7 +411,6 @@ test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: both sides exchange me
 
   await signIn(page, 'supplier')
   await page.goto('/supplier/sample-studio-0/inquiries')
-  await page.getByRole('button', { name: 'Hide checklist' }).click()
   await card.getByRole('button', { name: /Messages \(2\)\s*1 new/ }).click()
   await expect(card.getByText(`Yes, half-day is fine. ${name}`)).toBeVisible()
 
@@ -454,6 +449,29 @@ for (const role of ['guest', 'customer', 'supplier', 'admin'] as Role[]) {
   })
 }
 
+test('an admin suspends an account, which signs that person out, and reinstates it', async ({ page }) => {
+  const name = `Test Suspended ${test.info().project.name}`
+  const change = async (action: 'Suspend' | 'Reinstate', reason: string) => {
+    await open(page, 'admin', '/admin/users')
+    await page.getByLabel('Name or email').fill(name)
+    await page.getByRole('button', { name: 'Search' }).click()
+    await page.getByRole('button', { name: `View ${name}` }).click()
+    await page.getByRole('button', { name: `${action} account` }).click()
+    await page.getByLabel('Reason').fill(reason)
+    await page.getByRole('button', { name: `${action} account` }).click()
+  }
+  await open(page, 'suspended', '/account')
+  await expect(page).toHaveURL(/\/account$/)
+
+  await change('Suspend', 'Browser test: fake inquiries.')
+  await expect(page.getByText(`${name} is suspended.`)).toBeVisible()
+  await open(page, 'suspended', '/account')
+  await expect(page).toHaveURL(/\/sign-in/)
+
+  await change('Reinstate', 'Browser test: resolved.')
+  await expect(page.getByText(`${name} is active again.`)).toBeVisible()
+})
+
 const pages: [Role, string][] = [
   ['guest', '/'], ['guest', '/?view=suppliers'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
@@ -462,7 +480,7 @@ const pages: [Role, string][] = [
   ['customer', '/account/inquiries'], ['customer', '/account/event-requests'], ['customer', '/account/event-requests/new'],
   ['admin', '/admin/event-requests'], ['customer', '/account/notifications'], ['supplier', '/supplier/sample-studio-0/leads'], ['guest', '/categories/photography'],
   ['guest', '/locations/kabankalan-city'], ['supplier', '/supplier/sample-studio/dashboard'], ['admin', '/admin/messages'],
-  ['admin', '/admin/taxonomy/categories'], ['supplier', '/supplier/sample-studio/leads'], ['admin', '/admin/kpis'],
+  ['admin', '/admin/taxonomy/categories'], ['admin', '/admin/users'], ['supplier', '/supplier/sample-studio/leads'], ['admin', '/admin/kpis'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {

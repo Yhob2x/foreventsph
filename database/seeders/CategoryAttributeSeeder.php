@@ -118,6 +118,15 @@ class CategoryAttributeSeeder extends Seeder
             'quantity' => ['Quantity available', 'integer', false, 'pcs', [], 'service'],
             'size' => ['Size or dimensions', 'text', false, null, [], 'service'],
         ],
+        'souvenirs' => [
+            'specialty' => ['Item type', 'multi', true, null, [
+                'keepsakes' => 'Keepsakes', 'edible' => 'Edible giveaways', 'printed' => 'Printed items',
+                'invitations' => 'Invitations', 'loot-bags' => 'Loot bags',
+            ]],
+            'personalized' => ['Can be personalized', 'boolean', true, null, []],
+            'minimum-order' => ['Minimum order', 'integer', false, 'pcs', [], 'service'],
+            'lead-time' => ['Days needed to make', 'integer', false, 'days', [], 'service'],
+        ],
     ];
 
     public function run(): void

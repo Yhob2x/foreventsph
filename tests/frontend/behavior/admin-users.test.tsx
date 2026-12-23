@@ -1,0 +1,77 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as usersApi from '@/lib/admin/users-api'
+import * as authApi from '@/lib/auth/api'
+import { createMe } from '../fixtures/me'
+import { renderRoute } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
+vi.mock('@/lib/admin/users-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/admin/users-api')>()), listUsers: vi.fn(), getUser: vi.fn(), changeUserStatus: vi.fn(),
+}))
+
+const api = vi.mocked(usersApi)
+const row: usersApi.AdminUser = {
+  id: '01juser0000000000000000001', name: 'Test Customer', email: 'customer@example.test', roles: ['customer'], status: 'active',
+  created_at: '2026-12-01T00:00:00Z', last_login_at: null, can_change_status: true,
+}
+const detail: usersApi.AdminUserDetail = { ...row, businesses: [], inquiries_count: 7, event_requests_count: 0, history: [] }
+const page = (data: usersApi.AdminUser[]) => ({ data, meta: { current_page: 1, last_page: 1, per_page: 20, total: data.length } })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
+  api.listUsers.mockResolvedValue(page([row]))
+  api.getUser.mockResolvedValue(detail)
+})
+
+describe('admin users', () => {
+  it('searches and filters, and offers a way back from an empty result', async () => {
+    const user = userEvent.setup()
+    renderRoute('/admin/users')
+    await screen.findByText('customer@example.test')
+    expect(api.getUser).not.toHaveBeenCalled()
+
+    api.listUsers.mockResolvedValue(page([]))
+    await user.type(screen.getByLabelText('Name or email'), ' ana ')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.selectOptions(screen.getByLabelText('Status'), 'suspended')
+    await waitFor(() => expect(api.listUsers).toHaveBeenLastCalledWith({ q: 'ana', role: '', status: 'suspended', page: 1 }))
+
+    api.listUsers.mockResolvedValue(page([row]))
+    await user.click(await screen.findByRole('button', { name: 'Clear filters' }))
+    expect(await screen.findByText('customer@example.test')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name or email')).toHaveValue('')
+  })
+
+  it('suspends an account only with a reason', async () => {
+    const user = userEvent.setup()
+    api.changeUserStatus.mockResolvedValue({ ...detail, status: 'suspended' })
+    renderRoute('/admin/users')
+    await user.click(await screen.findByRole('button', { name: 'View Test Customer' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Test Customer' })
+    expect(await within(dialog).findByText('7')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Suspend account' }))
+
+    const confirm = await screen.findByRole('dialog', { name: 'Suspend account' })
+    const button = within(confirm).getByRole('button', { name: 'Suspend account' })
+    expect(button).toBeDisabled()
+    await user.type(within(confirm).getByLabelText('Reason'), 'Sent fake inquiries.')
+    await user.click(button)
+
+    expect(api.changeUserStatus).toHaveBeenCalledWith(row.id, 'suspend', 'Sent fake inquiries.')
+    expect(await screen.findByText('Test Customer is suspended.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(api.getUser).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no suspend button for an account this admin may not change', async () => {
+    const user = userEvent.setup()
+    api.getUser.mockResolvedValue({ ...detail, can_change_status: false })
+    renderRoute('/admin/users')
+    await user.click(await screen.findByRole('button', { name: 'View Test Customer' }))
+    expect(await screen.findByText('Inquiries sent')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Suspend account' })).not.toBeInTheDocument()
+  })
+})

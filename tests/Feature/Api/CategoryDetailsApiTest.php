@@ -107,7 +107,7 @@ class CategoryDetailsApiTest extends TestCase
         $this->assertSame('Food style', $this->attribute('catering', 'cuisine')->label);
         $this->assertFalse($this->attribute('catering', 'cuisine')->is_active);
         $this->assertSame(0, SupplierAttributeValue::count());
-        $this->assertSame(11, SupplierCategory::count());
+        $this->assertSame(12, SupplierCategory::count());
         foreach (SupplierCategory::all() as $category) {
             $this->assertLessThanOrEqual(3, $category->categoryAttributes()->where('is_filterable', true)->count(), $category->slug);
             $this->assertGreaterThan(0, $category->categoryAttributes()->count(), $category->slug);

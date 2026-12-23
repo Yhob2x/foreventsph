@@ -20,6 +20,7 @@ import { useBusiness, useEntitlements } from '@/hooks/use-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
+import { businessStatusLabel } from '@/lib/supplier/status'
 import { getPortfolio, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
@@ -132,7 +133,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
         </p>
       )}
-      <p className="mt-2 text-sm text-muted-foreground">{published ? 'Published' : 'Draft — not visible to customers'}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{businessStatusLabel(data.status)}</p>
       <ul className="mt-5 grid gap-1">
         {data.tagline ? <InfoRow icon={<QuoteIcon />}>{data.tagline}</InfoRow> : <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
         {main ? <InfoRow icon={<TagIcon />}>{main.name}</InfoRow> : <AddRow icon={<TagIcon />} label="Add main category" onClick={() => edit('categories')} />}
@@ -183,8 +184,9 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
     <>
       <ProfileLayout
         name={data.name}
+        compact={!!outlet}
         bannerUrl={data.cover?.url}
-        bannerAction={
+        bannerAction={outlet ? undefined :
           <button type="button" onClick={() => setImagesOpen(true)} className="flex items-center gap-3 rounded-full bg-foreground/90 px-5 py-3 text-left text-white hover:bg-foreground">
             <ImagePlusIcon aria-hidden="true" className="size-5 shrink-0" />
             <span>
@@ -254,10 +256,11 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         )}
       </ProfileLayout>
 
-      <ProfileChecklist
+      {/* Only on the profile itself: over a work tab it would cover the forms and buttons (the Dashboard lists the next steps). */}
+      {!outlet && <ProfileChecklist
         completeness={data.completeness}
         onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : ANCHOR[key] ? edit(ANCHOR[key]) : router.visit(`/supplier/${data.slug}/services`)}
-      />
+      />}
 
       <Dialog open={imagesOpen} onOpenChange={setImagesOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">

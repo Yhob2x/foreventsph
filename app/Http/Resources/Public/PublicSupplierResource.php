@@ -5,6 +5,7 @@ namespace App\Http\Resources\Public;
 use App\Enums\CategoryAttributeScope;
 use App\Enums\PortfolioItemType;
 use App\Models\CategoryAttribute;
+use App\Models\ConsentText;
 use App\Support\Media\ImageSrcset;
 use App\Support\Media\VideoLink;
 use App\Support\Suppliers\FacebookMessengerUrl;
@@ -113,6 +114,8 @@ class PublicSupplierResource extends JsonResource
                 ->filter(fn ($photo) => $photo['url'] !== null)->values()),
             'logo_url' => $this->publicMediaUrl($supplier->logo),
             'cover_url' => $this->publicMediaUrl($supplier->cover),
+            // Profile only: the wording an inquiry is stored with (BR-132), so the form never shows another version.
+            'inquiry_consent' => $this->whenLoaded('services', fn () => ConsentText::current('inquiry.share_with_supplier')->value('body')),
             'contact' => [
                 'email' => $supplier->public_email,
                 'phone' => $supplier->public_phone,

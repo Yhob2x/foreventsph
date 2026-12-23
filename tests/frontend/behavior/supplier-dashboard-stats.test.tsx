@@ -38,7 +38,7 @@ const empty = { profile_views: 0, photo_views: 0, contact_clicks: 0, inquiries: 
 const stats = (overrides: Partial<SupplierStats>): SupplierStats => ({ days: 30, current: empty, previous: empty, saves: 0, appreciations: 0, response_rate: null, ...overrides })
 
 const publicSupplier = discovery.supplierSchema.parse({
-  slug: 'bloom-studio', name: 'Bloom Studio', portfolio: [], contact: { messenger_url: 'https://m.me/bloomstudio' },
+  slug: 'bloom-studio', name: 'Bloom Studio', portfolio: [], contact: { messenger_url: 'https://m.me/bloomstudio' }, inquiry_consent: 'I agree that foreventsPh will send my details to {supplier_name}.',
 }) as PublicSupplier
 
 beforeEach(() => {

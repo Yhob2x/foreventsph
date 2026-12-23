@@ -9,6 +9,7 @@ use App\Models\EventType;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,6 +98,17 @@ class PublicSupplierDiscoveryApiTest extends TestCase
         $this->getJson('/api/v1/locations/kabankalan-city/suppliers')->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', $supplier->slug);
         $this->getJson('/api/v1/categories/not-a-category/suppliers')->assertNotFound();
+    }
+
+    public function test_the_profile_carries_the_active_inquiry_consent_and_lists_do_not(): void
+    {
+        $supplier = $this->makePublicSupplier();
+        $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk()->assertJsonPath('data.inquiry_consent', null);
+
+        $this->seed(ConsentTextSeeder::class);
+        $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk()
+            ->assertJsonPath('data.inquiry_consent', ConsentTextSeeder::TEXTS['inquiry.share_with_supplier']);
+        $this->assertArrayNotHasKey('inquiry_consent', $this->getJson('/api/v1/suppliers')->assertOk()->json('data.0'));
     }
 
     public function test_supplier_detail_is_publicly_allowlisted_and_hidden_for_ineligible_statuses(): void

@@ -13,6 +13,7 @@ const QUEUES = [
 const SECTIONS = [
   { to: '/admin/best-of', title: 'Best of foreventsPh', text: 'The photos picked for the Home page.' },
   { to: '/admin/messages', title: 'Message suppliers', text: 'Email a notice to all suppliers, a category, an area or one supplier.' },
+  { to: '/admin/users', title: 'Users', text: 'Find an account, or suspend and reinstate it.' },
   { to: '/admin/taxonomy/categories', title: 'Categories', text: 'The supplier categories customers browse.' },
   { to: '/admin/taxonomy/event-types', title: 'Event types', text: 'Weddings, birthdays and other occasions suppliers serve.' },
   { to: '/admin/taxonomy/locations', title: 'Locations', text: 'Turn on places as foreventsPh expands across Negros.' },

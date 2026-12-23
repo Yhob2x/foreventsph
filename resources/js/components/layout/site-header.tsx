@@ -5,6 +5,7 @@ import { Link, router } from '@inertiajs/react'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
+import { usePageUrl } from '@/hooks/use-search-params'
 import { useMe } from '@/hooks/use-me'
 import { useMarkRead, useUnreadCount } from '@/hooks/use-notifications'
 import { logout, meQueryKey } from '@/lib/auth/api'
@@ -275,6 +276,7 @@ function AdminAccount({ name }: { name: string }) {
  */
 export function SiteHeader() {
   const { data: me } = useMe()
+  const home = usePageUrl().pathname === '/'
   const isSupplier = !!me?.roles.includes('supplier')
   const isAdmin = !!me && (me.roles.includes('admin') || me.roles.includes('super_admin'))
   const queryClient = useQueryClient()
@@ -294,7 +296,8 @@ export function SiteHeader() {
           <Link href="/" onClick={startOver} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
           <Link href="/about" className={`hidden sm:inline-flex ${navLink}`}>About</Link>
         </nav>
-        <HeaderSearch />
+        {/* Home has its own search bar with filters; a second one beside it only raises the question which to use. */}
+        {!home && <HeaderSearch />}
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           {/* Phones: the search pill is hidden, so offer a search icon (UI_UX_GUIDELINES §8). */}
           <Link href="/" onClick={startOver} aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">

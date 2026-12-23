@@ -507,7 +507,7 @@ Public guest submission is now implemented at `POST /suppliers/{slug}/inquiries`
 |---|---|---|---|
 | POST | `/suppliers/{slug}/inquiries` | `contact_name` (required); optional `contact_email`, `contact_mobile`, `event_type` (active slug), `event_date`, `location` (active slug), `guest_count`, `budget`; `interest` (optional; must exactly match one of the supplier's active service or package names, else 422 on `interest`; stored as an "Interested in: …" first line of the message); `message` (optional, max 5000); `consent: true`. A signed-in active customer is linked as `customer_user_id` (WP-2.6); never returned to the supplier | `201` with inquiry ULID, `spam_flagged` status and derived Messenger URL |
 
-The route accepts guests, but only for publicly eligible suppliers with a convertible Facebook Page URL. The existing `facebook_url` field is reused; a Page vanity URL such as `https://www.facebook.com/pageusername` is converted to `https://m.me/pageusername`. Personal `profile.php` links, legacy `/pages/` paths and other unsupported formats are not guessed. The public supplier resource includes the derived URL as `contact.messenger_url`; no separate Messenger field or migration is required.
+The route accepts guests, but only for publicly eligible suppliers with a convertible Facebook Page URL. The existing `facebook_url` field is reused; a Page vanity URL such as `https://www.facebook.com/pageusername` is converted to `https://m.me/pageusername`. Personal `profile.php` links, legacy `/pages/` paths and other unsupported formats are not guessed. The profile (not the list) also carries `inquiry_consent`, the active consent text with a `{supplier_name}` placeholder, or `null` when inquiries are closed. The public supplier resource includes the derived URL as `contact.messenger_url`; no separate Messenger field or migration is required.
 
 The endpoint validates and stores consent against the current `inquiry.share_with_supplier` consent version, keeps `contact_verified_at` null, hashes the request IP with the application key, applies the named `inquiries` limiter and flags suspicious submissions as spam. Spam-flagged rows are excluded from the supplier inbox; no manual spam-review queue is part of this increment. No customer email verification or email notification is used. The client copies a formatted summary and opens Messenger; the customer manually pastes and sends. Clipboard and popup failures have a visible manual fallback. The seeded consent wording remains draft pending OD-11 legal/DPO review; do not enable real customer use until that gate is approved.
 
@@ -719,6 +719,14 @@ Database channel on the existing `notifications` table; **no email** (OD-16 open
 - `data` holds the type, display text (business name at most) and a relative link. Never contact details, messages, budgets, notes, admin reasons or IPs.
 - Retention: `model:prune` (daily) deletes read notifications older than 90 days and all older than 180 days (`App\Models\Notification`). `account:purge-deleted` deletes the user's notifications.
 
+### 5.18 Admin user accounts — implemented (M33)
+
+- `GET /admin/users`: `q` (name or email, plain text), `role`, `status` (`active`, `suspended`, `deactivated`), `page`; 20 per page. Rows: `id` (ULID), `name`, `email`, `roles`, `status`, `created_at`, `last_login_at`, `can_change_status`.
+- `GET /admin/users/{user}`: adds `businesses`, `inquiries_count`, `event_requests_count` and the suspension `history`. Every read is audited (`user.viewed`).
+- `POST /admin/users/{user}/suspend` and `/reinstate`: `{ "reason": "5 to 2000 characters" }`, returns the detail. Audited (`user.suspended`, `user.reinstated`).
+- `403` for your own account, or for an admin account without `admins.manage`. `409 USER_STATUS_CHANGED` when the account is not in the expected state, including accounts deleted by their owner.
+- Suspension ends the person's sessions at their next request. It does not hide their business; suspend that separately.
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.
@@ -882,8 +890,8 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | POST | `/admin/reports/{report}/dismiss`, `/action` | Resolve with a note — **implemented, §5.13** (replaces the planned `/resolve`) | admin | M33 | 2 |
 | GET | `/admin/inquiries` | Inquiry oversight (audited) | admin | M18 | 1 |
 | POST | `/admin/inquiries/{inquiry}/mark-spam` | Spam flag | admin | M18 | 1 |
-| GET | `/admin/users`, `/admin/users/{user}` | User list / detail (audited) | admin | M33 | 1 |
-| POST | `/admin/users/{user}/suspend`, `/reinstate` | Account suspension with reason | admin | M33 | 1 |
+| GET | `/admin/users`, `/admin/users/{user}` | User list (`q`, `role`, `status`, `page`) / detail (audited) — **implemented, §5.18** | `users.manage` | M33 | 1 |
+| POST | `/admin/users/{user}/suspend`, `/reinstate` | Account suspension with reason — **implemented, §5.18** | `users.manage` | M33 | 1 |
 | GET / POST | `/admin/privacy-requests` | Data-subject requests (access, correction, deletion) log [R] | admin | M33 | 1 |
 | POST | `/admin/privacy-requests/{privacyRequest}/complete` | Close request with evidence | admin | M33 | 1 |
 | GET | `/admin/audit-logs` | Filterable audit log viewer (`action`, `from`, `to`; page-paginated) — **implemented** | `audit-logs.view` | M33 | 1 |

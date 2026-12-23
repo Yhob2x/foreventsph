@@ -1,0 +1,184 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
+import { controlClass } from '@/components/admin/control-class'
+import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
+import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
+import { ReasonDialog } from '@/components/admin/reason-dialog'
+import { StatusPill } from '@/components/admin/status-badge'
+import { FormAlert } from '@/components/auth/form-alert'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
+import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
+import { adminUsersKey, changeUserStatus, getUser, listUsers, USER_ROLE_LABEL, type AdminUser, type AdminUserDetail } from '@/lib/admin/users-api'
+
+const COLUMNS = [{ label: 'Name' }, { label: 'Role' }, { label: 'Status' }, { label: 'Joined' }, { label: 'Last sign-in' }, { label: 'Actions', srOnly: true }]
+const NO_FILTERS = { q: '', role: '', status: '', page: 1 }
+const roles = (user: AdminUser) => user.roles.map((role) => USER_ROLE_LABEL[role] ?? role).join(', ') || '—'
+const statusLabel = (status: AdminUser['status']) => (status === 'deactivated' ? 'Deleted by user' : humanize(status))
+
+function UserDetails({ user, onChange }: { user: AdminUserDetail; onChange: () => void }) {
+  const facts = [
+    ['Role', roles(user)],
+    ['Joined', formatDateTime(user.created_at)],
+    ['Last sign-in', formatDateTime(user.last_login_at)],
+    ['Inquiries sent', user.inquiries_count.toLocaleString('en-PH')],
+    ['Event requests', user.event_requests_count.toLocaleString('en-PH')],
+  ]
+  return (
+    <div className="grid gap-5 text-sm">
+      <StatusPill status={user.status} label={statusLabel(user.status)} />
+      <dl className="grid gap-2">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {user.businesses.length > 0 && (
+        <section aria-labelledby="user-businesses">
+          <h3 id="user-businesses" className="font-semibold">Businesses</h3>
+          <ul className="mt-2 grid gap-2">
+            {user.businesses.map((business) => (
+              <li key={business.slug} className="flex items-center justify-between gap-4">
+                <span className="min-w-0 break-words">{business.name}</span>
+                <StatusPill status={business.status} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {user.history.length > 0 && (
+        <section aria-labelledby="user-history">
+          <h3 id="user-history" className="font-semibold">Suspension history</h3>
+          <ul className="mt-2 grid gap-3">
+            {user.history.map((entry) => (
+              <li key={`${entry.action}-${entry.created_at}`}>
+                <p>{entry.action === 'user.suspended' ? 'Suspended' : 'Reinstated'} by {entry.actor ?? 'System'} · {formatDateTime(entry.created_at)}</p>
+                {entry.reason && <p className="break-words whitespace-pre-line text-muted-foreground">{entry.reason}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {user.can_change_status && (
+        <Button variant={user.status === 'active' ? 'destructive' : 'default'} size="lg" className="justify-self-start" onClick={onChange}>
+          {user.status === 'active' ? 'Suspend account' : 'Reinstate account'}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/** User accounts (M33): find an account, see its use of the platform, suspend or reinstate it. */
+export function AdminUsersPage() {
+  usePageTitle('Users')
+  const client = useQueryClient()
+  const [text, setText] = useState('')
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const [selected, setSelected] = useState<AdminUser | null>(null)
+  const [deciding, setDeciding] = useState(false)
+  const [done, setDone] = useState('')
+  const query = useQuery({ queryKey: [...adminUsersKey, filters], queryFn: () => listUsers(filters) })
+  // Each opening is recorded in the audit log, so it is not repeated in the background.
+  const details = useQuery({
+    queryKey: [...adminUsersKey, 'detail', selected?.id], queryFn: () => getUser(selected!.id), enabled: !!selected,
+    staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false,
+  })
+  const filter = (next: Partial<typeof NO_FILTERS>) => { setFilters((current) => ({ ...current, page: 1, ...next })); setDone('') }
+  const filtered = !!(filters.q || filters.role || filters.status)
+  const user = details.data
+  const suspending = user?.status === 'active'
+  const change = useMutation({
+    mutationFn: (reason: string) => changeUserStatus(user!.id, suspending ? 'suspend' : 'reinstate', reason),
+    onSuccess: (updated) => {
+      setDone(`${updated.name} is ${updated.status === 'suspended' ? 'suspended' : 'active again'}.`)
+      setDeciding(false)
+      setSelected(null)
+      void client.invalidateQueries({ queryKey: adminUsersKey, predicate: ({ queryKey }) => queryKey[2] !== 'detail' })
+    },
+  })
+
+  return (
+    <AdminPage title="Users" intro="Customer, supplier and admin accounts. Opening an account is recorded in the audit log.">
+      <FilterBar>
+        <form role="search" className="grid gap-1.5 sm:w-80" onSubmit={(event) => { event.preventDefault(); filter({ q: text.trim() }) }}>
+          <label htmlFor="user-search" className="text-sm font-medium">Name or email</label>
+          <div className="flex gap-2">
+            <Input id="user-search" type="search" maxLength={100} className="h-11" value={text} onChange={(event) => setText(event.target.value)} />
+            <Button type="submit" variant="outline" className="h-11">Search</Button>
+          </div>
+        </form>
+        <FilterField label="Role">
+          <select value={filters.role} onChange={(event) => filter({ role: event.target.value })} className={controlClass}>
+            <option value="">All roles</option>
+            {Object.entries(USER_ROLE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </FilterField>
+        <FilterField label="Status">
+          <select value={filters.status} onChange={(event) => filter({ status: event.target.value })} className={controlClass}>
+            <option value="">All statuses</option>
+            {(['active', 'suspended', 'deactivated'] as const).map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
+          </select>
+        </FilterField>
+      </FilterBar>
+      <Notice>{done}</Notice>
+      {query.isPending && <LoadingRows label="Loading users…" />}
+      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
+      {query.data?.data.length === 0 && (
+        filtered
+          ? <EmptyState action={<Button variant="outline" onClick={() => { setText(''); filter(NO_FILTERS) }}>Clear filters</Button>}>No users match these filters.</EmptyState>
+          : <EmptyState>No users yet.</EmptyState>
+      )}
+      {query.data && query.data.data.length > 0 && (
+        <DataTable caption="Users" columns={COLUMNS}>
+          {query.data.data.map((item) => (
+            <Row key={item.id}>
+              <RowHeader><span className="break-words">{item.name}</span><span className="block text-sm font-normal break-all text-muted-foreground">{item.email}</span></RowHeader>
+              <Cell label="Role">{roles(item)}</Cell>
+              <Cell label="Status"><StatusPill status={item.status} label={statusLabel(item.status)} /></Cell>
+              <Cell label="Joined" className="md:whitespace-nowrap">{formatDate(item.created_at)}</Cell>
+              <Cell label="Last sign-in" className="md:whitespace-nowrap">{formatDate(item.last_login_at)}</Cell>
+              <ActionsCell><Button size="sm" variant="outline" className="h-11 md:h-9" aria-label={`View ${item.name}`} onClick={() => { change.reset(); setSelected(item) }}>View</Button></ActionsCell>
+            </Row>
+          ))}
+        </DataTable>
+      )}
+      {query.data && <Pagination meta={query.data.meta} page={filters.page} noun={['user', 'users']} onPage={(page) => filter({ page })} />}
+
+      <Dialog open={!!selected && !deciding} onOpenChange={(open) => { if (!open) setSelected(null) }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="break-words">{selected?.name}</DialogTitle>
+            <DialogDescription className="break-all">{selected?.email}</DialogDescription>
+          </DialogHeader>
+          {details.isError ? <FormAlert error={toApiError(details.error)} onRetry={() => void details.refetch()} />
+            : user ? <UserDetails user={user} onChange={() => setDeciding(true)} /> : <LoadingRows label="Loading account…" rows={2} />}
+        </DialogContent>
+      </Dialog>
+      <ReasonDialog
+        open={deciding}
+        title={suspending ? 'Suspend account' : 'Reinstate account'}
+        description={<>
+          <span className="mb-1 block font-medium text-foreground">{user?.name} ({user?.email})</span>
+          {suspending
+            ? <>They are signed out and cannot sign in until you reinstate the account.{user.businesses.length > 0 && ' Their business profile stays online; suspend it separately in Publication review.'}</>
+            : 'They can sign in and use the platform again.'}
+        </>}
+        label="Reason"
+        confirmLabel={suspending ? 'Suspend account' : 'Reinstate account'}
+        destructive={suspending}
+        pending={change.isPending}
+        error={change.isError ? toApiError(change.error) : null}
+        onConfirm={(reason) => change.mutate(reason)}
+        onClose={() => setDeciding(false)}
+      />
+    </AdminPage>
+  )
+}
+
+export default AdminUsersPage
