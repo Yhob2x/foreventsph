@@ -292,6 +292,12 @@ class Supplier extends Model
         return $this->belongsToMany(User::class, 'favorites');
     }
 
+    /** @return HasMany<SupplierSubscription, $this> */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(SupplierSubscription::class);
+    }
+
     /** @return HasMany<PortfolioItem, $this> */
     public function portfolioItems(): HasMany
     {

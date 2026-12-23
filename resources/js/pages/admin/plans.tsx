@@ -1,0 +1,187 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useId, useState, type FormEvent } from 'react'
+import { AdminPage } from '@/components/admin/admin-page'
+import { controlClass, textareaClass } from '@/components/admin/control-class'
+import { LoadingRows, Notice } from '@/components/admin/list-states'
+import { StatusPill } from '@/components/admin/status-badge'
+import { FormAlert } from '@/components/auth/form-alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
+import { adminPlansKey, getPlans, updateBillingSettings, updatePlan, type AdminPlan, type PlanCatalogue, type PlanFeature } from '@/lib/admin/billing'
+import { withFieldMessage } from '@/lib/auth/form-errors'
+
+const check = 'size-5 accent-[#0057FF]'
+const field = 'grid gap-1.5 text-sm'
+
+function LimitField({ feature, value, onChange }: { feature: PlanFeature; value: string; onChange: (value: string) => void }) {
+  const fieldId = useId()
+  if (feature.type === 'boolean') {
+    return (
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <input type="checkbox" className={check} checked={value === 'true'} onChange={(event) => onChange(event.target.checked ? 'true' : 'false')} />
+        {feature.name}
+      </label>
+    )
+  }
+  if (feature.type === 'enum') {
+    return (
+      <label className={field}>
+        <span className="font-medium">{feature.name}</span>
+        <select value={value} onChange={(event) => onChange(event.target.value)} className={controlClass}>
+          {!value && <option value="">Choose…</option>}
+          {(feature.allowed_values ?? []).map((option) => <option key={option} value={option}>{option.charAt(0).toUpperCase() + option.slice(1)}</option>)}
+        </select>
+      </label>
+    )
+  }
+  const unlimited = value === 'unlimited'
+  return (
+    <div className={field}>
+      <label htmlFor={fieldId} className="font-medium">{feature.name}</label>
+      <div className="flex items-center gap-4">
+        <Input id={fieldId} type="number" inputMode="numeric" min={0} max={100000} step={1} required={!unlimited} disabled={unlimited}
+          value={unlimited ? '' : value} onChange={(event) => onChange(event.target.value)} className="w-28" />
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" className={check} checked={unlimited} onChange={(event) => onChange(event.target.checked ? 'unlimited' : '0')} />
+          Unlimited
+        </label>
+      </div>
+    </div>
+  )
+}
+
+function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: PlanFeature[]; onSaved: (data: PlanCatalogue, name: string) => void }) {
+  const [draft, setDraft] = useState({
+    name: plan.name, description: plan.description ?? '', price_monthly: plan.price_monthly, price_annual: plan.price_annual ?? '',
+    is_public: plan.is_public, is_active: plan.is_active, limits: plan.limits,
+  })
+  const set = (changes: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...changes }))
+  const save = useMutation({
+    mutationFn: () => updatePlan(plan.code, {
+      name: draft.name.trim(), description: draft.description.trim() || null,
+      price_monthly: plan.is_default ? '0' : draft.price_monthly, price_annual: draft.price_annual === '' ? null : draft.price_annual,
+      // The default plan stays active and offered (§10.3): never send a change the API refuses.
+      ...(plan.is_default ? {} : { is_public: draft.is_public, is_active: draft.is_active }),
+      limits: draft.limits,
+    }),
+    onSuccess: (data) => onSaved(data, draft.name.trim()),
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    save.mutate()
+  }
+  const headingId = `plan-${plan.code}`
+
+  return (
+    <section aria-labelledby={headingId} className="rounded-lg border border-border p-4 sm:p-5">
+      <form onSubmit={submit} className="grid gap-5">
+        <header className="flex flex-wrap items-center gap-2">
+          <h2 id={headingId} className="mr-auto text-lg font-semibold">{plan.name}</h2>
+          {plan.is_default && <StatusPill status="info" label="Default plan" />}
+          <StatusPill status={plan.is_public && plan.is_active ? 'active' : 'inactive'} label={plan.is_public && plan.is_active ? 'Offered' : 'Not offered'} />
+          <span className="text-sm text-muted-foreground tabular-nums">{plan.current_subscribers.toLocaleString('en-PH')} current {plan.current_subscribers === 1 ? 'subscriber' : 'subscribers'}</span>
+        </header>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={field}>
+            <span className="font-medium">Name</span>
+            <Input value={draft.name} required minLength={2} maxLength={100} onChange={(event) => set({ name: event.target.value })} />
+          </label>
+          <div className={field}>
+            <label htmlFor={`${headingId}-price`} className="font-medium">Monthly price (₱)</label>
+            <Input id={`${headingId}-price`} type="number" inputMode="decimal" min={0} max={999999.99} step="0.01" required value={plan.is_default ? '0' : draft.price_monthly}
+              disabled={plan.is_default} onChange={(event) => set({ price_monthly: event.target.value })} aria-describedby={plan.is_default ? `${headingId}-free` : undefined} />
+            {plan.is_default && <span id={`${headingId}-free`} className="text-muted-foreground">The default plan is always free.</span>}
+          </div>
+          <label className={`${field} sm:col-span-2`}>
+            <span className="font-medium">Description</span>
+            <textarea value={draft.description} maxLength={500} rows={2} onChange={(event) => set({ description: event.target.value })} className={textareaClass} />
+          </label>
+          <label className={field}>
+            <span className="font-medium">Annual price (₱, optional)</span>
+            <Input type="number" inputMode="decimal" min={0} max={9999999.99} step="0.01" value={draft.price_annual} onChange={(event) => set({ price_annual: event.target.value })} />
+          </label>
+          <div className="grid content-end gap-1">
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input type="checkbox" className={check} checked={draft.is_public} disabled={plan.is_default} onChange={(event) => set({ is_public: event.target.checked })} />
+              Offered to suppliers
+            </label>
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input type="checkbox" className={check} checked={draft.is_active} disabled={plan.is_default} onChange={(event) => set({ is_active: event.target.checked })} />
+              Active
+            </label>
+          </div>
+        </div>
+        <fieldset className="grid gap-4 sm:grid-cols-2">
+          <legend className="mb-2 font-semibold">Limits</legend>
+          {features.map((feature) => (
+            <LimitField key={feature.key} feature={feature} value={draft.limits[feature.key] ?? ''} onChange={(value) => set({ limits: { ...draft.limits, [feature.key]: value } })} />
+          ))}
+        </fieldset>
+        <FormAlert error={save.isError ? withFieldMessage(save.error) : null} />
+        <div><Button type="submit" size="lg" className="h-11" disabled={save.isPending}>{save.isPending ? 'Saving…' : `Save ${plan.name}`}</Button></div>
+      </form>
+    </section>
+  )
+}
+
+function PaymentsSetup({ settings, onSaved }: { settings: PlanCatalogue['settings']; onSaved: (data: PlanCatalogue) => void }) {
+  const [instructions, setInstructions] = useState(settings.payment_instructions ?? '')
+  const [grace, setGrace] = useState(String(settings.subscription_grace_days))
+  const save = useMutation({
+    mutationFn: () => updateBillingSettings({ payment_instructions: instructions, subscription_grace_days: Number(grace) }),
+    onSuccess: onSaved,
+  })
+  return (
+    <section aria-labelledby="payments-setup" className="rounded-lg border border-border p-4 sm:p-5">
+      <form onSubmit={(event) => { event.preventDefault(); save.mutate() }} className="grid gap-4">
+        <h2 id="payments-setup" className="text-lg font-semibold">Payments setup</h2>
+        <div className={field}>
+          <label htmlFor="payment-instructions" className="font-medium">Payment instructions</label>
+          <span id="instructions-hint" className="text-muted-foreground">What suppliers see when they pay: the GCash number or bank account and the name on it. Without instructions, suppliers cannot pay for a plan.</span>
+          <textarea id="payment-instructions" value={instructions} maxLength={2000} rows={4} aria-describedby="instructions-hint" onChange={(event) => setInstructions(event.target.value)} className={textareaClass} />
+        </div>
+        <label className={`${field} sm:w-52`}>
+          <span className="font-medium">Grace days after a missed renewal</span>
+          <Input type="number" inputMode="numeric" min={0} max={60} step={1} required value={grace} onChange={(event) => setGrace(event.target.value)} />
+        </label>
+        <FormAlert error={save.isError ? withFieldMessage(save.error) : null} />
+        <div><Button type="submit" size="lg" className="h-11" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save payments setup'}</Button></div>
+      </form>
+    </section>
+  )
+}
+
+/** Plan editor (WP-4.1): prices, offering and limits live in the database; every save is audited. */
+export function AdminPlansPage() {
+  usePageTitle('Plans')
+  const client = useQueryClient()
+  const query = useQuery({ queryKey: adminPlansKey, queryFn: getPlans })
+  const [done, setDone] = useState('')
+  const saved = (message: string) => (data: PlanCatalogue) => {
+    client.setQueryData(adminPlansKey, data)
+    setDone(message)
+  }
+
+  return (
+    <AdminPage title="Plans" intro="Pro and Premium start not offered. Prices are the blueprint seeds; set the final prices before offering them.">
+      <Notice>{done}</Notice>
+      {query.isPending && <LoadingRows label="Loading plans…" />}
+      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
+      {query.data && (
+        <>
+          <div className="grid gap-4 xl:grid-cols-2">
+            {query.data.plans.map((plan) => (
+              // Keyed by the saved values, so the form shows what the server stored after a save.
+              <PlanCard key={`${plan.code}:${JSON.stringify(plan)}`} plan={plan} features={query.data.features} onSaved={(data, name) => saved(`${name} saved.`)(data)} />
+            ))}
+          </div>
+          <PaymentsSetup key={JSON.stringify(query.data.settings)} settings={query.data.settings} onSaved={saved('Payments setup saved.')} />
+        </>
+      )}
+    </AdminPage>
+  )
+}
+
+export default AdminPlansPage

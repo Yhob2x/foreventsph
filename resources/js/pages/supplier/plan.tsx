@@ -1,0 +1,220 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { FormAlert } from '@/components/auth/form-alert'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useActiveBusiness } from '@/hooks/use-active-business'
+import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
+import {
+  billingKey, cancelPlan, checkout, fetchBilling, manilaDate, METHOD_LABEL, PAYMENT_STATUS_LABEL, pesoExact, planFeatures, resumePlan, withdrawPayment,
+  type Billing, type CheckoutBody, type PlanOffer,
+} from '@/lib/supplier/billing'
+
+const NOT_OPEN = 'Paid plans are not open for payment yet.'
+
+function CurrentPlan({ billing }: { billing: Billing }) {
+  const sub = billing.current
+  return (
+    <section aria-labelledby="current-plan-heading">
+      <h3 id="current-plan-heading" className="text-lg font-medium">Current plan: {billing.current_plan.name}</h3>
+      {sub && (
+        <ul className="mt-1 grid gap-1 text-sm text-muted-foreground">
+          {sub.granted && <li>Given by foreventsPh</li>}
+          {sub.status === 'past_due' && sub.grace_ends_at ? <li className="font-medium text-foreground">Renew by {manilaDate(sub.grace_ends_at)}</li>
+            : sub.current_period_end && <li>{sub.cancel_at_period_end ? 'Ends on' : 'Paid until'} {manilaDate(sub.current_period_end)}</li>}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function CheckoutDialog({ businessId, plan, instructions, onClose }: { businessId: string; plan: PlanOffer; instructions: string; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  // One key per open dialog: a retry or double submit returns the same payment instead of a second one.
+  const [key] = useState(() => crypto.randomUUID())
+  const [interval, setBillingInterval] = useState<CheckoutBody['billing_interval']>('monthly')
+  const [method, setMethod] = useState<CheckoutBody['method']>('gcash_manual')
+  const [reference, setReference] = useState('')
+  const submit = useMutation({
+    mutationFn: () => checkout(businessId, { plan_code: plan.code, billing_interval: interval, method, payer_reference: reference.trim(), idempotency_key: key }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: billingKey(businessId) }); onClose() },
+  })
+  const amount = interval === 'annual' && plan.price_annual ? plan.price_annual : plan.price_monthly
+  const onSubmit = (event: FormEvent) => { event.preventDefault(); if (!submit.isPending) submit.mutate() }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Pay for {plan.name}</DialogTitle>
+          <DialogDescription>Your plan starts when foreventsPh confirms your payment. The rest of a current period is not credited.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={onSubmit} className="grid gap-5">
+          {plan.price_annual && (
+            <fieldset className="grid gap-1">
+              <legend className="mb-1 text-sm font-medium">Pay for</legend>
+              {(['monthly', 'annual'] as const).map((value) => (
+                <label key={value} className="flex min-h-11 items-center gap-3">
+                  <input type="radio" name="interval" value={value} checked={interval === value} onChange={() => setBillingInterval(value)} className="size-5 accent-primary" />
+                  {value === 'monthly' ? `1 month, ${pesoExact(plan.price_monthly)}` : `1 year, ${pesoExact(plan.price_annual!)}`}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <p className="text-sm">Amount to pay: <span className="font-semibold tabular-nums">{pesoExact(amount)}</span></p>
+          <section aria-labelledby="instructions-heading">
+            <h4 id="instructions-heading" className="text-sm font-medium">How to pay</h4>
+            <p className="mt-1 rounded-md bg-muted px-4 py-3 text-sm whitespace-pre-wrap break-words">{instructions}</p>
+          </section>
+          <fieldset className="grid gap-1">
+            <legend className="mb-1 text-sm font-medium">You paid with</legend>
+            {(['gcash_manual', 'bank_transfer_manual'] as const).map((value) => (
+              <label key={value} className="flex min-h-11 items-center gap-3">
+                <input type="radio" name="method" value={value} checked={method === value} onChange={() => setMethod(value)} className="size-5 accent-primary" />
+                {METHOD_LABEL[value]}
+              </label>
+            ))}
+          </fieldset>
+          <div className="grid gap-2">
+            <Label htmlFor="payer-reference">Reference number</Label>
+            <Input id="payer-reference" required minLength={4} maxLength={100} autoComplete="off" value={reference} onChange={(e) => setReference(e.target.value)} />
+            <p className="text-sm text-muted-foreground">From your GCash or bank receipt.</p>
+          </div>
+          <FormAlert error={submit.isError ? withFieldMessage(submit.error) : null} />
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" size="lg" onClick={onClose}>Close</Button>
+            <Button type="submit" size="lg" disabled={submit.isPending}>{submit.isPending ? 'Sending…' : 'Send payment details'}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** A confirm step for an action that changes the plan. */
+function ConfirmButton({ label, question, confirmLabel, onConfirm, pending }: { label: string; question: string; confirmLabel: string; onConfirm: () => void; pending: boolean }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) return <Button type="button" variant="outline" size="lg" onClick={() => setAsking(true)}>{label}</Button>
+  return (
+    <div role="group" aria-label={label} className="grid gap-3 rounded-md border border-border p-4">
+      <p className="text-sm">{question}</p>
+      <div className="flex flex-wrap gap-3">
+        <Button type="button" size="lg" disabled={pending} onClick={onConfirm}>{confirmLabel}</Button>
+        <Button type="button" variant="outline" size="lg" onClick={() => setAsking(false)}>Keep it</Button>
+      </div>
+    </div>
+  )
+}
+
+function PlanBody({ businessId, billing }: { businessId: string; billing: Billing }) {
+  const queryClient = useQueryClient()
+  const [choosing, setChoosing] = useState<PlanOffer | null>(null)
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: billingKey(businessId) })
+  const withdraw = useMutation({ mutationFn: (id: string) => withdrawPayment(businessId, id), onSuccess: refresh })
+  const cancel = useMutation({ mutationFn: () => cancelPlan(businessId), onSuccess: refresh })
+  const resume = useMutation({ mutationFn: () => resumePlan(businessId), onSuccess: refresh })
+  const owner = billing.can_manage
+  const pending = billing.pending_payment
+  const sub = billing.current
+  const actionError = [withdraw, cancel, resume].find((m) => m.isError)?.error
+
+  return (
+    <div className="grid gap-10">
+      <CurrentPlan billing={billing} />
+      {!owner && <p className="text-sm text-muted-foreground">Only the owner can change the plan.</p>}
+      <FormAlert error={actionError ? withFieldMessage(actionError) : null} />
+
+      {pending && (
+        <section aria-labelledby="pending-heading" className="rounded-lg border border-border p-5">
+          <h3 id="pending-heading" className="font-semibold">Waiting for confirmation</h3>
+          <dl className="mt-2 grid gap-1 text-sm">
+            <div><dt className="inline text-muted-foreground">Plan: </dt><dd className="inline">{pending.plan.name}</dd></div>
+            <div><dt className="inline text-muted-foreground">Amount: </dt><dd className="inline tabular-nums">{pesoExact(pending.amount)}</dd></div>
+            <div><dt className="inline text-muted-foreground">Paid with: </dt><dd className="inline">{METHOD_LABEL[pending.method] ?? pending.method}</dd></div>
+            {pending.payer_reference && <div><dt className="inline text-muted-foreground">Reference: </dt><dd className="inline">{pending.payer_reference}</dd></div>}
+          </dl>
+          {owner && <Button type="button" variant="outline" size="lg" className="mt-4" disabled={withdraw.isPending} onClick={() => withdraw.mutate(pending.id)}>Withdraw</Button>}
+        </section>
+      )}
+
+      {owner && sub && !sub.granted && sub.status !== 'past_due' && (
+        sub.cancel_at_period_end
+          ? <div><ConfirmButton label="Keep my plan" question={`Keep ${sub.plan.name} after this period?`} confirmLabel="Yes, keep it" pending={resume.isPending} onConfirm={() => resume.mutate()} /></div>
+          : <div><ConfirmButton label="Cancel plan" question={`${sub.plan.name} stays until the end of this period, then your business moves to the free plan. Cancel?`} confirmLabel="Yes, cancel at period end" pending={cancel.isPending} onConfirm={() => cancel.mutate()} /></div>
+      )}
+
+      <section aria-labelledby="plans-heading">
+        <h3 id="plans-heading" className="text-lg font-medium">Plans</h3>
+        {!billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">{NOT_OPEN}</p>}
+        {owner && pending && billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">Withdraw the payment that is waiting to choose another plan.</p>}
+        <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {billing.plans.map((plan) => (
+            <li key={plan.code} className={`flex flex-col rounded-lg border p-5 ${plan.is_current ? 'border-primary' : 'border-border'}`}>
+              <h4 className="font-semibold">{plan.name}</h4>
+              <p className="mt-1 text-sm">
+                <span className="text-xl font-semibold tabular-nums">{pesoExact(plan.price_monthly)}</span> per month
+                {plan.price_annual && <span className="block text-muted-foreground">or {pesoExact(plan.price_annual)} per year</span>}
+              </p>
+              {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
+              <ul className="mt-3 grid flex-1 gap-1 text-sm">
+                {planFeatures(plan.limits).map((line) => <li key={line}>{line}</li>)}
+              </ul>
+              {plan.is_current && <p className="mt-4 text-sm font-medium text-brand-strong">Your current plan</p>}
+              {owner && !plan.is_default && billing.payment_instructions && !pending && (
+                <Button type="button" size="lg" variant={plan.is_current ? 'outline' : 'default'} className="mt-4 w-full" onClick={() => setChoosing(plan)}>
+                  {plan.is_current ? 'Pay to renew' : `Choose ${plan.name}`}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {billing.payments.length > 0 && (
+        <section aria-labelledby="payments-heading">
+          <h3 id="payments-heading" className="text-lg font-medium">Payment history</h3>
+          <ul className="mt-3 divide-y divide-border border-y border-border">
+            {billing.payments.map((payment) => (
+              <li key={payment.id} className="py-3 text-sm">
+                <p className="flex flex-wrap justify-between gap-2">
+                  <span className="font-medium">{payment.plan.name} · {pesoExact(payment.amount)}</span>
+                  <span>{PAYMENT_STATUS_LABEL[payment.status] ?? payment.status}</span>
+                </p>
+                <p className="text-muted-foreground">{manilaDate(payment.created_at)} · {METHOD_LABEL[payment.method] ?? payment.method}</p>
+                {payment.status === 'failed' && payment.reject_reason && <p className="mt-1">Reason: {payment.reject_reason}</p>}
+                {payment.refunded_amount && Number(payment.refunded_amount) > 0 && <p className="mt-1">Refunded {pesoExact(payment.refunded_amount)}{payment.refund_reason ? `: ${payment.refund_reason}` : ''}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {choosing && billing.payment_instructions && (
+        <CheckoutDialog businessId={businessId} plan={choosing} instructions={billing.payment_instructions} onClose={() => setChoosing(null)} />
+      )}
+    </div>
+  )
+}
+
+/** The Plan tab (WP-4.2): current plan, offered plans, manual payment and history. Members see it; only the owner acts. */
+export function SupplierPlanPage() {
+  usePageTitle('Plan')
+  const { active } = useActiveBusiness()
+  const query = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active })
+  if (!active) return null
+
+  return (
+    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+      <h2 className="mb-6 text-2xl font-semibold tracking-tight">Plan</h2>
+      {query.isPending ? <p role="status" className="text-muted-foreground">Loading your plan…</p>
+        : query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+          : <PlanBody businessId={active.id} billing={query.data} />}
+    </div>
+  )
+}
+
+export default SupplierPlanPage

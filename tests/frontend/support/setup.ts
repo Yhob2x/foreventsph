@@ -19,6 +19,8 @@ vi.mock('@inertiajs/react', () => import('./inertia'))
 
 // "Best of foreventsPh" (WP-2.4) has no picks unless a test sets some, so other Home tests see only the feed.
 vi.mock('@/lib/public/best-of', () => ({ getBestOf: vi.fn(async () => ({ data: [], meta: { next_cursor: null, per_page: 12 } })) }))
+// Featured places (WP-4.4): none unless a test sets some, so other discovery tests see only organic results.
+vi.mock('@/lib/public/featured', () => ({ getFeatured: vi.fn(async () => []) }))
 
 // Dashboard counters (WP-2.8): recording is a silent no-op and the dashboard sees no numbers unless a test sets some.
 vi.mock('@/lib/public/supplier-activity', () => ({ recordProfileView: vi.fn(async () => {}), recordContactClick: vi.fn(async () => {}) }))
@@ -26,6 +28,17 @@ vi.mock('@/lib/supplier/stats-api', () => {
   const leads = { received: 0, viewed: 0, declined: 0, proposals_sent: 0, proposals_accepted: 0, contact_shares: 0 }
   const period = { profile_views: 0, photo_views: 0, contact_clicks: 0, inquiries: { total: 0, new: 0, viewed: 0, responded: 0, closed: 0 }, leads }
   return { getSupplierStats: vi.fn(async () => ({ days: 30, current: period, previous: period, saves: 0, appreciations: 0, response_rate: null })) }
+})
+
+// Plan and payments (WP-4.2): only the free plan and no payment instructions, so nothing is offered unless a test sets it.
+vi.mock('@/lib/supplier/billing', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/billing')>()
+  const free = { code: 'free', name: 'Free', description: null, price_monthly: '0.00', price_annual: null, is_default: true, is_current: true, limits: { portfolio_photos: 12, service_areas: 1, analytics_level: 'basic', featured_eligible: false } }
+  return {
+    ...actual,
+    fetchBilling: vi.fn(async () => ({ current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plans: [free], payment_instructions: null, payments: [], can_manage: true })),
+    checkout: vi.fn(), withdrawPayment: vi.fn(), cancelPlan: vi.fn(), resumePlan: vi.fn(),
+  }
 })
 
 installBackToClose()

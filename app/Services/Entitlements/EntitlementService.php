@@ -6,13 +6,13 @@ use App\Enums\FeatureValueType;
 use App\Models\SubscriptionLimit;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
+use App\Models\SupplierSubscription;
 
 /**
  * Resolves what a supplier's plan allows (MASTER_BLUEPRINT §10.3). Values come from the
  * database, never from constants (§10.1).
  *
- * Phase 1 has no subscriptions, so every supplier resolves to the active default plan (Free).
- * Phase 4 adds the supplier's active or grace-period subscription before that fallback.
+ * The plan of the supplier's active or past-due (grace period) subscription, else the active default plan (Free).
  *
  * Registered as a scoped singleton, so lookups are cached for one request or job only.
  */
@@ -23,9 +23,13 @@ class EntitlementService
     /** @var array<int, array<string, array{type: FeatureValueType, value: string}>> */
     private array $limitsByPlan = [];
 
+    /** @var array<int, SubscriptionPlan> */
+    private array $planBySupplier = [];
+
     public function planFor(Supplier $supplier): SubscriptionPlan
     {
-        return $this->defaultPlan();
+        return $this->planBySupplier[$supplier->id] ??= SupplierSubscription::query()
+            ->where('supplier_id', $supplier->id)->current()->with('plan')->first()?->plan ?? $this->defaultPlan();
     }
 
     public function defaultPlan(): SubscriptionPlan
@@ -77,6 +81,7 @@ class EntitlementService
     {
         $this->defaultPlan = null;
         $this->limitsByPlan = [];
+        $this->planBySupplier = [];
     }
 
     private function raw(Supplier $supplier, string $featureKey, FeatureValueType $expected): string

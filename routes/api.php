@@ -7,11 +7,15 @@ use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
 use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
+use App\Http\Controllers\Api\Admin\FeaturedPlacementController as AdminFeaturedPlacementController;
 use App\Http\Controllers\Api\Admin\KpiController as AdminKpiController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSettingsController;
+use App\Http\Controllers\Api\Admin\PaymentController as AdminPaymentController;
+use App\Http\Controllers\Api\Admin\PlanController as AdminPlanController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
 use App\Http\Controllers\Api\Admin\PortfolioModerationController as AdminPortfolioModerationController;
+use App\Http\Controllers\Api\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
@@ -28,12 +32,14 @@ use App\Http\Controllers\Api\MyNotificationController;
 use App\Http\Controllers\Api\MyProposalController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\ContentReportController;
+use App\Http\Controllers\Api\Public\FeaturedController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
 use App\Http\Controllers\Api\Public\SupplierActivityController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
 use App\Http\Controllers\Api\Supplier\AttributeController;
+use App\Http\Controllers\Api\Supplier\BillingController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
 use App\Http\Controllers\Api\Supplier\BusinessImageController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
@@ -81,6 +87,8 @@ Route::prefix('v1')
 
         // Public supplier discovery (M02-M05). Public resources expose an explicit field allowlist.
         Route::get('/suppliers', [SupplierDiscoveryController::class, 'index'])->name('suppliers.index');
+        // Labeled featured businesses (WP-4.4), shown apart from organic results.
+        Route::get('/featured', FeaturedController::class)->name('featured');
         Route::get('/portfolio', PortfolioFeedController::class)->name('portfolio.feed');
         Route::post('/portfolio/{item:ulid}/views', PortfolioViewController::class)->middleware('throttle:views')->name('portfolio.views.store');
         Route::get('/categories/{category:slug}/suppliers', [SupplierDiscoveryController::class, 'byCategory'])->name('categories.suppliers');
@@ -164,6 +172,12 @@ Route::prefix('v1')
                 Route::put('/{supplier:ulid}/attributes', [AttributeController::class, 'update'])->name('attributes.update');
                 Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
                 Route::get('/{supplier:ulid}/stats', StatsController::class)->name('stats');
+                // Plan and manual payments (WP-4.2).
+                Route::get('/{supplier:ulid}/billing', [BillingController::class, 'show'])->name('billing.show');
+                Route::post('/{supplier:ulid}/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
+                Route::post('/{supplier:ulid}/billing/payments/{payment}/withdraw', [BillingController::class, 'withdraw'])->name('billing.withdraw');
+                Route::post('/{supplier:ulid}/billing/cancel', [BillingController::class, 'cancel'])->name('billing.cancel');
+                Route::post('/{supplier:ulid}/billing/resume', [BillingController::class, 'resume'])->name('billing.resume');
                 Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
                 Route::get('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'show'])->name('inquiries.show');
                 Route::patch('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');
@@ -241,6 +255,28 @@ Route::prefix('v1')
                 Route::post('/verifications/{verification}/reject', [AdminVerificationController::class, 'reject'])->name('verifications.reject');
                 Route::post('/verifications/{verification}/revoke', [AdminVerificationController::class, 'revoke'])->name('verifications.revoke');
             });
+
+        // Monetization (WP-4.1, 4.2, 4.4).
+        Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:plans.manage'])->group(function () {
+            Route::get('/plans', [AdminPlanController::class, 'index'])->name('plans.index');
+            Route::patch('/plans/{plan:code}', [AdminPlanController::class, 'update'])->name('plans.update');
+        });
+        Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:payments.manage'])->group(function () {
+            Route::patch('/billing-settings', [AdminPlanController::class, 'updateSettings'])->name('billing-settings.update');
+            Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');
+            Route::post('/payments/{payment:ulid}/confirm', [AdminPaymentController::class, 'confirm'])->name('payments.confirm');
+            Route::post('/payments/{payment:ulid}/reject', [AdminPaymentController::class, 'reject'])->name('payments.reject');
+            Route::post('/payments/{payment:ulid}/refund', [AdminPaymentController::class, 'refund'])->name('payments.refund');
+            Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
+            Route::post('/subscriptions/grant', [AdminSubscriptionController::class, 'grant'])->name('subscriptions.grant');
+            Route::post('/subscriptions/{subscription:ulid}/extend', [AdminSubscriptionController::class, 'extend'])->name('subscriptions.extend');
+            Route::post('/subscriptions/{subscription:ulid}/end', [AdminSubscriptionController::class, 'end'])->name('subscriptions.end');
+        });
+        Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:featured.manage'])->group(function () {
+            Route::get('/featured', [AdminFeaturedPlacementController::class, 'index'])->name('featured.index');
+            Route::post('/featured', [AdminFeaturedPlacementController::class, 'store'])->name('featured.store');
+            Route::post('/featured/{placement:ulid}/end', [AdminFeaturedPlacementController::class, 'end'])->name('featured.end');
+        });
 
         Route::prefix('admin')->name('admin.')
             ->middleware(['auth:sanctum', 'active', 'can:suppliers.moderate'])

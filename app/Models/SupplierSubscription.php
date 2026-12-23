@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\BillingInterval;
+use App\Enums\SubscriptionStatus;
+use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A supplier's paid plan period (WP-4.2, §10.4). Written only by SubscriptionService. The default (Free) plan
+ * has no row: EntitlementService falls back to it. Financial history: never deleted.
+ */
+class SupplierSubscription extends Model
+{
+    use HasPublicUlid;
+
+    /** Statuses that grant the plan (§10.3). */
+    public const CURRENT = [SubscriptionStatus::Active, SubscriptionStatus::PastDue];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => SubscriptionStatus::class,
+            'billing_interval' => BillingInterval::class,
+            'price_amount' => 'decimal:2',
+            'started_at' => 'datetime',
+            'current_period_start' => 'datetime',
+            'current_period_end' => 'datetime',
+            'grace_ends_at' => 'datetime',
+            'cancel_at_period_end' => 'boolean',
+            'cancelled_at' => 'datetime',
+            'expired_at' => 'datetime',
+        ];
+    }
+
+    public function scopeCurrent(Builder $query): void
+    {
+        $query->whereIn('status', self::CURRENT);
+    }
+
+    public function isCurrent(): bool
+    {
+        return in_array($this->status, self::CURRENT, true);
+    }
+
+    public function isGranted(): bool
+    {
+        return $this->granted_by_user_id !== null || (float) $this->price_amount === 0.0;
+    }
+
+    /** @return BelongsTo<Supplier, $this> */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class)->withTrashed(); // Billing history outlives a deleted business.
+    }
+
+    /** @return BelongsTo<SubscriptionPlan, $this> */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(SubscriptionPlan::class, 'subscription_plan_id');
+    }
+
+    /** @return HasMany<SubscriptionPayment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(SubscriptionPayment::class);
+    }
+}

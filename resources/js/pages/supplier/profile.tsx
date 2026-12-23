@@ -28,6 +28,7 @@ import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } fro
 import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
 import { SupplierLeadsPage } from '@/pages/supplier/leads'
 import { SupplierOverviewPage } from '@/pages/supplier/overview'
+import { SupplierPlanPage } from '@/pages/supplier/plan'
 import { SupplierPortfolioPage } from '@/pages/supplier/portfolio'
 import { SupplierServicesPackagesPage } from '@/pages/supplier/services-packages'
 import { SupplierVerificationPage } from '@/pages/supplier/verification'
@@ -42,6 +43,7 @@ const TABS = [
   { label: '|', path: '', divider: true },
   { label: 'Verification', path: '/verification' },
   { label: 'Dashboard', path: '/dashboard' },
+  { label: 'Plan', path: '/plan' },
 ]
 
 /** Tab pages that open under the profile header, keyed by the URL segment after the slug. */
@@ -52,6 +54,7 @@ const TAB_PAGES: Record<string, ComponentType> = {
   leads: SupplierLeadsPage,
   verification: SupplierVerificationPage,
   dashboard: SupplierOverviewPage,
+  plan: SupplierPlanPage,
 }
 
 function AddRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {

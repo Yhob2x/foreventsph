@@ -1,0 +1,133 @@
+import { z } from 'zod'
+import { api, toApiError } from '@/lib/api'
+
+// Laravel decimal casts arrive as strings ("199.00").
+const money = z.union([z.string(), z.number()])
+const planRef = z.object({ code: z.string(), name: z.string() })
+
+const subscriptionSchema = z.object({
+  id: z.string(),
+  plan: planRef,
+  status: z.string(),
+  billing_interval: z.string(),
+  price_amount: money,
+  current_period_start: z.string().nullable(),
+  current_period_end: z.string().nullable(),
+  grace_ends_at: z.string().nullable(),
+  cancel_at_period_end: z.boolean(),
+  granted: z.boolean(),
+})
+
+const paymentSchema = z.object({
+  id: z.string(),
+  plan: planRef,
+  billing_interval: z.string(),
+  amount: money,
+  status: z.string(),
+  method: z.string(),
+  payer_reference: z.string().nullable(),
+  period_start: z.string().nullable(),
+  period_end: z.string().nullable(),
+  reject_reason: z.string().nullable(),
+  refunded_amount: money.nullable(),
+  refund_reason: z.string().nullable(),
+  created_at: z.string(),
+  confirmed_at: z.string().nullable(),
+})
+
+const offerSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  price_monthly: money,
+  price_annual: money.nullable(),
+  is_default: z.boolean(),
+  is_current: z.boolean(),
+  limits: z.object({
+    portfolio_photos: z.number().nullable(),
+    service_areas: z.number().nullable(),
+    analytics_level: z.string(),
+    featured_eligible: z.boolean(),
+  }),
+})
+
+const billingSchema = z.object({
+  current: subscriptionSchema.nullable(),
+  current_plan: planRef,
+  pending_payment: paymentSchema.nullable(),
+  plans: z.array(offerSchema),
+  payment_instructions: z.string().nullable(),
+  payments: z.array(paymentSchema),
+  can_manage: z.boolean(),
+})
+
+export type Billing = z.infer<typeof billingSchema>
+export type PlanOffer = z.infer<typeof offerSchema>
+export type Payment = z.infer<typeof paymentSchema>
+export type Subscription = z.infer<typeof subscriptionSchema>
+
+export type CheckoutBody = {
+  plan_code: string
+  billing_interval: 'monthly' | 'annual'
+  method: 'gcash_manual' | 'bank_transfer_manual'
+  payer_reference: string
+  idempotency_key: string
+}
+
+export const billingKey = (businessId: string) => ['supplier', 'businesses', businessId, 'billing'] as const
+
+/** Dashboard periods per analytics level; mirrors StatsController::DAYS (the server still decides). */
+export const STATS_DAYS: Record<string, number[]> = { basic: [30], standard: [30, 90], advanced: [30, 90, 365] }
+
+const base = (businessId: string) => `/supplier/businesses/${encodeURIComponent(businessId)}/billing`
+
+async function call<T>(request: Promise<{ data: unknown }>, schema: z.ZodType<T>): Promise<T> {
+  try {
+    return z.object({ data: schema }).parse((await request).data).data
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+export const fetchBilling = (businessId: string) => call(api.get(base(businessId)), billingSchema)
+export const checkout = (businessId: string, body: CheckoutBody) => call(api.post(`${base(businessId)}/checkout`, body), paymentSchema)
+export const withdrawPayment = (businessId: string, paymentId: string) =>
+  call(api.post(`${base(businessId)}/payments/${encodeURIComponent(paymentId)}/withdraw`), paymentSchema)
+export const cancelPlan = (businessId: string) => call(api.post(`${base(businessId)}/cancel`), subscriptionSchema)
+export const resumePlan = (businessId: string) => call(api.post(`${base(businessId)}/resume`), subscriptionSchema)
+
+const centavos = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 })
+/** "₱199.00". */
+export const pesoExact = (value: string | number) => centavos.format(Number(value))
+
+const DATE = new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Manila' })
+/** A Manila calendar date from an ISO timestamp or a plain "YYYY-MM-DD". */
+export const manilaDate = (value: string) => DATE.format(new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00+08:00` : value))
+
+const HISTORY: Record<string, string> = { basic: 'Dashboard: last 30 days', standard: 'Dashboard: up to 90 days', advanced: 'Dashboard: up to 1 year' }
+
+/** The plan's real, enforced differences only (portfolio, service areas, dashboard history, featured eligibility). */
+export function planFeatures(limits: PlanOffer['limits']): string[] {
+  return [
+    `Portfolio photos: ${limits.portfolio_photos ?? 'Unlimited'}`,
+    `Service areas: ${limits.service_areas ?? 'Unlimited'}`,
+    HISTORY[limits.analytics_level] ?? HISTORY.basic,
+    ...(limits.featured_eligible ? ['Can be featured on search pages'] : []),
+  ]
+}
+
+/** Features of `offer` that differ from `current` (for the dashboard band). */
+export function planDifferences(offer: PlanOffer, current: PlanOffer | undefined): string[] {
+  const now = current ? planFeatures(current.limits) : []
+  return planFeatures(offer.limits).filter((line) => !now.includes(line))
+}
+
+export const METHOD_LABEL: Record<string, string> = { gcash_manual: 'GCash', bank_transfer_manual: 'Bank transfer' }
+export const PAYMENT_STATUS_LABEL: Record<string, string> = {
+  pending: 'Waiting for confirmation',
+  confirmed: 'Confirmed',
+  failed: 'Not accepted',
+  refunded: 'Refunded',
+  partially_refunded: 'Partly refunded',
+  void: 'Withdrawn',
+}

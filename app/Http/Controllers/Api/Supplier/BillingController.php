@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers\Api\Supplier;
+
+use App\Enums\BillingInterval;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\Billing\PaymentResource;
+use App\Http\Resources\Billing\SubscriptionResource;
+use App\Models\SubscriptionPayment;
+use App\Models\SubscriptionPlan;
+use App\Models\Supplier;
+use App\Services\Billing\SubscriptionService;
+use App\Services\Entitlements\EntitlementService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+
+/** The business's plan, offers and manual payments (WP-4.2). Members see it; only the owner pays or cancels. */
+class BillingController extends Controller
+{
+    public function __construct(private readonly SubscriptionService $billing) {}
+
+    public function show(Supplier $supplier, EntitlementService $entitlements): JsonResponse
+    {
+        Gate::authorize('view', $supplier);
+        $current = SubscriptionService::current($supplier);
+        $currentPlan = $entitlements->planFor($supplier);
+        $plans = SubscriptionPlan::query()->where('is_active', true)
+            ->where(fn ($q) => $q->where('is_public', true)->orWhere('is_default', true))
+            ->with('limits.feature')->orderBy('sort_order')->orderBy('id')->get();
+        $payments = SubscriptionPayment::query()->where('supplier_id', $supplier->id)->with('subscription.plan')->latest('id')->limit(20)->get();
+        $instructions = SubscriptionService::paymentInstructions();
+
+        return response()->json(['data' => [
+            'current' => $current ? new SubscriptionResource($current) : null,
+            'current_plan' => ['code' => $currentPlan->code, 'name' => $currentPlan->name],
+            'pending_payment' => ($pending = $payments->firstWhere('status', PaymentStatus::Pending)) ? new PaymentResource($pending) : null,
+            'plans' => $plans->map(fn (SubscriptionPlan $plan) => self::offer($plan, $currentPlan->id === $plan->id))->values(),
+            'payment_instructions' => $instructions === '' ? null : $instructions,
+            'payments' => PaymentResource::collection($payments),
+            'can_manage' => Gate::allows('billing', $supplier),
+        ]]);
+    }
+
+    public function checkout(Request $request, Supplier $supplier): JsonResponse
+    {
+        Gate::authorize('billing', $supplier);
+        $data = $request->validate([
+            'plan_code' => ['required', 'string', 'max:32'],
+            'billing_interval' => ['required', Rule::enum(BillingInterval::class)],
+            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'payer_reference' => ['required', 'string', 'min:4', 'max:100'],
+            'idempotency_key' => ['required', 'string', 'min:16', 'max:64'],
+        ]);
+        [$payment, $created] = $this->billing->checkout($supplier, $request->user(), $data);
+
+        return (new PaymentResource($payment->load('subscription.plan')))->response()->setStatusCode($created ? 201 : 200);
+    }
+
+    public function withdraw(Request $request, Supplier $supplier, string $payment): PaymentResource
+    {
+        Gate::authorize('billing', $supplier);
+        $model = SubscriptionPayment::query()->where('ulid', $payment)->where('supplier_id', $supplier->id)->firstOrFail();
+
+        return new PaymentResource($this->billing->withdraw($supplier, $model, $request->user())->load('subscription.plan'));
+    }
+
+    public function cancel(Request $request, Supplier $supplier): SubscriptionResource
+    {
+        Gate::authorize('billing', $supplier);
+
+        return new SubscriptionResource($this->billing->setCancelAtPeriodEnd($supplier, $request->user(), true)->load('plan'));
+    }
+
+    public function resume(Request $request, Supplier $supplier): SubscriptionResource
+    {
+        Gate::authorize('billing', $supplier);
+
+        return new SubscriptionResource($this->billing->setCancelAtPeriodEnd($supplier, $request->user(), false)->load('plan'));
+    }
+
+    /** @return array<string, mixed> */
+    public static function offer(SubscriptionPlan $plan, bool $isCurrent): array
+    {
+        $limits = $plan->limits->mapWithKeys(fn ($limit) => [$limit->feature->feature_key => $limit->value]);
+        $int = fn (?string $v) => $v === null || $v === 'unlimited' ? null : (int) $v;
+
+        return [
+            'code' => $plan->code,
+            'name' => $plan->name,
+            'description' => $plan->description,
+            'price_monthly' => $plan->price_monthly,
+            'price_annual' => $plan->price_annual,
+            'is_default' => $plan->is_default,
+            'is_current' => $isCurrent,
+            'limits' => [
+                'portfolio_photos' => $int($limits['portfolio.max_photos'] ?? null),
+                'service_areas' => $int($limits['service_areas.max'] ?? null),
+                'analytics_level' => $limits['analytics.level'] ?? 'basic',
+                'featured_eligible' => ($limits['featured.eligible'] ?? 'false') === 'true',
+            ],
+        ];
+    }
+}

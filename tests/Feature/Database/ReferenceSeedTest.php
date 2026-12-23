@@ -45,16 +45,18 @@ class ReferenceSeedTest extends TestCase
         $this->assertSame(0, Supplier::count());
     }
 
-    public function test_only_the_free_plan_is_seeded_with_the_blueprint_limits(): void
+    public function test_free_is_the_default_and_paid_plans_are_seeded_but_not_offered(): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        $plan = SubscriptionPlan::sole();
+        $plan = SubscriptionPlan::where('is_default', true)->sole();
         $this->assertSame('free', $plan->code);
-        $this->assertTrue($plan->is_default);
         $this->assertSame('0.00', $plan->price_monthly);
+        // WP-4.1 seeds (§10.2): not offered to suppliers until an admin turns them on (P4-1).
+        $this->assertSame(['pro' => '199.00', 'premium' => '399.00'], SubscriptionPlan::where('is_default', false)->orderBy('sort_order')->pluck('price_monthly', 'code')->all());
+        $this->assertSame(0, SubscriptionPlan::where('is_default', false)->where('is_public', true)->count());
 
-        $limits = SubscriptionLimit::with('feature')->get()
+        $limits = SubscriptionLimit::with('feature')->where('subscription_plan_id', $plan->id)->get()
             ->mapWithKeys(fn ($l) => [$l->feature->feature_key => $l->value])->sortKeys()->all();
 
         $this->assertSame([
@@ -89,7 +91,8 @@ class ReferenceSeedTest extends TestCase
 
         SupplierCategory::where('slug', 'photography')->update(['name' => 'Photo & Prints', 'is_active' => false]);
         PlatformSetting::where('setting_key', 'lead_max_suppliers_per_category')->update(['value' => '3']);
-        SubscriptionLimit::whereRelation('feature', 'feature_key', 'portfolio.max_photos')->update(['value' => '8']);
+        $free = SubscriptionPlan::where('code', 'free')->value('id');
+        SubscriptionLimit::where('subscription_plan_id', $free)->whereRelation('feature', 'feature_key', 'portfolio.max_photos')->update(['value' => '8']);
 
         $this->seed(DatabaseSeeder::class);
 
@@ -97,7 +100,7 @@ class ReferenceSeedTest extends TestCase
         $this->assertSame('Photo & Prints', $category->name);
         $this->assertFalse($category->is_active);
         $this->assertSame(3, PlatformSetting::where('setting_key', 'lead_max_suppliers_per_category')->sole()->value);
-        $this->assertSame('8', SubscriptionLimit::whereRelation('feature', 'feature_key', 'portfolio.max_photos')->sole()->value);
+        $this->assertSame('8', SubscriptionLimit::where('subscription_plan_id', $free)->whereRelation('feature', 'feature_key', 'portfolio.max_photos')->sole()->value);
     }
 
     public function test_consent_texts_store_an_integrity_hash_of_the_exact_wording(): void

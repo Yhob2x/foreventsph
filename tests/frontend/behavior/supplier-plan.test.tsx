@@ -1,0 +1,217 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
+import * as authApi from '@/lib/auth/api'
+import * as billingApi from '@/lib/supplier/billing'
+import type { Billing, Payment, PlanOffer } from '@/lib/supplier/billing'
+import { getSupplierStats } from '@/lib/supplier/stats-api'
+import * as supplierApi from '@/lib/supplier/api'
+import { createBusiness, createEntitlements } from '../fixtures/business'
+import { createMe } from '../fixtures/me'
+import { renderRoute } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/auth/api')>()
+  return { ...actual, fetchMe: vi.fn() }
+})
+vi.mock('@/lib/supplier/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
+  return { ...actual, getBusiness: vi.fn(), getEntitlements: vi.fn() }
+})
+vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
+  return { ...actual, getPortfolio: vi.fn(async () => []) }
+})
+vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
+  return { ...actual, listCategories: vi.fn(async () => []), listEventTypes: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
+})
+
+const billing = vi.mocked(billingApi)
+const ID = '01jfake0000000000000000001'
+
+// Synthetic plans for tests only.
+const offer = (code: string, overrides: Partial<PlanOffer> = {}): PlanOffer => ({
+  code, name: code[0].toUpperCase() + code.slice(1), description: null, price_monthly: '0.00', price_annual: null, is_default: false, is_current: false,
+  limits: { portfolio_photos: 12, service_areas: 1, analytics_level: 'basic', featured_eligible: false }, ...overrides,
+})
+const free = offer('free', { is_default: true, is_current: true })
+const pro = offer('pro', { price_monthly: '199.00', price_annual: '1990.00', limits: { portfolio_photos: 50, service_areas: 1, analytics_level: 'standard', featured_eligible: false } })
+const premium = offer('premium', { price_monthly: '399.00', limits: { portfolio_photos: null, service_areas: null, analytics_level: 'advanced', featured_eligible: true } })
+const payment = (overrides: Partial<Payment> = {}): Payment => ({
+  id: '01jpay00000000000000000001', plan: { code: 'pro', name: 'Pro' }, billing_interval: 'monthly', amount: '199.00', status: 'pending', method: 'gcash_manual',
+  payer_reference: 'REF12345', period_start: null, period_end: null, reject_reason: null, refunded_amount: null, refund_reason: null,
+  created_at: '2026-12-20T02:00:00+00:00', confirmed_at: null, ...overrides,
+})
+const data = (overrides: Partial<Billing> = {}): Billing => ({
+  current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plans: [free, pro, premium],
+  payment_instructions: 'GCash 09XX XXX XXXX\n  Name: Test Payee', payments: [], can_manage: true, ...overrides,
+})
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ email_verified: true }))
+  vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness())
+  vi.mocked(supplierApi.getEntitlements).mockResolvedValue(createEntitlements(2))
+})
+
+describe('Plan tab (WP-4.2)', () => {
+  it('lists the plans with only their real differences', async () => {
+    billing.fetchBilling.mockResolvedValue(data())
+    renderRoute('/supplier/test-supplier/plan')
+
+    expect(await screen.findByRole('heading', { name: 'Current plan: Free' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
+    const proCard = screen.getByRole('heading', { name: 'Pro' }).closest('li')!
+    expect(within(proCard).getByText('₱199.00')).toBeInTheDocument()
+    expect(within(proCard).getByText('or ₱1,990.00 per year')).toBeInTheDocument()
+    expect(within(proCard).getByText('Portfolio photos: 50')).toBeInTheDocument()
+    expect(within(proCard).getByText('Dashboard: up to 90 days')).toBeInTheDocument()
+    expect(within(proCard).queryByText('Can be featured on search pages')).not.toBeInTheDocument()
+    const premiumCard = screen.getByRole('heading', { name: 'Premium' }).closest('li')!
+    expect(within(premiumCard).getByText('Portfolio photos: Unlimited')).toBeInTheDocument()
+    expect(within(premiumCard).getByText('Service areas: Unlimited')).toBeInTheDocument()
+    expect(within(premiumCard).getByText('Can be featured on search pages')).toBeInTheDocument()
+    expect(within(premiumCard).queryByText(/per year/)).not.toBeInTheDocument()
+    expect(screen.getByText('Your current plan')).toBeInTheDocument()
+  })
+
+  it('shows the instructions verbatim and sends the same idempotency key on a retry', async () => {
+    billing.fetchBilling.mockResolvedValue(data())
+    billing.checkout
+      .mockRejectedValueOnce(new ApiError({ message: 'Network error. Check your connection.', status: 0, code: 'NETWORK_ERROR' }))
+      .mockResolvedValueOnce(payment())
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    await user.click(await screen.findByRole('button', { name: 'Choose Pro' }))
+    const dialog = screen.getByRole('dialog', { name: 'Pay for Pro' })
+    expect(within(dialog).getByText('Your plan starts when foreventsPh confirms your payment. The rest of a current period is not credited.')).toBeInTheDocument()
+    const instructions = within(dialog).getByText((_, el) => el?.textContent === 'GCash 09XX XXX XXXX\n  Name: Test Payee')
+    expect(instructions).toHaveClass('whitespace-pre-wrap')
+    await user.click(within(dialog).getByLabelText('1 year, ₱1,990.00'))
+    expect(within(dialog).getByText('₱1,990.00', { selector: 'span' })).toBeInTheDocument()
+    await user.click(within(dialog).getByLabelText('Bank transfer'))
+    await user.type(within(dialog).getByLabelText('Reference number'), 'BT-778899')
+    await user.click(within(dialog).getByRole('button', { name: 'Send payment details' }))
+    expect(await within(dialog).findByText('Network error. Check your connection.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Send payment details' }))
+
+    await waitFor(() => expect(billing.checkout).toHaveBeenCalledTimes(2))
+    const [first, second] = billing.checkout.mock.calls
+    expect(first[0]).toBe(ID)
+    expect(first[1]).toMatchObject({ plan_code: 'pro', billing_interval: 'annual', method: 'bank_transfer_manual', payer_reference: 'BT-778899' })
+    expect(first[1].idempotency_key.length).toBeGreaterThanOrEqual(16)
+    expect(second[1].idempotency_key).toBe(first[1].idempotency_key)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('offers no checkout while payment instructions are not set', async () => {
+    billing.fetchBilling.mockResolvedValue(data({ payment_instructions: null }))
+    renderRoute('/supplier/test-supplier/plan')
+
+    expect(await screen.findByText('Paid plans are not open for payment yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Choose/ })).not.toBeInTheDocument()
+  })
+
+  it('shows staff everything read-only', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      can_manage: false,
+      pending_payment: payment(),
+      current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00', current_period_start: null, current_period_end: '2027-01-20T15:59:59+00:00', grace_ends_at: null, cancel_at_period_end: false, granted: false },
+    }))
+    renderRoute('/supplier/test-supplier/plan')
+
+    expect(await screen.findByText('Only the owner can change the plan.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Waiting for confirmation' })).toBeInTheDocument()
+    expect(screen.getByText('Paid until January 20, 2027')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Choose|Withdraw|Cancel plan|renew/ })).not.toBeInTheDocument()
+  })
+
+  it('lets the owner withdraw a waiting payment and shows the history', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      pending_payment: payment(),
+      payments: [payment(), payment({ id: '01jpay00000000000000000002', status: 'failed', reject_reason: 'Reference not found' }), payment({ id: '01jpay00000000000000000003', status: 'partially_refunded', refunded_amount: '99.50' })],
+    }))
+    billing.withdrawPayment.mockResolvedValue(payment({ status: 'void' }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    expect(await screen.findByText('Reason: Reference not found')).toBeInTheDocument()
+    expect(screen.getByText('Refunded ₱99.50')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Choose/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Withdraw' }))
+    expect(billing.withdrawPayment).toHaveBeenCalledWith(ID, '01jpay00000000000000000001')
+  })
+
+  it('cancels a paid plan only after a confirm step', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00', current_period_start: null, current_period_end: '2027-01-20T15:59:59+00:00', grace_ends_at: null, cancel_at_period_end: false, granted: false },
+      current_plan: { code: 'pro', name: 'Pro' },
+      plans: [offer('free', { is_default: true }), { ...pro, is_current: true }, premium],
+    }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel plan' }))
+    expect(billing.cancelPlan).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel at period end' }))
+    expect(billing.cancelPlan).toHaveBeenCalledWith(ID)
+  })
+
+  it('says when a granted plan or a renewal deadline applies', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'past_due', billing_interval: 'monthly', price_amount: '0.00', current_period_start: null, current_period_end: '2026-12-20T15:59:59+00:00', grace_ends_at: '2026-12-27T15:59:59+00:00', cancel_at_period_end: false, granted: true },
+    }))
+    renderRoute('/supplier/test-supplier/plan')
+
+    expect(await screen.findByText('Given by foreventsPh')).toBeInTheDocument()
+    expect(screen.getByText('Renew by December 27, 2026')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel plan' })).not.toBeInTheDocument()
+  })
+})
+
+describe('dashboard upgrade band and period (WP-4.2)', () => {
+  it('lists only the real differences of higher plans and links to the Plan tab', async () => {
+    billing.fetchBilling.mockResolvedValue(data())
+    renderRoute('/supplier/test-supplier/dashboard')
+
+    const band = (await screen.findByRole('heading', { name: 'More with a paid plan' })).closest('section')!
+    expect(within(band).getByText(/Portfolio photos: 50 · Dashboard: up to 90 days/)).toBeInTheDocument()
+    // Pro has the same service areas as Free: not listed as a difference.
+    expect(within(band).getAllByText(/Service areas/)).toHaveLength(1)
+    expect(within(band).getByText(/Can be featured on search pages/)).toBeInTheDocument()
+    expect(within(band).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
+  })
+
+  it('hides the band without an offered higher plan or without payment instructions', async () => {
+    billing.fetchBilling.mockResolvedValue(data({ payment_instructions: null }))
+    const { unmount } = renderRoute('/supplier/test-supplier/dashboard')
+    await waitFor(() => expect(billing.fetchBilling).toHaveBeenCalled())
+    await screen.findByText('Numbers appear here once customers visit your profile.')
+    expect(screen.queryByRole('heading', { name: 'More with a paid plan' })).not.toBeInTheDocument()
+    unmount()
+
+    billing.fetchBilling.mockResolvedValue(data({ plans: [offer('free', { is_default: true }), pro, { ...premium, is_current: true }] }))
+    renderRoute('/supplier/test-supplier/dashboard')
+    await waitFor(() => expect(billing.fetchBilling).toHaveBeenCalledTimes(2))
+    await screen.findByText('Numbers appear here once customers visit your profile.')
+    expect(screen.queryByRole('heading', { name: 'More with a paid plan' })).not.toBeInTheDocument()
+  })
+
+  it('offers only the periods of the plan and falls back to 30 days when refused', async () => {
+    billing.fetchBilling.mockResolvedValue(data({ plans: [offer('free', { is_default: true }), { ...pro, is_current: true }, premium] }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/dashboard')
+
+    const period = await screen.findByRole('group', { name: 'Period' })
+    expect(within(period).getAllByRole('button').map((b) => b.textContent)).toEqual(['30 days', '90 days'])
+    await waitFor(() => expect(getSupplierStats).toHaveBeenCalledWith(ID, 30))
+    // The plan changed meanwhile: the server refuses 90 days.
+    vi.mocked(getSupplierStats).mockRejectedValueOnce(new ApiError({ message: 'Your plan shows the last 30 days.', status: 422, code: 'VALIDATION_ERROR' }))
+    await user.click(within(period).getByRole('button', { name: '90 days' }))
+    await waitFor(() => expect(getSupplierStats).toHaveBeenCalledWith(ID, 90))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Last 30 days' })).toBeInTheDocument())
+  })
+})

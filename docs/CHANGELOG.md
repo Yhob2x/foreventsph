@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - Phase 4 monetization: WP-4.1, WP-4.2, WP-4.4 (owner decision)
+
+Owner decision 2026-12-23: the §20.4 validation gate is waived; build with the blueprint seed values. Plan and provisional defaults P4-1…P4-10: `docs/superpowers/plans/2026-12-23-phase-4-monetization.md`. API §5.19.
+
+- **WP-4.1 plans:** Pro (₱199/month) and Premium (₱399/month) seeded with the §10.2 limits, **not offered** until an admin turns on "Offered to suppliers". Admin **Plans** page edits names, prices, offering and every limit; changes are audited and a new photo limit is re-applied to that plan's businesses. Entitlements now come from the business's active or grace-period subscription. Pro photos are seeded 12, the same as Free since AUD-2 (P4-2): raise it before offering Pro.
+- **WP-4.2 subscriptions with manual payment (OD-06 default):** the owner chooses a plan on the new **Plan** tab, pays outside foreventsPh using the payment instructions an admin enters (empty = no checkout; nothing is invented), and sends the reference number. Admin **Payments** page: confirm, reject with a reason, refund (partial or full), and for subscriptions extend, end or give a plan. Hourly `subscriptions:advance`: period end → past due with grace (`subscription_grace_days`, 7) → expired; cancel at period end. Downgrade or expiry hides photos over the limit as `hidden_by_plan` (lowest-ordered visible stay) and an upgrade brings them back; nothing is deleted. Dashboard history: Pro up to 90 days, Premium up to a year. Deleting a business ends its plan and voids a waiting payment; payment history stays. Idempotency keys on checkout and refunds; an append-only `payment_transactions` ledger.
+- **WP-4.4 featured placements (OD-07 provisional):** an admin schedules up to 3 placements per category and place for Premium businesses (**Featured** page); they show in a labeled "Featured suppliers" strip above supplier results. Organic results keep their order and still include the featured business.
+- Dashboard **upgrade band** lists only real differences (photos, service areas, dashboard history, featured eligibility), shown only when a higher plan is offered and payments are open.
+- Fix found by the browser test: featured start and end times sent with `+08:00` were stored as UTC wall time (8 hours late); now converted to UTC.
+- Migrations: `2026_12_24_100000_seed_paid_subscription_plans` (data, inserts only), `…100001_create_supplier_subscriptions_and_payments`, `…100002_create_featured_placements_table` (additive). Run on SQLite in tests; **not yet run on MySQL/MariaDB** (generated `current_lock` column and CHECKs).
+- Not built: payment gateway (WP-4.3, separate approval), lead credits (WP-4.5, deferred), proration, receipts or invoices and tax treatment (legal review), terms update (OD-11), email notices (OD-16), payment proof upload.
+- Tests: `BillingApiTest` (10), `FeaturedPlacementApiTest` (3), Vitest `supplier-plan`, `admin-billing`, `featured-strip`, browser `phase4.pw.ts` (E2E-11, E2E-12). PHP 515, Vitest 362, browser 105, all passed.
+
 ## 2026-12-23 - Production readiness and completeness audit (owner request)
 
 Four read-only audits (security, backend data, dead or fake functionality, production readiness), then fixes. No migration, no new dependency.

@@ -33,6 +33,16 @@ class SupplierPolicy
         };
     }
 
+    /** Paying for and cancelling a plan (WP-4.2): the owner only; other members can see the plan. */
+    public function billing(User $user, Supplier $supplier): Response
+    {
+        return match ($this->role($user, $supplier)) {
+            null => Response::denyAsNotFound(),
+            SupplierMemberRole::Owner => Response::allow(),
+            default => Response::deny('Only the owner of this business can change its plan.'),
+        };
+    }
+
     public function role(User $user, Supplier $supplier): ?SupplierMemberRole
     {
         $role = $supplier->members()

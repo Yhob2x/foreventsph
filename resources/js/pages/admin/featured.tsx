@@ -1,0 +1,148 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { AdminPage } from '@/components/admin/admin-page'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { controlClass, rowButtonClass } from '@/components/admin/control-class'
+import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
+import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
+import { StatusPill } from '@/components/admin/status-badge'
+import { FormAlert } from '@/components/auth/form-alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
+import { formatDateTime } from '@/lib/admin/format'
+import { adminFeaturedKey, createFeatured, endFeatured, listFeatured, type FeaturedPlacement } from '@/lib/admin/billing'
+import { withFieldMessage } from '@/lib/auth/form-errors'
+import { adminTaxonomyKey, listAdminLocations, listTaxonomy } from '@/lib/taxonomy/api'
+
+const COLUMNS = [{ label: 'Business' }, { label: 'Category' }, { label: 'Place' }, { label: 'Runs' }, { label: 'Label' }, { label: 'Actions', srOnly: true }]
+const EMPTY = { supplier: '', category: '', location: '', starts_at: '', ends_at: '', label: 'Featured' as FeaturedPlacement['label'] }
+/** A datetime-local value is Manila wall time (UI_UX_GUIDELINES §16). */
+const manila = (value: string) => `${value}:00+08:00`
+
+function CreateForm({ onDone }: { onDone: (message: string) => void }) {
+  const client = useQueryClient()
+  const categories = useQuery({ queryKey: adminTaxonomyKey('categories'), queryFn: () => listTaxonomy('categories') })
+  // shortcut: every active place in one list; switch to a search box if admins activate hundreds.
+  const places = useQuery({ queryKey: [...adminTaxonomyKey('locations'), { active: '1' }], queryFn: () => listAdminLocations({ active: '1' }) })
+  const [form, setForm] = useState(EMPTY)
+  const set = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }))
+  const create = useMutation({
+    mutationFn: () => createFeatured({
+      supplier: form.supplier.trim().replace(/^.*\/suppliers\//, '').replace(/[/?#].*$/, ''),
+      category: form.category || null, location: form.location || null,
+      starts_at: manila(form.starts_at), ends_at: manila(form.ends_at), label: form.label,
+    }),
+    onSuccess: (placement) => {
+      setForm(EMPTY)
+      onDone(`${placement.supplier.name} is scheduled.`)
+      void client.invalidateQueries({ queryKey: adminFeaturedKey })
+    },
+  })
+
+  return (
+    <form onSubmit={(event) => { event.preventDefault(); create.mutate() }} aria-labelledby="featured-new" className="grid gap-4 rounded-lg border border-border p-4 sm:p-5">
+      <h2 id="featured-new" className="text-lg font-semibold">Schedule a featured place</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="grid gap-1.5 text-sm sm:col-span-2">
+          <span className="font-medium">Business address</span>
+          <Input value={form.supplier} required maxLength={200} placeholder="e.g. lens-and-light" onChange={(event) => set({ supplier: event.target.value })} />
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium">Category (optional)</span>
+          <select value={form.category} onChange={(event) => set({ category: event.target.value })} className={controlClass}>
+            <option value="">Any category</option>
+            {categories.data?.filter((item) => item.is_active).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium">Place (optional)</span>
+          <select value={form.location} onChange={(event) => set({ location: event.target.value })} className={controlClass}>
+            <option value="">Any place</option>
+            {places.data?.map((item) => <option key={item.slug} value={item.slug}>{item.parent ? `${item.name}, ${item.parent.name}` : item.name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium">Starts (Manila time)</span>
+          <Input type="datetime-local" required value={form.starts_at} onChange={(event) => set({ starts_at: event.target.value })} />
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium">Ends (Manila time)</span>
+          <Input type="datetime-local" required min={form.starts_at || undefined} value={form.ends_at} onChange={(event) => set({ ends_at: event.target.value })} />
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium">Label</span>
+          <select value={form.label} onChange={(event) => set({ label: event.target.value as FeaturedPlacement['label'] })} className={controlClass}>
+            <option value="Featured">Featured</option>
+            <option value="Sponsored">Sponsored</option>
+          </select>
+        </label>
+      </div>
+      {(categories.isError || places.isError) && <FormAlert error={toApiError(categories.error ?? places.error)} onRetry={() => { void categories.refetch(); void places.refetch() }} />}
+      <FormAlert error={create.isError ? withFieldMessage(create.error) : null} />
+      <div><Button type="submit" size="lg" className="h-11" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Schedule'}</Button></div>
+    </form>
+  )
+}
+
+/** Featured placements (WP-4.4): labeled slots above organic supplier results. */
+export function AdminFeaturedPage() {
+  usePageTitle('Featured')
+  const client = useQueryClient()
+  const query = useQuery({ queryKey: adminFeaturedKey, queryFn: listFeatured })
+  const [ending, setEnding] = useState<FeaturedPlacement | null>(null)
+  const [done, setDone] = useState('')
+  const end = useMutation({
+    mutationFn: (placement: FeaturedPlacement) => endFeatured(placement.id),
+    onSuccess: (placement) => setDone(`Ended the featured place of ${placement.supplier.name}.`),
+    onSettled: () => void client.invalidateQueries({ queryKey: adminFeaturedKey }),
+  })
+  // Live vs upcoming as of the last load; the list refetches after every change.
+  const now = query.dataUpdatedAt
+
+  return (
+    <AdminPage title="Featured" intro="Only published businesses on a plan with featured placement can be placed. At most 3 share one category and place at a time. Featured places never change the order of normal results.">
+      <Notice>{done}</Notice>
+      <CreateForm onDone={setDone} />
+      <section aria-labelledby="featured-list" className="grid gap-4">
+        <h2 id="featured-list" className="text-lg font-semibold">Live and upcoming</h2>
+        {end.isError && <FormAlert error={toApiError(end.error)} />}
+        {query.isPending && <LoadingRows label="Loading featured places…" rows={3} />}
+        {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
+        {query.data?.length === 0 && <EmptyState>No featured places are live or scheduled.</EmptyState>}
+        {query.data && query.data.length > 0 && (
+          <DataTable caption="Live and upcoming featured places" columns={COLUMNS}>
+            {query.data.map((placement) => (
+              <Row key={placement.id}>
+                <RowHeader>
+                  <span className="grid gap-1">
+                    <a href={`/suppliers/${placement.supplier.slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{placement.supplier.name}</a>
+                    {new Date(placement.starts_at).getTime() <= now ? <StatusPill status="active" label="Live" /> : <StatusPill status="pending" label="Upcoming" />}
+                  </span>
+                </RowHeader>
+                <Cell label="Category">{placement.category?.name ?? 'Any'}</Cell>
+                <Cell label="Place">{placement.location?.name ?? 'Any'}</Cell>
+                <Cell label="Runs">{formatDateTime(placement.starts_at)} – {formatDateTime(placement.ends_at)}</Cell>
+                <Cell label="Label">{placement.label}</Cell>
+                <ActionsCell>
+                  <Button size="sm" variant="outline" className={rowButtonClass} disabled={end.isPending} onClick={() => { end.reset(); setEnding(placement) }} aria-label={`End featured place of ${placement.supplier.name}`}>End</Button>
+                </ActionsCell>
+              </Row>
+            ))}
+          </DataTable>
+        )}
+      </section>
+      <ConfirmDialog
+        open={ending !== null}
+        title="End featured place"
+        description={ending ? `${ending.supplier.name} leaves the featured strip now. Their normal results do not change.` : ''}
+        confirmLabel="End now"
+        onConfirm={() => { if (ending) end.mutate(ending); setEnding(null) }}
+        onClose={() => setEnding(null)}
+      />
+    </AdminPage>
+  )
+}
+
+export default AdminFeaturedPage

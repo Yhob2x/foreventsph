@@ -25,10 +25,11 @@ class SchemaTest extends TestCase
 
     /** Tables that belong to later phases and must not exist yet. */
     private const LATER_PHASE_TABLES = [
-        'customer_profiles',
-        'supplier_subscriptions', 'subscription_payments',
-        'payment_transactions', 'featured_placements', 'supplier_reviews',
+        'customer_profiles', 'supplier_reviews',
     ];
+
+    /** Phase 4 monetization (WP-4.2, WP-4.4; gate waived by the owner 2026-12-23). */
+    private const PHASE_4_TABLES = ['supplier_subscriptions', 'subscription_payments', 'payment_transactions', 'featured_placements'];
 
     /** Foreign keys given an explicit short name in their migration (WP-2.13). */
     private const NAMED_FOREIGN_KEYS = ['portfolio_album_attribute_values.category_attribute_option_id'];
@@ -65,6 +66,10 @@ class SchemaTest extends TestCase
     public function test_phase_1_tables_exist_and_later_phase_tables_do_not(): void
     {
         foreach (self::PHASE_1_TABLES as $table) {
+            $this->assertTrue(Schema::hasTable($table), "Missing table {$table}");
+        }
+
+        foreach (self::PHASE_4_TABLES as $table) {
             $this->assertTrue(Schema::hasTable($table), "Missing table {$table}");
         }
 

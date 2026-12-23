@@ -9,7 +9,9 @@
 use App\Enums\SupplierMemberRole;
 use App\Models\Location;
 use App\Models\MediaAsset;
+use App\Models\PlatformSetting;
 use App\Models\PortfolioItem;
+use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
@@ -106,9 +108,17 @@ foreach (['desktop', 'phone'] as $project) {
     $newcomer = Supplier::factory()->create(['slug' => "newcomer-{$project}", 'name' => $project === 'desktop' ? 'Sample Kitchen' : 'Sample Pavilion', 'tagline' => null, 'description' => null, 'base_location_id' => null]);
     $users["newcomer-{$project}"] = $user("newcomer-{$project}@example.test", "Test Newcomer {$project}", 'supplier');
     $newcomer->members()->attach($users["newcomer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+    // E2E-11/12: a published business that buys Premium and gets featured; one per project.
+    $payer = $supplier(['slug' => "billing-{$project}", 'name' => $project === 'desktop' ? 'Sample Lights Desktop' : 'Sample Lights Phone'], true);
+    $users["payer-{$project}"] = $user("payer-{$project}@example.test", "Test Payer {$project}", 'supplier');
+    $payer->members()->attach($users["payer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
     // The admin suspends this account, so no other test signs in with it.
     $users["suspended-{$project}"] = $user("suspended-{$project}@example.test", "Test Suspended {$project}", 'customer');
 }
+
+// Paid plans offered and payment instructions entered (E2E-11). Clearly synthetic, never a real account.
+SubscriptionPlan::whereIn('code', ['pro', 'premium'])->update(['is_public' => true]);
+PlatformSetting::query()->updateOrCreate(['setting_key' => 'payment_instructions'], ['value' => 'Test only: send to GCash 0000 000 0000 (not a real account).', 'value_type' => 'string']);
 
 // A signed-in session per role, stored like a real sign-in, and its cookie as the browser would hold it.
 $cookie = config('session.cookie');

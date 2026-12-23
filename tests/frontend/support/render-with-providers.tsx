@@ -6,7 +6,7 @@ import { layoutFor } from '@/layouts/layout-for'
 
 const pages = import.meta.glob<{ default: ComponentType<Record<string, unknown>> }>('/resources/js/pages/**/*.tsx', { eager: true })
 
-const TABS = 'photos|services|inquiries|leads|verification|dashboard'
+const TABS = 'photos|services|inquiries|leads|verification|dashboard|plan'
 
 export const CONTACT_CONSENT = 'I agree that foreventsPh will share my name, email address and mobile number with {supplier_name}.'
 
@@ -34,7 +34,7 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/admin\/taxonomy\/(categories|event-types|locations)$/, 'admin/', () => ({})],
   [/^\/admin\/verifications$/, 'admin/verification-queue', () => ({})],
   [/^\/admin\/publication-review$/, 'admin/publication-queue', () => ({})],
-  [/^\/admin\/(audit-logs|users|best-of|messages|reports|event-requests|kpis)$/, 'admin/', () => ({})],
+  [/^\/admin\/(audit-logs|users|best-of|messages|reports|event-requests|kpis|plans|payments|featured)$/, 'admin/', () => ({})],
 ]
 
 function resolveUrl(url: string): TestPage {

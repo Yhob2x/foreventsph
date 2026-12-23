@@ -1,0 +1,100 @@
+import { z } from 'zod'
+import { api, toApiError } from '@/lib/api'
+
+/** Mirrors App\Http\Controllers\Api\Admin\{Plan,Payment,Subscription,FeaturedPlacement}Controller (WP-4.1, 4.2, 4.4). */
+const money = z.union([z.string(), z.number()]).transform(String)
+const planRef = z.object({ code: z.string(), name: z.string() })
+
+const planSchema = z.object({
+  code: z.string(), name: z.string(), description: z.string().nullable(),
+  price_monthly: money, price_annual: money.nullable(),
+  is_default: z.boolean(), is_active: z.boolean(), is_public: z.boolean(), sort_order: z.number(),
+  current_subscribers: z.number(),
+  // An empty PHP map arrives as [].
+  limits: z.union([z.record(z.string(), z.string()), z.array(z.never()).transform((): Record<string, string> => ({}))]),
+})
+const featureSchema = z.object({ key: z.string(), name: z.string(), type: z.enum(['integer', 'boolean', 'enum']), allowed_values: z.array(z.string()).nullable() })
+const catalogueSchema = z.object({
+  data: z.object({
+    plans: z.array(planSchema),
+    features: z.array(featureSchema),
+    settings: z.object({ payment_instructions: z.string().nullable(), subscription_grace_days: z.number() }),
+  }),
+})
+
+const paymentSchema = z.object({
+  id: z.string(), plan: planRef, billing_interval: z.enum(['monthly', 'annual']), amount: money,
+  status: z.enum(['pending', 'confirmed', 'failed', 'refunded', 'partially_refunded', 'void']),
+  method: z.enum(['gcash_manual', 'bank_transfer_manual']), payer_reference: z.string().nullable(),
+  period_start: z.string().nullable(), period_end: z.string().nullable(),
+  reject_reason: z.string().nullable(), refunded_amount: money.nullable(), refund_reason: z.string().nullable(),
+  created_at: z.string(), confirmed_at: z.string().nullable(),
+  supplier: z.object({ name: z.string(), slug: z.string(), id: z.string() }),
+  notes: z.string().nullable().optional(),
+})
+const subscriptionSchema = z.object({
+  id: z.string(), plan: planRef, status: z.enum(['pending_payment', 'active', 'past_due', 'cancelled', 'expired']),
+  billing_interval: z.enum(['monthly', 'annual']), price_amount: money.nullable(),
+  current_period_start: z.string().nullable(), current_period_end: z.string().nullable(), grace_ends_at: z.string().nullable(),
+  cancel_at_period_end: z.boolean(), granted: z.boolean(),
+  supplier: z.object({ name: z.string(), slug: z.string() }).optional(),
+})
+const placementSchema = z.object({
+  id: z.string(), supplier: z.object({ name: z.string(), slug: z.string() }),
+  category: z.object({ name: z.string(), slug: z.string() }).nullable(), location: z.object({ name: z.string(), slug: z.string() }).nullable(),
+  starts_at: z.string(), ends_at: z.string(), label: z.enum(['Featured', 'Sponsored']),
+})
+const meta = z.object({ current_page: z.number(), last_page: z.number(), per_page: z.number(), total: z.number() })
+
+export type PlanCatalogue = z.infer<typeof catalogueSchema>['data']
+export type AdminPlan = z.infer<typeof planSchema>
+export type PlanFeature = z.infer<typeof featureSchema>
+export type AdminPayment = z.infer<typeof paymentSchema>
+export type AdminSubscription = z.infer<typeof subscriptionSchema>
+export type FeaturedPlacement = z.infer<typeof placementSchema>
+export type PaymentFilter = 'pending' | 'confirmed' | 'failed' | 'refunded' | 'all'
+export type PlanInput = Partial<{ name: string; description: string | null; price_monthly: string; price_annual: string | null; is_public: boolean; is_active: boolean; limits: Record<string, string> }>
+
+export const adminPlansKey = ['admin', 'plans'] as const
+export const adminPaymentsKey = ['admin', 'payments'] as const
+export const adminSubscriptionsKey = ['admin', 'subscriptions'] as const
+export const adminFeaturedKey = ['admin', 'featured'] as const
+
+async function send<T>(request: Promise<{ data: unknown }>, schema: z.ZodType<T>): Promise<T> {
+  try {
+    return schema.parse((await request).data)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+const one = <T>(schema: z.ZodType<T>) => z.object({ data: schema }).transform((body) => body.data)
+const id = encodeURIComponent
+
+export const getPlans = () => send(api.get('/admin/plans'), catalogueSchema).then((body) => body.data)
+export const updatePlan = (code: string, input: PlanInput) => send(api.patch(`/admin/plans/${id(code)}`, input), catalogueSchema).then((body) => body.data)
+export const updateBillingSettings = (input: { payment_instructions?: string; subscription_grace_days?: number }) =>
+  send(api.patch('/admin/billing-settings', input), catalogueSchema).then((body) => body.data)
+
+export const listPayments = (status: PaymentFilter, page = 1) => send(api.get('/admin/payments', { params: { status, page } }), z.object({ data: z.array(paymentSchema), meta }))
+export const confirmPayment = (paymentId: string, note: string) => send(api.post(`/admin/payments/${id(paymentId)}/confirm`, { note: note || null }), one(paymentSchema))
+export const rejectPayment = (paymentId: string, reason: string) => send(api.post(`/admin/payments/${id(paymentId)}/reject`, { reason }), one(paymentSchema))
+/** `idempotency_key` comes from the open refund dialog, so a retry after a lost response is recorded once. */
+export const refundPayment = (paymentId: string, input: { amount: string; reason: string; idempotency_key: string }) =>
+  send(api.post(`/admin/payments/${id(paymentId)}/refund`, input), one(paymentSchema))
+
+export const listSubscriptions = (q: string, page = 1) =>
+  send(api.get('/admin/subscriptions', { params: { q: q || undefined, status: 'current', page } }), z.object({ data: z.array(subscriptionSchema), meta }))
+export const extendSubscription = (subscriptionId: string, days: number, reason: string) =>
+  send(api.post(`/admin/subscriptions/${id(subscriptionId)}/extend`, { days, reason }), one(subscriptionSchema))
+export const endSubscription = (subscriptionId: string, reason: string) => send(api.post(`/admin/subscriptions/${id(subscriptionId)}/end`, { reason }), one(subscriptionSchema))
+export const grantSubscription = (input: { supplier: string; plan_code: string; days: number; reason: string }) =>
+  send(api.post('/admin/subscriptions/grant', input), one(subscriptionSchema))
+
+export const listFeatured = () => send(api.get('/admin/featured'), z.object({ data: z.array(placementSchema) })).then((body) => body.data)
+export const createFeatured = (input: { supplier: string; category: string | null; location: string | null; starts_at: string; ends_at: string; label: FeaturedPlacement['label'] }) =>
+  send(api.post('/admin/featured', input), one(placementSchema))
+export const endFeatured = (placementId: string) => send(api.post(`/admin/featured/${id(placementId)}/end`), one(placementSchema))
+
+/** "₱1,234.50" for a decimal string from the API. */
+export const peso = (value: string | null) => (value === null ? '—' : `₱${Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+export const METHOD_LABEL: Record<AdminPayment['method'], string> = { gcash_manual: 'GCash', bank_transfer_manual: 'Bank transfer' }

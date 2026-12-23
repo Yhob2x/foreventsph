@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('account:purge-deleted')->daily()->withoutOverlapping();
         $schedule->command('event-requests:expire')->daily()->withoutOverlapping();
         $schedule->command('proposals:expire')->daily()->withoutOverlapping();
+        $schedule->command('subscriptions:advance')->hourly()->withoutOverlapping();
         $schedule->command('share-cards:prune')->daily()->withoutOverlapping();
         // Failed jobs are kept 30 days for diagnosis, then removed.
         $schedule->command('queue:prune-failed --hours=720')->daily()->withoutOverlapping();

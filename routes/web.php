@@ -83,8 +83,10 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
     Route::get('/services-packages', [PageController::class, 'supplierTab'])->defaults('tab', 'services');
     Route::get('/portfolio', [PageController::class, 'supplierTab'])->defaults('tab', 'photos');
     Route::get('/verification', [PageController::class, 'supplierTab'])->defaults('tab', 'verification');
+    // Plan notices link here (WP-4.2).
+    Route::get('/plan', [PageController::class, 'supplierTab'])->defaults('tab', 'plan');
     Route::get('/{slug}/{tab?}', [PageController::class, 'business'])
-        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'verification', 'dashboard'])
+        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'verification', 'dashboard', 'plan'])
         ->name('supplier.business');
 });
 
@@ -103,6 +105,9 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/users', 'admin/users')->name('admin.users');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
     Route::inertia('/kpis', 'admin/kpis')->name('admin.kpis');
+    Route::inertia('/plans', 'admin/plans')->name('admin.plans');
+    Route::inertia('/payments', 'admin/payments')->name('admin.payments');
+    Route::inertia('/featured', 'admin/featured')->name('admin.featured');
 });
 
 // PWA files (vite-plugin-pwa builds them into public/build); served from the root so the worker controls the whole site.

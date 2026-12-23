@@ -1,0 +1,250 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\SupplierMemberRole;
+use App\Models\AuditLog;
+use App\Models\PaymentTransaction;
+use App\Models\PlatformSetting;
+use App\Models\SubscriptionPayment;
+use App\Models\SubscriptionPlan;
+use App\Models\Supplier;
+use App\Models\SupplierSubscription;
+use App\Models\User;
+use App\Services\Billing\SubscriptionService;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\SubscriptionCatalogueSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\Concerns\PublicPortfolioFixtures;
+use Tests\TestCase;
+
+/** WP-4.1 / WP-4.2: plans, manual payments, renewal, grace, downgrade (MASTER_BLUEPRINT §10.4). */
+class BillingApiTest extends TestCase
+{
+    use PublicPortfolioFixtures, RefreshDatabase;
+
+    private Supplier $supplier;
+
+    private User $owner;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed([RoleSeeder::class, SubscriptionCatalogueSeeder::class]);
+        SubscriptionPlan::whereIn('code', ['pro', 'premium'])->update(['is_public' => true]);
+        PlatformSetting::forceCreate(['setting_key' => SubscriptionService::INSTRUCTIONS_KEY, 'value' => 'GCash 0900 000 0000 (test)', 'value_type' => 'string']);
+        $this->supplier = $this->publicSupplier();
+        $this->owner = $this->memberOf($this->supplier);
+        $this->owner->assignRole('supplier');
+        $this->admin = User::factory()->create();
+        $this->admin->assignRole('admin');
+    }
+
+    public function test_checkout_needs_instructions_an_offered_plan_and_the_owner_and_is_idempotent(): void
+    {
+        PlatformSetting::where('setting_key', SubscriptionService::INSTRUCTIONS_KEY)->update(['value' => json_encode('')]);
+        $this->checkout('premium')->assertUnprocessable()->assertJsonValidationErrors('plan_code', 'error.details');
+        PlatformSetting::where('setting_key', SubscriptionService::INSTRUCTIONS_KEY)->update(['value' => json_encode('GCash 0900 000 0000 (test)')]);
+
+        SubscriptionPlan::where('code', 'pro')->update(['is_public' => false]);
+        $this->checkout('pro')->assertUnprocessable()->assertJsonValidationErrors('plan_code', 'error.details');
+        $this->checkout('free')->assertUnprocessable();
+        $this->checkout('premium', ['billing_interval' => 'annual'])->assertUnprocessable()->assertJsonValidationErrors('billing_interval', 'error.details');
+
+        $staff = User::factory()->create();
+        $staff->assignRole('supplier');
+        $this->supplier->members()->attach($staff->id, ['role' => SupplierMemberRole::Staff->value, 'accepted_at' => now()]);
+        $this->actingAs($staff)->postJson($this->url('billing/checkout'), $this->body('premium'))->assertForbidden();
+        $this->actingAs($staff)->getJson($this->url('billing'))->assertOk()->assertJsonPath('data.can_manage', false);
+
+        $key = (string) Str::uuid();
+        $first = $this->checkout('premium', ['idempotency_key' => $key])->assertCreated()
+            ->assertJsonPath('data.amount', '399.00')->assertJsonPath('data.status', 'pending');
+        $this->checkout('premium', ['idempotency_key' => $key])->assertOk()->assertJsonPath('data.id', $first->json('data.id'));
+        $this->checkout('premium')->assertStatus(409)->assertJsonPath('error.code', 'PAYMENT_PENDING');
+        $this->assertSame(1, SubscriptionPayment::count());
+
+        // Still Free until an admin confirms.
+        $this->actingAs($this->owner)->getJson($this->url('entitlements'))->assertJsonPath('data.plan.code', 'free');
+        $this->actingAs($this->owner)->getJson($this->url('billing'))->assertOk()
+            ->assertJsonPath('data.pending_payment.id', $first->json('data.id'))->assertJsonPath('data.current', null)
+            ->assertJsonPath('data.payment_instructions', 'GCash 0900 000 0000 (test)')->assertJsonPath('data.can_manage', true);
+
+        // The owner can withdraw it and send another.
+        $this->actingAs($this->owner)->postJson($this->url("billing/payments/{$first->json('data.id')}/withdraw"))->assertOk()->assertJsonPath('data.status', 'void');
+        $this->checkout('premium')->assertCreated();
+    }
+
+    public function test_confirming_activates_the_plan_once_and_writes_one_ledger_row(): void
+    {
+        $payment = $this->checkout('premium')->json('data.id');
+
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/payments?status=pending')->assertStatus(405);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/payments')->assertOk()->assertJsonPath('data.0.id', $payment)
+            ->assertJsonPath('data.0.supplier.slug', $this->supplier->slug)->assertJsonPath('data.0.payer_reference', 'REF-123456');
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$payment}/confirm", ['note' => 'Seen in GCash'])->assertOk()->assertJsonPath('data.status', 'confirmed');
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$payment}/confirm")->assertOk();
+
+        $this->assertSame(1, PaymentTransaction::count());
+        $subscription = SupplierSubscription::sole();
+        $this->assertSame('active', $subscription->status->value);
+        $this->assertTrue($subscription->current_period_end->between(now()->addMonth()->subMinute(), now()->addMonth()->addMinute()));
+        $this->actingAs($this->owner)->getJson($this->url('entitlements'))->assertJsonPath('data.plan.code', 'premium')
+            ->assertJsonPath('data.limits.portfolio_photos.max', 20)->assertJsonPath('data.limits.service_areas.max', null);
+        $this->actingAs($this->owner)->getJson($this->url('stats').'?days=365')->assertOk();
+        $this->assertSame('payment_confirmed', $this->owner->notifications()->sole()->data['type']);
+        $this->assertTrue(AuditLog::where('action', 'payment.confirmed')->exists());
+        // Admin notes never reach the supplier.
+        $this->actingAs($this->owner)->getJson($this->url('billing'))->assertJsonMissingPath('data.payments.0.notes');
+    }
+
+    public function test_rejecting_tells_the_supplier_why_and_keeps_them_on_free(): void
+    {
+        $payment = $this->checkout('pro')->json('data.id');
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$payment}/reject", ['reason' => 'No payment with this reference'])->assertOk();
+
+        $this->actingAs($this->owner)->getJson($this->url('billing'))->assertJsonPath('data.payments.0.status', 'failed')
+            ->assertJsonPath('data.payments.0.reject_reason', 'No payment with this reference')->assertJsonPath('data.pending_payment', null);
+        $this->assertSame('cancelled', SupplierSubscription::sole()->status->value);
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$payment}/confirm")->assertStatus(409);
+    }
+
+    public function test_refunds_are_recorded_once_and_never_exceed_the_payment(): void
+    {
+        $payment = $this->confirmed('premium');
+        $refund = fn (string $amount, string $key) => $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$payment}/refund", ['amount' => $amount, 'reason' => 'Supplier asked', 'idempotency_key' => $key]);
+
+        $refund('100.00', 'refund-key-000001')->assertOk()->assertJsonPath('data.status', 'partially_refunded')->assertJsonPath('data.refunded_amount', '100.00');
+        $refund('100.00', 'refund-key-000001')->assertOk()->assertJsonPath('data.refunded_amount', '100.00');
+        $refund('300.00', 'refund-key-000002')->assertUnprocessable();
+        $refund('299.00', 'refund-key-000003')->assertOk()->assertJsonPath('data.status', 'refunded');
+        $this->assertSame(['charge' => 1, 'refund' => 2], PaymentTransaction::query()->get()->countBy(fn ($t) => $t->transaction_type->value)->all());
+        // A refund does not end the plan by itself.
+        $this->assertSame('active', SupplierSubscription::sole()->status->value);
+    }
+
+    public function test_renewal_extends_from_the_period_end(): void
+    {
+        $this->confirmed('pro');
+        $end = SupplierSubscription::sole()->current_period_end;
+        $this->travel(20)->days();
+        $this->confirmed('pro');
+
+        $this->assertSame(1, SupplierSubscription::count());
+        $this->assertEquals($end->copy()->addMonthNoOverflow()->toDateString(), SupplierSubscription::sole()->current_period_end->toDateString());
+    }
+
+    public function test_grace_then_expiry_hides_photos_over_the_free_limit_and_an_upgrade_brings_them_back(): void
+    {
+        $this->confirmed('premium');
+        $photos = collect(range(0, 14))->map(fn ($i) => $this->publicPhoto($this->supplier, ['sort_order' => $i]));
+        $billing = app(SubscriptionService::class);
+
+        $this->travelTo(SupplierSubscription::sole()->current_period_end->copy()->addMinute());
+        $this->assertSame(1, $billing->advance());
+        $subscription = SupplierSubscription::sole();
+        $this->assertSame('past_due', $subscription->status->value);
+        $this->assertSame(15, $this->visible()); // Grace keeps the plan.
+
+        $this->travelTo($subscription->grace_ends_at->copy()->addMinute());
+        $billing->advance();
+        $this->assertSame('expired', SupplierSubscription::sole()->status->value);
+        $this->assertSame(12, $this->visible());
+        $this->assertSame($photos->slice(12)->pluck('id')->all(), $this->supplier->portfolioItems()->where('visibility', 'hidden_by_plan')->orderBy('sort_order')->pluck('id')->all());
+        $this->assertSame(15, $this->supplier->portfolioItems()->count()); // Nothing deleted.
+
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/subscriptions/grant', ['supplier' => $this->supplier->slug, 'plan_code' => 'premium', 'days' => 30, 'reason' => 'Launch partner'])->assertCreated()
+            ->assertJsonPath('data.granted', true);
+        $this->assertSame(15, $this->visible());
+    }
+
+    public function test_cancelling_ends_at_the_period_end_without_grace(): void
+    {
+        $this->confirmed('pro');
+        $this->actingAs($this->owner)->postJson($this->url('billing/cancel'))->assertOk()->assertJsonPath('data.cancel_at_period_end', true);
+        $this->travelTo(SupplierSubscription::sole()->current_period_end->copy()->addMinute());
+        app(SubscriptionService::class)->advance();
+
+        $this->assertSame('cancelled', SupplierSubscription::sole()->status->value);
+        $this->actingAs($this->owner)->getJson($this->url('entitlements'))->assertJsonPath('data.plan.code', 'free');
+        $this->actingAs($this->owner)->getJson($this->url('stats').'?days=90')->assertUnprocessable();
+    }
+
+    public function test_admin_extends_and_ends_a_subscription(): void
+    {
+        $this->confirmed('pro');
+        $subscription = SupplierSubscription::sole();
+        $end = $subscription->current_period_end;
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/subscriptions/{$subscription->ulid}/extend", ['days' => 10, 'reason' => 'Site outage'])->assertOk();
+        $this->assertSame($end->copy()->addDays(10)->toDateString(), $subscription->fresh()->current_period_end->toDateString());
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/subscriptions')->assertOk()->assertJsonPath('data.0.supplier.slug', $this->supplier->slug);
+
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/subscriptions/{$subscription->ulid}/end", ['reason' => 'Chargeback'])->assertOk()->assertJsonPath('data.status', 'expired');
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/subscriptions/grant', ['supplier' => $this->supplier->slug, 'plan_code' => 'free', 'days' => 5, 'reason' => 'Wrong plan'])->assertUnprocessable();
+    }
+
+    public function test_plan_editor_changes_values_audits_them_and_reapplies_photo_limits(): void
+    {
+        $this->confirmed('premium');
+        collect(range(0, 14))->each(fn ($i) => $this->publicPhoto($this->supplier, ['sort_order' => $i]));
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/plans')->assertOk()
+            ->assertJsonPath('data.plans.2.code', 'premium')->assertJsonPath('data.plans.2.current_subscribers', 1)
+            ->assertJsonPath('data.settings.subscription_grace_days', 7);
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/premium', ['price_monthly' => 449, 'limits' => ['portfolio.max_photos' => '10']])->assertOk();
+        $this->assertSame(10, $this->visible());
+        $this->assertSame('449.00', SubscriptionPlan::where('code', 'premium')->value('price_monthly'));
+        $this->assertSame('399.00', SupplierSubscription::sole()->price_amount); // Price snapshot kept.
+        $this->assertTrue(AuditLog::where('action', 'plan.updated')->exists());
+
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/premium', ['limits' => ['analytics.level' => 'gold']])->assertUnprocessable();
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/premium', ['limits' => ['service_areas.max' => '-1']])->assertUnprocessable();
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/free', ['is_active' => false])->assertUnprocessable();
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/free', ['price_monthly' => 10])->assertUnprocessable();
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/billing-settings', ['payment_instructions' => 'BDO 1234 (test)', 'subscription_grace_days' => 3])->assertOk()
+            ->assertJsonPath('data.settings.payment_instructions', 'BDO 1234 (test)')->assertJsonPath('data.settings.subscription_grace_days', 3);
+    }
+
+    public function test_deleting_the_business_ends_its_plan_and_voids_a_waiting_payment_but_keeps_history(): void
+    {
+        $confirmed = $this->confirmed('pro');
+        $waiting = $this->checkout('premium')->json('data.id');
+        $this->actingAs($this->owner)->deleteJson("/api/v1/supplier/businesses/{$this->supplier->ulid}", ['confirm_name' => $this->supplier->name])->assertNoContent();
+
+        $this->assertSame(0, SupplierSubscription::query()->current()->count());
+        $this->assertSame('void', SubscriptionPayment::where('ulid', $waiting)->value('status')->value);
+        // An admin can still refund the confirmed payment.
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$confirmed}/refund", ['amount' => '50', 'reason' => 'Closed business', 'idempotency_key' => 'refund-key-closed1'])->assertOk();
+    }
+
+    private function confirmed(string $plan): string
+    {
+        $payment = $this->checkout($plan)->assertCreated()->json('data.id');
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$payment}/confirm")->assertOk();
+
+        return $payment;
+    }
+
+    private function visible(): int
+    {
+        return $this->supplier->portfolioItems()->where('visibility', 'visible')->count();
+    }
+
+    private function checkout(string $plan, array $overrides = [])
+    {
+        return $this->actingAs($this->owner)->postJson($this->url('billing/checkout'), $this->body($plan, $overrides));
+    }
+
+    private function body(string $plan, array $overrides = []): array
+    {
+        return [...['plan_code' => $plan, 'billing_interval' => 'monthly', 'method' => 'gcash_manual', 'payer_reference' => 'REF-123456', 'idempotency_key' => (string) Str::uuid()], ...$overrides];
+    }
+
+    private function url(string $path): string
+    {
+        return "/api/v1/supplier/businesses/{$this->supplier->ulid}/{$path}";
+    }
+}
