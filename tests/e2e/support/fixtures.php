@@ -78,8 +78,16 @@ $supplier(['slug' => 'hidden-draft', 'name' => 'Hidden Draft'], false);
 // A second matched supplier with its own owner (E2E-10): it must never see a contact shared with Sample Studio.
 $rival = $supplier([
     'slug' => 'rival-studio', 'name' => 'Rival Studio', 'tagline' => 'Second sample photographer (sample data)',
-    'verification_status' => 'verified', 'facebook_url' => 'https://www.facebook.com/example-rival',
+    'verification_status' => 'verified', 'facebook_url' => 'https://www.facebook.com/example.rival',
 ], true);
+// WP-2.17: the crediting businesses' photos come before Sample Studio's, so its photo stays first in the feed (E2E-06).
+$crediters = [];
+foreach (['desktop', 'phone'] as $project) {
+    $crediters[$project] = $supplier(['slug' => "collab-{$project}", 'name' => $project === 'desktop' ? 'Sample Events Desktop' : 'Sample Events Phone', 'facebook_url' => "https://www.facebook.com/example.collab.{$project}"], true);
+    foreach ([0, 1] as $n) {
+        $photo($crediters[$project], $n);
+    }
+}
 foreach ([0, 1, 2] as $n) {
     $photo($draft, $n);
 }
@@ -122,6 +130,9 @@ foreach (['desktop', 'phone'] as $project) {
     $payer = $supplier(['slug' => "billing-{$project}", 'name' => $project === 'desktop' ? 'Sample Lights Desktop' : 'Sample Lights Phone'], true);
     $users["payer-{$project}"] = $user("payer-{$project}@example.test", "Test Payer {$project}", 'supplier');
     $payer->members()->attach($users["payer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+    // WP-2.17: a published business that credits Rival Studio on an event album; one per project.
+    $users["crediter-{$project}"] = $user("crediter-{$project}@example.test", "Test Crediter {$project}", 'supplier');
+    $crediters[$project]->members()->attach($users["crediter-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
     // The admin suspends this account, so no other test signs in with it.
     $users["suspended-{$project}"] = $user("suspended-{$project}@example.test", "Test Suspended {$project}", 'customer');
 }
