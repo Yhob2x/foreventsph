@@ -34,7 +34,7 @@ const PAYMENT_STATUS: Record<AdminPayment['status'], string> = {
 const PAYMENT_COLUMNS = [{ label: 'Business' }, { label: 'Plan' }, { label: 'Amount', align: 'right' as const }, { label: 'Method' }, { label: 'Reference' }, { label: 'Submitted' }, { label: 'Status' }, { label: 'Actions', srOnly: true }]
 const SUB_COLUMNS = [{ label: 'Business' }, { label: 'Plan' }, { label: 'Status' }, { label: 'Period ends' }, { label: 'Given by admin' }, { label: 'Actions', srOnly: true }]
 const cents = (value: string | null) => Math.round(Number(value ?? 0) * 100)
-const remaining = (payment: AdminPayment) => ((cents(payment.amount) - cents(payment.refunded_amount)) / 100).toFixed(2)
+const remaining = (payment: AdminPayment) => String((cents(payment.amount) - cents(payment.refunded_amount)) / 100)
 const business = (slug: string, name: string) => <a href={`/suppliers/${slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{name}</a>
 
 type FieldsProps = {
