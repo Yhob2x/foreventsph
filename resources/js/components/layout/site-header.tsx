@@ -289,13 +289,13 @@ export function SiteHeader() {
     <header className="sticky top-0 z-30 border-b border-border bg-white">
       <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:gap-8 lg:px-8">
         <Link href="/" onClick={startOver} aria-label="foreventsPh home" className="shrink-0 rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
-        <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-4">
+        <nav aria-label="Main navigation" className="hidden items-center gap-4 sm:flex">
           {/* Explore is Home since WP-2.2b; phones use the search icon, which keeps the bar inside 360 px. */}
           <Link href="/" onClick={startOver} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
           <Link href="/about" className={`hidden sm:inline-flex ${navLink}`}>About</Link>
         </nav>
         <HeaderSearch />
-        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           {/* Phones: the search pill is hidden, so offer a search icon (UI_UX_GUIDELINES §8). */}
           <Link href="/" onClick={startOver} aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
             <SearchIcon aria-hidden="true" className="size-5" />
@@ -309,9 +309,11 @@ export function SiteHeader() {
           ) : (
             <>
               <Link href="/sign-in" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong sm:inline-flex">Sign in</Link>
-              <Link href="/supplier/register" className={`inline-flex ${pill}`}>For suppliers</Link>
+              {/* Below 360 px the bar has no room for it, so it moves into the menu. */}
+              <Link href="/supplier/register" className={`hidden min-[360px]:inline-flex ${pill}`}>For suppliers</Link>
               <HeaderMenu label="Menu" className="sm:hidden" buttonClass="flex size-11 items-center justify-center rounded-full hover:bg-muted" panelClass="w-56" trigger={<MenuIcon aria-hidden="true" className="size-5" />}>
                 <Link href="/sign-in" className={menuItem}>Sign in</Link>
+                <Link href="/supplier/register" className={`${menuItem} min-[360px]:hidden`}>For suppliers</Link>
                 <Link href="/about" className={menuItem}>About foreventsPh</Link>
                 <Link href="/contact" className={menuItem}>Contact</Link>
               </HeaderMenu>

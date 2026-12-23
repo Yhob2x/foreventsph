@@ -36,6 +36,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Browser tests timed out. Cause: every SQLite write waited for the disk (about 170 ms each on a hard disk), and one PHP process serves all tests. The throwaway database no longer waits (`synchronous=OFF`). The PWA worker, which downloaded about 100 files again in every test, is blocked in browser tests, and the first page is loaded before the tests start. Same machine, 2 workers: 4 failures in 5.7 minutes before, 88 passed in under 2 minutes in every run after. No retries or longer timeouts.
 - Playwright uses 2 workers by default instead of half the CPU cores. No application code changed.
 - After the first GitHub run: Vitest no longer loads the Laravel Vite plugin, which refuses to start when `CI` is set, and failed browser tests are named on the run page.
+- The site header made pages scroll sideways on phones narrower than 348 px, and at 360 px until the web font loaded (found by the GitHub run). Phone spacing is tighter, and below 360 px "For suppliers" moves into the menu. New browser test at 320 and 360 px for every role.
 
 ## 2026-12-23 - WP-2.6 Inquiry messages
 

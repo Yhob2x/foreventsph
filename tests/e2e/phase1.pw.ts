@@ -435,6 +435,22 @@ test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: both sides exchange me
   await expect(page.getByText('Supplier saw your inquiry').first()).toBeVisible()
 })
 
+for (const role of ['guest', 'customer', 'supplier', 'admin'] as Role[]) {
+  test(`header fits small phones (${role})`, async ({ page }) => {
+    await open(page, role, '/')
+    // The guest header shows until the account loads.
+    if (role !== 'guest') await expect(page.getByRole('banner').getByRole('link', { name: 'For suppliers' })).toHaveCount(0)
+    await page.evaluate(() => document.fonts.ready)
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    await page.setViewportSize({ width: 320, height: 640 })
+    expect(await overflow()).toBeLessThanOrEqual(0)
+    // Until the web font loads, a wider system font is shown (this failed first on Linux).
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.addStyleTag({ content: '* { font-family: Arial, sans-serif !important }' })
+    expect(await overflow()).toBeLessThanOrEqual(0)
+  })
+}
+
 const pages: [Role, string][] = [
   ['guest', '/'], ['guest', '/?view=suppliers'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],

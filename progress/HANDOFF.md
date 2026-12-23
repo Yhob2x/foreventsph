@@ -140,7 +140,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 - MariaDB copy: the WP-2.6 migration applied, rolled back and applied again. Both request limits held under simultaneous requests (before the fix: 10 event requests against a limit of 5, and 5 leads against a cap of 1).
 - `npm test` started beside the parallel PHP suite sometimes loses one test file on Windows: the Node worker process crashes (exit 3221226505, no test fails; seen twice). Alone it passed every time. Likely low memory, not proven: run it on its own.
 - Browser tests: no retries or longer timeouts. If they time out again, check the disk first (`tests/e2e/README.md`).
-- **GitHub, first run (`b99cf4c`): PHP job passed; frontend and Playwright jobs failed.** Frontend: the Laravel Vite plugin refused to start Vitest when `CI` is set; fixed in `vite.config.ts` and checked with `CI=1`. Playwright: fails only on GitHub's Linux machine, cause not known yet (88 pass on Windows from a fresh clone with `CI=1` and UTC time). The run page now names each failed test.
+- **GitHub, first run (`b99cf4c`): PHP job passed; frontend and Playwright jobs failed.** Frontend: the Laravel Vite plugin refused to start Vitest when `CI` is set; fixed in `vite.config.ts` and checked with `CI=1`. Playwright: Home scrolled sideways at 360 px while a wider system font was shown; a real header bug below 348 px, fixed in `site-header.tsx` with a new test (now 96 browser tests). The run page names each failed test.
 - Not done: no real-data run (owner checks in §5).
 
 ### Earlier (2026-12-23, WP-3.6)
