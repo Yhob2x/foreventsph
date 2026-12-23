@@ -30,6 +30,6 @@ Phone dialog (44), review page guidance (45), upload page (51), direct links to 
 
 axe-core on the changed screens (review page, edit dialog, photos, audit log, supplier list), both sizes: no findings except the admin home link, whose spoken name contains the visible text and more. Left as it is.
 
-## Open
+## Decided
 
-The Home feed can be filled by one supplier's upload; see "Needs the owner" in `AUDIT_REPORT.md`.
+Suppliers now take turns in the Home feed (58), see `AUDIT_REPORT.md`.

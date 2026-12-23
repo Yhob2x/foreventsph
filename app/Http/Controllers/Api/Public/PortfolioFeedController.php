@@ -13,12 +13,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * Behance-style discovery feed (ADR-0005, WP-1.15): visible, approved, processed portfolio photos
- * of publicly eligible suppliers, newest first. Newest first by default; a visitor may choose Most appreciated or Most viewed (`sort`). The default order never reads counts.
+ * of publicly eligible suppliers. Newest first by default, with suppliers taking turns within a page (owner decision 2026-12-23); a visitor may choose Most appreciated or Most viewed (`sort`). The default order never reads counts.
  */
 class PortfolioFeedController extends Controller
 {
@@ -110,7 +111,11 @@ class PortfolioFeedController extends Controller
         $appreciated = $user ? DB::table('portfolio_appreciations')->where('user_id', $user->id)
             ->whereIn('portfolio_item_id', collect($page->items())->pluck('id'))->pluck('portfolio_item_id')->flip() : collect();
 
-        $data = collect($page->items())->map(function (PortfolioItem $item) use ($appreciated): ?array {
+        $items = collect($page->items());
+        if ($sort === 'newest' && ! $curated) {
+            $items = $this->takeTurns($items);
+        }
+        $data = $items->map(function (PortfolioItem $item) use ($appreciated): ?array {
             $variants = $item->mediaAsset?->variants ?? [];
             $card = $variants['card'] ?? null;
             $large = $variants['large'] ?? $card;
@@ -150,6 +155,26 @@ class PortfolioFeedController extends Controller
             'data' => $data,
             'meta' => ['next_cursor' => $page->nextCursor()?->encode(), 'per_page' => $page->perPage()],
         ]);
+    }
+
+    /**
+     * Suppliers take turns within the page, so one large upload cannot fill the first screen. Each supplier's
+     * photos stay newest first and the supplier with the newest photo goes first. Nothing is random, and the
+     * page holds the same photos as before, so the cursor still fits.
+     *
+     * @param  Collection<int, PortfolioItem>  $items
+     * @return Collection<int, PortfolioItem>
+     */
+    private function takeTurns(Collection $items): Collection
+    {
+        $turns = [];
+        foreach ($items->groupBy('supplier_id')->values() as $supplier => $photos) {
+            foreach ($photos->values() as $turn => $photo) {
+                $turns[$turn][$supplier] = $photo;
+            }
+        }
+
+        return collect($turns)->flatten(1);
     }
 
     private function logoUrl(Supplier $supplier): ?string

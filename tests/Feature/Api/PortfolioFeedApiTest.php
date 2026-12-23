@@ -110,6 +110,34 @@ class PortfolioFeedApiTest extends TestCase
         $this->getJson('/api/v1/portfolio?per_page=100')->assertUnprocessable();
     }
 
+    public function test_suppliers_take_turns_within_a_page_without_losing_photos(): void
+    {
+        $names = [];
+        $add = function (Supplier $supplier, string $name) use (&$names): void {
+            $names[$this->photo($supplier)->ulid] = $name;
+        };
+        [$a, $b, $c] = [$this->supplier(), $this->supplier('catering'), $this->supplier('venues')];
+        foreach (['c1', 'b1', 'b2'] as $name) {
+            $add($name[0] === 'c' ? $c : $b, $name);
+        }
+        foreach (['a1', 'a2', 'a3', 'a4'] as $name) {
+            $add($a, $name); // One supplier's upload is the newest.
+        }
+        $feed = fn (string $query = '') => $this->getJson('/api/v1/portfolio?'.$query)->assertOk();
+        $order = fn ($response): array => array_map(fn (string $id): string => $names[$id], array_column($response->json('data'), 'id'));
+
+        $this->assertSame(['a4', 'b2', 'c1', 'a3', 'b1', 'a2', 'a1'], $order($feed()));
+        $this->assertSame($order($feed()), $order($feed())); // Never random.
+
+        // Pages stay chronological, and no photo is skipped or repeated between them.
+        $first = $feed('per_page=5');
+        $this->assertSame(['a4', 'b2', 'a3', 'a2', 'a1'], $order($first));
+        $this->assertSame(['b1', 'c1'], $order($feed('per_page=5&cursor='.urlencode($first->json('meta.next_cursor')))));
+
+        // An order the visitor chose is left alone.
+        $this->assertSame(['a4', 'a3', 'a2', 'a1', 'b2', 'b1', 'c1'], $order($feed('sort=viewed')));
+    }
+
     public function test_feed_excludes_a_supplier(): void
     {
         $a = $this->supplier('photography');

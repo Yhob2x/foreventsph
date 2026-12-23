@@ -29,8 +29,11 @@ The five scenarios (customer finds a supplier, caterer joins, venue joins, suppl
 | 56 | P3 | A support reference under errors people can fix themselves | Shown for every error | Hidden for form errors |
 | 57 | P3 | Upload examples were about photographing a couple | Written for photographers | Examples fit any supplier |
 
+## Decided by the owner
+
+- **Home feed order (58, P2).** One supplier uploading 12 photos filled the first screen. The owner chose a diversified chronological feed on 2026-12-23: newest first, with suppliers taking turns within each page. Built and tested. Limit: a page can still belong to one supplier when that supplier has more than 24 of the newest photos in a row; the free plan allows 12.
+
 ## Needs the owner
 
-- **Home feed order.** "Most recent" is strictly newest first (owner decision, 2026-12-20). When one supplier uploads 12 photos, they fill the first screen. Recommended: spread suppliers within each page. Not changed, because it changes organic order.
 - Paid plans and admin subscription management (Phase 4, OD-04 to OD-07), legal text and privacy contact (OD-11), email (OD-16), domain and hosting (OD-01, OD-09), logo (OD-13).
 - Proof with real suppliers and customers. Every result here comes from synthetic data.

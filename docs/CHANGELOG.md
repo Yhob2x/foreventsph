@@ -7,6 +7,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md` (1 to 42) and `docs/audit/AUDIT_REPORT.md` (43 to 57).
 
 ### Fresh-eyes round
+- **Home feed: diversified newest first (owner decision).** Within each page of photos, suppliers take turns, so one large upload no longer fills the first screen. Not random; Most appreciated and Most viewed are unchanged.
 - Search also understands everyday and Filipino words ("food", "flowers", "planner", "kasal"), event types and places. A category named in the search still decides.
 - The review page lists what is missing before a profile can be submitted, with links that open that section (`?edit=`). The dashboard's next step does the same.
 - Prices may be typed as "25,000" and links without `https://`. The edit dialog fits phones.
