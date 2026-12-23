@@ -1,7 +1,7 @@
 # foreventsPh — Supplier Recognition and Engagement: Audit and Plan
 
 **Date:** 2026-12-24 · **Requested by:** owner (brief "Supplier gamification, recognition and engagement system", §1–§12)
-**Status:** audit and proposal. Nothing below is built. Work packages R-1 to R-5 wait for the owner's decisions in §6.
+**Status:** owner approved every proposal in §6 on 2026-12-24 (D-1 to D-7 as proposed). Order: subscription audit R3 and R4 (done), then R-1, R-2, R-3. R-4 and R-5 wait for launch; rating badges wait for Phase 5.
 
 Brief step 11 says: audit, find what exists, find conflicts, plan, then build in increments. This file is that audit and plan.
 

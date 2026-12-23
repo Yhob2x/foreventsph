@@ -16,16 +16,21 @@ final class ProfileCompleteness
 
     /** @var array<string, array{label: string, weight: int}> */
     private const ITEMS = [
-        'tagline' => ['label' => 'Add a short tagline', 'weight' => 8],
-        'description' => ['label' => 'Describe your business in at least 80 characters', 'weight' => 16],
-        'base_location' => ['label' => 'Choose where your business is based', 'weight' => 8],
-        'categories' => ['label' => 'Choose at least one category', 'weight' => 16],
-        'service_areas' => ['label' => 'Choose at least one service area', 'weight' => 16],
+        'tagline' => ['label' => 'Add a short tagline', 'weight' => 6],
+        'logo' => ['label' => 'Add your logo', 'weight' => 6],
+        'description' => ['label' => 'Describe your business in at least 80 characters', 'weight' => 12],
+        'photos' => ['label' => 'Add at least 3 photos of your work', 'weight' => 16],
+        'base_location' => ['label' => 'Choose where your business is based', 'weight' => 6],
+        'categories' => ['label' => 'Choose at least one category', 'weight' => 12],
+        'service_areas' => ['label' => 'Choose at least one service area', 'weight' => 12],
         'contact' => ['label' => 'Add your Facebook Page link (required: customers message you on Messenger)', 'weight' => 8],
-        'event_types' => ['label' => 'Choose the events you serve', 'weight' => 8],
-        'services' => ['label' => 'Add at least one active service', 'weight' => 10],
-        'packages' => ['label' => 'Add at least one active package', 'weight' => 10],
+        'event_types' => ['label' => 'Choose the events you serve', 'weight' => 6],
+        'services' => ['label' => 'Add at least one active service', 'weight' => 8],
+        'packages' => ['label' => 'Add at least one active package', 'weight' => 8],
     ];
+
+    /** Photos needed for the photos item (subscription audit R4): a profile is not complete with an empty portfolio. */
+    public const MIN_PHOTOS = 3;
 
     /**
      * @return array{score: int, missing: list<array{key: string, label: string}>}
@@ -34,6 +39,9 @@ final class ProfileCompleteness
     {
         $done = [
             'tagline' => filled($supplier->tagline),
+            'logo' => $supplier->logo_media_asset_id !== null,
+            // shortcut: counts photos still processing (refresh runs at upload); a failed upload counts until deleted.
+            'photos' => $supplier->portfolioItems()->where('visibility', 'visible')->where('moderation_status', 'approved')->count() >= self::MIN_PHOTOS,
             'description' => mb_strlen(trim((string) $supplier->description)) >= self::DESCRIPTION_MIN_LENGTH,
             'base_location' => $supplier->base_location_id !== null,
             'categories' => $supplier->categories()->where('supplier_categories.is_active', true)->exists(),

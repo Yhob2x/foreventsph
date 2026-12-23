@@ -121,6 +121,19 @@ describe('supplier portfolio', () => {
     expect(screen.getByText(/Ready/)).toBeInTheDocument()
   })
 
+  it('says why uploads are off at the photo limit and what to do', async () => {
+    supplier.getEntitlements.mockResolvedValue({
+      plan: { code: 'free', name: 'Free' },
+      limits: { service_areas: { max: 3, used: 1 }, portfolio_photos: { max: 6, used: 6 } },
+      features: { analytics_level: 'basic', featured_eligible: false, inquiries_direct: true, leads_matching: false },
+    })
+    renderRoute('/supplier/test-supplier/photos')
+
+    expect(await screen.findByText(/used all 6 photo and video slots/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'see plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
+    expect(screen.getByRole('button', { name: 'Upload photo' })).toBeDisabled()
+  })
+
   it('requires rights attestation before uploading a selected image', async () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/photos')

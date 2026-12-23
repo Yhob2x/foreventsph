@@ -7,7 +7,7 @@ import { businessKey, type Business } from '@/lib/supplier/api'
 import { submitBusinessForReview, supplierVerificationKey } from '@/lib/supplier/verification-api'
 
 /** What must be filled before submitting; the server checks the same three (SupplierVerificationService::submitForPublication). */
-export function publishRequirements(business: Business) {
+function publishRequirements(business: Business) {
   return [
     !business.categories.some((category) => category.is_active) && { section: 'categories', label: 'Choose a category' },
     !business.service_areas.some((area) => area.is_active) && { section: 'service-areas', label: 'Choose a service area' },

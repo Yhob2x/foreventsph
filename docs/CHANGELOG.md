@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Subscription audit R3 and R4: publish card, honest completeness and photo limit
+
+- **R3 publish card:** "Submit for review" now sits on the dashboard, on the own profile's Work view and on the Verification tab (one shared `PublishCard`), only while the business is a draft or was sent back. It lists what is missing with links to the right edit section. "What's next" no longer repeats it.
+- **R4 completeness:** the score now needs **a logo** (6) and **at least 3 photos or videos** (16), so an empty portfolio can no longer reach 100%. Other weights were lowered to keep the total at 100 (tagline 6, description 12, base location 6, categories 12, service areas 12, Facebook Page 8, events 6, services 8, packages 8). A logo upload now recomputes the score. The checklist links Logo to the edit dialog and Photos to Manage photos.
+- **R4 photo limit:** at the plan's limit, Manage photos says "You've used all N photo and video slots on your plan. Remove or hide one to add another, or see plans." No countdown or pressure.
+- **Owner, after pulling:** run `php artisan suppliers:refresh-completeness` once, so stored scores (used by search order and lead matching) follow the new rule. It does not mark suppliers as recently active.
+- No migration and no new dependency. Owner decisions on the recognition audit (`docs/audit/2026-12-24-supplier-recognition-audit.md`): approved as proposed (D-1 to D-7).
+
 ## 2026-12-24 - WP-2.17: Event collaborators (owner request)
 
 - **Album credits:** on Manage photos, each event album has **Credits**. The owner searches public suppliers (name, category filter), gives each a role (default: their main category) and invites them; statuses Pending, Accepted, Declined. The owner can remove a credit. Up to 10 credits per album (code constant, not a plan limit). Credits are attribution only: a credited supplier can never edit, hide or delete the album.

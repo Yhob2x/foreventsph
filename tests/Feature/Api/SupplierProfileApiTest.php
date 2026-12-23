@@ -15,6 +15,9 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SupplierProfileApiTest extends TestCase
@@ -106,7 +109,7 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonPath('data.id', $this->supplier->ulid)
             ->assertJsonPath('data.role', 'owner')
             ->assertJsonPath('data.completeness.score', 0)
-            ->assertJsonCount(9, 'data.completeness.missing');
+            ->assertJsonCount(11, 'data.completeness.missing');
 
         foreach (['status_reason', 'created_by_user_id', 'views_30d', 'id_numeric'] as $hidden) {
             $this->assertArrayNotHasKey($hidden, $response->json('data'));
@@ -136,9 +139,9 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonPath('data.website_url', null)
             ->assertJsonPath('data.base_location.slug', 'kabankalan-city')
             ->assertJsonPath('data.status', 'draft')
-            ->assertJsonPath('data.completeness.score', 40);
+            ->assertJsonPath('data.completeness.score', 32);
 
-        $this->assertSame(40, $this->supplier->fresh()->completeness_score);
+        $this->assertSame(32, $this->supplier->fresh()->completeness_score);
 
         $log = AuditLog::where('action', 'supplier.updated')->sole();
         $this->assertContains('public_phone', $log->changes['fields']);
@@ -241,6 +244,17 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonPath('data.features.featured_eligible', false);
     }
 
+    public function test_refresh_completeness_command_fixes_stored_scores_without_marking_activity(): void
+    {
+        $this->supplier->forceFill(['completeness_score' => 100, 'last_activity_at' => '2026-01-01 00:00:00'])->saveQuietly();
+
+        $this->artisan('suppliers:refresh-completeness')->assertSuccessful();
+
+        $fresh = $this->supplier->fresh();
+        $this->assertSame(0, $fresh->completeness_score);
+        $this->assertSame('2026-01-01', $fresh->last_activity_at->toDateString());
+    }
+
     public function test_event_types_can_be_set_and_cleared(): void
     {
         $this->actingAs($this->owner)->putJson($this->url('/event-types'), ['event_types' => ['wedding', 'debut']])
@@ -270,8 +284,20 @@ class SupplierProfileApiTest extends TestCase
         $this->actingAs($this->owner)->postJson($this->url('/packages'), [
             'name' => 'Wedding package', 'category' => 'photography', 'price_type' => 'on_request',
         ])->assertCreated();
+        // A logo and 3 photos complete it (subscription audit R4): not 100% with an empty portfolio.
+        Storage::fake('local');
+        Storage::fake('public');
+        Queue::fake();
+        $image = fn () => ['image' => UploadedFile::fake()->image('work.jpg', 1200, 800), 'rights_attested' => '1'];
+        $this->actingAs($this->owner)->post($this->url('/logo'), $image(), ['Accept' => 'application/json'])->assertOk();
+        $this->actingAs($this->owner)->post($this->url('/portfolio'), $image(), ['Accept' => 'application/json'])->assertCreated();
+        $this->actingAs($this->owner)->post($this->url('/portfolio'), $image(), ['Accept' => 'application/json'])->assertCreated();
+        $this->actingAs($this->owner)->getJson($this->url())
+            ->assertOk()->assertJsonPath('data.completeness.score', 84)->assertJsonPath('data.completeness.missing.0.key', 'photos');
+        $this->actingAs($this->owner)->post($this->url('/portfolio'), $image(), ['Accept' => 'application/json'])->assertCreated();
         $this->actingAs($this->owner)->getJson($this->url())
             ->assertOk()->assertJsonPath('data.completeness.score', 100)->assertJsonCount(0, 'data.completeness.missing');
+        $this->assertSame(100, $this->supplier->fresh()->completeness_score);
 
         // Still a draft: not public until an admin approves it (WP-1.8).
         $this->getJson('/api/v1/categories/photography')->assertNotFound();

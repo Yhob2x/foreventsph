@@ -289,7 +289,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       {/* Only on the profile itself: over a work tab it would cover the forms and buttons (the Dashboard lists the next steps). */}
       {!outlet && <div className="px-4 pb-8 empty:hidden sm:px-6 lg:p-0"><ProfileChecklist
         completeness={data.completeness}
-        onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : EDIT_SECTION[key] ? edit(EDIT_SECTION[key]) : router.visit(`/supplier/${data.slug}/services`)}
+        onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : EDIT_SECTION[key] ? edit(EDIT_SECTION[key]) : router.visit(`/supplier/${data.slug}/${key === 'photos' ? 'photos' : 'services'}`)}
       /></div>}
 
       {sharing && <ShareCardDialog slug={data.slug} photo={sharing.photo} onClose={() => setSharing(null)} />}

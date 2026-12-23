@@ -15,6 +15,7 @@ export const businessStatusLabel = (status: string) => STATUS_LABEL[status] ?? s
 /** Section of the edit dialog for each completeness item (ProfileCompleteness.php). */
 export const EDIT_SECTION: Record<string, string> = {
   tagline: 'details',
+  logo: 'images',
   description: 'details',
   base_location: 'contact',
   contact: 'contact',
@@ -37,7 +38,7 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
 
   const { missing, score } = business.completeness
   if (counts.photos === 0) steps.push({ key: 'photos', title: 'Add photos of your work', text: 'Customers choose suppliers by their photos.', tab: '/photos' })
-  if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: EDIT_SECTION[missing[0].key] ? `?edit=${EDIT_SECTION[missing[0].key]}` : '' })
+  if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: missing[0].key === 'photos' ? '/photos' : EDIT_SECTION[missing[0].key] ? `?edit=${EDIT_SECTION[missing[0].key]}` : '' })
 
   if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'An admin checks it before it is published. You can keep editing.' })
   // Draft and sent-back profiles get the publish card above these steps (PublishCard).

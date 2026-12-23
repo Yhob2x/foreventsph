@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownIcon, ArrowUpIcon, PlayIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
@@ -220,6 +221,13 @@ export function SupplierPortfolioPage() {
             {uploaded > 0 && <>{uploaded === 1 ? '1 photo uploaded.' : `${uploaded} photos uploaded.`} <a href="#portfolio-gallery-heading" className="text-brand-strong underline">See your photos</a></>}
           </p>
           {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
+          {/* Subscription audit R4: say why the buttons are off and what to do; no countdown or pressure. */}
+          {full && (
+            <p id="portfolio-limit" className="rounded-md border border-border bg-muted/50 p-3 text-sm">
+              You&apos;ve used all {max} photo and video slots on your plan. Remove or hide one to add another, or{' '}
+              <Link href={`/supplier/${active.slug}/plan`} className="text-brand-strong underline">see plans</Link>.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" className="h-11" disabled={uploading || entitlementQuery.isLoading || full}>
               {uploading ? 'Uploading…' : waiting.length > 1 ? `Upload ${waiting.length} photos` : 'Upload photo'}
