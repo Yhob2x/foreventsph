@@ -8,7 +8,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   plugins: [
-    laravel({
+    // Not for Vitest: the plugin sees a dev server there and refuses to start when CI is set.
+    !process.env.VITEST && laravel({
       input: ['resources/css/app.css', 'resources/js/app.tsx'],
       refresh: true,
     }),
