@@ -15,7 +15,7 @@ Legend: **Done** (implemented and tested) · **Partial** · **Blocked** · **Awa
 | Frontend ↔ API communication | Done | Live check: CORS preflight + credentials, CSRF cookie, health JSON |
 | Database connection | **Done — XAMPP MariaDB 10.11.20** | `php artisan db:show`: MariaDB 10.11.20, `foreventsph`, 41 tables, 2.33 MB. `php artisan migrate:status`: all 30 migrations Ran, including the WP-1.7 evidence-ULID migration. XAMPP service Running on 3306. MySQL 8 is isolated on 3307 but not selected for local development. |
 | Git repository | Done | One repository (ADR-0003), pushed to `github.com/Yhob2x/foreventsph` on `main` |
-| CI (GitHub Actions) | Not started | Planned per app (path-filtered) |
+| CI (GitHub Actions) | Built (WP-0.9, 2026-12-23) | `.github/workflows/ci.yml`: PHP tests and Pint; lint, typecheck, Vitest and build; Playwright |
 | Documentation (blueprint, UI/UX guidelines, technical docs, ERD) | Approved 2026-12-19 | `MASTER_BLUEPRINT.md`, `docs/` |
 | Design system tokens | Done (provisional font) | `foreventsph-frontend/src/index.css`, `docs/UI_UX_GUIDELINES.md` |
 

@@ -1,0 +1,138 @@
+name: CI
+
+# Checks only: no secrets, no deployment, no real data. Every database is a throwaway SQLite one.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push cancels the older run of the same branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.4'
+  NODE_VERSION: '24'
+
+# Actions are pinned to full commit SHAs; the comment names the release each SHA belongs to.
+jobs:
+  php:
+    name: PHP tests and Pint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: gd, intl, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - run: cp .env.example .env
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Generate a throwaway APP_KEY
+        run: php artisan key:generate
+
+      - name: Pint
+        run: vendor/bin/pint --test
+
+      # Also runs when Pint fails, so one run reports both.
+      - name: PHP tests
+        if: ${{ !cancelled() }}
+        run: php artisan test
+
+  frontend:
+    name: Lint, typecheck, Vitest and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: Playwright
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: gd, intl, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - run: cp .env.example .env
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Generate a throwaway APP_KEY
+        run: php artisan key:generate
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+      # playwright.config.ts uses channel "msedge". GitHub's Ubuntu image ships Edge; install it if that changes.
+      - name: Make sure Microsoft Edge is available
+        run: microsoft-edge-stable --version || npx playwright install --with-deps msedge
+
+      - name: Playwright tests
+        run: npm run test:e2e
+
+      # HTML report plus a trace per failed test. Synthetic fixtures only, so it is safe in a public repository.
+      - name: Upload the Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

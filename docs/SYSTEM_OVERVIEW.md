@@ -69,7 +69,7 @@ Within Negros, a new city or municipality opens only with enough supplier covera
 | Database | MySQL 8, InnoDB, `utf8mb4_unicode_ci`. MySQL `FULLTEXT` for search; no Elasticsearch in the MVP [C] |
 | Files | Laravel Filesystem: local disk in development, S3-compatible object storage in production (provider TBD, OD-09). No image binaries in MySQL |
 | Hosting (target) | Linux VPS + Nginx + PHP-FPM + HTTPS (provider and domain TBD, OD-01/OD-09) |
-| Source control / CI | Git, one public repository `github.com/Yhob2x/foreventsph` (ADR-0003); GitHub Actions per app planned |
+| Source control / CI | Git, one public repository `github.com/Yhob2x/foreventsph` (ADR-0003); GitHub Actions checks in `.github/workflows/ci.yml` |
 
 The two applications live in **one repository** (ADR-0003) but are separate apps that share no code and communicate only through the documented REST API.
 
@@ -128,7 +128,7 @@ If a listed document does not exist yet, it has not been written; raise it inste
 | Local database | **Configured** — XAMPP MariaDB 10.11.20 on `127.0.0.1:3306`, database `foreventsph`; Laravel `.env` remains on this connection |
 | PHP image processing | **Ready** — GD, WebP and intl are enabled in local PHP 8.4; optional EXIF extension is absent, so JPEG orientation is parsed by the WP-1.6 job. Upload 12M / POST 16M / memory 256M configured locally |
 | Git | Repository history and remote are established; WP-1.5/WP-1.6 and local setup changes remain uncommitted. No commit or push was made for these work packages; owner approval is required before changing the remote |
-| CI workflows | Not yet created |
+| CI workflows | `.github/workflows/ci.yml` (WP-0.9, 2026-12-23) |
 | Foundation documents | **Awaiting owner review** |
 
 Details and next steps: [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md).

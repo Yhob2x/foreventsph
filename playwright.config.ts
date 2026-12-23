@@ -8,21 +8,28 @@ export default defineConfig({
   testDir: 'tests/e2e',
   testMatch: '**/*.pw.ts',
   fullyParallel: true,
-  reporter: 'list',
+  // One single-process PHP server answers every test, so more workers only make requests wait for each other.
+  // Do not raise this to match the CPU count (8 workers: 31 timeouts on a 24-core machine).
+  workers: 2,
+  // CI also writes playwright-report/, which the workflow uploads when a test fails.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   globalSetup: './tests/e2e/support/global-setup.ts',
   use: {
     baseURL: E2E_URL,
     // Uses the installed Microsoft Edge, so no Playwright browser download is needed.
     channel: 'msedge',
+    // Every test starts with an empty browser, so the PWA worker would download about 100 built files again each time.
+    serviceWorkers: 'block',
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Edge'], viewport: { width: 1440, height: 900 } } },
     { name: 'phone', use: { ...devices['Desktop Edge'], viewport: { width: 360, height: 800 }, hasTouch: true } },
   ],
   webServer: {
-    // PHP's built-in server with Laravel's router, as `php artisan serve` uses, but keeping the env below.
+    // PHP's built-in server with Laravel's router, as `php artisan serve` uses, but keeping the env below (see serve.mjs).
     // One process serves everything, so opcache keeps it fast enough for parallel tests.
-    command: 'php -d zend_extension=opcache -d opcache.enable_cli=1 -S 127.0.0.1:8001 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php',
+    command: `node ../tests/e2e/support/serve.mjs 127.0.0.1:8001 ${process.pid}`,
     cwd: 'public',
     env: e2eEnv,
     url: 'http://127.0.0.1:8001/favicon.svg', // a static file: ready before the database is built

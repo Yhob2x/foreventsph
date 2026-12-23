@@ -4,6 +4,10 @@ Run from the repository root: `npm run build` (skip it while `npm run dev` runs)
 
 - Tests the real Laravel app (ADR-0007). Playwright starts it on http://localhost:8001 with PHP's built-in server and a throwaway SQLite database, `database/e2e.sqlite` (git-ignored). Your MySQL database and the dev server on :8000 are not touched.
 - `support/fixtures.php` rebuilds that database on every run: reference seeders plus clearly synthetic users and suppliers. It prints one signed-in session cookie per role (`supplier`, `admin`, one `customer` per browser project). There is no test-only sign-in route.
+- One single-process PHP server answers every test, so the default is 2 workers. More workers only wait for each other until tests time out; do not raise it to match the CPU count.
+- Speed comes from three settings, not from retries or longer timeouts: SQLite does not wait for the disk (`DB_URL` in `support/env.ts`), the PWA worker is blocked, and `support/global-setup.ts` loads the first page before the tests start.
+- `support/serve.mjs` starts the server on PHP 8.4 and 8.5, and stops it if Playwright is killed.
+- With `CI=1` a run also writes `playwright-report/` with a trace for each failed test (`npx playwright show-report`). GitHub Actions uploads it when a test fails.
 - Only what lives outside the app is stubbed (`support/browser.ts`): fixture photo files, Messenger (m.me) and Google sign-in.
 - Uses the installed Microsoft Edge (`channel: 'msedge'`), at 1440 and 360 px.
 - `phase1.pw.ts` covers E2E-01…E2E-08 plus layout checks. E2E-06 deletes a separate `leaver-*` fixture customer per project. Google sign-in and uploads are covered by `php artisan test`.
