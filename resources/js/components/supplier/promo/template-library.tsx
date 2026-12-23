@@ -14,7 +14,7 @@ import { toApiError } from '@/lib/api'
 import { formatDate, getTemplates, promoKeys, type GoTo, type PromoStudio, type PromoTemplate } from '@/lib/supplier/promo-api'
 import { cn } from '@/lib/utils'
 
-const TIERS = [{ key: '', label: 'All' }, { key: 'free', label: 'Free' }, { key: 'premium', label: 'Premium' }]
+const TIERS = [{ key: '', label: 'All' }, { key: 'free', label: 'Free' }, { key: 'premium', label: 'Pro' }]
 const chip = (on: boolean) => cn('inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold', on ? 'border-foreground bg-foreground text-white' : 'border-border hover:bg-muted')
 
 function accessLine({ premium, plan, ended_at }: PromoStudio['access'], templates: PromoTemplate[]) {
@@ -22,8 +22,8 @@ function accessLine({ premium, plan, ended_at }: PromoStudio['access'], template
   const free = templates.filter((template) => template.tier === 'free').length
   const count = `${free} free ${free === 1 ? 'template' : 'templates'}`
   return ended_at
-    ? `Your paid plan ended on ${formatDate(ended_at)}. You can use ${count}. Saved premium designs are kept, and premium templates can be previewed.`
-    : `Your ${plan.name} plan includes ${count}. Premium templates can be previewed.`
+    ? `Your paid plan ended on ${formatDate(ended_at)}. You can use ${count}. Saved Pro designs are kept, and Pro templates can be previewed.`
+    : `Your ${plan.name} plan includes ${count}. Pro templates, included with Pro and Premium, can be previewed.`
 }
 
 function matches(template: PromoTemplate, words: string[]) {
@@ -116,7 +116,7 @@ export function TemplateLibrary({ businessId, studio, go }: { businessId: string
             typing.current = setTimeout(() => setFilters({ q: value }, { replace: true }), 250)
           }} />
         </div>
-        <div role="group" aria-label="Free or premium" className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Free or Pro" className="flex flex-wrap gap-2">
           {TIERS.map((item) => <button key={item.key} type="button" aria-pressed={tier === item.key} onClick={() => setFilters({ tier: item.key })} className={chip(tier === item.key)}>{item.label}</button>)}
         </div>
         <div className="flex flex-wrap items-end gap-2">

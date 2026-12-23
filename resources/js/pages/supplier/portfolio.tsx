@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownIcon, ArrowUpIcon, PlayIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
@@ -15,6 +16,7 @@ import { useActiveBusiness } from '@/hooks/use-active-business'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { getEntitlements, entitlementsKey } from '@/lib/supplier/api'
+import { billingKey, fetchBilling } from '@/lib/supplier/billing'
 import {
   albumsKey, deletePortfolioItem, getAlbums, getPortfolio, isPublicPhoto, portfolioKey, reorderPortfolio, updatePortfolioItem,
   uploadPortfolioImage, type PortfolioItem, type PortfolioItemChanges,
@@ -63,10 +65,14 @@ export function SupplierPortfolioPage() {
   const albumsQuery = useQuery({ queryKey: albumsKey(active?.id ?? ''), queryFn: () => getAlbums(active!.id), enabled: !!active?.id })
   const albums = albumsQuery.data ?? []
   const items = itemsQuery.data ?? []
-  const max = entitlementQuery.data?.limits.portfolio_photos.max ?? 0
+  // Only null means unlimited; a limit of 0 is a real limit. Undefined while loading.
+  const max = entitlementQuery.data?.limits.portfolio_photos.max
   // The server counts visible and hidden-by-plan photos; photos the supplier hid do not count.
   const used = entitlementQuery.data?.limits.portfolio_photos.used ?? items.filter((item) => item.visibility !== 'hidden').length
-  const full = max > 0 && used >= max
+  const full = typeof max === 'number' && used >= max
+  // "See plans" only when paid plans can be bought, as on the dashboard (UpgradeBand).
+  const billingQuery = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active?.id && full })
+  const plansOpen = !!billingQuery.data?.payment_instructions && billingQuery.data.plans.some((plan) => !plan.is_default && !plan.is_current)
   // A failed photo stays in the batch, so uploading again retries it.
   const waiting = uploads.filter((upload) => upload.status === 'waiting' || upload.status === 'failed')
   // Changes wait for the fresh list, so the next move starts from the real order. A refused change reloads it too:
@@ -108,7 +114,7 @@ export function SupplierPortfolioPage() {
     event.preventDefault()
     if (waiting.length === 0) { setLocalError('Choose an image to upload.'); return }
     if (!rightsAttested) { setLocalError('Confirm that you own or may use this work and have consent from the people shown to publish it.'); return }
-    if (max > 0 && used + waiting.length > max) {
+    if (typeof max === 'number' && used + waiting.length > max) {
       setLocalError(`Your plan allows ${max} photos. You can add ${Math.max(0, max - used)} more.`)
       return
     }
@@ -175,8 +181,8 @@ export function SupplierPortfolioPage() {
       <CollaborationsSection businessId={active.id} />
 
       <SectionCard id="portfolio-upload" title="Add portfolio photos" description="JPEG, PNG, WebP or HEIC, up to 50 MB each. We compress them for the web automatically.">
-        <p className="mb-4 text-sm"><strong>{used}</strong> of {max === 0 ? '—' : max} photos used</p>
-        {max > 0 && <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div>}
+        <p className="mb-4 text-sm"><strong>{used}</strong> of {max ?? '—'} photos used</p>
+        {typeof max === 'number' && max > 0 && <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div>}
         <p className="mb-5 text-xs text-muted-foreground">Video links count toward this limit too. Photos you hide do not count.</p>
         <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
           <div className="grid gap-1.5">
@@ -228,6 +234,11 @@ export function SupplierPortfolioPage() {
               <PlayIcon aria-hidden="true" /> Add video link
             </Button>
           </div>
+          {full && (
+            <p className="text-sm text-muted-foreground">
+              You've used all {max} photo spaces. Remove one to add another{plansOpen ? <>, or <Link href={`/supplier/${active.slug}/plan`} className="text-brand-strong underline">see plans</Link></> : ''}.
+            </p>
+          )}
         </form>
       </SectionCard>
 

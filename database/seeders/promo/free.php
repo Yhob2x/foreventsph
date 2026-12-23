@@ -134,6 +134,51 @@ return [
         'copy' => ['headline' => 'Small gifts for your guests', 'subline' => 'Souvenirs and giveaways for your celebration'],
         'categories' => ['souvenirs'],
     ],
+    'free-through-the-lens' => [
+        'name' => 'Through the lens',
+        'description' => 'One photo framed like a print, for photographers to show their eye.',
+        'tier' => 'free', 'collection' => 'trade-starters', 'purpose' => 'portfolio', 'composition' => 'photo_frame',
+        'look' => $look('#F4F1EC', '#1E1E1E', '#5A5650', '#B0412E', '#FFFFFF', 'DMSerifDisplay-Regular'),
+        'copy' => ['headline' => 'Moments worth keeping', 'subline' => 'Photography for your celebration'],
+        'categories' => ['photography'],
+    ],
+    'free-fresh-cut' => [
+        'name' => 'Fresh cut',
+        'description' => 'Two stills from your latest video, for videographers sharing new work.',
+        'tier' => 'free', 'collection' => 'trade-starters', 'purpose' => 'new_work', 'composition' => 'new_work',
+        'look' => $look('#FFFFFF', '#141821', '#4F5563', '#E4572E', '#ECEFF4', 'Anton-Regular'),
+        'copy' => ['headline' => 'Fresh from the edit', 'subline' => 'Stills from our newest event video.'],
+        'categories' => ['videography'],
+    ],
+    'free-open-dates' => [
+        'name' => 'Open dates',
+        'description' => 'A calendar notice for venues with dates still open.',
+        'tier' => 'free', 'collection' => 'trade-starters', 'purpose' => 'booking', 'composition' => 'booking_notice',
+        'look' => $look('#FBF8F2', '#2B2A26', '#5F5C55', '#8A6A2F', '#EFE6D2', 'Marcellus-Regular'),
+        'copy' => ['headline' => 'Our venue is open for bookings', 'subline' => 'Send us your date and guest count, and we will check it for you.', 'cta' => 'Ask about your date'],
+        'categories' => ['venues'],
+    ],
+    'free-styled-details' => [
+        'name' => 'Styled details',
+        'description' => 'A soft photo mosaic for stylists and florists to show their setups.',
+        'tier' => 'free', 'collection' => 'trade-starters', 'purpose' => 'portfolio', 'composition' => 'photo_grid',
+        'look' => $look('#FFF8F4', '#3A2630', '#6E5660', '#B5577A', '#F6DCE4', 'DMSerifDisplay-Italic'),
+        'copy' => ['headline' => 'Styled for your day', 'subline' => 'Flowers, backdrops and setups from our recent events.'],
+        'categories' => ['event-styling-florists'],
+    ],
+    'free-glam-call' => [
+        'name' => 'Glam call',
+        'description' => 'One look in front with a short note, for hair and makeup artists.',
+        'tier' => 'free', 'collection' => 'trade-starters', 'purpose' => 'service', 'composition' => 'service_spotlight',
+        'look' => $look('#FFF9F7', '#33202A', '#66525B', '#C0507A', '#F9DDE5', 'AbrilFatface-Regular'),
+        'copy' => [
+            'headline' => 'Ready for your close-up',
+            'subline' => 'Hair and makeup for your event',
+            'body' => 'Tell us your date, place and look, and we will plan your glam with you.',
+            'cta' => 'Ask about your look',
+        ],
+        'categories' => ['hair-makeup'],
+    ],
 
     // Seasons
     'free-christmas-lights' => [

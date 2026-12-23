@@ -15,10 +15,12 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
 
 class SupplierProfileApiTest extends TestCase
 {
+    use PublicPortfolioFixtures;
     use RefreshDatabase;
 
     private User $owner;
@@ -106,7 +108,7 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonPath('data.id', $this->supplier->ulid)
             ->assertJsonPath('data.role', 'owner')
             ->assertJsonPath('data.completeness.score', 0)
-            ->assertJsonCount(9, 'data.completeness.missing');
+            ->assertJsonCount(10, 'data.completeness.missing');
 
         foreach (['status_reason', 'created_by_user_id', 'views_30d', 'id_numeric'] as $hidden) {
             $this->assertArrayNotHasKey($hidden, $response->json('data'));
@@ -136,9 +138,9 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonPath('data.website_url', null)
             ->assertJsonPath('data.base_location.slug', 'kabankalan-city')
             ->assertJsonPath('data.status', 'draft')
-            ->assertJsonPath('data.completeness.score', 40);
+            ->assertJsonPath('data.completeness.score', 32);
 
-        $this->assertSame(40, $this->supplier->fresh()->completeness_score);
+        $this->assertSame(32, $this->supplier->fresh()->completeness_score);
 
         $log = AuditLog::where('action', 'supplier.updated')->sole();
         $this->assertContains('public_phone', $log->changes['fields']);
@@ -241,6 +243,21 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonPath('data.features.featured_eligible', false);
     }
 
+    public function test_after_a_downgrade_saved_areas_over_the_limit_stay_but_new_ones_cannot_be_added(): void
+    {
+        // Saved while on a bigger plan; the Free limit is 3.
+        $over = Location::query()->whereIn('slug', ['kabankalan-city', 'ilog', 'cauayan', 'himamaylan-city', 'negros-occidental'])->pluck('id');
+        $this->supplier->serviceAreas()->sync($over->all());
+        $put = fn (array $slugs) => $this->actingAs($this->owner)->putJson($this->url('/service-areas'), ['service_areas' => $slugs]);
+
+        $put(['kabankalan-city', 'ilog', 'cauayan', 'himamaylan-city', 'negros-occidental'])->assertOk(); // keeping is fine
+        $put(['kabankalan-city', 'ilog', 'cauayan', 'himamaylan-city'])->assertOk()->assertJsonCount(4, 'data.service_areas'); // removing is fine
+        $put(['kabankalan-city', 'ilog', 'cauayan', 'negros-occidental'])->assertUnprocessable() // a swap adds one
+            ->assertJsonPath('error.details.service_areas.0', 'Your current plan allows up to 3 service areas.');
+        $this->assertSame(4, $this->supplier->serviceAreas()->count());
+        $put(['kabankalan-city', 'negros-occidental'])->assertOk(); // under the limit again, anything goes
+    }
+
     public function test_event_types_can_be_set_and_cleared(): void
     {
         $this->actingAs($this->owner)->putJson($this->url('/event-types'), ['event_types' => ['wedding', 'debut']])
@@ -267,9 +284,13 @@ class SupplierProfileApiTest extends TestCase
         $this->actingAs($this->owner)->postJson($this->url('/services'), [
             'category' => 'photography', 'name' => 'Wedding photography',
         ])->assertCreated();
-        $this->actingAs($this->owner)->postJson($this->url('/packages'), [
-            'name' => 'Wedding package', 'category' => 'photography', 'price_type' => 'on_request',
-        ])->assertCreated();
+        $this->actingAs($this->owner)->getJson($this->url())->assertOk()->assertJsonPath('data.completeness.score', 78)
+            ->assertJsonPath('data.completeness.missing', [
+                ['key' => 'photos', 'label' => 'Add at least 3 photos to your portfolio'],
+                ['key' => 'logo', 'label' => 'Add your logo'],
+            ]);
+        $photos = collect(range(1, 3))->map(fn () => $this->publicPhoto($this->supplier));
+        $this->supplier->forceFill(['logo_media_asset_id' => $photos[0]->media_asset_id])->save();
         $this->actingAs($this->owner)->getJson($this->url())
             ->assertOk()->assertJsonPath('data.completeness.score', 100)->assertJsonCount(0, 'data.completeness.missing');
 

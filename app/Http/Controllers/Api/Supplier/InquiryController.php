@@ -89,16 +89,21 @@ class InquiryController extends Controller
 
             $current = $item->status;
             $next = InquiryStatus::from($data['status']);
+
+            // Opening an inquiry marks it viewed; opening it again changes nothing.
+            if ($next === InquiryStatus::Viewed && $current !== InquiryStatus::New) {
+                return $item->load(['eventType', 'location']);
+            }
+
+            // Closing works from any open status, in one step. It never sets "responded": that would tell
+            // the sender the supplier replied, and it counts toward the response rate.
             $allowed = match ($current) {
-                InquiryStatus::New => [InquiryStatus::Viewed],
-                InquiryStatus::Viewed => [InquiryStatus::Responded],
+                InquiryStatus::New => [InquiryStatus::Viewed, InquiryStatus::Closed],
+                InquiryStatus::Viewed => [InquiryStatus::Responded, InquiryStatus::Closed],
                 InquiryStatus::Responded => [InquiryStatus::Closed],
                 InquiryStatus::Closed => [],
             };
-
-            // Junk is closed at once: going through "responded" would tell the sender that the supplier replied.
-            $spam = $next === InquiryStatus::Closed && $current !== InquiryStatus::Closed && ($data['outcome'] ?? null) === InquiryOutcome::Spam->value;
-            if (! $spam && ! in_array($next, $allowed, true)) {
+            if (! in_array($next, $allowed, true)) {
                 throw ValidationException::withMessages([
                     'status' => 'This inquiry cannot move from its current status to the requested status.',
                 ]);
@@ -111,6 +116,7 @@ class InquiryController extends Controller
             } elseif ($next === InquiryStatus::Responded) {
                 $item->responded_at = now();
             } elseif ($next === InquiryStatus::Closed) {
+                $item->viewed_at ??= now();
                 $item->closed_at = now();
                 $item->outcome = $data['outcome'] ?? null;
             }

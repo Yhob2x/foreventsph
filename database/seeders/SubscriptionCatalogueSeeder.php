@@ -34,16 +34,16 @@ class SubscriptionCatalogueSeeder extends Seeder
     ];
 
     /**
-     * WP-4.1 seeds (§10.2, owner 2026-12-23). Pro photos stay 12 like Free (P4-2); admins edit them. Not offered until turned on.
+     * WP-4.1 seeds (§10.2, owner 2026-12-23); photos 12/30/60 and annual prices owner 2026-12-24. Admins edit them. Not offered until turned on.
      * Both include the premium promo templates (WP-2.15, owner 2026-12-23).
      */
     public const PAID_PLANS = [
-        ['code' => 'pro', 'name' => 'Pro', 'price_monthly' => 199, 'sort_order' => 20, 'limits' => [
-            'portfolio.max_photos' => '12', 'service_areas.max' => '10', 'analytics.level' => 'standard',
+        ['code' => 'pro', 'name' => 'Pro', 'price_monthly' => 199, 'price_annual' => 1990, 'sort_order' => 20, 'limits' => [
+            'portfolio.max_photos' => '30', 'service_areas.max' => '10', 'analytics.level' => 'standard',
             'featured.eligible' => 'false', 'inquiries.direct' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
         ]],
-        ['code' => 'premium', 'name' => 'Premium', 'price_monthly' => 399, 'sort_order' => 30, 'limits' => [
-            'portfolio.max_photos' => '20', 'service_areas.max' => 'unlimited', 'analytics.level' => 'advanced',
+        ['code' => 'premium', 'name' => 'Premium', 'price_monthly' => 399, 'price_annual' => 3990, 'sort_order' => 30, 'limits' => [
+            'portfolio.max_photos' => '60', 'service_areas.max' => 'unlimited', 'analytics.level' => 'advanced',
             'featured.eligible' => 'true', 'inquiries.direct' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
         ]],
     ];
@@ -75,7 +75,7 @@ class SubscriptionCatalogueSeeder extends Seeder
         foreach (self::PAID_PLANS as $seed) {
             $plan = SubscriptionPlan::firstOrCreate(
                 ['code' => $seed['code']],
-                ['name' => $seed['name'], 'price_monthly' => $seed['price_monthly'], 'is_default' => false, 'is_active' => true, 'is_public' => false, 'sort_order' => $seed['sort_order']],
+                ['name' => $seed['name'], 'price_monthly' => $seed['price_monthly'], 'price_annual' => $seed['price_annual'], 'is_default' => false, 'is_active' => true, 'is_public' => false, 'sort_order' => $seed['sort_order']],
             );
             foreach ($seed['limits'] as $key => $value) {
                 SubscriptionLimit::firstOrCreate(

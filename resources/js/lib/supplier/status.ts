@@ -12,6 +12,9 @@ const STATUS_LABEL: Record<string, string> = {
 
 export const businessStatusLabel = (status: string) => STATUS_LABEL[status] ?? status
 
+/** Statuses the supplier can submit for review from (SupplierVerificationService::submitForPublication). */
+export const canSubmitForReview = (status: string) => status === 'draft' || status === 'rejected'
+
 /** Section of the edit dialog for each completeness item (ProfileCompleteness.php). */
 export const EDIT_SECTION: Record<string, string> = {
   tagline: 'details',
@@ -23,11 +26,18 @@ export const EDIT_SECTION: Record<string, string> = {
   event_types: 'event-types',
 }
 
+/** Where the supplier fixes a missing completeness item: a tab, the edit dialog, or the Work tab (logo). */
+export function missingItemTab(key: string) {
+  if (key === 'photos') return '/photos'
+  if (key === 'offerings') return '/services'
+  return EDIT_SECTION[key] ? `?edit=${EDIT_SECTION[key]}` : ''
+}
+
 export type NextStep = { key: string; title: string; text: string; /** Tab of the supplier's own profile; none when the supplier can only wait. */ tab?: string }
 
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString('en-PH')} ${count === 1 ? one : many}`
 
-/** What the supplier can do now, most urgent first. Built from recorded data only. */
+/** What the supplier can do now, most urgent first. Built from recorded data only. Submitting a draft is the dashboard's Go live card. */
 export function nextSteps(business: Business, counts: { inquiries: number; leads: number; photos: number }): NextStep[] {
   const steps: NextStep[] = []
   if (counts.inquiries > 0) steps.push({ key: 'inquiries', title: plural(counts.inquiries, 'new inquiry', 'new inquiries'), text: 'Reply soon while the customer is still choosing.', tab: '/inquiries' })
@@ -37,12 +47,10 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
 
   const { missing, score } = business.completeness
   if (counts.photos === 0) steps.push({ key: 'photos', title: 'Add photos of your work', text: 'Customers choose suppliers by their photos.', tab: '/photos' })
-  if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: EDIT_SECTION[missing[0].key] ? `?edit=${EDIT_SECTION[missing[0].key]}` : '' })
+  if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: missingItemTab(missing[0].key) })
 
   if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'An admin checks it before it is published. You can keep editing.' })
-  if (business.status === 'draft') steps.push({ key: 'publish', title: 'Submit your profile for review', text: 'An admin checks it, then customers can find you.', tab: '/verification' })
   if (business.status === 'unpublished') steps.push({ key: 'publish', title: 'Your profile is offline', text: 'foreventsPh took it offline. Only an admin can publish it again; contact foreventsPh support.' })
-  if (business.status === 'rejected') steps.push({ key: 'publish', title: 'Update your profile and submit it again', text: 'The last review asked for changes.', tab: '/verification' })
 
   switch (business.verification_status) {
     case 'not_submitted': steps.push({ key: 'verify', title: 'Get the Verified badge', text: 'Send proof that your business is real. No government ID needed.', tab: '/verification' }); break

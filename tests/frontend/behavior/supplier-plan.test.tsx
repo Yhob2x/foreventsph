@@ -65,7 +65,8 @@ describe('Plan tab (WP-4.2)', () => {
     expect(screen.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
     const proCard = screen.getByRole('heading', { name: 'Pro' }).closest('li')!
     expect(within(proCard).getByText('₱199')).toBeInTheDocument()
-    expect(within(proCard).getByText('or ₱1,990 per year')).toBeInTheDocument()
+    expect(within(proCard).getByText('or ₱1,990 per year — save ₱398')).toBeInTheDocument()
+    expect(screen.getByText('foreventsPh confirms each payment by hand after checking your reference number.')).toBeInTheDocument()
     expect(within(proCard).getByText('Portfolio photos: 50')).toBeInTheDocument()
     expect(within(proCard).getByText('Dashboard: up to 90 days')).toBeInTheDocument()
     expect(within(proCard).queryByText('Can be featured on search pages')).not.toBeInTheDocument()
@@ -113,6 +114,7 @@ describe('Plan tab (WP-4.2)', () => {
 
     expect(await screen.findByText('Paid plans are not open for payment yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Choose/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/confirms each payment by hand/)).not.toBeInTheDocument()
   })
 
   it('shows staff everything read-only', async () => {
@@ -156,6 +158,7 @@ describe('Plan tab (WP-4.2)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Cancel plan' }))
     expect(billing.cancelPlan).not.toHaveBeenCalled()
+    expect(screen.getByText('Your plan stays active until January 20, 2027. After that, photos over 12 are hidden, not deleted, and come back if you upgrade again. Cancel?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Yes, cancel at period end' }))
     expect(billing.cancelPlan).toHaveBeenCalledWith(ID)
   })

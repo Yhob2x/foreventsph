@@ -28,8 +28,10 @@ class BillingController extends Controller
         Gate::authorize('view', $supplier);
         $current = SubscriptionService::current($supplier);
         $currentPlan = $entitlements->planFor($supplier);
-        $plans = SubscriptionPlan::query()->where('is_active', true)
-            ->where(fn ($q) => $q->where('is_public', true)->orWhere('is_default', true))
+        // The current plan shows even when it is not offered (a granted plan, or one an admin retired).
+        $plans = SubscriptionPlan::query()
+            ->where(fn ($q) => $q->where('is_active', true)->where(fn ($q) => $q->where('is_public', true)->orWhere('is_default', true)))
+            ->orWhere('id', $currentPlan->id)
             ->with('limits.feature')->orderBy('sort_order')->orderBy('id')->get();
         $payments = SubscriptionPayment::query()->where('supplier_id', $supplier->id)->with('subscription.plan')->latest('id')->limit(20)->get();
         $instructions = SubscriptionService::paymentInstructions();
@@ -86,7 +88,20 @@ class BillingController extends Controller
     public static function offer(SubscriptionPlan $plan, bool $isCurrent): array
     {
         $limits = $plan->limits->mapWithKeys(fn ($limit) => [$limit->feature->feature_key => $limit->value]);
-        $int = fn (?string $v) => $v === null || $v === 'unlimited' ? null : (int) $v;
+        $int = fn (string $v) => $v === 'unlimited' ? null : (int) $v;
+        // Same reading as EntitlementService::allows.
+        $bool = fn (string $key) => in_array($limits[$key] ?? 'false', ['true', '1'], true);
+        $out = [
+            'analytics_level' => $limits['analytics.level'] ?? 'basic',
+            'featured_eligible' => $bool('featured.eligible'),
+            'premium_templates' => $bool('promo.premium_templates'),
+        ];
+        // A missing integer limit is left out, not shown as unlimited (null).
+        foreach (['portfolio_photos' => 'portfolio.max_photos', 'service_areas' => 'service_areas.max'] as $name => $key) {
+            if (isset($limits[$key])) {
+                $out[$name] = $int($limits[$key]);
+            }
+        }
 
         return [
             'code' => $plan->code,
@@ -96,13 +111,7 @@ class BillingController extends Controller
             'price_annual' => $plan->price_annual,
             'is_default' => $plan->is_default,
             'is_current' => $isCurrent,
-            'limits' => [
-                'portfolio_photos' => $int($limits['portfolio.max_photos'] ?? null),
-                'service_areas' => $int($limits['service_areas.max'] ?? null),
-                'analytics_level' => $limits['analytics.level'] ?? 'basic',
-                'featured_eligible' => ($limits['featured.eligible'] ?? 'false') === 'true',
-                'premium_templates' => ($limits['promo.premium_templates'] ?? 'false') === 'true',
-            ],
+            'limits' => $out,
         ];
     }
 }

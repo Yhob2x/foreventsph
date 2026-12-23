@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -52,50 +52,53 @@ beforeEach(() => {
 })
 
 describe('supplier inquiry inbox', () => {
-  it('shows verified customer details and the inquiry status action', async () => {
+  it('shows verified customer details and marks a new inquiry viewed once it is seen', async () => {
     renderRoute('/supplier/test-supplier/inquiries')
 
     expect(await screen.findByRole('heading', { name: 'Inquiries' })).toBeInTheDocument()
     expect(await screen.findByText('Jamie Customer')).toBeInTheDocument()
     expect(screen.getByText('jamie@example.test')).toBeInTheDocument()
     expect(screen.getByText('Please send your available packages.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Mark as viewed' })).toBeInTheDocument()
+    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'viewed'))
+    // Updated in place, then the supplier can mark the reply.
+    expect(await screen.findByRole('button', { name: 'Mark as responded' })).toBeInTheDocument()
+    expect(supplier.updateInquiryStatus).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Mark as viewed' })).not.toBeInTheDocument()
   })
 
-  it('sends the forward-only status change to the API', async () => {
+  it('does not mark an inquiry viewed again', async () => {
+    supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/inquiries')
-
-    await user.click(await screen.findByRole('button', { name: 'Mark as viewed' }))
-
-    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(
-      businessId,
-      inquiry.id,
-      'viewed',
-      undefined,
-    ))
+    await user.click(await screen.findByRole('button', { name: 'Mark as responded' }))
+    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'responded', undefined))
+    expect(supplier.updateInquiryStatus).not.toHaveBeenCalledWith(businessId, inquiry.id, 'viewed')
   })
 
-  it('closes junk as spam in one step, after asking', async () => {
+  it('closes junk as spam in one step, after asking in a dialog', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
     renderRoute('/supplier/test-supplier/inquiries')
     await user.click(await screen.findByRole('button', { name: 'Close as spam' }))
-    expect(supplier.updateInquiryStatus).not.toHaveBeenCalled()
+    const dialog = await screen.findByRole('dialog', { name: 'Close as spam' })
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(supplier.updateInquiryStatus).not.toHaveBeenCalledWith(businessId, inquiry.id, 'closed', 'spam')
     await user.click(screen.getByRole('button', { name: 'Close as spam' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Close as spam' })).getByRole('button', { name: 'Close as spam' }))
     await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'closed', 'spam'))
-    confirm.mockRestore()
   })
 
-  it('records the optional outcome picked when closing a responded inquiry', async () => {
+  it('closes in one step with the outcome, recording a reply made outside foreventsPh first', async () => {
     const user = userEvent.setup()
-    supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'responded' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
+    supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     renderRoute('/supplier/test-supplier/inquiries')
-    const booked = await screen.findByRole('button', { name: 'Booked' })
+    await user.click(await screen.findByRole('button', { name: 'Close' }))
+    const booked = screen.getByRole('button', { name: 'Hired' })
     await user.click(booked)
     expect(booked).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('checkbox', { name: 'I already replied to this customer' }))
     await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
-    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'closed', 'booked'))
+    await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenLastCalledWith(businessId, inquiry.id, 'closed', 'booked'))
+    expect(supplier.updateInquiryStatus.mock.calls.map((call) => call[2])).toEqual(['responded', 'closed'])
   })
 
   it('closes without an outcome when none is picked, and shows a recorded outcome in sentence case', async () => {
@@ -105,9 +108,13 @@ describe('supplier inquiry inbox', () => {
       meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 },
     })
     renderRoute('/supplier/test-supplier/inquiries')
-    expect(await screen.findByText('Outcome: Not booked')).toBeInTheDocument()
+    expect(await screen.findByText('Outcome: Not hired')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    // Already marked as responded, so there is nothing to ask.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
     await waitFor(() => expect(supplier.updateInquiryStatus).toHaveBeenCalledWith(businessId, inquiry.id, 'closed', undefined))
+    expect(supplier.updateInquiryStatus).toHaveBeenCalledTimes(1)
   })
 
   it('filters by status and asks the API for that status', async () => {
@@ -132,12 +139,13 @@ describe('supplier inquiry inbox', () => {
 
   it('only the card being updated waits; the others stay usable', async () => {
     const user = userEvent.setup()
-    const second = { ...inquiry, id: '01jinquiry00000000000000002', contact: { ...inquiry.contact, name: 'Riley Planner' } }
-    supplier.getInquiries.mockResolvedValue({ data: [inquiry, second], meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 } })
+    const viewed = { ...inquiry, status: 'viewed' as const }
+    const second = { ...viewed, id: '01jinquiry00000000000000002', contact: { ...inquiry.contact, name: 'Riley Planner' } }
+    supplier.getInquiries.mockResolvedValue({ data: [viewed, second], meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 } })
     supplier.updateInquiryStatus.mockReturnValue(new Promise(() => {}))
     renderRoute('/supplier/test-supplier/inquiries')
     await screen.findByText('Riley Planner')
-    const [first, other] = screen.getAllByRole('button', { name: 'Mark as viewed' })
+    const [first, other] = screen.getAllByRole('button', { name: 'Mark as responded' })
     await user.click(first)
     expect(await screen.findByRole('button', { name: 'Updating…' })).toBeDisabled()
     expect(other).toBeEnabled()

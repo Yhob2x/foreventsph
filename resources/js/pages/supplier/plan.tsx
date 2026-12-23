@@ -16,6 +16,12 @@ import {
 
 const NOT_OPEN = 'Paid plans are not open for payment yet.'
 
+/** " — save ₱398" against 12 monthly payments, or nothing when a year costs no less. */
+function annualSaving(plan: PlanOffer) {
+  const saving = 12 * Number(plan.price_monthly) - Number(plan.price_annual)
+  return plan.price_annual && saving > 0 ? ` — save ${pesoExact(saving)}` : ''
+}
+
 function CurrentPlan({ billing }: { billing: Billing }) {
   const sub = billing.current
   return (
@@ -121,6 +127,9 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
   const pending = billing.pending_payment
   const sub = billing.current
   const actionError = [withdraw, cancel, resume].find((m) => m.isError)?.error
+  const freePhotos = billing.plans.find((plan) => plan.is_default)?.limits.portfolio_photos
+  const cancelQuestion = `Your plan stays active ${sub?.current_period_end ? `until ${manilaDate(sub.current_period_end)}` : 'until the end of this period'}. `
+    + `After that, photos over ${typeof freePhotos === 'number' ? freePhotos : 'the free plan limit'} are hidden, not deleted, and come back if you upgrade again. Cancel?`
 
   return (
     <div className="grid gap-10">
@@ -144,12 +153,13 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
       {owner && sub && !sub.granted && sub.status !== 'past_due' && (
         sub.cancel_at_period_end
           ? <div><ConfirmButton label="Keep my plan" question={`Keep ${sub.plan.name} after this period?`} confirmLabel="Yes, keep it" pending={resume.isPending} onConfirm={() => resume.mutate()} /></div>
-          : <div><ConfirmButton label="Cancel plan" question={`${sub.plan.name} stays until the end of this period, then your business moves to the free plan. Cancel?`} confirmLabel="Yes, cancel at period end" pending={cancel.isPending} onConfirm={() => cancel.mutate()} /></div>
+          : <div><ConfirmButton label="Cancel plan" question={cancelQuestion} confirmLabel="Yes, cancel at period end" pending={cancel.isPending} onConfirm={() => cancel.mutate()} /></div>
       )}
 
       <section aria-labelledby="plans-heading">
         <h3 id="plans-heading" className="text-lg font-medium">Plans</h3>
         {!billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">{NOT_OPEN}</p>}
+        {billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">foreventsPh confirms each payment by hand after checking your reference number.</p>}
         {owner && pending && billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">Withdraw the payment that is waiting to choose another plan.</p>}
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {billing.plans.map((plan) => (
@@ -157,7 +167,7 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
               <h4 className="font-semibold">{plan.name}</h4>
               <p className="mt-1 text-sm">
                 <span className="text-xl font-semibold tabular-nums">{pesoExact(plan.price_monthly)}</span> per month
-                {plan.price_annual && <span className="block text-muted-foreground">or {pesoExact(plan.price_annual)} per year</span>}
+                {plan.price_annual && <span className="block text-muted-foreground">or {pesoExact(plan.price_annual)} per year{annualSaving(plan)}</span>}
               </p>
               {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
               <ul className="mt-3 grid flex-1 content-start gap-1 text-sm">

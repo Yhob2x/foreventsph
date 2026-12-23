@@ -133,6 +133,38 @@ class SupplierInquiryApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonPath('error.details.outcome.0', 'An outcome can only be recorded when closing an inquiry.');
     }
 
+    public function test_marking_viewed_again_changes_nothing(): void
+    {
+        $inquiry = $this->createInquiry();
+        $url = $this->url('/'.$inquiry->ulid);
+
+        $this->actingAs($this->owner)->patchJson($url, ['status' => 'viewed'])->assertOk()->assertJsonPath('data.status', 'viewed');
+        $this->patchJson($url, ['status' => 'responded'])->assertOk();
+        $this->patchJson($url, ['status' => 'viewed'])->assertOk()->assertJsonPath('data.status', 'responded');
+
+        $this->assertSame(2, AuditLog::where('action', 'supplier_inquiry.status_changed')->count());
+    }
+
+    public function test_an_open_inquiry_closes_in_one_step_with_an_outcome(): void
+    {
+        $viewed = $this->createInquiry();
+        $this->actingAs($this->owner)->patchJson($this->url('/'.$viewed->ulid), ['status' => 'viewed'])->assertOk();
+
+        // Not replied: the response rate stays honest.
+        $this->patchJson($this->url('/'.$viewed->ulid), ['status' => 'closed', 'outcome' => 'not_booked'])
+            ->assertOk()->assertJsonPath('data.status', 'closed')->assertJsonPath('data.outcome', 'not_booked');
+        $this->assertNull($viewed->fresh()->responded_at);
+
+        // From "new" too, without passing through "viewed" first.
+        $new = $this->createInquiry();
+        $this->patchJson($this->url('/'.$new->ulid), ['status' => 'closed', 'outcome' => 'booked'])
+            ->assertOk()->assertJsonPath('data.status', 'closed');
+        $this->assertNotNull($new->fresh()->viewed_at);
+        $this->assertNull($new->fresh()->responded_at);
+
+        $this->patchJson($this->url('/'.$new->ulid), ['status' => 'closed'])->assertUnprocessable();
+    }
+
     public function test_supplier_can_read_an_unverified_inquiry_by_identifier(): void
     {
         $inquiry = $this->createInquiry(verified: false);

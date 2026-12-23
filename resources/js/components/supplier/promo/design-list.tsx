@@ -14,7 +14,7 @@ import { downloadBlob } from '@/lib/supplier/share-card'
 export function LockedNote() {
   return (
     <p className="flex gap-2 text-sm">
-      <LockIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> This design needs premium access. It is kept for you.
+      <LockIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> This design uses a Pro template, included with Pro and Premium. It is kept for you.
     </p>
   )
 }

@@ -3,20 +3,20 @@ import { BadgeCheckIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { fieldClass } from '@/components/supplier/field-class'
+import { PublishSteps } from '@/components/supplier/publish-card'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useBusiness } from '@/hooks/use-business'
-import { Link } from '@inertiajs/react'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey } from '@/lib/supplier/api'
-import { businessStatusLabel } from '@/lib/supplier/status'
+import { businessStatusLabel, canSubmitForReview } from '@/lib/supplier/status'
 import {
-  getSupplierVerification, supplierVerificationKey, submitSupplierVerification, submitBusinessForReview,
+  getSupplierVerification, supplierVerificationKey, submitSupplierVerification,
   type EvidenceInput,
 } from '@/lib/supplier/verification-api'
 
@@ -63,18 +63,7 @@ export function SupplierVerificationPage() {
     mutationFn: () => submitSupplierVerification(active!.id, note, evidence),
     onSuccess: () => { setNote(''); setEvidence([emptyEvidence()]); setLocalError(null); refresh() },
   })
-  const publish = useMutation({ mutationFn: () => submitBusinessForReview(active!.id), onSuccess: () => {
-    void client.invalidateQueries({ queryKey: ['auth', 'me'] })
-    refresh()
-  } })
-
   const profile = useBusiness(active?.id).data
-  // The server checks the same three (SupplierVerificationService::submitForPublication); listing them saves failed attempts.
-  const required = profile ? [
-    !profile.categories.some((category) => category.is_active) && { section: 'categories', label: 'Choose a category' },
-    !profile.service_areas.some((area) => area.is_active) && { section: 'service-areas', label: 'Choose a service area' },
-    !profile.facebook_url && { section: 'contact', label: 'Add your Facebook Page, so customers can message you' },
-  ].filter((item) => item !== false) : []
 
   function updateEvidence(index: number, changes: Partial<EvidenceInput>) {
     setEvidence((current) => current.map((item, i) => i === index ? { ...item, ...changes } : item))
@@ -118,23 +107,10 @@ export function SupplierVerificationPage() {
         <p className="mt-1 text-sm text-muted-foreground">Get your profile published, and prove your business is real for the Verified badge.</p>
       </header>
 
-      <SectionCard id="publication-review" title="Publication review" description="Customers can find you after an admin approves your profile. You do not need the Verified badge.">
+      <SectionCard id="publication-review" title="Go live" description="An admin reviews your profile before it appears in search. This is separate from the Verified badge below.">
         <p className="mb-3 text-sm">Status: <strong>{businessStatusLabel(active.status)}</strong></p>
-        {active.status === 'draft' || active.status === 'rejected' ? (
-          <>
-            {required.length > 0 && (
-              <div className="mb-4 text-sm">
-                <p>Before you submit:</p>
-                <ul className="mt-1">
-                  {required.map((item) => (
-                    <li key={item.section}><Link href={`/supplier/${active.slug}?edit=${item.section}`} className="inline-flex min-h-11 items-center text-brand-strong underline">{item.label}</Link></li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {publish.isError && <div className="mb-3"><FormAlert error={withFieldMessage(publish.error)} /></div>}
-            <Button className="h-11" onClick={() => publish.mutate()} disabled={publish.isPending || required.length > 0}>{publish.isPending ? 'Submitting…' : 'Submit for review'}</Button>
-          </>
+        {canSubmitForReview(active.status) ? (
+          profile ? <PublishSteps business={profile} /> : <p role="status" className="text-sm text-muted-foreground">Loading…</p>
         ) : <p className="text-sm text-muted-foreground">{PUBLICATION_NOTE[active.status]}</p>}
       </SectionCard>
 

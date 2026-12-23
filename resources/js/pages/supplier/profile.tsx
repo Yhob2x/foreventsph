@@ -12,6 +12,8 @@ import { BusinessSwitcher } from '@/components/supplier/business-switcher'
 import { ContactSection } from '@/components/supplier/contact-section'
 import { DeleteBusinessSection } from '@/components/supplier/delete-business-section'
 import { DetailsSection } from '@/components/supplier/details-section'
+import { useNewCounts } from '@/components/supplier/new-counts'
+import { PublishCard } from '@/components/supplier/publish-card'
 import { ImagesSection } from '@/components/supplier/images-section'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SelectionSection } from '@/components/supplier/selection-section'
@@ -22,7 +24,7 @@ import { useBusiness, useEntitlements } from '@/hooks/use-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
-import { businessStatusLabel, EDIT_SECTION } from '@/lib/supplier/status'
+import { businessStatusLabel, EDIT_SECTION, missingItemTab } from '@/lib/supplier/status'
 import { getPortfolio, isPublicPhoto, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
@@ -86,6 +88,9 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, staleTime: 300_000 })
   const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, staleTime: 300_000 })
   const places = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
+  // Tab badges; the same cached counts as the dashboard's next steps. A failed count just shows no badge.
+  const newCounts = useNewCounts(active?.id)
+  const badge: Record<string, number | undefined> = { Inquiries: newCounts.inquiries.data?.meta.total, Leads: newCounts.leads.data?.meta.total }
   // "?edit=contact" opens the edit dialog at a section, so other tabs can link to what is missing.
   const [params, setParams] = useSearchParams()
   const [chosenSection, setEditAt] = useState<string | null>(null)
@@ -228,9 +233,11 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               <span key={tab.label} aria-hidden="true" className="my-3 hidden w-px shrink-0 bg-border sm:block" />
             ) : (() => {
               const href = `/supplier/${data.slug}${tab.path}`
+              const count = badge[tab.label] ?? 0
               return (
-                <Link key={tab.label} role="tab" href={href} aria-current={pathname === href ? 'page' : undefined} className={tabClass(pathname === href || (tab.label === 'Work' && pathname.endsWith('/photos')))}>
+                <Link key={tab.label} role="tab" href={href} aria-current={pathname === href ? 'page' : undefined} aria-label={count > 0 ? `${tab.label}, ${count} new` : undefined} className={tabClass(pathname === href || (tab.label === 'Work' && pathname.endsWith('/photos')))}>
                   {tab.label}
+                  {count > 0 && <span aria-hidden="true" className="ml-1.5 rounded-full bg-primary px-1.5 text-xs font-semibold text-white tabular-nums">{count > 99 ? '99+' : count}</span>}
                 </Link>
               )
             })(),
@@ -242,6 +249,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           <div className="pt-6 [&>div]:mx-0 [&>div]:max-w-none [&>div]:px-0 [&>div]:py-0 sm:[&>div]:px-0">{outlet}</div>
         ) : (
         <section className="pt-6">
+            {/* Publishing lives with the work, not only in Verification (audit 2026-12-24 §2). */}
+            <div className="mb-6 empty:hidden"><PublishCard business={data} variant={noPhotos ? 'outline' : undefined} /></div>
             <h2 className="sr-only">Your portfolio</h2>
             {portfolio.isPending ? (
               <p role="status" className="text-muted-foreground">Loading your photos…</p>
@@ -286,7 +295,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       {/* Only on the profile itself: over a work tab it would cover the forms and buttons (the Dashboard lists the next steps). */}
       {!outlet && <div className="px-4 pb-8 empty:hidden sm:px-6 lg:p-0"><ProfileChecklist
         completeness={data.completeness}
-        onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : EDIT_SECTION[key] ? edit(EDIT_SECTION[key]) : router.visit(`/supplier/${data.slug}/services`)}
+        onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : key === 'logo' ? setImagesOpen(true) : EDIT_SECTION[key] ? edit(EDIT_SECTION[key]) : router.visit(`/supplier/${data.slug}${missingItemTab(key)}`)}
       /></div>}
 
       {sharing && <ShareCardDialog slug={data.slug} photo={sharing.photo} onClose={() => setSharing(null)} />}

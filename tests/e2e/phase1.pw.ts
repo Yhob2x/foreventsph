@@ -435,7 +435,7 @@ test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: both sides exchange me
   await signIn(page, 'supplier')
   await page.goto('/supplier/sample-studio-0/inquiries')
   const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) })
-  await card.getByRole('button', { name: 'Mark as viewed' }).click()
+  // Opening the inquiry marks it viewed (no button since the 2026-12-24 inquiry round).
   await card.getByRole('button', { name: 'Mark as responded' }).click()
   await expect(card.getByText('Responded', { exact: true })).toBeVisible()
   const pageScrollsSideways = () => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
@@ -559,9 +559,9 @@ test('E2E-14 a Free supplier makes, saves and downloads a free promo, and only p
 
   await page.goto('/supplier/sample-studio/promo')
   const premium = await openTemplate(page, 'Grand Hall')
-  await expect(premium.getByRole('heading', { name: 'This template needs premium access' })).toBeVisible()
+  await expect(premium.getByRole('heading', { name: 'This Pro template is included with Pro and Premium' })).toBeVisible()
   await expect(premium.getByRole('button', { name: 'Use this template' })).toHaveCount(0)
-  await premium.getByRole('button', { name: 'Upgrade to premium' }).click()
+  await premium.getByRole('button', { name: 'See plans' }).click()
   await expect(page).toHaveURL(/\/supplier\/sample-studio\/plan/)
   await expect(page.getByText('All premium templates in Promo Studio').first()).toBeVisible()
 })

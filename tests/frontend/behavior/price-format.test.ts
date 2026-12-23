@@ -20,6 +20,8 @@ describe('price wording', () => {
     expect(servicePrice({ price_from: '15000.00', price_to: '30000.00', price_unit: 'per_event' })).toBe('₱15,000 – ₱30,000 per event')
     expect(servicePrice({ price_from: '800.00', price_to: null, price_unit: 'per_head' })).toBe('From ₱800 per head')
     expect(servicePrice({ price_from: null })).toBe('Price on request')
+    expect(servicePrice({ price_from: '1500.00', price_unit: 'per_set' })).toBe('From ₱1,500 per set')
+    expect(servicePrice({ price_from: '500.00', price_to: '800.00', price_unit: 'per_trip' })).toBe('₱500 – ₱800 per trip')
   })
 
   it('labels packages by price type', () => {

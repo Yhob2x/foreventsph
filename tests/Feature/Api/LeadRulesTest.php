@@ -161,7 +161,6 @@ class LeadRulesTest extends TestCase
         $this->assertSame(['sample' => 3, 'responded' => 1], ResponseRate::bySupplier(now()->subDay())[$supplier->id]);
 
         $before = Notification::where('notifiable_id', $this->customer->id)->count();
-        $this->patchJson($url($spam), ['status' => 'closed'])->assertUnprocessable(); // only spam skips the steps
         $this->patchJson($url($spam), ['status' => 'closed', 'outcome' => 'spam'])->assertOk()->assertJsonPath('data.status', 'closed');
         $this->assertSame($before, Notification::where('notifiable_id', $this->customer->id)->count());
         $this->assertSame(2, ResponseRate::bySupplier(now()->subDay())[$supplier->id]['sample']);

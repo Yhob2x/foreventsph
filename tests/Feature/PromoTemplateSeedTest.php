@@ -50,6 +50,14 @@ class PromoTemplateSeedTest extends TestCase
         }
     }
 
+    public function test_every_category_has_a_free_design_of_its_own(): void
+    {
+        $this->seed([SupplierCategorySeeder::class, PromoTemplateSeeder::class]);
+
+        $free = PromoTemplate::query()->where('tier', 'free')->with('categories')->get()->pluck('categories')->flatten()->pluck('slug')->unique();
+        $this->assertSame([], SupplierCategory::pluck('slug')->diff($free)->values()->all(), 'categories without a free design of their own');
+    }
+
     public function test_both_tiers_cover_every_purpose_and_category(): void
     {
         $this->seed(SupplierCategorySeeder::class);

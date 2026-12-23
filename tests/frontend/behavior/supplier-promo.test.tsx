@@ -80,8 +80,8 @@ beforeEach(() => {
 describe('Promo Studio library', () => {
   it('groups templates and filters them by tier, category and search', async () => {
     const user = open()
-    expect(await screen.findByText('Your Free plan includes 2 free templates. Premium templates can be previewed.')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Editorial' })).getByRole('button', { name: /Luxury cover.*Premium/ })).toBeInTheDocument()
+    expect(await screen.findByText('Your Free plan includes 2 free templates. Pro templates, included with Pro and Premium, can be previewed.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Editorial' })).getByRole('button', { name: /Luxury cover.*Pro$/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Free' }))
     expect(screen.queryByRole('button', { name: /Luxury cover/ })).not.toBeInTheDocument()
@@ -118,21 +118,28 @@ describe('Promo Studio template preview', () => {
     await user.click(await screen.findByRole('button', { name: /Luxury cover/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Luxury cover' })
     expect(search()).toBe('?template=prem1')
-    expect(await within(dialog).findByText('This template needs premium access')).toBeInTheDocument()
+    expect(await within(dialog).findByText('This Pro template is included with Pro and Premium')).toBeInTheDocument()
     expect(await within(dialog).findByRole('img', { name: 'Luxury cover with your business details' })).toHaveAttribute('src', 'blob:preview')
-    expect(within(dialog).getByText('1 premium template in the library today')).toBeInTheDocument()
+    expect(within(dialog).getByText('1 Pro template in the library today')).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: /Use this template|Save|Download/ })).not.toBeInTheDocument()
     expect(dialog).not.toHaveTextContent(/₱\d.*month/)
 
-    await user.click(within(dialog).getByRole('button', { name: 'I want premium access' }))
-    expect(await within(dialog).findByText(/Premium templates are not open yet/)).toHaveFocus()
+    await user.click(within(dialog).getByRole('button', { name: 'I want Pro templates' }))
+    expect(await within(dialog).findByText(/Pro templates are not open yet/)).toHaveFocus()
     expect(server.recordPromoEvent.mock.calls).toEqual([[business, 'prem1', 'view'], [business, 'prem1', 'upgrade']])
   })
 
   it('does not open the editor for a premium template by address', async () => {
     open('?template=prem1&new=1')
-    expect(await screen.findByText('This template needs premium access')).toBeInTheDocument()
+    expect(await screen.findByText('This Pro template is included with Pro and Premium')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+  })
+
+  it('points to the plans, not one plan, when a checkout exists', async () => {
+    server.getStudio.mockResolvedValue(studio(false, { checkout_url: '/supplier/sample/plan' }))
+    open('?template=prem1')
+    expect(await screen.findByRole('button', { name: 'See plans' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Free or Pro', hidden: true })).toBeInTheDocument()
   })
 
   it('continues to the editor from an activation notice', async () => {
@@ -264,10 +271,10 @@ describe('Promo Studio saved designs', () => {
     server.getDesigns.mockResolvedValue([locked])
     server.getDesign.mockResolvedValue(locked)
     const user = open('?view=designs')
-    expect(await screen.findByText('This design needs premium access. It is kept for you.')).toBeInTheDocument()
+    expect(await screen.findByText('This design uses a Pro template, included with Pro and Premium. It is kept for you.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'My designs (1)' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Download|Open/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'I want premium access: My promo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'I want Pro templates: My promo' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'View My promo' }))
     expect(await screen.findByText(/Your paid plan ended on/)).toBeInTheDocument()

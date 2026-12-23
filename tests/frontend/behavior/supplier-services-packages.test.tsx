@@ -163,6 +163,61 @@ describe('supplier services and packages', () => {
     expect(screen.getByText(/Serves up to … guests/)).toBeInTheDocument()
   })
 
+  it('asks for guest numbers only where packages are sized by guests', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+    expect(screen.queryByLabelText('Minimum guests (optional)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Maximum guests (optional)')).not.toBeInTheDocument()
+  })
+
+  it('shows guest numbers for event coordinators and venues', async () => {
+    supplier.getBusiness.mockResolvedValue(createBusiness({
+      categories: [
+        { slug: 'event-coordinators', name: 'Event Coordinators', is_primary: true, is_active: true, presentation: 'gallery' },
+        { slug: 'venues', name: 'Venues', is_primary: false, is_active: true, presentation: 'venue' },
+      ],
+    }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+    expect(screen.getByLabelText('Maximum guests (optional)')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Category (optional)'), 'venues')
+    expect(screen.getByText(/Up to … guests/)).toBeInTheDocument()
+  })
+
+  it('keeps a saved guest number on a photography package and sends it unchanged', async () => {
+    const user = userEvent.setup()
+    const saved = {
+      id: '01jpackage000000000000000003', name: 'Big day', description: null, category: { slug: 'photography', name: 'Photography' }, service: null,
+      price_type: 'on_request' as const, price_from: null, price_to: null, min_guests: null, max_guests: 120, inclusions: ['Coverage'], specs: null,
+      is_active: true, sort_order: 0, created_at: null, updated_at: null,
+    }
+    supplier.getPackages.mockResolvedValue([saved])
+    supplier.updatePackage.mockResolvedValue(saved)
+    renderRoute('/supplier/test-supplier/services')
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('Maximum guests (optional)')).toHaveValue(120)
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+    await waitFor(() => expect(supplier.updatePackage).toHaveBeenCalledWith(businessId, saved.id, expect.objectContaining({ min_guests: null, max_guests: 120 })))
+  })
+
+  it('offers per set and per trip price units', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+
+    await user.click(await screen.findByRole('button', { name: 'Add service' }))
+    await user.type(screen.getByLabelText('Service name'), 'Sound setup')
+    await user.type(screen.getByLabelText('Starting price (₱, optional)'), '5000')
+    await user.selectOptions(screen.getByLabelText('Price unit (optional)'), 'per_trip')
+    expect(screen.getByRole('option', { name: 'Per set' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save service' }))
+    await waitFor(() => expect(supplier.createService).toHaveBeenCalledWith(businessId, expect.objectContaining({ price_unit: 'per_trip' })))
+  })
+
   it('creates a package with price on request and multiline inclusions', async () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/services')

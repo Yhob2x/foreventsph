@@ -45,8 +45,9 @@ const offerSchema = z.object({
   is_default: z.boolean(),
   is_current: z.boolean(),
   limits: z.object({
-    portfolio_photos: z.number().nullable(),
-    service_areas: z.number().nullable(),
+    // Left out when the plan has no value for it; null means unlimited.
+    portfolio_photos: z.number().nullable().optional(),
+    service_areas: z.number().nullable().optional(),
     analytics_level: z.string(),
     featured_eligible: z.boolean(),
     premium_templates: z.boolean().optional(),
@@ -110,8 +111,8 @@ const HISTORY: Record<string, string> = { basic: 'Dashboard: last 30 days', stan
 /** The plan's real, enforced differences only (portfolio, service areas, dashboard history, featured eligibility, promo templates). */
 export function planFeatures(limits: PlanOffer['limits']): string[] {
   return [
-    `Portfolio photos: ${limits.portfolio_photos ?? 'Unlimited'}`,
-    `Service areas: ${limits.service_areas ?? 'Unlimited'}`,
+    ...(limits.portfolio_photos === undefined ? [] : [`Portfolio photos: ${limits.portfolio_photos ?? 'Unlimited'}`]),
+    ...(limits.service_areas === undefined ? [] : [`Service areas: ${limits.service_areas ?? 'Unlimited'}`]),
     HISTORY[limits.analytics_level] ?? HISTORY.basic,
     ...(limits.featured_eligible ? ['Can be featured on search pages'] : []),
     ...(limits.premium_templates ? ['All premium templates in Promo Studio'] : []),

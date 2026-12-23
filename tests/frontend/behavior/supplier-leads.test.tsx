@@ -85,7 +85,8 @@ describe('supplier lead inbox', () => {
   it('is a profile tab and lists leads with status badges and the privacy line', async () => {
     renderRoute('/supplier/test-supplier/leads')
     expect(await screen.findByRole('heading', { name: 'Leads' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Leads' })).toHaveAttribute('aria-current', 'page')
+    // The badge counts unopened leads (the same request as the dashboard's next steps).
+    expect(screen.getByRole('tab', { name: /^Leads/ })).toHaveAttribute('aria-current', 'page')
     const list = await screen.findByRole('list', { name: 'Leads' })
     expect(within(list).getByText('Photography · Birthday')).toBeInTheDocument()
     expect(within(list).getByText('New')).toBeInTheDocument()

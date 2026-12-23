@@ -2,6 +2,7 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\PortfolioItemType;
 use App\Models\CategoryAttribute;
 use App\Models\Supplier;
 use App\Support\Suppliers\FacebookMessengerUrl;
@@ -14,17 +15,21 @@ final class ProfileCompleteness
 {
     public const DESCRIPTION_MIN_LENGTH = 80;
 
+    public const MIN_PHOTOS = 3;
+
     /** @var array<string, array{label: string, weight: int}> */
     private const ITEMS = [
-        'tagline' => ['label' => 'Add a short tagline', 'weight' => 8],
+        'tagline' => ['label' => 'Add a short tagline', 'weight' => 4],
         'description' => ['label' => 'Describe your business in at least 80 characters', 'weight' => 16],
         'base_location' => ['label' => 'Choose where your business is based', 'weight' => 8],
         'categories' => ['label' => 'Choose at least one category', 'weight' => 16],
         'service_areas' => ['label' => 'Choose at least one service area', 'weight' => 16],
-        'contact' => ['label' => 'Add your Facebook Page link (required: customers message you on Messenger)', 'weight' => 8],
-        'event_types' => ['label' => 'Choose the events you serve', 'weight' => 8],
-        'services' => ['label' => 'Add at least one active service', 'weight' => 10],
-        'packages' => ['label' => 'Add at least one active package', 'weight' => 10],
+        'contact' => ['label' => 'Add your Facebook Page link (required: customers message you on Messenger)', 'weight' => 4],
+        'event_types' => ['label' => 'Choose the events you serve', 'weight' => 4],
+        'photos' => ['label' => 'Add at least 3 photos to your portfolio', 'weight' => 16],
+        'logo' => ['label' => 'Add your logo', 'weight' => 6],
+        // One item, so a supplier with one service is not pushed to invent a package.
+        'offerings' => ['label' => 'Add at least one service or package', 'weight' => 10],
     ];
 
     /**
@@ -40,8 +45,11 @@ final class ProfileCompleteness
             'service_areas' => $supplier->serviceAreas()->where('locations.is_active', true)->exists(),
             'contact' => FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url) !== null,
             'event_types' => $supplier->eventTypes()->where('event_types.is_active', true)->exists(),
-            'services' => $supplier->services()->where('is_active', true)->exists(),
-            'packages' => $supplier->packages()->where('is_active', true)->exists(),
+            // Only photos customers can see: visible, approved and processed (not video links).
+            'photos' => $supplier->portfolioItems()->publicWork()->where('item_type', PortfolioItemType::Image)->count() >= self::MIN_PHOTOS,
+            'logo' => $supplier->logo_media_asset_id !== null,
+            'offerings' => $supplier->services()->where('is_active', true)->exists()
+                || $supplier->packages()->where('is_active', true)->exists(),
         ];
 
         $score = 0;

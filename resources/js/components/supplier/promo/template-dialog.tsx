@@ -18,7 +18,7 @@ function editableText({ fields, photos }: PromoTemplate['editable']) {
   return list.charAt(0).toUpperCase() + list.slice(1)
 }
 
-/** One template drawn with the supplier's own details, with the way on: use it, or what premium access adds. */
+/** One template drawn with the supplier's own details, with the way on: use it, or what Pro templates add. */
 export function TemplateDialog({ businessId, templateId, studio, go }: { businessId: string; templateId: string; studio: PromoStudio; go: GoTo }) {
   // Always asked again: access may have started since the last look.
   const query = useQuery({ queryKey: promoKeys.template(businessId, templateId), queryFn: () => getTemplate(businessId, templateId), staleTime: 0 })

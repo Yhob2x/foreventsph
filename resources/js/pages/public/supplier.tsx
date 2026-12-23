@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ChevronRightIcon, ClockIcon, EyeIcon, FlagIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon, ThumbsUpIcon } from 'dafyn'
+import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ChevronRightIcon, ClockIcon, EyeIcon, FlagIcon, GlobeIcon, MapIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon, ThumbsUpIcon, UsersIcon } from 'dafyn'
 import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
@@ -287,6 +287,11 @@ export function SupplierPage({ slug }: { slug: string }) {
     ['Website', supplier.contact.website],
   ] as const
   const web = supplier.contact.website ?? supplier.contact.facebook
+  // Venue facts from the supplier's own data only: the largest package size and the public address.
+  const capacity = presentation === 'venue' ? Math.max(0, ...supplier.packages.map((pkg) => pkg.max_guests ?? 0)) : 0
+  const mapUrl = presentation === 'venue' && supplier.contact.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(supplier.contact.address)}`
+    : null
   const cheapest = supplier.packages.find((pkg) => pkg.price_from != null && Number(pkg.price_from) === Number(supplier.min_package_price))
   const albums = supplier.albums
   const inAlbum = new Set(albums.flatMap((album) => album.items))
@@ -338,6 +343,12 @@ export function SupplierPage({ slug }: { slug: string }) {
       <ul className="mt-5 grid gap-1">
         {supplier.categories.length > 0 && <InfoRow icon={<TagIcon />}>{supplier.categories.map((c) => c.name).join(', ')}</InfoRow>}
         {supplier.base_location && <InfoRow icon={<MapPinIcon />}>{supplier.base_location.name}</InfoRow>}
+        {capacity > 0 && <InfoRow icon={<UsersIcon />}>Up to {capacity.toLocaleString('en-PH')} guests</InfoRow>}
+        {mapUrl && (
+          <InfoRow icon={<MapIcon />}>
+            <a href={mapUrl} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">Open in Google Maps</a>
+          </InfoRow>
+        )}
         {supplier.years_in_business != null && supplier.years_in_business > 0 && (
           <InfoRow icon={<ClockIcon />}>{supplier.years_in_business} {supplier.years_in_business === 1 ? 'year' : 'years'} in business</InfoRow>
         )}

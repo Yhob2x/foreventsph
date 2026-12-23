@@ -67,6 +67,8 @@ const emptyPackage: PackageForm = {
 }
 
 const fieldClass = 'grid gap-1.5'
+/** Categories whose packages are sized by guests even though their profile is a gallery. */
+const GUEST_CATEGORIES = ['event-coordinators', 'event-styling-florists']
 const selectClass = `h-11 ${inputClass}`
 /** Supplier-owned service catalogue and packages (M10). */
 export function SupplierServicesPackagesPage() {
@@ -154,6 +156,8 @@ export function SupplierServicesPackagesPage() {
   const closedCategory = (item: { category?: { slug: string; name: string } | null } | null) =>
     item?.category && !categories.some((category) => category.slug === item.category!.slug) ? <option value={item.category.slug}>{item.category.name} (closed)</option> : null
   const packagePresentation = categories.find((category) => category.slug === packageForm.category)?.presentation
+  // Hidden guest fields still send their saved values; a package that already has them keeps them visible to edit or clear.
+  const showGuests = packagePresentation === 'menu' || packagePresentation === 'venue' || GUEST_CATEGORIES.includes(packageForm.category) || !!packageForm.min_guests || !!packageForm.max_guests
 
   // The form as it was opened, to notice unsaved changes. An old error never returns in a new form.
   const startService = (item: SupplierService | null, form: ServiceForm) => {
@@ -375,6 +379,8 @@ export function SupplierServicesPackagesPage() {
                 <option value="per_day">Per day</option>
                 <option value="per_head">Per head</option>
                 <option value="per_item">Per item</option>
+                <option value="per_set">Per set</option>
+                <option value="per_trip">Per trip</option>
               </select>
             </div>
             <SpecFields idPrefix="service-spec" definitions={definitionsFor('service_attributes', serviceForm.category)} value={serviceForm.specs} onChange={(specs) => setServiceForm({ ...serviceForm, specs })} />
@@ -452,7 +458,7 @@ export function SupplierServicesPackagesPage() {
                 )}
               </div>
             )}
-            <div className="grid gap-3 sm:grid-cols-2">
+            {showGuests && <div className="grid gap-3 sm:grid-cols-2">
               <div className={fieldClass}>
                 <Label htmlFor="package-min-guests">Minimum guests (optional)</Label>
                 <Input id="package-min-guests" type="number" min={1} max={65535} value={packageForm.min_guests} onChange={(event) => setPackageForm({ ...packageForm, min_guests: event.target.value })} />
@@ -466,7 +472,7 @@ export function SupplierServicesPackagesPage() {
                   Your largest maximum shows on your profile as “{packagePresentation === 'venue' ? 'Up to' : 'Serves up to'} … guests”, and customers can filter by it.
                 </p>
               )}
-            </div>
+            </div>}
             <div className={fieldClass}>
               <Label htmlFor="package-inclusions">{packagePresentation === 'menu' ? 'Menu and inclusions (one item per line)' : "What's included (one item per line)"}</Label>
               <textarea id="package-inclusions" rows={4} maxLength={4000} className={`py-2 ${inputClass}`} placeholder={packagePresentation === 'menu' ? 'Chicken inasal\nPancit\nWaiters and buffet setup' : 'Setup and cleanup\n8 hours of service\nFree delivery within the city'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />

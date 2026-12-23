@@ -9,6 +9,7 @@ use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Services\Suppliers\PortfolioService;
+use App\Services\Suppliers\ProfileCompleteness;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -120,6 +121,10 @@ class ProcessPortfolioImage implements ShouldQueue
                 $item = $current === null ? null : PortfolioItem::query()->where('media_asset_id', $current->id)->first();
                 if ($item !== null && ($item->visibility === PortfolioItemVisibility::Hidden || $item->moderation_status === ModerationStatus::Removed)) {
                     app(PortfolioService::class)->makeFilesPrivate($item->setRelation('mediaAsset', $current));
+                }
+                // A photo counts toward completeness only once it is ready, so store the score again now.
+                if ($supplier !== null) {
+                    app(ProfileCompleteness::class)->refresh($supplier);
                 }
 
                 return $current !== null;

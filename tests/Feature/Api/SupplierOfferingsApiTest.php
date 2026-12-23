@@ -47,6 +47,18 @@ class SupplierOfferingsApiTest extends TestCase
         return '/api/v1/supplier/businesses/'.$this->supplier->ulid.'/'.$suffix;
     }
 
+    public function test_a_service_accepts_per_set_and_per_trip_and_refuses_an_unknown_unit(): void
+    {
+        foreach (['per_set', 'per_trip'] as $unit) {
+            $this->actingAs($this->owner)->postJson($this->url('services'), [
+                'category' => 'photography', 'name' => "Priced {$unit}", 'price_from' => '1500.00', 'price_unit' => $unit,
+            ])->assertCreated()->assertJsonPath('data.price_unit', $unit);
+        }
+        $this->actingAs($this->owner)->postJson($this->url('services'), [
+            'category' => 'photography', 'name' => 'Priced per week', 'price_from' => '1500.00', 'price_unit' => 'per_week',
+        ])->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['price_unit']]]);
+    }
+
     public function test_supplier_can_create_list_update_and_soft_delete_a_service(): void
     {
         $created = $this->actingAs($this->owner)->postJson($this->url('services'), [

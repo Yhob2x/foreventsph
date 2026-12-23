@@ -6,6 +6,7 @@ use App\Enums\SupplierMemberRole;
 use App\Models\AuditLog;
 use App\Models\PaymentTransaction;
 use App\Models\PlatformSetting;
+use App\Models\SubscriptionFeature;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
@@ -52,6 +53,7 @@ class BillingApiTest extends TestCase
         SubscriptionPlan::where('code', 'pro')->update(['is_public' => false]);
         $this->checkout('pro')->assertUnprocessable()->assertJsonValidationErrors('plan_code', 'error.details');
         $this->checkout('free')->assertUnprocessable();
+        SubscriptionPlan::where('code', 'premium')->update(['price_annual' => null]); // no annual price, no annual checkout
         $this->checkout('premium', ['billing_interval' => 'annual'])->assertUnprocessable()->assertJsonValidationErrors('billing_interval', 'error.details');
 
         $staff = User::factory()->create();
@@ -93,7 +95,7 @@ class BillingApiTest extends TestCase
         $this->assertSame('active', $subscription->status->value);
         $this->assertTrue($subscription->current_period_end->between(now()->addMonth()->subMinute(), now()->addMonth()->addMinute()));
         $this->actingAs($this->owner)->getJson($this->url('entitlements'))->assertJsonPath('data.plan.code', 'premium')
-            ->assertJsonPath('data.limits.portfolio_photos.max', 20)->assertJsonPath('data.limits.service_areas.max', null);
+            ->assertJsonPath('data.limits.portfolio_photos.max', 60)->assertJsonPath('data.limits.service_areas.max', null);
         $this->actingAs($this->owner)->getJson($this->url('stats').'?days=365')->assertOk();
         $this->assertSame('payment_confirmed', $this->owner->notifications()->sole()->data['type']);
         $this->assertTrue(AuditLog::where('action', 'payment.confirmed')->exists());
@@ -257,6 +259,58 @@ class BillingApiTest extends TestCase
         $this->assertSame('void', SubscriptionPayment::where('ulid', $waiting)->value('status')->value);
         // An admin can still refund the confirmed payment.
         $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$confirmed}/refund", ['amount' => '50', 'reason' => 'Closed business', 'idempotency_key' => 'refund-key-closed1'])->assertOk();
+    }
+
+    public function test_a_granted_plan_that_is_not_offered_still_shows_as_the_current_plan(): void
+    {
+        SubscriptionPlan::whereIn('code', ['pro', 'premium'])->update(['is_public' => false]);
+        $this->actingAs($this->owner)->getJson($this->url('billing'))->assertOk()->assertJsonCount(1, 'data.plans');
+
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/subscriptions/grant', ['supplier' => $this->supplier->slug, 'plan_code' => 'premium', 'days' => 30, 'reason' => 'Launch partner'])->assertCreated();
+        $plans = $this->actingAs($this->owner)->getJson($this->url('billing'))->assertOk()->json('data.plans');
+        $this->assertSame(['free', 'premium'], array_column($plans, 'code'));
+        $this->assertTrue($plans[1]['is_current']);
+    }
+
+    public function test_offer_reads_booleans_like_entitlements_and_leaves_out_missing_limits(): void
+    {
+        $premium = SubscriptionPlan::where('code', 'premium')->firstOrFail();
+        $feature = fn (string $key) => SubscriptionFeature::where('feature_key', $key)->value('id');
+        $premium->limits()->where('subscription_feature_id', $feature('featured.eligible'))->update(['value' => '1']);
+        $premium->limits()->where('subscription_feature_id', $feature('service_areas.max'))->delete();
+
+        $offer = collect($this->actingAs($this->owner)->getJson($this->url('billing'))->assertOk()->json('data.plans'))->firstWhere('code', 'premium');
+        $this->assertTrue($offer['limits']['featured_eligible']);
+        $this->assertArrayNotHasKey('service_areas', $offer['limits']);
+        $this->assertSame(60, $offer['limits']['portfolio_photos']);
+        $this->assertSame('3990.00', $offer['price_annual']);
+    }
+
+    public function test_photo_and_annual_price_migration_only_changes_untouched_seed_values(): void
+    {
+        $migration = require database_path('migrations/2026_12_24_300000_raise_paid_plan_photos_and_set_annual_prices.php');
+        $feature = SubscriptionFeature::where('feature_key', 'portfolio.max_photos')->value('id');
+        $state = fn () => SubscriptionPlan::whereIn('code', ['pro', 'premium'])->orderBy('sort_order')->get()
+            ->map(fn ($plan) => [$plan->limits()->where('subscription_feature_id', $feature)->value('value'), $plan->price_annual])->all();
+        $set = function (string $code, string $photos, ?int $annual) use ($feature) {
+            $plan = SubscriptionPlan::where('code', $code)->firstOrFail();
+            $plan->forceFill(['price_annual' => $annual])->save();
+            $plan->limits()->where('subscription_feature_id', $feature)->update(['value' => $photos]);
+        };
+
+        $this->assertSame([['30', '1990.00'], ['60', '3990.00']], $state()); // the seeder already uses the new values
+        $set('pro', '12', null);
+        $set('premium', '20', null);
+        $migration->up();
+        $this->assertSame([['30', '1990.00'], ['60', '3990.00']], $state());
+        $migration->down();
+        $this->assertSame([['12', null], ['20', null]], $state());
+
+        $set('pro', '25', 1500); // an admin's own values are kept both ways
+        $migration->up();
+        $this->assertSame(['25', '1500.00'], $state()[0]);
+        $migration->down();
+        $this->assertSame(['25', '1500.00'], $state()[0]);
     }
 
     private function confirmed(string $plan): string

@@ -199,8 +199,9 @@ class SupplierProfileService
             // Row lock: the limit check and the write happen as one step.
             Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->first();
 
+            // After a downgrade the saved areas over the limit stay; only adding new ones is refused.
             $max = $this->entitlements->limit($supplier, 'service_areas.max');
-            if ($max !== null && count($slugs) > $max) {
+            if ($max !== null && count($slugs) > $max && $ids->diff($supplier->serviceAreas()->pluck('locations.id'))->isNotEmpty()) {
                 $this->fail('service_areas', "Your current plan allows up to {$max} service areas.");
             }
 

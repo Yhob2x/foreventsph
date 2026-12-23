@@ -41,6 +41,7 @@ final class PortfolioService
             }
 
             $this->assertUnderPhotoCap($locked, 'image', 'Your plan allows {limit} photos.');
+            $this->assertUnderStorageCap($locked, 'image');
 
             $asset = $this->storeOriginal($locked, $user, $file, MediaCollection::Portfolio);
 
@@ -81,6 +82,7 @@ final class PortfolioService
             }
 
             $this->assertUnderPhotoCap($locked, 'url', 'Your plan allows {limit} portfolio items, and videos count too.');
+            $this->assertUnderStorageCap($locked, 'url');
 
             $item = new PortfolioItem;
             $item->forceFill([
@@ -258,6 +260,17 @@ final class PortfolioService
         $limit = $this->entitlements->limit($locked, 'portfolio.max_photos');
         if ($limit !== null && $locked->portfolioItems()->countsTowardPhotoCap()->count() >= $limit) {
             throw ValidationException::withMessages([$field => str_replace('{limit}', (string) $limit, $message)]);
+        }
+    }
+
+    /** Photos the supplier hid do not use the cap, so stored items (any visibility) get their own ceiling. */
+    private function assertUnderStorageCap(Supplier $locked, string $field): void
+    {
+        $limit = $this->entitlements->limit($locked, 'portfolio.max_photos');
+        // Twice the plan's photo limit: room to hide and swap photos, not unbounded storage.
+        $total = $limit === null ? null : 2 * $limit;
+        if ($total !== null && $locked->portfolioItems()->count() >= $total) {
+            throw ValidationException::withMessages([$field => "You can keep up to {$total} photos and videos, including hidden ones. Delete some to add more."]);
         }
     }
 

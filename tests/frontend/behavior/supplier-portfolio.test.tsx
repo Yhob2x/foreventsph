@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApi from '@/lib/supplier/api'
+import * as billingApi from '@/lib/supplier/billing'
 import * as portfolioApi from '@/lib/supplier/portfolio-api'
 import { createBusiness } from '../fixtures/business'
 import { createMe } from '../fixtures/me'
@@ -166,6 +167,34 @@ describe('supplier portfolio', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Upload photo' }))
     await waitFor(() => expect(portfolio.uploadPortfolioImage.mock.calls.map((call) => call[1])).toEqual([a, c, c]))
+  })
+
+  it('says why adding is off at the photo limit and links to plans only when they are offered', async () => {
+    const entitlements = await supplier.getEntitlements(businessId)
+    supplier.getEntitlements.mockResolvedValue({ ...entitlements, limits: { ...entitlements.limits, portfolio_photos: { max: 12, used: 12 } } })
+    const { unmount } = renderRoute('/supplier/test-supplier/photos')
+
+    const note = await screen.findByText(/You've used all 12 photo spaces/)
+    expect(note).toHaveTextContent("You've used all 12 photo spaces. Remove one to add another.")
+    expect(screen.getByRole('button', { name: 'Upload photo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add video link' })).toBeDisabled()
+    unmount()
+
+    const plans = await billingApi.fetchBilling(businessId)
+    vi.mocked(billingApi.fetchBilling).mockResolvedValueOnce({
+      ...plans, payment_instructions: 'GCash (test)', plans: [...plans.plans, { ...plans.plans[0], code: 'pro', name: 'Pro', is_default: false, is_current: false }],
+    })
+    renderRoute('/supplier/test-supplier/photos')
+    expect(await screen.findByRole('link', { name: 'see plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
+  })
+
+  it('treats a limit of 0 as a limit, not as unlimited', async () => {
+    const entitlements = await supplier.getEntitlements(businessId)
+    supplier.getEntitlements.mockResolvedValue({ ...entitlements, limits: { ...entitlements.limits, portfolio_photos: { max: 0, used: 0 } } })
+    renderRoute('/supplier/test-supplier/photos')
+
+    expect(await screen.findByText(/You've used all 0 photo spaces/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload photo' })).toBeDisabled()
   })
 
   it('stops at the upload limit and keeps the rest ready', async () => {

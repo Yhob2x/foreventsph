@@ -1,14 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InquiryThread } from '@/components/inquiry-thread'
+import { newInquiriesKey } from '@/components/supplier/new-counts'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { peso } from '@/lib/format/price'
-import { getInquiries, inquiriesKey, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
+import { getInquiries, inquiriesKey, updateInquiryStatus, type SupplierInquiry, type SupplierInquiryPage } from '@/lib/supplier/api'
 import { LoadingRows } from '@/components/admin/list-states'
 
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
@@ -24,8 +26,9 @@ const date = (value: string | null) => value
 
 type Outcome = NonNullable<SupplierInquiry['outcome']>
 const OUTCOME_LABEL: Record<Outcome, string> = {
-  booked: 'Booked',
-  not_booked: 'Not booked',
+  // Supplier-reported results; "Booked" is not used for platform wording (UI_UX_GUIDELINES §16).
+  booked: 'Hired',
+  not_booked: 'Not hired',
   no_response: 'No response',
   spam: 'Spam',
 }
@@ -65,15 +68,23 @@ export function SupplierInquiriesPage() {
   // Each card tracks its own update, so one change never disables the other cards.
   const [busy, setBusy] = useState<Set<string>>(new Set())
   const [updateError, setUpdateError] = useState<unknown>(null)
-  // Optional outcome picked per card before "Close inquiry"; it feeds the self-reported bookings KPI.
-  const [outcomes, setOutcomes] = useState<Record<string, Outcome | undefined>>({})
+  // The inquiry being closed: its optional outcome, and whether the supplier already replied outside foreventsPh.
+  const [closing, setClosing] = useState<{ id: string; outcome?: Outcome; replied: boolean } | null>(null)
+  const [spam, setSpam] = useState<SupplierInquiry | null>(null)
   const update = useMutation({
-    mutationFn: ({ inquiry, status, outcome }: { inquiry: SupplierInquiry; status: SupplierInquiry['status']; outcome?: SupplierInquiry['outcome'] }) =>
-      updateInquiryStatus(active!.id, inquiry.id, status, outcome),
+    mutationFn: async ({ inquiry, status, outcome, replied }: { inquiry: SupplierInquiry; status: SupplierInquiry['status']; outcome?: SupplierInquiry['outcome']; replied?: boolean }) => {
+      // A reply counts toward the response rate and tells the customer, so record it before closing.
+      if (replied && inquiry.status !== 'responded') {
+        if (inquiry.status === 'new') await updateInquiryStatus(active!.id, inquiry.id, 'viewed')
+        await updateInquiryStatus(active!.id, inquiry.id, 'responded')
+      }
+      return updateInquiryStatus(active!.id, inquiry.id, status, outcome)
+    },
     onMutate: ({ inquiry }) => {
       setUpdateError(null)
       setBusy((ids) => new Set(ids).add(inquiry.id))
     },
+    onSuccess: () => setClosing(null),
     onError: setUpdateError,
     onSettled: (_data, _error, { inquiry }) => {
       setBusy((ids) => {
@@ -84,6 +95,31 @@ export function SupplierInquiriesPage() {
       return client.invalidateQueries({ queryKey: inquiriesKey(active!.id) })
     },
   })
+  // Seeing a new inquiry on screen marks it viewed, once per inquiry; the server ignores repeats.
+  const viewed = useRef(new Set<string>())
+  const markViewed = (inquiry: SupplierInquiry) => {
+    if (inquiry.status !== 'new' || viewed.current.has(inquiry.id)) return
+    viewed.current.add(inquiry.id)
+    updateInquiryStatus(active!.id, inquiry.id, 'viewed').then((saved) => {
+      // Update in place, so the card does not jump out of a "New" filter while the supplier reads it.
+      client.setQueriesData<SupplierInquiryPage>({ queryKey: inquiriesKey(active!.id) }, (page) =>
+        page && { ...page, data: page.data.map((item) => item.id === saved.id ? saved : item) })
+      void client.invalidateQueries({ queryKey: newInquiriesKey(active!.id) })
+    }, () => viewed.current.delete(inquiry.id))
+  }
+  const watch = (inquiry: SupplierInquiry) => (node: HTMLLIElement | null) => {
+    if (!node || inquiry.status !== 'new') return
+    if (typeof IntersectionObserver === 'undefined') return markViewed(inquiry)
+    // Mostly on screen, or filling half of it (a long message on a phone).
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.intersectionRatio >= 0.5 || entry.intersectionRect.height >= window.innerHeight / 2)) {
+        observer.disconnect()
+        markViewed(inquiry)
+      }
+    }, { threshold: [0, 0.25, 0.5] })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }
   const choose = (next: Filter) => {
     setFilter(next)
     setPage(1)
@@ -125,10 +161,10 @@ export function SupplierInquiriesPage() {
         ) : (
           <ul className="grid gap-4">
             {inquiries.map((item) => {
-              const next = item.status === 'new' ? 'viewed' : item.status === 'viewed' ? 'responded' : item.status === 'responded' ? 'closed' : null
-              const nextLabel = item.status === 'new' ? 'Mark as viewed' : item.status === 'viewed' ? 'Mark as responded' : 'Close inquiry'
+              const open = item.status !== 'closed'
+              const isClosing = closing?.id === item.id
               return (
-                <li key={`${item.id}${only ?? ''}`} className="rounded-lg border border-border p-5">
+                <li key={`${item.id}${only ?? ''}`} ref={watch(item)} className="rounded-lg border border-border p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h3 className="font-semibold">{item.contact.name}</h3>
@@ -159,24 +195,42 @@ export function SupplierInquiriesPage() {
                     ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only} />
                     : <p className="mt-4 text-sm text-muted-foreground">Sent without an account, so reply by phone, email or Messenger.</p>}
 
-                  {next === 'closed' && (
-                    <div role="group" aria-label="Outcome (optional)" className="mt-5 flex flex-wrap items-center gap-2">
-                      <span className="text-sm text-muted-foreground">Outcome (optional)</span>
-                      {CLOSE_OUTCOMES.map((key) => (
-                        <button key={key} type="button" aria-pressed={outcomes[item.id] === key} disabled={busy.has(item.id)} onClick={() => setOutcomes((all) => ({ ...all, [item.id]: all[item.id] === key ? undefined : key }))} className={chip(outcomes[item.id] === key)}>
-                          {OUTCOME_LABEL[key]}
-                        </button>
-                      ))}
-                    </div>
+                  {isClosing && (
+                    <fieldset className="mt-5 rounded-md border border-border p-4">
+                      <legend className="px-1 text-sm font-medium">Close this inquiry</legend>
+                      <div role="group" aria-label="Outcome (optional)" className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm text-muted-foreground">Outcome (optional)</span>
+                        {CLOSE_OUTCOMES.map((key) => (
+                          <button key={key} type="button" aria-pressed={closing.outcome === key} disabled={busy.has(item.id)} onClick={() => setClosing({ ...closing, outcome: closing.outcome === key ? undefined : key })} className={chip(closing.outcome === key)}>
+                            {OUTCOME_LABEL[key]}
+                          </button>
+                        ))}
+                      </div>
+                      {item.status !== 'responded' && (
+                        <label className="mt-3 flex min-h-11 items-center gap-3 text-sm">
+                          <input type="checkbox" className="size-5" checked={closing.replied} disabled={busy.has(item.id)} onChange={(event) => setClosing({ ...closing, replied: event.target.checked })} />
+                          I already replied to this customer
+                        </label>
+                      )}
+                      <div className="mt-4 flex flex-wrap justify-end gap-3">
+                        <Button type="button" variant="ghost" className="h-11" disabled={busy.has(item.id)} onClick={() => setClosing(null)}>Cancel</Button>
+                        <Button type="button" className="h-11" disabled={busy.has(item.id)} onClick={() => update.mutate({ inquiry: item, status: 'closed', outcome: closing.outcome, replied: closing.replied })}>
+                          {busy.has(item.id) ? 'Closing…' : 'Close inquiry'}
+                        </Button>
+                      </div>
+                    </fieldset>
                   )}
 
-                  {next && (
+                  {open && !isClosing && (
                     <div className="mt-5 flex flex-wrap justify-end gap-3">
                       {/* The sender is not told, and it leaves the response rate alone. */}
-                      <Button type="button" variant="ghost" className="h-11" disabled={busy.has(item.id)} onClick={() => { if (window.confirm(`Close the inquiry from ${item.contact.name} as spam? This cannot be undone.`)) update.mutate({ inquiry: item, status: 'closed', outcome: 'spam' }) }}>Close as spam</Button>
-                      <Button type="button" variant={next === 'closed' ? 'outline' : 'default'} className="h-11" disabled={busy.has(item.id)} onClick={() => update.mutate({ inquiry: item, status: next, outcome: next === 'closed' ? outcomes[item.id] : undefined })}>
-                        {busy.has(item.id) ? 'Updating…' : nextLabel}
-                      </Button>
+                      <Button type="button" variant="ghost" className="h-11" disabled={busy.has(item.id)} onClick={() => setSpam(item)}>Close as spam</Button>
+                      {item.status === 'viewed' && (
+                        <Button type="button" variant="outline" className="h-11" disabled={busy.has(item.id)} onClick={() => update.mutate({ inquiry: item, status: 'responded' })}>
+                          {busy.has(item.id) ? 'Updating…' : 'Mark as responded'}
+                        </Button>
+                      )}
+                      <Button type="button" className="h-11" disabled={busy.has(item.id)} onClick={() => setClosing({ id: item.id, replied: false })}>Close</Button>
                     </div>
                   )}
                 </li>
@@ -193,6 +247,14 @@ export function SupplierInquiriesPage() {
         </nav>
       )}
       {updateError != null && <div className="mt-4"><FormAlert error={toApiError(updateError)} /></div>}
+      <ConfirmDialog
+        open={spam !== null}
+        title="Close as spam"
+        description={spam ? `Close the inquiry from ${spam.contact.name} as spam? The sender is not told. This cannot be undone.` : ''}
+        confirmLabel="Close as spam"
+        onConfirm={() => { if (spam) update.mutate({ inquiry: spam, status: 'closed', outcome: 'spam' }); setSpam(null) }}
+        onClose={() => setSpam(null)}
+      />
     </div>
   )
 }

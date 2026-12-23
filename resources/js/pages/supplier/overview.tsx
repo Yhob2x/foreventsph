@@ -3,6 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { ChevronRightIcon } from 'dafyn'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { useNewCounts } from '@/components/supplier/new-counts'
+import { PublishCard } from '@/components/supplier/publish-card'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
@@ -10,7 +12,6 @@ import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { resendVerificationEmail } from '@/lib/auth/api'
-import { getInquiries, getLeads, inquiriesKey, leadsKey } from '@/lib/supplier/api'
 import { getSupplierStats, type SupplierStats } from '@/lib/supplier/stats-api'
 import { billingKey, fetchBilling, pesoExact, planDifferences, STATS_DAYS, type Billing } from '@/lib/supplier/billing'
 import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
@@ -121,8 +122,7 @@ function PerformanceSection({ businessId, periods }: { businessId: string; perio
 function NextStepsSection({ businessId, slug }: { businessId: string; slug: string }) {
   const business = useBusiness(businessId)
   const entitlements = useEntitlements(businessId)
-  const inquiries = useQuery({ queryKey: [...inquiriesKey(businessId), 'new-count'], queryFn: () => getInquiries(businessId, { status: 'new' }) })
-  const leads = useQuery({ queryKey: [...leadsKey(businessId), 'new-count'], queryFn: () => getLeads(businessId, { status: 'delivered' }) })
+  const { inquiries, leads } = useNewCounts(businessId)
   const queries = [business, entitlements, inquiries, leads]
   const failed = queries.find((query) => query.isError)
 
@@ -156,6 +156,12 @@ function NextStepsSection({ businessId, slug }: { businessId: string; slug: stri
       {body}
     </section>
   )
+}
+
+/** Submit for review from the dashboard (audit 2026-12-24 §2), not only from the Verification tab. */
+function GoLive({ businessId }: { businessId: string }) {
+  const { data } = useBusiness(businessId)
+  return data ? <div className="mt-8 empty:hidden"><PublishCard business={data} level={3} /></div> : null
 }
 
 /** The current plan and how much of each limit is used (M26). */
@@ -273,6 +279,7 @@ export function SupplierOverviewPage() {
 
       {business && (
         <>
+          <GoLive businessId={business.id} />
           <NextStepsSection businessId={business.id} slug={business.slug} />
           <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} />
           <PlanSection businessId={business.id} />

@@ -1,7 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApi from '@/lib/supplier/api'
+import * as verificationApi from '@/lib/supplier/verification-api'
 import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
 import { createBusiness, createEntitlements } from '../fixtures/business'
 import { createMe } from '../fixtures/me'
@@ -10,6 +12,9 @@ import { renderRoute } from '../support/render-with-providers'
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
 vi.mock('@/lib/supplier/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supplier/api')>()), getBusiness: vi.fn(), getEntitlements: vi.fn(), getInquiries: vi.fn(), getLeads: vi.fn(),
+}))
+vi.mock('@/lib/supplier/verification-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supplier/verification-api')>()), submitBusinessForReview: vi.fn(async () => ({ id: 'x', status: 'pending_review', submitted_at: null })),
 }))
 vi.mock('@/lib/supplier/stats-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supplier/stats-api')>()), getSupplierStats: vi.fn(async () => { throw new Error('not needed here') }),
@@ -67,5 +72,64 @@ describe('supplier next steps', () => {
 
   it.each(['pending_review', 'rejected', 'suspended', 'unpublished'])('never calls a %s business a draft', (status) => {
     expect(businessStatusLabel(status)).not.toMatch(/Draft|_/)
+  })
+
+  it('points a missing photos or offering item to its tab, and leaves submitting to the Go live card', () => {
+    const steps = nextSteps(createBusiness({ completeness: { score: 60, missing: [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }] } }), none)
+    expect(steps.find((step) => step.key === 'profile')?.tab).toBe('/photos')
+    expect(steps.map((step) => step.key)).not.toContain('publish')
+    expect(nextSteps(createBusiness({ completeness: { score: 90, missing: [{ key: 'offerings', label: 'Add at least one service or package' }] } }), none)
+      .find((step) => step.key === 'profile')?.tab).toBe('/services')
+  })
+})
+
+const ready = {
+  facebook_url: 'https://facebook.com/testpage',
+  categories: [{ slug: 'catering', name: 'Catering', is_primary: true, is_active: true, presentation: 'menu' as const }],
+  service_areas: [{ slug: 'kabankalan-city', name: 'Kabankalan City', type: 'city', province: 'Negros Occidental', is_active: true }],
+}
+
+describe('go live card', () => {
+  it('submits a ready draft for review from the dashboard, apart from the Verified badge', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness(ready))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/dashboard')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    expect(within(card).getByText(/An admin reviews your profile before it appears in search\. This is separate from the Verified badge\./)).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Submit for review' }))
+    await waitFor(() => expect(verificationApi.submitBusinessForReview).toHaveBeenCalledWith('01jfake0000000000000000001'))
+  })
+
+  it('lists what is missing on the Work tab and hides once the profile is published', async () => {
+    renderRoute('/supplier/test-supplier')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    expect(within(card).getByRole('link', { name: 'Choose a category' })).toHaveAttribute('href', '/supplier/test-supplier?edit=categories')
+    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+  })
+
+  it('is not shown for a published profile', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ ...ready, status: 'published' }))
+    renderRoute('/supplier/test-supplier/dashboard')
+    await screen.findByRole('region', { name: "What's next" })
+    expect(screen.queryByRole('region', { name: 'Go live' })).not.toBeInTheDocument()
+  })
+})
+
+describe('tab badges', () => {
+  it('counts new inquiries and unopened leads on the tabs, with an accessible name', async () => {
+    api.getLeads.mockResolvedValue(page(1))
+    renderRoute('/supplier/test-supplier')
+    expect(await screen.findByRole('tab', { name: 'Inquiries, 2 new' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Leads, 1 new' })).toBeInTheDocument()
+    expect(api.getLeads).toHaveBeenCalledWith('01jfake0000000000000000001', { status: 'delivered' })
+  })
+
+  it('shows no badge when nothing is new', async () => {
+    api.getInquiries.mockResolvedValue(page(0))
+    renderRoute('/supplier/test-supplier/dashboard')
+    // The next steps appear once both counts have loaded.
+    expect(await screen.findByText('Complete your profile (0% done)')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Inquiries' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Leads' })).toBeInTheDocument()
   })
 })
