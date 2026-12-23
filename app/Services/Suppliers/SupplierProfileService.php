@@ -3,6 +3,8 @@
 namespace App\Services\Suppliers;
 
 use App\Enums\LocationType;
+use App\Enums\PaymentStatus;
+use App\Enums\SubscriptionStatus;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
@@ -10,6 +12,7 @@ use App\Exceptions\ApiException;
 use App\Models\CategoryAttribute;
 use App\Models\EventType;
 use App\Models\Location;
+use App\Models\SubscriptionPayment;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
@@ -232,6 +235,10 @@ class SupplierProfileService
             $this->audit->record('supplier.deleted', $user, $supplier, changes: ['slug' => $supplier->slug, 'status' => $supplier->status->value]);
             // Saved photo links stop working too, as when one photo is deleted.
             $this->portfolio->makeAllFilesPrivate($supplier);
+            // A deleted business has no plan and no payment waiting (WP-4.2); the payment history stays.
+            $supplier->subscriptions()->current()->update(['status' => SubscriptionStatus::Expired, 'expired_at' => now()]);
+            $supplier->subscriptions()->where('status', SubscriptionStatus::PendingPayment)->update(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => now()]);
+            SubscriptionPayment::query()->where('supplier_id', $supplier->id)->where('status', PaymentStatus::Pending)->update(['status' => PaymentStatus::Void]);
             $supplier->delete();
         });
     }

@@ -6,6 +6,7 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as Router;
 use Tests\TestCase;
@@ -20,7 +21,7 @@ class AdminApiAccessTest extends TestCase
         $this->seed(RoleSeeder::class);
         config(['app.api_rate_limit' => 1000]); // more routes than one user may call in a minute
         // Without record lookup a made-up id reaches the permission check instead of a 404.
-        $this->withoutMiddleware(SubstituteBindings::class);
+        $this->withoutMiddleware([SubstituteBindings::class, ThrottleRequests::class]);
         $routes = collect(Router::getRoutes()->getRoutes())->filter(fn (Route $route): bool => str_starts_with($route->uri(), 'api/v1/admin/'));
         $this->assertGreaterThan(50, $routes->count());
         $call = fn (Route $route) => $this->json($route->methods()[0], '/'.preg_replace('/\{[^}]+\}/', 'x', $route->uri()));

@@ -5,7 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\PromoTemplateStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\SupplierStatus;
-use App\Models\AuditLog;
+use App\Models\PlatformSetting;
 use App\Models\PromoDesign;
 use App\Models\PromoTemplate;
 use App\Models\SubscriptionFeature;
@@ -15,9 +15,9 @@ use App\Models\SupplierCategory;
 use App\Models\SupplierPackage;
 use App\Models\SupplierSubscription;
 use App\Models\User;
+use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\Promo\PromoContentBuilder;
-use App\Services\Subscriptions\SubscriptionService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Database\QueryException;
@@ -66,14 +66,14 @@ class PromoStudioApiTest extends TestCase
 
     private function subscribe(array $state = []): SupplierSubscription
     {
-        $plan = SubscriptionPlan::firstOrCreate(['code' => 'test-paid'], ['name' => 'Test paid plan', 'is_public' => false]);
+        $plan = SubscriptionPlan::firstOrCreate(['code' => 'test-paid'], ['name' => 'Test paid plan', 'price_monthly' => 199, 'is_public' => false]);
         foreach (SubscriptionCatalogueSeeder::FREE_LIMITS as $key => $value) {
             $plan->limits()->firstOrCreate(['subscription_feature_id' => SubscriptionFeature::where('feature_key', $key)->value('id')],
                 ['value' => $key === 'promo.premium_templates' ? 'true' : $value]);
         }
         $subscription = new SupplierSubscription;
         $subscription->forceFill([
-            'supplier_id' => $this->supplier->id, 'subscription_plan_id' => $plan->id, 'status' => SubscriptionStatus::Active,
+            'supplier_id' => $this->supplier->id, 'subscription_plan_id' => $plan->id, 'status' => SubscriptionStatus::Active, 'price_amount' => 199, 'started_at' => now()->subMonth(),
             'current_period_start' => now()->subMonth(), 'current_period_end' => now()->addMonth(), ...$state,
         ])->save();
         app(EntitlementService::class)->flush();
@@ -151,21 +151,23 @@ class PromoStudioApiTest extends TestCase
         $this->postJson($this->url("/designs/{$id}/export"), ['format' => 'jpg'])->assertOk()->assertHeader('Content-Type', 'image/jpeg');
     }
 
-    public function test_access_follows_status_and_dates(): void
+    public function test_access_follows_the_subscription(): void
     {
+        $over = ['current_period_end' => now()->subMinute()];
         $cases = [
-            [true, ['status' => SubscriptionStatus::Cancelled, 'current_period_end' => now()->addDay()]],
-            [true, ['status' => SubscriptionStatus::PastDue, 'current_period_end' => now()->subDay(), 'grace_ends_at' => now()->addDays(6)]],
-            [false, ['status' => SubscriptionStatus::Active, 'current_period_end' => now()->subMinute()]],
-            [false, ['status' => SubscriptionStatus::Cancelled, 'current_period_end' => now()->subMinute()]],
-            [false, ['status' => SubscriptionStatus::PastDue, 'current_period_end' => now()->subDays(8), 'grace_ends_at' => now()->subDay()]],
-            [false, ['status' => SubscriptionStatus::PastDue, 'current_period_end' => now()->addDay(), 'grace_ends_at' => null]],
-            [false, ['status' => SubscriptionStatus::Expired, 'current_period_end' => now()->addMonth()]],
+            'running' => [true, []],
+            'cancelled, paid period still running' => [true, ['cancel_at_period_end' => true]],
+            'period over, in grace' => [true, $over],
+            'waiting for payment' => [false, ['status' => SubscriptionStatus::PendingPayment]],
+            'grace over' => [false, ['status' => SubscriptionStatus::PastDue, 'current_period_end' => now()->subDays(8), 'grace_ends_at' => now()->subDay()]],
+            'cancelled, paid period over' => [false, [...$over, 'cancel_at_period_end' => true]],
         ];
-        foreach ($cases as $i => [$expected, $state]) {
+        foreach ($cases as $case => [$expected, $state]) {
             SupplierSubscription::query()->delete();
             $this->subscribe($state);
-            $this->assertSame($expected, app(EntitlementService::class)->allows($this->supplier, 'promo.premium_templates'), "case {$i}");
+            $this->artisan('subscriptions:advance')->assertSuccessful();
+            app(EntitlementService::class)->flush();
+            $this->assertSame($expected, app(EntitlementService::class)->allows($this->supplier, 'promo.premium_templates'), $case);
         }
         $this->getJson($this->url())->assertOk()->assertJsonPath('data.access.premium', false)->assertJsonPath('data.access.plan.code', 'free')
             ->assertJsonPath('data.access.ended_at', fn ($value) => $value !== null);
@@ -177,7 +179,8 @@ class PromoStudioApiTest extends TestCase
         $premium = $this->template('premium');
         $id = $this->save($premium)->assertCreated()->json('data.id');
 
-        $subscription->forceFill(['current_period_end' => now()->subMinute()])->save();
+        $subscription->forceFill(['current_period_end' => now()->subMinute(), 'cancel_at_period_end' => true])->save();
+        $this->artisan('subscriptions:advance')->assertSuccessful();
         app(EntitlementService::class)->flush();
 
         $this->getJson($this->url('/designs'))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.locked', true)->assertJsonPath('data.0.content.headline', 'Garden weddings');
@@ -360,34 +363,35 @@ class PromoStudioApiTest extends TestCase
             DB::table('promo_template_events')->where('supplier_id', $this->supplier->id)->groupBy('type')->orderBy('type')->selectRaw('type, COUNT(*) AS n')->pluck('n', 'type')->all());
     }
 
-    public function test_activation_gives_access_and_leads_back_to_the_wanted_template(): void
+    public function test_a_new_plan_gives_access_and_leads_back_to_the_wanted_template(): void
     {
+        $this->subscribe()->delete(); // only makes the plan
+        $plan = SubscriptionPlan::where('code', 'test-paid')->sole();
         $premium = $this->template('premium');
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.access.checkout_url', null);
+        $plan->update(['is_public' => true]);
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.access.checkout_url', null); // no payment instructions yet
+        PlatformSetting::query()->updateOrCreate(['setting_key' => 'payment_instructions'], ['value' => 'Test only', 'value_type' => 'string']);
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.access.checkout_url', "/supplier/plan?business={$this->supplier->ulid}");
         $this->postJson($this->url("/templates/{$premium->ulid}/events"), ['type' => 'upgrade'])->assertNoContent();
-        $this->subscribe(['current_period_end' => now()->subDay()]); // makes the plan; already over
 
-        $this->artisan('subscriptions:activate', ['supplier' => $this->supplier->slug, 'plan' => 'test-paid', '--until' => now()->addMonth()->toDateString(), '--reason' => 'Test reference'])->assertSuccessful();
+        $billing = app(SubscriptionService::class);
+        $owner = $this->supplier->members()->firstOrFail();
+        $pay = fn (string $key) => $billing->confirm($billing->checkout($this->supplier, $owner, [
+            'plan_code' => 'test-paid', 'billing_interval' => 'monthly', 'method' => 'gcash_manual', 'payer_reference' => $key, 'idempotency_key' => str_repeat($key, 4),
+        ])[0], User::factory()->create());
+        $pay('first-payment');
 
-        app(EntitlementService::class)->flush();
         $this->getJson($this->url("/templates/{$premium->ulid}"))->assertOk()->assertJsonPath('data.allowed', true);
-        $link = $this->getJson('/api/v1/me/notifications')->assertOk()->json('data.0.link');
+        $ready = $owner->notifications()->get()->where('data.type', 'promo_premium_ready');
+        $this->assertCount(1, $ready);
+        $link = $ready->first()->data['link'];
         $this->assertStringContainsString("template={$premium->ulid}", $link);
         $this->assertStringContainsString("/supplier/{$this->supplier->slug}/promo?", (string) $this->get($link)->assertRedirect()->headers->get('Location'));
-        $this->assertSame('Test reference', AuditLog::where('action', 'subscription.activated')->sole()->reason);
 
-        // A renewal replaces the running subscription.
-        app(SubscriptionService::class)->activate($this->supplier, SubscriptionPlan::where('code', 'test-paid')->sole(), now()->addYear());
-        $this->assertSame(1, SupplierSubscription::query()->entitled()->count());
-    }
-
-    public function test_the_activation_command_refuses_bad_input(): void
-    {
-        $this->subscribe(['current_period_end' => now()->subDay()]);
-        $good = ['supplier' => $this->supplier->slug, 'plan' => 'test-paid', '--until' => now()->addMonth()->toDateString(), '--reason' => 'x'];
-        foreach ([['supplier' => 'nobody'], ['plan' => 'nothing'], ['plan' => 'free'], ['--until' => now()->subDays(2)->toDateString()], ['--until' => 'soon'], ['--reason' => '']] as $bad) {
-            $this->artisan('subscriptions:activate', [...$good, ...$bad])->assertFailed();
-        }
-        $this->assertSame(0, SupplierSubscription::query()->entitled()->count());
+        // A renewal is no reason for another notice.
+        $pay('second-payment');
+        $this->assertCount(1, $owner->notifications()->get()->where('data.type', 'promo_premium_ready'));
     }
 
     public function test_starting_content_never_invents_inclusions_and_always_fits(): void

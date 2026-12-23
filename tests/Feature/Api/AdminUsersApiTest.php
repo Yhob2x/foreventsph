@@ -23,7 +23,7 @@ class AdminUsersApiTest extends TestCase
     {
         parent::setUp();
         $this->seed(RoleSeeder::class);
-        $this->admin = $this->user('admin');
+        $this->admin = $this->user('admin', ['name' => 'Test Operator']); // a random name could match a search
     }
 
     private function user(string $role, array $attributes = []): User

@@ -30,16 +30,16 @@ class PromoTemplateController extends Controller
     {
         Gate::authorize('view', $supplier);
         $plan = $entitlements->planFor($supplier);
-        $latest = $supplier->subscriptions()->latest('id')->first();
+        $ended = $supplier->subscriptions()->whereNotNull('started_at')->latest('id')->first();
 
         return response()->json(['data' => [
             'access' => [
                 'premium' => $this->studio->hasPremium($supplier),
                 'plan' => ['code' => $plan->code, 'name' => $plan->name],
                 // A subscription that ran out, so the studio can say why saved premium designs are locked.
-                'ended_at' => $latest !== null && $plan->is_default ? ($latest->grace_ends_at ?? $latest->current_period_end)?->toISOString() : null,
-                // No checkout exists before Phase 4 (OD-04 to OD-06); the studio then says so instead of asking for money.
-                'checkout_url' => null,
+                'ended_at' => $plan->is_default ? ($ended?->expired_at ?? $ended?->cancelled_at)?->toISOString() : null,
+                // Null: the studio says premium is not open yet instead of asking for money.
+                'checkout_url' => $this->studio->checkoutUrl($supplier),
             ],
             'categories' => $supplier->categories()->where('is_active', true)->orderByPivot('sort_order')->get()->map(fn ($category) => ['slug' => $category->slug, 'name' => $category->name]),
             'photos' => $this->contents->photos($supplier)->map(function ($item) {

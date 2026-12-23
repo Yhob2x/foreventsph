@@ -5,6 +5,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { FeedCard } from '@/components/public/feed-card'
 import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
 import { PhotoViewer } from '@/components/public/photo-viewer'
+import { SupplierCard } from '@/components/public/supplier-card'
 import { ScrollRow } from '@/components/public/scroll-row'
 import { SupplierCardsSkeleton, WorkGridSkeleton } from '@/components/public/skeletons'
 import { SupplierResults } from '@/components/public/supplier-results'
@@ -15,6 +16,7 @@ import type { DiscoveryState } from '@/hooks/use-discovery'
 import { toApiError } from '@/lib/api'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
 import { getBestOf } from '@/lib/public/best-of'
+import { getFeatured } from '@/lib/public/featured'
 import { feedItems, type FeedItem, type FeedPage } from '@/lib/public/feed'
 import { scrollBehavior } from '@/lib/motion/reduced-motion'
 import { cn } from '@/lib/utils'
@@ -111,6 +113,31 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
   )
 }
 
+/**
+ * Labeled featured businesses (WP-4.4, OD-07) in their own strip above organic results. It never
+ * changes, filters or reorders the organic list; a featured business still appears in its normal place.
+ * Hidden while loading, on error and when there are none.
+ */
+function FeaturedStrip({ category, location }: { category?: string; location?: string }) {
+  const featured = useQuery({ queryKey: ['public-featured', category ?? '', location ?? ''], queryFn: () => getFeatured(category, location) })
+  const items = featured.data ?? []
+  if (items.length === 0) return null
+  return (
+    <section aria-labelledby="featured-heading" className="mb-8 rounded-xl border border-border p-4 sm:p-5">
+      <h3 id="featured-heading" className="font-bold">Featured suppliers</h3>
+      <p className="pb-4 text-sm text-muted-foreground">Paid placement on a foreventsPh plan. The results below keep their usual order.</p>
+      <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map(({ label, supplier }) => (
+          <li key={supplier.slug} className="grid gap-2">
+            <span className="w-fit rounded-full border border-foreground px-2 py-0.5 text-xs font-semibold">{label}</span>
+            <SupplierCard supplier={supplier} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** Suppliers tab: cards and paging. `empty` replaces the list when nothing is published here yet. */
 export function SupplierSection({ state, empty }: { state: DiscoveryState; empty?: ReactNode }) {
   const suppliers = useQuery({
@@ -129,6 +156,7 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
         empty
       ) : (
         <>
+          <FeaturedStrip category={state.supplierFilters.category} location={state.supplierFilters.location} />
           <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total === 1 ? '1 supplier' : `${suppliers.data.meta.total} suppliers`} found</p>
           <SupplierResults
             result={suppliers.data}

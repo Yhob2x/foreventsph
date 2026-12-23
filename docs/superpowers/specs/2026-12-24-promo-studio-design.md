@@ -14,7 +14,7 @@ Suppliers turn their real services, packages and public photos into square, port
 - A template is a drawn layout (`PromoComposition`) plus its own colours, display font, starting text, categories, shapes and season. Admins create templates by choosing a layout and setting the rest; a new layout is code.
 - Business name, logo, category, place, contacts and address come from the profile. Photos come only from the supplier's public work. Texts start from a real service or package where the template promotes one.
 - Without premium access: previews only, 720 px wide with a watermark. Saving, changing and exporting answer `403 PREMIUM_REQUIRED`.
-- Access follows the dates: active or cancelled until the period ends, failed payment until the grace period ends, then the Free plan.
+- Access follows the Phase 4 subscription: it lasts until the paid period ends (also when cancelled) or until the grace period after a missed renewal ends, then the Free plan applies.
 - When access ends, saved premium designs stay. They can be seen (watermarked) and deleted, and work again when access returns.
 - A template that is unpublished, out of season or changed to another tier leaves the library; designs already made with it keep working under its current tier.
 - Uploaded artwork stays on the private disk and is served to admins only.
@@ -22,4 +22,4 @@ Suppliers turn their real services, packages and public photos into square, port
 
 ## Not built, and why
 - **Testimonial template:** genuine reviews do not exist before Phase 5 (BR-260).
-- **Checkout, paid plans and prices:** OD-04, OD-05 and OD-06 are open. `SubscriptionService::activate()` is the one place a confirmed payment has to call; until then the operator uses `php artisan subscriptions:activate`.
+- **Payments and plans** belong to Phase 4 (WP-4.1, WP-4.2), which landed while this was built. This work only adds the plan feature `promo.premium_templates` (off on every plan until the owner turns it on), a link to the plan page, and a notice that leads back to the wanted template.

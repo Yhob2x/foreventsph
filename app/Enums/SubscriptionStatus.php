@@ -2,13 +2,12 @@
 
 namespace App\Enums;
 
-/** State of a supplier's paid plan (MASTER_BLUEPRINT §10.4). Access also depends on the dates, see SupplierSubscription. */
+/** A supplier's paid plan period (MASTER_BLUEPRINT §10.4, WP-4.2). Only active and past_due grant the plan. */
 enum SubscriptionStatus: string
 {
+    case PendingPayment = 'pending_payment';
     case Active = 'active';
-    /** Payment failed: the plan keeps working until the grace period ends. */
     case PastDue = 'past_due';
-    /** Cancelled: the plan keeps working until the end of the paid period. */
     case Cancelled = 'cancelled';
     case Expired = 'expired';
 }

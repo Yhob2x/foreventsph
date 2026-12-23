@@ -230,6 +230,28 @@ final class PortfolioService
         PortfolioAlbum::query()->where('cover_portfolio_item_id', $item->id)->update(['cover_portfolio_item_id' => null]);
     }
 
+    /**
+     * After the plan changes (§10.4, WP-4.2): in sort order, the first {limit} photos that use the cap are visible and the
+     * rest of the visible ones become hidden_by_plan. Nothing is deleted; plan-hidden photos come back when the limit
+     * allows. Call inside the transaction, after locking the supplier row.
+     */
+    public function applyPhotoCap(Supplier $locked): void
+    {
+        $limit = $this->entitlements->limit($locked, 'portfolio.max_photos');
+        $items = $locked->portfolioItems()->countsTowardPhotoCap()->orderBy('sort_order')->orderBy('id')->get(['id', 'visibility']);
+        $keep = $limit === null ? $items : $items->take($limit);
+        $over = $limit === null ? collect() : $items->slice($limit);
+
+        $restore = $keep->where('visibility', PortfolioItemVisibility::HiddenByPlan)->pluck('id');
+        $hide = $over->where('visibility', PortfolioItemVisibility::Visible)->pluck('id');
+        if ($restore->isNotEmpty()) {
+            PortfolioItem::query()->whereKey($restore)->update(['visibility' => PortfolioItemVisibility::Visible]);
+        }
+        if ($hide->isNotEmpty()) {
+            PortfolioItem::query()->whereKey($hide)->update(['visibility' => PortfolioItemVisibility::HiddenByPlan]);
+        }
+    }
+
     /** Call inside the transaction, after locking the supplier row (invariant I-03). */
     private function assertUnderPhotoCap(Supplier $locked, string $field, string $message): void
     {

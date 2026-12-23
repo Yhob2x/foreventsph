@@ -124,7 +124,7 @@ describe('Promo Studio template preview', () => {
     expect(dialog).not.toHaveTextContent(/₱\d.*month/)
 
     await user.click(within(dialog).getByRole('button', { name: 'I want premium access' }))
-    expect(await within(dialog).findByText(/Paid plans are not open yet/)).toHaveFocus()
+    expect(await within(dialog).findByText(/Premium templates are not open yet/)).toHaveFocus()
     expect(server.recordPromoEvent.mock.calls).toEqual([[business, 'prem1', 'view'], [business, 'prem1', 'upgrade']])
   })
 

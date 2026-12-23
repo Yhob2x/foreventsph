@@ -1,0 +1,221 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
+import * as authApi from '@/lib/auth/api'
+import * as billing from '@/lib/admin/billing'
+import * as taxonomy from '@/lib/taxonomy/api'
+import { createMe } from '../fixtures/me'
+import { renderRoute } from '../support/render-with-providers'
+
+vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
+vi.mock('@/lib/admin/billing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/admin/billing')>()),
+  getPlans: vi.fn(), updatePlan: vi.fn(), updateBillingSettings: vi.fn(),
+  listPayments: vi.fn(), confirmPayment: vi.fn(), rejectPayment: vi.fn(), refundPayment: vi.fn(),
+  listSubscriptions: vi.fn(), extendSubscription: vi.fn(), endSubscription: vi.fn(), grantSubscription: vi.fn(),
+  listFeatured: vi.fn(), createFeatured: vi.fn(), endFeatured: vi.fn(),
+}))
+vi.mock('@/lib/taxonomy/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/taxonomy/api')>()), listTaxonomy: vi.fn(), listAdminLocations: vi.fn() }))
+
+const api = vi.mocked(billing)
+const limits = { 'portfolio.max_photos': '12', 'service_areas.max': '3', 'analytics.level': 'basic', 'featured.eligible': 'false' }
+const catalogue: billing.PlanCatalogue = {
+  plans: [
+    { code: 'free', name: 'Free', description: null, price_monthly: '0.00', price_annual: null, is_default: true, is_active: true, is_public: true, sort_order: 10, current_subscribers: 0, limits },
+    { code: 'pro', name: 'Pro', description: null, price_monthly: '199.00', price_annual: null, is_default: false, is_active: true, is_public: false, sort_order: 20, current_subscribers: 2, limits: { ...limits, 'service_areas.max': '10' } },
+  ],
+  features: [
+    { key: 'portfolio.max_photos', name: 'Portfolio photos', type: 'integer', allowed_values: null },
+    { key: 'service_areas.max', name: 'Service areas', type: 'integer', allowed_values: null },
+    { key: 'analytics.level', name: 'Analytics level', type: 'enum', allowed_values: ['basic', 'standard', 'advanced'] },
+    { key: 'featured.eligible', name: 'Eligible for featured placement', type: 'boolean', allowed_values: null },
+  ],
+  settings: { payment_instructions: null, subscription_grace_days: 7 },
+}
+const shop = { name: 'Bloom Studio', slug: 'bloom-studio', id: '01jsupp0000000000000000001' }
+const payment = (id: string, status: billing.AdminPayment['status']): billing.AdminPayment => ({
+  id, plan: { code: 'pro', name: 'Pro' }, billing_interval: 'monthly', amount: '199.00', status, method: 'gcash_manual', payer_reference: 'GC-12345',
+  period_start: null, period_end: null, reject_reason: null, refunded_amount: '0.00', refund_reason: null, created_at: '2026-12-20T02:00:00Z', confirmed_at: null, supplier: shop,
+})
+const subscription: billing.AdminSubscription = {
+  id: '01jsub00000000000000000001', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00',
+  current_period_start: '2026-12-01T00:00:00Z', current_period_end: '2027-01-01T00:00:00Z', grace_ends_at: null, cancel_at_period_end: false, granted: false,
+  supplier: { name: shop.name, slug: shop.slug },
+}
+const page = <T,>(data: T[]) => ({ data, meta: { current_page: 1, last_page: 1, per_page: 50, total: data.length } })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
+  api.getPlans.mockResolvedValue(catalogue)
+  api.listPayments.mockResolvedValue(page([payment('01jpay00000000000000000001', 'pending'), payment('01jpay00000000000000000002', 'confirmed')]))
+  api.listSubscriptions.mockResolvedValue(page([subscription]))
+  api.listFeatured.mockResolvedValue([])
+})
+
+describe('admin plans', () => {
+  it('saves a plan and keeps the default plan free and offered', async () => {
+    const user = userEvent.setup()
+    api.updatePlan.mockResolvedValue(catalogue)
+    renderRoute('/admin/plans')
+    const free = await screen.findByRole('region', { name: 'Free' })
+    expect(within(free).getByLabelText('Monthly price (₱)')).toBeDisabled()
+    expect(within(free).getByLabelText('Offered to suppliers')).toBeDisabled()
+    expect(within(free).getByLabelText('Active')).toBeDisabled()
+
+    const pro = screen.getByRole('region', { name: 'Pro' })
+    expect(within(pro).getByText('2 current subscribers')).toBeInTheDocument()
+    const price = within(pro).getByLabelText('Monthly price (₱)')
+    await user.clear(price)
+    await user.type(price, '249')
+    await user.click(within(pro).getByLabelText('Offered to suppliers'))
+    const photos = within(pro).getByLabelText('Portfolio photos')
+    await user.clear(photos)
+    await user.type(photos, '30')
+    await user.selectOptions(within(pro).getByLabelText('Analytics level'), 'standard')
+    await user.click(within(pro).getByRole('button', { name: 'Save Pro' }))
+
+    await waitFor(() => expect(api.updatePlan).toHaveBeenCalledWith('pro', expect.objectContaining({
+      price_monthly: '249', is_public: true, is_active: true, price_annual: null,
+      limits: { ...limits, 'service_areas.max': '10', 'portfolio.max_photos': '30', 'analytics.level': 'standard' },
+    })))
+    expect(await screen.findByText('Pro saved.')).toBeInTheDocument()
+  })
+
+  it('saves the payment instructions the admin enters', async () => {
+    const user = userEvent.setup()
+    api.updateBillingSettings.mockResolvedValue(catalogue)
+    renderRoute('/admin/plans')
+    const box = await screen.findByLabelText('Payment instructions')
+    expect(box).toHaveValue('')
+    await user.type(box, 'GCash 0917 000 0000')
+    await user.click(screen.getByRole('button', { name: 'Save payments setup' }))
+    expect(api.updateBillingSettings).toHaveBeenCalledWith({ payment_instructions: 'GCash 0917 000 0000', subscription_grace_days: 7 })
+  })
+})
+
+describe('admin payments', () => {
+  it('confirms with an optional note and rejects only with a reason', async () => {
+    const user = userEvent.setup()
+    api.confirmPayment.mockResolvedValue(payment('01jpay00000000000000000001', 'confirmed'))
+    api.rejectPayment.mockResolvedValue(payment('01jpay00000000000000000001', 'failed'))
+    renderRoute('/admin/payments')
+    expect(await screen.findAllByText('GC-12345')).toHaveLength(2)
+    expect(api.listPayments).toHaveBeenCalledWith('pending', 1)
+
+    await user.click(screen.getByRole('button', { name: 'Confirm payment from Bloom Studio' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Confirm payment' })
+    await user.click(within(confirm).getByRole('button', { name: 'Confirm payment' }))
+    expect(api.confirmPayment).toHaveBeenCalledWith('01jpay00000000000000000001', '')
+    expect(await screen.findByText('Confirmed the Pro payment from Bloom Studio.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Reject payment from Bloom Studio' }))
+    const reject = await screen.findByRole('dialog', { name: 'Reject payment' })
+    const button = within(reject).getByRole('button', { name: 'Reject payment' })
+    expect(button).toBeDisabled()
+    await user.type(within(reject).getByLabelText('Reason'), 'No such GCash reference.')
+    await user.click(button)
+    expect(api.rejectPayment).toHaveBeenCalledWith('01jpay00000000000000000001', 'No such GCash reference.')
+
+    await user.click(screen.getByRole('button', { name: 'Rejected' }))
+    await waitFor(() => expect(api.listPayments).toHaveBeenLastCalledWith('failed', 1))
+  })
+
+  it('reuses the refund key on retry and makes a new one for a new refund', async () => {
+    const user = userEvent.setup()
+    api.refundPayment
+      .mockRejectedValueOnce(new ApiError({ message: 'Network error', status: null, code: 'NETWORK_ERROR' }))
+      .mockResolvedValue(payment('01jpay00000000000000000002', 'partially_refunded'))
+    renderRoute('/admin/payments')
+    await user.click(await screen.findByRole('button', { name: 'Refund payment from Bloom Studio' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Refund payment' })
+    const amount = within(dialog).getByLabelText(/Amount/)
+    expect(amount).toHaveValue(199)
+    await user.clear(amount)
+    await user.type(amount, '100')
+    await user.type(within(dialog).getByLabelText('Reason'), 'Paid twice by mistake.')
+    await user.click(within(dialog).getByRole('button', { name: 'Record refund' }))
+    expect(await within(dialog).findByText('Network error')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Record refund' }))
+    await waitFor(() => expect(api.refundPayment).toHaveBeenCalledTimes(2))
+
+    const [first, second] = api.refundPayment.mock.calls
+    expect(first[1]).toEqual({ amount: '100', reason: 'Paid twice by mistake.', idempotency_key: expect.any(String) })
+    expect(second[1].idempotency_key).toBe(first[1].idempotency_key)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Refund payment from Bloom Studio' }))
+    const again = await screen.findByRole('dialog', { name: 'Refund payment' })
+    await user.type(within(again).getByLabelText('Reason'), 'Second refund here.')
+    await user.click(within(again).getByRole('button', { name: 'Record refund' }))
+    await waitFor(() => expect(api.refundPayment).toHaveBeenCalledTimes(3))
+    expect(api.refundPayment.mock.calls[2][1].idempotency_key).not.toBe(first[1].idempotency_key)
+  })
+})
+
+describe('admin subscriptions', () => {
+  it('extends a plan by days with a reason', async () => {
+    const user = userEvent.setup()
+    api.extendSubscription.mockResolvedValue({ ...subscription, current_period_end: '2027-01-15T00:00:00Z' })
+    renderRoute('/admin/payments')
+    await user.click(await screen.findByRole('button', { name: 'Extend Bloom Studio' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Extend plan' })
+    const days = within(dialog).getByLabelText('Days to add')
+    await user.clear(days)
+    await user.type(days, '14')
+    await user.type(within(dialog).getByLabelText('Reason'), 'Outage on our side.')
+    await user.click(within(dialog).getByRole('button', { name: 'Extend' }))
+    expect(api.extendSubscription).toHaveBeenCalledWith(subscription.id, 14, 'Outage on our side.')
+    expect(await screen.findByText('Extended Bloom Studio to 15 Jan 2027.')).toBeInTheDocument()
+  })
+
+  it('gives a paid plan to a business by its address', async () => {
+    const user = userEvent.setup()
+    api.grantSubscription.mockResolvedValue(subscription)
+    renderRoute('/admin/payments')
+    const form = await screen.findByRole('form', { name: 'Give a plan' })
+    await waitFor(() => expect(within(form).getByLabelText('Plan')).toHaveValue('pro'))
+    expect(within(form).queryByRole('option', { name: 'Free' })).not.toBeInTheDocument()
+    await user.type(within(form).getByLabelText('Business address'), 'https://foreventsph.test/suppliers/bloom-studio')
+    await user.type(within(form).getByLabelText('Reason'), 'Launch partner.')
+    await user.click(within(form).getByRole('button', { name: 'Give plan' }))
+    expect(api.grantSubscription).toHaveBeenCalledWith({ supplier: 'bloom-studio', plan_code: 'pro', days: 30, reason: 'Launch partner.' })
+    expect(await screen.findByText('Gave Pro to Bloom Studio.')).toBeInTheDocument()
+  })
+})
+
+describe('admin featured', () => {
+  const placement: billing.FeaturedPlacement = {
+    id: '01jfeat00000000000000000001', supplier: { name: shop.name, slug: shop.slug }, category: { name: 'Photography', slug: 'photography' }, location: null,
+    starts_at: '2026-12-24T02:00:00Z', ends_at: '2026-12-31T02:00:00Z', label: 'Featured',
+  }
+
+  it('schedules a placement in Manila time and ends one', async () => {
+    const user = userEvent.setup()
+    vi.mocked(taxonomy.listTaxonomy).mockResolvedValue([{ slug: 'photography', name: 'Photography', description: null, icon_key: null, presentation: 'gallery', is_active: true, sort_order: 1, supplier_count: 1, updated_at: null }] satisfies taxonomy.AdminCategory[] as never)
+    vi.mocked(taxonomy.listAdminLocations).mockResolvedValue([])
+    api.createFeatured.mockResolvedValue(placement)
+    api.listFeatured.mockResolvedValueOnce([]).mockResolvedValue([placement])
+    api.endFeatured.mockResolvedValue(placement)
+    renderRoute('/admin/featured')
+    expect(await screen.findByText('No featured places are live or scheduled.')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Business address'), 'bloom-studio')
+    await user.selectOptions(await screen.findByLabelText('Category (optional)'), await screen.findByRole('option', { name: 'Photography' }))
+    await user.type(screen.getByLabelText('Starts (Manila time)'), '2026-12-24T10:00')
+    await user.type(screen.getByLabelText('Ends (Manila time)'), '2026-12-31T10:00')
+    await user.selectOptions(screen.getByLabelText('Label'), 'Sponsored')
+    await user.click(screen.getByRole('button', { name: 'Schedule' }))
+    expect(api.createFeatured).toHaveBeenCalledWith({
+      supplier: 'bloom-studio', category: 'photography', location: null,
+      starts_at: '2026-12-24T10:00:00+08:00', ends_at: '2026-12-31T10:00:00+08:00', label: 'Sponsored',
+    })
+
+    await user.click(await screen.findByRole('button', { name: 'End featured place of Bloom Studio' }))
+    const dialog = await screen.findByRole('dialog', { name: 'End featured place' })
+    await user.click(within(dialog).getByRole('button', { name: 'End now' }))
+    expect(api.endFeatured).toHaveBeenCalledWith(placement.id)
+    expect(await screen.findByText('Ended the featured place of Bloom Studio.')).toBeInTheDocument()
+  })
+})

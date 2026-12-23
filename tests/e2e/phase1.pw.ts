@@ -561,8 +561,9 @@ test('E2E-14 a Free supplier makes, saves and downloads a free promo, and only p
   const premium = await openTemplate(page, 'Grand Hall')
   await expect(premium.getByRole('heading', { name: 'This template needs premium access' })).toBeVisible()
   await expect(premium.getByRole('button', { name: 'Use this template' })).toHaveCount(0)
-  await premium.getByRole('button', { name: 'I want premium access' }).click()
-  await expect(premium.getByText(/Paid plans are not open yet/)).toBeVisible()
+  await premium.getByRole('button', { name: 'Upgrade to premium' }).click()
+  await expect(page).toHaveURL(/\/supplier\/sample-studio\/plan/)
+  await expect(page.getByText('All premium templates in Promo Studio').first()).toBeVisible()
 })
 
 test('E2E-15 a supplier with a paid plan saves and downloads a premium promo', async ({ page }) => {

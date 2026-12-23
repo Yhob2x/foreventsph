@@ -483,7 +483,7 @@ Test coverage: `tests/Feature/Api/PublicSupplierDiscoveryApiTest.php` covers pub
 
 **Profile views and Messenger opens — implemented (WP-2.8).** `POST /suppliers/{slug}/views` (throttle `views`) and `POST /suppliers/{slug}/contact-clicks` (throttle `contact-clicks`, 60/min) → `204`, public, no body; `404` unless the supplier is publicly eligible. At most one per visitor, per supplier, per kind, per day, with the same visitor hash as photo views (`supplier_profile_views`, pruned after 2 days); only a newly counted row adds one to `supplier_daily_stats.profile_views` or `contact_clicks` (kept 13 months). Not counted: the supplier's own members, platform admins and detectable bots (user agent matches a short crawler list, or is empty). The share preview page (`/share/suppliers/{slug}`) never counts. The profile page sends one view per load; the inquiry dialog sends a Messenger open when it opens Messenger and when **Open Messenger** is used. Tests: `tests/Feature/Api/SupplierStatsApiTest.php`.
 
-**Supplier dashboard numbers — implemented (WP-2.8).** `GET /supplier/businesses/{supplier}/stats?days=30` (supplier role, members only; others `404`, guests `401`). `days` defaults to 30; on `analytics.level = basic` (Free) any other value is `422` "Your plan shows the last 30 days.". `200 { data: { days, current: { profile_views, photo_views, contact_clicks, inquiries: { total, new, viewed, responded, closed } }, previous: { same shape }, saves, appreciations } }`. `current` is the last `days` days including today, `previous` the `days` before that. View and open counts come from `supplier_daily_stats`; inquiries are counted live by status and created date, excluding spam-flagged inquiries and outcome `spam` (BR-273); `saves` (favorites) and `appreciations` (sum over the supplier's photos) are current totals. Counts only, no personal data.
+**Supplier dashboard numbers — implemented (WP-2.8).** `GET /supplier/businesses/{supplier}/stats?days=30` (supplier role, members only; others `404`, guests `401`). `days` defaults to 30; on `analytics.level = basic` (Free) any other value is `422` "Your plan shows the last 30 days."; `standard` allows 30 or 90, `advanced` 30, 90 or 365 (WP-4.2, P4-6). `200 { data: { days, current: { profile_views, photo_views, contact_clicks, inquiries: { total, new, viewed, responded, closed } }, previous: { same shape }, saves, appreciations } }`. `current` is the last `days` days including today, `previous` the `days` before that. View and open counts come from `supplier_daily_stats`; inquiries are counted live by status and created date, excluding spam-flagged inquiries and outcome `spam` (BR-273); `saves` (favorites) and `appreciations` (sum over the supplier's photos) are current totals. Counts only, no personal data.
 
 **Portfolio feed — implemented (WP-1.15).** `GET /portfolio` (public, route `portfolio.feed`). Query: `category` (active category slug, optional), `exclude_supplier` (supplier slug to leave out, optional; More Like This, WP-2.2), `q`, `location`, `event`, `max_price`, `verified` (WP-2.2b: same rules as `GET /suppliers`; a photo matches when its supplier matches; an unknown location returns no photos; the SPA's `/explore` now redirects to `/?view=suppliers`), `per_page` (1–48, default 24), `cursor`. Returns approved, visible portfolio images with ready public variants from publicly eligible suppliers, with suppliers taking turns: first the newest photo of every matching supplier, then everyone's second newest, and so on, also across pages; every turn starts with the supplier whose newest photo is the most recent (default order only; a chosen `sort` and `curated` are untouched). A photo published while someone scrolls moves that supplier's photos one turn later, so clients drop repeated ids; one that is hidden or deleted moves them one turn earlier, so a photo can be missed until the next visit. A `cursor` from another order gives `422`:
 `200 { data: [{ id (ULID), caption, alt_text, image: { url (card WebP), width, height, large_url, srcset }, appreciations, views, appreciated, supplier: { slug, name, logo_url, category } }], meta: { next_cursor, per_page } }`. WP-2.3: `appreciations` and `views` are real counts (display only, never ordering); `appreciated` is true only for the signed-in visitor who appreciated the photo. Public supplier payloads (list, by category/location, detail) add `appreciations` and `views` (sums over public photos), `saves` (total favorites, aggregate only) and `preview_photos: [{ url, srcset }]` (newest four); detail `portfolio[]` items add `appreciations`, `views`, `appreciated`, and `srcset` (WP-2.3a). `srcset` is an HTML srcset string built from the processed `thumb`/`card`/`large` WebP variants with their real widths (e.g. `…/thumb.webp 400w, …/card.webp 800w, …/large.webp 1600w`), or `null`; no disk, path or original leaves the server (`tests/Feature/Api/ResponsiveImageFieldsApiTest.php`). Same allowlist rules as above: no sequential ids, private paths or moderation fields. Tests: `tests/Feature/Api/PortfolioFeedApiTest.php`.
@@ -734,11 +734,51 @@ Database channel on the existing `notifications` table; **no email** (OD-16 open
 - `403` for your own account, or for an admin account without `admins.manage`. `409 USER_STATUS_CHANGED` when the account is not in the expected state, including accounts deleted by their owner.
 - Suspension ends the person's sessions at their next request. It does not hide their business; suspend that separately.
 
-### 5.19 Promo Studio — implemented (WP-2.15)
+### 5.19 Plans, subscriptions, manual payments and featured placements — implemented (WP-4.1, WP-4.2, WP-4.4)
+
+Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1…P4-10 in `docs/superpowers/plans/2026-12-23-phase-4-monetization.md`. No payment gateway (WP-4.3): the supplier pays outside foreventsPh using the admin's payment instructions, then submits the reference; an admin confirms.
+
+**Supplier** (`/supplier/businesses/{supplier}`; members read, owner only for changes, others `403`):
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/billing` | — | `200 { data: { current: Subscription\|null, current_plan: {code,name}, pending_payment: Payment\|null, plans: PlanOffer[], payment_instructions: string\|null, payments: Payment[] (last 20), can_manage } }` |
+| POST | `/billing/checkout` | `plan_code`, `billing_interval` (`monthly`\|`annual`), `method` (`gcash_manual`\|`bank_transfer_manual`), `payer_reference` (4–100), `idempotency_key` (16–64) | `201 { data: Payment }`; same key again `200` with the same payment; `409 PAYMENT_PENDING`; `422` when payments are not open (no instructions), the plan is not offered or is the default, or there is no price for the interval; suspended business `409`. Throttle 10/min |
+| POST | `/billing/payments/{payment}/withdraw` | — | `200 { data: Payment }` (pending → `void`); `409 PAYMENT_NOT_PENDING` |
+| POST | `/billing/cancel`, `/billing/resume` | — | `200 { data: Subscription }`; `409 NO_PAID_SUBSCRIPTION` |
+
+`Subscription { id, plan {code,name}, status (pending_payment|active|past_due|cancelled|expired), billing_interval, price_amount, current_period_start, current_period_end, grace_ends_at, cancel_at_period_end, granted }`. `Payment { id, plan, billing_interval, amount, status (pending|confirmed|failed|refunded|partially_refunded|void), method, payer_reference, period_start, period_end, reject_reason, refunded_amount, refund_reason, created_at, confirmed_at }`; admins also get `supplier {name, slug, id}` and `notes`. `PlanOffer { code, name, description, price_monthly, price_annual, is_default, is_current, limits { portfolio_photos, service_areas (null = unlimited), analytics_level, featured_eligible } }`.
+
+**Rules.** Entitlements come from the `active` or `past_due` subscription, else the default plan (§10.3). A new plan starts on confirmation and runs one month (or a year); the old one is cancelled, with no credit (P4-4). Paying for the same plan again extends from the period end (P4-5). `subscriptions:advance` (hourly): period end → `cancelled` (cancel requested), `expired` (granted, or 0 grace days) or `past_due` with `grace_ends_at` (`subscription_grace_days`, default 7); grace end → `expired`. Every plan change re-applies the photo limit: in sort order the first N photos stay visible, the rest become `hidden_by_plan`, nothing is deleted (§10.4). Analytics periods: basic 30, standard 30/90, advanced 30/90/365 days (`GET /stats?days=`). Deleting a business expires its plan and voids a waiting payment; payment history stays.
+
+**Admin** (`plans.manage`, `payments.manage`, `featured.manage`):
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/admin/plans` | — | `200 { data: { plans[] (with limits by feature key, current_subscribers), features[], settings { payment_instructions, subscription_grace_days } } }` |
+| PATCH | `/admin/plans/{code}` | any of `name`, `description`, `price_monthly`, `price_annual`, `is_active`, `is_public`, `sort_order`, `limits { feature_key: value }` | `200` same as GET; `422` for a bad value or when the default plan would be hidden, deactivated or priced. A changed photo limit is re-applied to that plan's businesses (queued). Audited `plan.updated` |
+| PATCH | `/admin/billing-settings` | `payment_instructions` (≤2000), `subscription_grace_days` (0–60) | `200` same as GET. Audited |
+| GET | `/admin/payments?status=pending\|confirmed\|failed\|refunded\|all` | — | `200` paginated `Payment[]` (pending oldest first) |
+| POST | `/admin/payments/{payment}/confirm` | `note?` | `200 { data: Payment }`; confirming twice changes nothing; `409` if not pending |
+| POST | `/admin/payments/{payment}/reject` | `reason` (5–255) | `200`; the supplier sees the reason |
+| POST | `/admin/payments/{payment}/refund` | `amount`, `reason`, `idempotency_key` | `200`; same key recorded once; `422` above the remaining amount. Does not end the plan |
+| GET | `/admin/subscriptions?q=&status=current\|all` | — | `200` paginated `Subscription[]` with `supplier` |
+| POST | `/admin/subscriptions/{subscription}/extend` | `days` (1–366), `reason` | `200` |
+| POST | `/admin/subscriptions/{subscription}/end` | `reason` | `200` (→ `expired`) |
+| POST | `/admin/subscriptions/grant` | `supplier` (slug), `plan_code`, `days`, `reason` | `201` (price 0, no grace); `409 SUBSCRIPTION_EXISTS` |
+| GET | `/admin/featured?status=upcoming\|all` | — | `200 { data: Placement[] }` |
+| POST | `/admin/featured` | `supplier` (slug), `category?`, `location?` (slugs), `starts_at`, `ends_at`, `label` (`Featured`\|`Sponsored`) | `201`; `422` unless the business is public and its plan has `featured.eligible`, or when 3 placements with the same category and place overlap, or the business already has one there |
+| POST | `/admin/featured/{placement}/end` | — | `200` |
+
+Payments are recorded in `subscription_payments` with an append-only `payment_transactions` ledger (charge on confirm, one row per refund). Audit actions: `payment.submitted|withdrawn|confirmed|rejected|refunded`, `subscription.replaced|cancel_requested|resumed|extended|ended|granted|past_due|cancelled|expired`, `billing.settings_updated`, `featured.created|ended`. Notices (in-app): payment confirmed or not, plan needs renewal, plan ended, plan given; they link to `/supplier/plan`.
+
+**Public.** `GET /featured?category=&location=` → `200 { data: [{ label, supplier: PublicSupplier }] }`, at most 3, live now, scoped to the filters (no category filter = placements without a category). Shown in a labeled strip above organic results; organic order and membership never change (§2.2). Unknown or inactive filter → empty list.
+
+### 5.20 Promo Studio — implemented (WP-2.15)
 
 Supplier members only (`404` for others), under `/supplier/businesses/{supplier}/promo`:
 
-- `GET /`: `access` (`premium`, `plan`, `ended_at`, `checkout_url`: null until payments exist), the supplier's `categories`, public `photos`, `offers` (services and packages as ready text), `profile`, text `limits`.
+- `GET /`: `access` (`premium`, `plan`, `ended_at`, `checkout_url`: the plan page, or null while no offered plan includes premium templates or no payment instructions are set), the supplier's `categories`, public `photos`, `offers` (services and packages as ready text), `profile`, text `limits`.
 - `GET /templates`: every template that is published and in season. `GET /templates/{template}` adds `allowed` and `defaults` (starting content). Layout settings, artwork and file paths are never returned.
 - `POST /templates/{template}/preview`: `{ ratio, content }`, returns a 720 px JPEG, watermarked without access.
 - `POST /templates/{template}/events`: `{ type: view | select | upgrade }`, `204`. Creations and exports are recorded by the server.
@@ -756,7 +796,7 @@ Admin, `can:promo-templates.manage`, under `/admin/promo`:
 - `POST|DELETE /templates/{template}/preview-image`, `GET|POST|DELETE /templates/{template}/artwork`: field `image`, JPG, PNG or WebP, 8 MB and 6000 px a side at most, stored again as JPEG on the private disk.
 - `GET|POST /collections`, `PATCH|DELETE /collections/{collection}` (`409 COLLECTION_IN_USE` while it has templates).
 
-Notification: `subscription.activated`. Tests: `PromoStudioApiTest`, `AdminPromoTemplatesApiTest`, `PromoTemplateSeedTest`.
+Notification: `promo_premium_ready`, once a new plan (not a renewal) gives access to a premium template the supplier asked for in the last three months. `GET …/billing` lists `limits.premium_templates` per plan. Tests: `PromoStudioApiTest`, `AdminPromoTemplatesApiTest`, `PromoTemplateSeedTest`.
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 

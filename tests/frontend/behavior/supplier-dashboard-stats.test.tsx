@@ -52,7 +52,7 @@ describe('supplier dashboard numbers (WP-2.8)', () => {
   it('shows a friendly line when there are no numbers yet', async () => {
     renderRoute('/supplier/test-supplier/dashboard')
     expect(await screen.findByText('Numbers appear here once customers visit your profile.')).toBeInTheDocument()
-    expect(getSupplierStats).toHaveBeenCalledWith('01jfake0000000000000000001')
+    expect(getSupplierStats).toHaveBeenCalledWith('01jfake0000000000000000001', 30)
   })
 
   it('hides empty cards, shows the inquiry breakdown and compares only with a real previous number', async () => {

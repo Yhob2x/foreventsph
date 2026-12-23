@@ -1,0 +1,423 @@
+<?php
+
+namespace App\Services\Billing;
+
+use App\Enums\BillingInterval;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
+use App\Enums\PaymentTransactionType;
+use App\Enums\SubscriptionStatus;
+use App\Enums\SupplierStatus;
+use App\Exceptions\ApiException;
+use App\Models\PaymentTransaction;
+use App\Models\PlatformSetting;
+use App\Models\SubscriptionPayment;
+use App\Models\SubscriptionPlan;
+use App\Models\Supplier;
+use App\Models\SupplierSubscription;
+use App\Models\User;
+use App\Notifications\InAppNotice;
+use App\Services\Entitlements\EntitlementService;
+use App\Services\Promo\PromoStudioService;
+use App\Services\Suppliers\PortfolioService;
+use App\Support\Audit\AuditLogger;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Subscriptions with manual payment confirmation (WP-4.2, MASTER_BLUEPRINT §10.4, plan 2026-12-23-phase-4).
+ * Every change runs in one transaction under the supplier row lock, is audited, and re-applies the photo cap.
+ */
+class SubscriptionService
+{
+    public const INSTRUCTIONS_KEY = 'payment_instructions';
+
+    public const GRACE_KEY = 'subscription_grace_days';
+
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly EntitlementService $entitlements,
+        private readonly PortfolioService $portfolio,
+        private readonly PromoStudioService $promo,
+    ) {}
+
+    public static function paymentInstructions(): string
+    {
+        return trim((string) PlatformSetting::valueOf(self::INSTRUCTIONS_KEY, ''));
+    }
+
+    public static function graceDays(): int
+    {
+        return max(0, (int) PlatformSetting::valueOf(self::GRACE_KEY, 7));
+    }
+
+    public static function current(Supplier $supplier): ?SupplierSubscription
+    {
+        return $supplier->subscriptions()->current()->with('plan')->first();
+    }
+
+    /**
+     * The supplier paid outside the platform and sends the reference (P4-3). Same plan as the current paid
+     * subscription = renewal (P4-5); another plan = a new subscription that starts on confirmation (P4-4).
+     *
+     * @param  array{plan_code: string, billing_interval: string, method: string, payer_reference: string, idempotency_key: string}  $data
+     * @return array{0: SubscriptionPayment, 1: bool} the payment and whether it was created now
+     */
+    public function checkout(Supplier $supplier, User $user, array $data): array
+    {
+        return DB::transaction(function () use ($supplier, $user, $data) {
+            $locked = $this->lock($supplier);
+            $existing = SubscriptionPayment::query()->where('idempotency_key', $data['idempotency_key'])->first();
+            if ($existing !== null) {
+                if ($existing->supplier_id !== $locked->id) {
+                    throw new ApiException(409, 'IDEMPOTENCY_KEY_REUSED', 'This checkout key was already used.');
+                }
+
+                return [$existing, false];
+            }
+            if ($locked->status === SupplierStatus::Suspended) {
+                throw ApiException::supplierSuspended();
+            }
+            if (self::paymentInstructions() === '') {
+                throw ValidationException::withMessages(['plan_code' => 'Paid plans are not open for payment yet.']);
+            }
+            $plan = SubscriptionPlan::query()->where('code', $data['plan_code'])->where('is_active', true)->where('is_public', true)->where('is_default', false)->first();
+            if ($plan === null) {
+                throw ValidationException::withMessages(['plan_code' => 'This plan is not offered.']);
+            }
+            $interval = BillingInterval::from($data['billing_interval']);
+            $price = $interval === BillingInterval::Annual ? $plan->price_annual : $plan->price_monthly;
+            if ($price === null || (float) $price <= 0) {
+                throw ValidationException::withMessages(['billing_interval' => 'This plan has no price for that billing period.']);
+            }
+            if ($locked->subscriptions()->whereHas('payments', fn ($q) => $q->where('status', PaymentStatus::Pending))->exists()) {
+                throw new ApiException(409, 'PAYMENT_PENDING', 'A payment is already waiting for confirmation. Withdraw it first to send another.');
+            }
+
+            $current = self::current($locked);
+            $renewal = $current !== null && ! $current->isGranted() && $current->subscription_plan_id === $plan->id && $current->billing_interval === $interval;
+            $subscription = $renewal ? $current : SupplierSubscription::query()->forceCreate([
+                'supplier_id' => $locked->id,
+                'subscription_plan_id' => $plan->id,
+                'status' => SubscriptionStatus::PendingPayment,
+                'billing_interval' => $interval,
+                'price_amount' => $price,
+            ]);
+            $payment = SubscriptionPayment::query()->forceCreate([
+                'supplier_subscription_id' => $subscription->id,
+                'supplier_id' => $locked->id,
+                'amount' => $renewal ? $current->price_amount : $price,
+                'status' => PaymentStatus::Pending,
+                'method' => PaymentMethod::from($data['method']),
+                'payer_reference' => trim($data['payer_reference']),
+                'submitted_by_user_id' => $user->id,
+                'idempotency_key' => $data['idempotency_key'],
+            ]);
+            $this->audit->record('payment.submitted', $user, $payment, changes: ['plan' => $plan->code, 'amount' => $payment->amount, 'renewal' => $renewal]);
+
+            return [$payment, true];
+        });
+    }
+
+    public function withdraw(Supplier $supplier, SubscriptionPayment $payment, User $user): SubscriptionPayment
+    {
+        return DB::transaction(function () use ($supplier, $payment, $user) {
+            $this->lock($supplier);
+            $payment = SubscriptionPayment::query()->whereKey($payment->getKey())->where('supplier_id', $supplier->id)->lockForUpdate()->firstOrFail();
+            if ($payment->status !== PaymentStatus::Pending) {
+                throw new ApiException(409, 'PAYMENT_NOT_PENDING', 'Only a payment that is still waiting can be withdrawn.');
+            }
+            $payment->forceFill(['status' => PaymentStatus::Void])->save();
+            $this->closePendingSubscription($payment);
+            $this->audit->record('payment.withdrawn', $user, $payment);
+
+            return $payment;
+        });
+    }
+
+    public function confirm(SubscriptionPayment $payment, User $admin, ?string $note = null): SubscriptionPayment
+    {
+        return DB::transaction(function () use ($payment, $admin, $note) {
+            $locked = $this->lock($payment->supplier);
+            $payment = SubscriptionPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
+            if ($payment->status === PaymentStatus::Confirmed) {
+                return $payment; // Confirming twice changes nothing (idempotent).
+            }
+            if ($payment->status !== PaymentStatus::Pending) {
+                throw new ApiException(409, 'PAYMENT_NOT_PENDING', 'This payment is no longer waiting for confirmation.');
+            }
+            $subscription = SupplierSubscription::query()->whereKey($payment->supplier_subscription_id)->lockForUpdate()->firstOrFail();
+            $current = self::current($locked);
+            $now = now();
+
+            if ($subscription->isCurrent()) {
+                // Renewal: the new period follows the current one (P4-5).
+                $start = $subscription->current_period_end ?? $now;
+                $subscription->forceFill([
+                    'status' => SubscriptionStatus::Active,
+                    'current_period_end' => $this->periodEnd($start, $subscription->billing_interval),
+                    'grace_ends_at' => null,
+                    'cancel_at_period_end' => false,
+                ])->save();
+            } else {
+                if ($current !== null && ! $current->is($subscription)) {
+                    $current->forceFill(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => $now])->save();
+                    $this->audit->record('subscription.replaced', $admin, $current, changes: ['by' => $subscription->ulid]);
+                }
+                $start = $now;
+                $subscription->forceFill([
+                    'status' => SubscriptionStatus::Active,
+                    'started_at' => $subscription->started_at ?? $now,
+                    'current_period_start' => $now,
+                    'current_period_end' => $this->periodEnd($now, $subscription->billing_interval),
+                    'grace_ends_at' => null,
+                    'cancel_at_period_end' => false,
+                    'cancelled_at' => null,
+                    'expired_at' => null,
+                ])->save();
+            }
+
+            $payment->forceFill([
+                'status' => PaymentStatus::Confirmed,
+                'confirmed_by_user_id' => $admin->id,
+                'confirmed_at' => $now,
+                'period_start' => $start->toDateString(),
+                'period_end' => $subscription->current_period_end->toDateString(),
+                'notes' => $note,
+            ])->save();
+            PaymentTransaction::query()->forceCreate([
+                'subscription_payment_id' => $payment->id,
+                'transaction_type' => PaymentTransactionType::Charge,
+                'provider' => 'manual',
+                'provider_reference' => $payment->payer_reference,
+                'amount' => $payment->amount,
+                'status' => 'succeeded',
+                'occurred_at' => $now,
+                'created_by_user_id' => $admin->id,
+                'idempotency_key' => "confirm:{$payment->ulid}",
+            ]);
+            $this->planChanged($locked);
+            $this->audit->record('payment.confirmed', $admin, $payment, changes: ['period_end' => $subscription->current_period_end->toIso8601String()]);
+            $plan = $subscription->plan()->value('name');
+            InAppNotice::toSupplier($locked, 'payment_confirmed', 'Payment confirmed', "Your {$plan} plan is active until {$subscription->current_period_end->timezone('Asia/Manila')->format('F j, Y')}.", 'plan');
+            if ($start === $now) {
+                $this->promo->leadBack($locked); // a new plan, not a renewal
+            }
+
+            return $payment;
+        });
+    }
+
+    public function reject(SubscriptionPayment $payment, User $admin, string $reason): SubscriptionPayment
+    {
+        return DB::transaction(function () use ($payment, $admin, $reason) {
+            $locked = $this->lock($payment->supplier);
+            $payment = SubscriptionPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
+            if ($payment->status !== PaymentStatus::Pending) {
+                throw new ApiException(409, 'PAYMENT_NOT_PENDING', 'This payment is no longer waiting for confirmation.');
+            }
+            $payment->forceFill(['status' => PaymentStatus::Failed, 'status_reason' => $reason, 'confirmed_by_user_id' => $admin->id])->save();
+            $this->closePendingSubscription($payment);
+            $this->audit->record('payment.rejected', $admin, $payment, reason: $reason);
+            InAppNotice::toSupplier($locked, 'payment_rejected', 'Payment not confirmed', "We could not confirm your payment: {$reason}", 'plan');
+
+            return $payment;
+        });
+    }
+
+    /** Records money returned (§10.4). It does not end the subscription; an admin ends it separately if needed. */
+    public function refund(SubscriptionPayment $payment, User $admin, string $amount, string $reason, string $key): SubscriptionPayment
+    {
+        return DB::transaction(function () use ($payment, $admin, $amount, $reason, $key) {
+            $this->lock($payment->supplier);
+            $payment = SubscriptionPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
+            if (PaymentTransaction::query()->where('idempotency_key', "refund:{$key}")->exists()) {
+                return $payment; // The same refund sent twice is recorded once.
+            }
+            if (! in_array($payment->status, [PaymentStatus::Confirmed, PaymentStatus::PartiallyRefunded], true)) {
+                throw new ApiException(409, 'PAYMENT_NOT_REFUNDABLE', 'Only a confirmed payment can be refunded.');
+            }
+            // Whole centavos, so no float rounding reaches the ledger.
+            $cents = fn (string $value): int => (int) round(((float) $value) * 100);
+            $left = $cents((string) $payment->amount) - $cents((string) $payment->refunded_amount);
+            $asked = $cents($amount);
+            if ($asked <= 0 || $asked > $left) {
+                throw ValidationException::withMessages(['amount' => 'Refund between ₱0.01 and ₱'.number_format($left / 100, 2, '.', '').'.']);
+            }
+            $refunded = $cents((string) $payment->refunded_amount) + $asked;
+            $amount = number_format($asked / 100, 2, '.', '');
+            $payment->forceFill([
+                'refunded_amount' => number_format($refunded / 100, 2, '.', ''),
+                'refund_reason' => $reason,
+                'status' => $refunded === $cents((string) $payment->amount) ? PaymentStatus::Refunded : PaymentStatus::PartiallyRefunded,
+            ])->save();
+            PaymentTransaction::query()->forceCreate([
+                'subscription_payment_id' => $payment->id,
+                'transaction_type' => PaymentTransactionType::Refund,
+                'provider' => 'manual',
+                'amount' => $amount,
+                'status' => 'succeeded',
+                'occurred_at' => now(),
+                'reason' => $reason,
+                'created_by_user_id' => $admin->id,
+                'idempotency_key' => "refund:{$key}",
+            ]);
+            $this->audit->record('payment.refunded', $admin, $payment, reason: $reason, changes: ['amount' => $amount]);
+
+            return $payment;
+        });
+    }
+
+    public function setCancelAtPeriodEnd(Supplier $supplier, User $user, bool $cancel): SupplierSubscription
+    {
+        return DB::transaction(function () use ($supplier, $user, $cancel) {
+            $locked = $this->lock($supplier);
+            $current = self::current($locked);
+            if ($current === null || $current->isGranted()) {
+                throw new ApiException(409, 'NO_PAID_SUBSCRIPTION', 'There is no paid plan to cancel.');
+            }
+            $current->forceFill(['cancel_at_period_end' => $cancel])->save();
+            $this->audit->record($cancel ? 'subscription.cancel_requested' : 'subscription.resumed', $user, $current);
+
+            return $current;
+        });
+    }
+
+    public function extend(SupplierSubscription $subscription, User $admin, int $days, string $reason): SupplierSubscription
+    {
+        return DB::transaction(function () use ($subscription, $admin, $days, $reason) {
+            $locked = $this->lock($subscription->supplier);
+            $subscription = SupplierSubscription::query()->whereKey($subscription->getKey())->lockForUpdate()->firstOrFail();
+            if (! $subscription->isCurrent()) {
+                throw new ApiException(409, 'SUBSCRIPTION_NOT_CURRENT', 'Only a current subscription can be extended.');
+            }
+            $end = $subscription->current_period_end->copy()->addDays($days);
+            $subscription->forceFill([
+                'current_period_end' => $end,
+                'status' => $end->isFuture() ? SubscriptionStatus::Active : $subscription->status,
+                'grace_ends_at' => $end->isFuture() ? null : $subscription->grace_ends_at,
+            ])->save();
+            $this->audit->record('subscription.extended', $admin, $subscription, reason: $reason, changes: ['days' => $days]);
+            $this->planChanged($locked);
+
+            return $subscription;
+        });
+    }
+
+    public function end(SupplierSubscription $subscription, User $admin, string $reason): SupplierSubscription
+    {
+        return DB::transaction(function () use ($subscription, $admin, $reason) {
+            $locked = $this->lock($subscription->supplier);
+            $subscription = SupplierSubscription::query()->whereKey($subscription->getKey())->lockForUpdate()->firstOrFail();
+            if (! $subscription->isCurrent()) {
+                throw new ApiException(409, 'SUBSCRIPTION_NOT_CURRENT', 'This subscription has already ended.');
+            }
+            $subscription->forceFill(['status' => SubscriptionStatus::Expired, 'expired_at' => now()])->save();
+            $this->audit->record('subscription.ended', $admin, $subscription, reason: $reason);
+            $this->planChanged($locked);
+            InAppNotice::toSupplier($locked, 'subscription_ended', 'Your plan ended', 'Your business is back on the Free plan. Photos over its limit are hidden, not deleted.', 'plan');
+
+            return $subscription;
+        });
+    }
+
+    /** Admin comp plan (§10.4 "Admin adjustment"): no payment, audited, ends without a grace period. */
+    public function grant(Supplier $supplier, SubscriptionPlan $plan, User $admin, int $days, string $reason): SupplierSubscription
+    {
+        return DB::transaction(function () use ($supplier, $plan, $admin, $days, $reason) {
+            $locked = $this->lock($supplier);
+            if ($plan->is_default || ! $plan->is_active) {
+                throw ValidationException::withMessages(['plan_code' => 'Choose an active paid plan.']);
+            }
+            if (self::current($locked) !== null) {
+                throw new ApiException(409, 'SUBSCRIPTION_EXISTS', 'This business already has a plan. Extend or end it first.');
+            }
+            $now = now();
+            $subscription = SupplierSubscription::query()->forceCreate([
+                'supplier_id' => $locked->id,
+                'subscription_plan_id' => $plan->id,
+                'status' => SubscriptionStatus::Active,
+                'billing_interval' => BillingInterval::Monthly,
+                'price_amount' => 0,
+                'started_at' => $now,
+                'current_period_start' => $now,
+                'current_period_end' => $now->copy()->addDays($days),
+                'granted_by_user_id' => $admin->id,
+            ]);
+            $this->audit->record('subscription.granted', $admin, $subscription, reason: $reason, changes: ['plan' => $plan->code, 'days' => $days]);
+            $this->planChanged($locked);
+            InAppNotice::toSupplier($locked, 'subscription_granted', "{$plan->name} plan added", "foreventsPh gave your business the {$plan->name} plan for {$days} days.", 'plan');
+            $this->promo->leadBack($locked);
+
+            return $subscription;
+        });
+    }
+
+    /** Hourly (§10.4): period end → past_due with grace, or cancelled/expired; grace end → expired. */
+    public function advance(?CarbonInterface $now = null): int
+    {
+        $now ??= now();
+        $changed = 0;
+        $due = SupplierSubscription::query()
+            ->where(fn ($q) => $q->where('status', SubscriptionStatus::Active)->where('current_period_end', '<=', $now))
+            ->orWhere(fn ($q) => $q->where('status', SubscriptionStatus::PastDue)->where('grace_ends_at', '<=', $now))
+            ->pluck('id');
+        foreach ($due as $id) {
+            $changed += DB::transaction(function () use ($id, $now) {
+                $subscription = SupplierSubscription::query()->findOrFail($id);
+                $locked = $this->lock($subscription->supplier);
+                $subscription = SupplierSubscription::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+                $grace = self::graceDays();
+                if ($subscription->status === SubscriptionStatus::Active && $subscription->current_period_end <= $now) {
+                    if ($subscription->cancel_at_period_end) {
+                        $subscription->forceFill(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => $now])->save();
+                    } elseif ($subscription->isGranted() || $grace === 0) {
+                        $subscription->forceFill(['status' => SubscriptionStatus::Expired, 'expired_at' => $now])->save();
+                    } else {
+                        $subscription->forceFill(['status' => SubscriptionStatus::PastDue, 'grace_ends_at' => $subscription->current_period_end->copy()->addDays($grace)])->save();
+                        $this->audit->record('subscription.past_due', null, $subscription);
+                        InAppNotice::toSupplier($locked, 'subscription_past_due', 'Your plan needs renewal', "Renew within {$grace} days to keep your plan. After that your business moves to the Free plan.", 'plan');
+
+                        return 1;
+                    }
+                } elseif ($subscription->status === SubscriptionStatus::PastDue && $subscription->grace_ends_at <= $now) {
+                    $subscription->forceFill(['status' => SubscriptionStatus::Expired, 'expired_at' => $now])->save();
+                } else {
+                    return 0;
+                }
+                $this->audit->record("subscription.{$subscription->status->value}", null, $subscription);
+                $this->planChanged($locked);
+                InAppNotice::toSupplier($locked, 'subscription_ended', 'Your plan ended', 'Your business is back on the Free plan. Photos over its limit are hidden, not deleted.', 'plan');
+
+                return 1;
+            });
+        }
+
+        return $changed;
+    }
+
+    private function closePendingSubscription(SubscriptionPayment $payment): void
+    {
+        SupplierSubscription::query()->whereKey($payment->supplier_subscription_id)
+            ->where('status', SubscriptionStatus::PendingPayment)
+            ->update(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => now()]);
+    }
+
+    private function planChanged(Supplier $locked): void
+    {
+        $this->entitlements->flush();
+        $this->portfolio->applyPhotoCap($locked);
+    }
+
+    private function periodEnd(CarbonInterface $start, BillingInterval $interval): CarbonInterface
+    {
+        return $interval === BillingInterval::Annual ? $start->copy()->addYearNoOverflow() : $start->copy()->addMonthNoOverflow();
+    }
+
+    private function lock(Supplier $supplier): Supplier
+    {
+        // withTrashed: an admin may still refund a payment of a deleted business.
+        return Supplier::query()->withTrashed()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+    }
+}

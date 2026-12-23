@@ -44,7 +44,7 @@ export function UpgradeAction({ businessId, templateId, checkoutUrl, about, vari
         </Button>
       )}
       <p ref={note} tabIndex={-1} role="status" className="text-sm outline-none empty:hidden">
-        {noted ? `Paid plans are not open yet. When your premium access starts, a notification brings you back to ${ask.data ? 'this template' : 'Promo Studio'}.` : ''}
+        {noted ? `Premium templates are not open yet. When your premium access starts, a notification brings you back to ${ask.data ? 'this template' : 'Promo Studio'}.` : ''}
       </p>
       {ask.isError && !checkoutUrl && <FormAlert error={toApiError(ask.error)} />}
     </div>

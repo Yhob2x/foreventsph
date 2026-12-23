@@ -24,8 +24,8 @@ use Illuminate\Validation\ValidationException;
  */
 class StatsController extends Controller
 {
-    /** Period lengths per analytics level; only `basic` exists before Phase 4. */
-    private const DAYS = ['basic' => [30]];
+    /** Period lengths per analytics level (P4-6); daily rollups are kept 13 months (AUD-4). */
+    public const DAYS = ['basic' => [30], 'standard' => [30, 90], 'advanced' => [30, 90, 365]];
 
     public function __invoke(Request $request, Supplier $supplier, EntitlementService $entitlements): JsonResponse
     {

@@ -11,7 +11,10 @@ use App\Exceptions\ApiException;
 use App\Models\PromoDesign;
 use App\Models\PromoTemplate;
 use App\Models\PromoTemplateEvent;
+use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
+use App\Notifications\InAppNotice;
+use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Promo\PromoContent;
 use App\Support\Promo\PromoLook;
@@ -80,6 +83,32 @@ final class PromoStudioService
     public function record(PromoTemplate $template, Supplier $supplier, PromoEventType $type): void
     {
         (new PromoTemplateEvent)->forceFill(['promo_template_id' => $template->id, 'supplier_id' => $supplier->id, 'type' => $type])->save();
+    }
+
+    /** After a plan starts: a notice that leads back to the premium template the supplier asked for in the last three months. */
+    public function leadBack(Supplier $supplier): void
+    {
+        if (! $this->hasPremium($supplier)) {
+            return;
+        }
+        $wanted = PromoTemplateEvent::query()->where('supplier_id', $supplier->id)->where('type', PromoEventType::Upgrade)
+            ->where('created_at', '>=', now()->subMonths(3))->latest('id')->with('template')->first()?->template;
+        if ($wanted === null) {
+            return;
+        }
+        $live = $wanted->isLive(); // it may have been unpublished or gone out of season meanwhile
+        InAppNotice::toSupplier($supplier, 'promo_premium_ready', 'Premium templates are ready',
+            $live ? "Continue with \"{$wanted->name}\" in Promo Studio." : 'Open Promo Studio to use every premium template.',
+            'promo', $live ? ['template' => $wanted->ulid] : []);
+    }
+
+    /** Where premium templates can be bought, or null while no offered plan includes them or payments are not open. */
+    public function checkoutUrl(Supplier $supplier): ?string
+    {
+        $offered = SubscriptionPlan::query()->where('is_active', true)->where('is_public', true)->where('is_default', false)
+            ->whereHas('limits', fn ($limit) => $limit->whereIn('value', ['true', '1'])->whereRelation('feature', 'feature_key', self::FEATURE))->exists();
+
+        return $offered && SubscriptionService::paymentInstructions() !== '' ? '/supplier/plan?business='.$supplier->ulid : null;
     }
 
     /** Small JPEG for the screen, watermarked when the supplier could not export it. @param array<string, mixed> $content */

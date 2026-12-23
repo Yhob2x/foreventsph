@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AwardIcon, CalendarHeartIcon, ChartBarIcon, FlagIcon, HistoryIcon, HomeIcon, MailIcon, MapPinIcon, PaletteIcon, PartyPopperIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, UsersIcon } from 'dafyn'
+import { AwardIcon, CalendarHeartIcon, ChartBarIcon, CreditCardIcon, FlagIcon, HistoryIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
 
@@ -20,6 +20,14 @@ const NAV: DashboardNavGroup[] = [
       { to: '/admin/best-of', label: 'Best of foreventsPh', icon: AwardIcon },
       { to: '/admin/messages', label: 'Message suppliers', icon: MailIcon },
       { to: '/admin/promo-templates', label: 'Promo templates', icon: PaletteIcon },
+    ],
+  },
+  {
+    label: 'Monetization',
+    items: [
+      { to: '/admin/payments', label: 'Payments', icon: CreditCardIcon },
+      { to: '/admin/plans', label: 'Plans', icon: LayersIcon },
+      { to: '/admin/featured', label: 'Featured', icon: MegaphoneIcon },
     ],
   },
   {

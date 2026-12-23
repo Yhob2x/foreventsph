@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ChevronRightIcon } from 'dafyn'
+import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -11,6 +12,7 @@ import { toApiError } from '@/lib/api'
 import { resendVerificationEmail } from '@/lib/auth/api'
 import { getInquiries, getLeads, inquiriesKey, leadsKey } from '@/lib/supplier/api'
 import { getSupplierStats, type SupplierStats } from '@/lib/supplier/stats-api'
+import { billingKey, fetchBilling, pesoExact, planDifferences, STATS_DAYS, type Billing } from '@/lib/supplier/billing'
 import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
 
 const INQUIRY_STATUS: [keyof SupplierStats['current']['inquiries'], string][] = [
@@ -23,15 +25,27 @@ const INQUIRY_STATUS: [keyof SupplierStats['current']['inquiries'], string][] = 
 type Card = { label: string; value: number; previous?: number; detail?: string }
 
 /** "Up 25%" style change, only when there is a previous number to compare with. */
-function change(value: number, previous: number) {
+function change(value: number, previous: number, days: number) {
   const percent = Math.round(((value - previous) / previous) * 100)
-  if (percent === 0) return 'Same as the previous 30 days'
-  return `${percent > 0 ? 'Up' : 'Down'} ${Math.abs(percent)}% from the previous 30 days`
+  if (percent === 0) return `Same as the previous ${days} days`
+  return `${percent > 0 ? 'Up' : 'Down'} ${Math.abs(percent)}% from the previous ${days} days`
 }
 
-/** Last-30-days numbers (WP-2.8). Real recorded data only (BR-278): a card with nothing to show is hidden. */
-function PerformanceSection({ businessId }: { businessId: string }) {
-  const query = useQuery({ queryKey: ['supplier', 'businesses', businessId, 'stats', 30], queryFn: () => getSupplierStats(businessId) })
+const PERIOD_LABEL: Record<number, string> = { 30: '30 days', 90: '90 days', 365: '1 year' }
+
+/**
+ * Numbers for the chosen period (WP-2.8; periods per plan since WP-4.2). Real recorded data only (BR-278):
+ * a card with nothing to show is hidden.
+ */
+function PerformanceSection({ businessId, periods }: { businessId: string; periods: number[] }) {
+  const [chosen, setDays] = useState(30)
+  // The server decides the periods; if it refuses a longer one (plan changed), show 30 days.
+  const query = useQuery({
+    queryKey: ['supplier', 'businesses', businessId, 'stats', chosen],
+    queryFn: () => getSupplierStats(businessId, chosen).catch((error: unknown) =>
+      chosen !== 30 && toApiError(error).status === 422 ? getSupplierStats(businessId, 30) : Promise.reject(error)),
+  })
+  const days = query.data?.days ?? chosen
 
   let body
   if (query.isPending) body = <p role="status" className="text-sm text-muted-foreground">Loading your numbers…</p>
@@ -75,7 +89,7 @@ function PerformanceSection({ businessId }: { businessId: string }) {
                 <dt className="text-sm text-muted-foreground">{card.label}</dt>
                 <dd className="mt-1 text-2xl font-semibold tabular-nums">{card.value.toLocaleString('en-PH')}</dd>
                 {card.detail && <dd className="mt-1 text-sm text-muted-foreground">{card.detail}</dd>}
-                {card.previous != null && card.previous > 0 && <dd className="mt-1 text-sm text-muted-foreground">{change(card.value, card.previous)}</dd>}
+                {card.previous != null && card.previous > 0 && <dd className="mt-1 text-sm text-muted-foreground">{change(card.value, card.previous, days)}</dd>}
               </div>
             ))}
           </dl>
@@ -85,7 +99,18 @@ function PerformanceSection({ businessId }: { businessId: string }) {
 
   return (
     <section aria-labelledby="performance-heading" className="mt-10">
-      <h3 id="performance-heading" className="text-lg font-medium">Last 30 days</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 id="performance-heading" className="text-lg font-medium">Last {PERIOD_LABEL[days] ?? `${days} days`}</h3>
+        {periods.length > 1 && (
+          <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
+            {periods.map((value) => (
+              <Button key={value} type="button" size="lg" variant={value === days ? 'default' : 'outline'} aria-pressed={value === days} onClick={() => setDays(value)}>
+                {PERIOD_LABEL[value] ?? `${value} days`}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
       <p className="mt-1 text-sm text-muted-foreground">Views and Messenger opens are counted once per visitor per day. Your own visits are not counted.</p>
       <div className="mt-3">{body}</div>
     </section>
@@ -133,7 +158,7 @@ function NextStepsSection({ businessId, slug }: { businessId: string; slug: stri
   )
 }
 
-/** The current plan and how much of each limit is used (M26). No paid plan exists yet, so nothing is offered. */
+/** The current plan and how much of each limit is used (M26). */
 function PlanSection({ businessId }: { businessId: string }) {
   const { data } = useEntitlements(businessId)
   if (!data) return null
@@ -161,6 +186,37 @@ function PlanSection({ businessId }: { businessId: string }) {
   )
 }
 
+/**
+ * A calm, labeled note about higher plans (WP-4.2): only plans above the current one, only while payments are open,
+ * and only the concrete differences the server enforces.
+ */
+function UpgradeBand({ billing, slug }: { billing: Billing; slug: string }) {
+  if (!billing.payment_instructions) return null
+  const at = billing.plans.findIndex((plan) => plan.is_current)
+  if (at < 0) return null
+  const offers = billing.plans.slice(at + 1)
+    .filter((plan) => !plan.is_default)
+    .map((plan) => ({ plan, differences: planDifferences(plan, billing.plans[at]) }))
+    .filter((offer) => offer.differences.length > 0)
+  if (offers.length === 0) return null
+  return (
+    <section aria-labelledby="upgrade-heading" className="mt-10 rounded-lg border border-border bg-muted/50 p-5">
+      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">foreventsPh plans</p>
+      <h3 id="upgrade-heading" className="mt-1 font-semibold">More with a paid plan</h3>
+      <ul className="mt-2 grid gap-2 text-sm">
+        {offers.map(({ plan, differences }) => (
+          <li key={plan.code}>
+            <span className="font-medium">{plan.name}, {pesoExact(plan.price_monthly)} per month:</span> {differences.join(' · ')}
+          </li>
+        ))}
+      </ul>
+      <Button asChild variant="outline" size="lg" className="mt-4">
+        <Link href={`/supplier/${slug}/plan`}>See plans</Link>
+      </Button>
+    </section>
+  )
+}
+
 /** Supplier overview: status, what needs attention, last-30-days numbers (WP-2.8) and plan limits. */
 export function SupplierOverviewPage() {
   usePageTitle('Supplier dashboard')
@@ -169,6 +225,8 @@ export function SupplierOverviewPage() {
   const { active: business } = useActiveBusiness()
 
   const resend = useMutation({ mutationFn: () => resendVerificationEmail() })
+  const billing = useQuery({ queryKey: billingKey(business?.id ?? ''), queryFn: () => fetchBilling(business!.id), enabled: !!business })
+  const level = billing.data?.plans.find((plan) => plan.is_current)?.limits.analytics_level
 
   if (!me) return null
 
@@ -216,8 +274,9 @@ export function SupplierOverviewPage() {
       {business && (
         <>
           <NextStepsSection businessId={business.id} slug={business.slug} />
-          <PerformanceSection businessId={business.id} />
+          <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} />
           <PlanSection businessId={business.id} />
+          {billing.data && <UpgradeBand billing={billing.data} slug={business.slug} />}
         </>
       )}
     </div>
