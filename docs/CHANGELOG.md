@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - WP-2.17: Event collaborators (owner request)
+
+- **Album credits:** on Manage photos, each event album has **Credits**. The owner searches public suppliers (name, category filter), gives each a role (default: their main category) and invites them; statuses Pending, Accepted, Declined. The owner can remove a credit. Up to 10 credits per album (code constant, not a plan limit). Credits are attribution only: a credited supplier can never edit, hide or delete the album.
+- **Invitations:** the credited supplier gets an in-app notice and a **Collaborations** section at the top of Manage photos to accept or decline, and to leave an accepted credit. The owner hears when a credit is accepted, declined or left. Accepted collaborators hear when the owner changes the album's title, description, event, town, month or category. No email (OD-16 open).
+- **Public:** an album with accepted credits shows "Owner + N ▾" under its card; the list (owner first, marked) has each supplier's logo, name and role, a link to their profile and **Contact**, which opens their inquiry form (`/suppliers/{slug}?inquire=1`). Feed cards show the same. A credited supplier's Work tab has a **Collaborations** section of those albums, labelled "by {owner}" and linked to the owner's profile. Only accepted credits of publicly eligible suppliers show; a hidden album, a suspended owner or collaborator, or a deleted album drops out.
+- **Data:** migration `2026_12_24_200000_create_portfolio_album_collaborators_table` (additive): one row per album and supplier (unique), role as category or free text, status, inviter, response time. No media is copied; credits never count toward plan photo limits and never change ranking. Every invite, accept, decline, removal and leave is audited (`supplier.collaborator.*`).
+- Owner decisions 2026-12-24 ("continue until it done"): free on every plan; credits stay when the album changes, with a notice. Spec `docs/superpowers/specs/2026-12-24-event-collaborators-design.md`, plan `docs/superpowers/plans/2026-12-24-event-collaborators.md`.
+- Not built: the photo viewer does not show the credits list; on phones the list is a viewport-wide popover, not a bottom sheet.
+
 ## 2026-12-24 - Supplier profile side column, Behance profile pattern (owner request)
 
 - **Message supplier**, **Save** and **Share** are stacked full-width buttons.

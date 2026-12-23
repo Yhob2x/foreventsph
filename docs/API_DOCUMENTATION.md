@@ -456,6 +456,19 @@ All endpoints are under `/api/v1/supplier/businesses/{supplier}`, protected by `
 
 **Album resource fields:** `id`, `title`, `description`, `event_type` (slug), `location` (slug), `event_month` (`YYYY-MM`), `category` (slug), `service` (ULID), `cover` (item ULID), `layout`, `tags` (WP-2.13), `visibility`, `sort_order`, `items_count`. Moving an item out of an album, or deleting it, clears any cover that pointed at it. Tests: `tests/Feature/Api/PortfolioAlbumsApiTest.php`.
 
+**Event collaborators — implemented (WP-2.17).** Same auth and 404 rules as albums. Owner side acts on the owner's own album; credited side acts only on rows that credit `{supplier}`. Each change is audited as `supplier.collaborator.invited|accepted|declined|removed|left` and sends an in-app notice (`collaboration.invited|accepted|declined|left|album_updated`). A suspended owner gets `409`. Credits never touch portfolio items or plan limits.
+
+| Method | Path | Body / behaviour | Success |
+|---|---|---|---|
+| GET | `/{supplier}/albums/{album}/collaborators` | Credits of the album that are not removed | `200 { data: Credit[] }` |
+| POST | `/{supplier}/albums/{album}/collaborators` | `supplier` (ULID of a publicly eligible supplier, not this one), optional `category` (active category slug) or `role` (≤60). Already pending/accepted → 422 on `supplier`; a declined or removed credit is reopened on the same row; more than 10 pending/accepted → 422. `throttle:30,1` | `201 { data: Credit }` |
+| DELETE | `/{supplier}/albums/{album}/collaborators/{credit}` | Owner removes the credit (any state but removed) | `204` |
+| GET | `/{supplier}/collaborator-search` | `q` (name, ≤100), `category` (slug). Publicly eligible suppliers except this one, by name, at most 20: `id`, `name`, `logo_url`, `category`, `location` | `200 { data: [...] }` |
+| GET | `/{supplier}/collaborations` | Pending and accepted credits of this business on other suppliers' albums: `id`, `status`, `role`, `album {title, cover_url}`, `owner {name, slug, logo_url}` | `200 { data: [...] }` |
+| POST | `/{supplier}/collaborations/{credit}/{action}` | `action` = `accept` or `decline` (from pending), `leave` (from accepted); anything else → 422 on `status` | `200 { data: {id, status} }` |
+
+**Credit fields:** `id`, `status` (`pending`/`accepted`/`declined`/`removed`), `role` (label, else category name), `supplier {id, name, slug, logo_url}`, `responded_at`. Public payloads (§5.10 `albums[].collaborators`, `collaborations`; the feed's `collaborators`) carry accepted credits of publicly eligible suppliers only, as `{id, name, slug, logo_url, role}`. Tests: `tests/Feature/Api/AlbumCollaboratorsApiTest.php`, `tests/Feature/Api/AlbumCollaboratorsPublicApiTest.php`.
+
 Test coverage: `tests/Feature/Api/SupplierPortfolioApiTest.php` covers private original storage, queued processing, WebP output, JPEG EXIF orientation and metadata stripping, MIME rejection, rights attestation, Free-plan cap, management, reorder, soft deletion and cross-business access.
 
 ---
