@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
 import { getEntitlements, entitlementsKey } from '@/lib/supplier/api'
 import {
   albumsKey, deletePortfolioItem, getAlbums, getPortfolio, portfolioKey, reorderPortfolio, updatePortfolioItem,
@@ -62,7 +63,6 @@ export function SupplierPortfolioPage() {
   // The server counts visible and hidden-by-plan photos; photos the supplier hid do not count.
   const used = entitlementQuery.data?.limits.portfolio_photos.used ?? items.filter((item) => item.visibility !== 'hidden').length
   const full = max > 0 && used >= max
-  const storageBytes = items.reduce((total, item) => total + item.size_bytes, 0)
   // A failed photo stays in the batch, so uploading again retries it.
   const waiting = uploads.filter((upload) => upload.status === 'waiting' || upload.status === 'failed')
   const refresh = () => {
@@ -125,7 +125,7 @@ export function SupplierPortfolioPage() {
           setLocalError('You can upload 10 photos a minute. Wait a minute, then upload the rest.')
           break
         }
-        setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'failed', error: toApiError(error).message } : entry)))
+        setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'failed', error: withFieldMessage(error).message } : entry)))
       }
     }
     setUploading(false)
@@ -161,14 +161,11 @@ export function SupplierPortfolioPage() {
     <div className="grid gap-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">Manage photos</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Showcase your event work with optimized images. Your original uploads stay private.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Show your best work. Only the web copies are public; your original files stay private.</p>
       </header>
 
       <SectionCard id="portfolio-upload" title="Add portfolio photos" description="JPEG, PNG, WebP or HEIC, up to 50 MB each. We compress them for the web automatically.">
-        <div className="mb-4 flex flex-wrap gap-4 text-sm">
-          <span><strong>{used}</strong> of {max === 0 ? '—' : max} photos used</span>
-          <span><strong>{formatBytes(storageBytes)}</strong> original storage used</span>
-        </div>
+        <p className="mb-4 text-sm"><strong>{used}</strong> of {max === 0 ? '—' : max} photos used</p>
         {max > 0 && <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div>}
         <p className="mb-5 text-xs text-muted-foreground">Video links count toward this limit too. Photos you hide do not count.</p>
         <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
@@ -201,20 +198,20 @@ export function SupplierPortfolioPage() {
             <Input id="portfolio-caption" maxLength={300} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="e.g. Garden wedding reception" />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="portfolio-alt">Alternative text (recommended)</Label>
-            <Input id="portfolio-alt" maxLength={300} value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="Describe what is visible in the photo" />
-            <p className="text-xs text-muted-foreground">Caption and alternative text apply to every photo in this batch. Edit each photo below afterwards.</p>
+            <Label htmlFor="portfolio-alt">Describe the photo (recommended)</Label>
+            <Input id="portfolio-alt" maxLength={300} value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="e.g. Bride and groom under a flower arch" />
+            <p className="text-xs text-muted-foreground">The description helps blind customers and search. Caption and description apply to every photo in this batch. Edit each photo below afterwards.</p>
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1" />
             <span>I own or have permission to use these images, and I have consent from the people shown (for example, clients in before-and-after photos and identifiable guests) to publish them.</span>
           </label>
           {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Button type="submit" className="h-11" disabled={uploading || entitlementQuery.isLoading || full}>
               {uploading ? 'Uploading…' : waiting.length > 1 ? `Upload ${waiting.length} photos` : 'Upload photo'}
             </Button>
-            <Button type="button" variant="outline" className="ml-2 h-11" disabled={entitlementQuery.isLoading || full} onClick={() => setVideoOpen(true)}>
+            <Button type="button" variant="outline" className="h-11" disabled={entitlementQuery.isLoading || full} onClick={() => setVideoOpen(true)}>
               <PlayIcon aria-hidden="true" /> Add video link
             </Button>
           </div>
@@ -249,7 +246,7 @@ export function SupplierPortfolioPage() {
                     <form className="grid gap-2" onSubmit={(event) => saveDetails(event, item)}>
                       <Label htmlFor={`caption-${item.id}`}>Caption</Label>
                       <Input id={`caption-${item.id}`} maxLength={300} value={editing.caption} onChange={(event) => setEditing({ ...editing, caption: event.target.value })} />
-                      <Label htmlFor={`alt-${item.id}`}>Alternative text</Label>
+                      <Label htmlFor={`alt-${item.id}`}>Photo description</Label>
                       <Input id={`alt-${item.id}`} maxLength={300} value={editing.alt} onChange={(event) => setEditing({ ...editing, alt: event.target.value })} />
                       <div className="flex flex-wrap gap-2">
                         <Button type="submit" className={control} disabled={updating(item)}>{updating(item) ? 'Saving…' : 'Save'}</Button>
@@ -282,7 +279,7 @@ export function SupplierPortfolioPage() {
             ))}
           </div>
         )}
-        {update.isError && <div className="mt-4"><FormAlert error={toApiError(update.error)} /></div>}
+        {update.isError && <div className="mt-4"><FormAlert error={withFieldMessage(update.error)} /></div>}
         {reorder.isError && <div className="mt-4"><FormAlert error={toApiError(reorder.error)} /></div>}
       </SectionCard>
 

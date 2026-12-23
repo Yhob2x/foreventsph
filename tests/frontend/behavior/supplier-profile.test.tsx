@@ -93,6 +93,7 @@ describe('supplier business profile', () => {
     expect(await screen.findByRole('heading', { name: 'Upload your first photos' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Start verification' })).toHaveAttribute('href', '/supplier/test-supplier/verification')
 
+    await user.click(screen.getByRole('button', { name: 'Expand checklist' }))
     await user.click(screen.getByRole('button', { name: 'Add a short tagline' }))
     expect(await screen.findByRole('dialog', { name: 'Edit profile info' })).toBeInTheDocument()
   })
@@ -209,6 +210,17 @@ describe('supplier business profile', () => {
 
     expect(within(section).getByText('2 of 2 chosen · Free plan limit')).toBeInTheDocument()
     expect(within(section).getByLabelText(/City of Himamaylan/)).toBeDisabled()
+  })
+
+  it('leaves out a saved area that is no longer offered', async () => {
+    const user = userEvent.setup()
+    const closed = { slug: 'closed-town', name: 'Closed Town' } as never
+    supplier.getBusiness.mockResolvedValue(createBusiness({ service_areas: [closed] }))
+    await openEditor(user)
+    const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
+    await user.click(await within(section).findByLabelText(/City of Kabankalan/))
+    await user.click(within(section).getByRole('button', { name: 'Save service areas' }))
+    await waitFor(() => expect(supplier.replaceSelection.mock.calls[0]?.slice(-1)).toEqual([['kabankalan-city']]))
   })
 
   it('shows the server message when the plan limit is exceeded', async () => {

@@ -7,11 +7,23 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
-import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
+import { businessKey } from '@/lib/supplier/api'
+import { businessStatusLabel } from '@/lib/supplier/status'
 import {
   getSupplierVerification, supplierVerificationKey, submitSupplierVerification, submitBusinessForReview,
   type EvidenceInput,
 } from '@/lib/supplier/verification-api'
+
+/** All files of one submission together; the server refuses a larger request. */
+const MAX_TOTAL_BYTES = 50 * 1024 * 1024
+/** Why there is nothing to submit in this status. */
+const PUBLICATION_NOTE: Record<string, string> = {
+  pending_review: 'An admin is checking your profile. You can keep editing it.',
+  published: 'Customers can find your profile. Your edits appear right away.',
+  unpublished: 'foreventsPh took your profile offline. Only an admin can publish it again.',
+  suspended: 'Your business is suspended, so it cannot be submitted.',
+}
 
 const emptyEvidence = (): EvidenceInput => ({ type: 'business_document', file: null, url: '', note: '' })
 
@@ -27,14 +39,19 @@ export function SupplierVerificationPage() {
     queryFn: () => getSupplierVerification(active!.id),
     enabled: !!active?.id,
   })
-  const refresh = () => active && client.invalidateQueries({ queryKey: supplierVerificationKey(active.id) })
+  const refresh = () => {
+    if (!active) return
+    void client.invalidateQueries({ queryKey: supplierVerificationKey(active.id) })
+    // The profile column and the dashboard show both statuses.
+    void client.invalidateQueries({ queryKey: businessKey(active.id) })
+  }
   const submit = useMutation({
     mutationFn: () => submitSupplierVerification(active!.id, note, evidence),
-    onSuccess: () => { setNote(''); setEvidence([emptyEvidence()]); setLocalError(null); void refresh() },
+    onSuccess: () => { setNote(''); setEvidence([emptyEvidence()]); setLocalError(null); refresh() },
   })
   const publish = useMutation({ mutationFn: () => submitBusinessForReview(active!.id), onSuccess: () => {
     void client.invalidateQueries({ queryKey: ['auth', 'me'] })
-    void refresh()
+    refresh()
   } })
 
   function updateEvidence(index: number, changes: Partial<EvidenceInput>) {
@@ -59,6 +76,10 @@ export function SupplierVerificationPage() {
       setLocalError('Evidence links must use HTTPS.')
       return
     }
+    if (evidence.reduce((total, item) => total + (item.file?.size ?? 0), 0) > MAX_TOTAL_BYTES) {
+      setLocalError('These files are larger than 50 MB together. Remove one, or use smaller files.')
+      return
+    }
     submit.mutate()
   }
 
@@ -69,11 +90,21 @@ export function SupplierVerificationPage() {
   const canSubmit = status !== 'pending' && status !== 'verified'
 
   return (
-    <div className="grid gap-6 px-4 py-8 sm:px-6">
+    <div className="grid grid-cols-1 gap-6 px-4 py-8 sm:px-6">
       <header>
-        <h2 className="text-2xl font-semibold tracking-tight">Business verification</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Provide evidence that your business is real and actively operating. An administrator reviews every submission.</p>
+        <h2 className="text-2xl font-semibold tracking-tight">Review and verification</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Get your profile published, and prove your business is real for the Verified badge.</p>
       </header>
+
+      <SectionCard id="publication-review" title="Publication review" description="Customers can find you after an admin approves your profile. You do not need the Verified badge.">
+        <p className="mb-3 text-sm">Status: <strong>{businessStatusLabel(active.status)}</strong></p>
+        {active.status === 'draft' || active.status === 'rejected' ? (
+          <>
+            {publish.isError && <div className="mb-3"><FormAlert error={withFieldMessage(publish.error)} /></div>}
+            <Button className="h-11" onClick={() => publish.mutate()} disabled={publish.isPending}>{publish.isPending ? 'Submitting…' : 'Submit for review'}</Button>
+          </>
+        ) : <p className="text-sm text-muted-foreground">{PUBLICATION_NOTE[active.status]}</p>}
+      </SectionCard>
 
       <SectionCard id="verification-status" title="Verification status" description="Verification confirms business activity only. It is not a quality guarantee or identity check.">
         <p className="text-sm"><strong className="capitalize">{status.replaceAll('_', ' ')}</strong></p>
@@ -127,20 +158,10 @@ export function SupplierVerificationPage() {
               <Button type="button" variant="outline" onClick={() => setEvidence((current) => [...current, emptyEvidence()])} disabled={evidence.length >= 10}>Add another evidence item</Button>
             </div>
             {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
-            {submit.isError && <FormAlert error={toApiError(submit.error)} />}
+            {submit.isError && <FormAlert error={withFieldMessage(submit.error)} />}
             <div><Button type="submit" disabled={submit.isPending}>{submit.isPending ? 'Submitting…' : 'Submit for verification'}</Button></div>
           </form>
         )}
-      </SectionCard>
-
-      <SectionCard id="publication-review" title="Publication review" description="Publication is separate from verification. Your profile can be reviewed for publication independently of the verified badge.">
-        <p className="mb-3 text-sm text-muted-foreground">Current publication status: <strong className="capitalize">{active.status.replaceAll('_', ' ')}</strong></p>
-        {active.status === 'draft' || active.status === 'rejected' ? (
-          <>
-            {publish.isError && <div className="mb-3"><FormAlert error={toApiError(publish.error)} /></div>}
-            <Button onClick={() => publish.mutate()} disabled={publish.isPending}>{publish.isPending ? 'Submitting…' : 'Submit business for publication review'}</Button>
-          </>
-        ) : <p className="text-sm text-muted-foreground">Your business is already in the publication workflow or has been reviewed.</p>}
       </SectionCard>
     </div>
   )

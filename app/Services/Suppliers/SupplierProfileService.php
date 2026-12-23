@@ -41,6 +41,7 @@ class SupplierProfileService
         private readonly AuditLogger $audit,
         private readonly EntitlementService $entitlements,
         private readonly ProfileCompleteness $completeness,
+        private readonly PortfolioService $portfolio,
     ) {}
 
     /**
@@ -222,6 +223,8 @@ class SupplierProfileService
     {
         DB::transaction(function () use ($supplier, $user) {
             $this->audit->record('supplier.deleted', $user, $supplier, changes: ['slug' => $supplier->slug, 'status' => $supplier->status->value]);
+            // Saved photo links stop working too, as when one photo is deleted.
+            $this->portfolio->makeAllFilesPrivate($supplier);
             $supplier->delete();
         });
     }

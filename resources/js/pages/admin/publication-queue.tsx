@@ -19,10 +19,10 @@ import { packagePrice } from '@/lib/format/price'
 type Action = 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate'
 const ACTION: Record<Action, { label: string; text: string; done: string }> = {
   publish: { label: 'Publish supplier', text: 'The profile becomes public. You can add a note for the audit log.', done: 'Supplier published.' },
-  unpublish: { label: 'Unpublish', text: 'The profile goes offline. The supplier sees this reason.', done: 'Supplier unpublished.' },
-  reject: { label: 'Reject submission', text: 'The profile stays offline. The supplier sees this reason.', done: 'Submission rejected.' },
-  suspend: { label: 'Suspend', text: 'The whole profile goes offline. The supplier sees this reason.', done: 'Supplier suspended.' },
-  reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The supplier sees this reason.', done: 'Supplier reinstated.' },
+  unpublish: { label: 'Unpublish', text: 'The profile goes offline and the supplier is told. Only admins see this reason; use Message suppliers to explain it.', done: 'Supplier unpublished.' },
+  reject: { label: 'Reject submission', text: 'The supplier is told that changes are needed. Only admins see this reason; use Message suppliers to explain what to change.', done: 'Submission rejected.' },
+  suspend: { label: 'Suspend', text: 'The whole profile goes offline and the supplier is told. Only admins see this reason; use Message suppliers to explain it.', done: 'Supplier suspended.' },
+  reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The profile stays offline until you publish it. Only admins see this reason.', done: 'Supplier reinstated.' },
 }
 const COLUMNS = [
   { label: 'Business' }, { label: 'Category' }, { label: 'Area' }, { label: 'Profile', align: 'right' as const },
@@ -134,6 +134,8 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
           <Button size="lg" disabled={busy} onClick={() => onAct('publish')}>Publish supplier</Button>
           <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAct('reject')}>Reject submission</Button>
         </>}
+        {/* An unpublished or reinstated business cannot resubmit itself; only an admin brings it back (BR-002). */}
+        {data.status === 'unpublished' && <Button size="lg" disabled={busy} onClick={() => onAct('publish')}>Publish supplier</Button>}
         {data.status === 'published' && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('unpublish')}>Unpublish</Button>}
         {['published', 'unpublished', 'pending_review'].includes(data.status) && <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAct('suspend')}>Suspend</Button>}
         {data.status === 'suspended' && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('reinstate')}>Reinstate</Button>}

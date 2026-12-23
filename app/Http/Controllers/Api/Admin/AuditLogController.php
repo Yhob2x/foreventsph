@@ -42,7 +42,7 @@ class AuditLogController extends Controller
             'actor_role' => $log->actor_role,
             'action' => $log->action,
             'auditable_type' => $log->auditable_type,
-            'auditable_ref' => $log->auditable?->ulid,
+            'auditable_ref' => $log->auditable?->ulid ?? null, // categories, event types and places have none
             'reason' => $log->reason,
             'changes' => $log->changes,
             'request_id' => $log->request_id,

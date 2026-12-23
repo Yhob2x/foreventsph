@@ -27,13 +27,13 @@ class ApiException extends RuntimeException
         return new self(403, 'ACCOUNT_SUSPENDED', 'This account is suspended. Contact foreventsPh support if you think this is a mistake.');
     }
 
-    /** A taxonomy row that suppliers still reference cannot be deleted; it can be deactivated. */
+    /** A taxonomy row that suppliers or customer requests still reference cannot be deleted; it can be deactivated. */
     public static function taxonomyInUse(int $supplierCount): self
     {
         return new self(
             409,
             'TAXONOMY_IN_USE',
-            'This item is used by suppliers, so it cannot be deleted. Deactivate it instead.',
+            'This item is used by suppliers or customer requests, so it cannot be deleted. Deactivate it instead.',
             ['supplier_count' => $supplierCount],
         );
     }

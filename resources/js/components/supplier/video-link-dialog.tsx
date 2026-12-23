@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
 import { addVideoLink } from '@/lib/supplier/portfolio-api'
 
 /** Add a YouTube, Vimeo or Facebook video link (BR-068: links only, no uploads). It uses one portfolio slot. */
@@ -48,7 +48,7 @@ export function VideoLinkDialog({ businessId, open, onOpenChange, onAdded }: { b
             <input type="checkbox" required checked={rights} onChange={(event) => setRights(event.target.checked)} className="mt-1" />
             <span>I own or have permission to show this video, and I have consent from the people shown (for example, clients and identifiable guests) to publish it.</span>
           </label>
-          {add.isError && <FormAlert error={toApiError(add.error)} />}
+          {add.isError && <FormAlert error={withFieldMessage(add.error)} />}
           <DialogFooter>
             <Button type="button" variant="outline" size="lg" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" size="lg" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add video'}</Button>

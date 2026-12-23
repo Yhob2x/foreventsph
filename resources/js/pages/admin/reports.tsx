@@ -23,7 +23,7 @@ const DECISION: Record<ReportDecision, { title: string; text: string; confirm: s
   dismiss: { title: 'Dismiss report', text: 'Nothing changes for the supplier. Other open reports on the same target are dismissed too.', confirm: 'Dismiss' },
   remove_item: { title: 'Remove photo', text: 'The item disappears from the public feed and profile. The supplier sees it marked “Removed by foreventsPh”.', confirm: 'Remove photo' },
   remove_message: { title: 'Remove message', text: 'Both sides see “Message removed by foreventsPh” instead of the text. The sender is told it was removed, not who reported it.', confirm: 'Remove message' },
-  suspend_supplier: { title: 'Suspend supplier', text: 'The whole profile goes offline. The supplier sees this note as the suspension reason.', confirm: 'Suspend supplier' },
+  suspend_supplier: { title: 'Suspend supplier', text: 'The whole profile goes offline and the supplier is told. Only admins see this note.', confirm: 'Suspend supplier' },
 }
 const reasonLabel = (value: string) => REPORT_REASONS.find((item) => item.value === value)?.label ?? value
 

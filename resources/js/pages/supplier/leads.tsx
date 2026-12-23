@@ -75,6 +75,7 @@ export function SupplierLeadsPage() {
   const choose = (next: Filter) => {
     setFilter(next)
     setPage(1)
+    setSelectedId(null)
   }
 
   if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
@@ -104,7 +105,8 @@ export function SupplierLeadsPage() {
         ))}
       </div>
 
-      {leads.length === 0 ? (
+      {/* Opening the last new lead empties the "New" list; the open lead must stay. */}
+      {leads.length === 0 && !lead ? (
         <div className="mt-6 rounded-lg border border-border p-5 sm:p-6">
           <h3 className="text-lg font-medium">{filter === 'all' ? 'No leads yet' : `No ${STATUS_LABEL[filter].toLowerCase()} leads`}</h3>
           <p className="mt-1 text-sm text-muted-foreground">

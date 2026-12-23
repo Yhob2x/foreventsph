@@ -52,17 +52,17 @@ export function ProposalComparison({ proposals, consent }: { proposals: MyPropos
       {message}
       {[...groups].map(([category, items]) => (
         <section key={category} aria-label={`${category} proposals`} className="min-w-0">
-          <h3 className="text-sm font-semibold">{category} proposals</h3>
+          <h3 className="text-sm font-semibold">{category} proposals{items.length > 1 ? ` (${items.length})` : ''}</h3>
           <div className="mt-2 overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label={`Compare ${category} proposals`}>
             <table className="w-full min-w-max table-fixed text-left text-sm">
-              <colgroup><col className="w-28" />{items.map((p) => <col key={p.id} className="w-56" />)}</colgroup>
+              <colgroup><col className="w-24 sm:w-28" />{items.map((p) => <col key={p.id} className="w-44 sm:w-56" />)}</colgroup>
               <thead>
                 <tr className="border-b border-border align-top">
                   <th scope="row" className="p-3 font-medium text-muted-foreground">Supplier</th>
                   {items.map((p) => (
                     <th key={p.id} scope="col" className="p-3">
                       <span className="block font-semibold">{p.supplier.name}</span>
-                      {p.supplier.verified && <span className="text-xs font-medium text-primary">Verified</span>}
+                      {p.supplier.verified && <span className="text-xs font-medium text-success">Verified</span>}
                       <span className="mt-1 block font-normal">{p.title}</span>
                     </th>
                   ))}

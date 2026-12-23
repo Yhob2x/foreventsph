@@ -1,15 +1,17 @@
 import { Link } from '@inertiajs/react'
+import { FormAlert } from '@/components/auth/form-alert'
 import { SupplierCard } from '@/components/public/supplier-card'
 import { Button } from '@/components/ui/button'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { toApiError } from '@/lib/api'
 
 /** The signed-in user's saved suppliers, newest first (M16, WP-2.2). */
 export function AccountSavedPage() {
   usePageTitle('Saved suppliers')
   const { data: me, isPending } = useMe()
-  const { favorites, isLoading, toggle } = useFavorites()
+  const { favorites, isLoading, error, refetch, toggle } = useFavorites()
 
   if (isPending) return <p role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading…</p>
   if (!me) return null // the server sends guests to sign-in (auth middleware)
@@ -20,6 +22,8 @@ export function AccountSavedPage() {
       <p className="mt-2 text-muted-foreground">Suppliers you saved. Only you can see this list.</p>
       {isLoading ? (
         <p role="status" className="mt-8 text-muted-foreground">Loading your saved suppliers…</p>
+      ) : error ? (
+        <div className="mt-8"><FormAlert error={toApiError(error)} onRetry={refetch} /></div>
       ) : favorites.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
           <p>You haven't saved any suppliers yet.</p>

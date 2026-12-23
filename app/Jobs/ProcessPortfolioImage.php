@@ -9,6 +9,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -91,15 +92,26 @@ class ProcessPortfolioImage implements ShouldQueue
             }
 
             imagedestroy($image);
-            $asset->forceFill([
-                'width' => $width,
-                'height' => $height,
-                'variants' => $variants,
-                'visibility' => 'public',
-                'processing_status' => MediaProcessingStatus::Ready,
-                'processing_error' => null,
-                'exif_stripped_at' => now(),
-            ])->save();
+            // The photo may have been deleted while this ran: then nothing public may stay behind.
+            $saved = DB::transaction(function () use ($asset, $width, $height, $variants): bool {
+                $current = MediaAsset::query()->whereKey($asset->getKey())->lockForUpdate()->first();
+                $current?->forceFill([
+                    'width' => $width,
+                    'height' => $height,
+                    'variants' => $variants,
+                    'visibility' => 'public',
+                    'processing_status' => MediaProcessingStatus::Ready,
+                    'processing_error' => null,
+                    'exif_stripped_at' => now(),
+                ])->save();
+
+                return $current !== null;
+            });
+            if (! $saved) {
+                Storage::disk('public')->delete($written);
+
+                return;
+            }
 
             // Only the compressed WebP variants are kept (owner decision 2026-12-20).
             Storage::disk($asset->disk)->delete($asset->path);
@@ -113,6 +125,15 @@ class ProcessPortfolioImage implements ShouldQueue
             ])->save();
             throw $exception;
         }
+    }
+
+    /** A timeout or a killed worker skips the catch above; without this the photo would stay "Processing". */
+    public function failed(?Throwable $exception): void
+    {
+        MediaAsset::query()->whereKey($this->mediaAssetId)->where('processing_status', MediaProcessingStatus::Processing)->update([
+            'processing_status' => MediaProcessingStatus::Failed,
+            'processing_error' => mb_substr($exception?->getMessage() ?? 'The image job stopped.', 0, 500),
+        ]);
     }
 
     private function orient(\GdImage $image, string $source, string $mime): \GdImage

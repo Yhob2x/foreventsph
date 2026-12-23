@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\SupplierVerification;
+use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -17,17 +18,21 @@ class PurgeSupplierVerificationEvidence extends Command
     public function handle(AuditLogger $audit): int
     {
         $purged = 0;
+        // A business deleted before a decision never gets a purge date, so its deletion date counts instead.
+        $deletedBefore = now()->subDays(SupplierVerificationService::EVIDENCE_RETENTION_DAYS);
 
         SupplierVerification::query()
-            ->whereNotNull('evidence_purge_after')
-            ->whereDate('evidence_purge_after', '<=', today())
+            ->where(fn ($due) => $due
+                ->whereDate('evidence_purge_after', '<=', today())
+                ->orWhere(fn ($open) => $open->whereNull('evidence_purge_after')->has('evidence')
+                    ->whereHas('supplier', fn ($supplier) => $supplier->onlyTrashed()->where('deleted_at', '<=', $deletedBefore))))
             ->where('is_disputed', false)
             ->orderBy('id')
             ->chunkById(50, function ($records) use (&$purged, $audit): void {
                 foreach ($records as $record) {
                     DB::transaction(function () use ($record, &$purged, $audit): void {
                         $locked = SupplierVerification::query()->whereKey($record->getKey())->lockForUpdate()->first();
-                        if ($locked === null || $locked->is_disputed || $locked->evidence_purge_after === null || $locked->evidence_purge_after->isFuture()) {
+                        if ($locked === null || $locked->is_disputed || $locked->evidence_purge_after?->isFuture()) {
                             return;
                         }
 

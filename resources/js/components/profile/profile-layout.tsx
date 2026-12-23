@@ -23,7 +23,7 @@ type ProfileLayoutProps = {
 export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatarAction, side, compact = false, children }: ProfileLayoutProps) {
   return (
     <div>
-      <div className={cn('relative overflow-hidden bg-gradient-to-br from-brand via-brand-hover to-foreground', compact ? 'h-20 sm:h-28' : 'h-40 sm:h-[310px]')}>
+      <div className={cn('relative overflow-hidden bg-muted', compact ? 'h-20 sm:h-28' : bannerUrl ? 'h-40 sm:h-[310px]' : 'h-32 sm:h-40')}>
         {bannerUrl && <img src={bannerUrl} alt="" fetchPriority="high" className="h-full w-full object-cover" />}
         {bannerAction && <div className="absolute right-4 bottom-4 sm:right-8 sm:bottom-6">{bannerAction}</div>}
       </div>
@@ -34,7 +34,7 @@ export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatar
               {avatarUrl ? (
                 <img src={avatarUrl} alt="" className="size-full object-cover" />
               ) : (
-                <span aria-hidden="true" className="flex size-full items-center justify-center bg-brand text-4xl font-bold text-white">
+                <span aria-hidden="true" className="flex size-full items-center justify-center bg-foreground text-4xl font-bold text-white">
                   {name.charAt(0).toUpperCase()}
                 </span>
               )}

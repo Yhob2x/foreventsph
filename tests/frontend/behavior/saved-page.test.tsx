@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
 import * as favoritesApi from '@/lib/public/favorites'
@@ -45,6 +46,16 @@ describe('Saved suppliers page', () => {
     expect(screen.queryByText('Gone Studio')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(favs.removeFavorite).toHaveBeenCalledWith('gone-studio'))
+  })
+
+  it('a failed load offers Try again instead of claiming nothing is saved', async () => {
+    favs.listFavorites.mockRejectedValue(new ApiError({ message: 'Server trouble.', status: 500, code: 'SERVER_ERROR' }))
+    renderRoute('/account/saved')
+    const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 4000 })
+    expect(screen.queryByText("You haven't saved any suppliers yet.")).toBeNull()
+    favs.listFavorites.mockResolvedValue([{ slug: 'bloom-studio', saved_at: null, available: true, supplier: bloom }])
+    await userEvent.click(retry)
+    expect(await screen.findByRole('heading', { name: 'Bloom Studio' })).toBeInTheDocument()
   })
 
   it('empty state links to Explore', async () => {

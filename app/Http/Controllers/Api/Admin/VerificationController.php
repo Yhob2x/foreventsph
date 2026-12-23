@@ -29,7 +29,9 @@ class VerificationController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
+        // A deleted business has nothing left to decide.
         $query = SupplierVerification::query()
+            ->whereHas('supplier')
             ->whereNotExists(fn ($subquery) => $subquery->selectRaw('1')
                 ->from('supplier_verifications as newer')
                 ->whereColumn('newer.supplier_id', 'supplier_verifications.supplier_id')

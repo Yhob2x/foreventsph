@@ -30,6 +30,7 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
 
   if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'An admin checks it before it is published. You can keep editing.' })
   if (business.status === 'draft') steps.push({ key: 'publish', title: 'Submit your profile for review', text: 'An admin checks it, then customers can find you.', tab: '/verification' })
+  if (business.status === 'unpublished') steps.push({ key: 'publish', title: 'Your profile is offline', text: 'foreventsPh took it offline. Only an admin can publish it again; contact foreventsPh support.' })
   if (business.status === 'rejected') steps.push({ key: 'publish', title: 'Update your profile and submit it again', text: 'The last review asked for changes.', tab: '/verification' })
 
   switch (business.verification_status) {

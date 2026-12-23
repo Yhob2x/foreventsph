@@ -188,6 +188,21 @@ class SupplierOfferingsApiTest extends TestCase
         $this->assertNull($this->supplier->fresh()->min_package_price);
     }
 
+    public function test_a_package_keeps_its_deactivated_service_but_cannot_newly_link_one(): void
+    {
+        $link = ['supplier_category_id' => $this->category->id];
+        $linked = $this->supplier->services()->create([...$link, 'name' => 'Linked', 'is_active' => false]);
+        $other = $this->supplier->services()->create([...$link, 'name' => 'Other', 'is_active' => false]);
+        $package = $this->supplier->packages()->create([
+            ...$link, 'name' => 'Photo package', 'price_type' => 'on_request', 'supplier_service_id' => $linked->id, 'is_active' => true,
+        ]);
+        $url = $this->url('packages/'.$package->ulid);
+
+        $this->actingAs($this->owner)->patchJson($url, ['name' => 'Renamed', 'category' => 'photography', 'service' => $linked->ulid])->assertOk();
+        $this->assertSame($linked->id, $package->fresh()->supplier_service_id);
+        $this->patchJson($url, ['category' => 'photography', 'service' => $other->ulid])->assertUnprocessable();
+    }
+
     public function test_packages_and_services_are_scoped_to_the_business_and_non_members_get_404(): void
     {
         $service = $this->supplier->services()->create([

@@ -23,6 +23,9 @@ use Illuminate\Validation\ValidationException;
 
 final class SupplierVerificationService
 {
+    /** BR-292. */
+    public const EVIDENCE_RETENTION_DAYS = 90;
+
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly SupplierPolicy $policy,
@@ -153,7 +156,7 @@ final class SupplierVerificationService
                 'reviewed_by_user_id' => $admin->id,
                 'reviewed_at' => now(),
                 'decision_reason' => $reason,
-                'evidence_purge_after' => now()->addDays(90)->toDateString(),
+                'evidence_purge_after' => now()->addDays(self::EVIDENCE_RETENTION_DAYS)->toDateString(),
             ])->save();
 
             $supplier->forceFill([
@@ -190,7 +193,7 @@ final class SupplierVerificationService
                 'reviewed_by_user_id' => $admin->id,
                 'reviewed_at' => now(),
                 'decision_reason' => $reason,
-                'evidence_purge_after' => now()->addDays(90)->toDateString(),
+                'evidence_purge_after' => now()->addDays(self::EVIDENCE_RETENTION_DAYS)->toDateString(),
             ])->save();
 
             $supplier->forceFill([

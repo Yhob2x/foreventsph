@@ -118,6 +118,22 @@ describe('admin decisions', () => {
     expect(await screen.findByLabelText('Publication status')).toHaveValue('pending_review')
   })
 
+  it('publishes a supplier that was taken offline before', async () => {
+    const user = userEvent.setup()
+    review.listSuppliers.mockResolvedValue({ ...page(1), data: [{ ...supplier, status: 'unpublished' }] })
+    review.getSupplierReview.mockResolvedValue({
+      ...supplier, status: 'unpublished', description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [],
+    })
+    review.decideSupplier.mockResolvedValue({ ...supplier, status: 'published' })
+    renderRoute('/admin/publication-review')
+    await user.click(await screen.findByRole('button', { name: 'Inspect profile' }))
+    await user.click(await screen.findByRole('button', { name: 'Publish supplier' }))
+    const dialog = screen.queryByRole('dialog')
+    if (dialog) await user.click(within(dialog).getByRole('button', { name: /publish/i }))
+    await waitFor(() => expect(review.decideSupplier.mock.calls[0]?.slice(0, 2)).toEqual([supplier.id, 'publish']))
+  })
+
   it('removes evidence through a dialog with a reason', async () => {
     const user = userEvent.setup()
     review.listVerifications.mockResolvedValue({ ...page(1), data: [{

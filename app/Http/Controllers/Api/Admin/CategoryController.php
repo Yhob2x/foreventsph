@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\UpdateCategoryRequest;
 use App\Http\Resources\Taxonomy\AdminCategoryResource;
 use App\Models\SupplierCategory;
 use App\Support\Audit\AuditLogger;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -62,7 +63,7 @@ class CategoryController extends Controller
         return new AdminCategoryResource($category->loadCount('suppliers'));
     }
 
-    /** Hard delete only while no supplier uses the category; otherwise 409 TAXONOMY_IN_USE. */
+    /** Hard delete only while nothing uses the category; otherwise 409 TAXONOMY_IN_USE. */
     public function destroy(Request $request, SupplierCategory $category): Response
     {
         $inUse = $category->suppliers()->count();
@@ -70,10 +71,15 @@ class CategoryController extends Controller
             throw ApiException::taxonomyInUse($inUse);
         }
 
-        DB::transaction(function () use ($request, $category) {
-            $this->audit->record('taxonomy.category.deleted', $request->user(), $category, changes: ['before' => $category->only(['slug', 'name'])]);
-            $category->delete();
-        });
+        // Customer requests, inquiries and deleted businesses can still point at it; the foreign keys decide.
+        try {
+            DB::transaction(function () use ($request, $category) {
+                $this->audit->record('taxonomy.category.deleted', $request->user(), $category, changes: ['before' => $category->only(['slug', 'name'])]);
+                $category->delete();
+            });
+        } catch (QueryException $exception) {
+            throw $exception->getCode() === '23000' ? ApiException::taxonomyInUse(0) : $exception;
+        }
 
         return response()->noContent();
     }

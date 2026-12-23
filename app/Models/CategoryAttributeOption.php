@@ -42,7 +42,7 @@ class CategoryAttributeOption extends Model
         $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $words = array_map(fn (string $word): string => mb_strlen($word) > 3 ? (string) preg_replace('/s$/', '', $word) : $word, $words);
 
-        return array_values(array_diff(array_unique($words), ['a', 'and', 'or', 'for', 'in', 'the', 'with', 'event', 'guest', 'room', 'service', 'supplier']));
+        return array_values(array_diff(array_unique($words), ['a', 'and', 'or', 'for', 'in', 'the', 'with', 'event', 'guest', 'party', 'wedding', 'room', 'service', 'supplier']));
     }
 
     /** @return BelongsTo<CategoryAttribute, $this> */

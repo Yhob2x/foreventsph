@@ -32,6 +32,8 @@ export function useFavorites() {
   return {
     favorites,
     isLoading: query.isLoading,
+    error: query.data ? null : query.error,
+    refetch: () => void query.refetch(),
     isSaved,
     toggle: (slug: string) => mutation.mutate({ slug, save: !isSaved(slug) }),
     isPending: mutation.isPending,

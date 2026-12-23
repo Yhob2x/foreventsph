@@ -18,7 +18,7 @@ trait SupplierProfileRules
 {
     /** @var array<string, list<string>> allowed hosts for social links */
     private static array $socialHosts = [
-        'facebook_url' => ['facebook.com', 'fb.com', 'm.facebook.com'],
+        'facebook_url' => ['facebook.com', 'fb.com', 'm.facebook.com', 'web.facebook.com'],
         'instagram_url' => ['instagram.com'],
         'tiktok_url' => ['tiktok.com'],
     ];

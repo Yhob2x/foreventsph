@@ -25,7 +25,7 @@ class MeResource extends JsonResource
             'email' => $this->email,
             'email_verified' => $this->email_verified_at !== null,
             'mobile_number' => $this->resource->loadMissing('profile')->profile?->mobile_number,
-            'interests' => $this->resource->loadMissing('interests')->interests->pluck('slug')->values()->all(),
+            'interests' => $this->resource->loadMissing('interests')->interests->where('is_active', true)->pluck('slug')->values()->all(),
             'roles' => $this->getRoleNames()->values()->all(),
             'suppliers' => $this->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,

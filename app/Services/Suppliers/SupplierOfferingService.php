@@ -151,7 +151,7 @@ final class SupplierOfferingService
                 [$categoryId, $serviceId] = $this->resolvePackageLinks($supplier, [
                     'category' => $categorySlug,
                     'service' => $serviceUlid,
-                ]);
+                ], $package->supplier_service_id);
                 $data['supplier_category_id'] = $categoryId;
                 $data['supplier_service_id'] = $serviceId;
                 unset($data['category'], $data['service']);
@@ -226,8 +226,13 @@ final class SupplierOfferingService
         return $category;
     }
 
-    /** @param array<string, mixed> $data @return array{int|null, int|null} */
-    private function resolvePackageLinks(Supplier $supplier, array $data): array
+    /**
+     * A service deactivated after it was linked may stay linked; only a new link needs an active one.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{int|null, int|null}
+     */
+    private function resolvePackageLinks(Supplier $supplier, array $data, ?int $linkedServiceId = null): array
     {
         $category = filled($data['category'] ?? null) ? $this->assignedCategory($supplier, $data['category']) : null;
         $service = null;
@@ -237,7 +242,7 @@ final class SupplierOfferingService
             if ($service === null) {
                 throw ValidationException::withMessages(['service' => 'Choose a service belonging to this business.']);
             }
-            if (! $service->is_active) {
+            if (! $service->is_active && $service->id !== $linkedServiceId) {
                 throw ValidationException::withMessages(['service' => 'Choose an active service.']);
             }
             if ($category !== null && $category->id !== $service->supplier_category_id) {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey, getBusiness, getServices, servicesKey } from '@/lib/supplier/api'
 import { chip } from '@/lib/supplier/attribute-fields'
 import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
@@ -108,7 +109,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
               onChange={(form) => setEditing({ ...editing, form })}
               coverChoices={editing.album ? items.filter((item) => item.album === editing.album?.id && item.type === 'image') : null}
               onSubmit={submit}
-              error={save.isError ? toApiError(save.error) : null}
+              error={save.isError ? withFieldMessage(save.error) : null}
               pending={save.isPending}
               onCancel={() => setEditing(null)}
             />
@@ -152,6 +153,23 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
   const towns = (locations.data ?? []).filter((place) => place.type === 'city' || place.type === 'municipality')
   const details = useQuery({ queryKey: attributesKey(businessId), queryFn: () => getAttributes(businessId) })
   const categories = business.data?.categories.filter((category) => category.is_active) ?? []
+  // Saved choices that are no longer offered would show as "Not specified" but still be sent and refused.
+  const gone = (value: string | null, offered: { slug: string }[] | undefined) => value !== null && offered !== undefined && !offered.some((item) => item.slug === value)
+  const closed = {
+    event_type: gone(form.event_type, eventTypes.data),
+    location: gone(form.location, locations.data && towns),
+    category: gone(form.category, business.data && categories),
+  }
+  useEffect(() => {
+    if (!closed.event_type && !closed.location && !closed.category) return
+    onChange({
+      ...form,
+      event_type: closed.event_type ? null : form.event_type,
+      location: closed.location ? null : form.location,
+      category: closed.category ? null : form.category,
+      tags: closed.category ? [] : form.tags,
+    })
+  }, [closed.event_type, closed.location, closed.category, form, onChange])
   const set = <K extends keyof AlbumInput>(key: K, value: AlbumInput[K]) => onChange({ ...form, [key]: value })
   // Album tags (WP-2.13): the album category's album details, or every category's when none is chosen (first key wins, like the API).
   const tagFields = (details.data ?? [])

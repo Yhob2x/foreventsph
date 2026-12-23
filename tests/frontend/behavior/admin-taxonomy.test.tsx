@@ -193,6 +193,17 @@ describe('admin categories', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
+  it('forgets a cancelled edit', async () => {
+    const user = userEvent.setup()
+    tx.listTaxonomy.mockResolvedValue([category()])
+    renderRoute('/admin/taxonomy/categories')
+    await user.click(await screen.findByRole('button', { name: 'Edit Photography' }))
+    await user.type(await screen.findByLabelText('Name'), ' draft')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit Photography' }))
+    expect(await screen.findByLabelText('Name')).toHaveValue('Photography')
+  })
+
   it('deactivates and deletes after confirmation', async () => {
     const user = userEvent.setup()
     tx.listTaxonomy.mockResolvedValue([category()])

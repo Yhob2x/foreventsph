@@ -45,7 +45,9 @@ export function SelectionSection({
   emptyText,
 }: Props) {
   const saved = useBusinessSaved()
-  const [selected, setSelected] = useState<string[]>(initial)
+  const [picked, setSelected] = useState<string[]>(initial)
+  // A saved place or category that an admin closed has no checkbox; sending it would fail every save.
+  const selected = options.length === 0 ? picked : picked.filter((slug) => options.some((option) => option.slug === slug))
   const [justSaved, setJustSaved] = useState(false)
   const [clientError, setClientError] = useState<string | null>(null)
   const initialKey = initial.join('|')

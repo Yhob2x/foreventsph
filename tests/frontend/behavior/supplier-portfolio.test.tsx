@@ -140,7 +140,7 @@ describe('supplier portfolio', () => {
     const file = new File(['image'], 'wedding.jpg', { type: 'image/jpeg' })
     await user.upload(await screen.findByLabelText('Image files'), file)
     await user.type(screen.getByLabelText('Caption (optional)'), 'Garden wedding')
-    await user.type(screen.getByLabelText('Alternative text (recommended)'), 'Wedding reception under a canopy')
+    await user.type(screen.getByLabelText('Describe the photo (recommended)'), 'Wedding reception under a canopy')
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Upload photo' }))
 
@@ -197,6 +197,17 @@ describe('supplier portfolio', () => {
       category: null, service: null, visibility: 'visible', layout: 'gallery', tags: [],
     }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('drops an event type that is no longer offered when an album is edited', async () => {
+    const user = userEvent.setup()
+    portfolio.getAlbums.mockResolvedValue([{ ...album, event_type: 'closed-type' }])
+    renderRoute('/supplier/test-supplier/photos')
+    await user.click(await screen.findByRole('button', { name: 'Edit album' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit album' })
+    await within(dialog).findByRole('option', { name: 'Wedding' })
+    await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
+    await waitFor(() => expect(portfolio.updateAlbum).toHaveBeenCalledWith(businessId, album.id, expect.objectContaining({ event_type: null })))
   })
 
   it('lists albums, moves a photo into one and edits the cover', async () => {

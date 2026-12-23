@@ -106,7 +106,7 @@ export function DetailsSection({ business }: { business: Business }) {
         <FormField
           id="biz-tagline"
           label="Tagline (optional)"
-          hint="One line, for example: Wedding and debut photography in southern Negros."
+          hint="One line about what you do and where, for example: Buffet catering in southern Negros."
           error={errors.tagline?.message}
           {...register('tagline')}
         />

@@ -23,8 +23,8 @@ const facebookPageUrl = optionalUrl('Enter the full link to your Facebook page, 
     const url = new URL(value)
     const host = url.hostname.toLowerCase().replace(/^www\./, '')
     const username = url.pathname.split('/').filter(Boolean)[0] ?? ''
-    const reserved = ['profile.php', 'pages', 'groups', 'events', 'watch', 'share', 'login', 'marketplace']
-    if (!['facebook.com', 'fb.com', 'm.facebook.com'].includes(host) || reserved.includes(username.toLowerCase()) || !/^[A-Za-z0-9.]{3,100}$/.test(username)) {
+    const reserved = ['pages', 'groups', 'events', 'watch', 'share', 'sharer', 'login', 'marketplace', 'people', 'photo', 'photos', 'reel', 'reels', 'stories', 'story', 'videos', 'hashtag', 'help']
+    if (!['facebook.com', 'fb.com', 'm.facebook.com', 'web.facebook.com'].includes(host) || reserved.includes(username.toLowerCase()) || !/^(?=.*[A-Za-z])[A-Za-z0-9.]{3,100}$/.test(username) || /\.php$/i.test(username)) {
       context.addIssue({ code: 'custom', message: 'Use a Facebook Page URL with a page username. Personal profile and numeric-only links cannot be converted reliably to Messenger.' })
     }
   } catch {
@@ -40,7 +40,7 @@ const schema = z.object({
   public_phone: z
     .string()
     .trim()
-    .refine((v) => v === '' || /^(\+?63|0)[\d\s\-()]{9,14}$/.test(v), 'Enter a Philippine number, for example 0917 123 4567.'),
+    .refine((v) => v === '' || /^\(?(\+?63|0)[\d\s\-()]{9,14}$/.test(v), 'Enter a Philippine number, for example 0917 123 4567.'),
   facebook_url: facebookPageUrl,
   instagram_url: optionalUrl('Enter the full link to your Instagram page, starting with https://.'),
   tiktok_url: optionalUrl('Enter the full link to your TikTok page, starting with https://.'),

@@ -95,6 +95,23 @@ describe('supplier lead inbox', () => {
     expect(await screen.findByText('You declined this lead: not available on that date.')).toBeInTheDocument()
   })
 
+  it('keeps the only new lead open when opening it empties the "New" list', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/leads')
+    await user.click(await screen.findByRole('button', { name: 'New' }))
+    // Opening marks it viewed on the server, so the next "New" list is empty.
+    supplier.getLead.mockImplementation(async () => {
+      supplier.getLeads.mockResolvedValue({ data: [], meta: { ...meta, total: 0 } })
+      return { ...lead, status: 'viewed' }
+    })
+    await user.click(await screen.findByRole('button', { name: /Photography · Birthday/ }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Photography · Birthday/ })).not.toBeInTheDocument())
+    expect(within(screen.getByRole('region', { name: 'Lead details' })).getByText('Garden party in the afternoon')).toBeInTheDocument()
+    // Another filter starts clean.
+    await user.click(screen.getByRole('button', { name: 'Declined' }))
+    expect(await screen.findByRole('heading', { name: 'No declined leads' })).toBeInTheDocument()
+  })
+
   it('filters by status and says plainly when there are none', async () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/leads')

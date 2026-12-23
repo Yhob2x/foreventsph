@@ -60,6 +60,8 @@ export async function submitSupplierVerification(businessId: string, note: strin
   try {
     return z.object({ data: verificationRecordSchema }).parse((await api.post(
       '/supplier/businesses/' + encodeURIComponent(businessId) + '/verification', form,
+      // Up to 50 MB on a slow phone connection.
+      { timeout: 300_000 },
     )).data).data
   } catch (error) {
     throw toApiError(error)

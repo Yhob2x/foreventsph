@@ -67,7 +67,7 @@ describe('supplier business verification', () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/verification')
 
-    expect(await screen.findByRole('heading', { name: 'Business verification' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Review and verification' })).toBeInTheDocument()
     expect(screen.getByText(/Government ID is not required/)).toBeInTheDocument()
     await user.type(screen.getByLabelText('Or evidence link (HTTPS)'), 'https://example.test/business')
     await user.click(screen.getByRole('button', { name: 'Submit for verification' }))
@@ -81,7 +81,7 @@ describe('supplier business verification', () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/verification')
 
-    await user.click(await screen.findByRole('button', { name: 'Submit business for publication review' }))
+    await user.click(await screen.findByRole('button', { name: 'Submit for review' }))
     await waitFor(() => expect(supplierVerification.submitBusinessForReview).toHaveBeenCalledWith(businessId))
   })
 })

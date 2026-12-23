@@ -263,8 +263,8 @@ export function SupplierServicesPackagesPage() {
             </ul>
           )}
           {serviceSave.isError && <div className="mt-4"><FormAlert error={toApiError(serviceSave.error)} /></div>}
-          {serviceDelete.isError && <div className="mt-4"><FormAlert error={toApiError(serviceDelete.error)} /></div>}
-          {serviceToggle.isError && <div className="mt-4"><FormAlert error={toApiError(serviceToggle.error)} /></div>}
+          {serviceDelete.isError && <div className="mt-4"><FormAlert error={withFieldMessage(serviceDelete.error)} /></div>}
+          {serviceToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(serviceToggle.error)} /></div>}
         </SectionCard>
 
         <SectionCard id="packages" title="Packages" description="Bundle services into clearly described offers. Prices are indicative and do not represent a confirmed quote.">
@@ -388,8 +388,10 @@ export function SupplierServicesPackagesPage() {
                   })
                 }}>
                   <option value="">None</option>
-                  {serviceItems.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  {/* A linked service that was deactivated later stays listed, so the form shows what it sends. */}
+                  {serviceItems.filter((item) => item.is_active || item.id === packageForm.service).map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_active ? '' : ' (inactive)'}</option>)}
                 </select>
+                <p className="text-xs text-muted-foreground">Priced per head? Link the per-head service, so customers see “per head”.</p>
               </div>
             </div>
             <div className={fieldClass}>
@@ -431,7 +433,7 @@ export function SupplierServicesPackagesPage() {
             </div>
             <div className={fieldClass}>
               <Label htmlFor="package-inclusions">What's included (one item per line)</Label>
-              <textarea id="package-inclusions" rows={4} maxLength={4000} className="w-full rounded-md border border-input bg-background p-3 text-sm" placeholder={'Event coverage\nEdited digital photos\nOnline gallery'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />
+              <textarea id="package-inclusions" rows={4} maxLength={4000} className="w-full rounded-md border border-input bg-background p-3 text-sm" placeholder={'Setup and cleanup\n8 hours of service\nFree delivery within the city'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />
             </div>
             <SpecFields idPrefix="package-spec" definitions={definitionsFor('package_attributes', packageForm.category)} value={packageForm.specs} onChange={(specs) => setPackageForm({ ...packageForm, specs })} />
             {packageSave.isError && <FormAlert error={withFieldMessage(packageSave.error)} />}

@@ -276,7 +276,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Edit profile info</DialogTitle>
-            <DialogDescription>Changes save per section. Your profile stays private until it is reviewed and published.</DialogDescription>
+            <DialogDescription>Changes save per section. {data.status === 'published' ? 'Customers see them right away.' : 'Customers see your profile after it is reviewed and published.'}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-6">
             <DetailsSection business={data} />

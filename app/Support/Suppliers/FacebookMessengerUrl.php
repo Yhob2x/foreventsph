@@ -18,16 +18,17 @@ final class FacebookMessengerUrl
         $host = strtolower((string) ($parts['host'] ?? ''));
         $host = preg_replace('/^www\./', '', $host);
 
-        if (! in_array($host, ['facebook.com', 'fb.com', 'm.facebook.com'], true)) {
+        if (! in_array($host, ['facebook.com', 'fb.com', 'm.facebook.com', 'web.facebook.com'], true)) {
             return null;
         }
 
         $segments = array_values(array_filter(explode('/', trim((string) ($parts['path'] ?? ''), '/'))));
         $username = $segments[0] ?? '';
-        $reserved = ['profile.php', 'pages', 'groups', 'events', 'watch', 'share', 'login', 'marketplace'];
+        $reserved = ['pages', 'groups', 'events', 'watch', 'share', 'sharer', 'login', 'marketplace', 'people', 'photo', 'photos', 'reel', 'reels', 'stories', 'story', 'videos', 'hashtag', 'help'];
 
         if ($username === '' || in_array(strtolower($username), $reserved, true)
-            || ! preg_match('/^[A-Za-z0-9.]{3,100}$/', $username)) {
+            // A page username has a letter and is never a script such as profile.php or permalink.php.
+            || ! preg_match('/^(?=.*[A-Za-z])[A-Za-z0-9.]{3,100}$/', $username) || preg_match('/\.php$/i', $username)) {
             return null;
         }
 

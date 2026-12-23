@@ -130,7 +130,7 @@ export function SupplierInquiriesPage() {
                     <div><span className="text-muted-foreground">Event</span><p className="font-medium">{item.event.type ?? 'Not specified'}</p></div>
                     <div><span className="text-muted-foreground">Event date</span><p className="font-medium">{date(item.event.date)}</p></div>
                     <div><span className="text-muted-foreground">Location</span><p className="font-medium">{item.event.location ?? 'Not specified'}</p></div>
-                    <div><span className="text-muted-foreground">Guests / budget</span><p className="font-medium">{item.event.guest_count ?? '—'} guests · {money(item.event.budget)}</p></div>
+                    <div><span className="text-muted-foreground">Guests / budget</span><p className="font-medium">{item.event.guest_count === null && item.event.budget === null ? 'Not specified' : `${item.event.guest_count === null ? 'Guests not specified' : `${item.event.guest_count.toLocaleString('en-PH')} guests`} · ${money(item.event.budget)}`}</p></div>
                   </div>
 
                   <div className="mt-4">
@@ -148,7 +148,7 @@ export function SupplierInquiriesPage() {
 
                   {next && (
                     <div className="mt-5 flex justify-end">
-                      <Button type="button" className="h-11" disabled={busy.has(item.id)} onClick={() => update.mutate({ inquiry: item, status: next })}>
+                      <Button type="button" variant={next === 'closed' ? 'outline' : 'default'} className="h-11" disabled={busy.has(item.id)} onClick={() => update.mutate({ inquiry: item, status: next })}>
                         {busy.has(item.id) ? 'Updating…' : nextLabel}
                       </Button>
                     </div>

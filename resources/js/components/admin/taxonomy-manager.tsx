@@ -133,14 +133,15 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
         </DataTable>
       )}
 
-      <TaxonomyFormDialog kind={kind} noun={noun} item={editing} open={formOpen} onOpenChange={setFormOpen} />
+      {/* Mounted per opening, so a cancelled edit never comes back. */}
+      {formOpen && <TaxonomyFormDialog kind={kind} noun={noun} item={editing} open onOpenChange={setFormOpen} />}
 
       <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Delete {deleting?.name}?</DialogTitle>
             <DialogDescription>
-              No supplier uses this {noun}, so it can be deleted. This cannot be undone. To hide it but keep it, deactivate it
+              No supplier uses this {noun}. It can be deleted unless a customer request still needs it. This cannot be undone. To hide it but keep it, deactivate it
               instead.
             </DialogDescription>
           </DialogHeader>

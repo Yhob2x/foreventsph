@@ -260,7 +260,19 @@ final class PortfolioService
      */
     public function makeFilesPrivate(PortfolioItem $item): void
     {
-        $asset = $item->mediaAsset;
+        $this->takeOffline($item->mediaAsset);
+    }
+
+    /** Every public photo, the logo and the cover of a business that is being deleted. */
+    public function makeAllFilesPrivate(Supplier $supplier): void
+    {
+        $supplier->portfolioItems()->with('mediaAsset')->get()->each(fn (PortfolioItem $item) => $this->takeOffline($item->mediaAsset));
+        $this->takeOffline($supplier->logo);
+        $this->takeOffline($supplier->cover);
+    }
+
+    private function takeOffline(?MediaAsset $asset): void
+    {
         $variants = $asset?->variants ?? [];
         $public = [];
         foreach ($variants as $name => $variant) {
@@ -308,6 +320,8 @@ final class PortfolioService
     private function deleteFilesAfterCommit(MediaAsset $asset): void
     {
         DB::afterCommit(function () use ($asset): void {
+            // The worker may have finished the public files after this request loaded the row.
+            $asset = MediaAsset::withTrashed()->find($asset->id) ?? $asset;
             Storage::disk($asset->disk)->delete($asset->path);
             foreach (($asset->variants ?? []) as $variant) {
                 Storage::disk($variant['disk'] ?? 'public')->delete($variant['path']);

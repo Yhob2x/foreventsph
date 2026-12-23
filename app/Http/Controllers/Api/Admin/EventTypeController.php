@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\UpdateEventTypeRequest;
 use App\Http\Resources\Taxonomy\AdminEventTypeResource;
 use App\Models\EventType;
 use App\Support\Audit\AuditLogger;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -62,7 +63,7 @@ class EventTypeController extends Controller
         return new AdminEventTypeResource($eventType->loadCount('suppliers'));
     }
 
-    /** Hard delete only while no supplier uses the event type; otherwise 409 TAXONOMY_IN_USE. */
+    /** Hard delete only while nothing uses the event type; otherwise 409 TAXONOMY_IN_USE. */
     public function destroy(Request $request, EventType $eventType): Response
     {
         $inUse = $eventType->suppliers()->count();
@@ -70,10 +71,15 @@ class EventTypeController extends Controller
             throw ApiException::taxonomyInUse($inUse);
         }
 
-        DB::transaction(function () use ($request, $eventType) {
-            $this->audit->record('taxonomy.event_type.deleted', $request->user(), $eventType, changes: ['before' => $eventType->only(['slug', 'name'])]);
-            $eventType->delete();
-        });
+        // Customer requests, inquiries and deleted businesses can still point at it; the foreign keys decide.
+        try {
+            DB::transaction(function () use ($request, $eventType) {
+                $this->audit->record('taxonomy.event_type.deleted', $request->user(), $eventType, changes: ['before' => $eventType->only(['slug', 'name'])]);
+                $eventType->delete();
+            });
+        } catch (QueryException $exception) {
+            throw $exception->getCode() === '23000' ? ApiException::taxonomyInUse(0) : $exception;
+        }
 
         return response()->noContent();
     }
