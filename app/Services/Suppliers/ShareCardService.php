@@ -83,6 +83,7 @@ class ShareCardService
         }
 
         // A very long menu photo decodes to about 100 MB.
+        // shortcut: drawn in the web request (throttle 120/min, cached per card), move to the queue if hosting memory is small.
         if (ini_parse_quantity((string) ini_get('memory_limit')) > 0 && ini_parse_quantity((string) ini_get('memory_limit')) < 512 * 1024 * 1024) {
             ini_set('memory_limit', '512M');
         }
