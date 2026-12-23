@@ -29,7 +29,7 @@ final class PremiumGalleryPainter extends PromoPainter
         $lines = fn (string $detail, float $gap) => $this->row($detail, CardFont::SansSemibold, 25, 18, $l->ink, lines: 2, gap: $gap, leading: 1.2);
         $story = fn (float $size) => [
             $this->row($t->headline, $l->font === CardFont::Fashion ? CardFont::SerifItalic : $l->font, $size, 32, $l->ink, lines: 4, leading: 1.08),
-            $this->row($t->subline, CardFont::Sans, 27, 21, $l->ink, lines: 4, gap: 30, leading: 1.32, rule: $l->accent),
+            $this->row($t->subline, CardFont::Sans, 30, 21, $l->ink, lines: 4, gap: 30, leading: 1.32, rule: $l->accent),
         ];
 
         if ($this->dark()) {
@@ -128,9 +128,9 @@ final class PremiumGalleryPainter extends PromoPainter
             $this->fill($i, CardCanvas::shape('rect', $x($px, $pw), $py, $pw, $ph));
         }
         $rows = [
-            $this->row($this->wide() ? null : $this->about(), CardFont::SansBold, 19, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
+            $this->row($this->wide() ? null : $this->about(), CardFont::SansBold, 21, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
             $this->row($t->headline ?? $t->name, $l->font, $this->tall() ? 112 : ($this->wide() ? 82 : 92), 30, $l->ink, lines: 3, gap: 12, leading: 1.08),
-            $this->row($t->subline, CardFont::Sans, 28, 22, $l->muted, lines: 4, gap: 14, leading: 1.32),
+            $this->row($t->subline, CardFont::Sans, 31, 22, $l->muted, lines: 4, gap: 20, leading: 1.32),
         ];
         [$bx, $by, $bw] = $title;
         $top = $this->footer($x($foot[0], $foot[2]), $foot[1], $foot[2], $foot[3], $l->ink, $l->muted, about: $this->wide());
@@ -149,10 +149,10 @@ final class PremiumGalleryPainter extends PromoPainter
         $t = $this->content;
         $this->artwork();
         $rows = fn (float $size) => [
-            $this->row($this->about(), CardFont::SansBold, 20, 17, $this->small($l->accent, $this->wide() ? $this->veiled() : $l->paper), tracking: 4),
+            $this->row($this->about(), CardFont::SansBold, 21, 17, $this->small($l->accent, $this->wide() ? $this->veiled() : $l->paper), tracking: 4),
             $this->row($t->headline ?? $t->name, $l->font, $size, 34, $l->ink, lines: 3, gap: 14, leading: 1.1),
-            $this->row($t->subline, CardFont::Sans, 28, 22, $this->wide() ? $l->ink : $l->muted, lines: 3, gap: 14, leading: 1.35),
-            $this->row($t->cta, CardFont::SansBold, 25, 18, PromoLook::on($l->accent), gap: 24, fill: $l->accent),
+            $this->row($t->subline, CardFont::Sans, 31, 22, $this->wide() ? $l->ink : $l->muted, lines: 3, gap: 20, leading: 1.35),
+            $this->row($t->cta, CardFont::SansBold, 28, 18, PromoLook::on($l->accent), gap: 28, fill: $l->accent),
         ];
         if ($this->wide()) {
             $this->fill(0, CardCanvas::shape('rect', 0, 50, $this->w, 530), false);
@@ -187,10 +187,10 @@ final class PremiumGalleryPainter extends PromoPainter
         $m = self::MARGIN;
         $this->artwork();
         $rows = fn (float $size, bool $about) => [
-            $this->row($about ? $this->about() : null, CardFont::SansBold, 20, 17, $this->small($l->accent, $l->paper), tracking: 4),
+            $this->row($about ? $this->about() : null, CardFont::SansBold, 21, 17, $this->small($l->accent, $l->paper), tracking: 4),
             $this->row($t->headline ?? $t->name, $l->font, $size, 34, $l->ink, lines: 3, gap: 12, leading: 1.12),
-            $this->row($t->subline, CardFont::Sans, 28, 22, $l->muted, lines: 3, gap: 14, leading: 1.35),
-            $this->row($t->cta, CardFont::SansBold, 25, 18, PromoLook::on($l->accent), gap: 22, fill: $l->accent),
+            $this->row($t->subline, CardFont::Sans, 31, 22, $l->muted, lines: 3, gap: 20, leading: 1.35),
+            $this->row($t->cta, CardFont::SansBold, 28, 18, PromoLook::on($l->accent), gap: 28, fill: $l->accent),
         ];
         if ($this->wide()) {
             $this->fill(0, CardCanvas::shape('rect', 0, 0, $this->w, 190), false);
@@ -208,7 +208,7 @@ final class PremiumGalleryPainter extends PromoPainter
         $side = $cx - $archW / 2 - 60 - $m;
         $bottom = $archY + $archH;
         foreach ([[$t->category, $m, 'left'], [$t->location, $this->w - $m, 'right']] as [$text, $x, $align]) {
-            $label = $this->stack([$this->row($text, CardFont::SansBold, 20, 17, $this->small($l->accent, $l->paper), lines: 3, leading: 1.35, tracking: 3)], $side, 100);
+            $label = $this->stack([$this->row($text, CardFont::SansBold, 21, 17, $this->small($l->accent, $l->paper), lines: 3, leading: 1.35, tracking: 3)], $side, 100);
             $this->place($label, $x, ($pano + $bottom - $label['height']) / 2, $align);
         }
         $top = $this->footer($m, $this->h - 44, $this->w - $m * 2, 160, $l->ink, $l->muted, about: false);
@@ -250,10 +250,10 @@ final class PremiumGalleryPainter extends PromoPainter
         }
 
         $rows = fn (float $size, int $lines) => [
-            $this->row($this->about(), CardFont::SansBold, 19, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
+            $this->row($this->about(), CardFont::SansBold, 21, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
             $this->row($t->headline ?? $t->name, $l->font, $size, 36, $l->ink, lines: $lines, gap: 14, leading: 1.08),
-            $this->row($t->subline, CardFont::Sans, 28, 22, $l->muted, lines: 5, gap: 16, leading: 1.35),
-            $this->row($t->cta, CardFont::SansBold, 25, 18, PromoLook::on($l->accent), gap: 24, fill: $l->accent),
+            $this->row($t->subline, CardFont::Sans, 31, 22, $l->muted, lines: 5, gap: 20, leading: 1.35),
+            $this->row($t->cta, CardFont::SansBold, 28, 18, PromoLook::on($l->accent), gap: 28, fill: $l->accent),
         ];
         [$tx, $ty, $tw] = $text;
         $top = $this->footer($m, $this->h - 44, $this->wide() ? 520 : 984, 160, $l->ink, $l->muted, about: false, qrLeft: $this->wide());
@@ -288,9 +288,9 @@ final class PremiumGalleryPainter extends PromoPainter
         $this->c->polygon($this->tilted($x + $w / 2 - 62, $y - 32, 124, 36, -4), $this->mix($l->accent, '#FFFFFF', 0.45), 0.86);
 
         $rows = fn (float $size, int $lines) => [
-            $this->row($this->about(), CardFont::SansBold, 19, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
+            $this->row($this->about(), CardFont::SansBold, 21, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
             $this->row($t->headline ?? $t->name, $l->font, $size, 32, $l->ink, lines: $lines, gap: 12, leading: 1.06),
-            $this->row($t->subline, CardFont::Sans, 25, 20, $l->muted, lines: 4, gap: 14, leading: 1.35),
+            $this->row($t->subline, CardFont::Sans, 29, 20, $l->muted, lines: 4, gap: 14, leading: 1.35),
         ];
         $chips = $this->palette();
         if ($this->wide()) {
@@ -340,10 +340,10 @@ final class PremiumGalleryPainter extends PromoPainter
         $this->fill(1, $this->ellipse($ox, $oy, $r - 2, $r - 2));
 
         $rows = fn (float $size, int $lines) => [
-            $this->row($this->about(), CardFont::SansBold, 19, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
+            $this->row($this->about(), CardFont::SansBold, 21, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
             $this->row($t->headline ?? $t->name, $l->font, $size, 36, $l->ink, lines: $lines, gap: 14, leading: 1.0),
-            $this->row($t->subline, CardFont::Sans, 28, 22, $l->muted, lines: 5, gap: 18, leading: 1.35),
-            $this->row($t->cta, CardFont::SansBold, 25, 18, PromoLook::on($l->accent), gap: 24, fill: $l->accent),
+            $this->row($t->subline, CardFont::Sans, 31, 22, $l->muted, lines: 5, gap: 18, leading: 1.35),
+            $this->row($t->cta, CardFont::SansBold, 28, 18, PromoLook::on($l->accent), gap: 28, fill: $l->accent),
         ];
         $top = $this->footer($m, $this->h - 44, $this->wide() ? 520 : 984, 160, $l->ink, $l->muted, about: false, qrLeft: $this->wide());
         [$y, $width, $size, $lines] = $this->tall() ? [832, 984, 104, 2] : ($this->wide() ? [44, 530, 88, 4] : [64, 360, 100, 5]);
@@ -383,10 +383,10 @@ final class PremiumGalleryPainter extends PromoPainter
         $this->garland($this->wide() ? 640 : -20, $this->w + 20);
 
         $rows = fn (float $size, int $lines) => [
-            $this->row($this->about(), CardFont::SansBold, 19, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
+            $this->row($this->about(), CardFont::SansBold, 21, 17, $this->small($l->accent, $l->paper), lines: 2, leading: 1.35, tracking: 3),
             $this->row($t->headline ?? $t->name, $l->font, $size, 36, $l->ink, lines: $lines, gap: 12, leading: 1.04),
-            $this->row($t->subline, CardFont::Sans, 28, 22, $l->muted, lines: 4, gap: 14, leading: 1.35),
-            $this->row($t->cta, CardFont::SansBold, 25, 18, PromoLook::on($l->accent), gap: 22, fill: $l->accent),
+            $this->row($t->subline, CardFont::Sans, 31, 22, $l->muted, lines: 4, gap: 20, leading: 1.35),
+            $this->row($t->cta, CardFont::SansBold, 28, 18, PromoLook::on($l->accent), gap: 28, fill: $l->accent),
         ];
         if ($this->wide()) {
             $top = $this->footer($m, $this->h - 40, 530, 160, $l->ink, $l->muted, about: false, qrLeft: true);
@@ -433,12 +433,16 @@ final class PremiumGalleryPainter extends PromoPainter
         while (true) {
             $total = 0;
             foreach ($rows as $i => &$row) {
-                $size = max($row['min'], $row['max'] * $scale);
+                $size = max($row['min'], $row['max'] * (str_starts_with($row['font']->name, 'Sans') ? self::ease($scale) : $scale));
                 $text = $row['tracking'] > 0 ? mb_strtoupper($row['text']) : $row['text'];
                 // Room for the letter spacing, taken off before wrapping.
-                $room = $row['tracking'] > 0 ? $width / (1 + $row['tracking'] / ($size * 0.6)) : $width - ($row['fill'] === null ? 0 : 44);
+                $room = $row['tracking'] > 0 ? $width / (1 + $row['tracking'] / ($size * 0.6)) : $width - ($row['fill'] === null ? 0 : 28);
                 $room *= $row['font'] === CardFont::Script ? 0.97 : 1; // loops reach past both ends of a line
-                $row['fit'] = $this->c->fit($text, $room, $row['lines'], $size, $row['min'], $row['font']);
+                $row['fit'] = $this->c->fit($text, $room, $row['tracking'] > 0 ? 1 : $row['lines'], $size, $row['min'], $row['font']);
+                if ($row['tracking'] > 0 && $row['lines'] > 1 && str_ends_with($row['fit']['lines'][0], '…')) {
+                    $row['fit'] = $this->c->fit($text, $room, $row['lines'], $size, $row['min'], $row['font']);
+                }
+                $row['pad'] = min(56, $width - $this->c->measure($row['fit']['lines'][0], $row['fit']['size'], $row['font']));
                 $row['space'] = $i === 0 ? 0 : $row['gap'] * max(0.6, $scale);
                 $row['box'] = $row['fill'] === null ? (count($row['fit']['lines']) * $row['leading'] + ($row['font'] === CardFont::Script ? 0.24 : 0)) * $row['fit']['size'] : $row['fit']['size'] * 2.1;
                 $total += $row['space'] + $row['box'];
@@ -447,7 +451,7 @@ final class PremiumGalleryPainter extends PromoPainter
             if ($total <= $height || $rows === []) {
                 return ['rows' => array_map(fn (array $row) => $this->balanced($row, $width), $rows), 'height' => $total];
             }
-            if ($scale > 0.4) {
+            if ($scale > 0.3) {
                 $scale -= 0.06;
 
                 continue;
@@ -500,13 +504,13 @@ final class PremiumGalleryPainter extends PromoPainter
             $y += $row['space'];
             ['lines' => $lines, 'size' => $size] = $row['fit'];
             if ($row['fill'] !== null) {
-                $width = $this->c->measure($lines[0], $size, $row['font']) + 44;
+                $width = $this->c->measure($lines[0], $size, $row['font']) + $row['pad'];
                 $this->c->rect($from($width), $y, $width, $size * 2.1, $row['fill']);
-                $this->c->text($lines[0], $from($width) + 22, $y + $size * 0.56, $size, $row['font'], $row['color']);
+                $this->c->text($lines[0], $from($width) + $row['pad'] / 2, $y + $size * 0.56, $size, $row['font'], $row['color']);
             } else {
-                $loop = $row['font'] === CardFont::Script && $align === 'left' ? $size * 0.14 : 0;
                 foreach ($lines as $n => $line) {
-                    $this->c->text((string) preg_replace('/\s+·$/u', '', $line), $x + $loop, $y + $n * $size * $row['leading'], $size, $row['font'], $row['color'], (float) $row['tracking'], $align);
+                    $line = (string) preg_replace('/\s+·$/u', '', $line);
+                    $this->c->text($line, $x + $this->nudge($line, $size, $row['font'], $align), $y + $n * $size * $row['leading'], $size, $row['font'], $row['color'], (float) $row['tracking'], $align);
                 }
             }
             $y += $row['box'];

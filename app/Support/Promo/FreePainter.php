@@ -23,15 +23,15 @@ final class FreePainter extends PromoPainter
         [$ax, $ay, $aw, $ah] = match (true) {
             $this->wide() => [760, 56, 376, 574],
             $this->tall() => [400, 72, 616, 640],
-            default => [576, 72, 440, array_filter([$this->content->subline, $this->content->body, $this->content->cta]) === [] ? 756 : 560],
+            default => [616, 72, 400, array_filter([$this->content->subline, $this->content->body, $this->content->cta]) === [] ? 756 : 560],
         };
-        $step = $this->tall() ? 112 : 36;
+        $step = $this->tall() ? 72 : 28;
         $this->c->polygon(CardCanvas::shape('arch', $ax - $step * 2, $ay + $step * 1.2, $aw, $ah - $step * 1.2), $l->soft);
         $this->c->polygon(CardCanvas::shape('arch', $ax - $step, $ay + $step * 0.6, $aw, $ah - $step * 0.6), $l->accent);
         $this->photo(0, $ax, $ay, $aw, $ah, 'arch');
 
         $label = $this->category(24, $this->small($l->accent, $l->paper));
-        $title = $this->title($this->wide() ? 76 : 84, 40, $this->tall() ? 3 : 5, $l->ink, 14);
+        $title = $this->title($this->wide() || $this->tall() ? 80 : 70, 40, $this->tall() ? 3 : 5, $l->ink, 14);
         $about = [
             $this->copy($this->content->subline, 34, 24, 2, CardFont::SansSemibold, $l->ink, 20, 1.25),
             $this->copy($this->content->body, 28, 23, 4, CardFont::Sans, $l->muted, 14, 1.35),
@@ -46,7 +46,7 @@ final class FreePainter extends PromoPainter
         if ($this->tall()) {
             $this->flow([$label, $title, ...$about], 64, 744, 952, 400, valign: 0.4);
         } else {
-            $this->flow([$label, $title], 64, 72, 416, $ah - 20);
+            $this->flow([$label, $title], 64, 72, 480, $ah - 20);
             $this->flow($about, 64, 664, 952, 220);
         }
         $this->c->rect(0, $this->h - 180, $this->w, 180, $l->soft);
@@ -134,7 +134,7 @@ final class FreePainter extends PromoPainter
         $text = [
             $this->category(24, $this->small($l->accent, $l->paper)),
             $this->title($this->wide() ? 68 : 80, 36, $this->wide() ? 4 : 2, $l->ink, 10),
-            $this->copy($c->subline, 32, 23, 2, CardFont::SansSemibold, $l->ink, 12, 1.25),
+            $this->copy($c->subline, 32, 23, 2, CardFont::SansSemibold, $l->ink, 18, 1.25),
             $this->copy($c->body, 27, 22, $this->tall() ? 5 : 3, CardFont::Sans, $l->muted, 12, 1.33),
             $this->button($c->cta, 28, $l->ink, 20, 12),
         ];
@@ -185,7 +185,7 @@ final class FreePainter extends PromoPainter
         $rows = $this->tall() ? 3 : 2;
         $this->flow([
             $this->title($this->wide() ? 68 : 92, 38, 2, $l->ink),
-            $this->copy($this->content->subline, 30, 23, 2, CardFont::Sans, $l->muted, 10, 1.28),
+            $this->copy($this->content->subline, 30, 23, 2, CardFont::Sans, $l->muted, 16, 1.28),
             $this->days($rows, $this->wide() ? 34 : 46),
             $this->button($this->content->cta, 28, $l->accent, 24),
         ], $sx + 48, $sy + 44, $sw - 96, $sh - 68, 'center');
@@ -200,15 +200,15 @@ final class FreePainter extends PromoPainter
         $this->c->rect(0, 0, $this->w, $this->h, $l->soft);
         $this->artwork();
         [$x, $w, $bottom, $most] = match (true) {
-            $this->wide() => [330, 814, 458, 434],
+            $this->wide() => [330, 814, 442, 418],
             $this->tall() => [64, 952, 1130, 830],
             default => [64, 952, 868, 780],
         };
         $inner = $w - 112;
-        $price = $c->price === null ? null : $this->copy($c->price, $this->wide() ? 44 : 60, $this->wide() ? 20 : 30, 1, CardFont::SansBold, $this->on3($l->accent, $l->paper), 12);
+        $price = $c->price === null ? null : $this->offer($this->wide() ? 44 : 60, $this->wide() ? 20 : 30, $this->wide() ? 2 : 1, $this->on3($l->accent, $l->paper), 16);
         $head = [
             $this->title($this->wide() ? 54 : 76, $this->wide() ? 30 : 34, 2, $l->ink),
-            $this->copy($c->subline, 28, 22, 2, CardFont::Sans, $l->muted, 8, 1.28),
+            $this->copy($c->subline, 28, 22, 2, CardFont::Sans, $l->muted, 14, 1.28),
             $this->wide() ? null : $price,
         ];
         $button = $this->button($c->cta, $this->wide() ? 24 : 28, $l->accent, $this->wide() ? 16 : 28, 10);
@@ -237,7 +237,7 @@ final class FreePainter extends PromoPainter
         }
         $on = PromoLook::on($l->soft);
         $this->wide()
-            ? $this->identity(516, 464, 628, 156, $on, $on)
+            ? $this->identity(516, 460, 628, 156, $on, $on)
             : $this->identity(64, $this->h - 186, 952, 160, $on, $on);
     }
 
@@ -273,7 +273,7 @@ final class FreePainter extends PromoPainter
             mb_strlen((string) $c->headline) > 30 ? $this->copy($c->headline, 28, 22, 2, CardFont::SansBold, $on) : $this->tag($c->headline, 26, $on),
             $this->copy($c->name, $bare ? 130 : ($this->wide() ? 60 : 76), 34, 3, $this->face($c->name), $on, 10, 1.1),
             $this->copy($c->subline, 28, 22, 3, CardFont::Sans, $on, 12, 1.28),
-            $this->copy($c->category, 26, 22, 1, CardFont::SansSemibold, $on, 12),
+            $this->copy($c->category, 26, 22, 1, CardFont::SansSemibold, $on, 24),
         ], $bx + 56, $by + 48 + ($logo ? $logo + 20 : 0), $bw - 104, $bh - 92 - ($logo ? $logo + 20 : 0), valign: $logo ? 1 : 0.5);
         if ($bare) {
             $this->credit($bx + 56, $by + $bh - 72, 20, $on);
@@ -322,7 +322,7 @@ final class FreePainter extends PromoPainter
         $text = [
             $this->category(24, $this->small($l->accent, $l->paper)),
             $this->title($this->wide() ? 64 : 76, 34, 4, $l->ink, 10),
-            $this->copy($this->content->subline, 28, 22, 4, CardFont::Sans, $l->muted, 12, 1.3),
+            $this->copy($this->content->subline, 28, 22, 4, CardFont::Sans, $l->muted, 16, 1.3),
         ];
         if ($this->wide()) {
             $this->c->rect(0, 0, 40, 630, $l->accent);
@@ -366,7 +366,7 @@ final class FreePainter extends PromoPainter
         $this->photo(0, $cx - $r, $cy - $r, $r * 2, $r * 2, 'circle');
         $text = [
             $this->title($this->tall() ? 116 : 84, $this->wide() ? 34 : 40, $this->wide() ? 3 : 2, $l->ink, leading: 1.1),
-            $this->copy($this->content->subline, 30, 23, 3, CardFont::Sans, $l->muted, 10, 1.28),
+            $this->copy($this->content->subline, 30, 23, 3, CardFont::Sans, $l->muted, 16, 1.28),
             $this->button($this->content->cta, 27, $l->accent, 20),
         ];
         if ($this->wide()) {
@@ -395,7 +395,7 @@ final class FreePainter extends PromoPainter
         ];
         $list = array_map(fn (string $line, int $i) => $this->copy($line, 32, 21, 2, CardFont::SansSemibold, $l->ink, $i === 0 ? 32 : 16, 1.2), $c->details, array_keys($c->details));
         $offer = [
-            $this->copy($c->price, 44, 26, 2, CardFont::SansBold, $this->on3($l->accent, $l->paper), 32),
+            $this->offer(48, 26, 2, $this->on3($l->accent, $l->paper), 32),
             $this->button($c->cta, 26, $l->accent, 20),
         ];
         if ($this->wide()) {
@@ -438,8 +438,8 @@ final class FreePainter extends PromoPainter
         $upper = $c->headline === null ? null : mb_strtoupper($c->headline);
         $text = [
             $this->category(26, $this->small($l->accent, $l->paper)),
-            $this->copy($upper ?? mb_strtoupper($c->name), $this->wide() ? 118 : 176, 40, 4, $this->face($upper), $l->ink, 14, 1.16),
-            $this->copy($c->subline, 32, 24, 3, CardFont::SansSemibold, $l->ink, 12, 1.25),
+            $this->copy($upper ?? mb_strtoupper($c->name), $this->wide() ? 118 : 176, 40, 4, $this->face($upper), $l->ink, 14 + $this->rise($upper) * 1.5, 1.16),
+            $this->copy($c->subline, 32, 24, 3, CardFont::SansSemibold, $l->ink, 18, 1.25),
             $this->button($c->cta, 30, $l->accent, 22, 0),
         ];
         if ($this->hasPhoto()) {
@@ -544,13 +544,13 @@ final class FreePainter extends PromoPainter
     {
         return $text === null ? null : [$gap, function (float $w, string $align, float $scale, int $cut) use ($text, $max, $min, $lines, $font, $color, $leading): array {
             $lines = in_array($font, [CardFont::Sans, CardFont::SansSemibold], true) ? max(1, $lines - $cut) : $lines;
-            $fit = $this->balanced($text, $w, $lines, max($min, $max * $scale), $min, $font);
+            $fit = $this->balanced($text, $w, $lines, max($min, $max * (in_array($font, [CardFont::Sans, CardFont::SansSemibold], true) ? self::ease($scale) : $scale)), $min, $font);
             $size = $fit['size'];
 
             return [$size * (1.06 + (count($fit['lines']) - 1) * $leading), function (float $x, float $y) use ($fit, $size, $w, $align, $font, $color, $leading): void {
                 foreach ($fit['lines'] as $i => $line) {
                     $this->c->text($line, match ($align) {
-                        'center' => $x + $w / 2, 'right' => $x + $w, default => $x
+                        'center' => $x + $w / 2, 'right' => $x + $w, default => $x + $this->nudge($line, $size, $font, $align)
                     }, $y + $i * $size * $leading, $size, $font, $color, align: $align);
                 }
             }];
@@ -564,7 +564,28 @@ final class FreePainter extends PromoPainter
         // A name alone has to carry the space of the missing lines.
         $max *= $this->content->headline === null ? 1.7 : 1;
 
-        return $this->copy($text, $max, $min, $lines, $this->face($text), $color, $gap, $leading);
+        return $this->copy($text, $max, $min, $lines, $this->face($text), $color, $gap + $this->rise($text), $leading);
+    }
+
+    /** Anton's capitals rise above the line, so the space over them has to be larger. */
+    private function rise(?string $text): float
+    {
+        return $this->face($text) === CardFont::Poster ? 16 : 0;
+    }
+
+    /** The price, with an old price in brackets set smaller. */
+    private function offer(float $max, float $min, int $lines, string $color, float $gap): ?array
+    {
+        $price = $this->content->price;
+
+        return $price === null ? null : [$gap, function (float $w, string $align, float $scale, int $cut) use ($price, $max, $min, $lines, $color): array {
+            $noted = $this->notedPrice($price, $w, $lines, max($min, $max * $scale), $min);
+            if ($noted === null) {
+                return $this->copy($price, $max, $min, $lines, CardFont::SansBold, $color)[1]($w, $align, $scale, $cut);
+            }
+
+            return [$noted['height'], fn (float $x, float $y) => $this->drawPrice($noted, $x + $w * ['left' => 0, 'center' => 0.5, 'right' => 1][$align], $y, $color, $align)];
+        }];
     }
 
     /** Lines of about equal length, so no single word is left on the last line. */
@@ -795,16 +816,30 @@ final class FreePainter extends PromoPainter
         if ($this->content->price === null) {
             return;
         }
+        $noted = $this->notedPrice($this->content->price, $width - 120, 2, 54, 30);
+        if ($noted !== null) {
+            $height = $noted['height'] + 44;
+            [$x, $y] = [$right - $noted['width'] - 120, $cy - $height / 2];
+            $this->tagShape($x, $y, $right, $height);
+            $this->drawPrice($noted, $x + 64, $y + 20, PromoLook::on($this->look->ink), 'left');
+
+            return;
+        }
         $fit = $this->balanced($this->content->price, $width - 120, 2, 54, 30, CardFont::SansBold);
         $lines = $fit['lines'];
         $wide = max(array_map(fn (string $line) => $this->c->measure($line, $fit['size'], CardFont::SansBold), $lines));
         $height = count($lines) * $fit['size'] * 1.14 + 44;
         [$x, $y] = [$right - $wide - 120, $cy - $height / 2];
-        $this->c->polygon([[$x, $cy], [$x + 40, $y], [$right, $y], [$right, $y + $height], [$x + 40, $y + $height]], $this->look->ink);
-        $this->c->circle($x + 38, $cy, 8, $this->look->paper);
+        $this->tagShape($x, $y, $right, $height);
         foreach ($lines as $i => $line) {
             $this->c->text($line, $x + 64, $y + 20 + $i * $fit['size'] * 1.14, $fit['size'], CardFont::SansBold, PromoLook::on($this->look->ink));
         }
+    }
+
+    private function tagShape(float $x, float $y, float $right, float $height): void
+    {
+        $this->c->polygon([[$x, $y + $height / 2], [$x + 40, $y], [$right, $y], [$right, $y + $height], [$x + 40, $y + $height]], $this->look->ink);
+        $this->c->circle($x + 38, $y + $height / 2, 8, $this->look->paper);
     }
 
     /** Rows of blank calendar days with one marked. No numbers: the design does not know a date. */

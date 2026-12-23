@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - WP-2.15: Design polish of the promo templates (owner request)
+
+- All 44 templates, in all three shapes: supporting text, labels and buttons are larger and shrink more slowly than the headline when a design is full.
+- An old price, such as "(was ₱10,000)", is set smaller beside or under the new price and is no longer split over two lines.
+- More room between labels, headlines and the text below them; script headlines stay inside the margin; the intro card has a slimmer arch and the wide ticket stands clear of the contact details.
+- Only the drawing code changed: no new templates, no wording, no migration and no seeder. Sample pictures are redrawn by themselves (`PromoRenderer::VERSION` 2).
+
 ## 2026-12-23 - Shorter, easier admin and Promo Studio screens (owner request)
 
 - **Payments:** Give a plan opens in a dialog. **Plans:** each plan is one line that opens for editing. Shorter intros and hints on both, and on Featured and Promo templates.

@@ -51,16 +51,16 @@ final class PremiumTradePainter extends PromoPainter
         }
 
         $title = fn (float $cx, float $width) => fn (float $s) => [
-            $this->caps($this->content->headline === null ? null : $this->content->category, $cx, $width, 21 * $s, $this->accentOn($l->paper, 4.5), 'center'),
+            $this->caps($this->content->headline === null ? null : $this->content->category, $cx, $width, 22 * self::ease($s), $this->accentOn($l->paper, 4.5), 'center'),
             $this->type($this->title(), $cx, $width, $this->wide() ? 4 : 3, 76 * $s, $l->font, $l->ink, 'center', 10, 1.08),
-            $this->type($this->content->subline, $cx, $width, 3, 27 * $s, CardFont::Sans, $l->muted, 'center', 14, 1.25),
+            $this->type($this->content->subline, $cx, $width, 3, 30 * self::ease($s), CardFont::Sans, $l->muted, 'center', 18, 1.25),
         ];
         $courses = fn (float $cx, float $width, int $columns) => fn (float $s) => [
             $this->flourish($cx, min(320, $width), $line, 22 * $s),
             $this->courses($cx, $width, $columns, 31 * $s),
             $this->content->details === [] ? null : $this->flourish($cx, min(320, $width), $line, 22 * $s),
-            $this->price($cx, $width, 42 * $s, $l->ink, 'center', 16),
-            $this->button($cx, $width, 25 * $s, $l->accent, 'center', 20 * $s),
+            $this->price($cx, $width, 48 * self::ease($s), $l->ink, 'center', 16),
+            $this->button($cx, $width, 28 * self::ease($s), $l->accent, 'center', 20 * $s),
         ];
         if ($this->wide()) {
             $middle = $x + $w / 2;
@@ -96,10 +96,10 @@ final class PremiumTradePainter extends PromoPainter
         $sharp = in_array($l->font, [CardFont::Poster, CardFont::Geometric], true);
         $accent = $this->accentOn($l->paper);
         $title = fn (float $x, float $width) => fn (float $s) => [
-            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 23 * $s, $this->accentOn($l->paper, 4.5)),
+            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 22 * self::ease($s), $this->accentOn($l->paper, 4.5)),
             $this->type($this->title(), $x, $width, 4, ($sharp ? 92 : 84) * $s, $l->font, $l->ink, 'left', 12, $sharp ? 1.16 : 1.06),
-            $this->type($this->content->subline, $x, $width, 4, 28 * $s, CardFont::Sans, $l->muted, 'left', 16, 1.28),
-            $this->button($x, $width, 26 * $s, $l->accent, 'left', 24 * $s),
+            $this->type($this->content->subline, $x, $width, 4, 30 * self::ease($s), CardFont::Sans, $l->muted, 'left', 18, 1.28),
+            $this->button($x, $width, 28 * self::ease($s), $l->accent, 'left', 24 * $s),
         ];
         if ($this->wide()) {
             $photo = $stops === [] ? 560 : 250;
@@ -184,10 +184,10 @@ final class PremiumTradePainter extends PromoPainter
 
         [$x, $width, $align] = $wide ? [self::M, 600, 'left'] : [$this->w / 2, $this->w - 112, 'center'];
         $this->stack($wide ? 90 : 84, $wide ? $floor - 16 : $box[1] - 34, fn (float $s) => [
-            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 23 * $s, $this->accentOn($l->paper, 4.5), $align, 5),
+            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 22 * self::ease($s), $this->accentOn($l->paper, 4.5), $align, 5),
             $this->sign($this->title(), $x, $width, 118 * $s, $glow, $align),
             $this->type($this->content->subline, $x, $width - 40, 3, 30 * $s, CardFont::Sans, $l->ink, $align, 18, 1.25),
-            $this->button($x, $width, 27 * $s, $glow, $align, 22 * $s),
+            $this->button($x, $width, 28 * self::ease($s), $glow, $align, 22 * $s),
         ]);
         $c->rect(0, $floor, $this->w, $this->h - $floor, $l->paper);
         $c->rect(0, $floor, $this->w, 3, $glow);
@@ -238,7 +238,7 @@ final class PremiumTradePainter extends PromoPainter
         $hasButton = $this->content->cta !== null;
         $this->stack($y + $rim + 16, $y + $h - $rim - ($hasButton ? 30 : 14), fn (float $s) => [
             $this->type($this->title(), $x + $w / 2, $w - $rim * 2 - 44, 3, 128 * $s, $l->font, $on, 'center', 0, 1.14),
-            $this->type($this->content->subline, $x + $w / 2, $w - $rim * 2 - 60, 2, 29 * $s, CardFont::SansSemibold, $on, 'center', 6, 1.22),
+            $this->type($this->content->subline, $x + $w / 2, $w - $rim * 2 - 60, 2, 30 * self::ease($s), CardFont::SansSemibold, $on, 'center', 12, 1.22),
         ], from: 1.15);
         if ($hasButton) {
             $this->ticket($x + $w / 2, $y + $h - 4, $w - 160);
@@ -267,13 +267,13 @@ final class PremiumTradePainter extends PromoPainter
             }
         }
         $head = fn (float $x, float $width, float $size) => fn (float $s) => [
-            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 22 * $s, $this->accentOn($l->paper, 4.5)),
+            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 22 * self::ease($s), $this->accentOn($l->paper, 4.5)),
             $this->type($this->title(), $x, $width, 3, $size * $s, $l->font, $l->ink, 'left', 10, 1.1),
-            $this->type($this->content->subline, $x, $width, 3, 27 * $s, CardFont::Sans, $l->muted, 'left', 12, 1.25),
+            $this->type($this->content->subline, $x, $width, 3, 30 * self::ease($s), CardFont::Sans, $l->muted, 'left', 18, 1.25),
         ];
         $list = fn (float $width) => fn (float $s) => [
             $this->rows(self::M + ($this->wide() ? 472 : 0), $width, 2, 27 * $s, $l->paper),
-            $this->offerBar(self::M + ($this->wide() ? 472 : 0), $width, 44 * $s, $l->soft),
+            $this->offerBar(self::M + ($this->wide() ? 472 : 0), $width, 46 * self::ease($s), $l->soft),
         ];
         $listed = $this->content->details !== [] || $this->content->price !== null || $this->content->cta !== null;
         if ($this->wide()) {
@@ -302,8 +302,8 @@ final class PremiumTradePainter extends PromoPainter
         $on = $this->inkOn($l->soft);
         $this->stack($top + 40, $foot - 72, fn (float $s) => [
             $this->rows(594, 408, 1, 28 * $s, $l->soft),
-            $this->price(594, 408, 50 * $s, $on, 'left', 26 * $s),
-            $this->button(594, 408, 27 * $s, $l->accent, 'left', 22 * $s),
+            $this->price(594, 408, 50 * self::ease($s), $on, 'left', 26 * $s),
+            $this->button(594, 408, 28 * self::ease($s), $l->accent, 'left', 22 * $s),
         ], 0.5, 1.3);
     }
 
@@ -386,11 +386,11 @@ final class PremiumTradePainter extends PromoPainter
         $this->footer(self::M, $this->h - 36, $this->w - 96, $l->ink, $l->muted, $l->soft);
 
         $text = fn (float $x, float $width, string $align) => fn (float $s) => [
-            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 22 * $s, $this->accentOn($l->paper, 4.5), $align),
+            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 22 * self::ease($s), $this->accentOn($l->paper, 4.5), $align),
             $this->type($this->title(), $x, $width, 4, 98 * $s, $l->font, $l->ink, $align, 8, 1.05),
-            $this->type($this->content->subline, $x, $width, 4, 28 * $s, CardFont::Sans, $l->muted, $align, 14, 1.25),
-            $this->price($x, $width, 42 * $s, $l->ink, $align, 14),
-            $this->button($x, $width, 26 * $s, $l->accent, $align, 20 * $s),
+            $this->type($this->content->subline, $x, $width, 4, 30 * self::ease($s), CardFont::Sans, $l->muted, $align, 18, 1.25),
+            $this->price($x, $width, 48 * self::ease($s), $l->ink, $align, 14),
+            $this->button($x, $width, 28 * self::ease($s), $l->accent, $align, 20 * $s),
         ];
         $this->tall()
             ? $this->stack($area[1], $area[3], $text(540, 920, 'center'), from: 1.1)
@@ -440,13 +440,13 @@ final class PremiumTradePainter extends PromoPainter
         $c->rect($x - $width / 2, $foot - 20, $width, 1.5, $gold);
         $this->stack($wide ? 56 : ($arch ? $ph + 34 : $ph + 24), $foot - 38, fn (float $s) => [
             $crest || ($wide && $this->content->details !== []) ? null : $this->flourish($x, min(300, $width), $gold, 22 * $s),
-            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 21 * $s, $this->accentOn($l->paper, 4.5), 'center', 5),
+            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 22 * self::ease($s), $this->accentOn($l->paper, 4.5), 'center', 5),
             $this->type($this->title(), $x, $width, 3, ($arch ? 104 : 82) * $s, $l->font, $l->ink, 'center', 10, 1.08),
-            $this->type($this->content->subline, $x, $width - 40, 3, 27 * $s, CardFont::Sans, $l->muted, 'center', 14, 1.28),
-            $this->inclusions($x - $width / 2, $width, 25 * $s, $gold),
-            ...$wide ? [$this->offerBar($x - $width / 2, $width, 42 * $s, $l->soft)] : [
-                $this->price($x, $width, 58 * $s, $gold, 'center', 24),
-                $this->button($x, $width, 25 * $s, $l->accent, 'center', 22 * $s),
+            $this->type($this->content->subline, $x, $width - 40, 3, 30 * self::ease($s), CardFont::Sans, $l->muted, 'center', 18, 1.28),
+            $this->inclusions($x - $width / 2, $width, 29 * self::ease($s), $gold),
+            ...$wide ? [$this->offerBar($x - $width / 2, $width, 44 * self::ease($s), $l->soft)] : [
+                $this->price($x, $width, 60 * self::ease($s), $gold, 'center', 24),
+                $this->button($x, $width, 28 * self::ease($s), $l->accent, 'center', 22 * $s),
             ],
         ], from: 1.1);
     }
@@ -508,13 +508,16 @@ final class PremiumTradePainter extends PromoPainter
         }
         $font = self::readableFace($font, $text);
         $size = max($this->wide() ? 18 : 20, $size);
+        if ($font === CardFont::Poster && $gap > 0) {
+            $gap += $size * 0.14; // its capitals rise above the line
+        }
         $min = max($this->wide() ? 17 : 18, $size * 0.4);
 
         $fit = $this->balance($text, $width, $lines, $size, $min, $font);
 
         return [count($fit['lines']) * $fit['size'] * $leading, $gap, function (float $y) use ($fit, $x, $font, $color, $align, $leading) {
             foreach ($fit['lines'] as $i => $line) {
-                $this->c->text($line, $x, $y + $i * $fit['size'] * $leading, $fit['size'], $font, $color, align: $align);
+                $this->c->text($line, $x + $this->nudge($line, $fit['size'], $font, $align), $y + $i * $fit['size'] * $leading, $fit['size'], $font, $color, align: $align);
             }
         }];
     }
@@ -553,7 +556,12 @@ final class PremiumTradePainter extends PromoPainter
     /** The price; the Source Sans face has the peso sign. */
     private function price(float $x, float $width, float $size, string $color, string $align, float $gap): ?array
     {
-        return $this->type($this->content->price, $x, $width, 2, $size, CardFont::SansBold, $color, $align, $gap, 1.12);
+        $size = max(22, $size);
+        $noted = $this->content->price === null ? null : $this->notedPrice($this->content->price, $width, 2, $size, 18);
+
+        return $noted === null
+            ? $this->type($this->content->price, $x, $width, 2, $size, CardFont::SansBold, $color, $align, $gap, 1.12)
+            : [$noted['height'], $gap, fn (float $y) => $this->drawPrice($noted, $x, $y, $color, $align)];
     }
 
     /** The call to action as a pill. */
@@ -584,12 +592,14 @@ final class PremiumTradePainter extends PromoPainter
     {
         $on = $this->inkOn($fill);
         $priced = $this->content->price !== null;
-        $share = $this->wide() ? 0.58 : 0.46;
+        $share = $this->wide() ? 0.53 : 0.46;
         $button = $this->button($x + 24, $priced ? $width * $share : $width - 48, $size * 0.58, $this->look->accent, 'left', 0);
         if (! $priced) {
             return $button === null ? null : [$button[0], 24, fn (float $y) => $button[2]($y)];
         }
-        $price = $this->price($x + 28, $width * ($button === null ? 0.9 : 0.92 - $share), $size, $on, 'left', 0);
+        // The price gets all the width the button leaves.
+        $taken = $button === null ? 0 : min($width * $share, $this->c->measure($this->content->cta, max(21, $size * 0.58), CardFont::SansBold) + $size * 1.4) + 24;
+        $price = $this->price($x + 28, $width - 52 - $taken, $size, $on, 'left', 0);
         $height = max($price[0], $button[0] ?? 0) + ($this->wide() ? 22 : 36);
 
         return [$height, 26, function (float $y) use ($x, $width, $size, $fill, $height, $price, $share) {
@@ -701,11 +711,11 @@ final class PremiumTradePainter extends PromoPainter
         $l = $this->look;
 
         return fn (float $s) => [
-            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 22 * $s, $this->accentOn($l->paper, 4.5), $align),
+            $this->caps($this->content->headline === null ? null : $this->content->category, $x, $width, 22 * self::ease($s), $this->accentOn($l->paper, 4.5), $align),
             $this->type($this->title(), $x, $width, $this->wide() ? 4 : 3, 100 * $s, $l->font, $l->ink, $align, 8, 1.06),
-            $this->type($this->content->subline, $x, $width, 3, 28 * $s, CardFont::Sans, $l->muted, $align, 12, 1.25),
-            $this->price($x, $width, 42 * $s, $l->ink, $align, 14),
-            $this->button($x, $width, 26 * $s, $l->accent, $align, 20 * $s),
+            $this->type($this->content->subline, $x, $width, 3, 30 * self::ease($s), CardFont::Sans, $l->muted, $align, 18, 1.25),
+            $this->price($x, $width, 48 * self::ease($s), $l->ink, $align, 14),
+            $this->button($x, $width, 28 * self::ease($s), $l->accent, $align, 20 * $s),
         ];
     }
 

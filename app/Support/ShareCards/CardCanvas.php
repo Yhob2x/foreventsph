@@ -143,6 +143,14 @@ final class CardCanvas
         return array_sum(array_map(fn (string $character) => $this->advance($character, $size, $font) + $tracking, mb_str_split($text))) - $tracking;
     }
 
+    /** Where the ink of a line begins, seen from its start; negative when a swash reaches to the left of it. */
+    public function bearing(string $text, float $size, CardFont $font): float
+    {
+        $box = imagettfbbox($this->points($size), 0, $font->path(), $text);
+
+        return $box === false ? 0 : $box[0] / $this->scale;
+    }
+
     /**
      * The largest size at which the text fits the width in `$maxLines`; at the smallest size it ends with "…".
      *

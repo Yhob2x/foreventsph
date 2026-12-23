@@ -99,6 +99,64 @@ abstract class PromoPainter
         return count($fit['lines']) * $fit['size'] * $leading;
     }
 
+    /**
+     * A price with its old price in brackets: "(was ₱10,000)" is set smaller, beside it or on a line of its own, and is
+     * never split. Null when the price has no such note or does not fit whole.
+     *
+     * @return array{parts: list<array{string, float, float, float}>, width: float, height: float} text, x, y and size of each part
+     */
+    protected function notedPrice(string $price, float $width, int $lines, float $max, float $min): ?array
+    {
+        if (preg_match('/^(.+?)\s+(\([^()]+\))$/u', $price, $match) !== 1) {
+            return null;
+        }
+        [, $main, $note] = $match;
+        $measure = fn (string $text, float $size) => $this->c->measure($text, $size, CardFont::SansBold);
+        $small = fn (float $size) => max($this->wide() ? 17 : 19, $size * 0.64);
+        for ($size = $max; $size >= $min; $size -= 2) {
+            $used = $measure($main, $size) + $size * 0.28;
+            if ($used + $measure($note, $small($size)) <= $width) {
+                // 0.8: both sit on one baseline.
+                return ['parts' => [[$main, 0, 0, $size], [$note, $used, ($size - $small($size)) * 0.8, $small($size)]],
+                    'width' => $used + $measure($note, $small($size)), 'height' => $size * 1.12];
+            }
+            if ($lines > 1 && $size < $max * 0.8) {
+                break;
+            }
+        }
+        for ($size = $lines > 1 ? $max : 0; $size >= $min; $size -= 2) {
+            $wide = max($measure($main, $size), $measure($note, $small($size)));
+            if ($wide <= $width) {
+                return ['parts' => [[$main, 0, 0, $size], [$note, 0, $size * 1.14, $small($size)]], 'width' => $wide, 'height' => $size * 1.14 + $small($size) * 1.12];
+            }
+        }
+
+        return null;
+    }
+
+    /** @param array{parts: list<array{string, float, float, float}>, width: float, height: float} $price */
+    protected function drawPrice(array $price, float $x, float $y, string $color, string $align): void
+    {
+        $share = ['left' => 0, 'center' => 0.5, 'right' => 1][$align];
+        $stacked = $price['parts'][1][1] === 0;
+        foreach ($price['parts'] as [$text, $dx, $dy, $size]) {
+            $wide = $stacked ? $this->c->measure($text, $size, CardFont::SansBold) : $price['width'];
+            $this->c->text($text, $x - $wide * $share + $dx, $y + $dy, $size, CardFont::SansBold, $color);
+        }
+    }
+
+    /** Supporting text shrinks more slowly than the headline when a design is full, so it stays easy to read. */
+    protected static function ease(float $scale): float
+    {
+        return $scale ** 0.65;
+    }
+
+    /** How far to move large type set from the left, so a swash reaching past its start stays inside the margin. */
+    protected function nudge(string $line, float $size, CardFont $font, string $align): float
+    {
+        return $align === 'left' && $size >= 40 ? max(0, -$this->c->bearing($line, $size, $font)) : 0;
+    }
+
     /** Letter-spaced capitals on one line, shrinking to fit. Returns the y below it. */
     protected function label(?string $text, float $x, float $y, float $width, float $size, string $color, string $align = 'left', float $tracking = 2, CardFont $font = CardFont::SansBold): float
     {
