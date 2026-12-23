@@ -9,6 +9,7 @@ import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { peso } from '@/lib/format/price'
 import { getInquiries, inquiriesKey, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
+import { LoadingRows } from '@/components/admin/list-states'
 
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
   new: 'New',
@@ -77,7 +78,7 @@ export function SupplierInquiriesPage() {
   }
 
   if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
-  if (query.isPending) return <p role="status" className="px-4 py-8 text-muted-foreground sm:px-6">Loading inquiries…</p>
+  if (query.isPending) return <div className="px-4 py-8 sm:px-6"><LoadingRows label="Loading inquiries…" /></div>
   if (query.isError) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
 
   const inquiries = query.data.data

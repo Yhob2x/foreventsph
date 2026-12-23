@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, MapPinIcon } from 'dafyn'
+import { BadgeCheckIcon, LoaderIcon, MapPinIcon } from 'dafyn'
 import { useState } from 'react'
 import { Link } from '@inertiajs/react'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
+import { FadeImage } from '@/components/public/fade-image'
 import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
 
-const button = 'flex h-11 w-full items-center justify-center rounded-full border border-border text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+const button = 'flex h-11 w-full items-center justify-center rounded-full border border-border text-sm font-semibold transition-colors duration-150 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
 /**
  * Supplier card, Behance "People" pattern (WP-2.3): four of their photos, a large round logo, name,
@@ -36,10 +37,10 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
   ].filter(([n]) => (n as number) > 0) as [number, string][]
 
   return (
-    <article className="flex flex-col rounded-xl border border-border bg-white p-1.5 pb-4">
+    <article className="flex flex-col rounded-xl border border-border bg-white p-1.5 pb-4 transition-colors duration-150 hover:border-foreground/30">
       <Link href={profile} tabIndex={-1} aria-hidden="true" className="grid h-24 grid-cols-4 gap-0.5 overflow-hidden rounded-lg">
         {[0, 1, 2, 3].map((i) => photos[i]
-          ? <img key={i} src={photos[i].url} srcSet={photos[i].srcset ?? undefined} sizes={IMAGE_SIZES.strip} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+          ? <FadeImage key={i} src={photos[i].url} srcSet={photos[i].srcset ?? undefined} sizes={IMAGE_SIZES.strip} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
           : <span key={i} data-slot="empty-photo" className="bg-muted" />)}
       </Link>
       <div className="-mt-10 flex justify-center">
@@ -73,7 +74,12 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
       </dl>}
       <div className="mt-auto px-3 pt-4">
         {supplier.contact.messenger_url
-          ? <button type="button" className={button} aria-busy={messageOpen && full.isFetching} onClick={openMessage}>Message {supplier.name}</button>
+          ? (
+            <button type="button" className={button} aria-busy={messageOpen && full.isFetching} onClick={openMessage}>
+              {/* Visible busy state while the full profile loads (UX_UI_AUDIT G-10). */}
+              {messageOpen && full.isFetching ? <><LoaderIcon aria-hidden="true" className="mr-2 size-4 animate-spin motion-reduce:animate-none" />Opening…</> : `Message ${supplier.name}`}
+            </button>
+          )
           : <Link href={profile} className={button}>View {supplier.name}</Link>}
         {messageOpen && full.isError && !full.isFetching && (
           <p role="alert" className="mt-2 text-center text-sm text-destructive">Couldn't open the message form. Try again, or open the profile.</p>

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -123,6 +123,32 @@ describe('Home feed photo viewer', () => {
     await userEvent.click(within(viewer).getByRole('button', { name: 'Previous photo' }))
     await waitFor(() => expect(appreciations.recordView).toHaveBeenCalledTimes(2))
     expect(vi.mocked(appreciations.recordView).mock.calls.map((c) => c[0])).toEqual(['01jfeed000000000000000001', '01jfeed000000000000000002'])
+  })
+
+  it('swipes to the next photo on a touch screen and shows the position (UX_UI_AUDIT G-1, G-4)', async () => {
+    const { viewer } = await openFirst()
+    expect(viewer).toHaveTextContent('1 of 2')
+    const frame = within(viewer).getByRole('img', { name: 'Garden wedding' }).closest('.touch-pan-y') as HTMLElement
+    // Too short, then mostly vertical: neither steps.
+    fireEvent.touchStart(frame, { touches: [{ clientX: 200, clientY: 300 }] })
+    fireEvent.touchMove(frame, { touches: [{ clientX: 170, clientY: 300 }] })
+    fireEvent.touchEnd(frame, { changedTouches: [{ clientX: 170, clientY: 300 }] })
+    fireEvent.touchStart(frame, { touches: [{ clientX: 200, clientY: 300 }] })
+    fireEvent.touchMove(frame, { touches: [{ clientX: 190, clientY: 200 }] })
+    fireEvent.touchEnd(frame, { changedTouches: [{ clientX: 120, clientY: 100 }] })
+    expect(screen.getByRole('dialog', { name: 'Photo by Bloom Studio' })).toBeInTheDocument()
+    // A sideways swipe of 50 px or more steps.
+    fireEvent.touchStart(frame, { touches: [{ clientX: 200, clientY: 300 }] })
+    fireEvent.touchMove(frame, { touches: [{ clientX: 150, clientY: 305 }] })
+    fireEvent.touchEnd(frame, { changedTouches: [{ clientX: 120, clientY: 305 }] })
+    expect(await screen.findByRole('dialog', { name: 'Photo by Lens Co' })).toHaveTextContent('2 of 2')
+  })
+
+  it('shows the photo tools below the photo on small screens and over it from lg (UX_UI_AUDIT G-5)', async () => {
+    const { viewer } = await openFirst()
+    const tools = within(viewer).getByRole('toolbar', { name: 'Photo actions' })
+    expect(tools).toHaveClass('lg:absolute')
+    expect(tools).not.toHaveClass('absolute')
   })
 
   it('keeps an appreciation on the profile page after the viewer closes and reopens', async () => {

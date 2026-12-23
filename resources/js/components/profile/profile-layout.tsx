@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { FadeImage } from '@/components/public/fade-image'
 import { cn } from '@/lib/utils'
 
 type ProfileLayoutProps = {
@@ -24,7 +25,7 @@ export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatar
   return (
     <div>
       <div className={cn('relative overflow-hidden bg-muted', compact ? 'h-20 sm:h-28' : bannerUrl ? 'h-40 sm:h-[310px]' : 'h-32 sm:h-40')}>
-        {bannerUrl && <img src={bannerUrl} alt="" fetchPriority="high" className="h-full w-full object-cover" />}
+        {bannerUrl && <FadeImage key={bannerUrl} src={bannerUrl} alt="" fetchPriority="high" className="h-full w-full object-cover" />}
         {bannerAction && <div className="absolute right-4 bottom-4 sm:right-8 sm:bottom-6">{bannerAction}</div>}
       </div>
       <div className="mx-auto grid w-full max-w-[1600px] gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-12 lg:px-8">
@@ -32,7 +33,7 @@ export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatar
           <div className="relative size-28 sm:size-32">
             <div className="size-full overflow-hidden rounded-full border-4 border-white bg-muted shadow-sm">
               {avatarUrl ? (
-                <img src={avatarUrl} alt="" className="size-full object-cover" />
+                <FadeImage key={avatarUrl} src={avatarUrl} alt="" className="size-full object-cover" />
               ) : (
                 <span aria-hidden="true" className="flex size-full items-center justify-center bg-foreground text-4xl font-bold text-white">
                   {name.charAt(0).toUpperCase()}

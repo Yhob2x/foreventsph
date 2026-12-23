@@ -6,6 +6,7 @@ import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import { LoadingRows } from '@/components/admin/list-states'
 
 /** The signed-in user's saved suppliers, newest first (M16, WP-2.2). */
 export function AccountSavedPage() {
@@ -21,7 +22,7 @@ export function AccountSavedPage() {
       <h1 className="text-3xl font-semibold tracking-tight">Saved</h1>
       <p className="mt-2 text-muted-foreground">Suppliers you saved. Only you can see this list.</p>
       {isLoading ? (
-        <p role="status" className="mt-8 text-muted-foreground">Loading your saved suppliers…</p>
+        <div className="mt-8"><LoadingRows label="Loading your saved suppliers…" /></div>
       ) : error ? (
         <div className="mt-8"><FormAlert error={toApiError(error)} onRetry={refetch} /></div>
       ) : favorites.length === 0 ? (

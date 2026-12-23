@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { useBackToClose } from '@/hooks/use-back-to-close'
 import { MoreLikeThis } from '@/components/public/more-like-this'
+import { FadeImage } from '@/components/public/fade-image'
 import { ReportDialog } from '@/components/public/report-dialog'
 import { SaveButton } from '@/components/public/save-button'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
@@ -42,7 +43,8 @@ function patchFeed(old: unknown, id: string, next: Appreciation): unknown {
   return old
 }
 
-const railShape = 'flex size-12 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+// Press feedback: round buttons shrink slightly for 100 ms (MOTION_DESIGN_GUIDELINES §3).
+const railShape = 'flex size-12 items-center justify-center rounded-full transition-[transform,background-color] duration-100 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
 const railButton = `${railShape} bg-white text-foreground hover:bg-white/90`
 const pill = 'inline-flex h-11 items-center gap-2 rounded-full bg-black/60 px-4 text-sm font-semibold text-white backdrop-blur-sm hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
 const navButton = 'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white'
@@ -116,6 +118,52 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
     setCopyNote('')
     onIndex(pairs ? ((Math.floor(index / 2) + delta + stops) % stops) * 2 : (index + delta + photos.length) % photos.length)
   }
+  // Neighbours load in the background, so stepping shows the next photo at once (UX_UI_AUDIT G-2).
+  // Once per URL: the viewer re-renders on every swipe move.
+  const preloaded = useRef(new Set<string>())
+  useEffect(() => {
+    const width = pairs ? 2 : 1
+    for (const i of [index - width, index + width, index + width + 1]) {
+      const item = photos[(i + photos.length) % photos.length]
+      if (!item || item.video || item === photo || preloaded.current.has(item.url)) continue
+      preloaded.current.add(item.url)
+      const img = new Image()
+      img.sizes = IMAGE_SIZES.viewer
+      if (item.srcset) img.srcset = item.srcset
+      img.src = item.url
+    }
+  }, [index, pairs, photos, photo])
+  // Swipe on touch screens (UX_UI_AUDIT G-1): the photo follows the finger sideways; 50 px or more steps.
+  // Mostly vertical moves are left to scrolling. Under reduced motion the CSS rule removes the settle.
+  const swipe = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null)
+  const [dragX, setDragX] = useState(0)
+  const touchHandlers = stops > 1 ? {
+    onTouchStart: (e: React.TouchEvent) => {
+      const t = e.touches[0]
+      swipe.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, horizontal: null } : null
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      const start = swipe.current
+      if (!start) return
+      const dx = e.touches[0].clientX - start.x
+      const dy = e.touches[0].clientY - start.y
+      if (start.horizontal === null && Math.abs(dx) + Math.abs(dy) > 8) start.horizontal = Math.abs(dx) > Math.abs(dy)
+      if (start.horizontal) setDragX(dx)
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const start = swipe.current
+      swipe.current = null
+      setDragX(0)
+      if (!start?.horizontal) return
+      const dx = e.changedTouches[0].clientX - start.x
+      if (Math.abs(dx) >= 50) step(dx < 0 ? 1 : -1)
+    },
+    onTouchCancel: () => {
+      swipe.current = null
+      setDragX(0)
+    },
+  } : {}
+  const position = pairs ? Math.floor(index / 2) + 1 : index + 1
   const copy = async () => setCopyNote((await copyToClipboard(permalink)) ? 'Link copied' : 'Copy failed')
   // Shared apps get the preview page with Open Graph tags; without Web Share the permalink is copied.
   const shareUrl = supplierShareUrl(slug, photo.id)
@@ -169,7 +217,9 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
       className={`${height} block aspect-video ${half ? 'w-[min(92vw,36rem)]' : 'w-[min(92vw,72rem)]'} border-0 bg-black`}
     />
   ) : (
-    <img
+    <FadeImage
+      key={item.url}
+      failedClassName={half ? 'w-[min(92vw,36rem)]' : 'w-[min(92vw,48rem)]'}
       src={item.url}
       srcSet={item.srcset ?? undefined}
       sizes={IMAGE_SIZES.viewer}
@@ -188,7 +238,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
       aria-label={title ? `${title} by ${name}` : `${photo.video ? 'Video' : 'Photo'} by ${name}`}
       tabIndex={-1}
       ref={dialogRef}
-      className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-black text-white"
+      className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-black text-white animate-in fade-in-0 duration-150"
       onKeyDown={(e) => {
         if (inquiryOpen || reportOpen) return
         if (e.key === 'Tab') trapTab(e)
@@ -205,6 +255,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
           <p className="truncate text-base font-bold">{title || photo.caption || name}</p>
           <p className="truncate text-sm text-white/80">
             <Link replace href={`/suppliers/${slug}`} className="font-semibold text-white hover:underline">{name}</Link>
+            {stops > 1 && <span aria-live="polite"> · {position} of {stops}</span>}
           </p>
         </div>
         <button type="button" autoFocus aria-label="Close" onClick={close} className={`${railButton} size-11`}>
@@ -215,7 +266,11 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
       {/* Photo and actions sit side by side and are centred together, as on Behance. */}
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
         <div className="relative flex min-w-0 flex-col items-center gap-4">
-          <div className="relative w-fit max-w-full overflow-hidden rounded">
+          <div
+            className={`relative w-fit max-w-full touch-pan-y overflow-hidden rounded ${dragX ? '' : 'transition-transform duration-200 ease-out'}`}
+            style={dragX ? { transform: `translateX(${dragX}px)` } : undefined}
+            {...touchHandlers}
+          >
             {pairs && partner ? (
               // Side by side on desktop, stacked on phones (§7 before/after).
               <div className="flex flex-col gap-3 lg:flex-row">
@@ -229,7 +284,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
                 </figure>
               </div>
             ) : media(photo, false)}
-            <div role="toolbar" aria-label="Photo actions" className="absolute top-3 left-3 flex flex-wrap gap-2">
+            {/* Over the photo from `lg`; below it on smaller screens, so the photo is seen whole (UX_UI_AUDIT G-5). */}
+            <div role="toolbar" aria-label="Photo actions" className="mt-3 flex flex-wrap justify-center gap-2 lg:absolute lg:top-3 lg:left-3 lg:mt-0 lg:justify-start">
               {category && (
                 <button type="button" className={pill} aria-expanded={moreOpen} aria-controls="more-like-this" onClick={() => setMoreOpen((open) => !open)}>
                   <ImagesIcon aria-hidden="true" className="size-4" /> More Like This

@@ -9,6 +9,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import type { AppNotification } from '@/lib/public/notifications'
 import { listNotifications, notificationsKey } from '@/lib/public/notifications'
+import { LoadingRows } from '@/components/admin/list-states'
 
 const formatWhen = (value: string | null) =>
   value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : null
@@ -45,7 +46,7 @@ export function AccountNotificationsPage() {
       {list.isError ? (
         <div className="mt-8"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
       ) : !result ? (
-        <p role="status" className="mt-8 text-muted-foreground">Loading your notifications…</p>
+        <div className="mt-8"><LoadingRows label="Loading your notifications…" /></div>
       ) : result.data.length === 0 ? (
         <p className="mt-8 rounded-lg bg-muted p-8 text-center">You have no notifications yet.</p>
       ) : (

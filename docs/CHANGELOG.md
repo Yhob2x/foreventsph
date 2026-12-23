@@ -12,6 +12,19 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Tests: `ShareCardTest` (8: every design for profile, wide and tall work, no photo; hidden, removed and other suppliers' photos never reach a card; most liked and chosen photo; category styles; cache, ETag and `304`; prune), `SharePreviewTest` updated (`og:image` is the card); `share-card-dialog.test.tsx` (5).
 - Not built: a direct Messenger button (needs a Facebook App ID, an outside service), card designs for visitors (they share the plain link).
 
+## 2026-12-23 - UX/UI motion and interaction round (owner request)
+
+Gap audit against Behance-quality creative platforms, then built (front end only; no migration, API change or dependency). Findings: `docs/audit/UX_UI_AUDIT.md` (second part, G-1 to G-18); inventory: `docs/audit/INTERACTION_INVENTORY.md`; standard: `docs/audit/MOTION_DESIGN_GUIDELINES.md` (UI_UX_GUIDELINES v1.2.0 §14 points to it); results: `docs/audit/UXUI_IMPROVEMENT_ROADMAP.md`.
+- Photo viewer: swipe on touch screens, neighbours preloaded, fade-in, "n of N", photo tools below the photo on phones, press feedback.
+- Skeletons instead of loading text on Home, the Suppliers tab, profiles, More Like This and six list pages.
+- Images fade in when loaded; a failed image shows a grey block with an icon instead of the browser's broken image.
+- One hover rule for photo cards (1.02 scale, light wash), supplier card hover and a visible "Opening…" on Message, category chip hover.
+- Category chips and Best of: edge fade and scroll buttons from `lg`.
+- Header marks the current page; header menus fade in.
+- Phone Home shows work higher: shorter heading, switch beside Filter and Sort.
+- Reduced motion also stops script scrolling.
+- Open for the owner: "City of Kabankalan" or "Kabankalan City" in copy (G-18).
+
 ## 2026-12-23 - Functionality and UX audit (owner request)
 
 Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md` (1 to 42) and `docs/audit/AUDIT_REPORT.md` (43 to 81).

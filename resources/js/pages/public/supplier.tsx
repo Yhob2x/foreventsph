@@ -3,6 +3,8 @@ import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ClockIcon, FlagIcon, Glob
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
+import { FadeImage } from '@/components/public/fade-image'
+import { ProfileSkeleton } from '@/components/public/skeletons'
 import { tabClass } from '@/components/profile/tab-class'
 import { PageLoadError } from '@/components/public/page-load-error'
 import { PhotoViewer, type ViewerPhoto } from '@/components/public/photo-viewer'
@@ -131,7 +133,7 @@ export function SupplierPage({ slug }: { slug: string }) {
       .catch(() => setShareNote('The appreciation could not be saved. Open the photo to try again.'))
   }, [query.data, me.isLoading, me.data, slug, client])
 
-  if (query.isPending) return <div role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading supplier profile…</div>
+  if (query.isPending) return <ProfileSkeleton />
   if (query.isError) {
     return <PageLoadError error={query.error} title="Supplier not found" text="This profile is unavailable or is no longer published." back="Back to suppliers" onRetry={() => void query.refetch()} />
   }
@@ -260,7 +262,7 @@ export function SupplierPage({ slug }: { slug: string }) {
                   <button id={`album-${album.id}`} type="button" onClick={() => setViewer({ album: album.id, index: 0 })} className="group block w-full scroll-mt-24 text-left">
                     <span className="block aspect-[4/3] overflow-hidden rounded bg-muted">
                       {album.cover ? (
-                        <img src={album.cover.url} srcSet={album.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-opacity group-hover:opacity-90" />
+                        <FadeImage src={album.cover.url} srcSet={album.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover group-hover:scale-[1.02] group-focus-visible:scale-[1.02]" />
                       ) : (
                         <span className="flex h-full items-center justify-center text-muted-foreground"><AlbumIcon aria-hidden="true" className="size-8" /></span>
                       )}
@@ -292,7 +294,7 @@ export function SupplierPage({ slug }: { slug: string }) {
                 </button>
               ) : (
                 <button key={item.id ?? item.image_url} id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ album: null, index })} className="group relative block w-full scroll-mt-24 overflow-hidden rounded bg-muted">
-                  <img
+                  <FadeImage
                     src={item.image_url ?? undefined}
                     srcSet={item.srcset ?? undefined}
                     sizes={IMAGE_SIZES.profile}
@@ -301,10 +303,10 @@ export function SupplierPage({ slug }: { slug: string }) {
                     height={item.height ?? undefined}
                     loading="lazy"
                     decoding="async"
-                    className="h-auto w-full transition-opacity hover:opacity-90"
+                    className="h-auto w-full group-hover:scale-[1.02] group-focus-visible:scale-[1.02]"
                   />
                   {/* Hover details (Behance pattern); the viewer shows the same caption, so nothing is hover-only. */}
-                  <span data-hover-details aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-4 pt-12 text-left text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <span data-hover-details aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-4 pt-12 text-left text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
                     {item.caption && <span className="block truncate font-semibold">{item.caption}</span>}
                     <span className="block truncate text-sm text-white/85">{supplier.name}</span>
                   </span>
@@ -328,7 +330,7 @@ export function SupplierPage({ slug }: { slug: string }) {
                   {/* Empty picture boxes say nothing, so they only keep cards level beside ones with a photo. */}
                   {supplier.services.some((s) => s.cover) && <div className="aspect-[4/3] bg-muted">
                     {service.cover ? (
-                      <img src={service.cover.url} srcSet={service.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                      <FadeImage src={service.cover.url} srcSet={service.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <span className="flex h-full items-center justify-center text-muted-foreground"><TagIcon aria-hidden="true" className="size-8" /></span>
                     )}

@@ -10,6 +10,7 @@ import { toApiError } from '@/lib/api'
 import type { MyEventRequest } from '@/lib/public/event-requests'
 import { cancelEventRequest, listMyEventRequests, myEventRequestsKey } from '@/lib/public/event-requests'
 import { listMyProposals, myProposalsKey } from '@/lib/public/proposals'
+import { LoadingRows } from '@/components/admin/list-states'
 
 // "Shared" never claims a supplier read it; counts are real leads only (WP-3.1), declines a count only (WP-3.2).
 const STATUS_LABEL: Record<Exclude<MyEventRequest['status'], 'open'>, string> = {
@@ -77,7 +78,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
       ) : requests.isError ? (
         <div className="mt-8"><FormAlert error={toApiError(requests.error)} onRetry={() => void requests.refetch()} /></div>
       ) : !result ? (
-        <p role="status" className="mt-8 text-muted-foreground">Loading your requests…</p>
+        <div className="mt-8"><LoadingRows label="Loading your requests…" /></div>
       ) : result.data.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
           <p>You haven't sent any event requests yet.</p>

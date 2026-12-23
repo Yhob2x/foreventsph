@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
+import { FadeImage } from '@/components/public/fade-image'
 import { getFeed } from '@/lib/public/feed'
 import { cn } from '@/lib/utils'
 
@@ -20,14 +21,14 @@ export function CategoryChip({ category, to, active }: { category: { slug: strin
       href={to}
       aria-current={active ? 'true' : undefined}
       className={cn(
-        'relative inline-flex min-h-11 shrink-0 items-center overflow-hidden rounded-md px-5 text-sm font-bold whitespace-nowrap',
-        photo ? 'text-white' : 'border border-border bg-white hover:border-foreground',
+        'group relative inline-flex min-h-11 shrink-0 items-center overflow-hidden rounded-md px-5 text-sm font-bold whitespace-nowrap',
+        photo ? 'text-white' : 'border border-border bg-white transition-colors duration-150 hover:border-foreground',
         active && 'ring-2 ring-foreground ring-offset-2',
       )}
     >
       {photo && (
         <>
-          <img src={photo.image.url} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+          <FadeImage src={photo.image.url} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover group-hover:scale-[1.04] [&_svg]:hidden" />
           {/* Dark overlay keeps white text above 4.5:1 on any photo. */}
           <span aria-hidden="true" className="absolute inset-0 bg-black/60" />
         </>

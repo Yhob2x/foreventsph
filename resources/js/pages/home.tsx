@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { CategoryChip } from '@/components/public/category-chip'
+import { ScrollRow } from '@/components/public/scroll-row'
 import { BestOfRow, DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { Button } from '@/components/ui/button'
@@ -39,17 +40,18 @@ export function HomePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
-      <section className="pt-6 pb-4">
+      {/* Phones: a shorter heading and no subtitle, so work starts in the top half of the screen (UX_UI_AUDIT G-17). */}
+      <section className="pt-4 pb-3 sm:pt-6 sm:pb-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
-          <p className="mt-2 text-lg text-muted-foreground">Real work from event suppliers around {area}.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
+          <p className="mt-2 hidden text-lg text-muted-foreground sm:block">Real work from event suppliers around {area}.</p>
         </div>
       </section>
 
       <DiscoveryLayout state={state}>
-        <div className="flex items-start gap-2 pb-6">
+        <div className="flex items-start gap-2 pb-4 sm:pb-6">
           {withWork.length > 0 && (
-            <nav aria-label="Filter by category" className="-mr-4 flex min-w-0 gap-2 overflow-x-auto py-1 pr-4 pl-1 sm:mr-0 sm:pr-0">
+            <ScrollRow as="nav" label="Filter by category" className="-mr-4 flex gap-2 py-1 pr-4 pl-1 sm:mr-0 sm:pr-0">
               {interests.length > 0 && view === 'work' && (
                 <Link href={href({ category: '', feed: '', q: '', location: '', event: '', max_price: '', verified: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
               )}
@@ -63,7 +65,7 @@ export function HomePage() {
               {withWork.map((c) => (
                 <CategoryChip key={c.slug} category={c} to={href({ category: c.slug, feed: '' })} active={category === c.slug} />
               ))}
-            </nav>
+            </ScrollRow>
           )}
         </div>
 

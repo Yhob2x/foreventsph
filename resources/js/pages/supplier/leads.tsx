@@ -10,6 +10,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { declineLead, getLead, getLeads, LEAD_DECLINE_REASONS, leadsKey, type LeadDeclineReason, type SupplierLead } from '@/lib/supplier/api'
 import { PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
+import { LoadingRows } from '@/components/admin/list-states'
 
 const STATUS_LABEL: Record<SupplierLead['status'], string> = {
   delivered: 'New',
@@ -90,7 +91,7 @@ export function SupplierLeadsPage() {
   }
 
   if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
-  if (list.isPending) return <p role="status" className="px-4 py-8 text-muted-foreground sm:px-6">Loading leads…</p>
+  if (list.isPending) return <div className="px-4 py-8 sm:px-6"><LoadingRows label="Loading leads…" /></div>
   if (list.isError) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
 
   const leads = list.data.data

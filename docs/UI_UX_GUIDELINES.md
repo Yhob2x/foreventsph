@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.1.0 · 2026-12-20 |
+| Version | 1.2.0 · 2026-12-23 |
 | Status | **Behance-style direction accepted (ADR-0005)**; code still uses v1.0.0 tokens until WP-1.13 |
 | Governs | Every frontend visual standard, layout, reusable component and UX behavior in `foreventsph-frontend` |
 | Implementation | Tokens live in `foreventsph-frontend/src/index.css` (Tailwind v4 `@theme`, shadcn/ui CSS variables). Components live in `src/components/ui` (shadcn) and `src/components/*` (foreventsPh) |
@@ -222,11 +222,11 @@ Same shell as supplier (sidebar), denser tables. Sections: Overview · Verificat
 | Error | Plain-language message, what the user can do, retry button. Network errors use the API client's normalized message. Show `requestId` in a small "Error reference" line for support. Field errors are inline. |
 | Success | Inline confirmation or toast. Honest wording (§16). |
 | Disabled | `opacity-50`, `cursor-not-allowed`, plus an explanation nearby when not obvious ("Upgrade to add more photos"). |
-| Hover (pointer only) | Subtle: background wash `bg-accent` or image scale ≤ 1.02 over 200ms. No hover-only information. |
+| Hover (pointer only) | Subtle: background wash `bg-accent` or image scale ≤ 1.02 over 200ms. No hover-only information. Details: `docs/audit/MOTION_DESIGN_GUIDELINES.md` §3. |
 | Focus | 2px olive outline, 2px offset (global `:focus-visible`, implemented). |
 | Offline | Banner "You're offline. Some content may be outdated." (Phase 5 PWA). |
 
-Motion: 150–250ms ease-out transitions. `prefers-reduced-motion` disables animations globally (implemented).
+Motion: 150–250ms ease-out transitions. `prefers-reduced-motion` disables animations globally (implemented); scripts check it too (`lib/motion/reduced-motion.ts`). The full standard (durations, easing, per-interaction rules, what is not allowed, touch equivalents) is `docs/audit/MOTION_DESIGN_GUIDELINES.md`, in use since 2026-12-23.
 
 ## 15. Accessibility and keyboard navigation (WCAG 2.2 AA)
 
@@ -347,3 +347,4 @@ Document any justified deviation here: component, reason, approver, date.
 |---|---|---|
 | 1.0.0 | 2026-12-19 | Initial design system for the Laravel + React/Vite architecture; tokens implemented in `src/index.css` |
 | 1.1.0 | 2026-12-20 | ADR-0005: Behance-style look (blue `#0057FF`, Source Sans 3, pill buttons), masonry feed (§9), Behance-style supplier profile and editor (§11.1), onboarding (§11.2). Olive retired |
+| 1.2.0 | 2026-12-23 | §14 points to the motion standard (`docs/audit/MOTION_DESIGN_GUIDELINES.md`), built with the UX/UI motion round (owner request) |

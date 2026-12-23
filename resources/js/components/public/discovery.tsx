@@ -5,6 +5,8 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { FeedCard } from '@/components/public/feed-card'
 import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
 import { PhotoViewer } from '@/components/public/photo-viewer'
+import { ScrollRow } from '@/components/public/scroll-row'
+import { SupplierCardsSkeleton, WorkGridSkeleton } from '@/components/public/skeletons'
 import { SupplierResults } from '@/components/public/supplier-results'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -14,6 +16,7 @@ import { toApiError } from '@/lib/api'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
 import { getBestOf } from '@/lib/public/best-of'
 import { feedItems, type FeedItem, type FeedPage } from '@/lib/public/feed'
+import { scrollBehavior } from '@/lib/motion/reduced-motion'
 import { cn } from '@/lib/utils'
 
 /**
@@ -47,35 +50,40 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
         >
           {activeFilters > 0 ? `Filter (${activeFilters})` : 'Filter'}
         </Button>
-        <form role="search" aria-label="Search foreventsPh" onSubmit={state.search} className="order-last w-full md:order-none md:w-auto md:flex-1">
-          <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
-          {/* On phones the switch gets its own row, so the whole search stays readable. */}
-          <div className="flex flex-wrap items-center gap-2 border-border bg-white has-[input:focus]:border-ring sm:h-12 sm:flex-nowrap sm:rounded-full sm:border sm:pr-1 sm:pl-4">
-            <div className="flex h-12 w-full min-w-0 items-center gap-2 rounded-full border border-inherit px-4 sm:h-full sm:w-auto sm:flex-1 sm:border-0 sm:px-0">
+        {/*
+          From `sm` this wrapper draws the search pill with the Work | Suppliers switch inside it. On phones it
+          is `contents`: the switch joins Filter and Sort on the first row and the search gets its own row,
+          so work starts higher on the screen (UX_UI_AUDIT G-17). It is a plain div, so no meaning is lost.
+        */}
+        <div className="contents sm:order-last sm:flex sm:h-12 sm:w-full sm:items-center sm:gap-2 sm:rounded-full sm:border sm:border-border sm:bg-white sm:pr-1 sm:pl-4 sm:has-[input:focus]:border-ring md:order-none md:w-auto md:flex-1">
+          <form role="search" aria-label="Search foreventsPh" onSubmit={state.search} className="order-last w-full sm:order-none sm:h-full sm:w-auto sm:min-w-0 sm:flex-1">
+            <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
+            <div className="flex h-12 w-full min-w-0 items-center gap-2 rounded-full border border-border bg-white px-4 has-[input:focus]:border-ring sm:h-full sm:border-0 sm:bg-transparent sm:px-0">
               <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
             </div>
-            <div role="radiogroup" aria-label="Show" className="flex w-full shrink-0 gap-1 rounded-full bg-muted p-1 sm:w-auto sm:bg-transparent sm:p-0">
-              {(['work', 'suppliers'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={view === option}
-                  onClick={() => state.showView(option)}
-                  className={cn('min-h-10 flex-1 rounded-full px-3 text-sm font-semibold sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
-                >
-                  {option === 'work' ? 'Work' : 'Suppliers'}
-                </button>
-              ))}
-            </div>
+          </form>
+          <div role="radiogroup" aria-label="Show" className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted p-1 sm:flex-none sm:bg-transparent sm:p-0">
+            {(['work', 'suppliers'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={view === option}
+                onClick={() => state.showView(option)}
+                className={cn('min-h-10 flex-1 rounded-full px-3 text-sm font-semibold transition-colors duration-150 sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
+              >
+                {option === 'work' ? 'Work' : 'Suppliers'}
+              </button>
+            ))}
           </div>
-        </form>
+        </div>
         <Select value={sortValue} onValueChange={(value) => setParams(withParams({ sort: value === sortDefault ? '' : value }))}>
           {/* One fixed width for both tabs, so the search pill does not jump when switching. */}
-          <SelectTrigger aria-label="Sort" className="ml-auto h-11 w-48 shrink-0 gap-2 rounded-full border-border bg-white px-4 text-sm font-semibold hover:bg-muted data-[size=default]:h-11 md:ml-0">
+          {/* Phones: icon only (the feed heading names the order); the label shows from `sm`. */}
+          <SelectTrigger aria-label="Sort" className="h-11 w-11 shrink-0 justify-center gap-2 rounded-full border-border bg-white px-0 text-sm font-semibold hover:bg-muted data-[size=default]:h-11 sm:ml-auto sm:w-48 sm:justify-between sm:px-4 md:ml-0 [&>svg:last-child]:hidden sm:[&>svg:last-child]:block">
             <SortIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-left"><SelectValue /></span>
+            <span className="sr-only min-w-0 flex-1 truncate text-left sm:not-sr-only"><SelectValue /></span>
           </SelectTrigger>
           <SelectContent position="popper" align="end" sideOffset={6} className="min-w-52 rounded-xl border border-border bg-white p-1.5 shadow-lg ring-0">
             {sortOptions.map(([value, label]) => (
@@ -114,7 +122,7 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
     <section aria-labelledby="suppliers-heading" className="pb-16">
       <h2 id="suppliers-heading" className="sr-only">Suppliers</h2>
       {suppliers.isPending ? (
-        <p role="status" className="py-16 text-center text-muted-foreground">Loading suppliers…</p>
+        <SupplierCardsSkeleton />
       ) : suppliers.isError ? (
         <div className="py-8"><FormAlert error={toApiError(suppliers.error)} onRetry={() => void suppliers.refetch()} /></div>
       ) : empty && unfiltered && suppliers.data.meta.total === 0 ? (
@@ -127,7 +135,7 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
             clearHref={state.clearHref}
             onPage={(page) => {
               state.setParams(state.withParams({ page: String(page) }))
-              window.scrollTo({ top: 0, behavior: 'smooth' })
+              window.scrollTo({ top: 0, behavior: scrollBehavior() })
             }}
           />
         </>
@@ -166,13 +174,13 @@ export function BestOfRow() {
     <section aria-labelledby="best-of-heading" className="pb-8">
       <h2 id="best-of-heading" className="pb-4 font-bold">Best of foreventsPh</h2>
       <p className="-mt-3 pb-4 text-sm text-muted-foreground">Hand-picked by the foreventsPh team. Picks are never paid for.</p>
-      <div className="-mr-4 flex snap-x gap-4 overflow-x-auto pr-4 pb-2 sm:mr-0 sm:gap-6 sm:pr-0">
+      <ScrollRow className="-mr-4 flex snap-x gap-4 pr-4 pb-2 sm:mr-0 sm:gap-6 sm:pr-0">
         {items.map((item) => (
           <div key={item.id} className="w-[70%] shrink-0 snap-start sm:w-[calc((100%-3rem)/3)] xl:w-[calc((100%-4.5rem)/4)] 2xl:w-[calc((100%-6rem)/5)]">
             <FeedCard item={item} onOpen={() => setOpenId(item.id)} />
           </div>
         ))}
-      </div>
+      </ScrollRow>
       {openPhoto >= 0 && (
         <PhotoViewer photos={items.map(toViewerPhoto)} index={openPhoto} onIndex={(index) => setOpenId(items[index].id)} onClose={() => setOpenId(null)} />
       )}
@@ -188,7 +196,7 @@ export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<Infinit
   const [openId, setOpenId] = useState<string | null>(null)
   const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
 
-  if (feed.isPending) return <p role="status" className="py-16 text-center text-muted-foreground">Loading work…</p>
+  if (feed.isPending) return <WorkGridSkeleton />
   if (feed.isError && !feed.data) return <div className="py-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.refetch()} /></div>
   if (items.length === 0) return empty
 

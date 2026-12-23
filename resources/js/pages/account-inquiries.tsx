@@ -10,6 +10,7 @@ import { toApiError } from '@/lib/api'
 import { useSearchParams } from '@/hooks/use-search-params'
 import type { MyInquiry } from '@/lib/public/my-inquiries'
 import { listMyInquiries, myInquiriesKey } from '@/lib/public/my-inquiries'
+import { LoadingRows } from '@/components/admin/list-states'
 
 // Never implies a booking or that the supplier wrote back (MASTER_BLUEPRINT §9.1.6): statuses are the supplier's own marks.
 const STATUS_LABEL: Record<MyInquiry['status'], string> = {
@@ -49,7 +50,7 @@ export function AccountInquiriesPage() {
       {inquiries.isError ? (
         <div className="mt-8"><FormAlert error={toApiError(inquiries.error)} onRetry={() => void inquiries.refetch()} /></div>
       ) : !result ? (
-        <p role="status" className="mt-8 text-muted-foreground">Loading your inquiries…</p>
+        <div className="mt-8"><LoadingRows label="Loading your inquiries…" /></div>
       ) : result.data.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
           <p>You haven't sent any inquiries yet.</p>

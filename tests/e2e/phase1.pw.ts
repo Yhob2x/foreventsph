@@ -78,6 +78,23 @@ test('E2E-04 guest searches on Home, switches to Suppliers, opens a profile and 
   await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
 })
 
+test('photo viewer: a sideways swipe on a touch screen moves to the next photo (UX_UI_AUDIT G-1)', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'touch screens only')
+  await stubExternal(page)
+  await page.goto('/suppliers/sample-studio-0')
+  await page.locator('[id^="photo-"]').first().click()
+  const viewer = page.getByRole('dialog', { name: /Photo by/ })
+  await expect(viewer).toContainText(/1 of \d+/)
+  const box = (await viewer.locator('.touch-pan-y').boundingBox())!
+  const y = box.y + box.height / 2
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: string, x: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  await touch('touchStart', box.x + box.width - 20)
+  for (const x of [box.x + box.width - 60, box.x + box.width - 120]) await touch('touchMove', x)
+  await touch('touchEnd', 0)
+  await expect(viewer).toContainText(/2 of \d+/)
+})
+
 test('E2E-05 guest sends an inquiry with consent and Messenger opens with the copied message', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page, 'guest', '/suppliers/sample-studio-0')

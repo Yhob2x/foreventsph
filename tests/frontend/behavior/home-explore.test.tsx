@@ -135,7 +135,8 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
 
   it('the search pill turns blue only while typing, not when the Work | Suppliers switch is clicked', async () => {
     renderRoute('/')
-    const pill = (await screen.findByLabelText('Search work and suppliers')).parentElement!.parentElement as HTMLElement
+    // The pill wraps the search form and the switch (from `sm`; on phones it is `display: contents`).
+    const pill = (await screen.findByLabelText('Search work and suppliers')).closest('form')!.parentElement as HTMLElement
     expect(pill.className).not.toMatch(/focus-within:/)
     expect(pill.className).toContain('has-[input:focus]:border-ring')
   })

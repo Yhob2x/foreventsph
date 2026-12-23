@@ -1,6 +1,7 @@
 import { EyeIcon, ThumbsUpIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
+import { FadeImage } from '@/components/public/fade-image'
 import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import type { FeedItem } from '@/lib/public/feed'
@@ -26,7 +27,7 @@ export function FeedCard({ item, onOpen }: { item: FeedItem; onOpen?: () => void
           onOpen()
         }}
       >
-        <img
+        <FadeImage
           src={item.image.url}
           srcSet={item.image.srcset ?? undefined}
           sizes={IMAGE_SIZES.grid}
@@ -35,10 +36,12 @@ export function FeedCard({ item, onOpen }: { item: FeedItem; onOpen?: () => void
           height={item.image.height ?? undefined}
           loading="lazy"
           decoding="async"
-          className="aspect-[4/3] w-full object-cover"
+          className="aspect-[4/3] w-full object-cover group-hover:scale-[1.02] group-focus-visible:scale-[1.02]"
         />
+        {/* Light wash on hover and focus (MOTION_DESIGN_GUIDELINES §3); the supplier line below stays for touch. */}
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-200 group-hover:bg-black/10 group-focus-visible:bg-black/10" />
         {item.caption && (
-          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-10 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-10 text-sm font-semibold text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
             {item.caption}
           </span>
         )}

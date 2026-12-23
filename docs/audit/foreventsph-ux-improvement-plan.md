@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-22 |
-| Status | **Proposal for owner review.** Nothing is approved or built. |
+| Status | **Proposal for owner review.** Mostly built since; open UX/UI work moved to `UXUI_IMPROVEMENT_ROADMAP.md` (2026-12-23). |
 | Governs | Must follow `docs/UI_UX_GUIDELINES.md` (v1.1.0+) and ADR-0005. Where this plan differs from the guidelines, the guidelines win until the owner amends them. |
 
 ## 1. Assessment of Behance patterns for foreventsPh

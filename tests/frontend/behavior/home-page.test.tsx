@@ -39,6 +39,18 @@ describe('public homepage',()=>{
   expect(within(footer).getByRole('link',{name:'Privacy'})).toHaveAttribute('href','/privacy')
   expect(screen.queryByRole('heading',{name:'Do you run an event business in Kabankalan City?'})).toBeNull()
  })
+ it('marks Explore as the current page on Home, not About (UX_UI_AUDIT G-15)',()=>{
+  renderRoute('/')
+  const nav=screen.getByRole('navigation',{name:'Main navigation'})
+  expect(within(nav).getByRole('link',{name:'Explore'})).toHaveAttribute('aria-current','page')
+  expect(within(nav).getByRole('link',{name:'About'})).not.toHaveAttribute('aria-current')
+ })
+ it('shows the shape of the grid while the first work loads (UX_UI_AUDIT G-6)',async()=>{
+  feedMock.mockReset().mockReturnValue(new Promise(()=>{}))
+  renderRoute('/')
+  expect(await screen.findByRole('status',{name:''})).toHaveTextContent('Loading work…')
+  expect(screen.getByText('Loading work…')).toHaveClass('sr-only')
+ })
  it('keeps the Home search on Home with URL filters',async()=>{
   const user=userEvent.setup()
   const {router}=renderRoute('/?location=kabankalan-city')

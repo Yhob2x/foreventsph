@@ -39,7 +39,7 @@ export function SaveButton({ slug, variant, className }: { slug: string; variant
           aria-pressed={saved}
           aria-label={label}
           onClick={onClick}
-          className="flex size-12 items-center justify-center rounded-full bg-white text-foreground hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="flex size-12 items-center justify-center rounded-full bg-white text-foreground transition-[transform,background-color] duration-100 hover:bg-white/90 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           {icon}
         </button>

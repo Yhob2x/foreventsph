@@ -20,7 +20,8 @@ const MENU = [
 
 const menuItem = 'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm hover:bg-muted'
 // No display class here: callers add `inline-flex` or `hidden sm:inline-flex`, else `hidden` is overridden.
-const navLink = 'min-h-11 items-center px-2 text-base font-bold hover:text-brand-strong'
+// The current section keeps a charcoal underline, as the dashboard sidebars mark theirs (UX_UI_AUDIT G-15).
+const navLink = 'min-h-11 items-center px-2 text-base font-bold underline-offset-[10px] transition-colors duration-150 hover:text-brand-strong aria-[current=page]:underline aria-[current=page]:decoration-2'
 const pill = 'h-11 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-brand-hover sm:px-5'
 
 /**
@@ -72,7 +73,7 @@ function HeaderMenu({ label, trigger, className = '', buttonClass = avatarButton
         {trigger}
       </button>
       {open && (
-        <div id={id} onClick={() => setOpen(false)} className={`absolute right-0 z-40 mt-2 rounded-lg border border-border bg-white p-2 shadow-md ${panelClass}`}>
+        <div id={id} onClick={() => setOpen(false)} className={`absolute right-0 z-40 mt-2 rounded-lg border border-border bg-white p-2 shadow-md animate-in fade-in-0 slide-in-from-top-0.5 duration-150 ${panelClass}`}>
           {children}
         </div>
       )}
@@ -276,7 +277,8 @@ function AdminAccount({ name }: { name: string }) {
  */
 export function SiteHeader() {
   const { data: me } = useMe()
-  const home = usePageUrl().pathname === '/'
+  const pathname = usePageUrl().pathname
+  const home = pathname === '/'
   const isSupplier = !!me?.roles.includes('supplier')
   const isAdmin = !!me && (me.roles.includes('admin') || me.roles.includes('super_admin'))
   const queryClient = useQueryClient()
@@ -293,8 +295,8 @@ export function SiteHeader() {
         <Link href="/" onClick={startOver} aria-label="foreventsPh home" className="shrink-0 rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
         <nav aria-label="Main navigation" className="hidden items-center gap-4 sm:flex">
           {/* Explore is Home since WP-2.2b; phones use the search icon, which keeps the bar inside 360 px. */}
-          <Link href="/" onClick={startOver} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
-          <Link href="/about" className={`hidden sm:inline-flex ${navLink}`}>About</Link>
+          <Link href="/" onClick={startOver} aria-current={home ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
+          <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>About</Link>
         </nav>
         {/* Home has its own search bar with filters; a second one beside it only raises the question which to use. */}
         {!home && <HeaderSearch />}
