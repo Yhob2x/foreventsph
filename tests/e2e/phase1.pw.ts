@@ -435,7 +435,8 @@ test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: both sides exchange me
   await signIn(page, 'supplier')
   await page.goto('/supplier/sample-studio-0/inquiries')
   const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) })
-  // Opening the inbox marks it viewed (subscription audit R8).
+  // Rows open one at a time; opening one marks it viewed (subscription audit R8).
+  await card.getByRole('button', { name: new RegExp(name) }).click()
   await expect(card.getByText('Viewed', { exact: true })).toBeVisible()
   await card.getByRole('button', { name: 'Mark as responded' }).click()
   await expect(card.getByText('Responded', { exact: true })).toBeVisible()
@@ -465,6 +466,8 @@ test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: both sides exchange me
 
   await signIn(page, 'supplier')
   await page.goto('/supplier/sample-studio-0/inquiries')
+  await expect(card.getByText('1 unread')).toBeVisible()
+  await card.getByRole('button', { name: new RegExp(name) }).click()
   await card.getByRole('button', { name: /Messages \(2\)\s*1 new/ }).click()
   await expect(card.getByText(`Yes, half-day is fine. ${name}`)).toBeVisible()
 

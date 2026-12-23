@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InquiryThread } from '@/components/inquiry-thread'
@@ -10,7 +10,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { peso } from '@/lib/format/price'
-import { getInquiries, inquiriesKey, updateInquiryStatus, type SupplierInquiry, type SupplierInquiryPage } from '@/lib/supplier/api'
+import { getInquiries, inquiriesKey, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
 import { LoadingRows } from '@/components/admin/list-states'
 
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
@@ -96,31 +96,23 @@ export function SupplierInquiriesPage() {
       return client.invalidateQueries({ queryKey: inquiriesKey(active!.id) })
     },
   })
-  // Seeing a new inquiry on screen marks it viewed, once per inquiry; the server ignores repeats.
-  const viewed = useRef(new Set<string>())
-  const markViewed = (inquiry: SupplierInquiry) => {
-    if (inquiry.status !== 'new' || viewed.current.has(inquiry.id)) return
-    viewed.current.add(inquiry.id)
-    updateInquiryStatus(active!.id, inquiry.id, 'viewed').then((saved) => {
-      // Update in place, so the card does not jump out of a "New" filter while the supplier reads it.
-      client.setQueriesData<SupplierInquiryPage>({ queryKey: inquiriesKey(active!.id) }, (page) =>
-        page && { ...page, data: page.data.map((item) => item.id === saved.id ? saved : item) })
-      void client.invalidateQueries({ queryKey: newInquiriesKey(active!.id) })
-    }, () => viewed.current.delete(inquiry.id))
-  }
-  const watch = (inquiry: SupplierInquiry) => (node: HTMLLIElement | null) => {
-    if (!node || inquiry.status !== 'new') return
-    if (typeof IntersectionObserver === 'undefined') return markViewed(inquiry)
-    // Mostly on screen, or filling half of it (a long message on a phone).
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.intersectionRatio >= 0.5 || entry.intersectionRect.height >= window.innerHeight / 2)) {
-        observer.disconnect()
-        markViewed(inquiry)
-      }
-    }, { threshold: [0, 0.25, 0.5] })
-    observer.observe(node)
-    return () => observer.disconnect()
-  }
+  // One inquiry open at a time, so the inbox stays a short list (owner feedback 2026-12-24). A notification link opens its inquiry.
+  const [openId, setOpenId] = useState<string | null>(only ?? null)
+  // Opening a new inquiry marks it viewed (subscription audit R8): the supplier now sees every detail. Sent once per visit.
+  const marked = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    const item = query.data?.data.find((row) => row.id === openId)
+    if (!active?.id || !item || item.status !== 'new' || marked.current.has(item.id)) return
+    marked.current.add(item.id)
+    const key = listKey
+    void updateInquiryStatus(active.id, item.id, 'viewed').then(() => {
+      // Update the row in place, so a "New" filter does not empty itself while the supplier reads it; refresh only the counts.
+      client.setQueryData<typeof query.data>(key, (old) => old && { ...old, data: old.data.map((row) => row.id === item.id ? { ...row, status: 'viewed' as const } : row) })
+      void client.invalidateQueries({ queryKey: newInquiriesKey(active.id) })
+    }, () => marked.current.delete(item.id))
+    // listKey changes with the data it names; openId and query.data are the triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.id, client, openId, query.data])
   const choose = (next: Filter) => {
     setFilter(next)
     setPage(1)
@@ -160,21 +152,34 @@ export function SupplierInquiriesPage() {
             </p>
           </div>
         ) : (
-          <ul className="grid gap-4">
+          <ul className="grid gap-2">
             {inquiries.map((item) => {
-              const open = item.status !== 'closed'
               const isClosing = closing?.id === item.id
+              const open = openId === item.id
               return (
-                <li key={`${item.id}${only ?? ''}`} ref={watch(item)} className="rounded-lg border border-border p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="font-semibold">{item.contact.name}</h3>
-                      <p className="mt-1 text-sm text-muted-foreground">Received {date(item.created_at)}</p>
-                    </div>
-                    <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{STATUS_LABEL[item.status]}</span>
-                  </div>
+                <li key={`${item.id}${only ?? ''}`} className={`min-w-0 rounded-lg border ${open ? 'border-foreground/30' : 'border-border'}`}>
+                  <h3>
+                    <button type="button" aria-expanded={open} aria-controls={`inquiry-${item.id}`} onClick={() => setOpenId(open ? null : item.id)}
+                      className="flex w-full items-start gap-3 rounded-lg p-4 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
+                      {item.status === 'new' && <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full bg-brand" />}
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          <span className={item.status === 'new' ? 'font-bold' : 'font-semibold'}>{item.contact.name}</span>
+                          <span className="text-sm text-muted-foreground">{[item.event.type, item.event.date && date(item.event.date)].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        {!open && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{item.message || 'No message'}</span>}
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{STATUS_LABEL[item.status]}</span>
+                        <span className="text-xs text-muted-foreground">{date(item.created_at)}</span>
+                        {(item.thread?.unread ?? 0) > 0 && <span className="text-xs font-semibold text-brand-strong">{item.thread!.unread} unread</span>}
+                      </span>
+                    </button>
+                  </h3>
+                  {open && <div id={`inquiry-${item.id}`} className="border-t border-border px-4 pb-5 sm:px-5">
 
-                  <div className="mt-4 grid gap-3 rounded-md bg-muted/40 p-4 text-sm sm:grid-cols-2">
+                  <p className="pt-4 text-sm text-muted-foreground">Received {date(item.created_at)}</p>
+                  <div className="mt-3 grid gap-3 rounded-md bg-muted/40 p-4 text-sm sm:grid-cols-2">
                     <div><span className="text-muted-foreground">Email</span><p className="break-all font-medium">{item.contact.email ? <a href={`mailto:${item.contact.email}`} className="underline">{item.contact.email}</a> : 'Not provided'}</p></div>
                     <div><span className="text-muted-foreground">Mobile</span><p className="font-medium">{item.contact.mobile ? <a href={`tel:${item.contact.mobile}`} className="underline">{item.contact.mobile}</a> : 'Not provided'}</p></div>
                     <div><span className="text-muted-foreground">Event</span><p className="font-medium">{item.event.type ?? 'Not specified'}</p></div>
@@ -222,7 +227,7 @@ export function SupplierInquiriesPage() {
                     </fieldset>
                   )}
 
-                  {open && !isClosing && (
+                  {item.status !== 'closed' && !isClosing && (
                     <div className="mt-5 flex flex-wrap justify-end gap-3">
                       {/* The sender is not told, and it leaves the response rate alone. */}
                       <Button type="button" variant="ghost" className="h-11" disabled={busy.has(item.id)} onClick={() => setSpam(item)}>Close as spam</Button>
@@ -234,6 +239,7 @@ export function SupplierInquiriesPage() {
                       <Button type="button" className="h-11" disabled={busy.has(item.id)} onClick={() => setClosing({ id: item.id, replied: false })}>Close</Button>
                     </div>
                   )}
+                  </div>}
                 </li>
               )
             })}
