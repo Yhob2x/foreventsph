@@ -16,8 +16,12 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
-  return { ...actual, getBusiness: vi.fn(), getEntitlements: vi.fn(), getServices: vi.fn(async () => []) }
+  const none = async () => ({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })
+  return { ...actual, getBusiness: vi.fn(), getEntitlements: vi.fn(), getServices: vi.fn(async () => []), getInquiries: vi.fn(none), getLeads: vi.fn(none) }
 })
+vi.mock('@/lib/supplier/collaborators-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supplier/collaborators-api')>()), getCollaborations: vi.fn(async () => []),
+}))
 vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
   return {
@@ -125,6 +129,19 @@ describe('supplier portfolio', () => {
     expect(await screen.findByAltText('Wedding reception under a canopy')).toBeInTheDocument()
     expect(screen.getByText((_, element) => element?.textContent === '1 of 6 photos used')).toBeInTheDocument()
     expect(screen.getByText(/Ready/)).toBeInTheDocument()
+  })
+
+  it('says why uploads are off at the photo limit and what to do', async () => {
+    supplier.getEntitlements.mockResolvedValue({
+      plan: { code: 'free', name: 'Free' },
+      limits: { service_areas: { max: 3, used: 1 }, portfolio_photos: { max: 6, used: 6 } },
+      features: { analytics_level: 'basic', featured_eligible: false, inquiries_direct: true, leads_matching: false },
+    })
+    renderRoute('/supplier/test-supplier/photos')
+
+    expect(await screen.findByText(/used all 6 photo and video slots/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'see plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
+    expect(screen.getByRole('button', { name: 'Upload photo' })).toBeDisabled()
   })
 
   it('requires rights attestation before uploading a selected image', async () => {

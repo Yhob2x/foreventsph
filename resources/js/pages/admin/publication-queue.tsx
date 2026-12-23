@@ -13,7 +13,7 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDate, humanize } from '@/lib/admin/format'
 import {
-  adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, moderatePhoto, setCurated, type SupplierReviewDetail,
+  adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, moderatePhoto, setBadgeRevoked, setCurated, type SupplierReviewDetail,
 } from '@/lib/admin/review-api'
 import { packagePrice } from '@/lib/format/price'
 
@@ -62,6 +62,12 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
       void client.invalidateQueries({ queryKey: adminSuppliersKey })
       void client.invalidateQueries({ queryKey: adminBestOfKey })
     },
+  })
+  // Remove a badge, or give it back, with a reason (recognition audit R-2, D-7).
+  const [badge, setBadge] = useState<{ key: string; label: string; revoked: boolean } | null>(null)
+  const revoke = useMutation({
+    mutationFn: ({ key, revoked, reason }: { key: string; revoked: boolean; reason: string }) => setBadgeRevoked(data.id, key, revoked, reason),
+    onSuccess: () => { setBadge(null); void client.invalidateQueries({ queryKey: adminSuppliersKey }) },
   })
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [])
@@ -130,6 +136,25 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         )}
       </div>
 
+      <div className="border-t border-border pt-5">
+        <h3 className="font-semibold">Badges</h3>
+        <p className="mt-1 text-sm text-muted-foreground">Earned from the profile&apos;s data. Remove one only when it misleads customers; the reason goes in the audit log.</p>
+        <ul className="mt-3 grid gap-2 text-sm">
+          {data.badges.map((item) => (
+            <li key={item.key} className="flex flex-wrap items-center gap-2">
+              <span className="min-w-40 font-medium">{item.label}</span>
+              <StatusPill status={item.revoked ? 'removed' : item.earned ? 'earned' : 'not_earned'} label={item.revoked ? 'Removed by admin' : item.earned ? 'Earned' : 'Not earned'} />
+              {item.revocable && (item.earned || item.revoked) && (
+                <Button size="sm" variant="outline" className="h-11 md:h-8" aria-label={`${item.revoked ? 'Restore' : 'Remove'} badge ${item.label}`}
+                  onClick={() => { revoke.reset(); setBadge({ key: item.key, label: item.label, revoked: item.revoked }) }}>
+                  {item.revoked ? 'Restore' : 'Remove'}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <div className="flex flex-wrap gap-2 border-t border-border pt-5">
         {data.status === 'pending_review' && <>
           <Button size="lg" disabled={busy} onClick={() => onAct('publish')}>Publish supplier</Button>
@@ -157,6 +182,21 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         error={moderate.isError ? toApiError(moderate.error) : null}
         onConfirm={(reason) => photo && moderate.mutate({ id: photo.id, action: photo.action, reason })}
         onClose={() => setPhoto(null)}
+      />
+      <ReasonDialog
+        open={badge !== null}
+        title={badge?.revoked ? 'Restore badge' : 'Remove badge'}
+        description={<>
+          <span className="mb-1 block font-medium text-foreground">{data.name}: {badge?.label}</span>
+          {badge?.revoked ? 'The badge shows again whenever the profile meets its rule.' : 'The badge stops showing on the profile and cards, even while the profile meets its rule. You can restore it.'}
+        </>}
+        label="Reason"
+        confirmLabel={badge?.revoked ? 'Restore' : 'Remove'}
+        destructive={!badge?.revoked}
+        pending={revoke.isPending}
+        error={revoke.isError ? toApiError(revoke.error) : null}
+        onConfirm={(reason) => badge && revoke.mutate({ key: badge.key, revoked: !badge.revoked, reason })}
+        onClose={() => setBadge(null)}
       />
     </div>
   )

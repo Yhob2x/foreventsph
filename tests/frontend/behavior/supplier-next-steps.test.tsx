@@ -57,6 +57,14 @@ describe('supplier next steps', () => {
     expect(screen.queryByRole('button', { name: 'Hide checklist' })).not.toBeInTheDocument()
   })
 
+  it('shows the publish card on the dashboard of a draft business, and not the same step twice', async () => {
+    renderRoute('/supplier/test-supplier/dashboard')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Submit for review' })).toHaveLength(1)
+    expect(nextSteps(createBusiness({ status: 'draft' }), none).map((step) => step.key)).not.toContain('publish')
+  })
+
   it('has nothing to do for a complete, published and verified business', () => {
     expect(nextSteps(createBusiness({ status: 'published', verification_status: 'verified', completeness: done }), none)).toEqual([])
   })

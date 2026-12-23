@@ -42,6 +42,24 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     Reflect.deleteProperty(navigator, 'share')
   })
 
+  it('lists badges and explains one when tapped', async () => {
+    vi.mocked(discovery.getSupplier).mockResolvedValue({ ...supplier, badges: [
+      { key: 'verified', label: 'Verified', description: 'An admin checked evidence.' },
+      { key: 'newcomer', label: 'New on foreventsPh', description: 'Published in the last 60 days.' },
+    ] })
+    const user = userEvent.setup()
+    renderRoute('/suppliers/bloom-studio')
+
+    const list = await screen.findByRole('list', { name: 'Badges' })
+    const chip = within(list).getByRole('button', { name: /New on foreventsPh/ })
+    expect(within(list).queryByText('Published in the last 60 days.')).not.toBeInTheDocument()
+    await user.click(chip)
+    expect(chip).toHaveAttribute('aria-expanded', 'true')
+    expect(within(list).getByText('Published in the last 60 days.')).toBeInTheDocument()
+    // Verified keeps its own line and is not repeated as a chip.
+    expect(within(list).queryByRole('button', { name: /^Verified/ })).not.toBeInTheDocument()
+  })
+
   it('shows years in business and event types', async () => {
     renderRoute('/suppliers/bloom-studio')
     expect(await screen.findByText('7 years in business')).toBeInTheDocument()

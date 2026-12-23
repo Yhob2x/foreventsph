@@ -6,6 +6,7 @@ use App\Enums\CategoryAttributeScope;
 use App\Enums\PortfolioItemType;
 use App\Models\CategoryAttribute;
 use App\Models\ConsentText;
+use App\Services\Suppliers\SupplierRecognition;
 use App\Support\Media\ImageSrcset;
 use App\Support\Media\VideoLink;
 use App\Support\ShareCards\ShareCardStyle;
@@ -44,6 +45,8 @@ class PublicSupplierResource extends JsonResource
             'description' => $supplier->description,
             'years_in_business' => $supplier->years_in_business,
             'verification_status' => $supplier->verification_status?->value,
+            // Factual badges from columns only (recognition audit R-2); never bought, never ranking (D-5).
+            'badges' => app(SupplierRecognition::class)->badges($supplier),
             'published_at' => $supplier->published_at?->toISOString(),
             'min_package_price' => $supplier->min_package_price,
             'public_portfolio_count' => (int) ($supplier->public_portfolio_count ?? 0),

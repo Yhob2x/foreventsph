@@ -2,6 +2,32 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Subscription audit R8: faster inquiry handling
+
+- **Viewed on open:** opening Inquiries marks the new inquiries it shows as viewed (the customer gets the same "Supplier saw your inquiry" notice as before). The "Mark as viewed" button is gone. On the New filter the cards stay in view until the page is left.
+- **One-step close:** a viewed inquiry can be closed at once, with an optional outcome (Booked, Not booked, No response). "Mark as responded" stays for suppliers who want it.
+- **Rule change for the owner (BR-275):** closing as Booked or Not booked counts as a reply in the response rate, because the supplier talked to the customer. No response or no outcome does not. **Superseded by the merge into `plan-value-fixes`:** closing never counts as a reply; the close form's "I already replied to this customer" box marks it responded instead (owner to confirm).
+- **Unread counts:** the Inquiries and Leads tabs show how many are new, from the same counts as the dashboard.
+- No migration. Tests: `SupplierInquiryApiTest`, `supplier-inquiries.test.tsx`, E2E-08 updated.
+
+## 2026-12-24 - WP-2.18: Supplier recognition: levels, badges, editorial spotlight (owner request)
+
+- **Level and badges on the dashboard (R-1):** a "Your level and badges" section shows the level (Newcomer, Emerging, Established, Professional, Elite), progress to the next one, each missing requirement as a link to the screen that fixes it, and earned badges with their rule. Only the supplier sees the level (D-3). Endpoint `GET /supplier/businesses/{supplier}/recognition`.
+- **Level rules (provisional, D-6; owner to tune from real data):** Emerging = published and 60% complete; Established = 100% complete, verified, 3 months published; Professional = 6 months, 12 public photos or videos, 80% response rate (only once the response sample is met); Elite = 1 year, 24 works, 90% response rate, active in the last 30 days. Not uploads alone and never the plan.
+- **Badges (R-2):** Verified, Complete profile (100%), Active (edited in 30 days), New on foreventsPh (published under 60 days), 1 year on foreventsPh (and active). Profiles show them as chips that explain their rule on hover or tap; cards show at most two, Verified first. No rating badges until reviews exist (OD-14). Badges and levels never change search order (D-5) and no plan can buy them.
+- **Admin removal (D-7):** Publication review → Inspect profile → Badges lists each badge as Earned, Not earned or Removed by admin; Remove and Restore need a reason, recorded in the audit log. Verified is withdrawn only by revoking the verification. Migration `2026_12_24_210000_add_revoked_badges_to_suppliers` (additive JSON column).
+- **Editorial spotlight (R-3):** Admin → Best of has a Supplier spotlight section: pick a public business as "Supplier of the week" or "New supplier spotlight" (published in the last 90 days) for a time window, with a reason; at most 3 at once; End needs a reason. The unfiltered supplier list shows them as "Editor's picks", labeled "Chosen by the foreventsPh team. Never paid for, and not a quality guarantee." Open to every plan. Work of the month is the existing Best of. Migration `2026_12_24_220000_create_editorial_picks_table` (additive).
+- **Owner, after pulling:** `php artisan migrate`, then `php artisan suppliers:refresh-completeness` (from R4). Run both migrations on a MariaDB/MySQL copy before deploying.
+- **Not built (owner decisions D-2, D-4):** category rankings, trending, most-favorited and challenges wait for launch with real suppliers (a ranking shows only with at least 5 eligible suppliers per category and town); review badges and review moderation wait for Phase 5. Badge thresholds are code constants, not admin settings yet.
+
+## 2026-12-24 - Subscription audit R3 and R4: publish card, honest completeness and photo limit
+
+- **R3 publish card:** "Submit for review" now sits on the dashboard, on the own profile's Work view and on the Verification tab (one shared `PublishCard`), only while the business is a draft or was sent back. It lists what is missing with links to the right edit section. "What's next" no longer repeats it.
+- **R4 completeness:** the score now needs **a logo** (6) and **at least 3 photos or videos** (16), so an empty portfolio can no longer reach 100%. Other weights were lowered to keep the total at 100 (tagline 6, description 12, base location 6, categories 12, service areas 12, Facebook Page 8, events 6, services 8, packages 8). A logo upload now recomputes the score. The checklist links Logo to the edit dialog and Photos to Manage photos.
+- **R4 photo limit:** at the plan's limit, Manage photos says "You've used all N photo and video slots on your plan. Remove or hide one to add another, or see plans." No countdown or pressure.
+- **Owner, after pulling:** run `php artisan suppliers:refresh-completeness` once, so stored scores (used by search order and lead matching) follow the new rule. It does not mark suppliers as recently active.
+- No migration and no new dependency. Owner decisions on the recognition audit (`docs/audit/2026-12-24-supplier-recognition-audit.md`): approved as proposed (D-1 to D-7).
+
 ## 2026-12-24 - WP-2.17: Event collaborators (owner request)
 
 - **Album credits:** on Manage photos, each event album has **Credits**. The owner searches public suppliers (name, category filter), gives each a role (default: their main category) and invites them; statuses Pending, Accepted, Declined. The owner can remove a credit. Up to 10 credits per album (code constant, not a plan limit). Credits are attribution only: a credited supplier can never edit, hide or delete the album.

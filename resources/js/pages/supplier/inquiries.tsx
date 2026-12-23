@@ -59,8 +59,9 @@ export function SupplierInquiriesPage() {
     next.delete('inquiry')
     setParams(next)
   }
+  const listKey = [...inquiriesKey(active?.id ?? ''), only ? { inquiry: only } : { status, page }]
   const query = useQuery({
-    queryKey: [...inquiriesKey(active?.id ?? ''), only ? { inquiry: only } : { status, page }],
+    queryKey: listKey,
     queryFn: () => getInquiries(active!.id, only ? { inquiry: only } : { status, page }),
     enabled: !!active?.id,
     placeholderData: keepPreviousData,

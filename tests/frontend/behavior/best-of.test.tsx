@@ -75,7 +75,7 @@ describe('admin Best of picks', () => {
   }
   const detail = (curated: boolean): reviewApi.SupplierReviewDetail => ({
     ...supplier, description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-    facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [],
+    facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], badges: [],
     portfolio: [
       { id: '01jpick000000000000000001', thumb_url: null, caption: 'Public photo', alt_text: null, visibility: 'visible', moderation_status: 'approved', type: 'image', processing_status: 'ready', variants: {}, publicly_visible: true, curated },
       { id: '01jpick000000000000000002', thumb_url: null, caption: 'Hidden photo', alt_text: null, visibility: 'hidden', moderation_status: 'approved', type: 'image', processing_status: 'ready', variants: {}, publicly_visible: false, curated: false },

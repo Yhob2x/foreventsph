@@ -28,6 +28,8 @@ const supplierDetailSchema = supplierItemSchema.extend({
   event_types: z.array(z.string()),
   services: z.array(z.object({ name: z.string(), description: z.string().nullable(), is_active: z.boolean() })),
   packages: z.array(z.object({ name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
+  // Badges with their rule; an admin may remove the revocable ones (recognition audit R-2, D-7).
+  badges: z.array(z.object({ key: z.string(), label: z.string(), description: z.string(), earned: z.boolean(), revoked: z.boolean(), revocable: z.boolean() })).default([]),
   portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), moderation_status: z.string().default('approved'), type: z.string().default('image'), processing_status: z.string().nullable(), variants: z.record(z.string(), z.unknown()), publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
 })
 export type VerificationQueueItem = z.infer<typeof verificationItemSchema>
@@ -82,6 +84,11 @@ export async function setCurated(photoId: string, curated: boolean) {
   const url = '/admin/portfolio/' + encodeURIComponent(photoId) + '/curate'
   return (await parse(curated ? api.post(url) : api.delete(url), z.object({ data: z.object({ id: z.string(), curated: z.boolean() }) }))).data
 }
+/** Removes a badge from a supplier, or gives it back (D-7). The reason is audited. */
+export async function setBadgeRevoked(supplierId: string, badge: string, revoked: boolean, reason: string) {
+  const url = '/admin/suppliers/' + encodeURIComponent(supplierId) + '/badges/' + encodeURIComponent(badge)
+  return (await parse(api.put(url, { revoked, reason }), z.object({ data: z.object({ key: z.string(), revoked: z.boolean() }) }))).data
+}
 /** Takes one photo or video down, or puts it back. The reason is audited. */
 export async function moderatePhoto(photoId: string, action: 'remove' | 'restore', reason: string) {
   const url = '/admin/portfolio/' + encodeURIComponent(photoId) + '/' + action
@@ -95,4 +102,21 @@ export async function listAuditLogs(action = '', page = 1) {
       changes: z.unknown(), request_id: z.string().nullable(), created_at: z.string().nullable(),
     })), meta: metaSchema,
   }))
+}
+
+/** Editorial spotlight picks (recognition audit R-3). Every pick and early end needs a reason, kept in the audit log. */
+const spotlightPickSchema = z.object({
+  id: z.string(), supplier: z.object({ name: z.string(), slug: z.string() }), kind: z.enum(['supplier_of_the_week', 'new_supplier']),
+  label: z.string(), starts_at: z.string(), ends_at: z.string(),
+})
+export type SpotlightPick = z.infer<typeof spotlightPickSchema>
+export const adminSpotlightKey = ['admin', 'spotlight'] as const
+export async function listSpotlight() {
+  return (await parse(api.get('/admin/spotlight'), z.object({ data: z.array(spotlightPickSchema) }))).data
+}
+export async function createSpotlight(input: { supplier: string; kind: SpotlightPick['kind']; starts_at: string; ends_at: string; reason: string }) {
+  return (await parse(api.post('/admin/spotlight', input), z.object({ data: spotlightPickSchema }))).data
+}
+export async function endSpotlight(pickId: string, reason: string) {
+  return (await parse(api.post('/admin/spotlight/' + encodeURIComponent(pickId) + '/end', { reason }), z.object({ data: spotlightPickSchema }))).data
 }

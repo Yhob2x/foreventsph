@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Admin\AuditLogController as AdminAuditLogController
 use App\Http\Controllers\Api\Admin\CategoryAttributeController as AdminCategoryAttributeController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
+use App\Http\Controllers\Api\Admin\EditorialPickController as AdminEditorialPickController;
 use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\FeaturedPlacementController as AdminFeaturedPlacementController;
@@ -38,6 +39,7 @@ use App\Http\Controllers\Api\Public\ContentReportController;
 use App\Http\Controllers\Api\Public\FeaturedController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
+use App\Http\Controllers\Api\Public\SpotlightController;
 use App\Http\Controllers\Api\Public\SupplierActivityController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
@@ -57,6 +59,7 @@ use App\Http\Controllers\Api\Supplier\PortfolioController;
 use App\Http\Controllers\Api\Supplier\PromoDesignController;
 use App\Http\Controllers\Api\Supplier\PromoTemplateController;
 use App\Http\Controllers\Api\Supplier\ProposalController;
+use App\Http\Controllers\Api\Supplier\RecognitionController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Supplier\StatsController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
@@ -98,6 +101,7 @@ Route::prefix('v1')
         Route::get('/suppliers', [SupplierDiscoveryController::class, 'index'])->name('suppliers.index');
         // Labeled featured businesses (WP-4.4), shown apart from organic results.
         Route::get('/featured', FeaturedController::class)->name('featured');
+        Route::get('/spotlight', SpotlightController::class)->name('spotlight');
         Route::get('/portfolio', PortfolioFeedController::class)->name('portfolio.feed');
         Route::post('/portfolio/{item:ulid}/views', PortfolioViewController::class)->middleware('throttle:views')->name('portfolio.views.store');
         Route::get('/categories/{category:slug}/suppliers', [SupplierDiscoveryController::class, 'byCategory'])->name('categories.suppliers');
@@ -185,6 +189,8 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
                 Route::get('/{supplier:ulid}/stats', StatsController::class)->name('stats');
                 Route::get('/{supplier:ulid}/stats.csv', [StatsController::class, 'csv'])->name('stats.csv');
+                // Level and badges (recognition audit R-1).
+                Route::get('/{supplier:ulid}/recognition', RecognitionController::class)->name('recognition');
                 // Plan and manual payments (WP-4.2).
                 Route::get('/{supplier:ulid}/billing', [BillingController::class, 'show'])->name('billing.show');
                 Route::post('/{supplier:ulid}/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
@@ -328,6 +334,7 @@ Route::prefix('v1')
             ->group(function () {
                 Route::get('/suppliers', [AdminSupplierReviewController::class, 'index'])->name('suppliers.index');
                 Route::get('/suppliers/{supplier}', [AdminSupplierReviewController::class, 'show'])->name('suppliers.show');
+                Route::put('/suppliers/{supplier}/badges/{badge}', [AdminSupplierReviewController::class, 'badge'])->name('suppliers.badge');
                 Route::post('/suppliers/{supplier}/publish', [AdminSupplierReviewController::class, 'publish'])->name('suppliers.publish');
                 Route::post('/suppliers/{supplier}/unpublish', [AdminSupplierReviewController::class, 'unpublish'])->name('suppliers.unpublish');
                 Route::post('/suppliers/{supplier}/reject', [AdminSupplierReviewController::class, 'reject'])->name('suppliers.reject');
@@ -346,6 +353,10 @@ Route::prefix('v1')
                 Route::delete('/monthly-rankings/{month}/items/{item:ulid}/exclude', [AdminMonthlyRankingController::class, 'restore'])->name('monthly-rankings.restore');
                 Route::post('/monthly-rankings/{month}/publish', [AdminMonthlyRankingController::class, 'publish'])->name('monthly-rankings.publish');
                 Route::post('/monthly-rankings/{month}/unpublish', [AdminMonthlyRankingController::class, 'unpublish'])->name('monthly-rankings.unpublish');
+                // Editorial spotlight (recognition audit R-3).
+                Route::get('/spotlight', [AdminEditorialPickController::class, 'index'])->name('spotlight.index');
+                Route::post('/spotlight', [AdminEditorialPickController::class, 'store'])->name('spotlight.store');
+                Route::post('/spotlight/{pick:ulid}/end', [AdminEditorialPickController::class, 'end'])->name('spotlight.end');
                 // Take one photo or video down, or undo that (M33).
                 Route::post('/portfolio/{item:ulid}/remove', [AdminPortfolioModerationController::class, 'remove'])->name('portfolio.remove');
                 Route::post('/portfolio/{item:ulid}/restore', [AdminPortfolioModerationController::class, 'restore'])->name('portfolio.restore');

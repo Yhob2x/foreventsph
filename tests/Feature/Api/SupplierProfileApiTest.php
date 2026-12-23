@@ -258,6 +258,17 @@ class SupplierProfileApiTest extends TestCase
         $put(['kabankalan-city', 'negros-occidental'])->assertOk(); // under the limit again, anything goes
     }
 
+    public function test_refresh_completeness_command_fixes_stored_scores_without_marking_activity(): void
+    {
+        $this->supplier->forceFill(['completeness_score' => 100, 'last_activity_at' => '2026-01-01 00:00:00'])->saveQuietly();
+
+        $this->artisan('suppliers:refresh-completeness')->assertSuccessful();
+
+        $fresh = $this->supplier->fresh();
+        $this->assertSame(0, $fresh->completeness_score);
+        $this->assertSame('2026-01-01', $fresh->last_activity_at->toDateString());
+    }
+
     public function test_event_types_can_be_set_and_cleared(): void
     {
         $this->actingAs($this->owner)->putJson($this->url('/event-types'), ['event_types' => ['wedding', 'debut']])

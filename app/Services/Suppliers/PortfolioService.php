@@ -129,6 +129,7 @@ final class PortfolioService
 
             ProcessPortfolioImage::dispatch($asset->id)->afterCommit();
             $this->audit->record("supplier.{$collection->value}.replaced", $user, $locked, changes: ['fields' => [$column]]);
+            $this->completeness->refresh($locked);
             if ($previous !== null) {
                 $previous->delete();
                 $this->deleteFilesAfterCommit($previous);

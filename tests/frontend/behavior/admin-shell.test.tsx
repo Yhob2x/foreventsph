@@ -15,7 +15,7 @@ vi.mock('@/lib/admin/reports-api', async (importOriginal) => ({ ...(await import
 vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/review-api')>()),
   listVerifications: vi.fn(), getVerification: vi.fn(), deleteVerificationEvidence: vi.fn(),
-  listSuppliers: vi.fn(), getSupplierReview: vi.fn(), decideSupplier: vi.fn(), listAuditLogs: vi.fn(),
+  listSuppliers: vi.fn(), getSupplierReview: vi.fn(), decideSupplier: vi.fn(), listAuditLogs: vi.fn(), setBadgeRevoked: vi.fn(),
 }))
 
 const review = vi.mocked(reviewApi)
@@ -101,7 +101,7 @@ describe('admin decisions', () => {
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [supplier] })
     review.getSupplierReview.mockResolvedValue({
       ...supplier, description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [],
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [],
     })
     review.decideSupplier.mockResolvedValue({ ...supplier, status: 'rejected' })
     renderRoute('/admin/publication-review')
@@ -125,7 +125,7 @@ describe('admin decisions', () => {
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [{ ...supplier, status: 'unpublished' }] })
     review.getSupplierReview.mockResolvedValue({
       ...supplier, status: 'unpublished', description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [],
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [],
     })
     review.decideSupplier.mockResolvedValue({ ...supplier, status: 'published' })
     renderRoute('/admin/publication-review')
@@ -134,6 +134,32 @@ describe('admin decisions', () => {
     const dialog = screen.queryByRole('dialog')
     if (dialog) await user.click(within(dialog).getByRole('button', { name: /publish/i }))
     await waitFor(() => expect(review.decideSupplier.mock.calls[0]?.slice(0, 2)).toEqual([supplier.id, 'publish']))
+  })
+
+  it('removes an earned badge with a reason, and never offers to remove Verified', async () => {
+    const user = userEvent.setup()
+    review.listSuppliers.mockResolvedValue({ ...page(1), data: [{ ...supplier, status: 'published' }] })
+    review.getSupplierReview.mockResolvedValue({
+      ...supplier, status: 'published', description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [],
+      badges: [
+        { key: 'verified', label: 'Verified', description: 'Checked.', earned: true, revoked: false, revocable: false },
+        { key: 'complete_profile', label: 'Complete profile', description: 'Filled in.', earned: true, revoked: false, revocable: true },
+        { key: 'newcomer', label: 'New on foreventsPh', description: 'New.', earned: false, revoked: false, revocable: true },
+      ],
+    })
+    review.setBadgeRevoked.mockResolvedValue({ key: 'complete_profile', revoked: true })
+    renderRoute('/admin/publication-review')
+    await user.click(await screen.findByRole('button', { name: 'Inspect profile' }))
+
+    expect(await screen.findByRole('button', { name: 'Remove badge Complete profile' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /badge Verified/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /badge New on foreventsPh/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remove badge Complete profile' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/Reason/), 'Photos are stock images.')
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(review.setBadgeRevoked).toHaveBeenCalledWith(supplier.id, 'complete_profile', true, 'Photos are stock images.'))
   })
 
   it('removes evidence through a dialog with a reason', async () => {

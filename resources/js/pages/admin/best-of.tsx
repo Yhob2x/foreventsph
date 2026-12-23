@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { Link } from '@inertiajs/react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { EmptyState, LoadingRows } from '@/components/admin/list-states'
+import { SpotlightSection } from '@/components/admin/spotlight-section'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -57,6 +58,8 @@ export function AdminBestOfPage() {
       {picks.hasNextPage && (
         <div><Button variant="outline" className="h-11" disabled={picks.isFetchingNextPage} onClick={() => void picks.fetchNextPage()}>{picks.isFetchingNextPage ? 'Loading…' : 'Load more'}</Button></div>
       )}
+      {/* Best of is the work of the month and more; the spotlight picks suppliers (recognition audit R-3). */}
+      <div className="border-t border-border pt-8"><SpotlightSection /></div>
     </AdminPage>
   )
 }

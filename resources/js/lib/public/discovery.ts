@@ -16,6 +16,8 @@ const specSchema = z.object({ label: z.string(), value: z.string(), unit: z.stri
 export const supplierSchema = z.object({
   slug: z.string(), name: z.string(), tagline: z.string().nullable().optional(), description: z.string().nullable().optional(),
   years_in_business: z.number().nullable().optional(), verification_status: z.string().nullable().optional(),
+  // Factual badges, Verified first (recognition audit R-2); each description is its rule.
+  badges: z.array(z.object({ key: z.string(), label: z.string(), description: z.string() })).default([]),
   published_at: z.string().nullable().optional(), min_package_price: z.union([z.string(), z.number()]).nullable().optional(),
   public_portfolio_count: z.number().int().default(0),
   // Real totals and four photos for the card (WP-2.3); display only, never ranking.
