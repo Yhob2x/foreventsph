@@ -1,0 +1,93 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as rankingApi from '@/lib/admin/monthly-ranking-api'
+import { AdminBestOfMonthPage } from '@/pages/admin/best-of-month'
+import { BestOfMonthPage } from '@/pages/public/best-of-month'
+import { renderWithQueryClient } from '../support/render-with-providers'
+
+vi.mock('@/lib/admin/monthly-ranking-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/admin/monthly-ranking-api')>()),
+  getMonthlyRanking: vi.fn(), setExcluded: vi.fn(), publishRanking: vi.fn(),
+}))
+
+const api = vi.mocked(rankingApi)
+const entry = (rank: number, id: string, name: string, appreciations: number): rankingApi.RankingEntry => ({
+  rank, id, caption: 'Garden wedding', alt_text: `Work ${rank}`,
+  image: { url: `https://cdn.example.test/${id}.webp`, width: 800, height: 600 },
+  appreciations, supplier: { slug: name.toLowerCase().replace(/ /g, '-'), name, category: 'Photography' },
+})
+const entries = [entry(1, '01jrank000000000000000001', 'Lens Studio', 12), entry(2, '01jrank000000000000000002', 'Bloom Florals', 1)]
+const draft: rankingApi.MonthlyRanking = {
+  month: '2026-11', title: 'Best of November 2026', label: 'November 2026', status: 'draft', published_at: null, month_ended: true,
+  entries, excluded: [], public_url: null, image_url: null, square_image_url: null,
+}
+const url = 'http://localhost:8000/best-of/2026-11'
+const published: rankingApi.MonthlyRanking = {
+  ...draft, status: 'published', published_at: '2026-12-02T00:00:00+00:00',
+  public_url: url, image_url: `${url}/image.png?v=abc`, square_image_url: `${url}/image.png?size=square&v=abc`,
+}
+
+describe('Admin Best of the month', () => {
+  beforeEach(() => {
+    api.getMonthlyRanking.mockReset().mockResolvedValue(draft)
+    api.setExcluded.mockReset().mockResolvedValue({ ...draft, entries: [{ ...entries[1], rank: 1 }], excluded: [{ id: entries[0].id, caption: 'Garden wedding', supplier: 'Lens Studio' }] })
+    api.publishRanking.mockReset().mockResolvedValue(published)
+  })
+
+  it('previews real counts, leaves a work out and restores it', async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<AdminBestOfMonthPage />)
+    const list = await screen.findByRole('list', { name: 'Best of November 2026 ranking' })
+    expect(within(list).getByText('12 appreciations this month')).toBeInTheDocument()
+    expect(within(list).getByText('1 appreciation this month')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Leave out work by Lens Studio ranked 1' }))
+    expect(api.setExcluded).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), entries[0].id, true)
+    const left = (await screen.findByRole('heading', { name: 'Left out' })).closest('section')!
+    api.setExcluded.mockResolvedValue(draft)
+    await user.click(within(left).getByRole('button', { name: 'Restore' }))
+    expect(api.setExcluded).toHaveBeenLastCalledWith(expect.any(String), entries[0].id, false)
+  })
+
+  it('publishes, then offers the share actions and unpublish', async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<AdminBestOfMonthPage />)
+    expect(screen.queryByRole('link', { name: 'Share on Facebook' })).toBeNull()
+    await user.click(await screen.findByRole('button', { name: 'Publish' }))
+    expect(api.publishRanking).toHaveBeenCalledWith(expect.any(String), true)
+
+    expect(await screen.findByRole('link', { name: 'Share on Facebook' })).toHaveAttribute('href', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`)
+    expect(screen.getByRole('link', { name: 'Download image' })).toHaveAttribute('href', `${url}/image.png?v=abc&download=1`)
+    expect(screen.queryByRole('button', { name: /Leave out/ })).toBeNull()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await user.click(screen.getByRole('button', { name: 'Copy link' }))
+    expect(writeText).toHaveBeenCalledWith(url)
+    expect(await screen.findByRole('status')).toHaveTextContent('Link copied')
+
+    api.publishRanking.mockResolvedValue(draft)
+    await user.click(screen.getByRole('button', { name: 'Unpublish' }))
+    expect(api.publishRanking).toHaveBeenLastCalledWith(expect.any(String), false)
+  })
+
+  it('cannot publish a month that has not ended', async () => {
+    api.getMonthlyRanking.mockResolvedValue({ ...draft, month_ended: false })
+    renderWithQueryClient(<AdminBestOfMonthPage />)
+    expect(await screen.findByRole('button', { name: 'Publish' })).toBeDisabled()
+    expect(screen.getByText(/has not ended yet/)).toBeInTheDocument()
+  })
+})
+
+describe('Public Best of the month page', () => {
+  it('shows the ranks, the supplier links and the never-paid note', () => {
+    render(<BestOfMonthPage month="2026-11" title="Best of November 2026" label="November 2026" entries={entries} />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Best of November 2026' })).toBeInTheDocument()
+    expect(screen.getByText('Ranked by appreciations from foreventsPh members during November 2026. Rankings are never paid for.')).toBeInTheDocument()
+    const items = within(screen.getByRole('list', { name: 'Best of November 2026' })).getAllByRole('listitem')
+    expect(within(items[0]).getByLabelText('Rank 1')).toBeInTheDocument()
+    expect(within(items[0]).getByRole('link', { name: 'Lens Studio' })).toHaveAttribute('href', '/suppliers/lens-studio')
+    expect(within(items[1]).getByText('Photography · 1 appreciation in November 2026')).toBeInTheDocument()
+    expect(document.title).toBe('Best of November 2026 · foreventsPh')
+  })
+})

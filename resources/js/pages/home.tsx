@@ -27,7 +27,10 @@ function useServiceAreaName() {
 }
 
 /** Home: Behance-style grid of real portfolio work with endless scroll (ADR-0005, UI_UX_GUIDELINES §9, WP-2.2c). */
-export function HomePage() {
+/** Last month's published "Best of the month", sent by the server (PageController::home). */
+type HomeProps = { bestOfMonth?: { month: string; title: string } | null }
+
+export function HomePage({ bestOfMonth }: HomeProps) {
   const area = useServiceAreaName()
   usePublicSeo('', `Discover local event suppliers, explore their portfolios, and compare services for your celebration in ${area}.`)
   const state = useDiscoveryState()
@@ -77,6 +80,11 @@ export function HomePage() {
         ) : (
           <>
             {/* Only on the plain Work tab: any search, filter, category or sort shows matches instead (WP-2.4). */}
+            {!category && !q && activeFilters === 0 && !workSort && bestOfMonth && (
+              <p className="pb-4">
+                <Link href={`/best-of/${bestOfMonth.month}`} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold hover:border-foreground">{bestOfMonth.title}</Link>
+              </p>
+            )}
             {!category && !q && activeFilters === 0 && !workSort && <BestOfRow />}
             <section aria-labelledby="feed-heading" className="pb-16">
               <div className="flex min-h-11 items-center justify-between gap-3 pb-4">

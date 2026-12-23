@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Admin\FeaturedPlacementController as AdminFeaturedP
 use App\Http\Controllers\Api\Admin\KpiController as AdminKpiController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSettingsController;
+use App\Http\Controllers\Api\Admin\MonthlyRankingController as AdminMonthlyRankingController;
 use App\Http\Controllers\Api\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Api\Admin\PlanController as AdminPlanController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
@@ -339,6 +340,12 @@ Route::prefix('v1')
                 // "Best of foreventsPh" picks (WP-2.4).
                 Route::post('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'store'])->name('portfolio.curate');
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');
+                // "Best of the month" (owner request 2026-12-24).
+                Route::get('/monthly-rankings/{month}', [AdminMonthlyRankingController::class, 'show'])->name('monthly-rankings.show');
+                Route::post('/monthly-rankings/{month}/items/{item:ulid}/exclude', [AdminMonthlyRankingController::class, 'exclude'])->name('monthly-rankings.exclude');
+                Route::delete('/monthly-rankings/{month}/items/{item:ulid}/exclude', [AdminMonthlyRankingController::class, 'restore'])->name('monthly-rankings.restore');
+                Route::post('/monthly-rankings/{month}/publish', [AdminMonthlyRankingController::class, 'publish'])->name('monthly-rankings.publish');
+                Route::post('/monthly-rankings/{month}/unpublish', [AdminMonthlyRankingController::class, 'unpublish'])->name('monthly-rankings.unpublish');
                 // Take one photo or video down, or undo that (M33).
                 Route::post('/portfolio/{item:ulid}/remove', [AdminPortfolioModerationController::class, 'remove'])->name('portfolio.remove');
                 Route::post('/portfolio/{item:ulid}/restore', [AdminPortfolioModerationController::class, 'restore'])->name('portfolio.restore');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BestOfMonthController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PromoSampleController;
 use App\Http\Controllers\ShareCardController;
@@ -34,6 +35,8 @@ Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::inertia('/contact', 'contact')->name('contact');
 Route::inertia('/terms', 'terms')->name('terms');
 Route::inertia('/privacy', 'privacy')->name('privacy');
+// "Best of the month" (owner request 2026-12-24): published months only; the page carries its own Open Graph tags.
+Route::get('/best-of/{month}', [BestOfMonthController::class, 'page'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('best-of.month');
 
 // Sign-in pages. Suppliers and customers use Google (ADR-0004, ADR-0006); admins use a password.
 Route::inertia('/sign-in', 'auth/sign-in')->name('sign-in');
@@ -109,6 +112,7 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/verifications', 'admin/verification-queue')->name('admin.verifications');
     Route::inertia('/publication-review', 'admin/publication-queue')->name('admin.publication-review');
     Route::inertia('/best-of', 'admin/best-of')->name('admin.best-of');
+    Route::inertia('/best-of-month', 'admin/best-of-month')->name('admin.best-of-month');
     Route::inertia('/messages', 'admin/messages')->name('admin.messages');
     Route::inertia('/reports', 'admin/reports')->name('admin.reports');
     Route::inertia('/event-requests', 'admin/event-requests')->name('admin.event-requests');
@@ -141,3 +145,10 @@ Route::get('/share/suppliers/{slug}/card', ShareCardController::class)
     ->withoutMiddleware('web')
     ->middleware('throttle:120,1')
     ->name('share.supplier.card');
+
+// The "Best of the month" picture. Outside the web group like the share card: no session cookie on a cacheable image.
+Route::get('/best-of/{month}/image.png', [BestOfMonthController::class, 'image'])
+    ->where('month', '\d{4}-(0[1-9]|1[0-2])')
+    ->withoutMiddleware('web')
+    ->middleware('throttle:120,1')
+    ->name('best-of.month.image');

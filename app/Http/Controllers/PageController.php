@@ -6,9 +6,11 @@ use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\LocationController;
 use App\Models\Location;
+use App\Models\MonthlyRanking;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
+use App\Services\Rankings\MonthlyRankingService;
 use App\Services\Suppliers\ShareCardService;
 use App\Support\ShareCards\CardCanvas;
 use Illuminate\Http\RedirectResponse;
@@ -36,7 +38,10 @@ class PageController extends Controller
 
     public function home(): Response
     {
-        return Inertia::render('home')->withViewData('meta', [
+        // Last month's "Best of the month" link, only once it is published.
+        $ranking = MonthlyRanking::query()->where('month', MonthlyRankingService::previousMonth())->whereNotNull('published_at')->first(['month', 'title']);
+
+        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title'])])->withViewData('meta', [
             'title' => 'foreventsPh | Event suppliers in City of Kabankalan',
             'description' => 'Discover event suppliers, portfolios, services and packages in City of Kabankalan, Negros Occidental.',
             'url' => url('/'),
