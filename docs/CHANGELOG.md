@@ -2,6 +2,11 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-23 - Promo Studio: discounts and seasonal promos (owner request)
+
+- The promo editor has **Add a discount or seasonal promo** on every template with a headline and a short line: occasion, percent or pesos off, regular price and last day. It writes the headline, short line and price, and works out the new price. The supplier can still change every text.
+- It only fills in the picture's texts: nothing is stored apart from the design, and prices on the profile do not change. No migration and no API change.
+
 ## 2026-12-23 - Admin: find a business by name (owner feedback)
 
 - **Give a plan** (Admin, Payments) and **Schedule a featured place** (Admin, Featured) now search a business by name instead of asking for its address. The list shows each business's address, so two with the same name can be told apart.

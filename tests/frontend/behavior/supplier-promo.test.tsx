@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as promo from '@/lib/supplier/promo-api'
+import { discountProblem, discountTexts, NO_DISCOUNT } from '@/lib/supplier/promo-discount'
 import * as shareCard from '@/lib/supplier/share-card'
 import { SupplierPromoPage } from '@/pages/supplier/promo'
 import { createMe } from '../fixtures/me'
@@ -214,6 +215,45 @@ describe('Promo Studio editor', () => {
     expect(ask).toHaveBeenCalledTimes(2)
     expect(window.location.search).toBe('?design=design1')
     ask.mockRestore()
+  })
+})
+
+describe('Promo Studio discounts', () => {
+  const priced = template('free1', { editable: { fields: ['headline', 'subline', 'price'], photos: 0 } })
+
+  it('writes a seasonal discount into the texts', async () => {
+    server.getDesign.mockResolvedValue(design({ template: priced }))
+    const user = open('?design=design1')
+    await user.click(await screen.findByText('Add a discount or seasonal promo'))
+    await user.click(screen.getByRole('button', { name: 'Add discount' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a discount from 1 to 99 percent.')
+    expect(screen.getByLabelText('Headline')).toHaveValue('Hello')
+
+    await user.type(screen.getByLabelText('Occasion (optional)'), 'Christmas promo')
+    await user.type(screen.getByLabelText('Discount'), '20')
+    await user.type(screen.getByLabelText('Regular price (optional)'), '10,000')
+    await user.click(screen.getByRole('button', { name: 'Add discount' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Headline')).toHaveValue('Christmas promo: 20% off')
+    expect(screen.getByLabelText('Price')).toHaveValue('₱8,000 (was ₱10,000)')
+  })
+
+  it('counts in centavos and keeps no old price or date', () => {
+    const base = { ...NO_DISCOUNT, amount: '15', regular: '₱1,250.50', until: '2026-12-31' }
+    expect(discountTexts(base, true)).toEqual({ headline: '15% off', subline: 'Until December 31, 2026', price: '₱1,062.93 (was ₱1,250.50)' })
+    expect(discountTexts(base, false)).toEqual({ headline: '15% off', subline: 'Now ₱1,062.93, was ₱1,250.50. Until December 31, 2026' })
+    expect(discountTexts({ ...NO_DISCOUNT, kind: 'peso', amount: '500' }, true)).toEqual({ headline: '₱500 off', subline: null, price: null })
+  })
+
+  it.each([
+    [{ amount: '100' }, /1 to 99/], [{ amount: '12.5' }, /1 to 99/], [{ kind: 'peso', amount: '0' }, /pesos off/],
+    [{ amount: '10', regular: 'ten' }, /regular price/], [{ kind: 'peso', amount: '500', regular: '500' }, /lower than/], [{ amount: '10', until: '2026-12-22' }, /later day/],
+  ] as const)('refuses %o', (changes, message) => {
+    expect(discountProblem({ ...NO_DISCOUNT, ...changes }, '2026-12-23')).toMatch(message)
+  })
+
+  it('accepts today as the last day', () => {
+    expect(discountProblem({ ...NO_DISCOUNT, amount: '10', until: '2026-12-23' }, '2026-12-23')).toBeNull()
   })
 })
 

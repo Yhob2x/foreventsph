@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { fieldClass } from '@/components/supplier/field-class'
 import { DeleteDesignDialog, LockedNote } from '@/components/supplier/promo/design-list'
+import { PromoDiscount } from '@/components/supplier/promo/promo-discount'
 import { PremiumPanel } from '@/components/supplier/promo/premium'
 import { PromoPreview, ShapePicker } from '@/components/supplier/promo/promo-preview'
 import { Button } from '@/components/ui/button'
@@ -281,6 +282,13 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
               </div>
               <p className="text-xs text-muted-foreground">This replaces the texts below. You can still change them.</p>
             </div>
+          )}
+
+          {can('headline') && can('subline') && (
+            <PromoDiscount hasPrice={can('price')} onAdd={(texts) => {
+              change(texts)
+              setNote('Discount added to the texts.')
+            }} />
           )}
 
           {TEXTS.filter(({ key }) => can(key)).map(({ key, label }) => (
