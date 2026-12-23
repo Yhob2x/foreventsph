@@ -269,7 +269,7 @@
 | BR-310 | A written reason is required for: verification `needs_info`/`rejected`/`revoked`, supplier reject/unpublish/suspend, content removal, spam flags, refunds, credit and subscription adjustments. (§4.3, FR-11) | [R] | Validation | 1 |
 | BR-311 | Every admin action, verification decision, plan change, payment adjustment and data export writes an `audit_logs` row (actor, action, auditable type/id, redacted changes, IP hash, user agent, request id, timestamp) in the same transaction as the change. (§13, FR-11) | [R] | DB (transaction), Service | 1 |
 | BR-312 | Audit logs are append-only through the application; no admin screen edits or deletes them. Retention period for audit logs is [TBD, new]. | [R]† — audit trails must be tamper-resistant | Policy, Service | 1 |
-| BR-313 | Admin accounts are created only by a super-admin (or CLI seed), never through public signup; TOTP two-factor and a short idle timeout are required in production. (§3.1, §13) | [R] | Policy, Service | 1 |
+| BR-313 | Admin accounts are created only by a super-admin (or CLI seed), never through public signup; password sign-in only, no two-factor (owner decision 2026-12-22, confirmed 2026-12-23); a short idle timeout is required in production. (§3.1, §13) | [C] | Policy, Service | 1 |
 | BR-314 | Admin access to customer data, inquiries, messages and proposals is for moderation and support only, and is audited. (§11.3) | [R] | Policy | 1 |
 | BR-315 | Changes to `platform_settings` (caps, tolerances, grace periods) are audited. | [R] (§13) | Service | 1 |
 

@@ -98,7 +98,7 @@ Legend: ✓ allowed · **own** = only records they own or belong to · **party**
 | Register as supplier (M08) | ✓ | ✓ (add role) | — | — | — | — | 1 |
 | Register as customer (M15) | ✓ | — | ✓ (add role) | ✓ (add role) | — | — | 2 |
 | Login, logout, reset password, verify email | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 1 |
-| Edit own account, change password, 2FA | — | own | own | own | own (2FA required) | own (2FA required) | 1 |
+| Edit own account, change password | — | own | own | own | own | own | 1 |
 | Export own data / request deletion | — | own | own | own | own | own | 1 |
 | Read own notifications and preferences (M19) | — | own | own | own | own | own | 2 |
 | View/suspend/reinstate user accounts | — | — | — | — | audited | audited | 1 |
@@ -266,7 +266,7 @@ Blueprint §13 names the policies Supplier, PortfolioItem, Package, Inquiry, Eve
 
 | Gate | Allowed | Used for |
 |---|---|---|
-| `admin.access` | admin, super_admin (2FA completed in production) | Entry to every `/admin/*` route (middleware) |
+| `admin.access` | admin, super_admin | Entry to every `/admin/*` route (middleware) |
 | `suppliers.verify` | admin | Verification decisions, badge revocation |
 | `suppliers.moderate` | admin | Publish/unpublish/suspend/reject/reinstate, portfolio hide/restore |
 | `taxonomy.manage` | admin | Categories, event types, locations |

@@ -84,7 +84,7 @@ class FortifyServiceProvider extends ServiceProvider
                 throw ValidationException::withMessages(['email' => 'Suppliers sign in with Google.']);
             }
             // Customers too (ADR-0006), even if they set a password through a reset link.
-            if (! $user->hasAnyRole(['admin', 'super_admin'])) {
+            if (! $user->isAdmin()) {
                 throw ValidationException::withMessages(['email' => 'This account signs in with Google.']);
             }
             if ($user->status !== UserStatus::Active) {

@@ -5,6 +5,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 ## 2026-12-23 - Owner approved the built defaults
 
 - Accepted as built, no code change: no daily lead cap (BR-153); budget bands shown to suppliers (BR-172); no withdrawal after acceptance (BR-187); one accepted proposal per service per request, no undo (BR-188); response rate over 90 days from 5 inquiries and leads (BR-275); search logs kept 90 days (BR-276); a supplier without a response rate ranks as 50%; inquiry limits (BR-112); edits to a published profile go live without re-review (BR-008).
+- Admin sign-in stays password-only (confirms the 2026-12-22 decision). BR-313, the security guidelines and the roles matrix no longer require two-factor; the leftover `AdminTwoFactor` class is replaced by `User::isAdmin()`.
 
 ## 2026-12-23 - Security fixes from the Phase 2 and 3 review (owner approved)
 

@@ -29,7 +29,7 @@
 | No tokens in browser storage; Axios uses cookies + `X-XSRF-TOKEN` | `foreventsph-frontend/src/lib/api.ts` | Code comment and implementation |
 | Root URL returns JSON service identity only; no Blade UI | `routes/web.php` | `ConventionsApiTest` |
 
-**Implemented after Phase 0:** supplier authentication, login throttling, email verification, password reset, roles/Policies, supplier profile and portfolio uploads, private verification evidence, admin verification/publication queues, audit logs and evidence-retention scheduler. **Still planned:** production TOTP 2FA enforcement, security headers/CSP, backups, monitoring, dependency-audit CI and full production hardening.
+**Implemented after Phase 0:** supplier authentication, login throttling, email verification, password reset, roles/Policies, supplier profile and portfolio uploads, private verification evidence, admin verification/publication queues, audit logs and evidence-retention scheduler. **Still planned:** security headers/CSP, backups, monitoring, dependency-audit CI and full production hardening.
 
 ---
 
@@ -39,7 +39,7 @@
 |---|---|---|
 | Customer contact details and event details | Scraping, leakage via API, over-sharing with suppliers, insider access | Private by default, consent-gated reveal (§8.5), API Resources per stage, leakage tests, audited admin reads |
 | Supplier accounts and businesses | Credential stuffing, account takeover, IDOR on another business | Login throttling, strong hashing, email verification, session regeneration, `supplier_users` policies, ULIDs |
-| Admin accounts | Phishing, takeover → mass data access | TOTP 2FA, short idle timeout, super_admin-only creation, audit logs |
+| Admin accounts | Phishing, takeover → mass data access | Sign-in limits per email and per IP address, short idle timeout, super_admin-only creation, audit logs. No two-factor: accepted risk (owner decision 2026-12-22, confirmed 2026-12-23) |
 | Portfolio media | Malicious uploads, stolen images, EXIF location leaks, storage abuse | MIME sniffing, re-encoding to WebP, EXIF/GPS stripping, server paths, private originals, plan limits under lock, takedown workflow |
 | Trust signals (verified badge, rankings) | Fraudulent suppliers, paid manipulation | Verification of real activity (no government ID), badge never sold, labeled featured slots separate from organic ranking |
 | Payments / credits (Phase 4) | Double charges, forged callbacks | Idempotency keys, unique constraints, row locks, webhook signatures |
@@ -57,7 +57,7 @@
 - **Password reset** with single-use, expiring tokens; identical response whether or not an email exists [C].
 - **Email verification** required before a supplier can create a business or a customer can submit event requests [C].
 - **Login throttling:** 5 attempts per minute per email + IP [C]; plus a looser per-IP limiter to slow credential stuffing [R].
-- **Admin 2FA [R]:** TOTP required for `admin`/`super_admin` in production, recovery codes stored hashed, short idle timeout (e.g. 30 minutes) [R]. Admins created only by a super-admin.
+- **Admin sign-in:** password only, no two-factor (owner decision 2026-12-22, confirmed 2026-12-23). Use a long, unique password per admin. Short idle timeout (e.g. 30 minutes) [R]. Admins created only by a super-admin.
 - **Suspension:** suspended accounts fail every authenticated request.
 
 ### 3.2 CORS — implemented, with an observed behaviour

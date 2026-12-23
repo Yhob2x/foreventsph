@@ -83,4 +83,9 @@ class User extends Authenticatable implements MustVerifyEmail
             ->withPivot(['id', 'role', 'invited_by_user_id', 'accepted_at'])
             ->withTimestamps();
     }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasAnyRole(['admin', 'super_admin']);
+    }
 }
