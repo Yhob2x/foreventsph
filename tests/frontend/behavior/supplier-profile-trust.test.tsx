@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -46,6 +46,41 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     renderRoute('/suppliers/bloom-studio')
     expect(await screen.findByText('7 years in business')).toBeInTheDocument()
     expect(screen.getByText('Events: Weddings · Debuts')).toBeInTheDocument()
+  })
+
+  it('shows real profile stats, hides zero counts, and opens packages from the side column', async () => {
+    vi.mocked(discovery.getSupplier).mockResolvedValue({ ...supplier, views: 1340, appreciations: 12, saves: 0, public_portfolio_count: 1, published_at: '2026-12-20T02:00:00Z' })
+    renderRoute('/suppliers/bloom-studio')
+    const stats = await screen.findByLabelText('Profile stats')
+    expect(stats).toHaveTextContent('Photo views1.3K')
+    expect(stats).toHaveTextContent('Appreciations12')
+    expect(stats).not.toHaveTextContent('Saves')
+    expect(screen.getByText('On foreventsPh since December 20, 2026')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Price on request/ }))
+    expect(await screen.findByRole('dialog', { name: 'Packages and services' })).toBeInTheDocument()
+  })
+
+  it('a package in the side column opens its details, then Send inquiry starts the form on it', async () => {
+    vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({
+      ...supplier,
+      contact: { messenger_url: 'https://m.me/bloomstudio' },
+      inquiry_consent: 'I agree that foreventsPh will send my details to {supplier_name}.',
+      packages: [{ name: 'Basic', price_type: 'fixed', price_from: '5000' }, { name: 'Full day', price_type: 'fixed', price_from: '25000', inclusions: ['Two shooters'] }],
+    }))
+    renderRoute('/suppliers/bloom-studio')
+    await userEvent.click(await screen.findByRole('button', { name: /Full day/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Packages and services' })
+    expect(dialog).toHaveTextContent('Two shooters')
+    expect(within(dialog).queryByRole('button', { name: 'Message supplier' })).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send inquiry about Full day' }))
+    expect(await screen.findByLabelText('Service or package (optional)')).toHaveValue('Full day')
+  })
+
+  it('an old ?tab=services link opens the packages dialog', async () => {
+    renderRoute('/suppliers/bloom-studio?tab=services')
+    expect(await screen.findByRole('dialog', { name: 'Packages and services' })).toBeInTheDocument()
+    // The open modal hides the page from assistive tech, so look past that.
+    expect(screen.getByRole('tab', { name: 'Work', hidden: true })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('work tiles carry a srcset and sizes', async () => {

@@ -49,13 +49,19 @@ vi.mock('@/lib/system/health', async (importOriginal) => {
 })
 
 const disc = vi.mocked(discovery)
+/** Packages and services open in a dialog from the side column's Pricing box (owner 2026-12-24). */
+async function openOffers(name: string) {
+  const pricing = await screen.findByRole('list', { name: 'Pricing' })
+  await userEvent.click(within(pricing).getAllByRole('button')[0])
+  return screen.findByRole('dialog', { name })
+}
 
 const supplier = (over: Record<string, unknown> = {}) => discovery.supplierSchema.parse({
   slug: 'negros-rentals', name: 'Negros Rentals', categories: [{ slug: 'rentals', name: 'Rentals & Equipment' }], contact: {}, ...over,
 })
 const img = (id: string, alt: string) => ({ id, image_url: `https://example.test/${id}.webp`, alt_text: alt, album: { id: 'album1', title: 'Makeover' } })
 
-describe('Services tab presentations (WP-2.13)', () => {
+describe('Offer presentations (WP-2.13)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
@@ -82,6 +88,7 @@ describe('Services tab presentations (WP-2.13)', () => {
       ],
     }))
     renderRoute('/suppliers/negros-rentals')
+    await openOffers('Menus & packages')
     expect(await screen.findByText('For 50 to 1,200 guests')).toBeInTheDocument()
     expect(screen.getByText('For up to 80 guests')).toBeInTheDocument()
     expect(screen.getByText('For at least 30 guests')).toBeInTheDocument()
@@ -99,7 +106,7 @@ describe('Services tab presentations (WP-2.13)', () => {
     }))
     renderRoute('/suppliers/negros-rentals')
 
-    expect(await screen.findByRole('tab', { name: 'Catalog' })).toHaveAttribute('aria-selected', 'true')
+    await openOffers('Catalog')
     const grid = screen.getByRole('list', { name: 'Catalog' })
     const [chairs, tents] = within(grid).getAllByRole('listitem')
     expect(chairs).toHaveTextContent('Tiffany chairs')
@@ -122,14 +129,14 @@ describe('Services tab presentations (WP-2.13)', () => {
     }))
     renderRoute('/suppliers/negros-rentals')
 
-    expect(await screen.findByRole('tab', { name: 'Menus & packages' })).toHaveAttribute('aria-selected', 'true')
-    const menu = screen.getByRole('list', { name: 'Fiesta buffet menu' })
+    const dialog = await openOffers('Menus & packages')
+    const menu = within(dialog).getByRole('list', { name: 'Fiesta buffet menu' })
     expect(within(menu).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Lechon', 'Pancit'])
-    expect(screen.getByText('From ₱450 per head')).toBeInTheDocument()
-    expect(screen.getByText('₱3,500')).toBeInTheDocument()
-    expect(screen.getByText('Number of courses:')).toBeInTheDocument()
+    expect(within(dialog).getByText('From ₱450 per head')).toBeInTheDocument()
+    expect(within(dialog).getByText('₱3,500')).toBeInTheDocument()
+    expect(within(dialog).getByText('Number of courses:')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Catalog' })).not.toBeInTheDocument()
-    const headings = screen.getAllByRole('heading').map((h) => h.textContent)
+    const headings = within(dialog).getAllByRole('heading').map((h) => h.textContent)
     expect(headings.indexOf('Fiesta buffet')).toBeLessThan(headings.indexOf('Services'))
   })
 

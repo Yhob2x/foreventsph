@@ -156,22 +156,22 @@ describe('Presentation (WP-2.12)', () => {
     vi.mocked(authApi).fetchMe.mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
   })
 
-  it('a menu supplier opens on "Menus & packages" with highlights as stated', async () => {
+  it('a menu supplier names its offer "Menus & packages" with highlights as stated', async () => {
     disc.getSupplier.mockResolvedValue(supplier({ presentation: 'menu', highlights: ['Serves up to 300 guests', 'Filipino'] }))
     renderRoute('/suppliers/lechon-house')
-    const tab = await screen.findByRole('tab', { name: 'Menus & packages' })
-    expect(tab).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText('Fiesta buffet')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Menus & packages' })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Pricing' })).getByText('Fiesta buffet')).toBeInTheDocument()
     const highlights = screen.getByRole('list', { name: 'Highlights' })
     expect(within(highlights).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Serves up to 300 guests', 'Filipino'])
     expect(screen.getByText('As stated by the supplier.')).toBeInTheDocument()
   })
 
-  it('a gallery supplier opens on Work and keeps the Services name', async () => {
+  it('a gallery supplier opens on Work, with packages in the side column and no Services tab', async () => {
     disc.getSupplier.mockResolvedValue(supplier({ presentation: 'gallery', categories: [{ slug: 'photography', name: 'Photography' }] }))
     renderRoute('/suppliers/lechon-house')
     expect(await screen.findByRole('tab', { name: 'Work' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Services' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Services' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Packages' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Highlights' })).not.toBeInTheDocument()
   })
 

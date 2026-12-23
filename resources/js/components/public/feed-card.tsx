@@ -61,7 +61,7 @@ export function FeedCard({ item, onOpen }: { item: FeedItem; onOpen?: () => void
 }
 
 /** `wide`: left out on phones, where the supplier's name needs the room. */
-function Count({ n, label, icon, wide = false }: { n: number; label: string; icon: ReactNode; wide?: boolean }) {
+export function Count({ n, label, icon, wide = false }: { n: number; label: string; icon: ReactNode; wide?: boolean }) {
   if (n <= 0) return null
   return <span role="img" aria-label={`${n.toLocaleString('en')} ${label}`} className={cn('items-center gap-1', wide ? 'hidden sm:flex' : 'flex')}>{icon}{compactCount(n)}</span>
 }

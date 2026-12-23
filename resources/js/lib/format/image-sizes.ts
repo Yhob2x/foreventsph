@@ -2,8 +2,8 @@
 export const IMAGE_SIZES = {
   // Home feed grid: 2 → 3 → 4 → 5 columns.
   grid: '(min-width:1536px) 20vw, (min-width:1280px) 25vw, (min-width:1024px) 33vw, 50vw',
-  // Profile Work masonry beside the 320 px info column: 1 → 2 → 3 → 4 columns.
-  profile: '(min-width:1536px) 25vw, (min-width:1024px) 30vw, (min-width:640px) 50vw, 100vw',
+  // Profile Work grid beside the 320 px info column: 1 → 2 → 3 columns (owner's masonry: up to 4).
+  profile: '(min-width:1280px) 25vw, (min-width:640px) 50vw, 100vw',
   // Supplier card strip: four tiles across one card.
   strip: '(min-width:1024px) 8vw, 25vw',
   // More Like This: 96–112 px tall thumbnails.

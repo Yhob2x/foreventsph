@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Supplier profile side column, Behance profile pattern (owner request)
+
+- **Message supplier**, **Save** and **Share** are stacked full-width buttons.
+- **No Services tab** (tabs are Work · About). A **Packages** box in the side column (named "Menus & packages" or "Catalog" for those suppliers) lists up to four packages with their price, plus "See all packages and services" (or "Packages from …" / "Price on request" when there are no packages). A click opens the packages and services in a dialog at that package. Each package has **Message about this package**, which opens the Messenger inquiry form with that package already chosen; the dialog also has **Message supplier**. Old `?tab=services` links open the dialog. Menu and catalog suppliers now open on Work too.
+- A stats list shows the real totals the API already returned: Portfolio items, Photo views, Appreciations, Saves. Each is hidden at 0; display only, never ranking.
+- "On foreventsPh since …" shows the publish date.
+- **Work tab:** a uniform 4:3 grid with larger tiles (1 / 2 / 3 columns, 3 from 1280px) instead of masonry; under each tile its caption and real appreciation and view counts (hidden at 0). The photo viewer still shows each photo whole. The supplier's own editor keeps masonry.
+- No API, schema or migration change.
+
 ## 2026-12-23 - WP-2.15: Design polish of the promo templates (owner request)
 
 - All 44 templates, in all three shapes: supporting text, labels and buttons are larger and shrink more slowly than the headline when a design is full.
