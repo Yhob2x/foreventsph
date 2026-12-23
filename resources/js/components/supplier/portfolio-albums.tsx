@@ -155,27 +155,29 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
   const categories = business.data?.categories.filter((category) => category.is_active) ?? []
   // Saved choices that are no longer offered would show as "Not specified" but still be sent and refused.
   const gone = (value: string | null, offered: { slug: string }[] | undefined) => value !== null && offered !== undefined && !offered.some((item) => item.slug === value)
-  const closed = {
-    event_type: gone(form.event_type, eventTypes.data),
-    location: gone(form.location, locations.data && towns),
-    category: gone(form.category, business.data && categories),
-  }
-  useEffect(() => {
-    if (!closed.event_type && !closed.location && !closed.category) return
-    onChange({
-      ...form,
-      event_type: closed.event_type ? null : form.event_type,
-      location: closed.location ? null : form.location,
-      category: closed.category ? null : form.category,
-      tags: closed.category ? [] : form.tags,
-    })
-  }, [closed.event_type, closed.location, closed.category, form, onChange])
-  const set = <K extends keyof AlbumInput>(key: K, value: AlbumInput[K]) => onChange({ ...form, [key]: value })
   // Album tags (WP-2.13): the album category's album details, or every category's when none is chosen (first key wins, like the API).
   const tagFields = (details.data ?? [])
     .filter((item) => form.category === null || item.slug === form.category)
     .flatMap((item) => item.album_attributes)
     .filter((field, index, all) => all.findIndex((other) => other.key === field.key) === index)
+  const hasTag = (tag: string) => tagFields.some((field) => field.options.some((option) => tag === `${field.key}:${option.key}`))
+  const closed = {
+    tags: details.data !== undefined && !form.tags.every(hasTag),
+    event_type: gone(form.event_type, eventTypes.data),
+    location: gone(form.location, locations.data && towns),
+    category: gone(form.category, business.data && categories),
+  }
+  useEffect(() => {
+    if (!closed.event_type && !closed.location && !closed.category && !closed.tags) return
+    onChange({
+      ...form,
+      event_type: closed.event_type ? null : form.event_type,
+      location: closed.location ? null : form.location,
+      category: closed.category ? null : form.category,
+      tags: closed.category ? [] : closed.tags ? form.tags.filter(hasTag) : form.tags,
+    })
+  }, [closed.event_type, closed.location, closed.category, closed.tags, form, onChange]) // eslint-disable-line react-hooks/exhaustive-deps -- hasTag follows form and closed.tags
+  const set = <K extends keyof AlbumInput>(key: K, value: AlbumInput[K]) => onChange({ ...form, [key]: value })
   const toggleTag = (field: (typeof tagFields)[number], option: string) => {
     const tag = `${field.key}:${option}`
     const on = form.tags.includes(tag)

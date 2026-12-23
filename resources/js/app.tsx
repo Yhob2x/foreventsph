@@ -1,10 +1,13 @@
 import { createInertiaApp } from '@inertiajs/react'
 import type { ComponentType } from 'react'
+import { installBackToClose } from '@/hooks/use-back-to-close'
 import { layoutFor } from '@/layouts/layout-for'
 import { QueryProvider } from '@/providers/query-provider'
 import '../css/app.css'
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx')
+
+installBackToClose() // before Inertia adds its own Back handling
 
 void createInertiaApp({
   title: (title) => title,

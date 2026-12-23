@@ -7,7 +7,7 @@ import { useMe } from '@/hooks/use-me'
 import { toApiError } from '@/lib/api'
 import { REPORT_REASONS, submitReport, type ReportReason, type ReportTarget } from '@/lib/public/reports'
 
-const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
+const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 
 /**
  * Report a photo, a profile (WP-2.11) or a received inquiry message (WP-2.6). Signed-in visitors are known by their account, so the email

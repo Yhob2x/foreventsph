@@ -16,7 +16,7 @@ vi.mock('@/lib/public/discovery', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/discovery')>()
   return { ...actual, getSupplier: vi.fn(), listSuppliers: vi.fn() }
 })
-vi.mock('@/lib/public/appreciations', () => ({ setAppreciated: vi.fn(async () => {}), recordView: vi.fn(async () => {}) }))
+vi.mock('@/lib/public/appreciations', () => ({ rememberAppreciation: vi.fn(), takePendingAppreciation: vi.fn(() => null), setAppreciated: vi.fn(async () => {}), recordView: vi.fn(async () => {}) }))
 vi.mock('@/lib/public/favorites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/favorites')>()
   return { ...actual, listFavorites: vi.fn(async () => []), saveFavorite: vi.fn(async () => {}), removeFavorite: vi.fn() }
@@ -68,6 +68,23 @@ describe('Home feed photo viewer', () => {
     const viewer = await screen.findByRole('dialog', { name: 'Photo by Bloom Studio' })
     return { ...view, viewer }
   }
+
+  it('Back closes the viewer and stays on the page', async () => {
+    const { router } = await openFirst()
+    window.history.back()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('finishes the appreciation a guest started before signing in, once', async () => {
+    vi.mocked(appreciations.takePendingAppreciation).mockReturnValueOnce('01jfeed000000000000000001')
+    vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({
+      slug: 'bloom-studio', name: 'Bloom Studio', portfolio: [{ id: '01jfeed000000000000000001', image_url: 'https://example.test/a.webp', alt_text: 'Garden wedding' }],
+    }))
+    renderRoute('/suppliers/bloom-studio')
+    expect(await screen.findByText('Photo appreciated.')).toBeInTheDocument()
+    expect(appreciations.setAppreciated).toHaveBeenCalledExactlyOnceWith('01jfeed000000000000000001', true)
+  })
 
   it('appreciates a photo and takes it back (WP-2.3)', async () => {
     const { viewer } = await openFirst()

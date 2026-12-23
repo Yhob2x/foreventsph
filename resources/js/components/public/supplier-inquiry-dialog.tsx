@@ -2,23 +2,42 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
-import { packagePrice, servicePrice } from '@/lib/format/price'
+import { withFieldMessage } from '@/lib/auth/form-errors'
+import { packagePrice, perHead, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
 import { recordContactClick } from '@/lib/public/supplier-activity'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 
 type Props = { supplier: PublicSupplier; onClose: () => void }
 
-const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
+const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const labelClass = 'block text-sm font-medium'
 const currentDate = new Date()
 const minimumEventDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`
 
+/** Messenger drops very long links. */
+const LINK_TEXT_LIMIT = 1500
+
 /** m.me link that pre-fills the message (`?text=`). Messenger may ignore it, so the text is also copied. */
-function messengerLinkWithText(url: string, text: string) {
-  return `${url}${url.includes('?') ? '&' : '?'}text=${encodeURIComponent(text.slice(0, 1500))}`
+function messengerLinkWithText(url: string, build: (notes: string) => string, notes: string) {
+  let text = build(notes)
+  // Shorten only the notes, so the contact details and the reference always arrive. Cut by character, never inside an emoji.
+  if (text.length > LINK_TEXT_LIMIT) {
+    const room = Math.max(0, LINK_TEXT_LIMIT - build('…').length)
+    let short = ''
+    for (const char of notes) {
+      if (short.length + char.length > room) break
+      short += char
+    }
+    text = build(`${short}…`)
+  }
+  return `${url}${url.includes('?') ? '&' : '?'}text=${encodeURIComponent(text)}`
 }
+
+/** What was typed, per account and supplier, so closing the form by accident loses nothing. In memory only: a reload clears it. */
+const drafts = new Map<string, Record<string, string>>()
 
 export function SupplierInquiryDialog({ supplier, onClose }: Props) {
   // Signed-in customers start with their account name, email and mobile (WP-2.6); they can edit them.
@@ -26,11 +45,14 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
   const me = account?.roles.includes('customer') ? account : null
   const offers = [
     ...supplier.services.map((item) => ({ name: item.name, price: servicePrice(item) })),
-    ...supplier.packages.map((item) => ({ name: item.name, price: packagePrice(item) })),
+    ...supplier.packages.map((item) => ({ name: item.name, price: `${packagePrice(item)}${perHead(supplier.presentation, item)}` })),
   ].filter((item, index, all) => all.findIndex((other) => other.name === item.name) === index)
+  const draftKey = `${account?.id ?? 'guest'}:${supplier.slug}`
+  const draft = drafts.get(draftKey) ?? {}
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [opened, setOpened] = useState(false)
   const [messageToCopy, setMessageToCopy] = useState('')
   const [messengerUrl, setMessengerUrl] = useState('')
   const [spamBlocked, setSpamBlocked] = useState(false)
@@ -69,7 +91,8 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
         return
       }
 
-      const formatted = buildInquiryMessage({
+      drafts.delete(draftKey)
+      const build = (message: string) => buildInquiryMessage({
         supplierName: result.supplier_name,
         reference: result.id.toUpperCase(),
         contactName: value('contact_name'),
@@ -81,9 +104,10 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
         location: supplier.service_areas.find((item) => item.slug === value('location'))?.name ?? value('location'),
         guests: value('guest_count'),
         budget: value('budget'),
-        message: value('message'),
+        message,
       })
-      const messengerLink = messengerLinkWithText(result.messenger_url, formatted)
+      const formatted = build(value('message'))
+      const messengerLink = messengerLinkWithText(result.messenger_url, build, value('message'))
       setMessageToCopy(formatted)
       setMessengerUrl(messengerLink)
 
@@ -96,11 +120,12 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
 
       if (popup) {
         popup.location.replace(messengerLink)
+        setOpened(true)
         void recordContactClick(supplier.slug)
       }
     } catch (cause) {
       popup?.close()
-      setError(cause instanceof Error ? cause.message : 'We could not save your inquiry. Please try again.')
+      setError(withFieldMessage(cause).message)
     } finally {
       setBusy(false)
     }
@@ -131,73 +156,85 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
             <DialogTitle className="text-xl leading-tight font-semibold">Message {supplier.name}</DialogTitle>
             <DialogDescription className="mt-1">Share your event details. We will save your inquiry and prepare a message for Messenger.</DialogDescription>
           </div>
-          <button type="button" onClick={onClose} className="min-h-11 min-w-11 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted">Close</button>
+          <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
         </div>
 
         {spamBlocked ? (
           <div className="mt-6 rounded-lg border border-border bg-muted/40 p-4">
             <h3 className="font-semibold">Message blocked by spam protection</h3>
-            <p className="mt-2 text-sm text-muted-foreground">Your inquiry was saved but was not forwarded to the supplier because it triggered automated spam screening. Remove repeated text or links, then submit a revised message.</p>
-            <button type="button" onClick={onClose} className="mt-4 min-h-11 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground">Done</button>
+            <p className="mt-2 text-sm text-muted-foreground">Your inquiry was saved but was not forwarded to the supplier because it triggered automated spam screening. Remove repeated text or links, then send it again.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button type="button" className="h-11 px-5" onClick={() => setSpamBlocked(false)}>Edit message</Button>
+              <Button type="button" variant="outline" className="h-11 px-5" onClick={onClose}>Close</Button>
+            </div>
           </div>
         ) : messengerUrl ? (
           <div className="mt-6 space-y-4">
             <div className="rounded-lg border border-border bg-muted/40 p-4">
               <h3 className="font-semibold">Your inquiry has been saved</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{copied ? 'Messenger opened in a new tab with your message filled in. If the message box is empty, paste it: it is already copied.' : 'Open Messenger. If the message box is empty, copy the message below and paste it.'} You still need to tap Send in Messenger.</p>
+              <p className="mt-2 text-sm text-muted-foreground">{opened ? 'Messenger opened in a new tab with your message filled in.' : 'Open Messenger to send it. Your message is filled in there.'} {copied ? 'If the message box is empty, paste it: it is already copied.' : 'If the message box is empty, copy the message below and paste it.'} You still need to tap Send in Messenger.</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={copyAgain} className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">{copied ? 'Copy again' : 'Copy message'}</button>
-                <a href={messengerUrl} target="_blank" rel="noreferrer" onClick={() => void recordContactClick(supplier.slug)} className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium">Open Messenger</a>
+                <Button asChild variant={opened ? 'outline' : 'default'} className="h-11"><a href={messengerUrl} target="_blank" rel="noreferrer" onClick={() => { setOpened(true); void recordContactClick(supplier.slug) }}>Open Messenger</a></Button>
+                <Button type="button" variant="outline" className="h-11" onClick={copyAgain}>{copied ? 'Copy again' : 'Copy message'}</Button>
               </div>
             </div>
             <label className={labelClass}>Prepared message <textarea readOnly value={messageToCopy} className={fieldClass + ' min-h-40'} onFocus={(event) => event.currentTarget.select()} /></label>
-            <button type="button" onClick={onClose} className="min-h-11 rounded-md px-4 text-sm text-muted-foreground hover:bg-muted">Close</button>
+            <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
           </div>
         ) : (
-          <form key={me?.id ?? 'guest'} onSubmit={submit} className="mt-6 grid gap-4">
+          <form
+            key={me?.id ?? 'guest'}
+            onSubmit={submit}
+            onChange={(event) => {
+              const typed = Object.fromEntries([...new FormData(event.currentTarget)].map(([key, value]) => [key, String(value)]))
+              delete typed.consent // agreed again each time
+              drafts.set(draftKey, typed)
+            }}
+            className="mt-6 grid gap-4">
             {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+            <p className="text-sm text-muted-foreground">Only your name is required. The more you share, the better the reply.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>Your name *
-                <input name="contact_name" required minLength={2} maxLength={150} autoComplete="name" defaultValue={me?.name ?? ''} className={fieldClass} />
+                <input name="contact_name" required minLength={2} maxLength={150} autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />
               </label>
               <label className={labelClass}>Email (optional)
-                <input name="contact_email" type="email" maxLength={255} autoComplete="email" defaultValue={me?.email ?? ''} className={fieldClass} />
+                <input name="contact_email" type="email" maxLength={255} autoComplete="email" defaultValue={draft.contact_email ?? me?.email ?? ''} className={fieldClass} />
               </label>
               <label className={labelClass}>Mobile number (optional)
-                <input name="contact_mobile" type="tel" maxLength={20} autoComplete="tel" defaultValue={me?.mobile_number ?? ''} className={fieldClass} />
+                <input name="contact_mobile" type="tel" maxLength={20} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
               </label>
               <label className={labelClass}>Event type
-                <select name="event_type" defaultValue="" className={fieldClass}>
+                <select name="event_type" defaultValue={draft.event_type ?? ''} className={fieldClass}>
                   <option value="">Select event type</option>
                   {supplier.event_types.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
               </label>
               <label className={labelClass}>Event date
-                <input name="event_date" type="date" min={minimumEventDate} className={fieldClass} />
+                <input name="event_date" type="date" defaultValue={draft.event_date ?? ''} min={minimumEventDate} className={fieldClass} />
               </label>
               <label className={labelClass}>Event location
-                <select name="location" defaultValue="" className={fieldClass}>
+                <select name="location" defaultValue={draft.location ?? ''} className={fieldClass}>
                   <option value="">Select location</option>
                   {supplier.service_areas.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
               </label>
               <label className={labelClass}>Estimated guests
-                <input name="guest_count" type="number" min="1" max="65535" className={fieldClass} />
+                <input name="guest_count" type="number" defaultValue={draft.guest_count ?? ''} min="1" max="65535" className={fieldClass} />
               </label>
               <label className={labelClass}>Estimated budget (PHP)
-                <input name="budget" type="number" min="0" step="0.01" className={fieldClass} />
+                <input name="budget" type="number" defaultValue={draft.budget ?? ''} min="0" step="0.01" className={fieldClass} />
               </label>
             </div>
             {offers.length > 0 && (
               <label className={labelClass}>Service or package (optional)
-                <select name="interest" defaultValue="" className={fieldClass}>
+                <select name="interest" defaultValue={draft.interest ?? ''} className={fieldClass}>
                   <option value="">Not sure yet</option>
                   {offers.map((item) => <option key={item.name} value={item.name}>{item.name} · {item.price}</option>)}
                 </select>
               </label>
             )}
             <label className={labelClass}>Message (optional)
-              <textarea name="message" maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
+              <textarea name="message" defaultValue={draft.message ?? ''} maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
             </label>
             {supplier.inquiry_consent ? (
               <label className="flex items-start gap-3 text-sm text-muted-foreground">
@@ -206,10 +243,10 @@ export function SupplierInquiryDialog({ supplier, onClose }: Props) {
               </label>
             ) : <p role="alert" className="text-sm text-destructive">Inquiries are temporarily unavailable. Please try again later.</p>}
             <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-              <button type="button" onClick={onClose} className="min-h-11 rounded-md px-4 text-sm">Cancel</button>
-              <button type="submit" disabled={busy || !supplier.inquiry_consent} className="min-h-11 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60">{busy ? 'Saving inquiry…' : 'Save and open Messenger'}</button>
+              <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Cancel</Button>
+              <Button type="submit" className="h-11 px-5" disabled={busy || !supplier.inquiry_consent}>{busy ? 'Saving inquiry…' : 'Save and open Messenger'}</Button>
             </div>
-            <p className="text-xs text-muted-foreground">No customer email verification is required. Messenger opens with your message filled in; nothing is sent until you tap Send.</p>
+            <p className="text-xs text-muted-foreground">Messenger opens with your message filled in; nothing is sent until you tap Send.</p>
           </form>
         )}
       </DialogContent>

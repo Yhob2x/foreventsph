@@ -4,13 +4,16 @@ namespace Tests\Feature\Api;
 
 use App\Enums\MediaProcessingStatus;
 use App\Enums\SupplierMemberRole;
+use App\Exceptions\ApiException;
 use App\Jobs\ProcessPortfolioImage;
 use App\Models\EventType;
 use App\Models\MediaAsset;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
+use App\Services\Moderation\PortfolioModerationService;
 use App\Services\Suppliers\PortfolioService;
+use App\Services\Suppliers\SupplierProfileService;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -100,16 +103,29 @@ class DeletedBusinessAndTaxonomyTest extends TestCase
 
     public function test_a_photo_deleted_while_it_is_processed_leaves_no_public_files(): void
     {
+        $this->deleteWhileProcessing(fn (Supplier $supplier) => app(PortfolioService::class)->delete($supplier, $supplier->portfolioItems()->sole(), $this->owner));
+    }
+
+    public function test_a_business_deleted_while_its_photo_is_processed_leaves_no_public_files(): void
+    {
+        $this->deleteWhileProcessing(fn (Supplier $supplier) => app(SupplierProfileService::class)->delete($supplier, $this->owner));
+    }
+
+    private function deleteWhileProcessing(callable $delete): void
+    {
         Queue::fake();
         $supplier = $this->own(Supplier::factory()->create());
         $this->actingAs($this->owner)->post("/api/v1/supplier/businesses/{$supplier->ulid}/portfolio", [
             'image' => UploadedFile::fake()->image('a.jpg', 1200, 900), 'rights_attested' => '1',
         ])->assertCreated();
         $asset = MediaAsset::sole();
-        // Deletes the photo the moment the job has marked it as processing.
-        MediaAsset::saved(function (MediaAsset $saved) use ($supplier): void {
-            if ($saved->processing_status === MediaProcessingStatus::Processing && $supplier->portfolioItems()->exists()) {
-                app(PortfolioService::class)->delete($supplier, $supplier->portfolioItems()->sole(), $this->owner);
+        // Deletes the moment the job has marked the photo as processing.
+        $done = false;
+        MediaAsset::saved(function (MediaAsset $saved) use ($supplier, $delete, &$done): void {
+            if (! $done && $saved->processing_status === MediaProcessingStatus::Processing) {
+                $done = true;
+                $saved->load('supplier'); // the job loaded it before
+                $delete($supplier);
             }
         });
         // The original is already read in real life; keep it readable here.
@@ -119,8 +135,35 @@ class DeletedBusinessAndTaxonomyTest extends TestCase
 
         (new ProcessPortfolioImage($asset->id))->handle();
 
-        $this->assertSame(0, $supplier->portfolioItems()->count());
+        $this->assertTrue($done);
         $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_a_removed_photo_of_a_deleted_business_cannot_be_restored(): void
+    {
+        $supplier = $this->own($this->publicSupplier());
+        $photo = $this->publicPhoto($supplier);
+        foreach ($photo->mediaAsset->variants as $variant) {
+            Storage::disk('public')->put($variant['path'], 'webp');
+        }
+        app(PortfolioModerationService::class)->remove($photo, $this->admin, 'Reported');
+        $this->deleteBusiness($supplier);
+
+        $this->assertThrows(fn () => app(PortfolioModerationService::class)->restore($photo->fresh(), $this->admin, 'Mistake'), ApiException::class);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_a_category_closed_by_an_admin_stays_with_the_business_when_others_are_saved(): void
+    {
+        $supplier = $this->own(Supplier::factory()->create());
+        $closed = SupplierCategory::where('slug', 'catering')->firstOrFail();
+        $supplier->categories()->attach($closed->id, ['is_primary' => true, 'sort_order' => 0]);
+        $supplier->services()->create(['supplier_category_id' => $closed->id, 'name' => 'Buffet', 'is_active' => true]);
+        $closed->update(['is_active' => false]);
+
+        $this->actingAs($this->owner)->putJson("/api/v1/supplier/businesses/{$supplier->ulid}/categories", ['categories' => ['photography']])->assertOk();
+        $this->assertSame(['photography', 'catering'], $supplier->categories()->orderByPivot('sort_order')->pluck('slug')->all());
+        $this->assertSame('photography', $supplier->categories()->wherePivot('is_primary', true)->sole()->slug);
     }
 
     public function test_a_stopped_image_job_ends_as_failed(): void
@@ -129,7 +172,10 @@ class DeletedBusinessAndTaxonomyTest extends TestCase
         (new ProcessPortfolioImage($asset->id))->failed(null);
         $this->assertSame(MediaProcessingStatus::Ready, $asset->fresh()->processing_status);
         $asset->forceFill(['processing_status' => MediaProcessingStatus::Processing])->save();
+        $half = "suppliers/{$asset->supplier->ulid}/{$asset->collection->value}/{$asset->ulid}/thumb.webp";
+        Storage::disk('public')->put($half, 'webp');
         (new ProcessPortfolioImage($asset->id))->failed(null);
+        Storage::disk('public')->assertMissing($half);
         $this->assertSame(MediaProcessingStatus::Failed, $asset->fresh()->processing_status);
     }
 

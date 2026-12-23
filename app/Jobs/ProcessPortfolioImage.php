@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\MediaProcessingStatus;
 use App\Models\MediaAsset;
+use App\Models\Supplier;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -20,6 +21,8 @@ use Throwable;
 class ProcessPortfolioImage implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    private const WIDTHS = ['thumb' => 400, 'card' => 800, 'large' => 1600];
 
     public int $tries = 3;
 
@@ -53,10 +56,10 @@ class ProcessPortfolioImage implements ShouldQueue
             $image = $this->orient($image, $source, $asset->mime_type);
             $width = imagesx($image);
             $height = imagesy($image);
-            $base = "suppliers/{$asset->supplier->ulid}/{$asset->collection->value}/{$asset->ulid}";
+            $base = self::directory($asset, $asset->supplier);
             $variants = [];
 
-            foreach (['thumb' => 400, 'card' => 800, 'large' => 1600] as $name => $maxWidth) {
+            foreach (self::WIDTHS as $name => $maxWidth) {
                 $scale = min(1, $maxWidth / $width);
                 $targetWidth = max(1, (int) round($width * $scale));
                 $targetHeight = max(1, (int) round($height * $scale));
@@ -92,9 +95,11 @@ class ProcessPortfolioImage implements ShouldQueue
             }
 
             imagedestroy($image);
-            // The photo may have been deleted while this ran: then nothing public may stay behind.
+            // The photo or its business may have been deleted while this ran: then nothing public may stay behind.
             $saved = DB::transaction(function () use ($asset, $width, $height, $variants): bool {
-                $current = MediaAsset::query()->whereKey($asset->getKey())->lockForUpdate()->first();
+                // The business first, in the order its deletion takes the locks.
+                $supplier = Supplier::query()->whereKey($asset->supplier_id)->lockForUpdate()->first();
+                $current = $supplier === null ? null : MediaAsset::query()->whereKey($asset->getKey())->lockForUpdate()->first();
                 $current?->forceFill([
                     'width' => $width,
                     'height' => $height,
@@ -130,10 +135,25 @@ class ProcessPortfolioImage implements ShouldQueue
     /** A timeout or a killed worker skips the catch above; without this the photo would stay "Processing". */
     public function failed(?Throwable $exception): void
     {
-        MediaAsset::query()->whereKey($this->mediaAssetId)->where('processing_status', MediaProcessingStatus::Processing)->update([
+        $asset = MediaAsset::withTrashed()->whereKey($this->mediaAssetId)->where('processing_status', MediaProcessingStatus::Processing)->first();
+        if ($asset === null) {
+            return;
+        }
+        $asset->forceFill([
             'processing_status' => MediaProcessingStatus::Failed,
             'processing_error' => mb_substr($exception?->getMessage() ?? 'The image job stopped.', 0, 500),
-        ]);
+        ])->save();
+        // Public files it had already written are listed nowhere else.
+        $supplier = Supplier::withTrashed()->find($asset->supplier_id);
+        if ($supplier !== null) {
+            Storage::disk('public')->delete(array_map(
+                fn (string $name): string => self::directory($asset, $supplier)."/{$name}.webp", array_keys(self::WIDTHS)));
+        }
+    }
+
+    private static function directory(MediaAsset $asset, Supplier $supplier): string
+    {
+        return "suppliers/{$supplier->ulid}/{$asset->collection->value}/{$asset->ulid}";
     }
 
     private function orient(\GdImage $image, string $source, string $mime): \GdImage

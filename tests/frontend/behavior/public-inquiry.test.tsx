@@ -4,6 +4,7 @@ import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
+import { ApiError } from '@/lib/api'
 import { fetchMe } from '@/lib/auth/api'
 import { createMe } from '../fixtures/me'
 import { renderWithQueryClient as render } from '../support/render-with-providers'
@@ -95,7 +96,7 @@ describe('public supplier inquiry handoff',()=>{
   })))
   expect(vi.mocked(submitPublicInquiry).mock.calls[0][1]).not.toHaveProperty('message')
   expect(await screen.findByRole('heading',{name:'Your inquiry has been saved'})).toBeInTheDocument()
-  expect(screen.getByText(/with your message filled in/)).toBeInTheDocument()
+  expect(screen.getByText(/Your message is filled in/)).toBeInTheDocument()
   const href=screen.getByRole('link',{name:'Open Messenger'}).getAttribute('href') ?? ''
   expect(href.startsWith('https://m.me/samplepage?text=')).toBe(true)
   expect(decodeURIComponent(href.split('text=')[1])).toContain('"Wedding photography" offer')
@@ -121,6 +122,42 @@ describe('public supplier inquiry handoff',()=>{
   await user.click(screen.getByRole('checkbox'))
   await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
   expect(await screen.findByRole('heading',{name:'Message blocked by spam protection'})).toBeInTheDocument()
+  // The typed text is still there to correct; consent is asked again.
+  await user.click(screen.getByRole('button',{name:'Edit message'}))
+  expect(screen.getByLabelText('Message (optional)')).toHaveValue('Please send your wedding packages and rates.')
+  expect(screen.getByRole('checkbox')).not.toBeChecked()
+ })
+
+ it('keeps what was typed when the form is closed, and names the field that failed',async()=>{
+  const user=userEvent.setup()
+  const own={...supplier,slug:'draft-supplier'} as PublicSupplier
+  const first=render(<SupplierInquiryDialog supplier={own} onClose={vi.fn()}/>)
+  await user.type(screen.getByLabelText('Your name *'),'Jamie')
+  await user.type(screen.getByLabelText('Mobile number (optional)'),'12345')
+  first.unmount()
+  render(<SupplierInquiryDialog supplier={own} onClose={vi.fn()}/>)
+  expect(screen.getByLabelText('Your name *')).toHaveValue('Jamie')
+  expect(screen.getByLabelText('Mobile number (optional)')).toHaveValue('12345')
+
+  vi.mocked(submitPublicInquiry).mockRejectedValue(new ApiError({message:'The submitted data is invalid.',status:422,code:'VALIDATION_ERROR',details:{contact_mobile:['Enter a Philippine mobile number.']}}))
+  await user.click(screen.getByRole('checkbox'))
+  await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Enter a Philippine mobile number.')
+ })
+
+ it('shortens only long notes in the Messenger link and says plainly when Messenger did not open',async()=>{
+  const user=userEvent.setup()
+  render(<SupplierInquiryDialog supplier={{...supplier,slug:'long-notes'}} onClose={vi.fn()}/>)
+  await user.type(screen.getByLabelText('Your name *'),'Jamie Customer')
+  fireEvent.change(screen.getByLabelText('Message (optional)'),{target:{value:'🎉'.repeat(2000)}})
+  await user.click(screen.getByRole('checkbox'))
+  await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
+  const href=(await screen.findByRole('link',{name:'Open Messenger'})).getAttribute('href') ?? ''
+  const text=decodeURIComponent(href.split('text=')[1])
+  expect(text.length).toBeLessThanOrEqual(1500)
+  expect(text).toContain('Name: Jamie Customer')
+  expect(text).toContain('Ref: 01JFG8Z0Q5T7N4W3K2H1M9P6RX')
+  expect(screen.queryByText(/Messenger opened in a new tab/)).toBeNull()
  })
 
  it('closes when the cancel action is selected',async()=>{

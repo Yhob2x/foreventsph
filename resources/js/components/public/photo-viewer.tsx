@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, FlagIcon, ImagesIcon, LinkIcon, ShareIcon, ThumbsUpIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
 import { Link, router } from '@inertiajs/react'
-import { usePageUrl } from '@/hooks/use-search-params'
+import { useBackToClose } from '@/hooks/use-back-to-close'
 import { MoreLikeThis } from '@/components/public/more-like-this'
 import { ReportDialog } from '@/components/public/report-dialog'
 import { SaveButton } from '@/components/public/save-button'
@@ -10,7 +10,7 @@ import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dial
 import { useMe } from '@/hooks/use-me'
 import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
-import { recordView, setAppreciated } from '@/lib/public/appreciations'
+import { recordView, rememberAppreciation, setAppreciated } from '@/lib/public/appreciations'
 import { copyToClipboard, shareLink, supplierShareUrl } from '@/lib/public/share'
 import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
 
@@ -66,7 +66,6 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
   const [reportOpen, setReportOpen] = useState(false)
   const [copyNote, setCopyNote] = useState('')
   const me = useMe()
-  const location = usePageUrl()
   const queryClient = useQueryClient()
   // Appreciations changed in this viewer, by photo id; the photo's own counts otherwise.
   const [changed, setChanged] = useState<Record<string, Appreciation>>({})
@@ -91,10 +90,12 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
     }
   }, [])
   // Restore focus here, not in an effect cleanup: StrictMode's test unmount would steal focus on open.
-  const close = () => {
+  const dismiss = () => {
     onClose()
     opener?.focus()
   }
+  // The phone's Back button closes the viewer instead of leaving the page.
+  const close = useBackToClose(dismiss)
   // Keep Tab inside the viewer (WCAG 2.4.3 / 2.4.11): wrap from the last control to the first and back.
   const trapTab = (e: React.KeyboardEvent) => {
     const focusables = [...(dialogRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])].filter((el) => el.tabIndex >= 0)
@@ -134,7 +135,9 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
     const id = photo.id
     if (!id) return
     if (!me.data) {
-      router.visit(`/sign-in?redirect=${encodeURIComponent(location.pathname + location.search + location.hash)}`)
+      // Return to this photo on the profile, which finishes the appreciation.
+      rememberAppreciation(id)
+      router.visit(`/sign-in?redirect=${encodeURIComponent(`/suppliers/${slug}#photo-${id}`)}`, { replace: true })
       return
     }
     const before = appreciation
@@ -195,13 +198,13 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
       }}
     >
       <header className="flex items-center gap-3 px-4 py-3 sm:px-6">
-        <Link href={`/suppliers/${slug}`} aria-hidden="true" tabIndex={-1} className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white font-bold text-foreground">
+        <Link replace href={`/suppliers/${slug}`} aria-hidden="true" tabIndex={-1} className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white font-bold text-foreground">
           {avatar}
         </Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-bold">{title || photo.caption || name}</p>
           <p className="truncate text-sm text-white/80">
-            <Link href={`/suppliers/${slug}`} className="font-semibold text-white hover:underline">{name}</Link>
+            <Link replace href={`/suppliers/${slug}`} className="font-semibold text-white hover:underline">{name}</Link>
           </p>
         </div>
         <button type="button" autoFocus aria-label="Close" onClick={close} className={`${railButton} size-11`}>
@@ -260,7 +263,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
 
         <div role="toolbar" aria-label="Supplier actions" className="grid grid-cols-3 justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
-            <Link href={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
+            <Link replace href={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
               {avatar}
             </Link>
             <span aria-hidden="true">Profile</span>

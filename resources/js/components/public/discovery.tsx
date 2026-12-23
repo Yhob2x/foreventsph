@@ -182,13 +182,13 @@ export function BestOfRow() {
 /** Work tab grid with endless scroll and the photo viewer (WP-2.2c). The caller renders the empty state. */
 export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode }) {
   const items = feed.data?.pages.flatMap((page) => page.data) ?? []
-  const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), feed.hasNextPage && !feed.isFetchingNextPage, feed.data?.pages.length ?? 0)
+  const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), feed.hasNextPage && !feed.isFetchingNextPage && !feed.isFetchNextPageError, feed.data?.pages.length ?? 0)
   // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
   const [openId, setOpenId] = useState<string | null>(null)
   const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
 
   if (feed.isPending) return <p role="status" className="py-16 text-center text-muted-foreground">Loading work…</p>
-  if (feed.isError) return <div className="py-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.refetch()} /></div>
+  if (feed.isError && !feed.data) return <div className="py-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.refetch()} /></div>
   if (items.length === 0) return empty
 
   return (
@@ -205,6 +205,9 @@ export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<Infinit
         />
       )}
       <div ref={loadMore.ref} aria-hidden="true" />
+      {feed.isFetchNextPageError && !feed.isFetchingNextPage && (
+        <div className="mt-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.fetchNextPage()} /></div>
+      )}
       <p role="status" className="mt-8 text-center text-sm text-muted-foreground">
         {feed.isFetchingNextPage ? 'Loading more work…' : !feed.hasNextPage ? "You've seen all the work." : ''}
       </p>

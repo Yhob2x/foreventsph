@@ -199,15 +199,15 @@ describe('supplier portfolio', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('drops an event type that is no longer offered when an album is edited', async () => {
+  it('drops an event type and a tag that are no longer offered when an album is edited', async () => {
     const user = userEvent.setup()
-    portfolio.getAlbums.mockResolvedValue([{ ...album, event_type: 'closed-type' }])
+    portfolio.getAlbums.mockResolvedValue([{ ...album, event_type: 'closed-type', tags: ['style:gone'] }])
     renderRoute('/supplier/test-supplier/photos')
     await user.click(await screen.findByRole('button', { name: 'Edit album' }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit album' })
     await within(dialog).findByRole('option', { name: 'Wedding' })
     await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
-    await waitFor(() => expect(portfolio.updateAlbum).toHaveBeenCalledWith(businessId, album.id, expect.objectContaining({ event_type: null })))
+    await waitFor(() => expect(portfolio.updateAlbum).toHaveBeenCalledWith(businessId, album.id, expect.objectContaining({ event_type: null, tags: [] })))
   })
 
   it('lists albums, moves a photo into one and edits the cover', async () => {

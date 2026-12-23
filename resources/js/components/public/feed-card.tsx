@@ -4,6 +4,7 @@ import { Link } from '@inertiajs/react'
 import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import type { FeedItem } from '@/lib/public/feed'
+import { cn } from '@/lib/utils'
 
 /**
  * FeedCard (UI_UX_GUIDELINES §9; Home grid, WP-2.2c, WP-2.3): a 4:3 crop, then the supplier's logo
@@ -49,14 +50,15 @@ export function FeedCard({ item, onOpen }: { item: FeedItem; onOpen?: () => void
         <Link href={profile} className="min-w-0 truncate text-sm font-bold hover:underline">{item.supplier.name}</Link>
         <span className="ml-auto flex shrink-0 items-center gap-3 text-xs font-semibold text-muted-foreground">
           <Count n={item.appreciations} label="appreciations" icon={<ThumbsUpIcon aria-hidden="true" className="size-4" />} />
-          <Count n={item.views} label="views" icon={<EyeIcon aria-hidden="true" className="size-4" />} />
+          <Count n={item.views} label="views" wide icon={<EyeIcon aria-hidden="true" className="size-4" />} />
         </span>
       </div>
     </article>
   )
 }
 
-function Count({ n, label, icon }: { n: number; label: string; icon: ReactNode }) {
+/** `wide`: left out on phones, where the supplier's name needs the room. */
+function Count({ n, label, icon, wide = false }: { n: number; label: string; icon: ReactNode; wide?: boolean }) {
   if (n <= 0) return null
-  return <span role="img" aria-label={`${n.toLocaleString('en')} ${label}`} className="flex items-center gap-1">{icon}{compactCount(n)}</span>
+  return <span role="img" aria-label={`${n.toLocaleString('en')} ${label}`} className={cn('items-center gap-1', wide ? 'hidden sm:flex' : 'flex')}>{icon}{compactCount(n)}</span>
 }

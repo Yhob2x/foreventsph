@@ -11,7 +11,7 @@ import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
 vi.mock('@/lib/public/discovery', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/discovery')>()), getSupplier: vi.fn() }))
-vi.mock('@/lib/public/appreciations', () => ({ setAppreciated: vi.fn(async () => {}), recordView: vi.fn(async () => {}) }))
+vi.mock('@/lib/public/appreciations', () => ({ rememberAppreciation: vi.fn(), takePendingAppreciation: vi.fn(() => null), setAppreciated: vi.fn(async () => {}), recordView: vi.fn(async () => {}) }))
 vi.mock('@/lib/public/reports', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/reports')>()), submitReport: vi.fn() }))
 vi.mock('@/lib/admin/reports-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/reports-api')>()), listReports: vi.fn(), decideReport: vi.fn(), readReportedMessage: vi.fn() }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listCategories: vi.fn(async () => []), listLocations: vi.fn(async () => []) }))

@@ -92,14 +92,16 @@ class AppServiceProvider extends ServiceProvider
                 ? (string) $supplier->getKey()
                 : (string) $supplier;
 
+            // Only saved inquiries count; a mistyped form must not use up someone's messages.
+            $saved = fn ($response) => $response->getStatusCode() === 201;
             $limits = [
-                Limit::perHour(5)->by('inquiries:ip:'.self::limiterKey((string) $request->ip())),
+                Limit::perHour(5)->by('inquiries:ip:'.self::limiterKey((string) $request->ip()))->after($saved),
             ];
 
             foreach (['contact_email', 'contact_mobile'] as $field) {
                 $contact = mb_strtolower(trim((string) $request->input($field)));
                 if ($contact !== '') {
-                    $limits[] = Limit::perDay(3)->by('inquiries:contact:'.self::limiterKey($supplierKey.'|'.$field.'|'.$contact));
+                    $limits[] = Limit::perDay(3)->by('inquiries:contact:'.self::limiterKey($supplierKey.'|'.$field.'|'.$contact))->after($saved);
                 }
             }
 

@@ -141,8 +141,10 @@ class SupplierProfileService
             $this->fail('categories', 'Choose categories from the list.');
         }
 
-        $currentIds = $supplier->categories()->pluck('supplier_categories.id')->all();
-        $removedIds = array_diff($currentIds, $ids->values()->all());
+        // A category an admin closed is not offered in the form, so leaving it out is not a removal: keep it and its details.
+        $current = $supplier->categories()->get();
+        $closedIds = $current->where('is_active', false)->pluck('id')->all();
+        $removedIds = array_diff($current->pluck('id')->all(), $ids->values()->all(), $closedIds);
         if ($removedIds !== [] && (
             $supplier->services()->whereIn('supplier_category_id', $removedIds)->exists()
             || $supplier->packages()->whereIn('supplier_category_id', $removedIds)->exists()
@@ -153,6 +155,9 @@ class SupplierProfileService
         $sync = [];
         foreach ($slugs as $position => $slug) {
             $sync[$ids[$slug]] = ['is_primary' => $position === 0, 'sort_order' => $position];
+        }
+        foreach ($closedIds as $id) {
+            $sync[$id] = ['is_primary' => false, 'sort_order' => count($sync)];
         }
 
         return $this->replace($supplier, $user, 'categories', function () use ($supplier, $sync, $removedIds) {
@@ -222,6 +227,8 @@ class SupplierProfileService
     public function delete(Supplier $supplier, User $user): void
     {
         DB::transaction(function () use ($supplier, $user) {
+            // Locked first, so an image job that is finishing now is either done and seen here, or sees the deletion.
+            $supplier = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
             $this->audit->record('supplier.deleted', $user, $supplier, changes: ['slug' => $supplier->slug, 'status' => $supplier->status->value]);
             // Saved photo links stop working too, as when one photo is deleted.
             $this->portfolio->makeAllFilesPrivate($supplier);

@@ -30,6 +30,11 @@ export function servicePrice(service: { price_from?: Amount; price_to?: Amount; 
   return withUnit(to ? `${from} – ${to}` : `From ${from}`, service.price_unit)
 }
 
+/** " per head" for a menu package whose linked service is priced per head; never assumed. */
+export function perHead(presentation: string | null | undefined, item: { price_type?: string | null; price_unit?: string | null }): string {
+  return presentation === 'menu' && item.price_unit === 'per_head' && item.price_type !== 'on_request' ? ' per head' : ''
+}
+
 export function packagePrice(item: { price_type?: string | null; price_from?: Amount; price_to?: Amount }): string {
   const from = peso(item.price_from)
   const to = peso(item.price_to)

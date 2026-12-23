@@ -15,14 +15,24 @@ Findings and blocked items: `docs/audit/2026-12-23-functionality-ux-audit.md`.
 - Public packages show the guest range the supplier entered.
 - **Remove and restore a photo or video** in Publication review, without waiting for a report. Before, only a reported photo could be removed, and a mistaken removal could not be undone. A reason is required and audited; the supplier is told.
 - Supplier dashboard: next steps from real data (new inquiries, new leads, photos, profile, publication, verification) and the plan with used limits.
+- **Back closes the photo viewer** instead of leaving the page. A guest who taps Appreciate finishes it after signing in.
+- The inquiry form keeps what was typed when it is closed or stopped by the spam check. Only saved inquiries count toward the limits (still 5 an hour per IP and 3 a day per contact).
+- Admins can publish a supplier again that was taken offline.
 - Category **Souvenirs & Giveaways** (`souvenirs`, catalog layout) with item type, personalization, minimum order and days needed. Existing databases: run `php artisan db:seed --class=SupplierCategorySeeder`, then `--class=CategoryAttributeSeeder`; both only add missing rows.
 
 ### Fixed
+- **Privacy:** deleting a business takes its photos, logo and cover off the public disk, and verification evidence without a decision is purged 90 days after the deletion.
+- Supplier forms name the field that failed. A deactivated service, closed place or old category no longer blocks saving. An open lead no longer disappears from the "New" list.
+- Deleting a category or event type that anything still uses returns `409 TAXONOMY_IN_USE` instead of a server error. The verification queue and the audit log open after a business was deleted or a category edited. `/me` returns only active topics.
+- Facebook links to photos, people or scripts are refused as a Page link; `web.facebook.com` is accepted.
+- A failed next page keeps the loaded work and offers Try again. Long notes no longer cut the contact details from the Messenger message.
+- A stopped image job ends as failed; `DB_QUEUE_RETRY_AFTER` now defaults to 180 seconds.
 - A suspended user is signed out when opening a page, not only when loading data.
 - Suppliers waiting for review, rejected or suspended no longer read "Draft".
 - The inquiry form shows the consent text stored in the database (`inquiry_consent` on the public profile), the same version that is saved with the inquiry.
 
 ### Changed
+- A profile without a cover has a low flat grey band instead of the blue gradient. The floating checklist starts closed. Publication comes first on the review page.
 - The floating profile checklist appears only on the profile, not over the work tabs. Work tabs have a low banner, and on phones the tab bar starts at the open tab.
 - Home shows one search box. Supplier results show paging only when there is more than one page. "Packages from Price on request" now reads "Price on request".
 - No migration.

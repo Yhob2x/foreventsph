@@ -139,6 +139,16 @@ class SupplierPublicInquiryApiTest extends TestCase
         $this->assertDatabaseCount('supplier_inquiries', 0);
     }
 
+    public function test_refused_forms_do_not_use_up_the_hourly_limit(): void
+    {
+        for ($attempt = 0; $attempt < 6; $attempt++) {
+            $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', [...$this->payload(), 'contact_name' => ''])
+                ->assertUnprocessable();
+        }
+
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())->assertCreated();
+    }
+
     public function test_ip_rate_limit_rejects_the_sixth_submission_in_one_hour(): void
     {
         for ($attempt = 0; $attempt < 5; $attempt++) {

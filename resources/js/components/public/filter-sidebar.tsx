@@ -119,6 +119,7 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
           className={field}
         />
         {budgetError && <p id="filter-budget-error" className="mt-1 text-sm text-destructive">Enter a number, e.g. 5000</p>}
+        <p className="mt-1 text-xs text-muted-foreground">Compared with each supplier’s lowest package price. For menus that can be the price per head.</p>
       </Section>
       {category?.guest_filter && (
         <Section title="Guests">

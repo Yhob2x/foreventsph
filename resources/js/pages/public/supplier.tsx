@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ClockIcon, FlagIcon, GlobeIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
@@ -14,7 +14,8 @@ import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
-import { PRICE_ON_REQUEST, packagePrice, peso, servicePrice } from '@/lib/format/price'
+import { PRICE_ON_REQUEST, packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
+import { setAppreciated, takePendingAppreciation } from '@/lib/public/appreciations'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
 import { shareLink, supplierShareUrl } from '@/lib/public/share'
 import { recordProfileView } from '@/lib/public/supplier-activity'
@@ -74,8 +75,10 @@ export function SupplierPage({ slug }: { slug: string }) {
   // Tabs live in the URL so a shared link opens the same tab (UI_UX_GUIDELINES §7); the default follows the presentation.
   const presentation = query.data?.presentation ?? 'gallery'
   const defaultTab: Tab = SERVICES_LABEL[presentation] ? 'services' : 'work'
-  const tab: Tab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as Tab) : defaultTab
-  const setTab = (next: Tab) => setParams(next === defaultTab ? {} : { tab: next }, { replace: true })
+  // A link to one photo opens where the photo is, also on suppliers that start on their menu or catalog.
+  const photoLink = hash.startsWith('#photo-')
+  const tab: Tab = TABS.some((t) => t.key === params.get('tab')) ? (params.get('tab') as Tab) : photoLink ? 'work' : defaultTab
+  const setTab = (next: Tab) => setParams(next === defaultTab && !photoLink ? {} : { tab: next }, { replace: true })
   usePublicSeo(
     query.data?.name ?? 'Supplier profile',
     query.data?.tagline ?? query.data?.description ?? 'View this event supplier profile, services, packages, and portfolio.',
@@ -83,10 +86,10 @@ export function SupplierPage({ slug }: { slug: string }) {
 
   // A feed card links to #photo-{id}: bring that photo (or the album holding it) into view once the profile has loaded.
   useEffect(() => {
-    if (!query.data || !hash.startsWith('#photo-')) return
+    if (!query.data || !photoLink) return
     const album = query.data.albums.find((entry) => entry.items.includes(hash.slice(7)))
     document.getElementById(album ? `album-${album.id}` : hash.slice(1))?.scrollIntoView({ block: 'center' })
-  }, [query.data, hash])
+  }, [query.data, hash, photoLink])
 
   // One profile view per page load once the profile is shown (WP-2.8); the server skips members, admins and repeats.
   const viewRecorded = useRef('')
@@ -110,6 +113,22 @@ export function SupplierPage({ slug }: { slug: string }) {
     setParams(next, { replace: true })
   }, [params, query.data, me.isLoading, me.data, favoritesLoading, slug, isSaved, toggle, setParams])
 
+  // Back from sign-in after a guest tapped Appreciate. Kept in this tab, not in the URL: appreciations are public,
+  // so a shared link must never appreciate a photo for someone.
+  const client = useQueryClient()
+  useEffect(() => {
+    if (!query.data || me.isLoading) return
+    const id = takePendingAppreciation()
+    const item = id && me.data ? query.data.portfolio.find((entry) => entry.id === id) : undefined
+    if (!item?.id || item.appreciated) return
+    setAppreciated(item.id, true)
+      .then(() => {
+        setShareNote('Photo appreciated.')
+        return client.invalidateQueries({ queryKey: discoveryKeys.detail(slug) })
+      })
+      .catch(() => setShareNote('The appreciation could not be saved. Open the photo to try again.'))
+  }, [query.data, me.isLoading, me.data, slug, client])
+
   if (query.isPending) return <div role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading supplier profile…</div>
   if (query.isError) {
     return <PageLoadError error={query.error} title="Supplier not found" text="This profile is unavailable or is no longer published." back="Back to suppliers" onRetry={() => void query.refetch()} />
@@ -126,6 +145,7 @@ export function SupplierPage({ slug }: { slug: string }) {
     ['Website', supplier.contact.website],
   ] as const
   const web = supplier.contact.website ?? supplier.contact.facebook
+  const cheapest = supplier.packages.find((pkg) => pkg.price_from != null && Number(pkg.price_from) === Number(supplier.min_package_price))
   const albums = supplier.albums
   const inAlbum = new Set(albums.flatMap((album) => album.items))
   const loose = portfolio.filter((item) => !item.id || !inAlbum.has(item.id))
@@ -189,7 +209,7 @@ export function SupplierPage({ slug }: { slug: string }) {
       <p className="mt-5 text-sm text-muted-foreground">
         {peso(supplier.min_package_price) === null
           ? <span className="font-semibold text-foreground">{PRICE_ON_REQUEST}</span>
-          : <>Packages from <span className="font-semibold text-foreground">{peso(supplier.min_package_price)}</span></>}
+          : <>Packages from <span className="font-semibold text-foreground">{peso(supplier.min_package_price)}</span>{cheapest && perHead(presentation, cheapest)}</>}
       </p>
       {supplier.contact.messenger_url && (
         <Button size="lg" className="mt-5 w-full" onClick={() => setInquiryOpen(true)}>
@@ -325,7 +345,7 @@ export function SupplierPage({ slug }: { slug: string }) {
                 <p className="mt-4 font-semibold">
                   {packagePrice(pkg)}
                   {/* Menus read "per head" only when the linked service is priced per head (never assumed). */}
-                  {presentation === 'menu' && pkg.price_unit === 'per_head' && pkg.price_type !== 'on_request' ? ' per head' : ''}
+                  {perHead(presentation, pkg)}
                 </p>
                 {guestRange(pkg.min_guests, pkg.max_guests) && <p className="mt-1 text-sm text-muted-foreground">{guestRange(pkg.min_guests, pkg.max_guests)}</p>}
                 {pkg.inclusions.length > 0 && (presentation === 'menu' ? (

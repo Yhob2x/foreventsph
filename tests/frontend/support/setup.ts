@@ -1,3 +1,4 @@
+import { installBackToClose } from '@/hooks/use-back-to-close'
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
@@ -26,3 +27,5 @@ vi.mock('@/lib/supplier/stats-api', () => {
   const period = { profile_views: 0, photo_views: 0, contact_clicks: 0, inquiries: { total: 0, new: 0, viewed: 0, responded: 0, closed: 0 }, leads }
   return { getSupplierStats: vi.fn(async () => ({ days: 30, current: period, previous: period, saves: 0, appreciations: 0, response_rate: null })) }
 })
+
+installBackToClose()

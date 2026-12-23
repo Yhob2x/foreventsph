@@ -47,7 +47,8 @@ export function SelectionSection({
   const saved = useBusinessSaved()
   const [picked, setSelected] = useState<string[]>(initial)
   // A saved place or category that an admin closed has no checkbox; sending it would fail every save.
-  const selected = options.length === 0 ? picked : picked.filter((slug) => options.some((option) => option.slug === slug))
+  const offered = (slugs: string[]) => options.length === 0 ? slugs : slugs.filter((slug) => options.some((option) => option.slug === slug))
+  const selected = offered(picked)
   const [justSaved, setJustSaved] = useState(false)
   const [clientError, setClientError] = useState<string | null>(null)
   const initialKey = initial.join('|')
@@ -68,7 +69,7 @@ export function SelectionSection({
   })
 
   const atLimit = max !== null && selected.length >= max
-  const dirty = !sameList(selected, initial)
+  const dirty = !sameList(selected, offered(initial))
   const serverError = mutation.isError ? toApiError(mutation.error) : null
   const fieldError =
     clientError ??

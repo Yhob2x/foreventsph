@@ -137,6 +137,23 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   await appreciate.click()
   await expect(viewer.getByRole('button', { name: `Appreciated, ${count + 1}` })).toHaveAttribute('aria-pressed', 'true')
   await viewer.getByRole('button', { name: 'Close' }).click()
+  // Back closes the viewer and keeps the page, its address and its scroll position.
+  await page.locator('article img').last().click()
+  await expect(viewer).toBeVisible()
+  const scroll = await page.evaluate(() => window.scrollY)
+  await page.goBack()
+  await expect(viewer).toBeHidden()
+  await expect(page).toHaveURL(/\/\?feed=all$/)
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll)
+  // A link inside the viewer takes over its history entry: one Back returns to the feed.
+  await page.locator('article img').first().click()
+  await viewer.getByRole('link', { name: /^View / }).click()
+  await expect(page).toHaveURL(/\/suppliers\//)
+  const visited = await page.evaluate(() => window.history.length)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/\?feed=all$/)
+  await expect(viewer).toBeHidden()
+  expect(await page.evaluate(() => window.history.length)).toBe(visited)
 
   await page.getByLabel('Account menu').click()
   await page.getByRole('link', { name: 'Saved' }).click()

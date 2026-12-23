@@ -23,7 +23,7 @@ export function SaveButton({ slug, variant, className }: { slug: string; variant
     event.preventDefault()
     event.stopPropagation()
     if (!me.data) {
-      router.visit(`/sign-in?redirect=${encodeURIComponent(`/suppliers/${slug}?save=1`)}`)
+      router.visit(`/sign-in?redirect=${encodeURIComponent(`/suppliers/${slug}?save=1`)}`, { replace: variant === 'rail' }) // the rail sits in the photo viewer, which has its own history entry
       return
     }
     toggle(slug)

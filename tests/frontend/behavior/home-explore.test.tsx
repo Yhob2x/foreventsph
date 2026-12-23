@@ -253,6 +253,25 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
       expect(await screen.findByText("You've seen all the work.")).toBeInTheDocument()
     })
 
+    it('keeps the loaded work when the next page fails, and retries it', async () => {
+      vi.stubGlobal('IntersectionObserver', class {
+        constructor(callback: IntersectionObserverCallback) { observed = callback }
+        observe() {}
+        disconnect() {}
+      })
+      renderRoute('/')
+      await screen.findByRole('link', { name: /Garden wedding/ })
+      const working = vi.mocked(feed.getFeed).getMockImplementation()!
+      vi.mocked(feed.getFeed).mockRejectedValue(new Error('offline'))
+      await waitFor(() => expect(observed).not.toBeNull())
+      observed?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+      const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 4000 })
+      expect(screen.getByRole('link', { name: /Garden wedding/ })).toBeInTheDocument()
+      vi.mocked(feed.getFeed).mockImplementation(working)
+      await userEvent.click(retry)
+      expect(await screen.findByRole('link', { name: /Church baptism/ })).toBeInTheDocument()
+    })
+
     it('keeps loading while the end of the grid stays in view', async () => {
       vi.mocked(feed.getFeed).mockImplementation(async (_category, cursor, options) =>
         options?.perPage === 3

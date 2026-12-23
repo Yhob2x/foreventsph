@@ -27,6 +27,37 @@ Owner request: audit every module, fix the highest-value gaps, test, repeat. Beh
 | 19 | Sign-up | Choosing "I run an event business" by mistake could not be undone | Back button |
 | 20 | Photo viewer on phones | Profile and Report were cut off at 360 px and could not be reached | Two rows of three actions |
 
+### Second round: five independent read-only reviews
+
+Supplier, customer, UX/UI, functionality and technical reviewers. Each finding was checked in the code before it was changed; duplicates are merged.
+
+| # | Area | Finding | Change |
+|---|---|---|---|
+| 21 | Admin | A supplier taken offline or reinstated could never be published again from the screen | Publish button for offline suppliers; the supplier's dashboard says what to do |
+| 22 | Admin | Admins were told the supplier sees their reason; it is never shown | The text says only admins see it and points to Message suppliers |
+| 23 | Admin | Deleting a category or event type that a customer request or a deleted business still uses gave a server error | `409 TAXONOMY_IN_USE` |
+| 24 | Admin | One deleted business broke the verification queue; the audit log failed after a category edit (outside production) | Both open |
+| 25 | Admin | A cancelled category edit came back the next time | Fresh form each time |
+| 26 | Privacy | Verification evidence of a business deleted before a decision was never purged | Purged 90 days after the deletion (BR-292's period) |
+| 27 | Privacy | Photo links of a deleted business kept working; a photo or business deleted while an image was processed left public files | Files leave the public disk, and an admin cannot restore them |
+| 28 | Uploads | A stopped image job stayed on "Processing" | Ends as failed, so it can be retried; the queue waits longer than the slowest job |
+| 29 | Supplier forms | Errors read "The submitted data is invalid" without saying what | The first field message is shown |
+| 30 | Supplier forms | A deactivated service, closed place, category or event type blocked every later save | An existing service link may stay; choices that are no longer offered are left out |
+| 31 | Supplier leads | Opening the only new lead under "New" made it disappear | The open lead stays |
+| 32 | Supplier contact | Facebook photo, people and script links became broken Messenger links | Refused with an explanation; `web.facebook.com` is accepted |
+| 33 | Supplier review page | The action needed first (publication) was last on the page; status text did not fit each status | Publication first, one clear text per status |
+| 34 | Topics | Topics could not be saved after a followed category was deactivated | Only active topics are returned |
+| 35 | Inquiry | Closing the form or a spam warning lost everything typed; mistyped forms used up the hourly limit | The text is kept in memory; Edit message; only saved inquiries count (limits unchanged) |
+| 36 | Inquiry | "Messenger opened" also showed when the browser had blocked it; long notes cut off the contact details | Text follows what happened; only the notes are shortened |
+| 37 | Photo viewer | The phone's Back button left the page | Back closes the viewer |
+| 38 | Appreciate | A guest's tap was lost after sign-in | Finished on return, in the same browser tab only |
+| 39 | Profile links | A link to a photo opened the menu or catalog tab on some suppliers | Opens on Work |
+| 40 | Endless scroll, Saved | A failed page replaced all loaded work; a failed load read "You haven't saved any suppliers yet" | Loaded work stays; Try again |
+| 41 | Prices | Menu prices per head were unmarked beside the profile and in the inquiry form | "per head" shown there too |
+| 42 | Visual | Blue gradient banner, floating checklist open over the work, filled "Close inquiry", tall dialogs cut off on small screens, wide comparison columns, crowded phone cards and footer | Flat low banner, closed checklist, quieter buttons, scrolling dialogs, narrower columns, view counts from tablet size up, main footer actions first |
+
+A separate reviewer then read the finished changes and found seven gaps, all fixed: a business deleted while a photo is processed, restoring a photo of a deleted business, an extra Back press after following a link in the viewer, closed album tags, categories closed by an admin (they now stay with the business), search on filler words and numbers, and files left by a stopped image job.
+
 ## Checked, no change needed
 
 - Menu, venue, catalog, performer and gallery layouts, category details and filters exist (WP-2.12, WP-2.13), so suppliers are not forced into photography fields.

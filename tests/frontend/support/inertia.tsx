@@ -35,6 +35,7 @@ export function usePage<T = Record<string, unknown>>() {
 type ClientVisit = { url?: string }
 
 export const router = {
+  cancelAll: () => {},
   visit: (url: string) => show(resolve(url)),
   get: (url: string) => show(resolve(url)),
   /** react-router name kept for older tests. */

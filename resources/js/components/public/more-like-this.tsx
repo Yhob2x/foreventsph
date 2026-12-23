@@ -18,7 +18,14 @@ export function MoreLikeThis({ category, excludeSlug }: { category: string; excl
   const items = query.data?.pages.flatMap((p) => p.data) ?? []
 
   if (query.isPending) return <p role="status" className="text-sm text-white/80">Loading similar work…</p>
-  if (query.isError) return <p className="text-sm text-white/80">Similar work could not be loaded.</p>
+  if (query.isError && !query.data) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <p role="alert" className="text-sm text-white/80">Similar work could not be loaded.</p>
+        <Button variant="outline" className="h-11 text-foreground" onClick={() => void query.refetch()}>Try again</Button>
+      </div>
+    )
+  }
   if (items.length === 0) return <p className="text-sm text-white/80">No similar work yet.</p>
 
   return (
@@ -27,6 +34,7 @@ export function MoreLikeThis({ category, excludeSlug }: { category: string; excl
         <Link
           key={item.id}
           href={`/suppliers/${item.supplier.slug}#photo-${item.id}`}
+          replace // takes over the viewer's own history entry
           className="block shrink-0 overflow-hidden rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <img
@@ -44,7 +52,7 @@ export function MoreLikeThis({ category, excludeSlug }: { category: string; excl
       ))}
       {query.hasNextPage && (
         <Button variant="outline" className="h-11 shrink-0" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-          Load more
+          {query.isFetchNextPageError ? 'Try again' : 'Load more'}
         </Button>
       )}
     </div>

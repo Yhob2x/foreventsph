@@ -147,7 +147,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `google-sign-in` | IP | 10/min (ADR-0004) | 1 |
 | `password-reset` | email + IP | 3/15 min | 1 |
 | `verification-resend` | user | 6/hour | 1 |
-| `inquiries` | IP **and** contact (email/mobile) [R] | Proposed: 5/hour per IP, 3/day per contact per supplier; configured, pending route attachment and owner confirmation | 1 |
+| `inquiries` | IP **and** contact (email/mobile) [R] | 5/hour per IP, 3/day per contact per supplier [implemented]; only saved inquiries (`201`) count | 1 |
 | `uploads` | authenticated user id (IP fallback) | 10/min [implemented WP-1.6] | 1 |
 | `reports` | IP **and** signed-in user | 5/hour each [implemented WP-2.11] | 2 |
 | `contact` (site contact form) | IP | 5/hour | 1 |
@@ -198,7 +198,8 @@ Every error for a path under `api/*`, or for any request that expects JSON, is r
 | 422 | `VALIDATION_ERROR` | The submitted data is invalid. | `ValidationException` (Form Requests); `details` holds field errors |
 | 403 | `ACCOUNT_SUSPENDED` | This account is suspended. Contact foreventsPh support. | Login or any `active`-guarded route for a user whose status is not `active` (`ApiException::accountSuspended`); the session is ended |
 | 429 | `RATE_LIMITED` | Too many requests. Please wait and try again. | `ThrottleRequestsException`; `Retry-After` included |
-| 409 | `TAXONOMY_IN_USE` | This item is used by suppliers, so it cannot be deleted. Deactivate it instead. | `DELETE /admin/categories/{slug}` or `/admin/event-types/{slug}` while suppliers reference it; `details.supplier_count` |
+| 409 | `SUPPLIER_DELETED` | This business was deleted, so its photos stay offline. | `POST /admin/portfolio/{item}/restore` for a photo of a deleted business |
+| 409 | `TAXONOMY_IN_USE` | This item is used by suppliers or customer requests, so it cannot be deleted. Deactivate it instead. | `DELETE /admin/categories/{slug}` or `/admin/event-types/{slug}` while anything references it; `details.supplier_count` (0 when only requests, inquiries or deleted businesses do) |
 | 403 | `EMAIL_NOT_VERIFIED` | Verify your email address first. … | `POST /supplier/businesses` by an unverified account |
 | 409 | `SUPPLIER_SUSPENDED` | This business is suspended, so it cannot be changed. … | Profile edits to a suspended business (BR-049); saving or sending a proposal while suspended |
 | 409 | `SUPPLIER_UNAVAILABLE` | This supplier is not available right now, … | Customer accepts a proposal from, or shares contact with, a suspended supplier. The wording does not say it was suspended |
@@ -329,7 +330,7 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 | PUT | `/me/interests` | `categories: string[]` (active category slugs, max 20; `[]` clears) | `200` `{ data: Me }`; replaces the set. Targets only the user's own "For you" feed (WP-2.1) | `401`, `422` |
 | DELETE | `/me` | `confirm: true` | `204`; status `deactivated`, `deletion_requested_at` set, signed out; audit `account.deletion_requested`. Live event requests are cancelled at once, so their leads and pending proposals expire (WP-3.6). `account:purge-deleted` (daily) anonymizes and soft-deletes the account 30 days later; audit `account.purged` (WP-2.1) | `401`, `409 SUPPLIER_ACCOUNT` (member of a supplier business), `409 ADMIN_ACCOUNT`, `422` |
 
-`Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (category slugs), roles: string[], suppliers: [{ id (supplier ULID), name, slug, status, role }] }`.
+`Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (active category slugs), roles: string[], suppliers: [{ id (supplier ULID), name, slug, status, role }] }`.
 
 Admin two-factor sign-in was removed on 2026-12-22 (owner decision, MASTER_BLUEPRINT §13): admins sign in with email and password only.
 

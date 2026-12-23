@@ -48,6 +48,9 @@ class PortfolioModerationService
             if ($locked->moderation_status !== ModerationStatus::Removed) {
                 throw new ApiException(409, 'NOT_REMOVED', 'This item is not removed. Reload the page.');
             }
+            if (! Supplier::query()->whereKey($locked->supplier_id)->exists()) {
+                throw new ApiException(409, 'SUPPLIER_DELETED', 'This business was deleted, so its photos stay offline.');
+            }
             $this->change($locked, $admin, ModerationStatus::Approved, $reason);
             $this->portfolio->makeFilesPublic($locked);
             $this->notify($locked, 'portfolio.restored', 'A portfolio item was restored', 'An admin restored a photo or video on %s.');

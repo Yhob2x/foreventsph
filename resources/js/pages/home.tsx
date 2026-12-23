@@ -75,7 +75,7 @@ export function HomePage() {
             {!category && !q && activeFilters === 0 && !workSort && <BestOfRow />}
             <section aria-labelledby="feed-heading" className="pb-16">
               <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
-                <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : 'Latest work'}</h2>
+                <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : q || activeFilters > 0 ? 'Matching work' : 'Latest work'}</h2>
                 {me && (
                   <Button asChild variant="outline" className="h-11 rounded-full px-4">
                     <Link href="/topics">Personalize your feed</Link>
@@ -95,6 +95,7 @@ export function HomePage() {
                 ) : q || activeFilters > 0 ? (
                   <EmptyPanel title="No work matches your search.">
                     <p className="mt-2 text-muted-foreground">Try other words, or remove a filter.</p>
+                    <Button asChild variant="outline" className="mt-5 h-11"><Link href={href({ q: '', location: '', event: '', max_price: '', verified: '', guests: '', attr: '' })}>Clear search and filters</Link></Button>
                   </EmptyPanel>
                 ) : (
                   <EmptyPanel title="No published work here yet.">
