@@ -49,6 +49,9 @@ class PromoTemplateController extends Controller
             }),
             'offers' => $this->contents->offers($supplier),
             'profile' => [
+                // For the ready-to-paste caption.
+                'name' => $supplier->name,
+                'town' => $supplier->baseLocation?->name,
                 'public' => $this->contents->profileUrl($supplier) !== null,
                 'has_logo' => $supplier->logo_media_asset_id !== null,
                 'contacts' => $this->contents->contacts($supplier),

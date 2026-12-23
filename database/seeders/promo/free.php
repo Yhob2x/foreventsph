@@ -179,6 +179,19 @@ return [
         ],
         'categories' => ['hair-makeup'],
     ],
+    'free-ride-ready' => [
+        'name' => 'Ride ready',
+        'description' => 'One vehicle in front with a short note, for transportation services.',
+        'tier' => 'free', 'collection' => 'trade-starters', 'purpose' => 'service', 'composition' => 'service_spotlight',
+        'look' => $look('#F5F8FB', '#14263A', '#4A5B6E', '#1F4E79', '#DCE7F2', 'Poppins-SemiBold'),
+        'copy' => [
+            'headline' => 'Rides for your event',
+            'subline' => 'Cars and vans for your celebration',
+            'body' => 'Tell us your date, pick-up point and how many are riding, and we will check what is available.',
+            'cta' => 'Ask about your date',
+        ],
+        'categories' => ['transportation'],
+    ],
 
     // Seasons
     'free-christmas-lights' => [

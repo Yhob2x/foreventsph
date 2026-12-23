@@ -55,7 +55,7 @@ export function ShapePicker({ ratios, value, onChange }: { ratios: PromoRatio[];
   return (
     <fieldset className="min-w-0">
       <legend className="mb-2 text-sm font-medium">Shape</legend>
-      <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {ratios.map((ratio) => (
           <label key={ratio.key} className={cn(
             'relative flex min-h-11 cursor-pointer flex-col justify-center rounded-lg border px-2 py-1 text-sm sm:px-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',

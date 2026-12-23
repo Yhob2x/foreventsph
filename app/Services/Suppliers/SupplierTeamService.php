@@ -1,0 +1,233 @@
+<?php
+
+namespace App\Services\Suppliers;
+
+use App\Enums\SupplierMemberRole;
+use App\Exceptions\ApiException;
+use App\Models\Supplier;
+use App\Models\SupplierInvite;
+use App\Models\User;
+use App\Notifications\InAppNotice;
+use App\Services\Entitlements\EntitlementService;
+use App\Support\Audit\AuditLogger;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Supplier team members (audit R13): invitations, removal, leaving and ownership transfer.
+ * Every change locks the supplier row so seat checks and the single-owner rule hold under
+ * concurrent requests, and every change is audit-logged against the supplier.
+ *
+ * No email is sent (owner decision): the owner copies the invite link and shares it themselves.
+ */
+class SupplierTeamService
+{
+    public const INVITE_DAYS = 7;
+
+    public function __construct(
+        private readonly EntitlementService $entitlements,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /** Seats used: accepted members (owners included) plus pending invites. */
+    public function seatsUsed(Supplier $supplier, ?string $exceptEmail = null): int
+    {
+        return $supplier->members()->wherePivotNotNull('accepted_at')->count()
+            + SupplierInvite::query()->where('supplier_id', $supplier->id)->pending()
+                ->when($exceptEmail, fn ($q, string $email) => $q->where('email', '!=', $email))->count();
+    }
+
+    /**
+     * Creates an invite, or gives a pending invite for the same email a new link (only the hash
+     * is stored, so a lost link cannot be shown again). Returns the invite and its plain token.
+     *
+     * @return array{0: SupplierInvite, 1: string}
+     */
+    public function invite(Supplier $supplier, User $owner, string $email): array
+    {
+        $email = mb_strtolower(trim($email));
+
+        return DB::transaction(function () use ($supplier, $owner, $email) {
+            $supplier = $this->lock($supplier);
+
+            if ($supplier->members()->wherePivotNotNull('accepted_at')->whereRaw('LOWER(users.email) = ?', [$email])->exists()) {
+                throw ValidationException::withMessages(['email' => 'This person is already on your team.']);
+            }
+            $this->assertSeat($supplier, $this->seatsUsed($supplier, $email));
+
+            $token = Str::random(48);
+            $invite = SupplierInvite::query()->where('supplier_id', $supplier->id)->where('email', $email)->pending()->first()
+                ?? new SupplierInvite;
+            $renewed = $invite->exists;
+            $invite->forceFill([
+                'supplier_id' => $supplier->id,
+                'email' => $email,
+                'role' => SupplierMemberRole::Editor,
+                'token_hash' => SupplierInvite::hashToken($token),
+                'invited_by_user_id' => $owner->id,
+                'expires_at' => now()->addDays(self::INVITE_DAYS),
+            ])->save();
+
+            $this->audit->record($renewed ? 'supplier.team.invite_renewed' : 'supplier.team.invite_created', $owner, $supplier, changes: [
+                'email' => $email, 'role' => SupplierMemberRole::Editor->value,
+            ]);
+
+            return [$invite, $token];
+        });
+    }
+
+    public function revoke(Supplier $supplier, User $owner, SupplierInvite $invite): void
+    {
+        DB::transaction(function () use ($supplier, $owner, $invite) {
+            $this->lock($supplier);
+            $invite = SupplierInvite::query()->whereKey($invite->id)->lockForUpdate()->firstOrFail();
+            if (! $invite->isPending()) {
+                return;
+            }
+            $invite->forceFill(['revoked_at' => now()])->save();
+            $this->audit->record('supplier.team.invite_revoked', $owner, $supplier, changes: ['email' => $invite->email]);
+        });
+    }
+
+    /** Pending invite for a link token, or null. */
+    public function findByToken(string $token): ?SupplierInvite
+    {
+        return SupplierInvite::query()->where('token_hash', SupplierInvite::hashToken($token))->with('supplier')->first();
+    }
+
+    public function accept(string $token, User $user): Supplier
+    {
+        return DB::transaction(function () use ($token, $user) {
+            $invite = SupplierInvite::query()->where('token_hash', SupplierInvite::hashToken($token))->first();
+            if ($invite === null || $invite->supplier === null) {
+                throw $this->unavailable();
+            }
+            // Lock order: supplier, then invite (same as invite/revoke), so concurrent accepts serialize.
+            $supplier = $this->lock($invite->supplier);
+            $invite = SupplierInvite::query()->whereKey($invite->id)->lockForUpdate()->firstOrFail();
+            if (! $invite->isPending()) {
+                throw $this->unavailable();
+            }
+
+            // Only the Google account whose verified address was invited may accept (ADR-0006).
+            if ($user->google_id === null || $user->email_verified_at === null || mb_strtolower($user->email) !== mb_strtolower($invite->email)) {
+                throw new ApiException(403, 'INVITE_EMAIL_MISMATCH', 'This invite is for a different email. Sign in with the Google account it was sent to.');
+            }
+            if ($supplier->members()->whereKey($user->id)->exists()) {
+                throw new ApiException(409, 'ALREADY_MEMBER', 'You are already on this team.');
+            }
+            $this->assertSeat($supplier, $supplier->members()->wherePivotNotNull('accepted_at')->count());
+
+            $supplier->members()->attach($user->id, [
+                'role' => $invite->role->value,
+                'invited_by_user_id' => $invite->invited_by_user_id,
+                'accepted_at' => now(),
+            ]);
+            $invite->forceFill(['accepted_at' => now(), 'accepted_by_user_id' => $user->id])->save();
+            if (! $user->hasRole('supplier')) {
+                $user->assignRole('supplier');
+            }
+
+            $this->audit->record('supplier.team.invite_accepted', $user, $supplier, changes: [
+                'user' => $user->ulid, 'name' => $user->name, 'role' => $invite->role->value,
+            ], actorRole: 'supplier');
+            foreach ($this->owners($supplier) as $owner) {
+                InAppNotice::toUser($owner, 'team.member_joined', 'New team member', "{$user->name} joined {$supplier->name} as an editor.", $this->teamLink($supplier));
+            }
+
+            return $supplier;
+        });
+    }
+
+    /** Owners remove editors; an owner is never removed (transfer ownership first). */
+    public function remove(Supplier $supplier, User $owner, User $member): void
+    {
+        DB::transaction(function () use ($supplier, $owner, $member) {
+            $supplier = $this->lock($supplier);
+            $role = $this->roleOf($supplier, $member) ?? throw new ApiException(404, 'NOT_FOUND', 'This person is not on your team.');
+            if ($role === SupplierMemberRole::Owner) {
+                throw new ApiException(409, 'OWNER_CANNOT_BE_REMOVED', 'The owner cannot be removed. Transfer ownership first.');
+            }
+            $supplier->members()->detach($member->id);
+            $this->audit->record('supplier.team.member_removed', $owner, $supplier, changes: ['user' => $member->ulid, 'name' => $member->name]);
+            InAppNotice::toUser($member, 'team.member_removed', 'Removed from a team', "You no longer have access to {$supplier->name}.", '/supplier/profile');
+        });
+    }
+
+    /** Anyone may leave except the last owner. */
+    public function leave(Supplier $supplier, User $user): void
+    {
+        DB::transaction(function () use ($supplier, $user) {
+            $supplier = $this->lock($supplier);
+            $role = $this->roleOf($supplier, $user) ?? throw new ApiException(404, 'NOT_FOUND', 'You are not on this team.');
+            if ($role === SupplierMemberRole::Owner && $this->owners($supplier)->count() <= 1) {
+                throw new ApiException(409, 'LAST_OWNER', 'You are the only owner. Transfer ownership before you leave.');
+            }
+            $supplier->members()->detach($user->id);
+            $this->audit->record('supplier.team.member_left', $user, $supplier, changes: ['user' => $user->ulid, 'name' => $user->name], actorRole: 'supplier');
+        });
+    }
+
+    /** Single-owner model: the target becomes the owner and the previous owner an editor. */
+    public function transfer(Supplier $supplier, User $owner, User $target, string $confirmName): void
+    {
+        if (mb_strtolower(trim($confirmName)) !== mb_strtolower($supplier->name)) {
+            throw ValidationException::withMessages(['confirm_name' => 'The name does not match. Type it exactly as shown.']);
+        }
+
+        DB::transaction(function () use ($supplier, $owner, $target) {
+            $supplier = $this->lock($supplier);
+            if ($target->is($owner) || $this->roleOf($supplier, $target) === null) {
+                throw ValidationException::withMessages(['user' => 'Choose a member of your team.']);
+            }
+            if ($this->roleOf($supplier, $owner) !== SupplierMemberRole::Owner) {
+                throw new ApiException(403, 'FORBIDDEN', 'Only the owner of this business can manage its team.');
+            }
+            $supplier->members()->updateExistingPivot($target->id, ['role' => SupplierMemberRole::Owner->value]);
+            $supplier->members()->updateExistingPivot($owner->id, ['role' => SupplierMemberRole::Editor->value]);
+
+            $this->audit->record('supplier.team.ownership_transferred', $owner, $supplier, changes: [
+                'from' => $owner->ulid, 'from_name' => $owner->name, 'to' => $target->ulid, 'to_name' => $target->name,
+            ]);
+            InAppNotice::toSupplier($supplier, 'team.ownership_transferred', 'New owner', "{$target->name} is now the owner of {$supplier->name}.", 'team');
+        });
+    }
+
+    public function roleOf(Supplier $supplier, User $user): ?SupplierMemberRole
+    {
+        $role = $supplier->members()->whereKey($user->id)->wherePivotNotNull('accepted_at')->first()?->pivot?->role;
+
+        return $role === null ? null : ($role instanceof SupplierMemberRole ? $role : SupplierMemberRole::from($role));
+    }
+
+    private function lock(Supplier $supplier): Supplier
+    {
+        return Supplier::query()->whereKey($supplier->id)->lockForUpdate()->firstOrFail();
+    }
+
+    private function assertSeat(Supplier $supplier, int $used): void
+    {
+        $max = $this->entitlements->limit($supplier, 'team.max_members');
+        if ($max !== null && $used >= $max) {
+            throw new ApiException(409, 'TEAM_FULL', "Your plan allows {$max} team ".($max === 1 ? 'member' : 'members').'. Upgrade your plan or remove someone first.', ['max' => $max]);
+        }
+    }
+
+    /** @return Collection<int, User> */
+    private function owners(Supplier $supplier)
+    {
+        return $supplier->members()->wherePivotNotNull('accepted_at')->wherePivot('role', SupplierMemberRole::Owner->value)->get();
+    }
+
+    private function teamLink(Supplier $supplier): string
+    {
+        return '/supplier/team?'.http_build_query(['business' => $supplier->ulid]);
+    }
+
+    private function unavailable(): ApiException
+    {
+        return new ApiException(410, 'INVITE_UNAVAILABLE', 'This invite link has expired, was already used or was cancelled. Ask the owner for a new link.');
+    }
+}

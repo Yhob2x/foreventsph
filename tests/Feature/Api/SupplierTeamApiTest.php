@@ -1,0 +1,217 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\SupplierMemberRole;
+use App\Models\AuditLog;
+use App\Models\SubscriptionFeature;
+use App\Models\SubscriptionLimit;
+use App\Models\SubscriptionPlan;
+use App\Models\Supplier;
+use App\Models\SupplierInvite;
+use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\SubscriptionCatalogueSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\Concerns\PublicPortfolioFixtures;
+use Tests\TestCase;
+
+/** Audit R13: supplier team members, invites, removal, ownership transfer and activity log. */
+class SupplierTeamApiTest extends TestCase
+{
+    use PublicPortfolioFixtures, RefreshDatabase;
+
+    private Supplier $supplier;
+
+    private User $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed([RoleSeeder::class, SubscriptionCatalogueSeeder::class]);
+        $this->supplier = $this->publicSupplier();
+        $this->owner = $this->memberOf($this->supplier);
+        $this->owner->assignRole('supplier');
+        $this->setTeamLimit(3);
+    }
+
+    public function test_invite_lifecycle_with_matching_google_email(): void
+    {
+        $link = $this->invite('Ana@Example.com')->assertCreated()->assertJsonPath('data.email', 'ana@example.com')->json('data.link');
+        $token = Str::afterLast($link, '/');
+        $this->assertSame(48, strlen($token));
+        $this->assertNull(SupplierInvite::where('token_hash', $token)->first(), 'only the hash is stored');
+
+        $this->getJson("/api/v1/supplier-invites/{$token}")->assertOk()
+            ->assertJsonPath('data.business', $this->supplier->name)->assertJsonPath('data.usable', true)
+            ->assertJsonPath('data.email_hint', 'a••@example.com');
+
+        $wrong = $this->googleUser('someone@example.com');
+        $this->actingAs($wrong)->postJson("/api/v1/supplier-invites/{$token}/accept")->assertForbidden()->assertJsonPath('error.code', 'INVITE_EMAIL_MISMATCH');
+        // Same address but never confirmed by Google: rejected too.
+        $unverified = User::factory()->create(['email' => 'ana@example.com', 'google_id' => null]);
+        $this->actingAs($unverified)->postJson("/api/v1/supplier-invites/{$token}/accept")->assertForbidden();
+        $unverified->forceDelete();
+
+        $ana = $this->googleUser('ANA@example.COM');
+        $this->actingAs($ana)->postJson("/api/v1/supplier-invites/{$token}/accept")->assertOk()->assertJsonPath('data.business.id', $this->supplier->ulid);
+        $this->assertTrue($ana->fresh()->hasRole('supplier'));
+        $this->assertSame(SupplierMemberRole::Editor, $this->supplier->members()->whereKey($ana->id)->first()->pivot->role);
+        $this->assertSame(1, $this->owner->notifications()->where('data->type', 'team.member_joined')->count());
+
+        // Single use.
+        $this->actingAs($ana)->postJson("/api/v1/supplier-invites/{$token}/accept")->assertStatus(410);
+        $this->getJson("/api/v1/supplier-invites/{$token}")->assertOk()->assertJsonPath('data.usable', false);
+        $this->getJson('/api/v1/supplier-invites/'.Str::random(48))->assertNotFound();
+    }
+
+    public function test_expired_and_revoked_invites_cannot_be_accepted(): void
+    {
+        $expired = $this->tokenFor('late@example.com');
+        SupplierInvite::where('email', 'late@example.com')->update(['expires_at' => now()->subMinute()]);
+        $this->actingAs($this->googleUser('late@example.com'))->postJson("/api/v1/supplier-invites/{$expired}/accept")
+            ->assertStatus(410)->assertJsonPath('error.code', 'INVITE_UNAVAILABLE');
+
+        $revoked = $this->tokenFor('gone@example.com');
+        $invite = SupplierInvite::where('email', 'gone@example.com')->firstOrFail();
+        $this->actingAs($this->owner)->deleteJson($this->url("team/invites/{$invite->id}"))->assertNoContent();
+        $this->actingAs($this->googleUser('gone@example.com'))->postJson("/api/v1/supplier-invites/{$revoked}/accept")->assertStatus(410);
+
+        // Re-inviting the same email gives a new link; the old one stops working.
+        $first = $this->tokenFor('again@example.com');
+        $second = $this->tokenFor('again@example.com');
+        $this->assertSame(1, SupplierInvite::where('email', 'again@example.com')->count());
+        $again = $this->googleUser('again@example.com');
+        $this->actingAs($again)->postJson("/api/v1/supplier-invites/{$first}/accept")->assertStatus(410);
+        $this->actingAs($again)->postJson("/api/v1/supplier-invites/{$second}/accept")->assertOk();
+    }
+
+    public function test_seat_limit_applies_at_invite_and_at_accept(): void
+    {
+        $this->setTeamLimit(2); // owner + one
+        $token = $this->tokenFor('one@example.com');
+        $this->invite('two@example.com')->assertStatus(409)->assertJsonPath('error.code', 'TEAM_FULL');
+
+        // A second business member joined meanwhile (e.g. a racing accept): the pending invite can no longer be used.
+        $other = $this->googleUser('other@example.com');
+        $this->supplier->members()->attach($other->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]);
+        $this->actingAs($this->googleUser('one@example.com'))->postJson("/api/v1/supplier-invites/{$token}/accept")
+            ->assertStatus(409)->assertJsonPath('error.code', 'TEAM_FULL');
+
+        // A downgrade keeps existing members but blocks new invites.
+        $this->setTeamLimit(1);
+        $this->actingAs($this->owner)->getJson($this->url('team'))->assertOk()->assertJsonCount(2, 'data.members')->assertJsonPath('data.seats.max', 1);
+        $this->invite('three@example.com')->assertStatus(409);
+    }
+
+    public function test_editors_cannot_reach_owner_only_endpoints(): void
+    {
+        $editor = $this->editor();
+        $this->actingAs($editor)->postJson($this->url('team/invites'), ['email' => 'x@example.com'])->assertForbidden();
+        $this->actingAs($editor)->deleteJson($this->url("team/members/{$this->owner->ulid}"))->assertForbidden();
+        $this->actingAs($editor)->postJson($this->url('team/transfer'), ['user' => $editor->ulid, 'confirm_name' => $this->supplier->name])->assertForbidden();
+        $this->actingAs($editor)->getJson($this->url('team/activity'))->assertForbidden();
+        $this->actingAs($editor)->postJson($this->url('billing/cancel'))->assertForbidden();
+        $this->actingAs($editor)->deleteJson($this->url(''), ['confirm_name' => $this->supplier->name])->assertForbidden();
+        $this->assertNotSoftDeleted($this->supplier);
+
+        // Editors see the team without emails or invites, and can still edit content.
+        $this->actingAs($editor)->getJson($this->url('team'))->assertOk()
+            ->assertJsonPath('data.can_manage', false)->assertJsonPath('data.members.0.email', null)->assertJsonPath('data.invites', []);
+        $this->actingAs($editor)->patchJson($this->url(''), ['tagline' => 'Edited by an editor'])->assertOk();
+
+        // Non-members get 404.
+        $stranger = $this->googleUser('stranger@example.com');
+        $stranger->assignRole('supplier');
+        $this->actingAs($stranger)->getJson($this->url('team'))->assertNotFound();
+    }
+
+    public function test_remove_and_leave_never_drop_the_last_owner(): void
+    {
+        $editor = $this->editor();
+        $this->actingAs($this->owner)->deleteJson($this->url("team/members/{$this->owner->ulid}"))->assertStatus(409)->assertJsonPath('error.code', 'OWNER_CANNOT_BE_REMOVED');
+        $this->actingAs($this->owner)->postJson($this->url('team/leave'))->assertStatus(409)->assertJsonPath('error.code', 'LAST_OWNER');
+
+        $this->actingAs($this->owner)->deleteJson($this->url("team/members/{$editor->ulid}"))->assertNoContent();
+        $this->assertFalse($this->supplier->members()->whereKey($editor->id)->exists());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.team.member_removed', 'actor_user_id' => $this->owner->id, 'auditable_id' => $this->supplier->id]);
+
+        $leaver = $this->editor('leaver@example.com');
+        $this->actingAs($leaver)->postJson($this->url('team/leave'))->assertNoContent();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.team.member_left', 'actor_user_id' => $leaver->id]);
+    }
+
+    public function test_transfer_requires_exact_name_and_is_audited(): void
+    {
+        $editor = $this->editor();
+        $this->actingAs($this->owner)->postJson($this->url('team/transfer'), ['user' => $editor->ulid, 'confirm_name' => 'wrong'])
+            ->assertUnprocessable()->assertJsonValidationErrors('confirm_name', 'error.details');
+        $outsider = $this->googleUser('outsider@example.com');
+        $this->actingAs($this->owner)->postJson($this->url('team/transfer'), ['user' => $outsider->ulid, 'confirm_name' => $this->supplier->name])
+            ->assertUnprocessable();
+
+        $this->actingAs($this->owner)->postJson($this->url('team/transfer'), ['user' => $editor->ulid, 'confirm_name' => $this->supplier->name])->assertNoContent();
+        $this->assertSame(SupplierMemberRole::Owner, $this->supplier->members()->whereKey($editor->id)->first()->pivot->role);
+        $this->assertSame(SupplierMemberRole::Editor, $this->supplier->members()->whereKey($this->owner->id)->first()->pivot->role);
+        $log = AuditLog::where('action', 'supplier.team.ownership_transferred')->sole();
+        $this->assertSame($this->owner->id, $log->actor_user_id);
+        $this->assertSame(['from' => $this->owner->ulid, 'from_name' => $this->owner->name, 'to' => $editor->ulid, 'to_name' => $editor->name], $log->changes);
+        $this->assertSame(1, $this->owner->notifications()->where('data->type', 'team.ownership_transferred')->count());
+
+        // The previous owner is now an editor and lost billing.
+        $this->actingAs($this->owner)->postJson($this->url('billing/cancel'))->assertForbidden();
+    }
+
+    public function test_activity_log_is_scoped_to_the_business(): void
+    {
+        $this->tokenFor('mine@example.com');
+        $other = $this->publicSupplier(attributes: ['name' => 'Other Business']);
+        $otherOwner = $this->memberOf($other);
+        $otherOwner->assignRole('supplier');
+        $this->actingAs($otherOwner)->postJson("/api/v1/supplier/businesses/{$other->ulid}/team/invites", ['email' => 'theirs@example.com']);
+
+        $this->actingAs($this->owner)->getJson($this->url('team/activity'))->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.action', 'supplier.team.invite_created')
+            ->assertJsonPath('data.0.details.email', 'mine@example.com')->assertJsonPath('data.0.actor', $this->owner->name);
+    }
+
+    private function setTeamLimit(int $max): void
+    {
+        $feature = SubscriptionFeature::where('feature_key', 'team.max_members')->firstOrFail();
+        $free = SubscriptionPlan::where('is_default', true)->firstOrFail();
+        SubscriptionLimit::where('subscription_plan_id', $free->id)->where('subscription_feature_id', $feature->id)->update(['value' => (string) $max]);
+        app(EntitlementService::class)->flush();
+    }
+
+    private function url(string $path): string
+    {
+        return rtrim("/api/v1/supplier/businesses/{$this->supplier->ulid}/{$path}", '/');
+    }
+
+    private function invite(string $email): TestResponse
+    {
+        return $this->actingAs($this->owner)->postJson($this->url('team/invites'), ['email' => $email]);
+    }
+
+    private function tokenFor(string $email): string
+    {
+        return Str::afterLast($this->invite($email)->assertCreated()->json('data.link'), '/');
+    }
+
+    private function googleUser(string $email): User
+    {
+        return User::factory()->create(['email' => $email, 'google_id' => (string) Str::uuid(), 'email_verified_at' => now()]);
+    }
+
+    private function editor(string $email = 'editor@example.com'): User
+    {
+        $user = $this->googleUser($email);
+        $user->assignRole('supplier');
+        $this->supplier->members()->attach($user->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]);
+
+        return $user;
+    }
+}

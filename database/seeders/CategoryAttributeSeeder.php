@@ -127,6 +127,14 @@ class CategoryAttributeSeeder extends Seeder
             'minimum-order' => ['Minimum order', 'integer', false, 'pcs', [], 'service'],
             'lead-time' => ['Days needed to make', 'integer', false, 'days', [], 'service'],
         ],
+        'transportation' => [
+            'specialty' => ['Vehicle type', 'multi', true, null, [
+                'car' => 'Car', 'van' => 'Van', 'coaster-bus' => 'Coaster or bus', 'bridal-car' => 'Bridal car',
+            ]],
+            'with-driver' => ['With driver', 'boolean', true, null, []],
+            'fuel-included' => ['Fuel included', 'boolean', false, null, []],
+            'passengers' => ['Passengers per vehicle', 'integer', false, 'pax', [], 'service'],
+        ],
     ];
 
     public function run(): void
@@ -135,26 +143,35 @@ class CategoryAttributeSeeder extends Seeder
 
         foreach (self::ATTRIBUTES as $slug => $attributes) {
             $category = $categories->get($slug);
-            if ($category === null) {
-                continue;
+            if ($category !== null) {
+                self::seedCategory($category, $attributes);
             }
-            $position = 0;
-            foreach ($attributes as $key => $definition) {
-                [$label, $type, $filterable, $unit, $options] = $definition;
-                $scope = $definition[5] ?? 'supplier';
-                $position += 10;
-                /** @var CategoryAttribute $attribute */
-                $attribute = $category->categoryAttributes()->firstOrCreate(['key' => $key], [
-                    'label' => $label, 'scope' => $scope, 'value_type' => $type, 'unit' => $unit,
-                    'is_filterable' => $filterable, 'sort_order' => $position, 'is_active' => true,
+        }
+    }
+
+    /**
+     * One category's definitions; also used by data migrations that add a category to existing installs.
+     *
+     * @param  array<string, array<int, mixed>>  $attributes
+     */
+    public static function seedCategory(SupplierCategory $category, array $attributes): void
+    {
+        $position = 0;
+        foreach ($attributes as $key => $definition) {
+            [$label, $type, $filterable, $unit, $options] = $definition;
+            $scope = $definition[5] ?? 'supplier';
+            $position += 10;
+            /** @var CategoryAttribute $attribute */
+            $attribute = $category->categoryAttributes()->firstOrCreate(['key' => $key], [
+                'label' => $label, 'scope' => $scope, 'value_type' => $type, 'unit' => $unit,
+                'is_filterable' => $filterable, 'sort_order' => $position, 'is_active' => true,
+            ]);
+            $optionPosition = 0;
+            foreach ($options as $optionKey => $optionLabel) {
+                $optionPosition += 10;
+                $attribute->options()->firstOrCreate(['key' => $optionKey], [
+                    'label' => $optionLabel, 'sort_order' => $optionPosition, 'is_active' => true,
                 ]);
-                $optionPosition = 0;
-                foreach ($options as $optionKey => $optionLabel) {
-                    $optionPosition += 10;
-                    $attribute->options()->firstOrCreate(['key' => $optionKey], [
-                        'label' => $optionLabel, 'sort_order' => $optionPosition, 'is_active' => true,
-                    ]);
-                }
             }
         }
     }

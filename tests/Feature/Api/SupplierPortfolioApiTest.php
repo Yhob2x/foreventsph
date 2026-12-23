@@ -180,16 +180,16 @@ class SupplierPortfolioApiTest extends TestCase
 
     public function test_stored_items_including_hidden_ones_stop_at_twice_the_plan_limit(): void
     {
-        for ($i = 0; $i < 23; $i++) {
+        for ($i = 0; $i < 43; $i++) {
             $this->item('hidden');
         }
 
-        $this->actingAs($this->owner)->postJson($this->url(), $this->uploadPayload())->assertCreated(); // 24 = 2 × 12
-        $message = 'You can keep up to 24 photos and videos, including hidden ones. Delete some to add more.';
+        $this->actingAs($this->owner)->postJson($this->url(), $this->uploadPayload())->assertCreated(); // 44 = 2 × (12 portfolio + 10 catalog)
+        $message = 'You can keep up to 44 photos and videos, including hidden ones. Delete some to add more.';
         $this->postJson($this->url(), $this->uploadPayload())->assertUnprocessable()->assertJsonPath('error.details.image.0', $message);
         $this->postJson($this->url('/videos'), ['url' => 'https://youtu.be/dQw4w9WgXcQ', 'rights_attested' => '1'])
             ->assertUnprocessable()->assertJsonPath('error.details.url.0', $message);
-        $this->assertSame(24, PortfolioItem::where('supplier_id', $this->supplier->id)->count());
+        $this->assertSame(44, PortfolioItem::where('supplier_id', $this->supplier->id)->count());
     }
 
     public function test_showing_a_hidden_photo_is_refused_when_the_plan_is_full(): void

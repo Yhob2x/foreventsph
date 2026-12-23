@@ -84,6 +84,17 @@ return [
         ],
         'categories' => ['sounds-lights', 'rentals', 'videography'],
     ],
+    'premium-trade-fleet-sheet' => [
+        'name' => 'Fleet Sheet',
+        'description' => 'A navy product sheet with four vehicle photos and a list of what you drive.',
+        'tier' => 'premium', 'collection' => 'signature', 'purpose' => 'service', 'composition' => 'catalogue_sheet',
+        'look' => ['paper' => '#F4F7FA', 'ink' => '#10233A', 'muted' => '#4B5D70', 'accent' => '#C9821A', 'soft' => '#DDE6EF', 'font' => 'Anton-Regular'],
+        'copy' => [
+            'headline' => 'Get everyone there', 'subline' => 'Vehicles for the couple, the family and your guests.',
+            'details' => ['Bridal car', 'Vans', 'Coaster or bus', 'Pick-up and drop-off'], 'cta' => 'Ask about your date',
+        ],
+        'categories' => ['transportation'],
+    ],
     'premium-trade-gift-tags' => [
         'name' => 'Gift Tags',
         'description' => 'Your souvenirs shown as paper tags hanging from a cord.',

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { api, toApiError } from '@/lib/api'
+import { API_BASE, api, toApiError } from '@/lib/api'
 
 const count = z.number().int().nonnegative()
 const periodSchema = z.object({
@@ -12,8 +12,16 @@ const periodSchema = z.object({
 })
 const statsSchema = z.object({
   days: z.number().int(),
+  // analytics.level of the plan; the server leaves out what the level does not include (audit R9).
+  level: z.string(),
   current: periodSchema,
-  previous: periodSchema,
+  // Standard and advanced only.
+  previous: periodSchema.nullable(),
+  // One row per Manila day of the period, zeros included.
+  daily: z.array(z.object({ date: z.string(), profile_views: count, contact_clicks: count })),
+  // Standard and advanced only. Item views are all-time totals (per-day item views are not kept).
+  top_work: z.array(z.object({ id: z.string(), caption: z.string().nullable(), views: count, appreciations: count })).nullable(),
+  inquiries_by_package: z.array(z.object({ package: z.string().nullable(), inquiries: count })).nullable(),
   saves: count,
   appreciations: count,
   // Null until the sample reaches the minimum (BR-275); refreshed nightly.
@@ -31,3 +39,6 @@ export async function getSupplierStats(id: string, days = 30): Promise<SupplierS
     throw toApiError(error)
   }
 }
+
+/** Daily numbers for the last year as CSV (advanced plans; the server checks the plan). */
+export const statsCsvUrl = (id: string) => `${API_BASE}/supplier/businesses/${encodeURIComponent(id)}/stats.csv`

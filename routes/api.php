@@ -59,6 +59,8 @@ use App\Http\Controllers\Api\Supplier\ProposalController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Supplier\StatsController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
+use App\Http\Controllers\Api\Supplier\TeamController;
+use App\Http\Controllers\Api\SupplierInviteController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\EventTypeController;
 use App\Http\Controllers\Api\Taxonomy\LocationController;
@@ -133,7 +135,10 @@ Route::prefix('v1')
             Route::delete('/me/favorites/{supplier:slug}', [FavoriteController::class, 'destroy'])->withTrashed()->middleware('throttle:favorites')->name('me.favorites.destroy');
             Route::put('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'update'])->middleware('throttle:appreciations')->name('me.appreciations.update');
             Route::delete('/me/appreciations/{item:ulid}', [PortfolioAppreciationController::class, 'destroy'])->middleware('throttle:appreciations')->name('me.appreciations.destroy');
+            // Team invite links (audit R13): any signed-in account; the service checks the Google email.
+            Route::post('/supplier-invites/{token}/accept', [SupplierInviteController::class, 'accept'])->middleware('throttle:10,1')->name('supplier-invites.accept');
         });
+        Route::get('/supplier-invites/{token}', [SupplierInviteController::class, 'show'])->middleware('throttle:30,1')->name('supplier-invites.show');
 
         // Event requests (WP-2.5): customers only. No supplier sees a request until Phase 3 matching (PRD Q-03).
         Route::prefix('me/event-requests')->name('me.event-requests.')
@@ -178,6 +183,7 @@ Route::prefix('v1')
                 Route::put('/{supplier:ulid}/attributes', [AttributeController::class, 'update'])->name('attributes.update');
                 Route::get('/{supplier:ulid}/entitlements', EntitlementController::class)->name('entitlements');
                 Route::get('/{supplier:ulid}/stats', StatsController::class)->name('stats');
+                Route::get('/{supplier:ulid}/stats.csv', [StatsController::class, 'csv'])->name('stats.csv');
                 // Plan and manual payments (WP-4.2).
                 Route::get('/{supplier:ulid}/billing', [BillingController::class, 'show'])->name('billing.show');
                 Route::post('/{supplier:ulid}/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
@@ -238,6 +244,14 @@ Route::prefix('v1')
                 Route::post('/{supplier:ulid}/albums/{album}/collaborators', [AlbumCollaboratorController::class, 'store'])->middleware('throttle:30,1')->name('albums.collaborators.store');
                 Route::delete('/{supplier:ulid}/albums/{album}/collaborators/{collaborator}', [AlbumCollaboratorController::class, 'destroy'])->name('albums.collaborators.destroy');
                 Route::get('/{supplier:ulid}/collaborator-search', [AlbumCollaboratorController::class, 'search'])->name('collaborators.search');
+                // Team members (audit R13): owners manage, editors view and can leave.
+                Route::get('/{supplier:ulid}/team', [TeamController::class, 'index'])->name('team.index');
+                Route::post('/{supplier:ulid}/team/invites', [TeamController::class, 'invite'])->middleware('throttle:10,60')->name('team.invites.store');
+                Route::delete('/{supplier:ulid}/team/invites/{invite}', [TeamController::class, 'revoke'])->name('team.invites.destroy');
+                Route::delete('/{supplier:ulid}/team/members/{member}', [TeamController::class, 'remove'])->name('team.members.destroy');
+                Route::post('/{supplier:ulid}/team/leave', [TeamController::class, 'leave'])->name('team.leave');
+                Route::post('/{supplier:ulid}/team/transfer', [TeamController::class, 'transfer'])->middleware('throttle:10,60')->name('team.transfer');
+                Route::get('/{supplier:ulid}/team/activity', [TeamController::class, 'activity'])->name('team.activity');
                 Route::get('/{supplier:ulid}/collaborations', [CollaborationController::class, 'index'])->name('collaborations.index');
                 Route::post('/{supplier:ulid}/collaborations/{collaborator}/{action}', [CollaborationController::class, 'respond'])
                     ->whereIn('action', ['accept', 'decline', 'leave'])->name('collaborations.respond');

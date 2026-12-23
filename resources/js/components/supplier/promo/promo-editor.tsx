@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { fieldClass } from '@/components/supplier/field-class'
 import { DeleteDesignDialog, LockedNote } from '@/components/supplier/promo/design-list'
+import { PromoCaption } from '@/components/supplier/promo/promo-caption'
 import { PromoDiscount } from '@/components/supplier/promo/promo-discount'
 import { PremiumPanel } from '@/components/supplier/promo/premium'
 import { PromoPreview, ShapePicker } from '@/components/supplier/promo/promo-preview'
@@ -14,8 +15,9 @@ import { Label } from '@/components/ui/label'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { toApiError, type ApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
+import { supplierShareUrl } from '@/lib/public/share'
 import {
-  cleanContent, createDesign, designPreviewUrl, exportDesign, getDesign, getTemplate, promoKeys, ratioOf, updateDesign,
+  buildCaption, cleanContent, createDesign, designPreviewUrl, exportDesign, getDesign, getTemplate, promoKeys, ratioOf, updateDesign,
   type GoTo, type PromoContent, type PromoDesign, type PromoFormat, type PromoRatioKey, type PromoStudio, type PromoTemplate,
 } from '@/lib/supplier/promo-api'
 import { downloadBlob } from '@/lib/supplier/share-card'
@@ -374,6 +376,11 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
             <Switch label="Show contact details" on={content.show_contact} onChange={(on) => change({ show_contact: on })} hint={profile.contacts.join(' · ')} blocked={profile.contacts.length === 0 && 'Your profile has no public phone, Facebook Page or email yet.'} />
             <Switch label="Show QR code" on={content.show_qr} onChange={(on) => change({ show_qr: on })} hint="Opens your public profile." blocked={!profile.public && 'Your profile is not public yet.'} />
           </fieldset>
+
+          <PromoCaption built={buildCaption({
+            headline: can('headline') ? content.headline : null, subline: can('subline') ? content.subline : null, price: can('price') ? content.price : null,
+            name: profile.name, category: studio.categories[0]?.name ?? null, town: profile.town, url: profile.public ? supplierShareUrl(slug) : null,
+          })} />
 
           <div className="sticky bottom-0 z-10 -mx-1 grid gap-2 border-t border-border bg-background px-1 py-3">
             {error && <FormAlert error={error} />}

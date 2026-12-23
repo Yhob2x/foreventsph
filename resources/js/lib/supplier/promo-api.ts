@@ -4,7 +4,7 @@ import { api, ApiError, toApiError } from '@/lib/api'
 
 /** Promo Studio (WP-2.15). The server draws every picture and checks the plan; this only asks for it. */
 const named = z.object({ slug: z.string(), name: z.string() })
-const ratioKey = z.enum(['square', 'portrait', 'landscape'])
+const ratioKey = z.enum(['square', 'portrait', 'landscape', 'story'])
 const formatKey = z.enum(['png', 'jpg'])
 const text = z.string().nullable().default(null)
 const contentSchema = z.object({
@@ -26,7 +26,7 @@ export const studioSchema = z.object({
   categories: z.array(named),
   photos: z.array(z.object({ id: z.string(), url: z.string(), srcset: z.string().nullish(), alt: z.string().nullable() })),
   offers: z.array(offerSchema),
-  profile: z.object({ public: z.boolean(), has_logo: z.boolean(), contacts: z.array(z.string()) }),
+  profile: z.object({ name: z.string().default(''), town: text, public: z.boolean(), has_logo: z.boolean(), contacts: z.array(z.string()) }),
   limits: z.object({
     headline: z.number(), subline: z.number(), body: z.number(), price: z.number(), cta: z.number(),
     details: z.number(), detail_length: z.number(),
@@ -63,7 +63,7 @@ type DesignInput = { name: string; ratio: PromoRatioKey; content: PromoContent }
 export type StudioPlace = Partial<Record<'template' | 'new' | 'shape' | 'design' | 'view' | 'q', string>>
 export type GoTo = (place: StudioPlace, options?: { replace?: boolean }) => void
 
-export const RATIO_LABEL: Record<PromoRatioKey, string> = { square: 'Square', portrait: 'Portrait', landscape: 'Landscape' }
+export const RATIO_LABEL: Record<PromoRatioKey, string> = { square: 'Square', portrait: 'Portrait', landscape: 'Landscape', story: 'Story' }
 export const ratioOf = (template: PromoTemplate, key?: string | null) => template.ratios.find((ratio) => ratio.key === key) ?? template.ratios[0]
 export const formatDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value))
 
@@ -75,6 +75,34 @@ export function cleanContent(content: PromoContent): PromoContent {
     headline: trim(content.headline), subline: trim(content.subline), body: trim(content.body), price: trim(content.price), cta: trim(content.cta),
     details: content.details.map((line) => line.trim()).filter(Boolean),
   }
+}
+
+type CaptionSource = {
+  headline: string | null; subline: string | null; price: string | null
+  name: string; category: string | null; town: string | null
+  /** The public profile link, or null while the profile is not public. */
+  url: string | null
+}
+
+/** "Kabankalan City" → "Kabankalan", "Hair & Makeup" → "HairMakeup". */
+const tagWord = (text: string) => text.replace(/\bcity\b/gi, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  .map((word) => word[0].toUpperCase() + word.slice(1)).join('')
+
+/**
+ * A Facebook caption from the design's own texts and the real profile: no AI and no claims the supplier did not write.
+ * Hashtags come from the town and main category only (the market is Negros).
+ */
+export function buildCaption({ headline, subline, price, name, category, town, url }: CaptionSource): string {
+  const place = town ? tagWord(town) : ''
+  const trade = category ? tagWord(category) : ''
+  const tags = [...new Set([place && `#${place}Events`, trade && `#${place || 'Negros'}${trade}`, '#NegrosEvents'].filter(Boolean))]
+  const who = [name.trim(), [category, town && `in ${town}`].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
+  const blocks = [
+    [headline, subline, price].map((line) => line?.trim()).filter(Boolean).join('\n'),
+    [who, url && `See our work and send us an inquiry on foreventsPh: ${url}`].filter(Boolean).join('\n'),
+    tags.join(' '),
+  ]
+  return blocks.filter(Boolean).join('\n\n')
 }
 
 const base = (business: string) => `/supplier/businesses/${encodeURIComponent(business)}/promo`

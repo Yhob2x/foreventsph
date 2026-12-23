@@ -40,6 +40,11 @@ vi.mock('@/lib/supplier/attributes-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/attributes-api')>()
   return { ...actual, getAttributes: vi.fn(async () => []) }
 })
+// Unmocked, its real request fails late under load and adds a second alert.
+vi.mock('@/lib/supplier/collaborators-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supplier/collaborators-api')>()
+  return { ...actual, getCollaborations: vi.fn(async () => []) }
+})
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
   return {
@@ -186,6 +191,15 @@ describe('supplier portfolio', () => {
     })
     renderRoute('/supplier/test-supplier/photos')
     expect(await screen.findByRole('link', { name: 'see plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
+  })
+
+  it('shows the catalog item photo allowance once the business uses it, with its own limit note', async () => {
+    const entitlements = await supplier.getEntitlements(businessId)
+    supplier.getEntitlements.mockResolvedValue({ ...entitlements, limits: { ...entitlements.limits, catalog_photos: { max: 10, used: 10 } } })
+    renderRoute('/supplier/test-supplier/photos')
+
+    expect(await screen.findByText(/of 10 catalog item photos used/)).toBeInTheDocument()
+    expect(screen.getByText(/You've used all 10 catalog item photo spaces/)).toBeInTheDocument()
   })
 
   it('treats a limit of 0 as a limit, not as unlimited', async () => {

@@ -47,6 +47,8 @@ const offerSchema = z.object({
   limits: z.object({
     // Left out when the plan has no value for it; null means unlimited.
     portfolio_photos: z.number().nullable().optional(),
+    catalog_photos: z.number().nullable().optional(),
+    team_members: z.number().nullable().optional(),
     service_areas: z.number().nullable().optional(),
     analytics_level: z.string(),
     featured_eligible: z.boolean(),
@@ -108,11 +110,16 @@ export const manilaDate = (value: string) => DATE.format(new Date(/^\d{4}-\d{2}-
 
 const HISTORY: Record<string, string> = { basic: 'Dashboard: last 30 days', standard: 'Dashboard: up to 90 days', advanced: 'Dashboard: up to 1 year' }
 
-/** The plan's real, enforced differences only (portfolio, service areas, dashboard history, featured eligibility, promo templates). */
+/** A missing limit is left out; null means unlimited. */
+const limitLine = (label: string, value: number | null | undefined) => (value === undefined ? [] : [`${label}: ${value ?? 'Unlimited'}`])
+
+/** The plan's real, enforced differences only (photos, team, service areas, dashboard history, featured eligibility, promo templates). */
 export function planFeatures(limits: PlanOffer['limits']): string[] {
   return [
-    ...(limits.portfolio_photos === undefined ? [] : [`Portfolio photos: ${limits.portfolio_photos ?? 'Unlimited'}`]),
-    ...(limits.service_areas === undefined ? [] : [`Service areas: ${limits.service_areas ?? 'Unlimited'}`]),
+    ...limitLine('Portfolio photos', limits.portfolio_photos),
+    ...limitLine('Catalog item photos', limits.catalog_photos),
+    ...limitLine('Team members', limits.team_members),
+    ...limitLine('Service areas', limits.service_areas),
     HISTORY[limits.analytics_level] ?? HISTORY.basic,
     ...(limits.featured_eligible ? ['Can be featured on search pages'] : []),
     ...(limits.premium_templates ? ['All premium templates in Promo Studio'] : []),

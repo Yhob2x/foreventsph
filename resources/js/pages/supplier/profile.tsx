@@ -34,6 +34,7 @@ import { SupplierPlanPage } from '@/pages/supplier/plan'
 import { SupplierPortfolioPage } from '@/pages/supplier/portfolio'
 import { SupplierPromoPage } from '@/pages/supplier/promo'
 import { SupplierServicesPackagesPage } from '@/pages/supplier/services-packages'
+import { SupplierTeamPage } from '@/pages/supplier/team'
 import { SupplierVerificationPage } from '@/pages/supplier/verification'
 import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
 
@@ -48,6 +49,7 @@ const TABS = [
   { label: 'Verification', path: '/verification' },
   { label: 'Dashboard', path: '/dashboard' },
   { label: 'Plan', path: '/plan' },
+  { label: 'Team', path: '/team' },
 ]
 
 /** Tab pages that open under the profile header, keyed by the URL segment after the slug. */
@@ -60,6 +62,7 @@ const TAB_PAGES: Record<string, ComponentType> = {
   verification: SupplierVerificationPage,
   dashboard: SupplierOverviewPage,
   plan: SupplierPlanPage,
+  team: SupplierTeamPage,
 }
 
 function AddRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {

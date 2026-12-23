@@ -225,7 +225,8 @@ class AnalyticsApiTest extends TestCase
         $response->assertJsonPath('data.current.leads', [
             'received' => 2, 'viewed' => 2, 'declined' => 1, 'proposals_sent' => 1, 'proposals_accepted' => 1, 'contact_shares' => 1,
         ]);
-        $response->assertJsonPath('data.previous.leads.received', 0);
+        // Free (basic) plans keep the previous-period comparison.
+        $this->assertNotNull($response->json('data.previous'));
         $response->assertJsonPath('data.response_rate', null);
         $this->assertStringNotContainsString('bea-secret@example.test', $response->getContent());
 

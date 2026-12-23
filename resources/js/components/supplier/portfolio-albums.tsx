@@ -237,6 +237,7 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
             <option value="">Not specified</option>
             {(services.data ?? []).map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
           </select>
+          {form.service && <p className="text-xs text-muted-foreground">Photos in this album count as catalog item photos, not portfolio photos.</p>}
         </div>
         <div className="grid gap-1.5 sm:col-span-2">
           <Label htmlFor="album-layout">Layout</Label>
@@ -244,7 +245,7 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
             <option value="gallery">Gallery</option>
             <option value="pairs">Before &amp; after</option>
           </select>
-          {form.layout === 'pairs' && <p className="text-xs text-muted-foreground">Photos show in pairs, in album order: the 1st is “Before”, the 2nd “After”, and so on.</p>}
+          {form.layout === 'pairs' && <p className="text-xs text-muted-foreground">Photos show in pairs, in album order: the 1st is “Before”, the 2nd “After”, and so on. Each pair counts as one photo toward your plan.</p>}
         </div>
         {tagFields.map((field) => (
           <div key={field.key} className="grid gap-1.5 sm:col-span-2">

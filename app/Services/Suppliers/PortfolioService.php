@@ -2,6 +2,7 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\AlbumLayout;
 use App\Enums\MediaCollection;
 use App\Enums\MediaProcessingStatus;
 use App\Enums\MediaVisibility;
@@ -19,6 +20,7 @@ use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -152,19 +154,23 @@ final class PortfolioService
                 ]);
             }
 
-            // Showing a photo the supplier hid uses a cap slot again: check it under the same lock.
-            if ($item->visibility === PortfolioItemVisibility::Hidden && ($changes['visibility'] ?? null) === PortfolioItemVisibility::Visible->value) {
-                $this->assertUnderPhotoCap($locked, 'visibility', 'Your plan allows {limit} visible photos. Hide or delete another photo first.');
-            }
-
             $item->fill($changes);
-            if ($item->isDirty('portfolio_album_id')) {
+            // Showing a photo the supplier hid, or moving it to another album, can use a cap slot: checked under the same lock.
+            $shown = $item->getOriginal('visibility') === PortfolioItemVisibility::Hidden && $item->visibility === PortfolioItemVisibility::Visible;
+            $moved = $item->isDirty('portfolio_album_id');
+            $usageBefore = $shown || $moved ? $this->photoUsage($locked) : null;
+            if ($moved) {
                 $this->clearCovers($item);
             }
             $dirty = array_keys($item->getDirty());
             $wasVisible = $item->getOriginal('visibility') === PortfolioItemVisibility::Visible;
             if ($dirty !== []) {
                 $item->save();
+                if ($usageBefore !== null) {
+                    $moved
+                        ? $this->assertCapsAllow($locked, $usageBefore, 'album')
+                        : $this->assertCapsAllow($locked, $usageBefore, 'visibility', 'Your plan allows {limit} visible photos. Hide or delete another photo first.');
+                }
                 // A photo the supplier hides leaves the public disk, so a link someone already has stops working
                 // (for example after a client withdraws consent). A photo an admin removed stays offline.
                 if (in_array('visibility', $dirty, true) && $item->moderation_status !== ModerationStatus::Removed) {
@@ -233,16 +239,14 @@ final class PortfolioService
     }
 
     /**
-     * After the plan changes (§10.4, WP-4.2): in sort order, the first {limit} photos that use the cap are visible and the
-     * rest of the visible ones become hidden_by_plan. Nothing is deleted; plan-hidden photos come back when the limit
-     * allows. Call inside the transaction, after locking the supplier row.
+     * After the plan changes (§10.4, WP-4.2): in sort order, the photos that fit each cap (portfolio photos, and
+     * catalog item photos in service-linked albums) are visible and the rest of the visible ones become
+     * hidden_by_plan. Nothing is deleted; plan-hidden photos come back when the limit allows. Call inside the
+     * transaction, after locking the supplier row.
      */
     public function applyPhotoCap(Supplier $locked): void
     {
-        $limit = $this->entitlements->limit($locked, 'portfolio.max_photos');
-        $items = $locked->portfolioItems()->countsTowardPhotoCap()->orderBy('sort_order')->orderBy('id')->get(['id', 'visibility']);
-        $keep = $limit === null ? $items : $items->take($limit);
-        $over = $limit === null ? collect() : $items->slice($limit);
+        ['keep' => $keep, 'over' => $over] = $this->walkCaps($locked, $this->capLimits($locked));
 
         $restore = $keep->where('visibility', PortfolioItemVisibility::HiddenByPlan)->pluck('id');
         $hide = $over->where('visibility', PortfolioItemVisibility::Visible)->pluck('id');
@@ -254,11 +258,81 @@ final class PortfolioService
         }
     }
 
-    /** Call inside the transaction, after locking the supplier row (invariant I-03). */
+    /**
+     * Photo slots in use per cap; a before/after pair counts as one.
+     *
+     * @return array{portfolio: int, catalog: int}
+     */
+    public function photoUsage(Supplier $supplier): array
+    {
+        return $this->walkCaps($supplier, ['portfolio' => null, 'catalog' => null])['used'];
+    }
+
+    /** @return array{portfolio: ?int, catalog: ?int} */
+    public function capLimits(Supplier $supplier): array
+    {
+        return [
+            'portfolio' => $this->entitlements->limit($supplier, 'portfolio.max_photos'),
+            'catalog' => $this->entitlements->limit($supplier, 'catalog.max_photos'),
+        ];
+    }
+
+    /**
+     * Call after saving a change, under the supplier lock: refuses (and so rolls back) a change that adds use to a
+     * full cap. A cap that is already over its limit after a downgrade does not block edits that do not add to it.
+     *
+     * @param  array{portfolio: int, catalog: int}  $before
+     */
+    public function assertCapsAllow(Supplier $locked, array $before, string $field, string $portfolioMessage = 'Your plan allows {limit} portfolio photos.'): void
+    {
+        $after = $this->photoUsage($locked);
+        foreach ($this->capLimits($locked) as $cap => $limit) {
+            if ($limit !== null && $after[$cap] > $before[$cap] && $after[$cap] > $limit) {
+                $message = $cap === 'catalog' ? 'Your plan allows {limit} catalog item photos.' : $portfolioMessage;
+                throw ValidationException::withMessages([$field => str_replace('{limit}', (string) $limit, $message)]);
+            }
+        }
+    }
+
+    /**
+     * Counting items in sort order. Each uses one slot of its cap, except the second photo of a before/after pair
+     * in a `pairs` album. An item is kept while its cap has room; the others are over.
+     *
+     * @param  array{portfolio: ?int, catalog: ?int}  $limits
+     * @return array{used: array{portfolio: int, catalog: int}, keep: Collection<int, PortfolioItem>, over: Collection<int, PortfolioItem>}
+     */
+    private function walkCaps(Supplier $supplier, array $limits): array
+    {
+        $used = ['portfolio' => 0, 'catalog' => 0];
+        $keptInAlbum = [];
+        $keep = collect();
+        $over = collect();
+        $items = $supplier->portfolioItems()->countsTowardPhotoCap()->withCapPool()
+            ->orderBy('portfolio_items.sort_order')->orderBy('portfolio_items.id')->get();
+        foreach ($items as $item) {
+            $cap = (int) $item->cap_catalog === 1 ? 'catalog' : 'portfolio';
+            $album = $item->cap_album_id;
+            $cost = $item->cap_layout === AlbumLayout::Pairs->value && ($keptInAlbum[$album] ?? 0) % 2 === 1 ? 0 : 1;
+            if ($limits[$cap] !== null && $limits[$cap] < $used[$cap] + $cost) {
+                $over->push($item);
+
+                continue;
+            }
+            $used[$cap] += $cost;
+            if ($album !== null) {
+                $keptInAlbum[$album] = ($keptInAlbum[$album] ?? 0) + 1;
+            }
+            $keep->push($item);
+        }
+
+        return ['used' => $used, 'keep' => $keep, 'over' => $over];
+    }
+
+    /** New uploads and videos are loose items, so they use the portfolio cap. Call after locking the supplier row (I-03). */
     private function assertUnderPhotoCap(Supplier $locked, string $field, string $message): void
     {
         $limit = $this->entitlements->limit($locked, 'portfolio.max_photos');
-        if ($limit !== null && $locked->portfolioItems()->countsTowardPhotoCap()->count() >= $limit) {
+        if ($limit !== null && $this->photoUsage($locked)['portfolio'] >= $limit) {
             throw ValidationException::withMessages([$field => str_replace('{limit}', (string) $limit, $message)]);
         }
     }
@@ -266,9 +340,9 @@ final class PortfolioService
     /** Photos the supplier hid do not use the cap, so stored items (any visibility) get their own ceiling. */
     private function assertUnderStorageCap(Supplier $locked, string $field): void
     {
-        $limit = $this->entitlements->limit($locked, 'portfolio.max_photos');
-        // Twice the plan's photo limit: room to hide and swap photos, not unbounded storage.
-        $total = $limit === null ? null : 2 * $limit;
+        $limits = $this->capLimits($locked);
+        // Twice the plan's portfolio and catalog photo limits together: room to hide and swap photos, not unbounded storage.
+        $total = in_array(null, $limits, true) ? null : 2 * array_sum($limits);
         if ($total !== null && $locked->portfolioItems()->count() >= $total) {
             throw ValidationException::withMessages([$field => "You can keep up to {$total} photos and videos, including hidden ones. Delete some to add more."]);
         }

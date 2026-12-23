@@ -34,11 +34,11 @@ class ReferenceSeedTest extends TestCase
 
         $this->assertSame(['admin', 'customer', 'super_admin', 'supplier'], Role::orderBy('name')->pluck('name')->all());
         $this->assertSame(19, Permission::count());
-        $this->assertSame(12, SupplierCategory::count());
+        $this->assertSame(13, SupplierCategory::count());
         $this->assertSame(7, EventType::count());
         $this->assertSame(4, ConsentText::count());
         $this->assertSame(7, PlatformSetting::count());
-        $this->assertSame(7, SubscriptionFeature::count());
+        $this->assertSame(9, SubscriptionFeature::count());
 
         // No fabricated content: no users, no suppliers.
         $this->assertSame(0, User::count());
@@ -61,12 +61,14 @@ class ReferenceSeedTest extends TestCase
 
         $this->assertSame([
             'analytics.level' => 'basic',
+            'catalog.max_photos' => '10',
             'featured.eligible' => 'false',
             'inquiries.direct' => 'true',
             'leads.matching' => 'true',
             'portfolio.max_photos' => '12',
             'promo.premium_templates' => 'false',
             'service_areas.max' => '3',
+            'team.max_members' => '1',
         ], $limits);
         foreach (['pro', 'premium'] as $code) {
             $this->assertSame('true', SubscriptionPlan::where('code', $code)->sole()->limits()->whereRelation('feature', 'feature_key', 'promo.premium_templates')->value('value'), $code);

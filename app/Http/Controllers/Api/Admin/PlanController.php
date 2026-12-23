@@ -106,7 +106,7 @@ class PlanController extends Controller
                 $changes["limits.{$key}"] = ['before' => $limit->value, 'after' => $value];
                 $limit->value = $value;
                 $limit->save();
-                $limitsChanged = $limitsChanged || $key === 'portfolio.max_photos';
+                $limitsChanged = $limitsChanged || in_array($key, ['portfolio.max_photos', 'catalog.max_photos'], true);
             }
             if ($changes !== []) {
                 $audit->record('plan.updated', $request->user(), $plan, changes: $changes);

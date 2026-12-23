@@ -97,7 +97,11 @@ class BillingController extends Controller
             'premium_templates' => $bool('promo.premium_templates'),
         ];
         // A missing integer limit is left out, not shown as unlimited (null).
-        foreach (['portfolio_photos' => 'portfolio.max_photos', 'service_areas' => 'service_areas.max'] as $name => $key) {
+        $integers = [
+            'portfolio_photos' => 'portfolio.max_photos', 'catalog_photos' => 'catalog.max_photos',
+            'team_members' => 'team.max_members', 'service_areas' => 'service_areas.max',
+        ];
+        foreach ($integers as $name => $key) {
             if (isset($limits[$key])) {
                 $out[$name] = $int($limits[$key]);
             }

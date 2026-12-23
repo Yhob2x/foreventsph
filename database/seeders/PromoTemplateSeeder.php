@@ -43,7 +43,7 @@ class PromoTemplateSeeder extends Seeder
             $row->forceFill([
                 'seed_key' => $key,
                 'promo_collection_id' => $collections[$template['collection']] ?? null,
-                'ratios' => $template['ratios'] ?? ['square', 'portrait', 'landscape'],
+                'ratios' => $template['ratios'] ?? ['square', 'portrait', 'landscape', 'story'],
                 'formats' => ['png', 'jpg'],
                 'status' => PromoTemplateStatus::Published,
                 'published_at' => now(),

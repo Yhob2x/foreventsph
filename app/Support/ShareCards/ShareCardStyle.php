@@ -35,6 +35,7 @@ final readonly class ShareCardStyle
             'hair-makeup' => new self(ShareCardTemplate::Luxury, 0.5, 'arch', true, '#8A3F4C', cta: 'View portfolio'),
             'sounds-lights' => new self(ShareCardTemplate::Modern, 0.58, 'slant', false, '#0B6B7A', dark: true),
             'hosts-entertainment' => new self(ShareCardTemplate::Bold, 0.56, 'slant', false, '#B3261E', dark: true),
+            'transportation' => new self(ShareCardTemplate::Modern, 0.58, 'slant', true, '#1F4E79'),
             default => match ($category?->presentation?->value) {
                 'menu' => new self(ShareCardTemplate::Minimalist, 0.54, 'rounded', true, '#A8401C'),
                 'performer' => new self(ShareCardTemplate::Bold, 0.56, 'slant', false, '#B3261E', dark: true),

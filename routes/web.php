@@ -39,6 +39,9 @@ Route::inertia('/privacy', 'privacy')->name('privacy');
 Route::inertia('/sign-in', 'auth/sign-in')->name('sign-in');
 Route::inertia('/supplier/login', 'supplier/login')->name('supplier.login');
 Route::inertia('/supplier/register', 'supplier/login')->name('supplier.register');
+// Team invite links (audit R13): open to guests and customers; accepting needs the invited Google account.
+Route::get('/supplier/invite/{token}', fn (string $token) => inertia('supplier/invite', ['token' => $token]))
+    ->where('token', '[A-Za-z0-9]{48}')->name('supplier.invite');
 Route::inertia('/admin/login', 'admin/login')->name('admin.login');
 Route::inertia('/forgot-password', 'auth/forgot-password')->name('password.request');
 Route::inertia('/reset-password', 'auth/reset-password')->name('password.reset.page');
@@ -90,8 +93,10 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
     Route::get('/promo', [PageController::class, 'supplierTab'])->defaults('tab', 'promo');
     // Plan notices link here (WP-4.2).
     Route::get('/plan', [PageController::class, 'supplierTab'])->defaults('tab', 'plan');
+    // Team notices link here (audit R13).
+    Route::get('/team', [PageController::class, 'supplierTab'])->defaults('tab', 'team');
     Route::get('/{slug}/{tab?}', [PageController::class, 'business'])
-        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'plan'])
+        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'plan', 'team'])
         ->name('supplier.business');
 });
 

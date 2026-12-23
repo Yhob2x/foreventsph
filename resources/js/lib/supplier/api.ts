@@ -42,6 +42,9 @@ const entitlementsSchema = z.object({
   limits: z.object({
     service_areas: z.object({ max: z.number().int().nullable(), used: z.number().int() }),
     portfolio_photos: z.object({ max: z.number().int().nullable(), used: z.number().int() }),
+    // Photos in albums linked to a service, and the team size (audit 2026-12-24).
+    catalog_photos: z.object({ max: z.number().int().nullable(), used: z.number().int() }).optional(),
+    team_members: z.object({ max: z.number().int().nullable() }).optional(),
   }),
   features: z.object({
     analytics_level: z.string(),

@@ -19,7 +19,11 @@ use Illuminate\Validation\ValidationException;
 /** Event albums (WP-2.10): every change runs in a transaction under the supplier row lock. */
 final class PortfolioAlbumService
 {
-    public function __construct(private readonly AuditLogger $audit, private readonly AlbumCollaboratorService $collaborators) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly AlbumCollaboratorService $collaborators,
+        private readonly PortfolioService $portfolio,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -62,8 +66,14 @@ final class PortfolioAlbumService
                 $album->forceFill(['cover_portfolio_item_id' => $coverId]);
             }
             $dirty = array_keys($album->getDirty());
+            // Linking a service makes the photos catalog item photos, and the layout decides whether pairs count as one.
+            $capField = $album->isDirty('supplier_service_id') ? 'service' : ($album->isDirty('layout') ? 'layout' : null);
+            $usageBefore = $capField !== null ? $this->portfolio->photoUsage($locked) : null;
             if ($dirty !== []) {
                 $album->save();
+            }
+            if ($usageBefore !== null) {
+                $this->portfolio->assertCapsAllow($locked, $usageBefore, $capField);
             }
             // A new category without new tags keeps only the tags that still apply.
             if (($tags !== null || in_array('supplier_category_id', $dirty, true)) && $this->syncTags($locked, $album, $tags)) {

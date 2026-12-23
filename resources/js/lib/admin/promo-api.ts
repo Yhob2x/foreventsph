@@ -2,7 +2,7 @@ import { AxiosError } from 'axios'
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
 
-const ratioSchema = z.enum(['square', 'portrait', 'landscape'])
+const ratioSchema = z.enum(['square', 'portrait', 'landscape', 'story'])
 const formatSchema = z.enum(['png', 'jpg'])
 const copySchema = z.object({
   headline: z.string().optional(), subline: z.string().optional(), body: z.string().optional(), price: z.string().optional(),

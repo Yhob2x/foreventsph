@@ -6,6 +6,7 @@ import { SupplierLayout } from '@/layouts/supplier-layout'
 export function layoutFor(name: string) {
   if (name === 'supplier/welcome') return null
   if (name.startsWith('admin/') && name !== 'admin/login') return AdminLayout
-  if (name.startsWith('supplier/') && name !== 'supplier/login') return SupplierLayout
+  // Invite links open for guests and customers too (audit R13).
+  if (name.startsWith('supplier/') && name !== 'supplier/login' && name !== 'supplier/invite') return SupplierLayout
   return PublicLayout
 }

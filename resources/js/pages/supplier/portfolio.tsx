@@ -70,6 +70,8 @@ export function SupplierPortfolioPage() {
   // The server counts visible and hidden-by-plan photos; photos the supplier hid do not count.
   const used = entitlementQuery.data?.limits.portfolio_photos.used ?? items.filter((item) => item.visibility !== 'hidden').length
   const full = typeof max === 'number' && used >= max
+  // Photos in albums linked to a service have their own allowance; shown once the business uses it.
+  const catalog = entitlementQuery.data?.limits.catalog_photos
   // "See plans" only when paid plans can be bought, as on the dashboard (UpgradeBand).
   const billingQuery = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active?.id && full })
   const plansOpen = !!billingQuery.data?.payment_instructions && billingQuery.data.plans.some((plan) => !plan.is_default && !plan.is_current)
@@ -183,6 +185,13 @@ export function SupplierPortfolioPage() {
       <SectionCard id="portfolio-upload" title="Add portfolio photos" description="JPEG, PNG, WebP or HEIC, up to 50 MB each. We compress them for the web automatically.">
         <p className="mb-4 text-sm"><strong>{used}</strong> of {max ?? '—'} photos used</p>
         {typeof max === 'number' && max > 0 && <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div>}
+        {catalog && catalog.used > 0 && (
+          <div className="mt-4 mb-2">
+            <p className="mb-2 text-sm"><strong>{catalog.used}</strong> of {catalog.max ?? '—'} catalog item photos used</p>
+            {typeof catalog.max === 'number' && catalog.max > 0 && <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (catalog.used / catalog.max) * 100)}%` }} /></div>}
+            {typeof catalog.max === 'number' && catalog.used >= catalog.max && <p className="mt-2 text-sm text-muted-foreground">You've used all {catalog.max} catalog item photo spaces. Move or remove one in an album linked to a service to add another.</p>}
+          </div>
+        )}
         <p className="mb-5 text-xs text-muted-foreground">Video links count toward this limit too. Photos you hide do not count.</p>
         <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
           <div className="grid gap-1.5">

@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { useNewCounts } from '@/components/supplier/new-counts'
 import { PublishCard } from '@/components/supplier/publish-card'
+import { DailyTrend } from '@/components/supplier/stats/daily-trend'
+import { InquiriesByPackage, TopWork } from '@/components/supplier/stats/plan-insights'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
@@ -12,7 +14,7 @@ import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { resendVerificationEmail } from '@/lib/auth/api'
-import { getSupplierStats, type SupplierStats } from '@/lib/supplier/stats-api'
+import { getSupplierStats, statsCsvUrl, type SupplierStats } from '@/lib/supplier/stats-api'
 import { billingKey, fetchBilling, pesoExact, planDifferences, STATS_DAYS, type Billing } from '@/lib/supplier/billing'
 import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
 
@@ -25,11 +27,18 @@ const INQUIRY_STATUS: [keyof SupplierStats['current']['inquiries'], string][] = 
 
 type Card = { label: string; value: number; previous?: number; detail?: string }
 
-/** "Up 25%" style change, only when there is a previous number to compare with. */
+/** "Up 25% from 8 in the previous 30 days", only when there is a previous number to compare with. */
 function change(value: number, previous: number, days: number) {
   const percent = Math.round(((value - previous) / previous) * 100)
-  if (percent === 0) return `Same as the previous ${days} days`
-  return `${percent > 0 ? 'Up' : 'Down'} ${Math.abs(percent)}% from the previous ${days} days`
+  const before = previous.toLocaleString('en-PH')
+  if (percent === 0) return `Same as the previous ${days} days (${before})`
+  return `${percent > 0 ? 'Up' : 'Down'} ${Math.abs(percent)}% from ${before} in the previous ${days} days`
+}
+
+/** The offered plan that unlocks an analytics level: only while paid plans are offered, the same source as UpgradeBand. */
+function planWith(billing: Billing | undefined, level: string) {
+  if (!billing?.payment_instructions) return undefined
+  return billing.plans.find((plan) => !plan.is_default && plan.limits.analytics_level === level)?.name
 }
 
 const PERIOD_LABEL: Record<number, string> = { 30: '30 days', 90: '90 days', 365: '1 year' }
@@ -38,7 +47,7 @@ const PERIOD_LABEL: Record<number, string> = { 30: '30 days', 90: '90 days', 365
  * Numbers for the chosen period (WP-2.8; periods per plan since WP-4.2). Real recorded data only (BR-278):
  * a card with nothing to show is hidden.
  */
-function PerformanceSection({ businessId, periods }: { businessId: string; periods: number[] }) {
+function PerformanceSection({ businessId, periods, billing }: { businessId: string; periods: number[]; billing?: Billing }) {
   const [chosen, setDays] = useState(30)
   // The server decides the periods; if it refuses a longer one (plan changed), show 30 days.
   const query = useQuery({
@@ -52,24 +61,27 @@ function PerformanceSection({ businessId, periods }: { businessId: string; perio
   if (query.isPending) body = <p role="status" className="text-sm text-muted-foreground">Loading your numbers…</p>
   else if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
   else {
-    const { current, previous, saves, appreciations, response_rate: responseRate } = query.data
+    const { current, saves, appreciations, response_rate: responseRate, daily, level } = query.data
+    const previous = query.data.previous ?? undefined
+    const pro = level === 'basic' ? planWith(billing, 'standard') : undefined
+    const premium = level !== 'advanced' ? planWith(billing, 'advanced') : undefined
     const cards: Card[] = [
-      { label: 'Profile views', value: current.profile_views, previous: previous.profile_views },
-      { label: 'Photo views', value: current.photo_views, previous: previous.photo_views },
-      { label: 'Messenger opens', value: current.contact_clicks, previous: previous.contact_clicks },
+      { label: 'Profile views', value: current.profile_views, previous: previous?.profile_views },
+      { label: 'Photo views', value: current.photo_views, previous: previous?.photo_views },
+      { label: 'Messenger opens', value: current.contact_clicks, previous: previous?.contact_clicks },
       {
         label: 'Inquiries',
         value: current.inquiries.total,
-        previous: previous.inquiries.total,
+        previous: previous?.inquiries.total,
         detail: INQUIRY_STATUS.filter(([key]) => current.inquiries[key] > 0).map(([key, label]) => `${current.inquiries[key]} ${label}`).join(' · '),
       },
       // Leads (WP-3.5): each event counted on the day it happened.
-      { label: 'Leads received', value: current.leads.received, previous: previous.leads.received },
-      { label: 'Leads viewed', value: current.leads.viewed, previous: previous.leads.viewed },
-      { label: 'Leads declined', value: current.leads.declined, previous: previous.leads.declined },
-      { label: 'Proposals sent', value: current.leads.proposals_sent, previous: previous.leads.proposals_sent },
-      { label: 'Proposals accepted', value: current.leads.proposals_accepted, previous: previous.leads.proposals_accepted },
-      { label: 'Contact shares', value: current.leads.contact_shares, previous: previous.leads.contact_shares, detail: 'Customers who shared their contact with you' },
+      { label: 'Leads received', value: current.leads.received, previous: previous?.leads.received },
+      { label: 'Leads viewed', value: current.leads.viewed, previous: previous?.leads.viewed },
+      { label: 'Leads declined', value: current.leads.declined, previous: previous?.leads.declined },
+      { label: 'Proposals sent', value: current.leads.proposals_sent, previous: previous?.leads.proposals_sent },
+      { label: 'Proposals accepted', value: current.leads.proposals_accepted, previous: previous?.leads.proposals_accepted },
+      { label: 'Contact shares', value: current.leads.contact_shares, previous: previous?.leads.contact_shares, detail: 'Customers who shared their contact with you' },
       { label: 'Saves', value: saves, detail: 'Total so far' },
       { label: 'Appreciations', value: appreciations, detail: 'Total so far' },
     ].filter((card) => card.value > 0 || (card.previous ?? 0) > 0)
@@ -94,6 +106,27 @@ function PerformanceSection({ businessId, periods }: { businessId: string; perio
               </div>
             ))}
           </dl>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <DailyTrend label="Profile views" unit="profile views" points={daily.map((row) => ({ date: row.date, value: row.profile_views }))} />
+            <DailyTrend label="Messenger opens" unit="Messenger opens" points={daily.map((row) => ({ date: row.date, value: row.contact_clicks }))} />
+          </div>
+          {query.data.top_work && query.data.inquiries_by_package && (
+            <div className="mt-6 grid gap-6 sm:grid-cols-2">
+              <TopWork items={query.data.top_work} />
+              <InquiriesByPackage rows={query.data.inquiries_by_package} />
+            </div>
+          )}
+          {level === 'advanced' && (
+            <Button asChild variant="outline" size="lg" className="mt-6">
+              <a href={statsCsvUrl(businessId)} download>Download daily numbers (CSV)</a>
+            </Button>
+          )}
+          {(pro || premium) && (
+            <ul className="mt-6 grid gap-1 text-sm text-muted-foreground">
+              {pro && <li>Comparison with the previous period, top work and inquiries per package: Available with {pro}</li>}
+              {premium && <li>Download of your daily numbers (CSV): Available with {premium}</li>}
+            </ul>
+          )}
           </>
         )
   }
@@ -281,7 +314,7 @@ export function SupplierOverviewPage() {
         <>
           <GoLive businessId={business.id} />
           <NextStepsSection businessId={business.id} slug={business.slug} />
-          <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} />
+          <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} billing={billing.data} />
           <PlanSection businessId={business.id} />
           {billing.data && <UpgradeBand billing={billing.data} slug={business.slug} />}
         </>

@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Launch categories (MASTER_BLUEPRINT §1.5) plus Rentals & Equipment (WP-2.12, CAT-1: gowns and attire
- * are a Rentals specialty) and Souvenirs & Giveaways (owner, 2026-12-23). Admins edit the list afterwards, so existing rows are never overwritten.
+ * are a Rentals specialty), Souvenirs & Giveaways (owner, 2026-12-23) and Transportation (audit 2026-12-24 §5). Admins edit the list afterwards, so existing rows are never overwritten.
  * icon_key names an icon mapped in resources/js/components/supplier/category-icon.tsx (Dafyn icons);
  * presentation is the profile emphasis (category architecture §5.1).
  */
@@ -26,6 +26,7 @@ class SupplierCategorySeeder extends Seeder
         ['cakes-desserts', 'Cakes & Desserts', 'cake', 'menu'],
         ['rentals', 'Rentals & Equipment', 'chair', 'catalog'],
         ['souvenirs', 'Souvenirs & Giveaways', 'gift', 'catalog'],
+        ['transportation', 'Transportation', 'car', 'catalog'],
     ];
 
     public function run(): void
