@@ -20,7 +20,7 @@ Owner request: audit every module, fix the highest-value gaps, test, repeat. Beh
 | 12 | Supplier, category and location pages | A lost connection or server error read "Supplier not found" | "Not found" only on a 404; otherwise the error and Try again |
 | 13 | Packages on the public profile | The guest range suppliers enter was never shown | Shown under the price when given |
 | 14 | Portfolio upload | Only file names before uploading; no way to drop one photo or retry a failed one; more than 10 fast uploads failed one by one | Previews, Remove, retry, and a clear stop at the 10-a-minute limit |
-| 15 | Search | "photographer" or "caterer" found nobody unless the supplier wrote that word; the search box suggests exactly these words | Search also matches the category the words name, on Work and Suppliers |
+| 15 | Search | "photographer" or "caterer" found nobody unless the supplier wrote that word; the search box suggests exactly these words | Search also matches the category the words name and the details a supplier declared ("DJ", "emcee"), on Work and Suppliers |
 | 16 | Discovery address | A sort from the other tab, or a wrong page or number in a link, showed an error | Wrong values are ignored |
 | 17 | Search on phones | The Work and Suppliers switch left about 10 visible characters | The search has its own row; the switch sits below it |
 | 18 | Filters on phones | The open panel filled the screen with no way on to the results | Show results button |

@@ -65,6 +65,24 @@ class CategoryDetailsApiTest extends TestCase
         $supplier->packages()->create(['name' => 'Package', 'price_type' => 'on_request', 'min_guests' => $min, 'max_guests' => $max, 'is_active' => $active]);
     }
 
+    public function test_search_finds_suppliers_by_the_details_they_declared(): void
+    {
+        $dj = $this->supplierIn('hosts-entertainment', ['name' => 'Night Shift', 'tagline' => null, 'description' => 'Based in Kabankalan.']);
+        $this->setValues($dj, 'hosts-entertainment', 'specialty', ['dj']);
+        $host = $this->supplierIn('hosts-entertainment', ['name' => 'Kuya Ben', 'tagline' => null, 'description' => 'Based in Kabankalan.']);
+        $this->setValues($host, 'hosts-entertainment', 'specialty', ['host']);
+        $names = fn (string $q): array => collect($this->getJson('/api/v1/suppliers?q='.urlencode($q))->assertOk()->json('data'))->pluck('name')->sort()->values()->all();
+
+        $this->assertSame(['Night Shift'], $names('DJ'));
+        $this->assertSame(['Kuya Ben'], $names('emcees'));
+        $this->assertSame(['Kuya Ben', 'Night Shift'], $names('entertainer'));
+        $this->assertSame([], $names('magician'));
+        $this->assertSame([], $names('for guests'));
+
+        $this->attribute('hosts-entertainment', 'specialty')->options()->where('key', 'dj')->update(['is_active' => false]);
+        $this->assertSame([], $names('DJ'));
+    }
+
     private function admin(): User
     {
         $user = User::factory()->create();

@@ -141,7 +141,10 @@ class Supplier extends Model
         $term = trim((string) ($filters['q'] ?? ''));
         if ($term !== '') {
             $named = SupplierCategory::idsNamedIn($term);
-            $inNamed = fn (Builder $q) => $named === [] ? $q : $q->orWhereHas('categories', fn (Builder $c) => $c->whereIn('supplier_categories.id', $named));
+            $details = CategoryAttributeOption::idsNamedIn($term);
+            $inNamed = fn (Builder $q) => $q
+                ->when($named !== [], fn (Builder $n) => $n->orWhereHas('categories', fn (Builder $c) => $c->whereIn('supplier_categories.id', $named)))
+                ->when($details !== [], fn (Builder $n) => $n->orWhereHas('attributeValues', fn (Builder $v) => $v->whereIn('category_attribute_option_id', $details)));
             if (DB::connection()->getDriverName() === 'mysql' && mb_strlen($term) >= 3) {
                 $query->where(function (Builder $q) use ($term, $inNamed) {
                     $inNamed($q->whereRaw('MATCH(suppliers.name, suppliers.tagline, suppliers.description) AGAINST (? IN NATURAL LANGUAGE MODE)', [$term]))
