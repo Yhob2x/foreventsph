@@ -138,7 +138,7 @@ Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c`, `66b1a5b`, `51eb2
 
 - Windows, PHP 8.5.12, Node 24, tests on SQLite. PHP suite **423 passed** (6759 assertions), run one process per test file; Pint, lint, typecheck and build passed; `npm test` **271 passed**; `npm run test:e2e` **88 passed** in 1.0 min.
 - MariaDB copy: the WP-2.6 migration applied, rolled back and applied again. Both request limits held under simultaneous requests (before the fix: 10 event requests against a limit of 5, and 5 leads against a cap of 1).
-- One earlier `npm test` run beside the PHP suite reported 262 of 263 with no failure named; four later runs passed in full. Cause not found: keep the log if it returns.
+- `npm test` started beside the parallel PHP suite sometimes loses one test file on Windows: the Node worker process crashes (exit 3221226505, no test fails; seen twice). Alone it passed every time. Likely low memory, not proven: run it on its own.
 - Browser tests: no retries or longer timeouts. If they time out again, check the disk first (`tests/e2e/README.md`).
 - Not done: no real-data run (owner checks in §5).
 
