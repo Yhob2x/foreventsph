@@ -33,12 +33,12 @@ class ReferenceSeedTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(['admin', 'customer', 'super_admin', 'supplier'], Role::orderBy('name')->pluck('name')->all());
-        $this->assertSame(18, Permission::count());
+        $this->assertSame(19, Permission::count());
         $this->assertSame(12, SupplierCategory::count());
         $this->assertSame(7, EventType::count());
         $this->assertSame(4, ConsentText::count());
         $this->assertSame(7, PlatformSetting::count());
-        $this->assertSame(6, SubscriptionFeature::count());
+        $this->assertSame(7, SubscriptionFeature::count());
 
         // No fabricated content: no users, no suppliers.
         $this->assertSame(0, User::count());
@@ -63,6 +63,7 @@ class ReferenceSeedTest extends TestCase
             'inquiries.direct' => 'true',
             'leads.matching' => 'true',
             'portfolio.max_photos' => '12',
+            'promo.premium_templates' => 'false',
             'service_areas.max' => '3',
         ], $limits);
     }

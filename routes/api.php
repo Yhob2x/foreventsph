@@ -43,6 +43,8 @@ use App\Http\Controllers\Api\Supplier\LeadController;
 use App\Http\Controllers\Api\Supplier\PackageController;
 use App\Http\Controllers\Api\Supplier\PortfolioAlbumController;
 use App\Http\Controllers\Api\Supplier\PortfolioController;
+use App\Http\Controllers\Api\Supplier\PromoDesignController;
+use App\Http\Controllers\Api\Supplier\PromoTemplateController;
 use App\Http\Controllers\Api\Supplier\ProposalController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Supplier\StatsController;
@@ -177,6 +179,21 @@ Route::prefix('v1')
                 Route::put('/{supplier:ulid}/leads/{lead}/proposal', [ProposalController::class, 'save'])->name('leads.proposal.save');
                 Route::post('/{supplier:ulid}/leads/{lead}/proposal/send', [ProposalController::class, 'send'])->middleware('throttle:proposals')->name('leads.proposal.send');
                 Route::post('/{supplier:ulid}/leads/{lead}/proposal/withdraw', [ProposalController::class, 'withdraw'])->name('leads.proposal.withdraw');
+                // Promo Studio (WP-2.15). Premium templates are checked against the plan in PromoStudioService.
+                Route::prefix('/{supplier:ulid}/promo')->name('promo.')->group(function () {
+                    Route::get('/', [PromoTemplateController::class, 'studio'])->name('studio');
+                    Route::get('/templates', [PromoTemplateController::class, 'index'])->name('templates.index');
+                    Route::get('/templates/{template}', [PromoTemplateController::class, 'show'])->name('templates.show');
+                    Route::post('/templates/{template}/preview', [PromoTemplateController::class, 'preview'])->middleware('throttle:promo-renders')->name('templates.preview');
+                    Route::post('/templates/{template}/events', [PromoTemplateController::class, 'event'])->name('templates.events');
+                    Route::get('/designs', [PromoDesignController::class, 'index'])->name('designs.index');
+                    Route::post('/designs', [PromoDesignController::class, 'store'])->name('designs.store');
+                    Route::get('/designs/{design}', [PromoDesignController::class, 'show'])->name('designs.show');
+                    Route::patch('/designs/{design}', [PromoDesignController::class, 'update'])->name('designs.update');
+                    Route::delete('/designs/{design}', [PromoDesignController::class, 'destroy'])->name('designs.destroy');
+                    Route::get('/designs/{design}/preview', [PromoDesignController::class, 'preview'])->withoutMiddleware('throttle:api')->middleware('throttle:promo-images')->name('designs.preview');
+                    Route::post('/designs/{design}/export', [PromoDesignController::class, 'export'])->middleware('throttle:promo-renders')->name('designs.export');
+                });
                 Route::get('/{supplier:ulid}/services', [ServiceController::class, 'index'])->name('services.index');
                 Route::post('/{supplier:ulid}/services', [ServiceController::class, 'store'])->name('services.store');
                 Route::patch('/{supplier:ulid}/services/{service}', [ServiceController::class, 'update'])->name('services.update');

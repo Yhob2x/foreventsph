@@ -2,7 +2,7 @@
 
 namespace App\Support\ShareCards;
 
-/** Fonts drawn on share cards (all SIL OFL; licences beside the files). */
+/** Fonts drawn on share cards and promo designs (all SIL OFL; licences beside the files). */
 enum CardFont: string
 {
     case Sans = 'SourceSans3-Regular';
@@ -13,6 +13,10 @@ enum CardFont: string
     case Roman = 'Marcellus-Regular';
     case Geometric = 'Poppins-SemiBold';
     case Poster = 'Anton-Regular';
+    case Script = 'GreatVibes-Regular';
+    case Fashion = 'AbrilFatface-Regular';
+    case Fine = 'Italiana-Regular';
+    case Neon = 'Monoton-Regular';
 
     /** GD needs an absolute path. */
     public function path(): string

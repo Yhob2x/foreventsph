@@ -54,6 +54,12 @@ class ApiException extends RuntimeException
         return new self(403, 'EMAIL_NOT_VERIFIED', 'Verify your email address first. We can send you a new link from your dashboard.');
     }
 
+    /** A premium promo template needs a plan with `promo.premium_templates` (WP-2.15). */
+    public static function premiumRequired(): self
+    {
+        return new self(403, 'PREMIUM_REQUIRED', 'This is a premium template. You can preview it, but saving and downloading need premium access.');
+    }
+
     public static function businessLimitReached(int $max): self
     {
         return new self(409, 'BUSINESS_LIMIT_REACHED', "You can manage up to {$max} businesses from one account.", ['max' => $max]);

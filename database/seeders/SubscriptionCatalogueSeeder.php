@@ -20,6 +20,7 @@ class SubscriptionCatalogueSeeder extends Seeder
         ['featured.eligible', 'Eligible for featured placement', 'boolean', null],
         ['inquiries.direct', 'Direct inquiries', 'boolean', null],
         ['leads.matching', 'Matched leads', 'boolean', null],
+        ['promo.premium_templates', 'Premium promo templates', 'boolean', null],
     ];
 
     public const FREE_LIMITS = [
@@ -29,6 +30,7 @@ class SubscriptionCatalogueSeeder extends Seeder
         'featured.eligible' => 'false',
         'inquiries.direct' => 'true',
         'leads.matching' => 'true',
+        'promo.premium_templates' => 'false',
     ];
 
     public function run(): void

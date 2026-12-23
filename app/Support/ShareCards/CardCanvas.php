@@ -9,8 +9,9 @@ use GdImage;
 use Normalizer;
 
 /**
- * Small drawing layer over GD for share cards. Callers use 1200 × 630 coordinates; everything is drawn at
- * twice that size and scaled down once, which smooths shapes and text.
+ * Small drawing layer over GD for share cards and promo designs. Callers use the coordinates of the final
+ * picture (1200 × 630 unless given); everything is drawn at twice that size and scaled down once, which
+ * smooths shapes and text.
  */
 final class CardCanvas
 {
@@ -18,24 +19,26 @@ final class CardCanvas
 
     public const HEIGHT = 630;
 
-    private const SCALE = 2;
-
     /** Share of the font size between the top of a line and its baseline. */
     private const BASELINE = 0.82;
 
     private GdImage $image;
 
-    public function __construct(string $background)
+    /** @param int $scale drawn at this multiple; 1 is quicker and enough for a picture that is scaled down anyway */
+    public function __construct(string $background, public readonly int $width = self::WIDTH, public readonly int $height = self::HEIGHT, private readonly int $scale = 2)
     {
-        $this->image = imagecreatetruecolor(self::WIDTH * self::SCALE, self::HEIGHT * self::SCALE);
+        $this->image = imagecreatetruecolor($width * $scale, $height * $scale);
         imagealphablending($this->image, true);
-        $this->rect(0, 0, self::WIDTH, self::HEIGHT, $background);
+        $this->rect(0, 0, $width, $height, $background);
     }
 
-    public function encode(string $format): string
+    /** @param int|null $outputWidth width of the encoded picture; the drawing's own width without it */
+    public function encode(string $format, ?int $outputWidth = null): string
     {
-        $final = imagecreatetruecolor(self::WIDTH, self::HEIGHT);
-        imagecopyresampled($final, $this->image, 0, 0, 0, 0, self::WIDTH, self::HEIGHT, self::WIDTH * self::SCALE, self::HEIGHT * self::SCALE);
+        $width = $outputWidth ?? $this->width;
+        $height = (int) round($this->height * $width / $this->width);
+        $final = imagecreatetruecolor($width, $height);
+        imagecopyresampled($final, $this->image, 0, 0, 0, 0, $width, $height, imagesx($this->image), imagesy($this->image));
         ob_start();
         try {
             $format === 'png' ? imagepng($final, null, 7) : imagejpeg($final, null, 88);
@@ -172,6 +175,20 @@ final class CardCanvas
         return ['lines' => $lines, 'size' => $size];
     }
 
+    /** The text in slanted rows over the whole picture, light with a dark edge so it shows on any background. */
+    public function watermark(string $text): void
+    {
+        $font = CardFont::SansBold;
+        $size = $this->width / 22;
+        $step = $this->measure($text, $size, $font) + $size * 2;
+        for ($row = 0, $y = $size; $y < $this->height * 1.4; $row++, $y += $size * 3.6) {
+            for ($x = $row % 2 === 0 ? -$step / 2 : -$step; $x < $this->width; $x += $step) {
+                imagettftext($this->image, $this->points($size), 20, $this->px($x) + $this->scale, $this->px($y) + $this->scale, $this->color('#000000', 0.35), $font->path(), $text);
+                imagettftext($this->image, $this->points($size), 20, $this->px($x), $this->px($y), $this->color('#FFFFFF', 0.5), $font->path(), $text);
+            }
+        }
+    }
+
     /** Three pixels per module, so phones can read it from a screen; long addresses give a bigger square. */
     public function qrSize(string $content): int
     {
@@ -265,7 +282,7 @@ final class CardCanvas
     {
         $box = imagettfbbox($this->points($size), 0, $font->path(), $text);
 
-        return $box === false ? 0 : ($box[2] - min(0, $box[0])) / self::SCALE;
+        return $box === false ? 0 : ($box[2] - min(0, $box[0])) / $this->scale;
     }
 
     /** Width of one character with its side spacing (a box alone would lose it, and spaces have none). */
@@ -276,12 +293,12 @@ final class CardCanvas
 
     private function points(float $size): float
     {
-        return $size * self::SCALE * 0.75;
+        return $size * $this->scale * 0.75;
     }
 
     private function px(float $value): int
     {
-        return (int) round($value * self::SCALE);
+        return (int) round($value * $this->scale);
     }
 
     /**

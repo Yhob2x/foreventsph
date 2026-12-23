@@ -6,13 +6,14 @@ use App\Enums\FeatureValueType;
 use App\Models\SubscriptionLimit;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
+use App\Models\SupplierSubscription;
 
 /**
  * Resolves what a supplier's plan allows (MASTER_BLUEPRINT §10.3). Values come from the
  * database, never from constants (§10.1).
  *
- * Phase 1 has no subscriptions, so every supplier resolves to the active default plan (Free).
- * Phase 4 adds the supplier's active or grace-period subscription before that fallback.
+ * A supplier with a subscription that is paid up, cancelled but not yet ended, or in its grace period has that
+ * plan (WP-2.15); everyone else has the active default plan (Free).
  *
  * Registered as a scoped singleton, so lookups are cached for one request or job only.
  */
@@ -20,12 +21,20 @@ class EntitlementService
 {
     private ?SubscriptionPlan $defaultPlan = null;
 
+    /** @var array<int, ?SubscriptionPlan> plan from a subscription, by supplier id */
+    private array $subscribedPlans = [];
+
     /** @var array<int, array<string, array{type: FeatureValueType, value: string}>> */
     private array $limitsByPlan = [];
 
     public function planFor(Supplier $supplier): SubscriptionPlan
     {
-        return $this->defaultPlan();
+        if (! array_key_exists($supplier->id, $this->subscribedPlans)) {
+            $this->subscribedPlans[$supplier->id] = SupplierSubscription::query()->entitled()
+                ->where('supplier_id', $supplier->id)->latest('id')->with('plan')->first()?->plan;
+        }
+
+        return $this->subscribedPlans[$supplier->id] ?? $this->defaultPlan();
     }
 
     public function defaultPlan(): SubscriptionPlan
@@ -76,6 +85,7 @@ class EntitlementService
     public function flush(): void
     {
         $this->defaultPlan = null;
+        $this->subscribedPlans = [];
         $this->limitsByPlan = [];
     }
 

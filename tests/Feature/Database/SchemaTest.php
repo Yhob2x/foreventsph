@@ -21,12 +21,13 @@ class SchemaTest extends TestCase
         'media_assets', 'user_profiles', 'supplier_verifications', 'supplier_verification_evidence',
         'portfolio_albums', 'portfolio_items', 'supplier_inquiries', 'notifications', 'audit_logs',
         'content_reports', 'lead_distributions', 'lead_matches', 'supplier_proposals', 'proposal_items', 'inquiry_messages',
+        'supplier_subscriptions', 'promo_collections', 'promo_templates', 'promo_template_categories', 'promo_designs', 'promo_template_events',
     ];
 
     /** Tables that belong to later phases and must not exist yet. */
     private const LATER_PHASE_TABLES = [
         'customer_profiles',
-        'supplier_subscriptions', 'subscription_payments',
+        'subscription_payments',
         'payment_transactions', 'featured_placements', 'supplier_reviews',
     ];
 

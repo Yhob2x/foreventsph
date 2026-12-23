@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PromoSampleController;
 use App\Http\Controllers\ShareCardController;
 use App\Http\Controllers\SharePreviewController;
 use App\Models\ConsentText;
@@ -70,6 +71,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         'consent' => ConsentText::current(EventRequestService::CONSENT_KEY)->value('body'),
     ]))->name('account.event-requests.new');
     Route::inertia('/topics', 'topics')->name('topics');
+    // Promo Studio library pictures (WP-2.15).
+    Route::get('/promo/templates/{template}/sample', PromoSampleController::class)->middleware('throttle:promo-images')->name('promo.sample');
 });
 
 // Supplier area: the supplier's sections are tabs of their own profile at /supplier/{slug}.
@@ -83,8 +86,10 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
     Route::get('/services-packages', [PageController::class, 'supplierTab'])->defaults('tab', 'services');
     Route::get('/portfolio', [PageController::class, 'supplierTab'])->defaults('tab', 'photos');
     Route::get('/verification', [PageController::class, 'supplierTab'])->defaults('tab', 'verification');
+    // Premium-ready notices link here with ?template= (WP-2.15).
+    Route::get('/promo', [PageController::class, 'supplierTab'])->defaults('tab', 'promo');
     Route::get('/{slug}/{tab?}', [PageController::class, 'business'])
-        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'verification', 'dashboard'])
+        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard'])
         ->name('supplier.business');
 });
 
@@ -103,6 +108,7 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/users', 'admin/users')->name('admin.users');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
     Route::inertia('/kpis', 'admin/kpis')->name('admin.kpis');
+    Route::inertia('/promo-templates', 'admin/promo-templates')->name('admin.promo-templates');
 });
 
 // PWA files (vite-plugin-pwa builds them into public/build); served from the root so the worker controls the whole site.

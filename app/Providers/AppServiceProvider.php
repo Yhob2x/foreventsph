@@ -89,6 +89,13 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('favorites', fn (Request $request) => Limit::perMinute(60)
             ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
 
+        // Promo Studio (WP-2.15): drawing a picture costs the server far more than a normal request.
+        RateLimiter::for('promo-renders', fn (Request $request) => Limit::perMinute(40)
+            ->by('promo-renders:'.self::limiterKey((string) $request->user()?->id)));
+        // Library and saved-design thumbnails: a page shows many at once.
+        RateLimiter::for('promo-images', fn (Request $request) => Limit::perMinute(300)
+            ->by('promo-images:'.self::limiterKey((string) $request->user()?->id)));
+
         // Proposal sends notify the customer, so withdraw-and-resend loops are capped (WP-3.3).
         RateLimiter::for('proposals', fn (Request $request) => Limit::perHour(30)
             ->by('proposals:'.self::limiterKey((string) $request->user()?->id)));

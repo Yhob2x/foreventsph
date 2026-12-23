@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Services\Promo;
+
+use App\Enums\PromoEventType;
+use App\Enums\PromoRatio;
+use App\Enums\PromoTemplateStatus;
+use App\Enums\PromoTier;
+use App\Enums\SupplierStatus;
+use App\Exceptions\ApiException;
+use App\Models\PromoDesign;
+use App\Models\PromoTemplate;
+use App\Models\PromoTemplateEvent;
+use App\Models\Supplier;
+use App\Services\Entitlements\EntitlementService;
+use App\Support\Promo\PromoContent;
+use App\Support\Promo\PromoLook;
+use App\Support\Promo\PromoRenderer;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Promo Studio rules (WP-2.15). Every picture is drawn here, on the server, after the plan check: a supplier
+ * without premium access can only get a small, watermarked preview of a premium template.
+ */
+final class PromoStudioService
+{
+    public const FEATURE = 'promo.premium_templates';
+
+    public const MAX_DESIGNS = 100;
+
+    private const PREVIEW_WIDTH = 720;
+
+    private const SAMPLE_WIDTH = 540;
+
+    public function __construct(
+        private readonly EntitlementService $entitlements,
+        private readonly PromoContentBuilder $contents,
+        private readonly PromoRenderer $renderer,
+    ) {}
+
+    public function hasPremium(Supplier $supplier): bool
+    {
+        return $this->entitlements->allows($supplier, self::FEATURE);
+    }
+
+    public function allows(Supplier $supplier, PromoTemplate $template): bool
+    {
+        return $template->tier === PromoTier::Free || $this->hasPremium($supplier);
+    }
+
+    /** Saving, changing and exporting: the business is not suspended and its plan covers the template. */
+    public function assertUsable(Supplier $supplier, PromoTemplate $template): void
+    {
+        if ($supplier->status === SupplierStatus::Suspended) {
+            throw ApiException::supplierSuspended();
+        }
+        if (! $this->allows($supplier, $template)) {
+            throw ApiException::premiumRequired();
+        }
+    }
+
+    /** Templates suppliers can start with today. @return Collection<int, PromoTemplate> */
+    public function library(): Collection
+    {
+        // shortcut: the whole library in one answer, filtered in the browser; add paging past a few hundred templates.
+        return PromoTemplate::query()->where('status', PromoTemplateStatus::Published)->with(['categories', 'collection'])
+            ->orderBy('sort_order')->orderBy('id')->get()->filter->isLive()->values();
+    }
+
+    /** One live template by its public id, or 404. */
+    public function liveTemplate(string $ulid): PromoTemplate
+    {
+        $template = PromoTemplate::query()->where('ulid', $ulid)->with(['categories', 'collection'])->firstOrFail();
+        abort_unless($template->isLive(), 404);
+
+        return $template;
+    }
+
+    public function record(PromoTemplate $template, Supplier $supplier, PromoEventType $type): void
+    {
+        (new PromoTemplateEvent)->forceFill(['promo_template_id' => $template->id, 'supplier_id' => $supplier->id, 'type' => $type])->save();
+    }
+
+    /** Small JPEG for the screen, watermarked when the plan does not cover the template. @param array<string, mixed> $content */
+    public function preview(Supplier $supplier, PromoTemplate $template, PromoRatio $ratio, array $content): string
+    {
+        $drawn = $this->contents->build($supplier, $template, $content);
+
+        return $this->draw($template, $drawn, $ratio, 'jpg', $content['accent'] ?? null, self::PREVIEW_WIDTH, $this->allows($supplier, $template) ? null : 'PREVIEW');
+    }
+
+    /** The full-size picture. @param 'jpg'|'png' $format */
+    public function export(PromoDesign $design, string $format): string
+    {
+        $this->assertUsable($design->supplier, $design->template);
+        $content = $this->contents->build($design->supplier, $design->template, $design->content);
+        $bytes = $this->draw($design->template, $content, $design->ratio, $format, $design->content['accent'] ?? null);
+        $this->record($design->template, $design->supplier, PromoEventType::Export);
+
+        return $bytes;
+    }
+
+    /** Library picture: the admin's upload, or the template drawn with placeholder content and kept on the private disk. */
+    public function sample(PromoTemplate $template): string
+    {
+        $disk = Storage::disk('local');
+        if ($template->preview_path !== null && ($bytes = $disk->get($template->preview_path)) !== null) {
+            return $bytes;
+        }
+        $path = "promo/samples/{$template->ulid}/{$this->version($template)}.jpg";
+        if ($disk->exists($path) && ($bytes = $disk->get($path)) !== null) {
+            return $bytes;
+        }
+        $bytes = $this->drawSample($template);
+        $disk->deleteDirectory("promo/samples/{$template->ulid}"); // older versions
+        $disk->put($path, $bytes);
+
+        return $bytes;
+    }
+
+    /** The template with placeholder content; also for admins trying settings that are not saved yet. */
+    public function drawSample(PromoTemplate $template, ?PromoRatio $ratio = null): string
+    {
+        $ratio ??= PromoRatio::from($template->ratios[0]);
+
+        return $this->draw($template, $this->contents->sample($template), $ratio, 'jpg', null, self::SAMPLE_WIDTH);
+    }
+
+    /** Changes whenever the library picture does. */
+    public function version(PromoTemplate $template): string
+    {
+        return substr(hash('sha256', json_encode([PromoRenderer::VERSION, $template->composition, $template->look, $template->copy, $template->ratios[0], $template->preview_path, $template->artwork_path], JSON_THROW_ON_ERROR)), 0, 12);
+    }
+
+    private function draw(PromoTemplate $template, PromoContent $content, PromoRatio $ratio, string $format, ?string $accent, ?int $width = null, ?string $watermark = null): string
+    {
+        // Full size is drawn at twice the size, next to up to five decoded photos.
+        // shortcut: drawn in the web request (throttled), move to the queue if hosting memory is small.
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($limit > 0 && $limit < 512 * 1024 * 1024) {
+            ini_set('memory_limit', '512M');
+        }
+
+        return $this->renderer->render($template->composition, PromoLook::from($template->look, $accent), $content, $ratio, $format, $width, $watermark);
+    }
+}
