@@ -17,6 +17,7 @@ Four read-only audits (security, backend data, dead or fake functionality, produ
 - **Suspension takes files offline:** suspending a business moves its photos, logo and cover to private storage; reinstating brings back the logo, cover and photos that were public before (visible or hidden by the plan, not removed). Photos the supplier hid stay private.
 - **Health check** (`GET /api/v1/health`): `checks.storage` (private disk writable; failing makes it 503) and `checks.queue` (`delayed` when a job waited over 10 minutes; informational).
 - Photos hidden before this change keep their files on the public disk until they are hidden again (no data migration).
+- **Checked, nothing to fix:** `composer audit` and `npm audit --omit=dev` find no advisories. `npm audit` lists 4 moderate advisories in build tooling only (`vite-plugin-pwa` → `workbox-build` → `glob`/`minimatch`); nothing of it ships to the browser, and the offered fix is a major downgrade, so it waits for an upstream release. axe-core (WCAG 2.1 A/AA, run once with a temporary install, not added to the project) on 24 pages at 1440 and 360 px: 0 violations; 11 items it could not decide (text over photos, tabs scrolled out of view, an empty KPI table).
 - Tests: `ProductionHardeningTest`, `HiddenPhotoFilesTest`, `HealthQueueApiTest`, and new cases in the inquiry, profile, leads, Home, reports, lead matching, contact share and proposal tests. PHP 502, Vitest 343, browser 103, all passed.
 
 ## 2026-12-23 - Supplier workspace and admin UX pass (owner request)
