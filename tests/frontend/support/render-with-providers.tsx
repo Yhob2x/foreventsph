@@ -2,9 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ComponentType, ReactNode } from 'react'
 import { router, startTestPages, usePage, type TestPage } from './inertia'
-import { layoutFor } from '@/layouts/layout-for'
+import { layoutFor, loadLayout } from '@/layouts/layout-for'
+import { QueryProvider } from '@/providers/query-provider'
 
 const pages = import.meta.glob<{ default: ComponentType<Record<string, unknown>> }>('/resources/js/pages/**/*.tsx', { eager: true })
+// The app loads a layout together with its page; tests render at once.
+await Promise.all(['admin/overview', 'supplier/profile'].map(loadLayout))
 
 const TABS = 'photos|services|inquiries|leads|promo|verification|dashboard|recognition|plan|team'
 
@@ -57,15 +60,25 @@ function TestApp() {
   return Layout ? <Layout>{content}</Layout> : content
 }
 
-export function renderRoute(path = '/') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+/** A page inside the app's own QueryProvider, for behavior that depends on its settings. */
+export function renderRouteInApp(path: string) {
   startTestPages(resolveUrl, path)
+  return render(<QueryProvider><TestApp /></QueryProvider>)
+}
+
+/** `props`: extra server props for the first page. */
+export function renderRoute(path = '/', props: Record<string, unknown> = {}) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  startTestPages((url) => {
+    const page = resolveUrl(url)
+    return url === path ? { ...page, props: { ...page.props, ...props } } : page
+  }, path)
   const view = render(
     <QueryClientProvider client={queryClient}>
       <TestApp />
     </QueryClientProvider>,
   )
-  return Object.assign(view, { router })
+  return Object.assign(view, { router, queryClient })
 }
 
 /** One component with a fresh TanStack Query client (components that call useMe, e.g. the inquiry dialog). */

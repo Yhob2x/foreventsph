@@ -44,6 +44,8 @@ const offerSchema = z.object({
   price_annual: money.nullable(),
   is_default: z.boolean(),
   is_current: z.boolean(),
+  /** Whether it can be paid for now; the current plan is listed even when it cannot. */
+  offered: z.boolean(),
   limits: z.object({
     // Left out when the plan has no value for it; null means unlimited.
     portfolio_photos: z.number().nullable().optional(),
@@ -103,6 +105,10 @@ export const resumePlan = (businessId: string) => call(api.post(`${base(business
 
 /** "₱199", or "₱199.50" when there are centavos (lib/format/price). */
 export const pesoExact = (value: string | number) => peso(value) ?? '₱0'
+
+/** Whether to mention other plans: only while payments are open and there is another plan to buy. */
+export const plansOpen = (billing: Billing | undefined) =>
+  !!billing?.payment_instructions && billing.plans.some((plan) => !plan.is_default && !plan.is_current)
 
 const DATE = new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Manila' })
 /** A Manila calendar date from an ISO timestamp or a plain "YYYY-MM-DD". */

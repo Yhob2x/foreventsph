@@ -1,6 +1,6 @@
-import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
-import { describe, expect, it } from 'vitest'
-import { ApiError, toApiError } from '@/lib/api'
+import axios, { AxiosError, AxiosHeaders, type AxiosAdapter, type AxiosResponse } from 'axios'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiError, ensureCsrfCookie, toApiError } from '@/lib/api'
 
 function httpError(status: number, data: unknown, headers: Record<string, string> = {}) {
   const response = {
@@ -55,5 +55,46 @@ describe('toApiError', () => {
     const original = new ApiError({ message: 'x', status: 409, code: 'CONFLICT' })
     expect(toApiError(original)).toBe(original)
     expect(toApiError('boom').code).toBe('UNKNOWN_ERROR')
+  })
+})
+
+describe('CSRF cookie', () => {
+  const setCookie = (value: string, more = '') => { document.cookie = `XSRF-TOKEN=${value}; path=/${more}` }
+  beforeEach(() => setCookie('', '; max-age=0'))
+  afterEach(() => {
+    vi.restoreAllMocks()
+    api.defaults.adapter = axios.defaults.adapter
+  })
+
+  it('is fetched only when the browser has none', async () => {
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({})
+    await ensureCsrfCookie()
+    expect(get).toHaveBeenCalledTimes(1)
+    setCookie('present')
+    await ensureCsrfCookie()
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('is renewed after a 419 and the request is sent once more with the same body', async () => {
+    setCookie('old')
+    const get = vi.spyOn(axios, 'get').mockImplementation(async () => { setCookie('new') })
+    const sent: unknown[] = []
+    let statuses = [419, 200]
+    const adapter: AxiosAdapter = async (config) => {
+      sent.push(config.data)
+      const status = statuses.shift()!
+      const response = { status, statusText: '', data: {}, headers: {}, config } as AxiosResponse
+      if (status !== 200) throw new AxiosError('failed', undefined, config, null, response)
+      return response
+    }
+    api.defaults.adapter = adapter
+    await expect(api.post('/thing', { a: 1 })).resolves.toMatchObject({ status: 200 })
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(sent).toEqual(['{"a":1}', '{"a":1}'])
+
+    // A second 419 is reported, not repeated for ever.
+    statuses = [419, 419, 200]
+    await expect(api.post('/thing', { a: 1 })).rejects.toMatchObject({ response: { status: 419 } })
+    expect(statuses).toEqual([200])
   })
 })

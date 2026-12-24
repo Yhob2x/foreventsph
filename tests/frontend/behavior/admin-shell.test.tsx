@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as requestsApi from '@/lib/admin/event-requests-api'
 import * as reportsApi from '@/lib/admin/reports-api'
@@ -14,14 +15,18 @@ vi.mock('@/lib/admin/event-requests-api', async (importOriginal) => ({ ...(await
 vi.mock('@/lib/admin/reports-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/reports-api')>()), listReports: vi.fn() }))
 vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/review-api')>()),
-  listVerifications: vi.fn(), getVerification: vi.fn(), deleteVerificationEvidence: vi.fn(),
+  listVerifications: vi.fn(), getVerification: vi.fn(), deleteVerificationEvidence: vi.fn(), decideVerification: vi.fn(),
   listSuppliers: vi.fn(), getSupplierReview: vi.fn(), decideSupplier: vi.fn(), listAuditLogs: vi.fn(), setBadgeRevoked: vi.fn(),
 }))
 
 const review = vi.mocked(reviewApi)
+const detail = {
+  description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
+  facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [],
+}
 const page = (total: number, last_page = 1) => ({ data: [], meta: { current_page: 1, last_page, per_page: 20, total } })
 const supplier = {
-  id: '01jsupplier000000000000001', name: 'Bloom Studio', slug: 'bloom-studio', status: 'pending_review', status_reason: null,
+  id: '01jsupplier000000000000001', name: 'Bloom Studio', slug: 'bloom-studio', status: 'pending_review', status_reason: null, missing_for_visibility: [] as string[],
   verification_status: 'verified', completeness_score: 80, base_location: null, categories: ['Photography'], service_count: 0, package_count: 0,
   portfolio_count: 0, submitted_at: '2026-12-22T17:00:00Z', published_at: null,
 }
@@ -49,6 +54,11 @@ describe('admin navigation and queue counts', () => {
     const main = screen.getByRole('main')
     expect(within(main).getByRole('link', { name: /Publication review.*Nothing waiting/ })).toBeInTheDocument()
     expect(within(main).getByRole('link', { name: /^Event requests/ })).not.toHaveTextContent(/waiting/)
+    for (const link of within(nav).getAllByRole('link')) {
+      const to = link.getAttribute('href')
+      // The phone overview reaches every page of the menu.
+      if (to !== '/admin') expect(main.querySelector(`a[href="${to}"]`), to ?? '').not.toBeNull()
+    }
   })
 
   it('opens the menu in a dialog and closes it after choosing a page', async () => {
@@ -74,10 +84,33 @@ describe('admin lists reach every page', () => {
     expect(screen.getByRole('cell', { name: '23 Dec 2026, 1:00 AM' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Bloom Studio' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    await waitFor(() => expect(review.listAuditLogs).toHaveBeenLastCalledWith('', 2))
-    await user.type(screen.getByLabelText('Action'), 'verification')
+    await waitFor(() => expect(review.listAuditLogs).toHaveBeenLastCalledWith({}, 2))
+    await user.type(screen.getByLabelText('Action code'), 'verification')
     await user.click(screen.getByRole('button', { name: 'Search' }))
-    await waitFor(() => expect(review.listAuditLogs).toHaveBeenLastCalledWith('verification', 1))
+    await waitFor(() => expect(review.listAuditLogs).toHaveBeenLastCalledWith({ action: 'verification' }, 1))
+  })
+
+  it('names audit actions in plain words and keeps the filters in the URL', async () => {
+    const user = userEvent.setup()
+    const entry = (row_ref: string, action: string) => ({
+      row_ref, actor: null, actor_email: null, actor_role: null, action, auditable_type: null, subject: null, auditable_ref: null,
+      reason: null, changes: null, request_id: null, created_at: '2026-12-22T17:00:00Z',
+    })
+    review.listAuditLogs.mockResolvedValue({ ...page(2), data: [entry('a', 'payment.confirmed'), entry('b', 'some.new_code')] })
+    const { router } = renderRoute('/admin/audit-logs?actor=ana&from=2026-12-01')
+    expect(await screen.findByRole('rowheader', { name: /Payment confirmed\s*payment\.confirmed/ })).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: 'some.new_code' })).toBeInTheDocument()
+    expect(review.listAuditLogs).toHaveBeenLastCalledWith({ actor: 'ana', from: '2026-12-01' }, 1)
+    expect(screen.getByLabelText('From')).toHaveValue('2026-12-01')
+
+    review.listAuditLogs.mockResolvedValue(page(0))
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-10' } })
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await waitFor(() => expect(review.listAuditLogs).toHaveBeenLastCalledWith({ actor: 'ana', from: '2026-12-01', to: '2026-12-10' }, 1))
+    expect(router.state.location.search).toBe('?actor=ana&from=2026-12-01&to=2026-12-10')
+    await user.click(await screen.findByRole('button', { name: 'Clear filters' }))
+    expect(router.state.location.search).toBe('')
+    expect(screen.getByLabelText('Actor name or email')).toHaveValue('')
   })
 
   it('pages through the publication and verification queues', async () => {
@@ -95,7 +128,70 @@ describe('admin lists reach every page', () => {
   })
 })
 
+describe('admin queues in the URL', () => {
+  it('keeps the publication search, page and open record in the URL', async () => {
+    const user = userEvent.setup()
+    review.listSuppliers.mockResolvedValue({ ...page(21, 2), data: [supplier] })
+    review.getSupplierReview.mockResolvedValue({ ...supplier, ...detail })
+    const { router } = renderRoute('/admin/publication-review?status=published&page=2&q=blo')
+    await waitFor(() => expect(review.listSuppliers).toHaveBeenCalledWith('published', 2, 'blo'))
+    expect(screen.getByLabelText('Publication status')).toHaveValue('published')
+    expect(screen.getByLabelText('Search by business name')).toHaveValue('blo')
+
+    // A new search starts at page 1.
+    await user.type(screen.getByLabelText('Search by business name'), 'om')
+    await waitFor(() => expect(review.listSuppliers).toHaveBeenLastCalledWith('published', 1, 'bloom'))
+    await user.click(await screen.findByRole('button', { name: 'Inspect profile' }))
+    expect(router.state.location.search).toBe(`?status=published&q=bloom&open=${supplier.id}`)
+    await user.click(await screen.findByRole('button', { name: 'Back to list' }))
+    expect(router.state.location.search).toBe('?status=published&q=bloom')
+  })
+
+  it('opens one business from a link and says what keeps it invisible', async () => {
+    review.getSupplierReview.mockResolvedValue({ ...supplier, ...detail, status: 'published', missing_for_visibility: ['an active category'] })
+    renderRoute(reviewApi.publicationReviewUrl(supplier.id))
+    expect(await screen.findByText('Published, not visible')).toBeInTheDocument()
+    expect(screen.getByText('Customers cannot see this profile. It still needs an active category.')).toBeInTheDocument()
+    expect(review.getSupplierReview).toHaveBeenCalledWith(supplier.id)
+  })
+
+  it('keeps the verification search and open record in the URL, and says who reads the reason', async () => {
+    const user = userEvent.setup()
+    const item = { id: '01jverification0000000000001', status: 'pending', submitted_at: null, evidence_count: 1, supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', publication_status: 'draft', verification_status: 'pending' } }
+    review.listVerifications.mockResolvedValue({ ...page(1), data: [item] })
+    review.getVerification.mockResolvedValue({
+      id: item.id, status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null,
+      supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', status: 'draft' }, evidence: [],
+    })
+    const { router } = renderRoute('/admin/verifications')
+    await user.type(await screen.findByLabelText('Search by business name'), 'bloom')
+    await waitFor(() => expect(review.listVerifications).toHaveBeenLastCalledWith('pending', 1, 'bloom'))
+    await user.click(await screen.findByRole('button', { name: /Bloom Studio/ }))
+    expect(router.state.location.search).toBe(`?q=bloom&open=${item.id}`)
+    expect(await screen.findByText(/The supplier sees this\./)).toBeInTheDocument()
+    // Another filter closes the record.
+    await user.selectOptions(screen.getByLabelText('Queue status'), 'verified')
+    expect(router.state.location.search).toBe('?q=bloom&status=verified')
+  })
+})
+
 describe('admin decisions', () => {
+  it('reloads the profile when another admin removed the badge first', async () => {
+    const user = userEvent.setup()
+    const badge = { key: 'complete_profile', label: 'Complete profile', description: 'Filled in.', earned: true, revoked: false, revocable: true }
+    review.getSupplierReview.mockResolvedValueOnce({ ...supplier, ...detail, badges: [badge] }).mockResolvedValue({ ...supplier, ...detail, badges: [{ ...badge, revoked: true }] })
+    review.setBadgeRevoked.mockRejectedValue(new ApiError({ message: 'Already removed.', status: 409, code: 'CONFLICT' }))
+    renderRoute(reviewApi.publicationReviewUrl(supplier.id))
+    await user.click(await screen.findByRole('button', { name: 'Remove badge Complete profile' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove badge' })
+    expect(within(dialog).getByText(/Only admins see this reason\./)).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Reason'), 'Stock images')
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    expect(await within(dialog).findByText('Already removed.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByRole('button', { name: 'Restore badge Complete profile' })).toBeInTheDocument()
+  })
+
   it('names the supplier in the decision dialog and requires a reason to reject', async () => {
     const user = userEvent.setup()
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [supplier] })

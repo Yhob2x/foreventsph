@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckIcon, PlayIcon } from 'dafyn'
 import { FormAlert } from '@/components/auth/form-alert'
-import { toApiError } from '@/lib/api'
-import { albumsKey, portfolioKey, updatePortfolioItem, type PortfolioAlbum, type PortfolioItem } from '@/lib/supplier/portfolio-api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
+import { albumsKey, itemName, portfolioKey, updatePortfolioItem, type PortfolioAlbum, type PortfolioItem } from '@/lib/supplier/portfolio-api'
 
 /**
  * Choose the album's photos inside the album dialog (UX audit 2026-12-24): tap a photo to add it or take it out.
@@ -29,7 +29,7 @@ export function AlbumPhotoPicker({ businessId, album, albums, items }: { busines
           {items.map((item, index) => {
             const on = item.album === album.id
             const elsewhere = !on ? titleOf(item.album) : undefined
-            const name = item.caption || item.alt_text || (item.type === 'video_link' ? `Video ${index + 1}` : `Photo ${index + 1}`)
+            const name = itemName(item, index)
             const thumb = item.image.thumb?.url ?? item.image.card?.url
             return (
               <button
@@ -37,8 +37,9 @@ export function AlbumPhotoPicker({ businessId, album, albums, items }: { busines
                 type="button"
                 aria-pressed={on}
                 aria-label={elsewhere ? `${name}, in ${elsewhere}` : name}
-                disabled={move.isPending}
-                onClick={() => move.mutate({ item, into: on ? null : album.id })}
+                // Not `disabled`: that would drop the keyboard focus on every tap.
+                aria-disabled={move.isPending}
+                onClick={() => { if (!move.isPending) move.mutate({ item, into: on ? null : album.id }) }}
                 className={`relative aspect-square overflow-hidden rounded border-2 bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-primary ${on ? 'border-primary' : 'border-transparent hover:border-border'}`}
               >
                 {item.type === 'video_link' || !thumb
@@ -51,7 +52,7 @@ export function AlbumPhotoPicker({ businessId, album, albums, items }: { busines
           })}
         </div>
       )}
-      {move.isError && <FormAlert error={toApiError(move.error)} />}
+      {move.isError && <FormAlert error={withFieldMessage(move.error)} />}
     </div>
   )
 }

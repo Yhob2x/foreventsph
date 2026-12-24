@@ -28,18 +28,20 @@ function useServiceAreaName() {
 
 /** Home: Behance-style grid of real portfolio work with endless scroll (ADR-0005, UI_UX_GUIDELINES §9, WP-2.2c). */
 /** Last month's published "Best of the month", sent by the server (PageController::home). */
-type HomeProps = { bestOfMonth?: { month: string; title: string } | null }
+type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean }
 
-export function HomePage({ bestOfMonth }: HomeProps) {
+export function HomePage({ bestOfMonth, signedIn = false }: HomeProps) {
   const area = useServiceAreaName()
   usePublicSeo('', `Discover local event suppliers, explore their portfolios, and compare services for your celebration in ${area}.`)
   const state = useDiscoveryState()
   const { view, category, q, activeFilters, workSort, href, clearHref, params } = state
   // Signed-in users with topics see "For you" first (WP-2.1); any search or filter shows matches from everyone.
-  const me = useMe().data
+  const { data: me, isPending: meLoading } = useMe()
   const interests = me?.interests ?? []
-  const forYou = interests.length > 0 && view === 'work' && !category && params.get('feed') !== 'all' && !q && activeFilters === 0
-  const feed = useWorkFeed(state, forYou ? interests : [])
+  const plain = view === 'work' && !category && params.get('feed') !== 'all' && !q && activeFilters === 0
+  const forYou = plain && interests.length > 0
+  // For a signed-in user the plain feed waits for the account, so it is not loaded twice for people with topics.
+  const feed = useWorkFeed(state, forYou ? interests : [], !plain || !signedIn || !meLoading)
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   const withWork = categories.data?.filter((c) => c.published_supplier_count > 0) ?? []
 

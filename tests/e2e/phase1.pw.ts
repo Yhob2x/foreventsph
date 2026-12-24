@@ -20,7 +20,7 @@ test('E2E-01 a signed-in supplier lands on the profile named after the business'
 
 test('E2E-02 services, photos and limits open as tabs inside the profile', async ({ page }) => {
   await open(page, 'supplier', '/supplier/sample-studio')
-  await page.getByRole('tab', { name: 'Services' }).click()
+  await page.getByRole('navigation', { name: 'Your profile' }).getByRole('link', { name: 'Services' }).click()
   await expect(page).toHaveURL(/\/supplier\/sample-studio\/services$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Sample Studio' })).toBeAttached()
 
@@ -137,7 +137,7 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   await expect(viewer).toBeVisible()
   await expect(page).toHaveURL(/\/\?feed=all$/)
   // Every action fits the screen; on phones the first and last were once cut off.
-  const actions = viewer.getByRole('toolbar', { name: 'Supplier actions' }).locator('a, button')
+  const actions = viewer.getByRole('group', { name: 'Supplier actions' }).locator('a, button')
   for (const action of await actions.all()) {
     const box = (await action.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)

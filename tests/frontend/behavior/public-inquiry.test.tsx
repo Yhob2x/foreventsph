@@ -1,4 +1,5 @@
-import { fireEvent,screen,waitFor } from '@testing-library/react'
+import { QueryClient,QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent,render as plainRender,screen,waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
@@ -6,6 +7,7 @@ import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
 import { ApiError } from '@/lib/api'
 import { fetchMe } from '@/lib/auth/api'
+import { myInquiriesKey } from '@/lib/public/my-inquiries'
 import { createMe } from '../fixtures/me'
 import { renderWithQueryClient as render } from '../support/render-with-providers'
 
@@ -84,6 +86,8 @@ describe('public supplier inquiry handoff',()=>{
   await user.selectOptions(screen.getByLabelText('Event location'),'kabankalan-city')
   await user.selectOptions(screen.getByLabelText('Service or package (optional)'),'service:Wedding photography')
   await user.click(screen.getByRole('checkbox'))
+  const status=screen.getByRole('status')
+  expect(status).toBeEmptyDOMElement()
   await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
 
   await waitFor(()=>expect(submitPublicInquiry).toHaveBeenCalledWith('sample-supplier',expect.objectContaining({
@@ -96,6 +100,10 @@ describe('public supplier inquiry handoff',()=>{
   })))
   expect(vi.mocked(submitPublicInquiry).mock.calls[0][1]).not.toHaveProperty('message')
   expect(await screen.findByRole('heading',{name:'Your inquiry has been saved'})).toBeInTheDocument()
+  // The same region was there, empty, before: that is what makes screen readers announce it.
+  expect(screen.getByRole('status')).toBe(status)
+  expect(status).toHaveTextContent('Your inquiry has been saved')
+  expect(status).toHaveTextContent('it is already copied')
   expect(screen.getByText(/Your message is filled in/)).toBeInTheDocument()
   const href=screen.getByRole('link',{name:'Open Messenger'}).getAttribute('href') ?? ''
   expect(href.startsWith('https://m.me/samplepage?text=')).toBe(true)
@@ -121,7 +129,7 @@ describe('public supplier inquiry handoff',()=>{
   await user.type(screen.getByLabelText('Message (optional)'),'Please send your wedding packages and rates.')
   await user.click(screen.getByRole('checkbox'))
   await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
-  expect(await screen.findByRole('heading',{name:'Message blocked by spam protection'})).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Message blocked by spam protection')
   // The typed text is still there to correct; consent is asked again.
   await user.click(screen.getByRole('button',{name:'Edit message'}))
   expect(screen.getByLabelText('Message (optional)')).toHaveValue('Please send your wedding packages and rates.')
@@ -158,6 +166,30 @@ describe('public supplier inquiry handoff',()=>{
   expect(text).toContain('Name: Jamie Customer')
   expect(text).toContain('Ref: 01JFG8Z0Q5T7N4W3K2H1M9P6RX')
   expect(screen.queryByText(/Messenger opened in a new tab/)).toBeNull()
+ })
+
+ it('refreshes My inquiries after sending',async()=>{
+  const user=userEvent.setup()
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}})
+  client.setQueryData(myInquiriesKey,{data:[]})
+  plainRender(<QueryClientProvider client={client}><SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/></QueryClientProvider>)
+  await user.type(screen.getByLabelText('Your name *'),'Jamie Customer')
+  await user.click(screen.getByRole('checkbox'))
+  await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
+  await screen.findByRole('heading',{name:'Your inquiry has been saved'})
+  expect(client.getQueryState(myInquiriesKey)?.isInvalidated).toBe(true)
+ })
+
+ it('takes the earliest event date from the Manila calendar on the day the form opens',()=>{
+  vi.useFakeTimers({toFake:['Date'],now:new Date('2026-12-24T15:59:00Z')}) // 23:59 in Manila
+  try{
+   const first=render(<SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/>)
+   expect(screen.getByLabelText('Event date')).toHaveAttribute('min','2026-12-24')
+   first.unmount()
+   vi.setSystemTime(new Date('2026-12-24T16:01:00Z'))
+   render(<SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/>)
+   expect(screen.getByLabelText('Event date')).toHaveAttribute('min','2026-12-25')
+  }finally{vi.useRealTimers()}
  })
 
  it('closes when the cancel action is selected',async()=>{

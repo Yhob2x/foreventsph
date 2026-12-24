@@ -3,8 +3,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SupplierCard } from '@/components/public/supplier-card'
+import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
+import { createMe } from '../fixtures/me'
 
+vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn(async () => null) }))
 vi.mock('@/lib/public/discovery', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/discovery')>()
   return { ...actual, getSupplier: vi.fn() }
@@ -75,6 +78,18 @@ describe('SupplierCard (WP-2.3)', () => {
     expect(within(card).getByText('B')).toBeInTheDocument()
     expect(card).not.toHaveTextContent('Verified')
     expect(card).not.toHaveTextContent('Appreciations')
+  })
+
+  it('on your own business the button opens the profile, as the API refuses that inquiry', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValueOnce(createMe({ suppliers: [{ ...createMe().suppliers[0], slug: 'bloom-studio' }] }))
+    show()
+    expect(await screen.findByRole('link', { name: /^View/ })).toHaveAttribute('href', '/suppliers/bloom-studio')
+    expect(screen.queryByRole('button', { name: /^Message/ })).not.toBeInTheDocument()
+  })
+
+  it('the name takes the heading level of its place on the page', () => {
+    render(<QueryClientProvider client={new QueryClient()}><SupplierCard supplier={supplier()} level={3} /></QueryClientProvider>)
+    expect(screen.getByRole('heading', { level: 3, name: 'Bloom Studio' })).toBeInTheDocument()
   })
 
   it('Message opens the inquiry form without leaving the page', async () => {

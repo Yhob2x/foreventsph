@@ -24,7 +24,7 @@ class CategoryController extends Controller
 
     public function index(): AnonymousResourceCollection
     {
-        $categories = SupplierCategory::query()->withCount('suppliers')->orderBy('sort_order')->orderBy('name')->get();
+        $categories = SupplierCategory::query()->withCount(['suppliers', 'suppliersOnlyHere'])->orderBy('sort_order')->orderBy('name')->get();
 
         return AdminCategoryResource::collection($categories);
     }
@@ -42,7 +42,7 @@ class CategoryController extends Controller
             return $category;
         });
 
-        return (new AdminCategoryResource($category->loadCount('suppliers')))->response()->setStatusCode(201);
+        return (new AdminCategoryResource($category->loadCount(['suppliers', 'suppliersOnlyHere'])))->response()->setStatusCode(201);
     }
 
     public function update(UpdateCategoryRequest $request, SupplierCategory $category): AdminCategoryResource
@@ -60,7 +60,7 @@ class CategoryController extends Controller
             }
         });
 
-        return new AdminCategoryResource($category->loadCount('suppliers'));
+        return new AdminCategoryResource($category->loadCount(['suppliers', 'suppliersOnlyHere']));
     }
 
     /** Hard delete only while nothing uses the category; otherwise 409 TAXONOMY_IN_USE. */

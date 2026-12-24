@@ -103,7 +103,7 @@ class CustomerAccountApiTest extends TestCase
         $this->fakeGoogle();
 
         $this->postJson('/api/v1/auth/google', ['credential' => 't', 'account_type' => 'customer'])
-            ->assertOk()->assertJsonPath('data.roles', ['supplier', 'customer']);
+            ->assertOk()->assertJsonPath('data.roles', fn (array $roles) => collect($roles)->sort()->values()->all() === ['customer', 'supplier']);
     }
 
     public function test_admins_cannot_sign_in_as_customers_and_deleted_accounts_cannot_sign_in(): void

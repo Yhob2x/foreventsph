@@ -28,7 +28,7 @@ class PortfolioAppreciationController extends Controller
                 'user_id' => $user->id, 'portfolio_item_id' => $item->id, 'created_at' => now(), 'updated_at' => now(),
             ]);
             if ($inserted === 1) {
-                PortfolioItem::whereKey($item->id)->increment('appreciations_count');
+                PortfolioItem::whereKey($item->id)->toBase()->increment('appreciations_count'); // toBase: not the supplier's own update
             }
         });
 
@@ -41,7 +41,7 @@ class PortfolioAppreciationController extends Controller
             $deleted = DB::table('portfolio_appreciations')
                 ->where('user_id', $request->user()->id)->where('portfolio_item_id', $item->id)->delete();
             if ($deleted === 1) {
-                PortfolioItem::whereKey($item->id)->where('appreciations_count', '>', 0)->decrement('appreciations_count');
+                PortfolioItem::whereKey($item->id)->where('appreciations_count', '>', 0)->toBase()->decrement('appreciations_count');
             }
         });
 

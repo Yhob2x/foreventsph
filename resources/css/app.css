@@ -131,6 +131,8 @@
     -webkit-text-size-adjust: 100%;
     /* Keep room for the scrollbar on every page, so the layout does not jump sideways when a page gets taller. */
     scrollbar-gutter: stable;
+    /* Keyboard focus and #links stop below the sticky 64px header, not under it (WCAG 2.4.11). */
+    scroll-padding-top: 4rem;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -143,6 +145,13 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+/* Keyboard focus scrolls to above the fixed Message bar on phones, not under it (WCAG 2.4.11). */
+@media (width < 64rem) {
+  html:has([data-bottom-bar]) {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 }
 

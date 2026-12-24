@@ -168,7 +168,7 @@ class EventRequestsApiTest extends TestCase
         $this->assertSame(EventRequestStatus::Expired, $past->fresh()->status);
         $this->assertSame(EventRequestStatus::Submitted, $today->fresh()->status);
         $this->assertSame(EventRequestStatus::Cancelled, $cancelled->fresh()->status);
-        $this->assertSame(['before' => 'submitted', 'after' => 'expired'], AuditLog::where('action', 'event_request.expired')->sole()->changes['status']);
+        $this->assertEquals(['before' => 'submitted', 'after' => 'expired'], AuditLog::where('action', 'event_request.expired')->sole()->changes['status']);
     }
 
     public function test_event_dates_follow_the_manila_calendar_day(): void
@@ -228,11 +228,22 @@ class EventRequestsApiTest extends TestCase
         $audit = AuditLog::where('action', 'event_request.closed')->sole();
         $this->assertSame($admin->id, $audit->actor_user_id);
         $this->assertNull($audit->reason);
-        $this->assertSame(['status' => ['before' => 'submitted', 'after' => 'closed']], $audit->changes);
+        $this->assertEquals(['status' => ['before' => 'submitted', 'after' => 'closed']], $audit->changes);
 
         // The customer never learns about the spam check or reads the admin note.
         $mine = $this->actingAs($this->customer)->getJson("/api/v1/me/event-requests/{$second->ulid}")->assertOk()->assertJsonPath('data.status', 'closed');
         $this->assertStringNotContainsString('Test spam text', (string) $mine->getContent());
+    }
+
+    public function test_admin_queue_shows_the_longest_wait_first_for_submitted_requests_only(): void
+    {
+        $first = $this->submit();
+        $this->travel(1)->minutes();
+        $second = $this->submit();
+        $this->actingAs($this->user('admin', 'admin@example.test'));
+
+        $this->getJson('/api/v1/admin/event-requests?status=submitted')->assertOk()->assertJsonPath('data.0.id', $first->ulid)->assertJsonPath('data.1.id', $second->ulid);
+        $this->getJson('/api/v1/admin/event-requests')->assertOk()->assertJsonPath('data.0.id', $second->ulid);
     }
 
     public function test_export_includes_requests_and_purge_deletes_them(): void

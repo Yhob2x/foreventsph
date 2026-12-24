@@ -12,6 +12,8 @@ const summarySchema = z.object({
   guest_count: z.number(),
   budget_total: z.string().nullable(),
   categories: z.array(z.string()),
+  // Requested services without a matched supplier, once matching has run.
+  unmatched_categories: z.array(z.string()).default([]),
   notes: z.string().nullable(),
   created_at: z.string().nullable(),
 })

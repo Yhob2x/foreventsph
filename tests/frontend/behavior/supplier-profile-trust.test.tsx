@@ -1,9 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
 import type { PublicSupplier } from '@/lib/public/discovery'
+import * as favorites from '@/lib/public/favorites'
+import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => {
@@ -14,6 +16,7 @@ vi.mock('@/lib/public/discovery', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/discovery')>()
   return { ...actual, getSupplier: vi.fn() }
 })
+vi.mock('@/lib/public/favorites', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/favorites')>()), listFavorites: vi.fn(async () => []), saveFavorite: vi.fn() }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
   return { ...actual, listCategories: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
@@ -74,8 +77,28 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     expect(stats).toHaveTextContent('Appreciations12')
     expect(stats).not.toHaveTextContent('Saves')
     expect(screen.getByText('On foreventsPh since December 20, 2026')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Price on request/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Price on request' }))
     expect(await screen.findByRole('dialog', { name: 'Packages and services' })).toBeInTheDocument()
+  })
+
+  it('offers Message to visitors, never to the business itself or without a Messenger link', async () => {
+    const reachable = { ...supplier, contact: { messenger_url: 'https://m.me/bloomstudio' }, inquiry_consent: 'I agree.' } as PublicSupplier
+    vi.mocked(discovery.getSupplier).mockResolvedValue(reachable)
+    const visitor = renderRoute('/suppliers/bloom-studio')
+    expect((await screen.findAllByRole('button', { name: /^Message/ })).length).toBeGreaterThan(0)
+    visitor.unmount()
+
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['supplier'], suppliers: [{ id: '01jfake0000000000000000001', name: 'Bloom Studio', slug: 'bloom-studio', role: 'owner', status: 'published' }] }))
+    const own = renderRoute('/suppliers/bloom-studio')
+    expect(await screen.findByRole('link', { name: 'Edit your profile' })).toHaveAttribute('href', '/supplier/bloom-studio')
+    expect(screen.queryByRole('button', { name: /^Message/ })).not.toBeInTheDocument()
+    own.unmount()
+
+    vi.mocked(authApi.fetchMe).mockResolvedValue(null)
+    vi.mocked(discovery.getSupplier).mockResolvedValue(supplier)
+    renderRoute('/suppliers/bloom-studio')
+    await screen.findByText('7 years in business')
+    expect(screen.queryByRole('button', { name: /^Message/ })).not.toBeInTheDocument()
   })
 
   it('a package in the side column opens its details, then Send inquiry starts the form on it', async () => {
@@ -98,6 +121,31 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     expect(select).toHaveValue('package:Full day')
     expect(within(select).getByRole('option', { selected: true })).toHaveTextContent('Full day (package) · ₱25,000')
     expect(within(select).getByRole('option', { name: /Full day \(service\)/ })).toBeInTheDocument()
+    // The offers dialog is gone by now, so focus goes back to the button that opened it.
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByRole('button', { name: /Full day/ })).toHaveFocus())
+  })
+
+  it('Work and About work with the arrow keys and name their panel', async () => {
+    const { router } = renderRoute('/suppliers/bloom-studio')
+    const work = await screen.findByRole('tab', { name: 'Work' })
+    expect(screen.getByRole('tabpanel', { name: 'Work' })).toBeInTheDocument()
+    act(() => work.focus())
+    await userEvent.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'About' })).toHaveFocus()
+    expect(screen.getByRole('tabpanel', { name: 'About' })).toHaveTextContent('About Bloom Studio')
+    expect(router.state.location.search).toBe('?tab=about')
+  })
+
+  it('says so when a save fails, from the button and after signing in', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
+    vi.mocked(favorites.saveFavorite).mockRejectedValue(new Error('down'))
+    const first = renderRoute('/suppliers/bloom-studio')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Not saved. Try again.')).toHaveAttribute('role', 'status')
+    first.unmount()
+    renderRoute('/suppliers/bloom-studio?save=1')
+    expect(await screen.findByText('Not saved. Try again.')).toHaveAttribute('role', 'status')
   })
 
   it('shows a package under the service it belongs to, and loose packages on their own', async () => {
@@ -120,6 +168,16 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     expect(await screen.findByRole('dialog', { name: 'Packages and services' })).toBeInTheDocument()
     // The open modal hides the page from assistive tech, so look past that.
     expect(screen.getByRole('tab', { name: 'Work', hidden: true })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows the lowest service price when there is no package', async () => {
+    vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({
+      slug: 'bloom-studio', name: 'Bloom Studio', services: [{ name: 'Full day', price_from: '15000' }, { name: 'Half day', price_from: '8000' }],
+    }))
+    renderRoute('/suppliers/bloom-studio')
+    expect(await screen.findByText('Services from ₱8,000')).toBeInTheDocument()
+    expect(screen.getByText('From ₱8,000')).toBeInTheDocument()
+    expect(screen.queryByText('Price on request')).not.toBeInTheDocument()
   })
 
   it('work tiles carry a srcset and sizes', async () => {

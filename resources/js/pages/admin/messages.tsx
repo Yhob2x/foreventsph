@@ -90,7 +90,7 @@ export function AdminMessagesPage() {
   }
 
   return (
-    <AdminPage title="Message suppliers" intro="Email a service notice to supplier accounts. Each supplier gets their own email. Do not use this for promotions.">
+    <AdminPage title="Message suppliers" intro="Email a service notice to supplier accounts. Everyone with access to a matching business gets their own email. Do not use this for promotions.">
       {sent !== null && <Notice>{`Queued ${plural(sent, 'email')}.`}</Notice>}
       <FormAlert error={formError} />
       <form className="grid max-w-2xl gap-6" onSubmit={preview}>
@@ -171,10 +171,10 @@ export function AdminMessagesPage() {
           </div>
         ) : (
           <div className="grid gap-3 rounded-lg border border-primary/40 bg-accent p-4">
-            <p role="status" className="text-sm font-medium">This will email {plural(confirmCount, 'supplier')}.</p>
+            <p role="status" className="text-sm font-medium">{confirmCount === 0 ? 'Nobody matches, so there is no one to email.' : `This will email ${confirmCount} ${confirmCount === 1 ? 'person' : 'people'}.`}</p>
             <div className="flex gap-3">
-              <Button ref={confirmRef} type="button" size="lg" disabled={busy} onClick={send}>Confirm send</Button>
-              <Button type="button" size="lg" variant="outline" disabled={busy} onClick={() => setConfirmCount(null)}>Cancel</Button>
+              <Button ref={confirmCount === 0 ? undefined : confirmRef} type="button" size="lg" disabled={busy || confirmCount === 0} onClick={send}>Confirm send</Button>
+              <Button ref={confirmCount === 0 ? confirmRef : undefined} type="button" size="lg" variant="outline" disabled={busy} onClick={() => setConfirmCount(null)}>Cancel</Button>
             </div>
           </div>
         )}

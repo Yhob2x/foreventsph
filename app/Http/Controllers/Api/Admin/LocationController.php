@@ -29,7 +29,7 @@ class LocationController extends Controller
             'q' => ['sometimes', 'string', 'max:100'],
         ]);
 
-        $query = Location::query()->with('parent')->withCount('suppliers')->orderBy('type')->orderBy('name');
+        $query = Location::query()->with('parent')->withCount(['suppliers', 'suppliersOnlyHere'])->orderBy('type')->orderBy('name');
 
         if (isset($filters['type'])) {
             $query->where('type', $filters['type']);
@@ -59,6 +59,6 @@ class LocationController extends Controller
             }
         });
 
-        return new AdminLocationResource($location->load('parent')->loadCount('suppliers'));
+        return new AdminLocationResource($location->load('parent')->loadCount(['suppliers', 'suppliersOnlyHere']));
     }
 }

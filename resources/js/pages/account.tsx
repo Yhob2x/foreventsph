@@ -5,34 +5,30 @@ import { useForm } from 'react-hook-form'
 import { Link, router } from '@inertiajs/react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
+import { MeStatus } from '@/components/auth/me-status'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError, toApiError } from '@/lib/api'
 import { deleteAccount, exportAccount, meQueryKey, updateAccount, type Me } from '@/lib/auth/api'
+import { switchUser } from '@/lib/auth/session'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { accountSchema, type AccountValues } from '@/lib/auth/schemas'
 
 /** Account settings for any signed-in user (REQ-M15-02): profile, export my data, delete account. */
 export function AccountPage() {
   usePageTitle('Account settings')
-  const { data: me, isPending } = useMe()
+  const { data: me } = useMe()
 
-  if (isPending) {
-    return (
-      <p role="status" className="mx-auto max-w-2xl px-4 py-16 text-muted-foreground">
-        Loading your account…
-      </p>
-    )
-  }
-  if (!me) return null // the server sends guests to sign-in (auth middleware)
+  if (!me) return <MeStatus />
 
   return (
     <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Account settings</h1>
       <p className="mt-2 text-muted-foreground">Signed in with Google as {me.email}.</p>
-      <ProfileForm me={me} />
+      {/* The key: another tab can sign in someone else, and this form must not keep the first person's details. */}
+      <ProfileForm key={me.id} me={me} />
       <div className="mt-10 grid gap-3 border-t border-border pt-8">
         <h2 className="text-xl font-semibold">Your topics</h2>
         <p className="text-muted-foreground">
@@ -89,7 +85,7 @@ function ProfileForm({ me }: { me: Me }) {
   const save = useMutation({
     mutationFn: (values: AccountValues) => updateAccount({ name: values.name, mobile_number: values.mobile_number || null }),
     onSuccess: (updated) => {
-      queryClient.setQueryData(meQueryKey, updated)
+      queryClient.setQueryData<Me | null>(meQueryKey, (old) => old && updated) // signed out meanwhile: stays signed out
       reset({ name: updated.name, mobile_number: updated.mobile_number ?? '' })
     },
     onError: (error) => setFormError(applyServerErrors(error, setError, ['name', 'mobile_number'])),
@@ -162,8 +158,8 @@ function DeleteAccount({ me }: { me: Me }) {
   const [open, setOpen] = useState(false)
   const remove = useMutation({
     mutationFn: deleteAccount,
-    onSuccess: () => {
-      queryClient.setQueryData(meQueryKey, null)
+    onSuccess: async () => {
+      await switchUser(queryClient, null)
       router.visit('/', { replace: true })
     },
   })

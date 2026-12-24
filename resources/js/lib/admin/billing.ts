@@ -32,6 +32,8 @@ const paymentSchema = z.object({
   created_at: z.string(), confirmed_at: z.string().nullable(),
   supplier: z.object({ name: z.string(), slug: z.string(), id: z.string() }),
   notes: z.string().nullable().optional(),
+  // Only in the list: other payments with the same method and reference, a possible double claim.
+  same_reference: z.array(z.object({ supplier: z.string(), status: z.enum(['pending', 'confirmed', 'refunded', 'partially_refunded']), created_at: z.string() })).default([]),
 })
 const subscriptionSchema = z.object({
   id: z.string(), plan: planRef, status: z.enum(['pending_payment', 'active', 'past_due', 'cancelled', 'expired']),
@@ -44,6 +46,8 @@ const placementSchema = z.object({
   id: z.string(), supplier: z.object({ name: z.string(), slug: z.string() }),
   category: z.object({ name: z.string(), slug: z.string() }).nullable(), location: z.object({ name: z.string(), slug: z.string() }).nullable(),
   starts_at: z.string(), ends_at: z.string(), label: z.enum(['Featured', 'Sponsored']),
+  // Only in the list: false when the public list leaves the business out, whatever the dates.
+  showing: z.boolean().optional(),
 })
 const meta = z.object({ current_page: z.number(), last_page: z.number(), per_page: z.number(), total: z.number() })
 
@@ -76,7 +80,7 @@ export const updatePlan = (code: string, input: PlanInput) => send(api.patch(`/a
 export const updateBillingSettings = (input: { payment_instructions?: string; subscription_grace_days?: number }) =>
   send(api.patch('/admin/billing-settings', input), catalogueSchema).then((body) => body.data)
 
-export const listPayments = (status: PaymentFilter, page = 1) => send(api.get('/admin/payments', { params: { status, page } }), z.object({ data: z.array(paymentSchema), meta }))
+export const listPayments = (status: PaymentFilter, q = '', page = 1) => send(api.get('/admin/payments', { params: { status, q: q || undefined, page } }), z.object({ data: z.array(paymentSchema), meta }))
 export const confirmPayment = (paymentId: string, note: string) => send(api.post(`/admin/payments/${id(paymentId)}/confirm`, { note: note || null }), one(paymentSchema))
 export const rejectPayment = (paymentId: string, reason: string) => send(api.post(`/admin/payments/${id(paymentId)}/reject`, { reason }), one(paymentSchema))
 /** `idempotency_key` comes from the open refund dialog, so a retry after a lost response is recorded once. */

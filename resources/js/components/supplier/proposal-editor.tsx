@@ -1,14 +1,18 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toApiError, type ApiError } from '@/lib/api'
-import { cleanAmount, peso } from '@/lib/format/price'
+import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount, peso } from '@/lib/format/price'
 import {
   getPackages, packagesKey, saveProposal, sendProposal, withdrawProposal,
   type ProposalInput, type SupplierLead, type SupplierProposal,
 } from '@/lib/supplier/api'
+import { manilaDate } from '@/lib/supplier/billing'
 import { lineCents, PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
+import { confirmDiscard, useReportUnsaved } from '@/lib/unsaved'
 
 type Item = ProposalInput['items'][number]
 
@@ -43,13 +47,18 @@ function FieldErrors({ error }: { error: ApiError | null }) {
 export function ProposalEditor({ businessId, lead, onSaved }: { businessId: string; lead: SupplierLead; onSaved: (lead: SupplierLead) => void }) {
   const proposal = lead.proposal
   const [form, setForm] = useState<ProposalInput>(() => fromProposal(proposal))
+  const [start, setStart] = useState(form) // as opened or last saved, to notice unsaved changes
   const [editing, setEditing] = useState(false)
+  const [withdrawing, setWithdrawing] = useState(false)
   // Manila calendar day, matching the server's valid_until rule.
   const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
   const packages = useQuery({ queryKey: packagesKey(businessId), queryFn: () => getPackages(businessId), enabled: editing })
   const save = useMutation({
-    mutationFn: async (andSend: boolean) => {
-      const saved = await saveProposal(businessId, lead.id, form)
+    mutationFn: async ({ input, andSend }: { input: ProposalInput; andSend: boolean }) => {
+      const saved = await saveProposal(businessId, lead.id, input)
+      // The draft is stored now, also if sending it fails.
+      setStart(input)
+      onSaved(saved)
       return andSend ? sendProposal(businessId, lead.id) : saved
     },
     onSuccess: (updated) => {
@@ -67,6 +76,16 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
 
   const live = lead.status === 'delivered' || lead.status === 'viewed' || lead.status === 'responded'
   const writable = live && (!proposal || proposal.status === 'draft' || proposal.status === 'withdrawn' || proposal.status === 'expired')
+  const dirty = editing && writable && JSON.stringify(form) !== JSON.stringify(start)
+  useReportUnsaved(dirty) // also while saving: a save that fails after closing would lose the text silently
+  useLeaveWarning(dirty)
+  const open = () => {
+    const next = fromProposal(proposal)
+    save.reset()
+    setForm(next)
+    setStart(next)
+    setEditing(true)
+  }
   const setItem = (index: number, patch: Partial<Item>) => setForm({ ...form, items: form.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) })
   const total = form.items.reduce((sum, item) => sum + lineCents(item), 0)
 
@@ -87,10 +106,10 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h4 className="font-semibold">{proposal.title}</h4>
-            <p className="text-sm text-muted-foreground">{PROPOSAL_STATUS_LABEL[proposal.status]} · Valid until {proposal.valid_until}</p>
+            <p className="text-sm text-muted-foreground">{PROPOSAL_STATUS_LABEL[proposal.status]} · Valid until {manilaDate(proposal.valid_until)}</p>
           </div>
           {(proposal.status === 'sent' || proposal.status === 'viewed') && (
-            <Button type="button" variant="outline" className="h-11" disabled={withdraw.isPending} onClick={() => { if (window.confirm('Withdraw this proposal? The customer will see it as withdrawn.')) withdraw.mutate() }}>
+            <Button type="button" variant="outline" className="h-11" disabled={withdraw.isPending} onClick={() => setWithdrawing(true)}>
               {withdraw.isPending ? 'Withdrawing…' : 'Withdraw proposal'}
             </Button>
           )}
@@ -106,6 +125,15 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
         {proposal.status === 'accepted' && <p className="mt-3 text-sm">The customer accepted this proposal. It can no longer be withdrawn.</p>}
         {proposal.status === 'declined' && <p className="mt-3 text-sm">The customer declined this proposal{proposal.decline_reason ? `: “${proposal.decline_reason}”` : '.'}</p>}
         {withdraw.isError && <div className="mt-3"><FormAlert error={toApiError(withdraw.error)} /></div>}
+        <ConfirmDialog
+          open={withdrawing}
+          title="Withdraw this proposal?"
+          description="The customer will see it as withdrawn."
+          confirmLabel="Withdraw"
+          dismissLabel="Keep it"
+          onConfirm={() => { setWithdrawing(false); withdraw.mutate() }}
+          onClose={() => setWithdrawing(false)}
+        />
       </section>
     )
   }
@@ -114,7 +142,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
   if (!editing) {
     return (
       <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-5">
-        <Button type="button" className="h-11" onClick={() => { setForm(fromProposal(proposal)); setEditing(true) }}>
+        <Button type="button" className="h-11" onClick={open}>
           {proposal?.status === 'draft' ? 'Edit draft proposal' : 'Send a proposal'}
         </Button>
         {proposal?.status === 'withdrawn' && <span className="text-sm text-muted-foreground">You withdrew your last proposal.</span>}
@@ -124,7 +152,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
   }
 
   return (
-    <form aria-label="Proposal" className="mt-6 grid gap-4 border-t border-border pt-5" onSubmit={(event) => { event.preventDefault(); save.mutate(true) }}>
+    <form aria-label="Proposal" className="mt-6 grid gap-4 border-t border-border pt-5" onSubmit={(event) => { event.preventDefault(); save.mutate({ input: form, andSend: true }) }}>
       <h4 className="font-semibold">Your proposal</h4>
       {packages.data && packages.data.length > 0 && (
         <label className="grid gap-1.5 text-sm font-medium">
@@ -152,10 +180,10 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
               <input className={field} required maxLength={500} value={item.description} onChange={(event) => setItem(i, { description: event.target.value })} />
             </label>
             <label className="grid gap-1 text-xs font-medium">Qty
-              <input className={field} required inputMode="decimal" value={item.quantity} onChange={(event) => setItem(i, { quantity: event.target.value })} />
+              <input className={field} required inputMode="decimal" pattern={AMOUNT_PATTERN} title="Enter a number only, for example 100" value={item.quantity} onChange={(event) => setItem(i, { quantity: cleanAmount(event.target.value) ?? '' })} />
             </label>
             <label className="grid gap-1 text-xs font-medium">Unit price (₱)
-              <input className={field} required inputMode="decimal" value={item.unit_price} onChange={(event) => setItem(i, { unit_price: cleanAmount(event.target.value) ?? '' })} />
+              <input className={field} required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={item.unit_price} onChange={(event) => setItem(i, { unit_price: cleanAmount(event.target.value) ?? '' })} />
             </label>
             <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-end">
               <span className="text-sm" aria-label={`Line ${i + 1} total`}>{pesoCents(lineCents(item))}</span>
@@ -183,8 +211,9 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
       <p className="text-sm text-muted-foreground">Sending does not share the customer’s contact details with you.</p>
       <div className="flex flex-wrap gap-3">
         <Button type="submit" className="h-11" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Send proposal'}</Button>
-        <Button type="button" variant="outline" className="h-11" disabled={save.isPending} onClick={(event) => { if (event.currentTarget.form?.reportValidity()) save.mutate(false) }}>Save draft</Button>
-        <Button type="button" variant="ghost" className="h-11" onClick={() => setEditing(false)}>Close</Button>
+        <Button type="button" variant="outline" className="h-11" disabled={save.isPending} onClick={(event) => { if (event.currentTarget.form?.reportValidity()) save.mutate({ input: form, andSend: false }) }}>Save draft</Button>
+        <Button type="button" variant="ghost" className="h-11" onClick={() => { if (!dirty || confirmDiscard()) setEditing(false) }}>Close</Button>
+        {save.isSuccess && !dirty && <p role="status" className="self-center text-sm text-muted-foreground">Draft saved</p>}
       </div>
     </form>
   )

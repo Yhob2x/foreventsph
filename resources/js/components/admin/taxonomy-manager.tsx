@@ -53,9 +53,11 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
     mutationFn: (item: Item) => updateTaxonomy(kind, item.slug, { is_active: !item.is_active }),
     onSuccess: (_, item) => {
       setDone(`${item.name} ${item.is_active ? 'deactivated' : 'activated'}.`)
-      void invalidate()
     },
+    // Also after a refusal: another admin may have changed it already.
+    onSettled: () => void invalidate(),
   })
+  const offline = hiding && 'offline_if_hidden_count' in hiding ? hiding.offline_if_hidden_count : 0
   const saving = (item: Item) => toggle.isPending && toggle.variables?.slug === item.slug
   // Hiding an item suppliers use takes it out of their search results, so ask first.
   const onToggle = (item: Item) => {
@@ -66,10 +68,8 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
 
   const remove = useMutation({
     mutationFn: (item: Item) => deleteTaxonomy(kind, item.slug),
-    onSuccess: () => {
-      setDeleting(null)
-      void invalidate()
-    },
+    onSuccess: () => setDeleting(null),
+    onSettled: () => void invalidate(),
   })
 
   return (
@@ -155,7 +155,7 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
       <ConfirmDialog
         open={hiding !== null}
         title={`Hide ${hiding?.name}?`}
-        description={`${hiding?.supplier_count} ${hiding?.supplier_count === 1 ? 'supplier loses' : 'suppliers lose'} this ${noun} in search. You can activate it again later.`}
+        description={`${hiding?.supplier_count} ${hiding?.supplier_count === 1 ? 'supplier loses' : 'suppliers lose'} this ${noun} in search.${offline > 0 ? ` ${offline} ${offline === 1 ? 'goes' : 'go'} offline completely until they choose another.` : ''} You can activate it again later.`}
         confirmLabel={`Deactivate ${noun}`}
         onConfirm={() => {
           if (hiding) toggle.mutate(hiding)

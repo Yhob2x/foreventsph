@@ -223,6 +223,7 @@ class LeadMatchingService
                     ->where(fn (Builder $c) => $c->whereNull('supplier_category_id')->orWhere('supplier_category_id', $category->id)),
             ])
             ->get();
+        $this->entitlements->preload($eligible->pluck('id')->all());
         [$allowed, $blocked] = $eligible->partition(fn (Supplier $supplier) => $this->entitlements->allows($supplier, 'leads.matching'));
         foreach ($blocked as $supplier) {
             $excluded[$supplier->id] = LeadMatchReason::Entitlement;

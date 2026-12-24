@@ -1,5 +1,6 @@
 import { screen, within, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { layoutFor, loadLayout } from '@/layouts/layout-for'
 import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/system/health', async (importOriginal) => {
@@ -58,5 +59,21 @@ describe('routing and layout', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
     await waitFor(() => expect(document.title).toBe('Page not found · foreventsPh'))
+  })
+})
+
+describe('layouts', () => {
+  it('load with their area and stay the same component between its pages, so they are not remounted', async () => {
+    await loadLayout('admin/overview')
+    const admin = layoutFor('admin/overview')
+    await loadLayout('admin/users')
+    expect(layoutFor('admin/users')).toBe(admin)
+    expect(admin).not.toBe(layoutFor('home'))
+    expect(layoutFor('supplier/profile')).not.toBe(layoutFor('home'))
+  })
+
+  it('sign-in and invite pages use the public layout, onboarding none', () => {
+    for (const name of ['admin/login', 'supplier/login', 'supplier/invite', 'public/supplier']) expect(layoutFor(name)).toBe(layoutFor('home'))
+    expect(layoutFor('supplier/welcome')).toBeNull()
   })
 })

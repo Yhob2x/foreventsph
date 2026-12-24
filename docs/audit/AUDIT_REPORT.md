@@ -7,6 +7,9 @@ Fresh-eyes audit, 2026-12-23. This is the index; the other files hold the detail
 - `TESTING_REPORT.md`: commands, results and what was not tested.
 - `2026-12-23-functionality-ux-audit.md`: findings 1 to 42 from the two earlier rounds.
 
+- `2026-12-24-full-system-quality-audit.md`: the latest full audit (all areas, with performance and production readiness).
+- `2026-12-24-system-integrity-fairness-audit.md`: rankings, leads, points and plan rules.
+
 ## Result
 
 The five scenarios (customer finds a supplier, caterer joins, venue joins, supplier manages a portfolio, admin moderates) work from start to finish on desktop and phone. No critical (P0) or major (P1) defect was found in this round. Eleven moderate (P2) and four minor (P3) defects were found and fixed.

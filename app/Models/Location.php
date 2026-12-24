@@ -53,4 +53,11 @@ class Location extends Model
     {
         return $this->belongsToMany(Supplier::class, 'supplier_service_areas');
     }
+
+    /** Public suppliers with one active place: hiding this one takes them offline (Supplier::scopePubliclyEligible). @return BelongsToMany<Supplier, $this> */
+    public function suppliersOnlyHere(): BelongsToMany
+    {
+        return $this->suppliers()->publiclyEligible()
+            ->whereHas('serviceAreas', fn (Builder $q) => $q->where('locations.is_active', true), '=', 1);
+    }
 }

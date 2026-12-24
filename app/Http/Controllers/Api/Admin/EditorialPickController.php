@@ -20,9 +20,11 @@ class EditorialPickController extends Controller
 
     public function index(): JsonResponse
     {
-        $picks = EditorialPick::query()->with('supplier')->where('ends_at', '>', now())->orderBy('starts_at')->limit(200)->get();
+        // `showing`: the business passes the rule of EditorialSpotlightService::live(), whatever the dates.
+        $picks = EditorialPick::query()->with('supplier')->withExists(['supplier as showing' => fn ($q) => $q->publiclyEligible()])
+            ->where('ends_at', '>', now())->orderBy('starts_at')->limit(200)->get();
 
-        return response()->json(['data' => $picks->map(fn ($p) => self::present($p))]);
+        return response()->json(['data' => $picks->map(fn ($p) => [...self::present($p), 'showing' => (bool) $p->showing])]);
     }
 
     public function store(Request $request): JsonResponse

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-19 |
-| Status | **Unit/feature/component suites implemented; WP-1.10 synthetic browser check passed; full Playwright E2E, accessibility automation, performance and MySQL-specific suites PLANNED** |
+| Status | **Unit/feature/component suites implemented; WP-1.10 synthetic browser check passed; Playwright E2E implemented; the PHP suite also passes on MySQL 8 (2026-12-24, run by hand); accessibility automation, performance and MySQL in CI PLANNED** |
 | Governed by | [`MASTER_BLUEPRINT.md`](../MASTER_BLUEPRINT.md) §6.2 (NFRs), §17, §18 · [`architecture.md`](./architecture.md) · [`DEPLOYMENT.md`](./DEPLOYMENT.md) |
 
 > Tags: **[C]** confirmed, **[R]** recommended (binding once approved), **[TBD]** open decision (OD id from blueprint §21).
@@ -38,7 +38,7 @@
 | API unit + feature | PHPUnit 12 via `php artisan test` (Laravel 13 testing helpers) | IMPLEMENTED |
 | API code style | Laravel Pint (`vendor/bin/pint --test`) | IMPLEMENTED |
 | API test database | SQLite in memory (forced by `phpunit.xml`) | IMPLEMENTED |
-| API MySQL suite | Same PHPUnit suite against `foreventsph_testing` on MySQL 8 | PLANNED (§7). The database is created by the local script (`DEPLOYMENT.md` §2.3), which has not been run yet |
+| API MySQL suite | Same PHPUnit suite against `foreventsph_testing` on MySQL 8 | Passes, run by hand on 2026-12-24 (`docs/audit/TESTING_REPORT.md`). CI job PLANNED (§7) |
 | Frontend unit + component | Vitest 5 + jsdom + Testing Library (`@testing-library/react`, `user-event`, `jest-dom`) | IMPLEMENTED (`user-event` installed but not used yet) |
 | Frontend static checks | oxlint (`npm run lint`), TypeScript 7 (`npm run typecheck`) | IMPLEMENTED |
 | HTTP mocking (frontend) | Module mocks with `vi.mock` at the feature `api.ts` boundary | IMPLEMENTED. MSW is an option once many endpoints exist [R] |

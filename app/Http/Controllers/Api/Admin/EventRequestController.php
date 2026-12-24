@@ -24,7 +24,7 @@ use Illuminate\Validation\Rule;
  */
 class EventRequestController extends Controller
 {
-    private const WITH = ['eventType', 'location', 'categories'];
+    private const WITH = ['eventType', 'location', 'categories', 'leadDistributions'];
 
     public function __construct(private readonly EventRequestService $requests, private readonly AuditLogger $audit) {}
 
@@ -39,13 +39,15 @@ class EventRequestController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
+        // Submitted requests: whoever waits longest comes first.
+        $direction = ($filters['status'] ?? null) === EventRequestStatus::Submitted->value ? 'asc' : 'desc';
         $page = EventRequest::query()->with(self::WITH)
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
             ->when($filters['category'] ?? null, fn (Builder $q, string $slug) => $q->whereHas('categories', fn (Builder $c) => $c->where('slug', $slug)))
             ->when($filters['location'] ?? null, fn (Builder $q, string $slug) => $q->whereHas('location', fn (Builder $l) => $l->where('slug', $slug)))
             ->when($filters['date_from'] ?? null, fn (Builder $q, string $date) => $q->whereDate('event_date', '>=', $date))
             ->when($filters['date_to'] ?? null, fn (Builder $q, string $date) => $q->whereDate('event_date', '<=', $date))
-            ->latest()->orderByDesc('id')->paginate(20);
+            ->orderBy('created_at', $direction)->orderBy('id', $direction)->paginate(20);
 
         return response()->json([
             'data' => $page->getCollection()->map(fn (EventRequest $eventRequest) => $this->summary($eventRequest))->all(),
@@ -145,6 +147,10 @@ class EventRequestController extends Controller
             'guest_count' => $eventRequest->guest_count,
             'budget_total' => $eventRequest->budget_total,
             'categories' => $eventRequest->categories->map(fn (SupplierCategory $category) => $category->name)->values()->all(),
+            // Services without a matched supplier, once matching has run (as in MyEventRequestResource).
+            'unmatched_categories' => $eventRequest->matched_at === null ? [] : $eventRequest->categories
+                ->reject(fn (SupplierCategory $category) => $eventRequest->leadDistributions->contains('supplier_category_id', $category->id))
+                ->pluck('name')->values()->all(),
             'notes' => $eventRequest->notes,
             'created_at' => $eventRequest->created_at?->toIso8601String(),
         ];

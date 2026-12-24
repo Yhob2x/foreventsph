@@ -262,6 +262,8 @@ async function call<T>(run: () => Promise<{ data: unknown }>, schema: z.ZodType<
 }
 
 export const getBusiness = (id: string) => call(() => api.get(base(id)), businessSchema)
+/** The signed-in supplier becomes the owner; the rest of the profile is filled in afterwards. */
+export const createBusiness = (name: string) => call(() => api.post('/supplier/businesses', { name }), businessSchema)
 export const updateBusiness = (id: string, input: ProfileInput) => call(() => api.patch(base(id), input), businessSchema)
 
 /** Soft delete, owner only; the server checks the typed name (case and outer spaces ignored). */

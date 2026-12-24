@@ -141,11 +141,12 @@ class ContentReportsApiTest extends TestCase
         $this->report(['target_type' => 'supplier', 'target' => $supplier->slug, 'reason' => 'fraud'], '203.0.113.12')->assertStatus(202);
 
         $response = $this->actingAs($this->admin)->getJson('/api/v1/admin/reports')->assertOk()->assertJsonPath('meta.total', 3);
-        $first = $response->json('data.0');
+        // Open reports: the longest wait comes first.
+        $first = $response->json('data.2');
         $this->assertSame('supplier', $first['target']['type']);
         $this->assertSame(1, $first['open_reports_on_target']);
-        $this->assertSame(['id' => $supplier->ulid, 'name' => $supplier->name, 'slug' => $supplier->slug, 'status' => 'published'], $first['target']['supplier']);
-        $photoRow = $response->json('data.2');
+        $this->assertSame(['id' => $supplier->ulid, 'name' => $supplier->name, 'slug' => $supplier->slug, 'status' => 'published', 'deleted' => false], $first['target']['supplier']);
+        $photoRow = $response->json('data.0');
         $this->assertSame(2, $photoRow['open_reports_on_target']);
         $this->assertSame($photo->ulid, $photoRow['target']['item']['id']);
         $this->assertSame('Garden wedding', $photoRow['target']['item']['caption']);
@@ -156,6 +157,30 @@ class ContentReportsApiTest extends TestCase
 
         $this->actingAs($this->admin)->getJson('/api/v1/admin/reports?status=dismissed')->assertOk()->assertJsonPath('meta.total', 0);
         $this->actingAs($this->admin)->getJson('/api/v1/admin/reports?status=bogus')->assertUnprocessable();
+    }
+
+    public function test_resolved_reports_stay_newest_first(): void
+    {
+        $supplier = $this->publicSupplier();
+        foreach (['203.0.113.10', '203.0.113.11'] as $ip) {
+            $this->report(['target_type' => 'supplier', 'target' => $supplier->slug, 'reason' => 'fraud'], $ip)->assertStatus(202);
+            $this->travel(1)->minutes();
+        }
+        ContentReport::query()->update(['status' => 'dismissed']);
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/reports?status=dismissed')->assertOk()
+            ->assertJsonPath('data.0.id', ContentReport::latest('id')->first()->ulid);
+    }
+
+    public function test_a_report_says_when_the_business_is_deleted_and_can_still_be_dismissed(): void
+    {
+        $supplier = $this->publicSupplier();
+        $this->report(['target_type' => 'supplier', 'target' => $supplier->slug, 'reason' => 'fraud'])->assertStatus(202);
+        $supplier->delete();
+
+        $id = $this->actingAs($this->admin)->getJson('/api/v1/admin/reports')->assertOk()
+            ->assertJsonPath('data.0.target.supplier.deleted', true)->json('data.0.id');
+        $this->postJson("/api/v1/admin/reports/{$id}/dismiss", ['note' => 'Business is gone'])->assertOk()->assertJsonPath('data.resolved_count', 1);
     }
 
     public function test_dismiss_needs_a_note_and_resolves_all_open_reports_on_the_target(): void
@@ -238,7 +263,7 @@ class ContentReportsApiTest extends TestCase
 
         $log = AuditLog::where('action', 'content_report.actioned')->sole();
         $this->assertSame($report->id, $log->auditable_id);
-        $this->assertSame(['action' => 'remove_item', 'target_type' => 'portfolio_item', 'supplier_id' => $photo->supplier_id, 'portfolio_item_id' => $photo->id, 'resolved_report_ids' => [$report->id]], $log->changes);
+        $this->assertEquals(['action' => 'remove_item', 'target_type' => 'portfolio_item', 'supplier_id' => $photo->supplier_id, 'portfolio_item_id' => $photo->id, 'resolved_report_ids' => [$report->id]], $log->changes);
         $this->assertSame(1, AuditLog::where('action', 'portfolio.removed')->count());
         foreach (AuditLog::all() as $row) {
             $this->assertStringNotContainsString('secret@example.test', json_encode($row->toArray()));

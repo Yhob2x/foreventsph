@@ -42,9 +42,9 @@ export default defineConfig({
         navigateFallback: null,
         inlineWorkboxRuntime: true,
         modifyURLPrefix: { '': '/build/' },
-        globPatterns: ['**/*.{js,css,svg,png,woff2}'],
-        // The HEIC converter (~3 MB) loads on demand only when a supplier picks a HEIC photo.
-        globIgnores: ['**/heic-to-*.js', 'sw.js'],
+        // Only what every page needs. Precaching each page's own file made a visitor's phone download the
+        // admin pages and the supplier workspace too; those come from the browser cache once visited.
+        globPatterns: ['assets/app-*.{js,css}', 'assets/*-latin-wght-*.woff2'],
       },
     }),
   ],

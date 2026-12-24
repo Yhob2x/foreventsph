@@ -25,14 +25,25 @@ class SupplierReviewController extends Controller
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(array_column(SupplierStatus::cases(), 'value'))],
+            'q' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
-        $query = Supplier::query()->with(['baseLocation:id,name', 'categories'])
-            ->withCount(['services', 'packages', 'portfolioItems'])->latest('submitted_at');
+        $query = Supplier::query()->with(['baseLocation:id,name', 'categories', 'serviceAreas'])
+            ->withCount(['services', 'packages', 'portfolioItems']);
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         } else {
             $query->whereIn('status', [SupplierStatus::PendingReview, SupplierStatus::Published, SupplierStatus::Unpublished, SupplierStatus::Rejected, SupplierStatus::Suspended]);
+        }
+
+        if (! empty($filters['q'])) {
+            $query->where('name', 'like', '%'.addcslashes($filters['q'], '%_\\').'%');
+        }
+        // Whoever waits longest comes first.
+        if (($filters['status'] ?? null) === SupplierStatus::PendingReview->value) {
+            $query->oldest('submitted_at')->orderBy('id');
+        } else {
+            $query->latest('submitted_at');
         }
 
         $page = $query->paginate(20)->through(fn (Supplier $supplier) => $this->summary($supplier));
@@ -158,6 +169,8 @@ class SupplierReviewController extends Controller
             'slug' => $supplier->slug,
             'status' => $supplier->status->value,
             'status_reason' => $supplier->status_reason,
+            // Published but not public: what it still needs, in words.
+            'missing_for_visibility' => $supplier->missingForVisibility(),
             'verification_status' => $supplier->verification_status->value,
             'completeness_score' => $supplier->completeness_score,
             'base_location' => $supplier->baseLocation?->name,

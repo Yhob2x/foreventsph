@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { isTrustedVerifyUrl } from '@/lib/auth/api'
+import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
+import { QueryClient } from '@tanstack/react-query'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '@/lib/api'
+import { isTrustedVerifyUrl, logout, meQueryKey } from '@/lib/auth/api'
+import { watchUser } from '@/lib/auth/session'
 import { safeAdminRedirect, safeCustomerRedirect, safeSupplierRedirect } from '@/lib/auth/redirect'
 import { isAdmin } from '@/lib/auth/roles'
 import { createMe } from '../fixtures/me'
@@ -25,6 +29,36 @@ describe('safeAdminRedirect', () => {
     [null, '/admin'],
   ])('%s -> %s', (input, expected) => {
     expect(safeAdminRedirect(input)).toBe(expected)
+  })
+})
+
+describe('logout', () => {
+  afterEach(() => vi.restoreAllMocks())
+  const answer = (status: number) => new AxiosError('failed', undefined, undefined, null, { status, data: {}, headers: {}, statusText: '', config: { headers: new AxiosHeaders() } } as AxiosResponse)
+
+  it('counts an ended session as signed out, and nothing else', async () => {
+    const post = vi.spyOn(api, 'post')
+    for (const status of [401, 419]) {
+      post.mockRejectedValueOnce(answer(status))
+      await expect(logout()).resolves.toBeUndefined()
+    }
+    post.mockRejectedValueOnce(answer(500))
+    await expect(logout()).rejects.toMatchObject({ status: 500 })
+    post.mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+    await expect(logout()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  })
+})
+
+describe('watchUser', () => {
+  it('forgets the previous user when another tab changed the session, and nothing on a plain refresh', () => {
+    const client = new QueryClient()
+    watchUser(client)
+    client.setQueryData(meQueryKey, createMe())
+    client.setQueryData(['private'], 'of A')
+    client.setQueryData(meQueryKey, createMe({ name: 'New name' }))
+    expect(client.getQueryData(['private'])).toBe('of A')
+    client.setQueryData(meQueryKey, createMe({ id: '01jfakeuser000000000000002' }))
+    expect(client.getQueryData(['private'])).toBeUndefined()
   })
 })
 

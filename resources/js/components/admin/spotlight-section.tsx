@@ -90,7 +90,9 @@ export function SpotlightSection() {
               <RowHeader>
                 <span className="grid gap-1">
                   <a href={`/suppliers/${pick.supplier.slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{pick.supplier.name}</a>
-                  {new Date(pick.starts_at).getTime() <= now ? <StatusPill status="active" label="Live" /> : <StatusPill status="pending" label="Upcoming" />}
+                  {pick.showing === false
+                    ? <><StatusPill status="inactive" label="Not showing" /><span className="text-xs font-normal text-muted-foreground">The business is not public.</span></>
+                    : new Date(pick.starts_at).getTime() <= now ? <StatusPill status="active" label="Live" /> : <StatusPill status="pending" label="Upcoming" />}
                 </span>
               </RowHeader>
               <Cell label="Kind">{pick.label}</Cell>

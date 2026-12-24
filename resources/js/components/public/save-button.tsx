@@ -7,11 +7,14 @@ import { cn } from '@/lib/utils'
 
 type Variant = 'block' | 'rail'
 
+export const SAVE_FAILED = 'Not saved. Try again.'
+
 /**
  * Save a supplier to the signed-in user's Saved list (WP-2.2). Guests go to sign-in and come back
- * with `?save=1`; the profile then saves once. Hidden on the user's own business.
+ * with `?save=1`; the profile then saves once. Hidden on the user's own business. `onNote` gets a short
+ * message for the page's status line when saving fails (empty when a new try starts).
  */
-export function SaveButton({ slug, variant, className }: { slug: string; variant: Variant; className?: string }) {
+export function SaveButton({ slug, variant, onNote, className }: { slug: string; variant: Variant; onNote: (note: string) => void; className?: string }) {
   const me = useMe()
   const { isSaved, toggle } = useFavorites()
 
@@ -26,7 +29,8 @@ export function SaveButton({ slug, variant, className }: { slug: string; variant
       router.visit(`/sign-in?redirect=${encodeURIComponent(`/suppliers/${slug}?save=1`)}`, { replace: variant === 'rail' }) // the rail sits in the photo viewer, which has its own history entry
       return
     }
-    toggle(slug)
+    onNote('')
+    toggle(slug, () => onNote(saved ? 'Not removed from Saved. Try again.' : SAVE_FAILED))
   }
   const icon = <BookmarkIcon aria-hidden="true" variant={saved ? 'solid' : 'line'} className={cn(saved && 'text-brand-strong')} />
 

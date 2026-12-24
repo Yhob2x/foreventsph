@@ -56,7 +56,7 @@ class PageRoutesTest extends TestCase
         $response = $this->get("/suppliers/{$supplier->slug}")->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('public/supplier')->where('slug', $supplier->slug));
         $html = $response->getContent();
-        $this->assertStringContainsString('<title>Sulyap &lt;Studio&gt; | Event supplier in City of Kabankalan | foreventsPh</title>', $html);
+        $this->assertStringContainsString('<title>Sulyap &lt;Studio&gt; | Event supplier | foreventsPh</title>', $html);
         $this->assertStringContainsString('<meta name="description" content="Weddings in Kabankalan">', $html);
         $this->assertStringContainsString('<link rel="canonical" href="'.url("/suppliers/{$supplier->slug}").'">', $html);
 

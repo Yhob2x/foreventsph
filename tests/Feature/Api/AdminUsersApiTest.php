@@ -77,6 +77,7 @@ class AdminUsersApiTest extends TestCase
         $supplier->members()->attach($owner, ['role' => 'owner', 'accepted_at' => now()]);
 
         $this->actingAs($this->admin)->getJson(self::URL."/{$owner->ulid}")->assertOk()
+            ->assertJsonPath('data.businesses.0.id', $supplier->ulid)
             ->assertJsonPath('data.businesses.0.slug', $supplier->slug)
             ->assertJsonPath('data.inquiries_count', 0)
             ->assertJsonPath('data.event_requests_count', 0)

@@ -55,12 +55,12 @@ class EditorialSpotlightService
     {
         return DB::transaction(function () use ($pick, $admin, $reason) {
             $pick = EditorialPick::query()->whereKey($pick->getKey())->lockForUpdate()->firstOrFail();
-            $now = now();
+            $now = now()->startOfSecond(); // the columns hold whole seconds
             if ($pick->ends_at <= $now) {
                 return $pick;
             }
-            // Not started yet: end = start + 1 second keeps the window check valid while showing nothing.
-            $pick->forceFill(['ends_at' => $pick->starts_at > $now ? $pick->starts_at->copy()->addSecond() : $now])->save();
+            // Not started yet: the window moves to the past second, so it shows nothing, frees its place and stays valid.
+            $pick->forceFill(['starts_at' => $pick->starts_at >= $now ? $now->copy()->subSecond() : $pick->starts_at, 'ends_at' => $now])->save();
             $this->audit->record('spotlight.ended', $admin, $pick, reason: $reason);
 
             return $pick;

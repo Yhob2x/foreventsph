@@ -74,7 +74,7 @@ const report: adminReports.AdminReport = {
   created_at: '2026-12-22T10:00:00+08:00', resolved_at: null, resolution_note: null, open_reports_on_target: 2,
   target: {
     type: 'portfolio_item',
-    supplier: { id: '01jsupplier000000000000001', name: 'Bloom Studio', slug: 'bloom-studio', status: 'published' },
+    supplier: { id: '01jsupplier000000000000001', name: 'Bloom Studio', slug: 'bloom-studio', status: 'published', deleted: false },
     item: { id: '01jfake0000000000000000099', type: 'image', caption: 'Garden', thumb_url: 'https://example.test/t.webp', moderation_status: 'approved' },
     message: null,
   },
@@ -94,6 +94,7 @@ describe('Admin Reports page (WP-2.11)', () => {
     expect(await screen.findByText('owner@example.test', { exact: false })).toBeInTheDocument()
     expect(screen.getByText('2 open reports on this item')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Bloom Studio' })).toHaveAttribute('href', '/suppliers/bloom-studio')
+    expect(screen.getByRole('link', { name: 'Review business Bloom Studio' })).toHaveAttribute('href', '/admin/publication-review?open=01jsupplier000000000000001')
 
     await user.click(screen.getByRole('button', { name: 'Remove photo' }))
     const dialog = await screen.findByRole('dialog', { name: 'Remove photo' })
@@ -124,6 +125,18 @@ describe('Admin Reports page (WP-2.11)', () => {
     expect(within(screen.getByLabelText('Status')).queryByRole('option', { name: 'In review' })).not.toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Status'), 'dismissed')
     await waitFor(() => expect(adminReports.listReports).toHaveBeenLastCalledWith('dismissed', 1))
+  })
+
+  it('does not offer to suspend a deleted or already suspended business', async () => {
+    const about = (id: string, changes: { status?: string; deleted?: boolean }): adminReports.AdminReport =>
+      ({ ...report, id, target: { ...report.target, supplier: { ...report.target.supplier!, name: id, ...changes } } })
+    vi.mocked(adminReports.listReports).mockResolvedValue({ data: [about('Gone', { deleted: true }), about('Held', { status: 'suspended' })], meta: { current_page: 1, last_page: 1, per_page: 20, total: 2 } })
+    renderRoute('/admin/reports')
+    const gone = (await screen.findByText('Business deleted')).closest('li')!
+    expect(within(gone).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(gone).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Review business Held' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Suspend supplier' })).not.toBeInTheDocument()
   })
 
   it('reads a reported message on request and removes it; only a supplier’s message can suspend', async () => {

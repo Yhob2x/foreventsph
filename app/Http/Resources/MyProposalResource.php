@@ -42,7 +42,7 @@ class MyProposalResource extends JsonResource
             'supplier' => [
                 'name' => $supplier->name,
                 'slug' => $supplier->slug,
-                'listed' => Supplier::query()->publiclyEligible()->whereKey($supplier->id)->exists(), // without this the profile link is a 404
+                'listed' => $this->resource->getAttributes()['supplier_listed'] ?? Supplier::query()->publiclyEligible()->whereKey($supplier->id)->exists(), // without this the profile link is a 404
                 'logo_url' => PublicSupplierResource::publicMediaUrl($supplier->logo),
                 'verified' => $supplier->verification_status === VerificationStatus::Verified,
             ],

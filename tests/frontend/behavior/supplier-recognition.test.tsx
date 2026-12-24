@@ -118,7 +118,7 @@ describe('Recognition tab', () => {
     vi.mocked(rankingsApi.getSupplierRankings).mockResolvedValue({ places: [held], lists: [], open_inquiries: 0, share_visits_30d: 14 })
     renderRoute('/supplier/test-supplier/recognition')
 
-    expect(await screen.findByRole('tab', { name: 'Recognition' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('link', { name: 'Recognition' })).toHaveAttribute('aria-current', 'page')
     const shares = await screen.findByRole('region', { name: 'Your shares' })
     const order = ['Your level', 'Your rankings', 'Badges', 'Activity', 'Your shares'].map((name) => screen.getByRole('region', { name }))
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

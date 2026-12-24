@@ -104,7 +104,14 @@ class SupplierAttributeService
                 }
             }
 
-            $supplier->attributeValues()->whereIn('category_attribute_id', $attributes->pluck('id'))->delete();
+            $saved = $supplier->attributeValues()->whereIn('category_attribute_id', $attributes->pluck('id'));
+            $facts = fn (iterable $values) => collect($values)->map(fn ($v) => implode('|', [
+                $v['category_attribute_id'], $v['category_attribute_option_id'], $v['int_value'], $v['bool_value'] === null ? '' : (int) $v['bool_value'],
+            ]))->sort()->values()->all();
+            if ($facts($saved->get()) === $facts($rows)) {
+                return; // the same answers again are not activity
+            }
+            $saved->delete();
             if ($rows !== []) {
                 SupplierAttributeValue::query()->insert($rows);
             }

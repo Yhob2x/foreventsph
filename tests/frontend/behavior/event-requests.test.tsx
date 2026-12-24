@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
+import { ApiError } from '@/lib/api'
 import * as adminApi from '@/lib/admin/event-requests-api'
 import * as eventRequests from '@/lib/public/event-requests'
 import type { MyEventRequest } from '@/lib/public/event-requests'
@@ -90,6 +91,7 @@ describe('Plan an event form', () => {
     renderRoute('/account/event-requests/new')
     expect(await screen.findByText(/Event requests are for customer accounts/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Send request' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Sign in as a customer' })).toHaveAttribute('href', '/sign-in?redirect=%2Faccount%2Fevent-requests%2Fnew')
   })
 })
 
@@ -109,7 +111,6 @@ describe('Event requests list', () => {
       meta: { ...meta, total: 3 },
     })
     vi.mocked(eventRequests.cancelEventRequest).mockResolvedValue(row({ status: 'cancelled', can_cancel: false }))
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderRoute('/account/event-requests')
     expect(await screen.findByText('Request received')).toBeInTheDocument()
     expect(screen.getByText('Expired')).toBeInTheDocument()
@@ -120,7 +121,26 @@ describe('Event requests list', () => {
     const cancel = screen.getAllByRole('button', { name: 'Cancel request' })
     expect(cancel).toHaveLength(2)
     await userEvent.click(cancel[0])
+    expect(eventRequests.cancelEventRequest).not.toHaveBeenCalled()
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel this event request?' })
+    expect(within(dialog).getByRole('button', { name: 'Keep it' })).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, cancel the request' }))
     await waitFor(() => expect(vi.mocked(eventRequests.cancelEventRequest).mock.calls[0][0]).toBe('01jrequest0000000000000001'))
+  })
+
+  it('a supplier who is also a customer finds Event requests in the menu; other suppliers are told how to get them', async () => {
+    vi.mocked(eventRequests.listMyEventRequests).mockResolvedValue({ data: [], meta: { ...meta, total: 0 } })
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['supplier', 'customer'] }))
+    const { unmount } = renderRoute('/account/event-requests')
+    await userEvent.click(await screen.findByLabelText('Account menu'))
+    expect(screen.getByRole('link', { name: 'Event requests' })).toHaveAttribute('href', '/account/event-requests')
+    unmount()
+
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe())
+    renderRoute('/account/event-requests')
+    expect(await screen.findByRole('link', { name: 'Sign in as a customer' })).toHaveAttribute('href', '/sign-in?redirect=%2Faccount%2Fevent-requests')
+    await userEvent.click(await screen.findByLabelText('Account menu'))
+    expect(screen.queryByRole('link', { name: 'Event requests' })).toBeNull()
   })
 
   it('avatar menu has Event requests', async () => {
@@ -137,11 +157,11 @@ describe('Admin event requests', () => {
     vi.clearAllMocks()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
     vi.mocked(adminApi.listAdminEventRequests).mockResolvedValue({
-      data: [{ id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: '30000.00', categories: ['Catering', 'Photography'], notes: 'Garden party', created_at: '2026-12-23T08:00:00+08:00' }],
+      data: [{ id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: '30000.00', categories: ['Catering', 'Photography'], unmatched_categories: [], notes: 'Garden party', created_at: '2026-12-23T08:00:00+08:00' }],
       meta,
     })
     vi.mocked(adminApi.getAdminEventRequest).mockResolvedValue({
-      id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: null, categories: ['Catering'], notes: null, created_at: null,
+      id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: null, categories: ['Catering'], unmatched_categories: [], notes: null, created_at: null,
       admin_note: null, consent_given_at: null, customer: { name: 'Bea Santos', email: 'bea@example.test', mobile_number: '09171234567' },
       matched_at: '2026-12-23T08:01:00+08:00', leads: [{ supplier: { name: 'Bloom Studio', slug: 'bloom-studio' }, category: 'Catering', status: 'viewed', distributed_at: '2026-12-23T08:01:00+08:00' }],
       matches: [
@@ -185,6 +205,32 @@ describe('Admin event requests', () => {
     expect(adminApi.rematchEventRequest).toHaveBeenCalledWith('01jrequest0000000000000001')
     // Plain admins do not get the limits form (super admin only).
     expect(screen.queryByRole('heading', { name: 'Matching limits' })).toBeNull()
+  })
+
+  it('names the services without a supplier when only some matched', async () => {
+    const [item] = (await adminApi.listAdminEventRequests({})).data
+    const partial = { categories: ['Catering', 'Photography'], unmatched_categories: ['Photography'] }
+    vi.mocked(adminApi.listAdminEventRequests).mockResolvedValue({ data: [{ ...item, ...partial }, { ...item, id: 'none', categories: ['Venues'], unmatched_categories: ['Venues'] }], meta })
+    vi.mocked(adminApi.getAdminEventRequest).mockResolvedValue({ ...(await adminApi.getAdminEventRequest('x')), ...partial })
+    renderRoute('/admin/event-requests')
+    // Nothing matched at all: the detail says so already.
+    expect(await screen.findAllByText(/No match yet/)).toHaveLength(1)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Follow up' })[0])
+    expect(await within(await screen.findByRole('dialog')).findByText('No match yet: Photography')).toBeInTheDocument()
+  })
+
+  it('reloads a request another admin closed first and still says why', async () => {
+    const open = await adminApi.getAdminEventRequest('x')
+    vi.mocked(adminApi.getAdminEventRequest).mockReset().mockResolvedValueOnce(open).mockResolvedValue({ ...open, status: 'closed' })
+    vi.mocked(adminApi.decideEventRequest).mockRejectedValue(new ApiError({ message: 'This request is no longer open.', status: 409, code: 'EVENT_REQUEST_NOT_OPEN' }))
+    renderRoute('/admin/event-requests')
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow up' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(await within(dialog).findByLabelText(/Follow-up note/), 'Called the customer')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark closed' }))
+
+    await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Mark closed' })).not.toBeInTheDocument())
+    expect(within(dialog).getByText('This request is no longer open.')).toBeInTheDocument()
   })
 
   it('lets a super admin edit the matching limits', async () => {

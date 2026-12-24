@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
+import { ApiError } from '@/lib/api'
 import * as supplierApi from '@/lib/supplier/api'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -86,7 +87,7 @@ describe('supplier lead inbox', () => {
     renderRoute('/supplier/test-supplier/leads')
     expect(await screen.findByRole('heading', { name: 'Leads' })).toBeInTheDocument()
     // The badge counts unopened leads (the same request as the dashboard's next steps).
-    expect(screen.getByRole('tab', { name: /^Leads/ })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: /^Leads/ })).toHaveAttribute('aria-current', 'page')
     const list = await screen.findByRole('list', { name: 'Leads' })
     expect(within(list).getByText('Photography · Birthday')).toBeInTheDocument()
     expect(within(list).getByText('New')).toBeInTheDocument()
@@ -180,9 +181,109 @@ describe('supplier lead inbox', () => {
       items: [{ description: 'Coverage', quantity: '2.5', unit_price: '333.33' }],
     })
     const sent = await screen.findByRole('region', { name: 'Your proposal' })
-    expect(within(sent).getByText(/Proposal sent · Valid until 2027-01-31/)).toBeInTheDocument()
-    expect(within(sent).getByRole('button', { name: 'Withdraw proposal' })).toBeInTheDocument()
+    expect(within(sent).getByText(/Proposal sent · Valid until January 31, 2027/)).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/\bbook/i)
+    await user.click(within(sent).getByRole('button', { name: 'Withdraw proposal' }))
+    expect(supplier.withdrawProposal).not.toHaveBeenCalled()
+    await user.click(within(await screen.findByRole('dialog', { name: 'Withdraw this proposal?' })).getByRole('button', { name: 'Withdraw' }))
+    expect(supplier.withdrawProposal).toHaveBeenCalledWith(businessId, lead.id)
+  })
+
+  it('asks before typed proposal text is lost, and says when the draft is saved', async () => {
+    const user = userEvent.setup()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const other = { ...lead, id: '01jlead00000000000000000002', category: 'Catering' }
+    supplier.getLeads.mockResolvedValue({ data: [lead, other], meta: { ...meta, total: 2 } })
+    const view = renderRoute('/supplier/test-supplier/leads')
+    await user.click(await screen.findByRole('button', { name: /Photography · Birthday/ }))
+    await user.click(await screen.findByRole('button', { name: 'Send a proposal' }))
+    // Nothing typed yet: Close does not ask.
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(ask).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Send a proposal' }))
+    const form = screen.getByRole('form', { name: 'Proposal' })
+    await user.type(within(form).getByLabelText('Title'), 'Coverage')
+    await user.type(within(form).getByLabelText('Description'), 'Photos')
+    await user.type(within(form).getByLabelText(/Unit price/), '1000')
+    await user.type(within(form).getByLabelText('Valid until'), '2027-01-31')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: /Catering · Birthday/ }))
+    await user.click(screen.getByRole('button', { name: 'Declined' }))
+    await user.click(screen.getByRole('link', { name: 'Plan' }))
+    expect(ask).toHaveBeenCalledTimes(4)
+    expect(view.router.state.location.pathname).toBe('/supplier/test-supplier/leads')
+    expect(within(form).getByLabelText('Title')).toHaveValue('Coverage')
+
+    supplier.saveProposal.mockResolvedValue({ ...lead, status: 'viewed', proposal: {
+      id: '01jprop0000000000000000001', status: 'draft', title: 'Coverage', summary: null, items: [{ description: 'Photos', quantity: '1.00', unit_price: '1000.00', line_total: '1000.00' }],
+      total_amount: '1000.00', currency: 'PHP', valid_until: '2027-01-31', terms_note: null, sent_at: null, viewed_at: null, accepted_at: null, declined_at: null, decline_reason: null, withdrawn_at: null, expired_at: null, updated_at: null,
+    } })
+    await user.click(within(form).getByRole('button', { name: 'Save draft' }))
+    expect(await screen.findByText('Draft saved')).toHaveAttribute('role', 'status')
+    await user.click(screen.getByRole('button', { name: /Catering · Birthday/ }))
+    expect(ask).toHaveBeenCalledTimes(4)
+    expect(screen.queryByRole('form', { name: 'Proposal' })).not.toBeInTheDocument()
+    ask.mockRestore()
+  })
+
+  it('asks also while a save is under way, and before another business opens', async () => {
+    const user = userEvent.setup()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ suppliers: [createMe().suppliers[0], { ...createMe().suppliers[0], id: '01jfake0000000000000000002', slug: 'second-biz', name: 'Second Biz' }] }))
+    const other = { ...lead, id: '01jlead00000000000000000002', category: 'Catering' }
+    supplier.getLeads.mockResolvedValue({ data: [lead, other], meta: { ...meta, total: 2 } })
+    const view = renderRoute('/supplier/test-supplier/leads')
+    await user.click(await screen.findByRole('button', { name: /Photography · Birthday/ }))
+    await user.click(await screen.findByRole('button', { name: 'Send a proposal' }))
+    const form = screen.getByRole('form', { name: 'Proposal' })
+    await user.type(within(form).getByLabelText('Title'), 'Coverage')
+
+    await user.selectOptions(await screen.findByLabelText('Business'), 'Second Biz')
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(view.router.state.location.pathname).toBe('/supplier/test-supplier/leads')
+    expect(within(form).getByLabelText('Title')).toHaveValue('Coverage')
+
+    await user.type(within(form).getByLabelText('Description'), 'Photos')
+    await user.type(within(form).getByLabelText(/Unit price/), '1000')
+    await user.type(within(form).getByLabelText('Valid until'), '2027-01-31')
+    supplier.saveProposal.mockReturnValue(new Promise(() => {}))
+    await user.click(within(form).getByRole('button', { name: 'Save draft' }))
+    await user.click(screen.getByRole('button', { name: /Catering · Birthday/ }))
+    expect(ask).toHaveBeenCalledTimes(2)
+    ask.mockRestore()
+  })
+
+  it('cleans a typed quantity like a price and stops one with words', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/leads')
+    await user.click(await screen.findByRole('button', { name: /Photography · Birthday/ }))
+    await user.click(await screen.findByRole('button', { name: 'Send a proposal' }))
+    const quantity = screen.getByLabelText<HTMLInputElement>('Qty')
+    await user.clear(quantity)
+    await user.type(quantity, '1,000')
+    expect(quantity).toHaveValue('1000')
+    expect(quantity).toBeValid()
+    await user.type(quantity, ' pax')
+    expect(quantity).toBeInvalid()
+  })
+
+  it('says why a lead from a notification cannot open, and keeps an open lead when a refresh fails', async () => {
+    const user = userEvent.setup()
+    const failure = new ApiError({ message: 'Server error.', status: 500, code: 'SERVER_ERROR' })
+    supplier.getLeads.mockResolvedValue({ data: [], meta: { ...meta, total: 0 } })
+    supplier.getLead.mockRejectedValueOnce(failure)
+    renderRoute(`/supplier/test-supplier/leads?lead=${lead.id}`)
+    const detail = await screen.findByRole('region', { name: 'Lead details' })
+    expect(await within(detail).findByText('Server error.')).toBeInTheDocument()
+    await user.click(within(detail).getByRole('button', { name: 'Try again' }))
+    expect(await within(detail).findByText('Garden party in the afternoon')).toBeInTheDocument()
+
+    supplier.getLeads.mockRejectedValue(failure)
+    const calls = supplier.getLeads.mock.calls.length
+    window.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(supplier.getLeads.mock.calls.length).toBeGreaterThan(calls))
+    expect(screen.getByRole('region', { name: 'Lead details' })).toHaveTextContent('Garden party in the afternoon')
   })
 
   it('shows the customer contact card only once the customer shared it (WP-3.4)', async () => {

@@ -99,6 +99,13 @@ class ProposalsApiTest extends TestCase
         $this->putJson($this->url(), $this->draft(['items' => [['description' => 'x', 'quantity' => 0, 'unit_price' => -1]]]))
             ->assertJsonValidationErrors(['items.0.quantity', 'items.0.unit_price'], 'error.details');
         $this->putJson($this->url(), $this->draft(['items' => [['description' => 'x', 'quantity' => '1.234', 'unit_price' => '1']]]))->assertJsonValidationErrors('items.0.quantity', 'error.details');
+        $details = $this->putJson($this->url(), $this->draft(['items' => [
+            ['description' => 'x', 'quantity' => '1', 'unit_price' => '1'],
+            ['description' => '', 'quantity' => '100 pax', 'unit_price' => 'free'],
+        ]]))->assertUnprocessable()->json('error.details');
+        $this->assertSame('Item 2: enter a description.', $details['items.1.description'][0]);
+        $this->assertSame('Item 2: enter the quantity as a number only, for example 100. The most is 10,000.', $details['items.1.quantity'][0]);
+        $this->assertSame('Item 2: enter the unit price as an amount, for example 25,000. The most is ₱999,999.99.', $details['items.1.unit_price'][0]);
         $this->putJson($this->url(), $this->draft(['title' => str_repeat('t', 151)]))->assertJsonValidationErrors('title', 'error.details');
         $this->putJson($this->url(), $this->draft(['valid_until' => LocalDate::now()->subDay()->toDateString()]))->assertJsonValidationErrors('valid_until', 'error.details');
         // Valid no later than the event date (two months out in the fixture).
@@ -222,7 +229,7 @@ class ProposalsApiTest extends TestCase
         $this->actingAs($this->owner)->getJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead->ulid}")
             ->assertJsonPath('data.proposal.status', 'declined')
             ->assertJsonPath('data.proposal.decline_reason', 'Went with another, call me [contact removed]');
-        $this->assertSame(['status' => ['before' => 'viewed', 'after' => 'declined']], AuditLog::where('action', 'proposal.declined')->sole()->changes);
+        $this->assertEquals(['status' => ['before' => 'viewed', 'after' => 'declined']], AuditLog::where('action', 'proposal.declined')->sole()->changes);
 
         // A declined proposal cannot be replaced (one not withdrawn per lead) or withdrawn.
         $this->putJson($this->url(), $this->draft())->assertStatus(409);

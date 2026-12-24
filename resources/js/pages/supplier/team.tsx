@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { AddBusiness } from '@/components/supplier/add-business'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -10,7 +11,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { meQueryKey } from '@/lib/auth/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { manilaDate } from '@/lib/supplier/billing'
+import { billingKey, fetchBilling, manilaDate, plansOpen } from '@/lib/supplier/billing'
 import {
   activityText, createInvite, fetchTeam, fetchTeamActivity, leaveTeam, removeMember, revokeInvite, teamActivityKey, teamKey, transferOwnership,
   type Team, type TeamMember,
@@ -67,6 +68,8 @@ function InviteSection({ businessId, team, refresh }: { businessId: string; team
   const revoke = useMutation({ mutationFn: (id: number) => revokeInvite(businessId, id), onSuccess: refresh })
   const { used, max } = team.seats
   const full = max !== null && used >= max
+  const billing = useQuery({ queryKey: billingKey(businessId), queryFn: () => fetchBilling(businessId), enabled: full })
+  const canUpgrade = plansOpen(billing.data)
   const onSubmit = (event: FormEvent) => { event.preventDefault(); if (!invite.isPending) invite.mutate(email.trim()) }
   const copy = async (link: string) => {
     try { await navigator.clipboard.writeText(link); setCopied(true) } catch { setCopied(false) }
@@ -82,7 +85,11 @@ function InviteSection({ businessId, team, refresh }: { businessId: string; team
         </p>
       </div>
       {full ? (
-        <p className="rounded-md bg-muted px-4 py-3 text-sm">Your team is full. Upgrade your plan in the Plan tab, or remove someone first.</p>
+        <p className="rounded-md bg-muted px-4 py-3 text-sm">
+          {max === 1
+            ? `Your plan has room for the owner only.${canUpgrade ? ' Upgrade your plan in the Plan tab to add people.' : ''}`
+            : `Your team is full. ${canUpgrade ? 'Upgrade your plan in the Plan tab, or remove someone first.' : 'Remove someone first to invite another person.'}`}
+        </p>
       ) : (
         <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <div className="grid gap-2">
@@ -232,13 +239,13 @@ export function SupplierTeamPage() {
   usePageTitle('Team')
   const { active } = useActiveBusiness()
   const query = useQuery({ queryKey: teamKey(active?.id ?? ''), queryFn: () => fetchTeam(active!.id), enabled: !!active })
-  if (!active) return null
+  if (!active) return <AddBusiness />
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <h2 className="mb-6 text-2xl font-semibold tracking-tight">Team</h2>
       {query.isPending ? <p role="status" className="text-muted-foreground">Loading your team…</p>
-        : query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+        : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
           : <TeamBody businessId={active.id} businessName={active.name} team={query.data} />}
     </div>
   )

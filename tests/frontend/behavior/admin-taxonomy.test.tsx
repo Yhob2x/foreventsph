@@ -40,6 +40,7 @@ function category(overrides: Partial<AdminCategory> = {}): AdminCategory {
     is_active: true,
     sort_order: 0,
     supplier_count: 0,
+    offline_if_hidden_count: 0,
     updated_at: null,
     ...overrides,
   }
@@ -56,6 +57,7 @@ function location(overrides: Partial<AdminLocation> = {}): AdminLocation {
     is_active: false,
     sort_order: 0,
     supplier_count: 0,
+    offline_if_hidden_count: 0,
     updated_at: null,
     ...overrides,
   }
@@ -121,13 +123,13 @@ describe('admin categories', () => {
 
   it('asks before deactivating a category suppliers use, and not before one nobody uses', async () => {
     const user = userEvent.setup()
-    tx.listTaxonomy.mockResolvedValue([category({ supplier_count: 4 }), category({ slug: 'catering', name: 'Catering', supplier_count: 0 })])
+    tx.listTaxonomy.mockResolvedValue([category({ supplier_count: 4, offline_if_hidden_count: 2 }), category({ slug: 'catering', name: 'Catering', supplier_count: 0 })])
     tx.updateTaxonomy.mockResolvedValue(category())
     renderRoute('/admin/taxonomy/categories')
 
     await user.click(await screen.findByRole('button', { name: 'Deactivate Photography' }))
     const confirm = await screen.findByRole('dialog')
-    expect(within(confirm).getByText(/4 suppliers lose this category in search/)).toBeInTheDocument()
+    expect(within(confirm).getByText(/4 suppliers lose this category in search\. 2 go offline completely until they choose another\./)).toBeInTheDocument()
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
     expect(tx.updateTaxonomy).not.toHaveBeenCalled()
 
@@ -137,6 +139,21 @@ describe('admin categories', () => {
 
     await user.click(screen.getByRole('button', { name: 'Deactivate Catering' }))
     await waitFor(() => expect(tx.updateTaxonomy).toHaveBeenCalledWith('categories', 'catering', { is_active: false }))
+  })
+
+  it('reloads the list after a refused delete and keeps the reason on screen', async () => {
+    const user = userEvent.setup()
+    tx.listTaxonomy.mockResolvedValueOnce([category()]).mockResolvedValue([category({ supplier_count: 1 })])
+    tx.deleteTaxonomy.mockRejectedValue(new ApiError({ message: '1 supplier uses this.', status: 409, code: 'TAXONOMY_IN_USE' }))
+    renderRoute('/admin/taxonomy/categories')
+    await user.click(await screen.findByRole('button', { name: 'Delete Photography' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete category' }))
+
+    expect(await within(dialog).findByText('1 supplier uses this.')).toBeInTheDocument()
+    await waitFor(() => expect(tx.listTaxonomy).toHaveBeenCalledTimes(2))
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete Photography' })).not.toBeInTheDocument())
   })
 
   it('adds a category and shows server validation on the field', async () => {
@@ -271,6 +288,14 @@ describe('admin event types and locations', () => {
     await waitFor(() => expect(tx.updateAdminLocation).toHaveBeenCalledWith('himamaylan-city', { is_active: true }))
     expect(tx.listAdminLocations).toHaveBeenCalledWith({ type: undefined, active: '0', q: undefined })
     expect(screen.getByLabelText('Status')).toHaveValue('0')
+  })
+
+  it('says how many suppliers go offline when a place is hidden', async () => {
+    const user = userEvent.setup()
+    tx.listAdminLocations.mockResolvedValue([location({ is_active: true, supplier_count: 3, offline_if_hidden_count: 1 })])
+    renderRoute('/admin/taxonomy/locations')
+    await user.click(await screen.findByRole('button', { name: 'Deactivate City of Himamaylan' }))
+    expect(within(await screen.findByRole('dialog')).getByText(/3 suppliers lose it as a service area in search\. 1 goes offline completely until they choose another\./)).toBeInTheDocument()
   })
 
   it('lists active places first and shows the first 20 until asked for all', async () => {

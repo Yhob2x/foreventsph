@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
-import { EmptyState, LoadingRows } from '@/components/admin/list-states'
+import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
+import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
+import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { excludeFromRankings, getRankingReview, rankingReviewKey, restoreToRankings } from '@/lib/admin/rankings-api'
@@ -18,25 +18,37 @@ export function AdminRankingsPage() {
   usePageTitle('Rankings review')
   const client = useQueryClient()
   const review = useQuery({ queryKey: rankingReviewKey, queryFn: getRankingReview })
-  const [slug, setSlug] = useState('')
-  const [reason, setReason] = useState('')
-  const done = (data: Awaited<ReturnType<typeof getRankingReview>>) => { client.setQueryData(rankingReviewKey, data); setSlug(''); setReason('') }
-  const exclude = useMutation({ mutationFn: () => excludeFromRankings(slug.trim(), reason.trim()), onSuccess: done })
-  const restore = useMutation({ mutationFn: (id: string) => restoreToRankings(id, reason.trim()), onSuccess: done })
-  const submit = (event: FormEvent) => { event.preventDefault(); exclude.mutate() }
+  const [picked, setPicked] = useState<PickedBusiness | null>(null)
+  const [pending, setPending] = useState<{ action: 'exclude'; slug: string; name: string } | { action: 'restore'; id: string; name: string } | null>(null)
+  const [done, setDone] = useState('')
+  const decide = useMutation({
+    mutationFn: ({ target, reason }: { target: NonNullable<typeof pending>; reason: string }) =>
+      target.action === 'exclude' ? excludeFromRankings(target.slug, reason) : restoreToRankings(target.id, reason),
+    onSuccess: (data, { target }) => {
+      client.setQueryData(rankingReviewKey, data)
+      setPending(null)
+      setPicked(null)
+      setDone(target.action === 'exclude' ? `${target.name} is left out of rankings.` : `${target.name} counts in rankings again.`)
+    },
+  })
+  const start = (target: NonNullable<typeof pending>) => {
+    decide.reset()
+    setDone('')
+    setPending(target)
+  }
+  const excluding = pending?.action === 'exclude'
 
   return (
     <AdminPage title="Rankings review" intro="Public rankings count real activity only. Review flagged jumps; leave a business out only after confirming abuse. Every change is audited.">
+      <Notice>{done}</Notice>
       {review.isPending && <LoadingRows label="Loading…" />}
       {review.isError && <FormAlert error={toApiError(review.error)} onRetry={() => void review.refetch()} />}
 
-      <form onSubmit={submit} className="grid max-w-xl gap-3 rounded-xl border border-border p-4">
-        <h2 className="font-semibold">Leave a business out of rankings</h2>
-        <div className="grid gap-1.5"><Label htmlFor="ranking-slug">Profile address (slug)</Label><Input id="ranking-slug" value={slug} onChange={(e) => setSlug(e.target.value)} required /></div>
-        <div className="grid gap-1.5"><Label htmlFor="ranking-reason">Reason (also used to restore)</Label><Input id="ranking-reason" value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} maxLength={500} /></div>
-        {(exclude.isError || restore.isError) && <FormAlert error={toApiError(exclude.error ?? restore.error)} />}
-        <Button type="submit" className="h-11 w-fit" disabled={exclude.isPending}>Leave out</Button>
-      </form>
+      <section aria-labelledby="leave-out-heading" className="grid max-w-xl gap-3 rounded-xl border border-border p-4">
+        <h2 id="leave-out-heading" className="font-semibold">Leave a business out of rankings</h2>
+        <BusinessPicker id="ranking-business" value={picked} onChange={setPicked} />
+        <Button className="h-11 w-fit" disabled={!picked} onClick={() => picked && start({ action: 'exclude', ...picked })}>Leave out</Button>
+      </section>
 
       {review.data && (
         <>
@@ -50,7 +62,7 @@ export function AdminRankingsPage() {
                       <a href={`/suppliers/${encodeURIComponent(flag.supplier.slug)}`} className="font-medium underline">{flag.supplier.name}</a>
                       <span className="block text-muted-foreground">Week of {flag.week}: {flag.counted_this_week} counted, previous weekly average {flag.previous_weekly_average}{flag.supplier.excluded_at ? ' · left out' : ''}</span>
                     </span>
-                    {!flag.supplier.excluded_at && <Button variant="outline" className="h-11" onClick={() => setSlug(flag.supplier.slug)}>Use in form</Button>}
+                    {!flag.supplier.excluded_at && <Button variant="outline" className="h-11" aria-label={`Leave out ${flag.supplier.name}`} onClick={() => start({ action: 'exclude', slug: flag.supplier.slug, name: flag.supplier.name })}>Leave out</Button>}
                   </li>
                 ))}
               </ul>
@@ -63,7 +75,7 @@ export function AdminRankingsPage() {
                 {review.data.excluded.map((supplier) => (
                   <li key={supplier.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
                     <span><span className="font-medium">{supplier.name}</span><span className="block text-muted-foreground">{supplier.reason}</span></span>
-                    <Button variant="outline" className="h-11" disabled={reason.trim().length < 5 || restore.isPending} onClick={() => restore.mutate(supplier.id)}>Restore</Button>
+                    <Button variant="outline" className="h-11" aria-label={`Restore ${supplier.name}`} onClick={() => start({ action: 'restore', id: supplier.id, name: supplier.name })}>Restore</Button>
                   </li>
                 ))}
               </ul>
@@ -71,6 +83,22 @@ export function AdminRankingsPage() {
           </section>
         </>
       )}
+      <ReasonDialog
+        open={pending !== null}
+        title={excluding ? 'Leave out of rankings' : 'Restore to rankings'}
+        description={<>
+          <span className="mb-1 block font-medium text-foreground">{pending?.name}</span>
+          {excluding ? 'It no longer appears in public rankings. Its profile and search results do not change.' : 'It can appear in public rankings again.'} Only admins see this reason.
+        </>}
+        label="Reason"
+        maxLength={500}
+        confirmLabel={excluding ? 'Leave out' : 'Restore'}
+        destructive={excluding}
+        pending={decide.isPending}
+        error={decide.isError ? toApiError(decide.error) : null}
+        onConfirm={(reason) => pending && decide.mutate({ target: pending, reason })}
+        onClose={() => setPending(null)}
+      />
     </AdminPage>
   )
 }

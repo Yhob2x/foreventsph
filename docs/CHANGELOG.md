@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Full-system quality audit (branch `full-system-quality`)
+
+Report with every finding, evidence, measurements and open decisions: `docs/audit/2026-12-24-full-system-quality-audit.md`. No new migration, no product rule changed.
+
+- **Privacy and sign-out:** private data of the last user is cleared when a session starts, ends or changes in another tab. A form never keeps one person's details for another. A failed sign-out says so. Unsaved work is asked about before signing out.
+- **Security:** rate limits on inquiries (per supplier) and messages hold against parallel requests; password reset is limited per connection; links with a user name, password or port are refused; a suspended business's photo files stay offline. `spomky-labs/pki-framework` 1.6.5 fixes an advisory.
+- **Admin:** a repeated payment reference is shown before confirming. Search and filters on payments, review queues and the audit log. Closing a category or place says how many suppliers go offline. "Not showing" marks a placement visitors cannot see. Pending payments have a count.
+- **Suppliers:** renewing starts at the interval and price already paid. Typed proposals, albums, services and packages are asked about before they are lost. Clearer upload, limit and plan messages. Compact header on phones.
+- **Visitors:** a phone profile shows the work sooner and keeps the Message button in reach. Focus, keyboard and announcement fixes across dialogs, tabs and menus.
+- **Fairness:** saving a profile without a change, or a visit to an old photo, no longer counts as new activity or points.
+- **Speed:** the home feed takes about 100 ms instead of 470 ms with 14,400 photos on MySQL 8. Visitors no longer download admin and supplier pages in the background.
+- **Fixed for MySQL 8:** migration `2026_12_22_150000` can be rolled back. The PHP suite now passes on MySQL 8 as well as SQLite.
+- **After pulling:** `composer install` and `npm run build`.
+
 ## 2026-12-24 - System integrity and fairness audit (branch `integrity-audit`)
 
 Report: `docs/audit/2026-12-24-system-integrity-fairness-audit.md` (six read-only audits; no CRITICAL finding). No migration, no API shape change, no frontend change.

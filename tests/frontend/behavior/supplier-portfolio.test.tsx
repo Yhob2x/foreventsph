@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
@@ -139,8 +139,8 @@ describe('supplier portfolio', () => {
     })
     renderRoute('/supplier/test-supplier/photos')
 
-    expect(await screen.findByText(/used all 6 photo and video slots/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'see plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
+    expect(await screen.findAllByText(/used all 6/)).toHaveLength(1)
+    expect(screen.getByText(/used all 6 photo and video slots/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Upload photo' })).toBeDisabled()
   })
 
@@ -191,13 +191,40 @@ describe('supplier portfolio', () => {
     await waitFor(() => expect(portfolio.uploadPortfolioImage.mock.calls.map((call) => call[1])).toEqual([a, c, c]))
   })
 
+  it('takes photos dropped on the upload area and refuses other files', async () => {
+    renderRoute('/supplier/test-supplier/photos')
+    const area = (await screen.findByLabelText('Image files')).parentElement!
+    const files = [new File(['image'], 'a.jpg', { type: 'image/jpeg' }), new File(['text'], 'notes.txt', { type: 'text/plain' })]
+
+    expect(fireEvent.dragOver(area, { dataTransfer: { files: [] } })).toBe(false)
+    expect(fireEvent.drop(area, { dataTransfer: { files } })).toBe(false)
+    expect(screen.getByRole('img', { name: 'Preview of a.jpg' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Not added: notes.txt.')
+    expect(within(screen.getByRole('list', { name: 'Selected photos' })).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('takes no dropped photos while others upload', async () => {
+    const user = userEvent.setup()
+    portfolio.uploadPortfolioImage.mockReturnValue(new Promise(() => {}))
+    renderRoute('/supplier/test-supplier/photos')
+    const input = await screen.findByLabelText('Image files')
+    await user.upload(input, new File(['image'], 'a.jpg', { type: 'image/jpeg' }))
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Upload photo' }))
+
+    // Still handled, or the browser would open the file and end the upload.
+    expect(fireEvent.drop(input.parentElement!, { dataTransfer: { files: [new File(['image'], 'b.jpg', { type: 'image/jpeg' })] } })).toBe(false)
+    expect(screen.queryByRole('img', { name: 'Preview of b.jpg' })).not.toBeInTheDocument()
+  })
+
   it('says why adding is off at the photo limit and links to plans only when they are offered', async () => {
     const entitlements = await supplier.getEntitlements(businessId)
     supplier.getEntitlements.mockResolvedValue({ ...entitlements, limits: { ...entitlements.limits, portfolio_photos: { max: 12, used: 12 } } })
     const { unmount } = renderRoute('/supplier/test-supplier/photos')
 
-    const note = await screen.findByText(/You've used all 12 photo spaces/)
-    expect(note).toHaveTextContent("You've used all 12 photo spaces. Remove one to add another.")
+    const note = await screen.findByText(/You've used all 12 photo and video slots/)
+    expect(note).toHaveTextContent("You've used all 12 photo and video slots on your plan. Remove or hide one to add another.")
+    expect(screen.queryByRole('link', { name: 'see plans' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Upload photo' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Add video link' })).toBeDisabled()
     unmount()
@@ -224,7 +251,7 @@ describe('supplier portfolio', () => {
     supplier.getEntitlements.mockResolvedValue({ ...entitlements, limits: { ...entitlements.limits, portfolio_photos: { max: 0, used: 0 } } })
     renderRoute('/supplier/test-supplier/photos')
 
-    expect(await screen.findByText(/You've used all 0 photo spaces/)).toBeInTheDocument()
+    expect(await screen.findByText(/You've used all 0 photo and video slots/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Upload photo' })).toBeDisabled()
   })
 
@@ -261,6 +288,49 @@ describe('supplier portfolio', () => {
     expect(within(edit).getByRole('group', { name: /Photos in this album/ })).toBeInTheDocument()
   })
 
+  it('Cancel closes a just saved album while the lists still reload', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/photos')
+    await user.click(await screen.findByRole('button', { name: 'New album' }))
+    const dialog = await screen.findByRole('dialog', { name: 'New album' })
+    await user.type(within(dialog).getByLabelText('Title'), 'Santos wedding')
+    portfolio.getAlbums.mockReturnValue(new Promise(() => {}))
+    await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Edit album' })).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('asks before closing an album with typed text, and not without', async () => {
+    const user = userEvent.setup()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderRoute('/supplier/test-supplier/photos')
+    await user.click(await screen.findByRole('button', { name: 'New album' }))
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(ask).not.toHaveBeenCalled()
+
+    await user.click(await screen.findByRole('button', { name: 'New album' }))
+    await user.type(await screen.findByLabelText('Title'), 'Santos')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(ask).toHaveBeenCalledOnce()
+    expect(screen.getByLabelText('Title')).toHaveValue('Santos')
+    await user.keyboard('{Escape}')
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(screen.getByLabelText('Title')).toHaveValue('Santos')
+    ask.mockRestore()
+  })
+
+  it('names the photo on its move buttons, keeps the focus and announces the new place', async () => {
+    const user = userEvent.setup()
+    portfolio.getPortfolio.mockResolvedValue([photo, { ...photo, id: '01jphoto0000000000000000002', caption: null, alt_text: null }])
+    renderRoute('/supplier/test-supplier/photos')
+    const down = await screen.findByRole('button', { name: 'Move Garden wedding down' })
+    expect(screen.getByRole('button', { name: 'Move Photo 2 up' })).toBeInTheDocument()
+    await user.click(down)
+    expect(await screen.findByText('Garden wedding moved to position 2 of 2.')).toBeInTheDocument()
+    expect(portfolio.reorderPortfolio).toHaveBeenCalledWith(businessId, ['01jphoto0000000000000000002', photo.id])
+    expect(down).toHaveFocus()
+  })
+
   it('drops an event type and a tag that are no longer offered when an album is edited', async () => {
     const user = userEvent.setup()
     portfolio.getAlbums.mockResolvedValue([{ ...album, event_type: 'closed-type', tags: ['style:gone'] }])
@@ -270,6 +340,15 @@ describe('supplier portfolio', () => {
     await within(dialog).findByRole('option', { name: 'Wedding' })
     await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
     await waitFor(() => expect(portfolio.updateAlbum).toHaveBeenCalledWith(businessId, album.id, expect.objectContaining({ event_type: null, tags: [] })))
+
+    // What the form dropped by itself is no change by the user: Cancel does not ask.
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await user.click(await screen.findByRole('button', { name: 'Edit album' }))
+    const again = await screen.findByRole('dialog', { name: 'Edit album' })
+    await user.click(within(again).getByRole('button', { name: 'Cancel' }))
+    expect(ask).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    ask.mockRestore()
   })
 
   it('lists albums, moves a photo into one and edits the cover', async () => {
@@ -281,8 +360,14 @@ describe('supplier portfolio', () => {
 
     const list = await screen.findByRole('list', { name: 'Albums' })
     expect(within(list).getByText('Santos wedding')).toBeInTheDocument()
-    await user.click(within(list).getByRole('button', { name: 'Move Santos wedding down' }))
+    const up = within(list).getByRole('button', { name: 'Move Santos wedding up' })
+    expect(up).toHaveAttribute('aria-disabled', 'true')
+    await user.click(up)
+    expect(portfolio.reorderAlbums).not.toHaveBeenCalled()
+    const down = within(list).getByRole('button', { name: 'Move Santos wedding down' })
+    await user.click(down)
     await waitFor(() => expect(portfolio.reorderAlbums).toHaveBeenCalledWith(businessId, [second.id, album.id]))
+    expect(down).toHaveFocus()
 
     const selects = await screen.findAllByLabelText('Album')
     expect(selects[0]).toHaveValue(album.id)
@@ -294,6 +379,26 @@ describe('supplier portfolio', () => {
     await user.selectOptions(within(dialog).getByLabelText('Cover photo'), photo.id)
     await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
     await waitFor(() => expect(portfolio.updateAlbum).toHaveBeenCalledWith(businessId, album.id, expect.objectContaining({ title: 'Santos wedding', cover: photo.id })))
+  })
+
+  it('saves an album without its cover once the cover photo is taken out of the album', async () => {
+    const user = userEvent.setup()
+    const cover = { ...photo, album: album.id }
+    portfolio.getAlbums.mockResolvedValue([{ ...album, cover: photo.id, items_count: 1 }])
+    portfolio.getPortfolio.mockResolvedValue([cover])
+    portfolio.updatePortfolioItem.mockImplementation(async () => {
+      portfolio.getPortfolio.mockResolvedValue([photo])
+      return photo
+    })
+    renderRoute('/supplier/test-supplier/photos')
+
+    await user.click(await screen.findByRole('button', { name: 'Edit album' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit album' })
+    expect(within(dialog).getByLabelText('Cover photo')).toHaveValue(photo.id)
+    await user.click(within(dialog).getByRole('button', { name: 'Garden wedding' }))
+    expect(await within(dialog).findByText('Photos in this album (0)')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
+    await waitFor(() => expect(portfolio.updateAlbum).toHaveBeenCalledWith(businessId, album.id, expect.objectContaining({ cover: null })))
   })
 
   it('adds a video link with rights confirmation and shows it as a video tile', async () => {

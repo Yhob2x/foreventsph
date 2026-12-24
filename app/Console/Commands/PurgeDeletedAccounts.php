@@ -41,7 +41,7 @@ class PurgeDeletedAccounts extends Command
                         // Appreciations go with the account and stop counting (WP-2.3, data minimization).
                         $photoIds = DB::table('portfolio_appreciations')->where('user_id', $user->id)->pluck('portfolio_item_id');
                         DB::table('portfolio_appreciations')->where('user_id', $user->id)->delete();
-                        PortfolioItem::withTrashed()->whereIn('id', $photoIds)->where('appreciations_count', '>', 0)->decrement('appreciations_count');
+                        PortfolioItem::withTrashed()->whereIn('id', $photoIds)->where('appreciations_count', '>', 0)->toBase()->decrement('appreciations_count');
                         // Q-05 (owner 2026-12-22, OD-11 review pending): suppliers keep the inquiry; only the account link goes.
                         SupplierInquiry::withTrashed()->where('customer_user_id', $user->id)->update(['customer_user_id' => null]);
                         // Messages follow their inquiry: the supplier keeps the thread, without who sent it (WP-2.6, OD-11 review pending).

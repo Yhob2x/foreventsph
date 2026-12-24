@@ -139,7 +139,7 @@ describe('supplier dashboard insights per plan (audit R9)', () => {
   it('names the offered plan in the locked lines when paid plans are offered', async () => {
     // Synthetic plans for tests only.
     const plan = (code: string, level: string, extra: Partial<PlanOffer> = {}): PlanOffer => ({
-      code, name: code[0].toUpperCase() + code.slice(1), description: null, price_monthly: '0.00', price_annual: null, is_default: false, is_current: false,
+      code, name: code[0].toUpperCase() + code.slice(1), description: null, price_monthly: '0.00', price_annual: null, is_default: false, is_current: false, offered: true,
       limits: { portfolio_photos: 12, service_areas: 1, analytics_level: level, featured_eligible: false }, ...extra,
     })
     vi.mocked(fetchBilling).mockResolvedValue({

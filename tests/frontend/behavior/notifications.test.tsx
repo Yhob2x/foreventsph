@@ -65,7 +65,8 @@ describe('Notifications', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mark all as read' }))
     await waitFor(() => expect(api.markAllNotificationsRead).toHaveBeenCalledTimes(1))
-    // Mark all keeps the menu open.
+    // Mark all keeps the menu open, and focus stays in it though the button goes away.
+    expect(screen.getByText('Notifications', { selector: 'p' })).toHaveFocus()
     await user.click(screen.getByRole('link', { name: /Supplier saw your inquiry/ }))
     await waitFor(() => expect(api.markNotificationRead).toHaveBeenCalledWith('n1'))
 
@@ -74,6 +75,16 @@ describe('Notifications', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('link', { name: 'See all notifications' })).toBeNull()
     expect(bell).toHaveFocus()
+  })
+
+  it('closes when Tab leaves it', async () => {
+    const user = userEvent.setup()
+    renderRoute('/about')
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 3 unread' }))
+    screen.getByRole('link', { name: 'See all notifications' }).focus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Account menu' })).toHaveFocus()
+    expect(screen.queryByRole('link', { name: 'See all notifications' })).toBeNull()
   })
 
   it('does not show the bell to guests', async () => {

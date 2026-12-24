@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as rankingApi from '@/lib/admin/monthly-ranking-api'
@@ -57,6 +57,8 @@ describe('Admin Best of the month', () => {
     expect(screen.queryByRole('link', { name: 'Share on Facebook' })).toBeNull()
     await user.click(await screen.findByRole('button', { name: 'Publish' }))
     expect(api.publishRanking).toHaveBeenCalledWith(expect.any(String), true)
+    // The recap kit is built from the published list, so it loads again.
+    await waitFor(() => expect(api.getMonthlyRecap).toHaveBeenCalledTimes(2))
 
     expect(await screen.findByRole('link', { name: 'Share on Facebook' })).toHaveAttribute('href', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`${url}?ref=share-bestof`)}`)
     expect(screen.getByRole('link', { name: 'Download image' })).toHaveAttribute('href', `${url}/image.png?v=abc&download=1`)

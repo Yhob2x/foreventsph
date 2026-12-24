@@ -48,6 +48,15 @@ describe('Saved suppliers page', () => {
     await waitFor(() => expect(favs.removeFavorite).toHaveBeenCalledWith('gone-studio'))
   })
 
+  it('says so when a removal fails, and the entry comes back', async () => {
+    favs.listFavorites.mockResolvedValue([{ slug: 'gone-studio', saved_at: null, available: false }])
+    favs.removeFavorite.mockRejectedValue(new ApiError({ message: 'Server trouble.', status: 500, code: 'SERVER_ERROR' }))
+    renderRoute('/account/saved')
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Not removed. Try again.')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument()
+  })
+
   it('a failed load offers Try again instead of claiming nothing is saved', async () => {
     favs.listFavorites.mockRejectedValue(new ApiError({ message: 'Server trouble.', status: 500, code: 'SERVER_ERROR' }))
     renderRoute('/account/saved')

@@ -98,7 +98,7 @@ Sanctum stateful requests require the `X-XSRF-TOKEN` header matching the encrypt
 
 ### 3.8 Rate limiting [R]
 
-Implemented: `api` (60/min per user or IP), `login` (5/min per email+IP), `register` (5/hour per IP), `password-reset` (3/15 min per email+IP), `verification-resend` (6/hour per user) and `uploads` (10/min per authenticated user, IP fallback). Keys are SHA-256 hashed. Other named limiters in `API_DOCUMENTATION.md` §3.2 remain planned. Use the Redis/database cache store in production so limits survive restarts and apply across PHP-FPM workers. Inquiries additionally pass a spam heuristic (honeypot field, minimum fill time, link count, duplicate detection) [R].
+Implemented: `api` (60/min per user or IP), `login` (5/min per email+IP), `register` (5/hour per IP), `password-reset` (3/15 min per email+IP and 20/15 min per IP), `verification-resend` (6/hour per user) and `uploads` (10/min per authenticated user, IP fallback). Keys are SHA-256 hashed. Other named limiters in `API_DOCUMENTATION.md` §3.2 remain planned. Use the Redis/database cache store in production so limits survive restarts and apply across PHP-FPM workers. The limits on inquiries and customer messages are also counted from the stored rows inside a locked transaction, so parallel requests cannot pass them (2026-12-24). Known limit: the inquiry lock is per supplier, so parallel inquiries from one IP to different suppliers can still pass the hourly limit together. Inquiries additionally pass a spam heuristic (honeypot field, minimum fill time, link count, duplicate detection) [R].
 
 ### 3.9 Secure uploads (blueprint §15) [C]/[R] — Phase 1
 

@@ -65,6 +65,12 @@ describe('supplier next steps', () => {
     expect(nextSteps(createBusiness({ status: 'draft' }), none).map((step) => step.key)).not.toContain('publish')
   })
 
+  it('tells an editor what only the owner can do, without a link to a form they cannot send', () => {
+    const verify = (verification_status: string) => nextSteps(createBusiness({ role: 'editor', status: 'published', verification_status, completeness: done }), none)
+    expect(verify('not_submitted')).toEqual([{ key: 'verify', title: 'Get the Verified badge', text: 'Only the owner can send proof that your business is real.', tab: undefined }])
+    expect(verify('rejected')[0]).toMatchObject({ text: 'Only the owner can send new evidence.', tab: undefined })
+  })
+
   it('has nothing to do for a complete, published and verified business', () => {
     expect(nextSteps(createBusiness({ status: 'published', verification_status: 'verified', completeness: done }), none)).toEqual([])
   })
@@ -127,8 +133,8 @@ describe('tab badges', () => {
   it('counts new inquiries and unopened leads on the tabs, with an accessible name', async () => {
     api.getLeads.mockResolvedValue(page(1))
     renderRoute('/supplier/test-supplier')
-    expect(await screen.findByRole('tab', { name: 'Inquiries, 2 new' })).toBeInTheDocument()
-    expect(await screen.findByRole('tab', { name: 'Leads, 1 new' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Inquiries, 2 new' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Leads, 1 new' })).toBeInTheDocument()
     expect(api.getLeads).toHaveBeenCalledWith('01jfake0000000000000000001', { status: 'delivered' })
   })
 
@@ -137,7 +143,7 @@ describe('tab badges', () => {
     renderRoute('/supplier/test-supplier/dashboard')
     // The next steps appear once both counts have loaded.
     expect(await screen.findByText('Complete your profile (0% done)')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Inquiries' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Leads' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Inquiries' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Leads' })).toBeInTheDocument()
   })
 })

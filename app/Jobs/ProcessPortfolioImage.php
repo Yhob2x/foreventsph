@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\MediaProcessingStatus;
 use App\Enums\ModerationStatus;
 use App\Enums\PortfolioItemVisibility;
+use App\Enums\SupplierStatus;
 use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
@@ -119,7 +120,9 @@ class ProcessPortfolioImage implements ShouldQueue
                 ])->save();
                 // Hidden by the supplier or removed by an admin while it was processing: the files go straight to the private disk.
                 $item = $current === null ? null : PortfolioItem::query()->where('media_asset_id', $current->id)->first();
-                if ($item !== null && ($item->visibility === PortfolioItemVisibility::Hidden || $item->moderation_status === ModerationStatus::Removed)) {
+                if ($current !== null && $supplier->status === SupplierStatus::Suspended) {
+                    app(PortfolioService::class)->takeOffline($current); // reinstating the business brings the files back
+                } elseif ($item !== null && ($item->visibility === PortfolioItemVisibility::Hidden || $item->moderation_status === ModerationStatus::Removed)) {
                     app(PortfolioService::class)->makeFilesPrivate($item->setRelation('mediaAsset', $current));
                 }
                 // A photo counts toward completeness only once it is ready, so store the score again now.

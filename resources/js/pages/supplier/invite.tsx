@@ -8,8 +8,10 @@ import { TermsCheckbox } from '@/components/auth/terms-checkbox'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
 import { ApiError, toApiError } from '@/lib/api'
 import { googleSignIn, meQueryKey, type Me } from '@/lib/auth/api'
+import { switchUser } from '@/lib/auth/session'
 import { acceptInvite, fetchInvite } from '@/lib/supplier/team-api'
 
 const needsAccount = (error: unknown) => error instanceof ApiError && error.code === 'REGISTRATION_REQUIRED'
@@ -27,7 +29,7 @@ export function SupplierInvitePage({ token }: { token: string }) {
   const [newAccount, setNewAccount] = useState<string | null>(null)
   const [terms, setTerms] = useState(false)
 
-  const signedIn = (user: Me) => queryClient.setQueryData(meQueryKey, user)
+  const signedIn = (user: Me) => switchUser(queryClient, user)
   // Supplier sign-in first so a supplier does not also become a customer; other accounts sign in as customers.
   const signIn = useMutation({
     mutationFn: async (credential: string) => {
@@ -43,7 +45,7 @@ export function SupplierInvitePage({ token }: { token: string }) {
   })
   const create = useMutation({
     mutationFn: (credential: string) => googleSignIn({ credential, account_type: 'customer', accept_terms: true }),
-    onSuccess: (user) => { setNewAccount(null); signedIn(user) },
+    onSuccess: (user) => { setNewAccount(null); return signedIn(user) },
   })
   const accept = useMutation({
     mutationFn: () => acceptInvite(token),
@@ -52,6 +54,9 @@ export function SupplierInvitePage({ token }: { token: string }) {
       router.visit(`/supplier/${business.slug}/team`, { replace: true })
     },
   })
+
+  // Opens this page again: signed out, it shows the Google button for the same invite.
+  const switchAccount = useSignOut(`/supplier/invite/${token}`)
 
   if (invite.isPending || me.isPending) {
     return <AuthPage title="Team invite"><p role="status" className="text-muted-foreground">Loading your invite…</p></AuthPage>
@@ -78,8 +83,12 @@ export function SupplierInvitePage({ token }: { token: string }) {
           <>
             <p className="text-sm text-muted-foreground">Signed in as {me.data.email}.</p>
             <FormAlert error={accept.isError ? toApiError(accept.error) : null} />
-            <Button type="button" size="lg" disabled={accept.isPending} onClick={() => accept.mutate()}>
+            {switchAccount.isError && <p role="alert" className="text-sm text-destructive">{SIGN_OUT_FAILED}</p>}
+            <Button type="button" size="lg" disabled={accept.isPending || switchAccount.isPending} onClick={() => accept.mutate()}>
               {accept.isPending ? 'Joining…' : `Join ${business}`}
+            </Button>
+            <Button type="button" variant="outline" size="lg" disabled={accept.isPending || switchAccount.isPending} onClick={() => switchAccount.mutate()}>
+              {switchAccount.isPending ? 'Signing out…' : 'Use another account'}
             </Button>
           </>
         ) : newAccount ? (

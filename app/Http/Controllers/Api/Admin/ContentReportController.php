@@ -24,10 +24,13 @@ class ContentReportController extends Controller
             'status' => ['nullable', Rule::enum(ContentReportStatus::class)],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
+        $status = $filters['status'] ?? ContentReportStatus::Open->value;
+        // Open reports: whoever waits longest comes first.
+        $direction = $status === ContentReportStatus::Open->value ? 'asc' : 'desc';
         $page = ContentReport::query()
-            ->where('status', $filters['status'] ?? ContentReportStatus::Open->value)
+            ->where('status', $status)
             ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed()->with('mediaAsset'), 'inquiryMessage' => fn ($q) => $q->withTrashed()])
-            ->latest()->orderByDesc('id')->paginate(20);
+            ->orderBy('created_at', $direction)->orderBy('id', $direction)->paginate(20);
 
         // Unresolved reports per target, for the "N open reports" hint on each card.
         $open = ContentReport::query()->whereIn('status', ContentReportService::UNRESOLVED)
@@ -105,7 +108,7 @@ class ContentReportController extends Controller
             'target' => [
                 'type' => $report->target_type->value,
                 'supplier' => $supplier === null ? null : [
-                    'id' => $supplier->ulid, 'name' => $supplier->name, 'slug' => $supplier->slug, 'status' => $supplier->status->value,
+                    'id' => $supplier->ulid, 'name' => $supplier->name, 'slug' => $supplier->slug, 'status' => $supplier->status->value, 'deleted' => $supplier->trashed(),
                 ],
                 'item' => $item === null ? null : [
                     'id' => $item->ulid,

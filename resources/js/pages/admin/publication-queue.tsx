@@ -9,6 +9,8 @@ import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { QueueSearch } from '@/components/admin/queue-search'
+import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDate, humanize } from '@/lib/admin/format'
@@ -48,7 +50,8 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   // "Best of foreventsPh" pick per publicly visible photo (WP-2.4).
   const curate = useMutation({
     mutationFn: ({ id, curated }: { id: string; curated: boolean }) => setCurated(id, curated),
-    onSuccess: () => {
+    // Also after a refusal: another admin may have changed it already.
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: adminSuppliersKey })
       void client.invalidateQueries({ queryKey: adminBestOfKey })
     },
@@ -57,8 +60,8 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   const [photo, setPhoto] = useState<{ id: string; caption: string | null; action: 'remove' | 'restore' } | null>(null)
   const moderate = useMutation({
     mutationFn: ({ id, action, reason }: { id: string; action: 'remove' | 'restore'; reason: string }) => moderatePhoto(id, action, reason),
-    onSuccess: () => {
-      setPhoto(null)
+    onSuccess: () => setPhoto(null),
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: adminSuppliersKey })
       void client.invalidateQueries({ queryKey: adminBestOfKey })
     },
@@ -67,10 +70,12 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   const [badge, setBadge] = useState<{ key: string; label: string; revoked: boolean } | null>(null)
   const revoke = useMutation({
     mutationFn: ({ key, revoked, reason }: { key: string; revoked: boolean; reason: string }) => setBadgeRevoked(data.id, key, revoked, reason),
-    onSuccess: () => { setBadge(null); void client.invalidateQueries({ queryKey: adminSuppliersKey }) },
+    onSuccess: () => setBadge(null),
+    onSettled: () => void client.invalidateQueries({ queryKey: adminSuppliersKey }),
   })
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [])
+  const hidden = data.missing_for_visibility.length > 0
   const links = ([['Website', data.website_url], ['Facebook', data.facebook_url], ['Instagram', data.instagram_url], ['TikTok', data.tiktok_url]] as const).filter(([, url]) => url)
 
   return (
@@ -78,10 +83,11 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h2 ref={heading} tabIndex={-1} className="mr-1 text-xl font-semibold outline-none">{data.name}</h2>
-          <StatusPill status={data.status} />
+          {hidden ? <StatusPill status="pending" label="Published, not visible" /> : <StatusPill status={data.status} />}
           <StatusPill status={data.verification_status} label={`Verification: ${humanize(data.verification_status).toLowerCase()}`} />
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{data.slug} · {data.base_location ?? 'No base location'} · Profile {data.completeness_score}% complete</p>
+        {hidden && <p className="mt-3 text-sm font-medium text-warning">Customers cannot see this profile. It still needs {data.missing_for_visibility.join(', ')}.</p>}
         {data.tagline && <p className="mt-3 font-medium">{data.tagline}</p>}
         <p className="mt-3 max-w-prose text-sm break-words whitespace-pre-line">{data.description || 'No business description provided.'}</p>
         {data.status_reason && <p className="mt-3 text-sm break-words"><span className="font-medium">Previous decision:</span> {data.status_reason}</p>}
@@ -172,8 +178,8 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         description={<>
           <span className="mb-1 block font-medium text-foreground">{data.name}{photo?.caption && `: ${photo.caption}`}</span>
           {photo?.action === 'restore'
-            ? 'It shows again on the profile and in the feed, unless the supplier hid it. The supplier is told.'
-            : 'It disappears from the profile and the feed. The supplier is told it was removed, without this reason. You can restore it.'}
+            ? 'It shows again on the profile and in the feed, unless the supplier hid it. The supplier is told. Only admins see this reason.'
+            : 'It disappears from the profile and the feed. The supplier is told it was removed. Only admins see this reason. You can restore it.'}
         </>}
         label="Reason"
         confirmLabel={photo?.action === 'restore' ? 'Restore' : 'Remove'}
@@ -189,6 +195,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         description={<>
           <span className="mb-1 block font-medium text-foreground">{data.name}: {badge?.label}</span>
           {badge?.revoked ? 'The badge shows again whenever the profile meets its rule.' : 'The badge stops showing on the profile and cards, even while the profile meets its rule. You can restore it.'}
+          {' Only admins see this reason.'}
         </>}
         label="Reason"
         confirmLabel={badge?.revoked ? 'Restore' : 'Remove'}
@@ -205,11 +212,15 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
 export function AdminPublicationQueuePage() {
   usePageTitle('Publication review')
   const client = useQueryClient()
-  const [status, setStatus] = useState('pending_review')
-  const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<string | null>(null)
+  const [params, setParams] = useSearchParams()
+  const status = params.get('status') ?? 'pending_review'
+  const q = params.get('q') ?? ''
+  const page = Number(params.get('page')) || 1
+  const selected = params.get('open')
   const [done, setDone] = useState('')
-  const query = useQuery({ queryKey: [...adminSuppliersKey, 'list', status, page], queryFn: () => listSuppliers(status, page) })
+  // Without a search the key is the one of useAdminQueues, so the data is shared.
+  const filters: Parameters<typeof listSuppliers> = q ? [status, page, q] : [status, page]
+  const query = useQuery({ queryKey: [...adminSuppliersKey, 'list', ...filters], queryFn: () => listSuppliers(...filters) })
   const detail = useQuery({ queryKey: [...adminSuppliersKey, 'detail', selected], queryFn: () => getSupplierReview(selected!), enabled: !!selected })
 
   // The decision opens a dialog; the API requires a reason for everything but publish.
@@ -222,10 +233,14 @@ export function AdminPublicationQueuePage() {
     },
     onSettled: () => void client.invalidateQueries({ queryKey: adminSuppliersKey }),
   })
-  const select = (id: string | null) => {
-    setSelected(id)
+  /** Opening a record or a page adds a history entry, so Back works; a filter replaces it and starts at page 1. */
+  const go = (changes: Record<string, string>, options?: { replace: boolean }) => {
+    const next = new URLSearchParams(params)
+    Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)))
+    setParams(next, options)
     setDone('')
   }
+  const filter = (key: string, value: string) => go({ [key]: value, page: '' }, { replace: true })
   const act = (action: Action) => {
     if (!detail.data) return
     decision.reset()
@@ -237,7 +252,7 @@ export function AdminPublicationQueuePage() {
     <AdminPage
       title="Publication review"
       intro="Review business profiles before they appear publicly. Publication is independent of verification."
-      actions={selected && <Button variant="outline" className="h-11" onClick={() => select(null)}>Back to list</Button>}
+      actions={selected && <Button variant="outline" className="h-11" onClick={() => go({ open: '' })}>Back to list</Button>}
     >
       <Notice>{done}</Notice>
       {selected ? (
@@ -249,8 +264,11 @@ export function AdminPublicationQueuePage() {
       ) : (
         <>
           <FilterBar>
+            <FilterField label="Search by business name">
+              <QueueSearch value={q} onSearch={(text) => filter('q', text)} />
+            </FilterField>
             <FilterField label="Publication status">
-              <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); setDone('') }} className={controlClass}>
+              <select value={status} onChange={(event) => filter('status', event.target.value)} className={controlClass}>
                 <option value="pending_review">Pending review</option>
                 <option value="published">Published</option>
                 <option value="unpublished">Unpublished</option>
@@ -261,23 +279,25 @@ export function AdminPublicationQueuePage() {
           </FilterBar>
           {query.isPending && <LoadingRows label="Loading suppliers…" />}
           {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-          {query.data?.data.length === 0 && <EmptyState>{status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
+          {query.data?.data.length === 0 && <EmptyState>{q ? 'No suppliers with this status match that name.' : status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
           {query.data && query.data.data.length > 0 && (
             <DataTable caption="Suppliers" columns={COLUMNS}>
               {query.data.data.map((item) => (
                 <Row key={item.id}>
-                  <RowHeader>{item.name}<span className="block text-xs font-normal text-muted-foreground">{item.slug}</span></RowHeader>
+                  <RowHeader>{item.name}<span className="block text-xs font-normal text-muted-foreground">{item.slug}</span>
+                    {item.missing_for_visibility.length > 0 && <span className="block text-xs font-normal text-warning">Published, not visible: needs {item.missing_for_visibility.join(', ')}</span>}
+                  </RowHeader>
                   <Cell label="Category"><span className="max-md:text-right">{item.categories.join(', ') || 'None'}</span></Cell>
                   <Cell label="Area">{item.base_location ?? 'None'}</Cell>
                   <Cell label="Profile" align="right">{item.completeness_score}%</Cell>
                   <Cell label="Verification"><StatusPill status={item.verification_status} /></Cell>
                   <Cell label="Submitted" className="text-muted-foreground md:whitespace-nowrap">{formatDate(item.submitted_at)}</Cell>
-                  <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-describedby={`supplier-${item.id}`} onClick={() => select(item.id)}>Inspect profile</Button><span id={`supplier-${item.id}`} hidden>{item.name}</span></ActionsCell>
+                  <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-describedby={`supplier-${item.id}`} onClick={() => go({ open: item.id })}>Inspect profile</Button><span id={`supplier-${item.id}`} hidden>{item.name}</span></ActionsCell>
                 </Row>
               ))}
             </DataTable>
           )}
-          {query.data && <Pagination meta={query.data.meta} page={page} noun={['supplier', 'suppliers']} onPage={setPage} />}
+          {query.data && <Pagination meta={query.data.meta} page={page} noun={['supplier', 'suppliers']} onPage={(next) => go({ page: String(next) })} />}
         </>
       )}
       <ReasonDialog

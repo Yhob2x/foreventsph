@@ -6,7 +6,7 @@ const userSchema = z.object({
   created_at: z.string().nullable(), last_login_at: z.string().nullable(), can_change_status: z.boolean(),
 })
 const userDetailSchema = userSchema.extend({
-  businesses: z.array(z.object({ name: z.string(), slug: z.string(), status: z.string() })),
+  businesses: z.array(z.object({ id: z.string(), name: z.string(), slug: z.string(), status: z.string() })),
   inquiries_count: z.number(),
   event_requests_count: z.number(),
   history: z.array(z.object({ action: z.string(), reason: z.string().nullable(), actor: z.string().nullable(), created_at: z.string().nullable() })),

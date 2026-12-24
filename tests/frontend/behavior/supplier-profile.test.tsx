@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApi from '@/lib/supplier/api'
+import * as portfolioApi from '@/lib/supplier/portfolio-api'
 import * as publicApi from '@/lib/taxonomy/public'
 import { createBusiness, createEntitlements } from '../fixtures/business'
 import { createMe } from '../fixtures/me'
@@ -15,7 +16,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
-  return { ...actual, getBusiness: vi.fn(), updateBusiness: vi.fn(), uploadBusinessImage: vi.fn(), replaceSelection: vi.fn(), getEntitlements: vi.fn(), deleteBusiness: vi.fn() }
+  return { ...actual, getBusiness: vi.fn(), updateBusiness: vi.fn(), uploadBusinessImage: vi.fn(), replaceSelection: vi.fn(), getEntitlements: vi.fn(), deleteBusiness: vi.fn(), createBusiness: vi.fn() }
 })
 vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
@@ -323,6 +324,80 @@ describe('supplier business profile', () => {
     await waitFor(() => expect(supplier.deleteBusiness).toHaveBeenCalledWith('01jfake0000000000000000001', 'Test Supplier'))
     expect(await screen.findByText('This account has no business yet.')).toBeInTheDocument()
   })
+
+  it('lets an account without a business add one and opens its profile', async () => {
+    const user = userEvent.setup()
+    auth.fetchMe.mockResolvedValue(createMe({ suppliers: [] }))
+    supplier.createBusiness.mockImplementation(async () => {
+      auth.fetchMe.mockResolvedValue(createMe())
+      return createBusiness()
+    })
+    const view = renderRoute('/supplier/profile')
+    await user.type(await screen.findByLabelText('Business name'), '  Test Supplier ')
+    await user.click(screen.getByRole('button', { name: 'Add business' }))
+    expect(supplier.createBusiness).toHaveBeenCalledWith('Test Supplier')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Test Supplier' })).toBeInTheDocument()
+    expect(view.router.state.location.pathname).toBe('/supplier/test-supplier')
+  })
+
+  it('never calls an account that is loading or failed to load one without a business', async () => {
+    const user = userEvent.setup()
+    let fail: (reason: ApiError) => void = () => {}
+    auth.fetchMe.mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+    renderRoute('/supplier/test-supplier/plan')
+    expect(await screen.findByText('Loading…')).toBeInTheDocument()
+    expect(screen.queryByText('This account has no business yet.')).not.toBeInTheDocument()
+
+    fail(new ApiError({ message: 'Server error.', status: 500, code: 'SERVER_ERROR' }))
+    expect(await screen.findByText('Server error.')).toBeInTheDocument()
+    expect(screen.queryByText('This account has no business yet.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Plan' })).toBeInTheDocument()
+  })
+
+  it('tells an editor that only the owner can send documents for the badge', async () => {
+    supplier.getBusiness.mockResolvedValue(createBusiness({ role: 'editor' }))
+    renderRoute('/supplier/test-supplier')
+    expect(await screen.findByText('Only the owner can send documents.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Start verification' })).not.toBeInTheDocument()
+  })
+
+  it('says why a logo was refused, before and after the upload', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    supplier.uploadBusinessImage.mockRejectedValue(new ApiError({ message: 'The submitted data is invalid.', status: 422, code: 'VALIDATION_FAILED', details: { image: ['The logo must be at least 200 pixels wide.'] } }))
+    renderRoute('/supplier/test-supplier')
+    await user.click(await screen.findByRole('button', { name: 'Change logo' }))
+    const input = await screen.findByLabelText('Logo')
+    await user.click(screen.getByRole('checkbox', { name: /own these images/ }))
+    await user.upload(input, new File(['x'], 'logo.gif', { type: 'image/gif' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Not added: logo.gif.')
+    expect(supplier.uploadBusinessImage).not.toHaveBeenCalled()
+    await user.upload(input, new File(['x'], 'logo.png', { type: 'image/png' }))
+    expect(await screen.findByText('The logo must be at least 200 pixels wide.')).toBeInTheDocument()
+    expect(screen.queryByText(/Not added: /)).not.toBeInTheDocument()
+  })
+
+  it('Work tab: says when the photos cannot load, then shows videos and photos once they are ready', async () => {
+    const user = userEvent.setup()
+    const item = (overrides: Partial<portfolioApi.PortfolioItem>): portfolioApi.PortfolioItem => ({
+      id: '01jphoto0000000000000000001', type: 'image', video: null, album: null, caption: null, alt_text: 'Stage lights', visibility: 'visible', moderation_status: 'approved',
+      sort_order: 0, processing_status: 'pending', size_bytes: 1, image: {}, created_at: null, ...overrides,
+    })
+    const video = item({ id: '01jvideo0000000000000000001', type: 'video_link', caption: 'Same-day edit', processing_status: null, video: { provider: 'youtube', url: 'https://youtu.be/x', embed_url: 'https://youtu.be/x' } })
+    const ready = item({ processing_status: 'ready', image: { card: { disk: 'public', path: 'x', url: '/storage/x.webp', width: 8, height: 6, mime_type: 'image/webp' } } })
+    vi.mocked(portfolioApi.getPortfolio)
+      .mockRejectedValueOnce(new ApiError({ message: 'Server error.', status: 500, code: 'SERVER_ERROR' }))
+      .mockResolvedValueOnce([item({}), video]).mockResolvedValue([ready, video])
+    renderRoute('/supplier/test-supplier')
+
+    expect(await screen.findByText('Server error.')).toBeInTheDocument()
+    expect(screen.queryByText('Upload your first photos')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Processing…')).toBeInTheDocument()
+    expect(screen.getByText('Same-day edit')).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Stage lights' }, { timeout: 5000 })).toBeInTheDocument()
+    vi.mocked(portfolioApi.getPortfolio).mockResolvedValue([])
+  }, 10_000)
 
   it('shows a refused deletion and stays on the page', async () => {
     const user = userEvent.setup()

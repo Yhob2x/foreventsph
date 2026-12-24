@@ -69,7 +69,7 @@ describe('Best of foreventsPh on Home', () => {
 
 describe('admin Best of picks', () => {
   const supplier = {
-    id: '01jsupp000000000000000001', name: 'Lens Studio', slug: 'lens-studio', status: 'published', status_reason: null,
+    id: '01jsupp000000000000000001', name: 'Lens Studio', slug: 'lens-studio', status: 'published', status_reason: null, missing_for_visibility: [],
     verification_status: 'unverified', completeness_score: 90, base_location: null, categories: [], service_count: 0,
     package_count: 0, portfolio_count: 2, submitted_at: null, published_at: null,
   }

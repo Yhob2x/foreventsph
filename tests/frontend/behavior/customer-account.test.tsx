@@ -1,11 +1,11 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as feedModule from '@/lib/public/feed'
 import { createMe } from '../fixtures/me'
-import { renderRoute } from '../support/render-with-providers'
+import { renderRoute, renderRouteInApp } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/auth/api')>()
@@ -89,6 +89,7 @@ describe('customer accounts (WP-2.1)', () => {
     const show = screen.getByRole('button', { name: 'Show my feed' })
     expect(show).toBeDisabled()
     await user.click(await screen.findByRole('button', { name: /Photography/ }))
+    expect(feedApi.getFeed).not.toHaveBeenCalled() // the tiles' photos come with the categories
     await user.click(show)
     await waitFor(() => expect(api.setInterests).toHaveBeenCalledWith(['photography']))
     expect(await screen.findByRole('link', { name: 'For you' })).toHaveAttribute('aria-current', 'true')
@@ -184,5 +185,37 @@ describe('customer accounts (WP-2.1)', () => {
 
     expect(await screen.findByText(/This account manages a supplier business/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete my account' })).not.toBeInTheDocument()
+  })
+})
+
+describe('another tab changes who is signed in', () => {
+  const other = createMe({ id: '01jfakeuser000000000000002', name: 'Second Customer', email: 'second@example.test', mobile_number: null, roles: ['customer'], suppliers: [], interests: [] })
+  const backToTab = () => fireEvent(window, new Event('visibilitychange'))
+  beforeEach(() => vi.clearAllMocks())
+
+  it('checks at once on return and never leaves the first person in the profile form', async () => {
+    api.fetchMe.mockResolvedValue({ ...customer, mobile_number: '09170000001' })
+    renderRouteInApp('/account')
+    expect(await screen.findByDisplayValue('09170000001')).toBeInTheDocument()
+
+    api.fetchMe.mockResolvedValue(other)
+    backToTab()
+    expect(await screen.findByDisplayValue('Second Customer')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('09170000001')).not.toBeInTheDocument()
+  })
+
+  it('starts the topics again for the second person, and says so when nobody is signed in', async () => {
+    api.fetchMe.mockResolvedValue({ ...customer, interests: ['photography'] })
+    renderRouteInApp('/topics')
+    expect(await screen.findByRole('button', { name: /Photography/, pressed: true })).toBeInTheDocument()
+
+    api.fetchMe.mockResolvedValue(other)
+    backToTab()
+    expect(await screen.findByRole('button', { name: /Photography/, pressed: false })).toBeInTheDocument()
+
+    api.fetchMe.mockResolvedValue(null)
+    backToTab()
+    const signedOut = await screen.findByText(/You are signed out/)
+    expect(within(signedOut).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in?redirect=%2Ftopics')
   })
 })

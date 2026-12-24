@@ -101,6 +101,16 @@ class SupplierVerificationApiTest extends TestCase
             'evidence' => [['type' => 'passport', 'url' => 'https://example.com/id']],
         ])->assertUnprocessable();
 
+        $details = $this->post($this->supplierUrl('/verification'), ['evidence' => [
+            ['type' => 'business_document', 'file' => UploadedFile::fake()->create('permit.pdf', 10241, 'application/pdf')],
+            ['type' => 'business_document', 'file' => UploadedFile::fake()->create('permit.docx', 10, 'application/msword')],
+            // PHP itself refused it (upload_max_filesize).
+            ['type' => 'business_document', 'file' => new UploadedFile(__FILE__, 'big.pdf', 'application/pdf', UPLOAD_ERR_INI_SIZE, true)],
+        ]], ['Accept' => 'application/json'])->assertUnprocessable()->json('error.details');
+        $this->assertSame(['The file in Evidence 1 is larger than 10 MB. Choose a smaller file.'], $details['evidence.0.file']);
+        $this->assertSame(['The file in Evidence 2 must be a PDF, JPG, PNG or WebP.'], $details['evidence.1.file']);
+        $this->assertSame(['The file in Evidence 3 could not be uploaded. Choose a file of 10 MB or smaller, or try again.'], $details['evidence.2.file']);
+
         $this->postJson($this->supplierUrl('/verification'), ['evidence' => []])->assertUnprocessable();
         $this->assertDatabaseCount('supplier_verifications', 0);
         $this->assertDatabaseCount('media_assets', 0);
@@ -300,6 +310,61 @@ class SupplierVerificationApiTest extends TestCase
             ->assertOk()->assertJsonPath('data.status', 'published');
         $this->assertSame(SupplierStatus::Published, $this->supplier->fresh()->status);
         $this->assertSame(VerificationStatus::NotSubmitted, $this->supplier->fresh()->verification_status);
+    }
+
+    public function test_publication_review_shows_the_longest_wait_first_and_searches_by_name(): void
+    {
+        $make = fn (string $name, string $status, int $daysAgo) => Supplier::factory()->create(['name' => $name, 'status' => $status, 'submitted_at' => now()->subDays($daysAgo)]);
+        $make('Newest Lens', 'pending_review', 1);
+        $make('Oldest Lens', 'pending_review', 9);
+        $make('Middle Florals', 'pending_review', 5);
+        $make('Old Unpublished', 'unpublished', 9);
+        $make('New Unpublished', 'unpublished', 1);
+        $names = fn (string $query) => array_column($this->actingAs($this->admin)->getJson($this->adminUrl('/suppliers?'.$query))->assertOk()->json('data'), 'name');
+
+        $this->assertSame(['Oldest Lens', 'Middle Florals', 'Newest Lens'], $names('status=pending_review'));
+        $this->assertSame(['New Unpublished', 'Old Unpublished'], $names('status=unpublished'));
+        $this->assertSame(['Oldest Lens', 'Newest Lens'], $names('status=pending_review&q=lens'));
+        $this->assertSame([], $names('status=pending_review&q=%25'));
+    }
+
+    public function test_verification_review_shows_the_longest_wait_first_and_searches_by_name(): void
+    {
+        $make = function (string $name, VerificationStatus $status, int $daysAgo): void {
+            $supplier = Supplier::factory()->create(['name' => $name]);
+            $this->verification(['supplier_id' => $supplier->id, 'status' => $status, 'submitted_at' => now()->subDays($daysAgo)]);
+        };
+        $make('Newest Lens', VerificationStatus::Pending, 1);
+        $make('Oldest Lens', VerificationStatus::Pending, 9);
+        $make('Middle Florals', VerificationStatus::Pending, 5);
+        $make('Old Verified', VerificationStatus::Verified, 9);
+        $make('New Verified', VerificationStatus::Verified, 1);
+        $names = fn (string $query) => array_column(array_column($this->actingAs($this->admin)->getJson($this->adminUrl('/verifications?'.$query))->assertOk()->json('data'), 'supplier'), 'name');
+
+        $this->assertSame(['Oldest Lens', 'Middle Florals', 'Newest Lens'], $names('status=pending'));
+        $this->assertSame(['New Verified', 'Old Verified'], $names('status=verified'));
+        $this->assertSame(['Oldest Lens', 'Newest Lens'], $names('status=pending&q=lens'));
+        $this->assertSame([], $names('status=pending&q=%25'));
+    }
+
+    public function test_publication_review_names_what_keeps_a_published_business_invisible(): void
+    {
+        $this->supplier->forceFill(['status' => SupplierStatus::Published, 'facebook_url' => 'https://www.facebook.com/test.event.page'])->save();
+        $category = SupplierCategory::where('is_active', true)->firstOrFail();
+        $this->supplier->categories()->attach($category->id, ['is_primary' => true, 'sort_order' => 0]);
+        $url = $this->adminUrl('/suppliers/'.$this->supplier->ulid);
+
+        $this->actingAs($this->admin)->getJson($url)->assertOk()->assertJsonPath('data.missing_for_visibility', ['an active service area']);
+        $location = Location::create(['name' => 'Kabankalan City', 'slug' => 'kabankalan-city', 'type' => LocationType::City, 'is_active' => true, 'psgc_code' => '9900000001']);
+        $this->supplier->serviceAreas()->attach($location->id);
+        $this->getJson($url)->assertJsonPath('data.missing_for_visibility', []);
+
+        $category->update(['is_active' => false]);
+        $this->supplier->forceFill(['facebook_url' => null])->save();
+        $this->getJson($this->adminUrl('/suppliers?status=published'))->assertJsonPath('data.0.missing_for_visibility', ['an active category', 'a Facebook Page link']);
+        // Only "published" promises visibility.
+        $this->supplier->forceFill(['status' => SupplierStatus::Unpublished])->save();
+        $this->getJson($url)->assertJsonPath('data.missing_for_visibility', []);
     }
 
     public function test_admin_permissions_are_enforced_and_audit_log_viewer_is_restricted(): void

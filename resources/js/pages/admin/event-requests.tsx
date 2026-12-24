@@ -15,7 +15,7 @@ import { formatDate } from '@/lib/admin/format'
 import {
   adminEventRequestsKey, decideEventRequest, getAdminEventRequest, getMatchingSettings, listAdminEventRequests,
   matchingSettingsKey, rematchEventRequest, updateMatchingSettings,
-  type AdminEventRequestStatus, type EventRequestDecision, type EventRequestFilters,
+  type AdminEventRequest, type AdminEventRequestStatus, type EventRequestDecision, type EventRequestFilters,
 } from '@/lib/admin/event-requests-api'
 import { peso } from '@/lib/format/price'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
@@ -74,6 +74,13 @@ function MatchingSettingsCard() {
   )
 }
 
+/** Names the services still without a supplier when others matched; the request itself no longer waits in the queue. */
+function NoMatchYet({ request }: { request: AdminEventRequest }) {
+  const { categories, unmatched_categories: unmatched } = request
+  if (unmatched.length === 0 || unmatched.length === categories.length) return null
+  return <p className="font-medium text-warning">No match yet: {unmatched.join(', ')}</p>
+}
+
 /** Event requests (WP-2.5): customers' requests for follow-up; since WP-3.1 also the suppliers each was matched with. */
 export function AdminEventRequestsPage() {
   usePageTitle('Event requests')
@@ -93,12 +100,13 @@ export function AdminEventRequestsPage() {
     onSuccess: (_, decision) => {
       setOpenId(null)
       setDone(decision === 'close' ? 'Request closed.' : 'Request rejected as spam.')
-      void client.invalidateQueries({ queryKey: adminEventRequestsKey })
     },
+    // Also after a refusal: another admin or the customer may have closed it already.
+    onSettled: () => void client.invalidateQueries({ queryKey: adminEventRequestsKey }),
   })
   const rematch = useMutation({
     mutationFn: () => rematchEventRequest(openId as string),
-    onSuccess: () => void client.invalidateQueries({ queryKey: adminEventRequestsKey }),
+    onSettled: () => void client.invalidateQueries({ queryKey: adminEventRequestsKey }),
   })
   const filter = (key: keyof EventRequestFilters, value: string) => {
     setDone('')
@@ -167,6 +175,7 @@ export function AdminEventRequestsPage() {
                 <StatusPill status={item.status} label={STATUS_LABEL[item.status]} />
               </div>
               <p>{item.categories.join(', ')}</p>
+              <NoMatchYet request={item} />
               <p className="text-muted-foreground">{item.guest_count.toLocaleString('en-PH')} guests{item.budget_total ? ` · Budget ${peso(item.budget_total)}` : ''} · Sent {formatDate(item.created_at)}</p>
               {item.notes && <p className="line-clamp-4 break-words whitespace-pre-line">{item.notes}</p>}
               <div className="mt-auto pt-3"><Button size="sm" variant="outline" className={rowButtonClass} onClick={() => open(item.id)}>Follow up</Button></div>
@@ -202,6 +211,7 @@ export function AdminEventRequestsPage() {
                     {request.leads.map((lead) => <li key={`${lead.supplier.slug}-${lead.distributed_at}`}>{lead.supplier.name ?? 'Removed supplier'} · {lead.category} · {LEAD_STATUS[lead.status] ?? lead.status}</li>)}
                   </ul>
                 )}
+                <NoMatchYet request={request} />
                 {request.matches.length > 0 && (
                   <>
                     <h3 className="mt-4 font-semibold">Candidates considered</h3>
@@ -233,13 +243,14 @@ export function AdminEventRequestsPage() {
                 {rematch.isError && <FormAlert error={toApiError(rematch.error)} />}
               </div>
             )}
+            {/* Outside the form fields: after a refusal the reloaded request may have none left. */}
+            {decide.isError && <FormAlert error={toApiError(decide.error)} />}
             {request && LIVE.includes(request.status) && (
               <>
                 <label className="grid gap-1.5 text-sm font-medium">
                   Follow-up note (admins only, at least 5 characters)
                   <textarea value={note} onChange={(event) => setNote(event.target.value)} required minLength={5} maxLength={2000} rows={3} className={textareaClass} />
                 </label>
-                {decide.isError && <FormAlert error={toApiError(decide.error)} />}
                 <DialogFooter>
                   <Button type="button" variant="destructive" size="lg" disabled={decide.isPending || note.trim().length < 5} onClick={submit('reject-spam')}>Reject as spam</Button>
                   <Button type="submit" size="lg" disabled={decide.isPending || note.trim().length < 5}>{decide.isPending ? 'Saving…' : 'Mark closed'}</Button>

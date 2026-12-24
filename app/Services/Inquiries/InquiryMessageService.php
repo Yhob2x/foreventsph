@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\Gate;
  */
 class InquiryMessageService
 {
+    /** Per sender. The route limiter (AppServiceProvider) uses the same number. */
+    public const HOURLY_LIMIT = 30;
+
     private const PER_PAGE = 30;
 
     /** Newest first, with removed messages as placeholders. Reading marks the other side's messages read. */
@@ -48,8 +51,14 @@ class InquiryMessageService
         Gate::authorize('create', [InquiryMessage::class, $inquiry, $side]);
 
         $message = DB::transaction(function () use ($inquiry, $sender, $side, $body) {
-            // Locked, so a message cannot slip in while the supplier closes the inquiry.
+            // Both locks come before any plain read (MySQL fixes its view of the data at the first one), and in this order:
+            // closing an inquiry locks the inquiry first too. The inquiry, so a message cannot slip in while it closes; the
+            // sender, because the route limiter counts after the response and parallel sends could all pass it.
             $locked = SupplierInquiry::query()->whereKey($inquiry->id)->lockForUpdate()->firstOrFail();
+            User::query()->whereKey($sender->id)->lockForUpdate()->first();
+            if (InquiryMessage::withTrashed()->where('sender_user_id', $sender->id)->where('created_at', '>', now()->subHour())->count() >= self::HOURLY_LIMIT) {
+                throw new ApiException(429, 'RATE_LIMITED', 'You have sent many messages in the last hour. Please try again later.');
+            }
             if (! $locked->acceptsMessages()) {
                 throw new ApiException(409, 'INQUIRY_MESSAGES_CLOSED', 'This inquiry no longer takes messages.');
             }

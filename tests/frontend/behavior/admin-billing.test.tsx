@@ -37,7 +37,7 @@ const catalogue: billing.PlanCatalogue = {
 const shop = { name: 'Bloom Studio', slug: 'bloom-studio', id: '01jsupp0000000000000000001' }
 const payment = (id: string, status: billing.AdminPayment['status']): billing.AdminPayment => ({
   id, plan: { code: 'pro', name: 'Pro' }, billing_interval: 'monthly', amount: '199.00', status, method: 'gcash_manual', payer_reference: 'GC-12345',
-  period_start: null, period_end: null, reject_reason: null, refunded_amount: '0.00', refund_reason: null, created_at: '2026-12-20T02:00:00Z', confirmed_at: null, supplier: shop,
+  period_start: null, period_end: null, reject_reason: null, refunded_amount: '0.00', refund_reason: null, created_at: '2026-12-20T02:00:00Z', confirmed_at: null, supplier: shop, same_reference: [],
 })
 const subscription: billing.AdminSubscription = {
   id: '01jsub00000000000000000001', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00',
@@ -77,11 +77,35 @@ describe('admin plans', () => {
     await user.selectOptions(within(pro).getByLabelText('Analytics level'), 'standard')
     await user.click(within(pro).getByRole('button', { name: 'Save Pro' }))
 
-    await waitFor(() => expect(api.updatePlan).toHaveBeenCalledWith('pro', expect.objectContaining({
-      price_monthly: '249', is_public: true, is_active: true, price_annual: null,
-      limits: { ...limits, 'service_areas.max': '10', 'portfolio.max_photos': '30', 'analytics.level': 'standard' },
-    })))
+    await waitFor(() => expect(api.updatePlan).toHaveBeenCalledWith('pro', {
+      price_monthly: '249', is_public: true, limits: { 'portfolio.max_photos': '30', 'analytics.level': 'standard' },
+    }))
     expect(await screen.findByText('Pro saved.')).toBeInTheDocument()
+  })
+
+  it('asks before a lower photo limit hides photos, and leaves an unticked limit empty', async () => {
+    const user = userEvent.setup()
+    api.getPlans.mockResolvedValue({ ...catalogue, plans: catalogue.plans.map((plan) => ({ ...plan, limits: { ...plan.limits, 'portfolio.max_photos': 'unlimited' } })) })
+    api.updatePlan.mockResolvedValue(catalogue)
+    renderRoute('/admin/plans')
+    const pro = await screen.findByRole('region', { name: 'Pro' })
+    await user.click(within(pro).getAllByLabelText('Unlimited')[0])
+    const photos = within(pro).getByLabelText('Portfolio photos')
+    expect(photos).toHaveValue(null)
+    expect(photos).toBeRequired()
+    await user.click(within(pro).getByRole('button', { name: 'Save Pro' }))
+    expect(api.updatePlan).not.toHaveBeenCalled()
+
+    await user.type(photos, '20')
+    await user.click(within(pro).getByRole('button', { name: 'Save Pro' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Lower the photo limit of Pro?' })
+    expect(dialog).toHaveTextContent('Portfolio photos: from unlimited to 20')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(api.updatePlan).not.toHaveBeenCalled()
+
+    await user.click(within(pro).getByRole('button', { name: 'Save Pro' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Lower limit and save' }))
+    await waitFor(() => expect(api.updatePlan).toHaveBeenCalledWith('pro', { limits: { 'portfolio.max_photos': '20' } }))
   })
 
   it('saves the payment instructions the admin enters', async () => {
@@ -103,7 +127,7 @@ describe('admin payments', () => {
     api.rejectPayment.mockResolvedValue(payment('01jpay00000000000000000001', 'failed'))
     renderRoute('/admin/payments')
     expect(await screen.findAllByText('GC-12345')).toHaveLength(2)
-    expect(api.listPayments).toHaveBeenCalledWith('pending', 1)
+    expect(api.listPayments).toHaveBeenCalledWith('pending', '', 1)
 
     await user.click(screen.getByRole('button', { name: 'Confirm payment from Bloom Studio' }))
     const confirm = await screen.findByRole('dialog', { name: 'Confirm payment' })
@@ -120,7 +144,59 @@ describe('admin payments', () => {
     expect(api.rejectPayment).toHaveBeenCalledWith('01jpay00000000000000000001', 'No such GCash reference.')
 
     await user.click(screen.getByRole('button', { name: 'Rejected' }))
-    await waitFor(() => expect(api.listPayments).toHaveBeenLastCalledWith('failed', 1))
+    await waitFor(() => expect(api.listPayments).toHaveBeenLastCalledWith('failed', '', 1))
+  })
+
+  it('warns in the row and before confirming when the reference was used before', async () => {
+    const user = userEvent.setup()
+    api.listPayments.mockResolvedValue(page([{
+      ...payment('01jpay00000000000000000001', 'pending'),
+      same_reference: [{ supplier: 'Second Studio', status: 'confirmed', created_at: '2026-12-19T02:00:00Z' }],
+    }]))
+    renderRoute('/admin/payments')
+    const warning = 'Same reference as another payment:Second Studio · Confirmed · 19 Dec 2026'
+    expect(await screen.findByRole('cell', { name: /Same reference/ })).toHaveTextContent(warning)
+    await user.click(screen.getByRole('button', { name: 'Confirm payment from Bloom Studio' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm payment' })
+    expect(dialog).toHaveTextContent(warning)
+    expect(within(dialog).getByRole('button', { name: 'Confirm payment' })).toBeEnabled()
+  })
+
+  it('searches payments and shows the note, the confirmation date and the refund reason', async () => {
+    const user = userEvent.setup()
+    api.listPayments.mockResolvedValue(page([{
+      ...payment('01jpay00000000000000000002', 'partially_refunded'), confirmed_at: '2026-12-21T02:00:00Z', notes: 'Seen in GCash', refund_reason: 'Paid twice',
+    }]))
+    renderRoute('/admin/payments')
+    const status = await screen.findByRole('cell', { name: /Partly refunded/ })
+    expect(status).toHaveTextContent('Confirmed 21 Dec 2026, 10:00 AM')
+    expect(status).toHaveTextContent('Note: Seen in GCash')
+    expect(status).toHaveTextContent('Refund reason: Paid twice')
+
+    await user.type(screen.getByLabelText('Reference or business'), ' GC-1 {Enter}')
+    await waitFor(() => expect(api.listPayments).toHaveBeenLastCalledWith('pending', 'GC-1', 1))
+  })
+
+  it('counts waiting payments in the menu, only for admins who may see them', async () => {
+    api.listPayments.mockResolvedValue(page([payment('01jpay00000000000000000001', 'pending')]))
+    const view = renderRoute('/admin/plans')
+    await screen.findByRole('region', { name: 'Pro' })
+    expect(api.listPayments).not.toHaveBeenCalled()
+    view.unmount()
+
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], permissions: ['payments.manage'], suppliers: [] }))
+    renderRoute('/admin/payments')
+    expect(await within(screen.getByRole('navigation', { name: 'Admin' })).findByRole('link', { name: 'Payments, 1 waiting' })).toBeInTheDocument()
+    await screen.findByText('GC-12345')
+    expect(api.listPayments).toHaveBeenCalledTimes(1) // the page and the badge share one request
+
+    // A decision refreshes the badge too.
+    const user = userEvent.setup()
+    api.confirmPayment.mockResolvedValue(payment('01jpay00000000000000000001', 'confirmed'))
+    api.listPayments.mockResolvedValue(page([]))
+    await user.click(screen.getByRole('button', { name: 'Confirm payment from Bloom Studio' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm payment' }))
+    await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Admin' })).getByRole('link', { name: 'Payments' })).toBeInTheDocument())
   })
 
   it('reuses the refund key on retry and makes a new one for a new refund', async () => {
@@ -195,9 +271,20 @@ describe('admin featured', () => {
     starts_at: '2026-12-24T02:00:00Z', ends_at: '2026-12-31T02:00:00Z', label: 'Featured',
   }
 
+  it('says when a live placement does not show', async () => {
+    vi.mocked(taxonomy.listTaxonomy).mockResolvedValue([])
+    vi.mocked(taxonomy.listAdminLocations).mockResolvedValue([])
+    const past = { ...placement, starts_at: '2020-01-01T00:00:00Z' }
+    api.listFeatured.mockResolvedValue([{ ...past, showing: true }, { ...past, id: '01jfeat00000000000000000002', showing: false }])
+    renderRoute('/admin/featured')
+    expect(await screen.findAllByText('Live')).toHaveLength(1)
+    expect(screen.getByText('Not showing')).toBeInTheDocument()
+    expect(screen.getByText(/Plan ended, business not public/)).toBeInTheDocument()
+  })
+
   it('schedules a placement in Manila time and ends one', async () => {
     const user = userEvent.setup()
-    vi.mocked(taxonomy.listTaxonomy).mockResolvedValue([{ slug: 'photography', name: 'Photography', description: null, icon_key: null, presentation: 'gallery', is_active: true, sort_order: 1, supplier_count: 1, updated_at: null }] satisfies taxonomy.AdminCategory[] as never)
+    vi.mocked(taxonomy.listTaxonomy).mockResolvedValue([{ slug: 'photography', name: 'Photography', description: null, icon_key: null, presentation: 'gallery', is_active: true, sort_order: 1, supplier_count: 1, offline_if_hidden_count: 0, updated_at: null }] satisfies taxonomy.AdminCategory[] as never)
     vi.mocked(taxonomy.listAdminLocations).mockResolvedValue([])
     api.createFeatured.mockResolvedValue(placement)
     api.listFeatured.mockResolvedValueOnce([]).mockResolvedValue([placement])

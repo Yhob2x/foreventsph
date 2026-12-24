@@ -34,7 +34,7 @@ class PortfolioViewController extends Controller
                 'portfolio_item_id' => $item->id, 'visitor_hash' => $hash, 'viewed_on' => $today, 'created_at' => now(),
             ]);
             if ($inserted === 1) {
-                PortfolioItem::whereKey($item->id)->increment('views_count');
+                PortfolioItem::whereKey($item->id)->toBase()->increment('views_count'); // toBase: a visit is not the supplier's own update
                 VisitorCounter::incrementDaily($item->supplier_id, 'photo_views', $today); // supplier dashboard (WP-2.8)
             }
         });

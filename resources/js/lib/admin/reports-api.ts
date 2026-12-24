@@ -14,7 +14,7 @@ const reportSchema = z.object({
   open_reports_on_target: z.number(),
   target: z.object({
     type: z.enum(['supplier', 'portfolio_item', 'inquiry_message']),
-    supplier: z.object({ id: z.string(), name: z.string(), slug: z.string(), status: z.string() }).nullable(),
+    supplier: z.object({ id: z.string(), name: z.string(), slug: z.string(), status: z.string(), deleted: z.boolean().default(false) }).nullable(),
     item: z.object({ id: z.string(), type: z.string(), caption: z.string().nullable(), thumb_url: z.string().nullable(), moderation_status: z.string() }).nullable(),
     // Without the text: readReportedMessage loads it and the server records that it was read.
     message: z.object({ id: z.string(), from: z.enum(['customer', 'supplier']), sent_at: z.string().nullable(), removed: z.boolean() }).nullable(),

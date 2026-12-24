@@ -23,13 +23,19 @@ export const api = axios.create({
   },
 })
 
-/** Fetches the CSRF cookie before the first state-changing request (login, forms). */
-export function ensureCsrfCookie() {
-  return axios.get('/sanctum/csrf-cookie', {
-    withCredentials: true,
-    headers: { Accept: 'application/json' },
-  })
+const fetchCsrfCookie = () => axios.get('/sanctum/csrf-cookie', { withCredentials: true, timeout: 15_000, headers: { Accept: 'application/json' } })
+
+/** Fetches the CSRF cookie before the first state-changing request (login, forms). Pages already set it; it expires with the session. */
+export async function ensureCsrfCookie() {
+  if (!/(^|; )XSRF-TOKEN=./.test(document.cookie)) await fetchCsrfCookie()
 }
+
+// 419: the cookie belongs to an older session. Renew it and send the request once more, outside `api`, so it is never repeated twice.
+api.interceptors.response.use(undefined, async (error: unknown) => {
+  if (!(error instanceof AxiosError) || error.response?.status !== 419 || !error.config) throw error
+  await fetchCsrfCookie()
+  return axios.request(error.config)
+})
 
 /** Normalized API error, mirroring the backend envelope { error: { code, message, details, requestId } }. */
 export class ApiError extends Error {

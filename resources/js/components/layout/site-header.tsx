@@ -1,14 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellIcon, LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, router } from '@inertiajs/react'
+import { Link, router, usePage } from '@inertiajs/react'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { useMe } from '@/hooks/use-me'
 import { useMarkRead, useUnreadCount } from '@/hooks/use-notifications'
-import { logout, meQueryKey } from '@/lib/auth/api'
+import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
 import { listNotifications, notificationsKey } from '@/lib/public/notifications'
 
 const MENU = [
@@ -60,6 +60,10 @@ function HeaderMenu({ label, trigger, className = '', buttonClass = avatarButton
           button.current?.focus()
         }
       }}
+      // Tab past the last item closes it too; clicks outside are handled above.
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
     >
       <button
         ref={button}
@@ -81,24 +85,26 @@ function HeaderMenu({ label, trigger, className = '', buttonClass = avatarButton
   )
 }
 
-function useSignOut(to: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => logout(),
-    onSettled: () => {
-      queryClient.setQueryData(meQueryKey, null)
-      router.visit(to, { replace: true })
-    },
-  })
-}
-
-function SignOutItem({ to }: { to: string }) {
-  const signOut = useSignOut(to)
+/** The avatar menu, ending in Sign out. The request lives outside the panel: a failure still shows after the menu was closed. */
+function AccountMenu({ trigger, signOutTo, children }: { trigger: ReactNode; signOutTo: string; children: ReactNode }) {
+  const signOut = useSignOut(signOutTo)
   return (
-    <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={menuItem}>
-      <LogOutIcon aria-hidden="true" className="size-4" />
-      {signOut.isPending ? 'Signing out…' : 'Sign out'}
-    </button>
+    <>
+      <HeaderMenu label="Account menu" trigger={trigger}>
+        {children}
+        {/* Keeps the menu open while it works. */}
+        <button type="button" disabled={signOut.isPending} onClick={(event) => { event.stopPropagation(); signOut.mutate() }} className={menuItem}>
+          <LogOutIcon aria-hidden="true" className="size-4" />
+          {signOut.isPending ? 'Signing out…' : 'Sign out'}
+        </button>
+      </HeaderMenu>
+      {signOut.isError && (
+        <div className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-lg border border-destructive/30 bg-white py-1 pr-1 pl-4 shadow-md">
+          <p role="alert" className="flex-1 py-2 text-sm text-destructive">{SIGN_OUT_FAILED}</p>
+          <button type="button" onClick={signOut.reset} className="min-h-11 rounded-md px-3 text-sm font-semibold hover:bg-muted">Close</button>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -133,14 +139,15 @@ const formatWhen = (value: string | null) =>
 function NotificationPanel() {
   const list = useQuery({ queryKey: [...notificationsKey, 1], queryFn: () => listNotifications(1) })
   const markRead = useMarkRead()
+  const heading = useRef<HTMLParagraphElement>(null)
   const items = list.data?.data.slice(0, 10) ?? []
   return (
     <>
       <div className="flex items-center justify-between gap-2 px-3 py-1">
-        <p className="font-semibold">Notifications</p>
+        <p ref={heading} tabIndex={-1} className="font-semibold">Notifications</p>
         {items.some((item) => !item.read_at) && (
-          // Keeps the menu open: the panel closes on any other click.
-          <button type="button" onClick={(event) => { event.stopPropagation(); markRead.mutate(null) }} className="min-h-11 rounded-md px-2 text-sm font-semibold text-brand-strong hover:bg-muted">
+          // Keeps the menu open: the panel closes on any other click. The button goes away, so focus moves to the heading.
+          <button type="button" onClick={(event) => { event.stopPropagation(); heading.current?.focus(); markRead.mutate(null) }} className="min-h-11 rounded-md px-2 text-sm font-semibold text-brand-strong hover:bg-muted">
             Mark all as read
           </button>
         )}
@@ -202,6 +209,7 @@ function NotificationBell() {
 
 /** Signed-in supplier: "Share work" pill and avatar menu (business name, sections, sign out). */
 function SupplierAccount() {
+  const { data: me } = useMe()
   const { active } = useActiveBusiness()
   const business = useBusiness(active?.id)
   const name = active?.name ?? 'My profile'
@@ -213,7 +221,7 @@ function SupplierAccount() {
     <>
       <Link href={photos} className={`hidden sm:inline-flex ${pill}`}>Share work</Link>
       <NotificationBell />
-      <HeaderMenu label="Account menu" trigger={logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}>
+      <AccountMenu signOutTo="/supplier/login" trigger={logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}>
         <Link href={active ? `/supplier/${active.slug}` : '/supplier/profile'} className="block rounded-md px-3 py-2 hover:bg-muted">
           <span className="block truncate font-semibold">{name}</span>
           <span className="text-sm text-muted-foreground">View your profile</span>
@@ -226,11 +234,11 @@ function SupplierAccount() {
         <hr className="my-2 border-border" />
         <Link href="/account/saved" className={menuItem}>Saved</Link>
         <Link href="/account/inquiries" className={menuItem}>My inquiries</Link>
+        {me?.roles.includes('customer') && <Link href="/account/event-requests" className={menuItem}>Event requests</Link>}
         <Link href="/account/notifications" className={menuItem}>Notifications</Link>
         <Link href="/account" className={menuItem}>Account settings</Link>
         <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
-        <SignOutItem to="/supplier/login" />
-      </HeaderMenu>
+      </AccountMenu>
     </>
   )
 }
@@ -240,7 +248,7 @@ function CustomerAccount({ name }: { name: string }) {
   return (
     <>
     <NotificationBell />
-    <HeaderMenu label="Account menu" trigger={name.charAt(0).toUpperCase()}>
+    <AccountMenu signOutTo="/" trigger={name.charAt(0).toUpperCase()}>
       <p className="truncate px-3 py-2 font-semibold">{name}</p>
       <hr className="my-2 border-border" />
       <Link href="/account/saved" className={menuItem}>Saved</Link>
@@ -249,8 +257,7 @@ function CustomerAccount({ name }: { name: string }) {
       <Link href="/account/notifications" className={menuItem}>Notifications</Link>
       <Link href="/account" className={menuItem}>Account settings</Link>
       <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
-      <SignOutItem to="/" />
-    </HeaderMenu>
+    </AccountMenu>
     </>
   )
 }
@@ -260,13 +267,12 @@ function AdminAccount({ name }: { name: string }) {
   return (
     <>
       <Link href="/admin" className={`inline-flex ${pill}`}>Admin</Link>
-      <HeaderMenu label="Account menu" trigger={name.charAt(0).toUpperCase()}>
+      <AccountMenu signOutTo="/admin/login" trigger={name.charAt(0).toUpperCase()}>
         <p className="truncate px-3 py-2 font-semibold">{name}</p>
         <hr className="my-2 border-border" />
         <Link href="/admin" className={menuItem}>Admin</Link>
         <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
-        <SignOutItem to="/admin/login" />
-      </HeaderMenu>
+      </AccountMenu>
     </>
   )
 }
@@ -279,6 +285,7 @@ export function SiteHeader() {
   const { data: me } = useMe()
   const pathname = usePageUrl().pathname
   const home = pathname === '/'
+  const { component } = usePage()
   const isSupplier = !!me?.roles.includes('supplier')
   const isAdmin = !!me && (me.roles.includes('admin') || me.roles.includes('super_admin'))
   const queryClient = useQueryClient()
@@ -298,8 +305,8 @@ export function SiteHeader() {
           <Link href="/" onClick={startOver} aria-current={home ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
           <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>About</Link>
         </nav>
-        {/* Home has its own search bar with filters; a second one beside it only raises the question which to use. */}
-        {!home && <HeaderSearch />}
+        {/* Discovery pages have their own search bar with filters; a second one beside it only raises the question which to use. */}
+        {!['home', 'public/category', 'public/location'].includes(component) && <HeaderSearch />}
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           {/* Phones: the search pill is hidden, so offer a search icon (UI_UX_GUIDELINES §8). */}
           <Link

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { E2E_URL, e2eEnv } from './tests/e2e/support/env'
+import { E2E_PORT, E2E_URL, e2eEnv } from './tests/e2e/support/env'
 
 // Browser checks against the real Laravel app (ADR-0007) on its own port and a throwaway SQLite
 // database filled with synthetic fixtures (tests/e2e/support/fixtures.php). Assets come from
@@ -29,10 +29,10 @@ export default defineConfig({
   webServer: {
     // PHP's built-in server with Laravel's router, as `php artisan serve` uses, but keeping the env below (see serve.mjs).
     // One process serves everything, so opcache keeps it fast enough for parallel tests.
-    command: `node ../tests/e2e/support/serve.mjs 127.0.0.1:8001 ${process.pid}`,
+    command: `node ../tests/e2e/support/serve.mjs 127.0.0.1:${E2E_PORT} ${process.pid}`,
     cwd: 'public',
     env: e2eEnv,
-    url: 'http://127.0.0.1:8001/favicon.svg', // a static file: ready before the database is built
+    url: `http://127.0.0.1:${E2E_PORT}/favicon.svg`, // a static file: ready before the database is built
     reuseExistingServer: false,
   },
 })

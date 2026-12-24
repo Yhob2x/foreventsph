@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InquiryThread } from '@/components/inquiry-thread'
+import { AddBusiness } from '@/components/supplier/add-business'
 import { newInquiriesKey } from '@/components/supplier/new-counts'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -118,9 +119,9 @@ export function SupplierInquiriesPage() {
     setPage(1)
   }
 
-  if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
+  if (!active) return <AddBusiness />
   if (query.isPending) return <div className="px-4 py-8 sm:px-6"><LoadingRows label="Loading inquiries…" /></div>
-  if (query.isError) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
+  if (!query.data) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
 
   const inquiries = query.data.data
   const { current_page: current, last_page: last } = query.data.meta
@@ -144,7 +145,9 @@ export function SupplierInquiriesPage() {
       </div>}
 
       <div className="mt-6">
-        {inquiries.length === 0 ? (
+        {inquiries.length === 0 && only ? (
+          <p className="rounded-lg border border-border p-5 sm:p-6">This inquiry is no longer available.</p>
+        ) : inquiries.length === 0 ? (
           <div className="rounded-lg border border-border p-5 sm:p-6">
             <h3 className="text-lg font-medium">{filter === 'all' ? 'No inquiries yet' : `No ${STATUS_LABEL[filter].toLowerCase()} inquiries`}</h3>
             <p className="mt-1 text-sm text-muted-foreground">

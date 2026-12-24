@@ -9,6 +9,8 @@ use App\Models\SubscriptionPayment;
 use App\Services\Billing\SubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /** Manual payment queue (WP-4.2, OD-06): an admin checks the GCash or bank reference, then confirms or rejects. */
@@ -18,7 +20,10 @@ class PaymentController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
-        $data = $request->validate(['status' => ['sometimes', Rule::in(['pending', 'confirmed', 'failed', 'refunded', 'all'])]]);
+        $data = $request->validate([
+            'status' => ['sometimes', Rule::in(['pending', 'confirmed', 'failed', 'refunded', 'all'])],
+            'q' => ['sometimes', 'nullable', 'string', 'max:100'],
+        ]);
         $status = $data['status'] ?? 'pending';
         $query = SubscriptionPayment::query()->with(['subscription.plan', 'supplier']);
         match ($status) {
@@ -26,12 +31,48 @@ class PaymentController extends Controller
             'refunded' => $query->whereIn('status', [PaymentStatus::Refunded, PaymentStatus::PartiallyRefunded]),
             default => $query->where('status', $status),
         };
+        if (($q = trim($data['q'] ?? '')) !== '') {
+            $like = '%'.addcslashes($q, '%_\\').'%';
+            $query->where(fn ($w) => $w->where('payer_reference', 'like', $like)->orWhereHas('supplier', fn ($s) => $s->where('name', 'like', $like)));
+        }
         $page = $status === 'pending' ? $query->oldest('id')->paginate(50) : $query->latest('id')->paginate(50);
 
+        // Before the resources: they replace the page's payments with themselves.
+        $byReference = $this->byReference($page->getCollection());
         $resources = PaymentResource::collection($page);
-        $resources->collection->each(fn (PaymentResource $resource) => $resource->forAdmin = true);
+        $resources->collection->each(function (PaymentResource $resource) use ($byReference): void {
+            $resource->forAdmin = true;
+            $resource->sameReference = $byReference->get(self::referenceKey($resource->resource), collect())->where('id', '!=', $resource->resource->id);
+        });
 
         return $resources;
+    }
+
+    /**
+     * Waiting, confirmed and refunded payments that share a method and reference with one on this page. Only a warning
+     * for the admin: references of different banks can be the same.
+     *
+     * @param  Collection<int, SubscriptionPayment>  $payments
+     * @return Collection<string, Collection<int, SubscriptionPayment>>
+     */
+    private function byReference(Collection $payments): Collection
+    {
+        $references = $payments->map(self::reference(...))->filter(fn (string $reference) => $reference !== '')->unique()->values();
+
+        return SubscriptionPayment::query()->with('supplier')
+            ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Confirmed, PaymentStatus::Refunded, PaymentStatus::PartiallyRefunded])
+            ->whereIn(DB::raw('LOWER(TRIM(payer_reference))'), $references)
+            ->oldest('id')->get()->toBase()->groupBy(self::referenceKey(...));
+    }
+
+    private static function reference(SubscriptionPayment $payment): string
+    {
+        return mb_strtolower(trim((string) $payment->payer_reference));
+    }
+
+    private static function referenceKey(SubscriptionPayment $payment): string
+    {
+        return $payment->method->value.'|'.self::reference($payment);
     }
 
     public function confirm(Request $request, SubscriptionPayment $payment): PaymentResource

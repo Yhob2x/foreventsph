@@ -18,8 +18,6 @@ export function ReportDialog({ target, subject, onClose }: { target: ReportTarge
   const [reason, setReason] = useState<ReportReason | null>(null)
   const [details, setDetails] = useState('')
   const [email, setEmail] = useState('')
-  // Mounted on demand (no Radix trigger), so focus goes back to whatever opened it.
-  const [opener] = useState(() => document.activeElement as HTMLElement | null)
   const send = useMutation({
     mutationFn: () => submitReport({
       target,
@@ -38,13 +36,7 @@ export function ReportDialog({ target, subject, onClose }: { target: ReportTarge
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent
-        className="sm:max-w-lg"
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          opener?.focus()
-        }}
-      >
+      <DialogContent className="sm:max-w-lg">
         {send.isSuccess ? (
           <div className="grid gap-4">
             <DialogHeader>

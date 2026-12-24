@@ -69,12 +69,12 @@ class FeaturedPlacementService
     {
         return DB::transaction(function () use ($placement, $admin) {
             $placement = FeaturedPlacement::query()->whereKey($placement->getKey())->lockForUpdate()->firstOrFail();
-            $now = now();
+            $now = now()->startOfSecond(); // the columns hold whole seconds
             if ($placement->ends_at <= $now) {
                 return $placement;
             }
-            // Not started yet: end = start + 1 second keeps the window check valid while showing nothing.
-            $placement->forceFill(['ends_at' => $placement->starts_at > $now ? $placement->starts_at->copy()->addSecond() : $now])->save();
+            // Not started yet: the window moves to the past second, so it shows nothing, frees its place and stays valid.
+            $placement->forceFill(['starts_at' => $placement->starts_at >= $now ? $now->copy()->subSecond() : $placement->starts_at, 'ends_at' => $now])->save();
             $this->audit->record('featured.ended', $admin, $placement);
 
             return $placement;
@@ -89,7 +89,7 @@ class FeaturedPlacementService
      */
     public function live(?SupplierCategory $category, ?Location $location): Collection
     {
-        return FeaturedPlacement::query()->where('slot', FeaturedPlacement::SLOT)->liveAt(now())
+        $placements = FeaturedPlacement::query()->where('slot', FeaturedPlacement::SLOT)->liveAt(now())
             ->where(fn ($q) => $q->whereNull('supplier_category_id')->when($category, fn ($q) => $q->orWhere('supplier_category_id', $category->id)))
             ->where(fn ($q) => $q->whereNull('location_id')->when($location, fn ($q) => $q->orWhere('location_id', $location->id)))
             // The business itself must match the search: a global placement never shows a photographer on a catering
@@ -97,8 +97,29 @@ class FeaturedPlacementService
             ->whereHas('supplier', fn ($q) => $q->publiclyEligible()
                 ->matchingDiscovery(array_filter(['category' => $category?->slug, 'location' => $location?->slug])))->with('supplier')
             ->orderBy('starts_at')->orderBy('id')->get()
-            ->unique('supplier_id')
-            ->filter(fn (FeaturedPlacement $p) => $this->entitlements->allows($p->supplier, 'featured.eligible'))
+            ->unique('supplier_id');
+        $this->entitlements->preload($placements->pluck('supplier_id')->all());
+
+        return $placements->filter(fn (FeaturedPlacement $p) => $this->entitlements->allows($p->supplier, 'featured.eligible'))
             ->take(FeaturedPlacement::MAX)->values();
+    }
+
+    /**
+     * The placements that pass the rules of live() for their own category and place, whatever their dates.
+     * One lookup per category and place, not per placement.
+     *
+     * @param  Collection<int, FeaturedPlacement>  $placements  with supplier, category and location loaded
+     * @return array<int, int> placement ids
+     */
+    public function showable(Collection $placements): array
+    {
+        $this->entitlements->preload($placements->pluck('supplier_id')->unique()->all());
+
+        return $placements->groupBy(fn (FeaturedPlacement $p) => "{$p->supplier_category_id}|{$p->location_id}")->flatMap(function (Collection $group) {
+            $scope = array_filter(['category' => $group->first()->category?->slug, 'location' => $group->first()->location?->slug]);
+            $public = Supplier::query()->whereKey($group->pluck('supplier_id'))->publiclyEligible()->matchingDiscovery($scope)->pluck('id');
+
+            return $group->filter(fn (FeaturedPlacement $p) => $public->contains($p->supplier_id) && $this->entitlements->allows($p->supplier, 'featured.eligible'))->pluck('id');
+        })->all();
     }
 }

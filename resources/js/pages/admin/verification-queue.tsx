@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { AdminPage, FilterField } from '@/components/admin/admin-page'
+import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
@@ -8,6 +8,8 @@ import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { QueueSearch } from '@/components/admin/queue-search'
+import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDateTime, humanize } from '@/lib/admin/format'
@@ -24,13 +26,17 @@ const DONE: Record<Decision, string> = {
 export function AdminVerificationQueuePage() {
   usePageTitle('Verification review')
   const client = useQueryClient()
-  const [status, setStatus] = useState('pending')
-  const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<string | null>(null)
+  const [params, setParams] = useSearchParams()
+  const status = params.get('status') ?? 'pending'
+  const q = params.get('q') ?? ''
+  const page = Number(params.get('page')) || 1
+  const selected = params.get('open')
   const [reason, setReason] = useState('')
   const [done, setDone] = useState('')
   const [removing, setRemoving] = useState<string | null>(null)
-  const list = useQuery({ queryKey: [...adminVerificationKey, 'list', status, page], queryFn: () => listVerifications(status, page) })
+  // Without a search the key is the one of useAdminQueues, so the data is shared.
+  const filters: Parameters<typeof listVerifications> = q ? [status, page, q] : [status, page]
+  const list = useQuery({ queryKey: [...adminVerificationKey, 'list', ...filters], queryFn: () => listVerifications(...filters) })
   const detail = useQuery({ queryKey: [...adminVerificationKey, 'detail', selected], queryFn: () => getVerification(selected!), enabled: !!selected })
   const decide = useMutation({
     mutationFn: (action: Decision) => decideVerification(selected!, action, reason.trim() || undefined),
@@ -50,13 +56,18 @@ export function AdminVerificationQueuePage() {
     },
   })
   const download = useMutation({ mutationFn: downloadVerificationEvidence })
-  const select = (id: string | null) => {
-    setSelected(id)
+  /** Opening a record or a page adds a history entry, so Back works; a filter replaces it and starts at page 1. */
+  const go = (changes: Record<string, string>, options?: { replace: boolean }) => {
+    const next = new URLSearchParams(params)
+    Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)))
+    setParams(next, options)
     setReason('')
     setDone('')
     decide.reset()
     download.reset()
   }
+
+  const filter = (key: string, value: string) => go({ [key]: value, page: '', open: '' }, { replace: true })
 
   // Below `lg` the detail replaces the list, so focus follows it.
   const heading = useRef<HTMLHeadingElement>(null)
@@ -70,26 +81,31 @@ export function AdminVerificationQueuePage() {
     <AdminPage title="Verification review" intro="Review business-activity evidence and make an audited decision. Government IDs are not required.">
       {/* Above both panes, so the list and the details start level. */}
       <div className={cn(selected && 'max-lg:hidden')}>
-        <FilterField label="Queue status">
-          <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); select(null) }} className={controlClass}>
-            <option value="pending">Pending</option>
-            <option value="needs_info">Needs information</option>
-            <option value="verified">Verified</option>
-            <option value="rejected">Rejected</option>
-            <option value="revoked">Revoked</option>
-          </select>
-        </FilterField>
+        <FilterBar>
+          <FilterField label="Search by business name">
+            <QueueSearch value={q} onSearch={(text) => filter('q', text)} />
+          </FilterField>
+          <FilterField label="Queue status">
+            <select value={status} onChange={(event) => filter('status', event.target.value)} className={controlClass}>
+              <option value="pending">Pending</option>
+              <option value="needs_info">Needs information</option>
+              <option value="verified">Verified</option>
+              <option value="rejected">Rejected</option>
+              <option value="revoked">Revoked</option>
+            </select>
+          </FilterField>
+        </FilterBar>
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
         <section aria-label="Submissions" className={cn('grid gap-3', selected && 'max-lg:hidden')}>
           {list.isPending && <LoadingRows label="Loading submissions…" />}
           {list.isError && <FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} />}
-          {list.data?.data.length === 0 && <EmptyState>No submissions with this status.</EmptyState>}
+          {list.data?.data.length === 0 && <EmptyState>{q ? 'No submissions with this status match that name.' : 'No submissions with this status.'}</EmptyState>}
           {list.data && list.data.data.length > 0 && (
             <ul className="grid gap-2">
               {list.data.data.map((item) => (
                 <li key={item.id}>
-                  <button type="button" aria-pressed={selected === item.id} onClick={() => select(item.id)}
+                  <button type="button" aria-pressed={selected === item.id} onClick={() => { if (selected !== item.id) go({ open: item.id }) }}
                     className={cn('grid w-full gap-1 rounded-lg border p-4 text-left text-sm transition-colors', selected === item.id ? 'border-primary bg-accent' : 'border-border hover:bg-accent/50')}>
                     <span className="text-base font-medium">{item.supplier.name}</span>
                     <span className="text-muted-foreground">{item.evidence_count} {item.evidence_count === 1 ? 'evidence item' : 'evidence items'}</span>
@@ -99,11 +115,11 @@ export function AdminVerificationQueuePage() {
               ))}
             </ul>
           )}
-          {list.data && <Pagination meta={list.data.meta} page={page} noun={['submission', 'submissions']} onPage={(next) => { setPage(next); select(null) }} />}
+          {list.data && <Pagination meta={list.data.meta} page={page} noun={['submission', 'submissions']} onPage={(next) => go({ page: String(next), open: '' })} />}
         </section>
 
         <section aria-label="Submission details" className={cn('grid min-w-0 gap-4', !selected && 'max-lg:hidden')}>
-          {selected && <Button variant="outline" className="h-11 w-fit lg:hidden" onClick={() => select(null)}>Back to submissions</Button>}
+          {selected && <Button variant="outline" className="h-11 w-fit lg:hidden" onClick={() => go({ open: '' })}>Back to submissions</Button>}
           <Notice>{done}</Notice>
           {!selected && !!list.data?.data.length && <EmptyState>Select a submission to inspect its evidence and review it.</EmptyState>}
           {selected && detail.isPending && <LoadingRows label="Loading evidence…" rows={3} />}
@@ -150,7 +166,7 @@ export function AdminVerificationQueuePage() {
                     <label htmlFor="verification-reason" className="font-medium">{record.status === 'verified' ? 'Revocation reason' : 'Decision reason / feedback'}</label>
                     <textarea id="verification-reason" aria-describedby="verification-reason-hint" rows={3} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} className={textareaClass} />
                     <p id="verification-reason-hint" className="text-muted-foreground">
-                      {record.status === 'verified' ? 'Required to revoke' : 'Optional to approve. Required to request information or reject'}: at least {MIN_REASON} characters.
+                      {record.status === 'verified' ? 'Required to revoke' : 'Optional to approve. Required to request information or reject'}: at least {MIN_REASON} characters. The supplier sees this.
                     </p>
                   </div>
                   {record.status === 'verified' ? (

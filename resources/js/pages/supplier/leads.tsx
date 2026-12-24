@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
+import { AddBusiness } from '@/components/supplier/add-business'
 import { ProposalEditor } from '@/components/supplier/proposal-editor'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -11,6 +12,7 @@ import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { declineLead, getLead, getLeads, LEAD_DECLINE_REASONS, leadsKey, type LeadDeclineReason, type SupplierLead } from '@/lib/supplier/api'
 import { PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
+import { confirmDiscard, UnsavedContext } from '@/lib/unsaved'
 import { LoadingRows } from '@/components/admin/list-states'
 
 const STATUS_LABEL: Record<SupplierLead['status'], string> = {
@@ -89,7 +91,11 @@ export function SupplierLeadsPage() {
   })
   // On a phone the details sit below the whole list, so bring them into view.
   const detailBox = useRef<HTMLElement>(null)
+  // The open proposal reports typed text that is not saved; choosing another lead or filter closes it.
+  const [unsaved] = useState(() => new Set<string>())
+  const mayLeave = () => unsaved.size === 0 || confirmDiscard()
   const open = (id: string) => {
+    if (id !== selectedId && !mayLeave()) return
     setSelectedId(id)
     const box = detailBox.current
     const top = box?.getBoundingClientRect().top ?? 0
@@ -98,14 +104,15 @@ export function SupplierLeadsPage() {
     box.scrollIntoView?.({ block: 'start' })
   }
   const choose = (next: Filter) => {
+    if (!mayLeave()) return
     setFilter(next)
     setPage(1)
     setSelectedId(null)
   }
 
-  if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
+  if (!active) return <AddBusiness />
   if (list.isPending) return <div className="px-4 py-8 sm:px-6"><LoadingRows label="Loading leads…" /></div>
-  if (list.isError) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
+  if (!list.data) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
 
   const leads = list.data.data
   const { current_page: current, last_page: last } = list.data.meta
@@ -129,8 +136,8 @@ export function SupplierLeadsPage() {
         ))}
       </div>
 
-      {/* Opening the last new lead empties the "New" list; the open lead must stay. */}
-      {leads.length === 0 && !lead ? (
+      {/* Opening the last new lead empties the "New" list; the open lead must stay, and so must the reason one did not open. */}
+      {leads.length === 0 && !lead && !selectedId ? (
         <div className="mt-6 rounded-lg border border-border p-5 sm:p-6">
           <h3 className="text-lg font-medium">{filter === 'all' ? 'No leads yet' : `No ${STATUS_LABEL[filter].toLowerCase()} leads`}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -158,7 +165,9 @@ export function SupplierLeadsPage() {
 
           <section ref={detailBox} tabIndex={-1} aria-label="Lead details" className="scroll-mt-20 rounded-lg outline-none border border-border p-5">
             {!lead ? (
-              <p className="text-sm text-muted-foreground">Select a lead to see the event details.</p>
+              detail.isError ? <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />
+                : selectedId ? <p role="status" className="text-sm text-muted-foreground">Loading lead…</p>
+                  : <p className="text-sm text-muted-foreground">Select a lead to see the event details.</p>
             ) : (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -206,10 +215,10 @@ export function SupplierLeadsPage() {
                   <p className="mt-3 text-sm text-muted-foreground">You declined this lead{lead.decline_reason ? `: ${REASON_LABEL[lead.decline_reason].toLowerCase()}` : ''}.</p>
                 )}
                 {lead.status === 'expired' && <p className="mt-3 text-sm text-muted-foreground">This request is no longer open.</p>}
-                <ProposalEditor key={lead.id} businessId={active.id} lead={lead} onSaved={(updated) => {
+                <UnsavedContext value={unsaved}><ProposalEditor key={lead.id} businessId={active.id} lead={lead} onSaved={(updated) => {
                   client.setQueryData([...leadsKey(active.id), 'detail', updated.id], updated)
                   void client.invalidateQueries({ queryKey: [...leadsKey(active.id), { status, page }] })
-                }} />
+                }} /></UnsavedContext>
                 {detail.isError && <div className="mt-4"><FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} /></div>}
               </>
             )}

@@ -10,6 +10,8 @@ export const meSchema = z.object({
   mobile_number: z.string().nullable().default(null),
   interests: z.array(z.string()).default([]),
   roles: z.array(z.string()),
+  /** Sent for admins only. */
+  permissions: z.array(z.string()).default([]),
   suppliers: z.array(
     z.object({
       id: z.string().length(26),
@@ -72,7 +74,9 @@ export async function logout(): Promise<void> {
   try {
     await api.post('/logout', undefined, fortify)
   } catch (error) {
-    throw toApiError(error)
+    const failure = toApiError(error)
+    // 401 and 419: the session was already over.
+    if (failure.status !== 401 && failure.status !== 419) throw failure
   }
 }
 

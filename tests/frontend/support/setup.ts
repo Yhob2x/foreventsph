@@ -14,6 +14,9 @@ Element.prototype.scrollIntoView = function scrollIntoView() {}
 Element.prototype.hasPointerCapture = function hasPointerCapture() { return false }
 Element.prototype.releasePointerCapture = function releasePointerCapture() {}
 
+// jsdom has no ResizeObserver either; the profile's tab bar uses it.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
+
 // Pages run against an in-memory Inertia (see inertia.tsx).
 vi.mock('@inertiajs/react', () => import('./inertia'))
 
@@ -38,7 +41,7 @@ vi.mock('@/lib/supplier/stats-api', async (importOriginal) => {
 // Plan and payments (WP-4.2): only the free plan and no payment instructions, so nothing is offered unless a test sets it.
 vi.mock('@/lib/supplier/billing', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/billing')>()
-  const free = { code: 'free', name: 'Free', description: null, price_monthly: '0.00', price_annual: null, is_default: true, is_current: true, limits: { portfolio_photos: 12, service_areas: 1, analytics_level: 'basic', featured_eligible: false } }
+  const free = { code: 'free', name: 'Free', description: null, price_monthly: '0.00', price_annual: null, is_default: true, is_current: true, offered: false, limits: { portfolio_photos: 12, service_areas: 1, analytics_level: 'basic', featured_eligible: false } }
   return {
     ...actual,
     fetchBilling: vi.fn(async () => ({ current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plans: [free], payment_instructions: null, payments: [], can_manage: true })),

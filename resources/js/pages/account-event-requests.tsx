@@ -1,7 +1,10 @@
 import { Link } from '@inertiajs/react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
+import { MeStatus } from '@/components/auth/me-status'
+import { CustomerAccessNote } from '@/components/customer-access-note'
 import { ProposalComparison } from '@/components/public/proposal-comparison'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
@@ -33,7 +36,7 @@ const formatDate = (value: string | null) =>
 /** Proposals received for one request, compared per requested service (WP-3.3, WP-3.4). Drafts never appear. */
 function RequestProposals({ requestId, consent }: { requestId: string; consent: string | null | undefined }) {
   const proposals = useQuery({ queryKey: myProposalsKey(requestId), queryFn: () => listMyProposals(requestId) })
-  if (proposals.isError) return <div className="mt-2"><FormAlert error={toApiError(proposals.error)} onRetry={() => void proposals.refetch()} /></div>
+  if (proposals.isError && !proposals.data) return <div className="mt-2"><FormAlert error={toApiError(proposals.error)} onRetry={() => void proposals.refetch()} /></div>
   if (!proposals.data) return null
   if (proposals.data.length === 0) return <p className="mt-2 text-sm text-muted-foreground">No proposals yet.</p>
 
@@ -43,9 +46,10 @@ function RequestProposals({ requestId, consent }: { requestId: string; consent: 
 /** The signed-in customer's event requests, newest first (WP-2.5). `contactConsent` is the current share wording (WP-3.4). */
 export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: string | null }) {
   usePageTitle('Your event requests')
-  const { data: me, isPending } = useMe()
+  const { data: me } = useMe()
   const client = useQueryClient()
   const [page, setPage] = useState(1)
+  const [cancelling, setCancelling] = useState<string | null>(null)
   const isCustomer = !!me?.roles.includes('customer')
   const requests = useQuery({
     queryKey: [...myEventRequestsKey, page],
@@ -58,8 +62,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
     onSettled: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }),
   })
 
-  if (isPending) return <p role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading…</p>
-  if (!me) return null // the server sends guests to sign-in (auth middleware)
+  if (!me) return <MeStatus />
 
   const result = requests.data
 
@@ -74,8 +77,8 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
       </div>
       {cancel.isError && <div className="mt-6"><FormAlert error={toApiError(cancel.error)} /></div>}
       {!isCustomer ? (
-        <p className="mt-8 text-muted-foreground">Event requests are for customer accounts.</p>
-      ) : requests.isError ? (
+        <CustomerAccessNote me={me} returnTo="/account/event-requests" />
+      ) : requests.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(requests.error)} onRetry={() => void requests.refetch()} /></div>
       ) : !result ? (
         <div className="mt-8"><LoadingRows label="Loading your requests…" /></div>
@@ -101,7 +104,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
                 <div className="flex max-w-full flex-wrap items-center gap-3">
                   <span className="rounded-full border border-border px-3 py-1 text-sm">{statusLabel(request)}</span>
                   {request.can_cancel && (
-                    <Button variant="outline" className="h-11 px-4" disabled={cancel.isPending} onClick={() => { if (window.confirm('Cancel this event request? This can\'t be undone.')) cancel.mutate(request.id) }}>
+                    <Button variant="outline" className="h-11 px-4" disabled={cancel.isPending} onClick={() => setCancelling(request.id)}>
                       Cancel request
                     </Button>
                   )}
@@ -120,6 +123,15 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
           )}
         </>
       )}
+      <ConfirmDialog
+        open={cancelling !== null}
+        title="Cancel this event request?"
+        description="This can't be undone."
+        confirmLabel="Yes, cancel the request"
+        dismissLabel="Keep it"
+        onConfirm={() => { if (cancelling) cancel.mutate(cancelling); setCancelling(null) }}
+        onClose={() => setCancelling(null)}
+      />
     </section>
   )
 }

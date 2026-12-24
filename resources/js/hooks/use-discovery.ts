@@ -105,12 +105,12 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
 
 export type DiscoveryState = ReturnType<typeof useDiscoveryState>
 
-/** The Work tab's photo feed; `followed` is the signed-in user's topics for "For you" (WP-2.1). */
-export function useWorkFeed(state: DiscoveryState, followed: string[] = []) {
+/** The Work tab's photo feed; `followed` is the signed-in user's topics for "For you" (WP-2.1). `ready`: false while it is not known yet which feed to load. */
+export function useWorkFeed(state: DiscoveryState, followed: string[] = [], ready = true) {
   return useInfiniteQuery({
     queryKey: feedKey(state.category, followed, state.filters),
     queryFn: ({ pageParam }) => getFeed(state.category, pageParam, { followed, filters: state.filters }),
-    enabled: state.view === 'work',
+    enabled: state.view === 'work' && ready,
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.meta.next_cursor,
   })

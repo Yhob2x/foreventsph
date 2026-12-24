@@ -63,6 +63,7 @@ export function AdminLocationsPage() {
     },
   })
   const [hiding, setHiding] = useState<AdminLocation | null>(null)
+  const offline = hiding?.offline_if_hidden_count ?? 0
   const [done, setDone] = useState('')
   // About 60 places as stacked cards made the phone page 15,000 px tall; a search or filter still covers them all.
   const [showAll, setShowAll] = useState(false)
@@ -164,7 +165,7 @@ export function AdminLocationsPage() {
       <ConfirmDialog
         open={hiding !== null}
         title={`Hide ${hiding?.name}?`}
-        description={`Customers can no longer search it, and ${hiding?.supplier_count} ${hiding?.supplier_count === 1 ? 'supplier loses' : 'suppliers lose'} it as a service area in search. You can activate it again later.`}
+        description={`Customers can no longer search it, and ${hiding?.supplier_count} ${hiding?.supplier_count === 1 ? 'supplier loses' : 'suppliers lose'} it as a service area in search.${offline > 0 ? ` ${offline} ${offline === 1 ? 'goes' : 'go'} offline completely until they choose another.` : ''} You can activate it again later.`}
         confirmLabel="Deactivate place"
         onConfirm={() => {
           if (hiding) toggle.mutate(hiding)

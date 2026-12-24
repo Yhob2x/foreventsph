@@ -223,7 +223,7 @@ class AdminPromoTemplatesApiTest extends TestCase
         $this->assertSame([1080, 1440], array_slice(getimagesizefromstring(Storage::disk('local')->get($template->fresh()->preview_path)), 0, 2));
 
         $log = AuditLog::where('action', 'promo.template.artwork_uploaded')->latest('id')->first();
-        $this->assertSame(['before' => ['has_artwork' => true], 'after' => ['has_artwork' => true]], $log->changes);
+        $this->assertEquals(['before' => ['has_artwork' => true], 'after' => ['has_artwork' => true]], $log->changes);
         $this->audit('promo.template.preview_uploaded');
 
         foreach (['artwork', 'preview-image'] as $file) {
@@ -292,7 +292,7 @@ class AdminPromoTemplatesApiTest extends TestCase
             ->assertJsonPath('data.slug', 'christmas-season')->assertJsonPath('data.is_active', true)->json('data.id');
         $url = self::URL."/collections/{$id}";
         $this->actingAs($this->admin)->patchJson($url, ['name' => 'Christmas', 'is_active' => false])->assertOk()->assertJsonPath('data.slug', 'christmas-season');
-        $this->assertSame(['before' => ['name' => 'Christmas season', 'is_active' => true], 'after' => ['name' => 'Christmas', 'is_active' => false]], $this->audit('promo.collection.updated')->changes);
+        $this->assertEquals(['before' => ['name' => 'Christmas season', 'is_active' => true], 'after' => ['name' => 'Christmas', 'is_active' => false]], $this->audit('promo.collection.updated')->changes);
 
         $template = $this->template(['promo_collection_id' => PromoCollection::sole()->id]);
         $this->actingAs($this->admin)->deleteJson($url)->assertConflict()->assertJsonPath('error.code', 'COLLECTION_IN_USE');

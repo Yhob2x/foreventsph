@@ -1,10 +1,11 @@
 import { useQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query'
 import { SearchIcon, SortIcon } from 'dafyn'
+import { RadioGroup } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FeedCard } from '@/components/public/feed-card'
 import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
-import { PhotoViewer } from '@/components/public/photo-viewer'
+import { PhotoViewer } from '@/components/public/on-demand'
 import { SupplierCard } from '@/components/public/supplier-card'
 import { ScrollRow } from '@/components/public/scroll-row'
 import { SupplierCardsSkeleton, WorkGridSkeleton } from '@/components/public/skeletons'
@@ -66,20 +67,17 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
               <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
             </div>
           </form>
-          <div role="radiogroup" aria-label="Show" className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted p-1 sm:flex-none sm:bg-transparent sm:p-0">
+          <RadioGroup.Root aria-label="Show" value={view} onValueChange={(next) => state.showView(next as typeof view)} className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted p-1 sm:flex-none sm:bg-transparent sm:p-0">
             {(['work', 'suppliers'] as const).map((option) => (
-              <button
+              <RadioGroup.Item
                 key={option}
-                type="button"
-                role="radio"
-                aria-checked={view === option}
-                onClick={() => state.showView(option)}
+                value={option}
                 className={cn('min-h-10 flex-1 rounded-full px-3 text-sm font-semibold transition-colors duration-150 sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
               >
                 {option === 'work' ? 'Work' : 'Suppliers'}
-              </button>
+              </RadioGroup.Item>
             ))}
-          </div>
+          </RadioGroup.Root>
         </div>
         <Select value={sortValue} onValueChange={(value) => setParams(withParams({ sort: value === sortDefault ? '' : value }))}>
           {/* One fixed width for both tabs, so the search pill does not jump when switching. */}
@@ -131,7 +129,7 @@ function FeaturedStrip({ category, location }: { category?: string; location?: s
         {items.map(({ label, supplier }) => (
           <li key={supplier.slug} className="grid gap-2">
             <span className="w-fit rounded-full border border-foreground px-2 py-0.5 text-xs font-semibold">{label}</span>
-            <SupplierCard supplier={supplier} />
+            <SupplierCard supplier={supplier} level={4} />
           </li>
         ))}
       </ul>
@@ -155,7 +153,7 @@ function SpotlightStrip() {
         {items.map(({ label, supplier }) => (
           <li key={supplier.slug} className="grid content-start gap-2">
             <span className="inline-flex h-6 w-fit items-center rounded-full bg-brand/10 px-2.5 text-xs font-semibold text-brand-strong">{label}</span>
-            <SupplierCard supplier={supplier} />
+            <SupplierCard supplier={supplier} level={4} />
           </li>
         ))}
       </ul>
@@ -257,7 +255,8 @@ export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<Infinit
   return (
     <>
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-        {items.map((item) => <FeedCard key={item.id} item={item} onOpen={() => setOpenId(item.id)} />)}
+        {/* The first row (5 columns at most) loads at once, the rest when it comes near (UI_UX_GUIDELINES §19). */}
+        {items.map((item, index) => <FeedCard key={item.id} item={item} eager={index < 5} onOpen={() => setOpenId(item.id)} />)}
       </div>
       {openPhoto >= 0 && (
         <PhotoViewer

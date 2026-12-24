@@ -198,7 +198,7 @@ class SubscriptionService
                 'idempotency_key' => "confirm:{$payment->ulid}",
             ]);
             $this->planChanged($locked);
-            $this->audit->record('payment.confirmed', $admin, $payment, changes: ['period_end' => $subscription->current_period_end->toIso8601String()]);
+            $this->audit->record('payment.confirmed', $admin, $payment, reason: $note, changes: ['period_end' => $subscription->current_period_end->toIso8601String()]);
             $plan = $subscription->plan()->value('name');
             InAppNotice::toSupplier($locked, 'payment_confirmed', 'Payment confirmed', "Your {$plan} plan is active until {$subscription->current_period_end->timezone('Asia/Manila')->format('F j, Y')}.", 'plan');
             if ($start === $now) {
@@ -422,7 +422,21 @@ class SubscriptionService
                     } else {
                         $subscription->forceFill(['status' => SubscriptionStatus::PastDue, 'grace_ends_at' => $subscription->current_period_end->copy()->addDays($grace)])->save();
                         $this->audit->record('subscription.past_due', null, $subscription);
-                        InAppNotice::toSupplier($locked, 'subscription_past_due', 'Your plan needs renewal', "Renew within {$grace} days to keep your plan. After that your business moves to the Free plan.", 'plan');
+                        // Checkout refuses a plan that is off sale, and every plan while payments are closed: do not ask for it.
+                        $payable = self::paymentInstructions() !== '';
+                        $renewable = $payable && $subscription->plan->is_active && $subscription->plan->is_public;
+                        $ends = $subscription->grace_ends_at->timezone('Asia/Manila')->format('F j, Y');
+                        InAppNotice::toSupplier(
+                            $locked,
+                            'subscription_past_due',
+                            $renewable ? 'Your plan needs renewal' : 'Your plan is ending',
+                            match (true) {
+                                $renewable => "Renew by {$ends} to keep your plan. After that your business moves to the Free plan.",
+                                $payable => "This plan is no longer on sale. On {$ends} your business moves to the Free plan, or choose another plan before then.",
+                                default => "Payments are not open right now. On {$ends} your business moves to the Free plan.",
+                            },
+                            'plan',
+                        );
 
                         return 1;
                     }

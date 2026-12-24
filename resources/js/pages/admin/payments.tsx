@@ -35,6 +35,17 @@ const PAYMENT_COLUMNS = [{ label: 'Business' }, { label: 'Plan' }, { label: 'Amo
 const SUB_COLUMNS = [{ label: 'Business' }, { label: 'Plan' }, { label: 'Status' }, { label: 'Period ends' }, { label: 'Given by admin' }, { label: 'Actions', srOnly: true }]
 const cents = (value: string | null) => Math.round(Number(value ?? 0) * 100)
 const remaining = (payment: AdminPayment) => String((cents(payment.amount) - cents(payment.refunded_amount)) / 100)
+
+/** Warns that this reference may be claimed twice. Never blocks: two banks can give the same reference. */
+function SameReference({ payments }: { payments: AdminPayment['same_reference'] }) {
+  if (payments.length === 0) return null
+  return (
+    <span className="block rounded-md border border-warning/30 bg-warning/5 px-2 py-1 text-sm font-medium break-words text-warning">
+      Same reference as {payments.length === 1 ? 'another payment' : `${payments.length} other payments`}:
+      {payments.map((other, index) => <span key={index} className="block font-normal">{other.supplier} · {PAYMENT_STATUS[other.status]} · {formatDate(other.created_at)}</span>)}
+    </span>
+  )
+}
 const business = (slug: string, name: string) => <a href={`/suppliers/${slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{name}</a>
 
 type FieldsProps = {
@@ -95,8 +106,9 @@ type PaymentAction = { payment: AdminPayment; action: 'confirm' } | { payment: A
 function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
   const client = useQueryClient()
   const [status, setStatus] = useState<PaymentFilter>('pending')
+  const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: [...adminPaymentsKey, status, page], queryFn: () => listPayments(status, page) })
+  const query = useQuery({ queryKey: [...adminPaymentsKey, status, q, page], queryFn: () => listPayments(status, q, page) })
   const [open, setOpen] = useState<PaymentAction | null>(null)
   const act = useMutation({
     mutationFn: ({ target, text, amount }: { target: PaymentAction; text: string; amount?: string }) =>
@@ -129,9 +141,15 @@ function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
           </button>
         ))}
       </div>
+      <form role="search" aria-label="Payments" onSubmit={(event) => { event.preventDefault(); setQ(String(new FormData(event.currentTarget).get('q') ?? '').trim()); setPage(1) }}>
+        <FilterBar>
+          <FilterField label="Reference or business"><Input name="q" type="search" maxLength={100} defaultValue={q} /></FilterField>
+          <Button type="submit" variant="outline" className="h-11">Search</Button>
+        </FilterBar>
+      </form>
       {query.isPending && <LoadingRows label="Loading payments…" />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data?.data.length === 0 && <EmptyState>{status === 'pending' ? 'No payments waiting for review.' : 'No payments with this status.'}</EmptyState>}
+      {query.data?.data.length === 0 && <EmptyState>{q ? `No payments match “${q}” with this status.` : status === 'pending' ? 'No payments waiting for review.' : 'No payments with this status.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
         <DataTable caption="Plan payments" columns={PAYMENT_COLUMNS}>
           {query.data.data.map((payment) => (
@@ -140,12 +158,20 @@ function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
               <Cell label="Plan">{payment.plan.name} · {payment.billing_interval === 'annual' ? 'Annual' : 'Monthly'}</Cell>
               <Cell label="Amount" align="right">{peso(payment.amount)}{payment.refunded_amount && cents(payment.refunded_amount) > 0 && <span className="block text-muted-foreground">Refunded {peso(payment.refunded_amount)}</span>}</Cell>
               <Cell label="Method">{METHOD_LABEL[payment.method]}</Cell>
-              <Cell label="Reference" className="break-all">{payment.payer_reference ?? '—'}</Cell>
+              <Cell label="Reference">
+                <span className="grid min-w-0 gap-1">
+                  <span className="break-all">{payment.payer_reference ?? '—'}</span>
+                  <SameReference payments={payment.same_reference} />
+                </span>
+              </Cell>
               <Cell label="Submitted">{formatDateTime(payment.created_at)}</Cell>
-              <Cell label="Status">
-                <span className="grid gap-1">
+              <Cell label="Status" className="max-w-xs">
+                <span className="grid min-w-0 gap-1 break-words">
                   <StatusPill status={payment.status === 'failed' ? 'rejected' : payment.status} label={PAYMENT_STATUS[payment.status]} />
                   {payment.reject_reason && <span className="text-muted-foreground">{payment.reject_reason}</span>}
+                  {payment.confirmed_at && <span className="text-muted-foreground">Confirmed {formatDateTime(payment.confirmed_at)}</span>}
+                  {payment.notes && <span className="text-muted-foreground">Note: {payment.notes}</span>}
+                  {payment.refund_reason && <span className="text-muted-foreground">Refund reason: {payment.refund_reason}</span>}
                 </span>
               </Cell>
               <ActionsCell>
@@ -168,9 +194,13 @@ function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
       <ReasonDialog
         open={open?.action === 'confirm' || open?.action === 'reject'}
         title={open?.action === 'reject' ? 'Reject payment' : 'Confirm payment'}
-        description={<>{who}{open?.action === 'reject' ? 'The supplier sees this reason and can pay again.' : 'The plan starts or renews and the supplier is told. Only admins see the note.'}</>}
+        description={<>{who}{open?.action === 'reject' ? 'The supplier sees this reason and can pay again.' : 'The plan starts or renews and the supplier is told. Only admins see the note.'}
+          {open?.action === 'confirm' && open.payment.same_reference.length > 0 && (
+            <span className="mt-3 block"><SameReference payments={open.payment.same_reference} />Confirm only if this money arrived separately.</span>
+          )}</>}
         label={open?.action === 'reject' ? 'Reason' : 'Note (optional)'}
         required={open?.action === 'reject'}
+        maxLength={open?.action === 'reject' ? 255 : 1000}
         confirmLabel={open?.action === 'reject' ? 'Reject payment' : 'Confirm payment'}
         destructive={open?.action === 'reject'}
         pending={act.isPending}

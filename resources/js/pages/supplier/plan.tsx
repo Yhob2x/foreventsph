@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent, type Ref } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { AddBusiness } from '@/components/supplier/add-business'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -11,7 +12,7 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import {
   billingKey, cancelPlan, checkout, fetchBilling, manilaDate, METHOD_LABEL, PAYMENT_STATUS_LABEL, pesoExact, planFeatures, resumePlan, withdrawPayment,
-  type Billing, type CheckoutBody, type PlanOffer,
+  type Billing, type CheckoutBody, type PlanOffer, type Subscription,
 } from '@/lib/supplier/billing'
 
 const NOT_OPEN = 'Paid plans are not open for payment yet.'
@@ -22,15 +23,25 @@ function annualSaving(plan: PlanOffer) {
   return plan.price_annual && saving > 0 ? ` — save ${pesoExact(saving)}` : ''
 }
 
-function CurrentPlan({ billing }: { billing: Billing }) {
+type Interval = CheckoutBody['billing_interval']
+
+/** The interval the checkout starts at: the one already paid for, while the plan still offers it. */
+const startInterval = (plan: PlanOffer, sub: Subscription | null): Interval => (sub?.billing_interval === 'annual' && plan.price_annual ? 'annual' : 'monthly')
+
+/** Mirrors SubscriptionService::checkout: anything else replaces the current plan instead of extending it. */
+const isRenewal = (plan: PlanOffer, interval: Interval, sub: Subscription | null) =>
+  !!sub && !sub.granted && sub.plan.code === plan.code && sub.billing_interval === interval
+
+function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Ref<HTMLHeadingElement> }) {
   const sub = billing.current
+  const renewable = billing.payment_instructions && billing.plans.find((plan) => plan.is_current)?.offered
   return (
     <section aria-labelledby="current-plan-heading">
-      <h3 id="current-plan-heading" className="text-lg font-medium">Current plan: {billing.current_plan.name}</h3>
+      <h3 ref={headingRef} tabIndex={-1} id="current-plan-heading" className="text-lg font-medium outline-none">Current plan: {billing.current_plan.name}</h3>
       {sub && (
         <ul className="mt-1 grid gap-1 text-sm text-muted-foreground">
           {sub.granted && <li>Given by foreventsPh</li>}
-          {sub.status === 'past_due' && sub.grace_ends_at ? <li className="font-medium text-foreground">Renew by {manilaDate(sub.grace_ends_at)}</li>
+          {sub.status === 'past_due' && sub.grace_ends_at ? <li className="font-medium text-foreground">{renewable ? 'Renew by' : 'Ends on'} {manilaDate(sub.grace_ends_at)}</li>
             : sub.current_period_end && <li>{sub.cancel_at_period_end ? 'Ends on' : sub.granted ? 'Active until' : 'Paid until'} {manilaDate(sub.current_period_end)}</li>}
         </ul>
       )}
@@ -38,26 +49,34 @@ function CurrentPlan({ billing }: { billing: Billing }) {
   )
 }
 
-function CheckoutDialog({ businessId, plan, instructions, onClose }: { businessId: string; plan: PlanOffer; instructions: string; onClose: () => void }) {
+function CheckoutDialog({ businessId, plan, current, instructions, onClose }: { businessId: string; plan: PlanOffer; current: Subscription | null; instructions: string; onClose: () => void }) {
   const queryClient = useQueryClient()
   // One key per open dialog: a retry or double submit returns the same payment instead of a second one.
   const [key] = useState(() => crypto.randomUUID())
-  const [interval, setBillingInterval] = useState<CheckoutBody['billing_interval']>('monthly')
+  const [interval, setBillingInterval] = useState(() => startInterval(plan, current))
   const [method, setMethod] = useState<CheckoutBody['method']>('gcash_manual')
   const [reference, setReference] = useState('')
   const submit = useMutation({
     mutationFn: () => checkout(businessId, { plan_code: plan.code, billing_interval: interval, method, payer_reference: reference.trim(), idempotency_key: key }),
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: billingKey(businessId) }); onClose() },
   })
-  const amount = interval === 'annual' && plan.price_annual ? plan.price_annual : plan.price_monthly
+  const renewal = isRenewal(plan, interval, current)
+  // A renewal keeps the price the supplier subscribed at.
+  const priceOf = (value: Interval) => (current && isRenewal(plan, value, current) ? current.price_amount
+    : value === 'annual' && plan.price_annual ? plan.price_annual : plan.price_monthly)
+  const periodEnd = current?.current_period_end ? manilaDate(current.current_period_end) : null
   const onSubmit = (event: FormEvent) => { event.preventDefault(); if (!submit.isPending) submit.mutate() }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Pay for {plan.name}</DialogTitle>
-          <DialogDescription>Your plan starts when foreventsPh confirms your payment. The rest of a current period is not credited.</DialogDescription>
+          <DialogTitle>{renewal ? 'Renew' : 'Pay for'} {plan.name}</DialogTitle>
+          <DialogDescription>
+            {renewal
+              ? `When foreventsPh confirms your payment, your plan is extended${periodEnd ? ` from ${periodEnd}` : ''}.`
+              : 'Your plan starts when foreventsPh confirms your payment. The rest of a current period is not credited.'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-5">
           {plan.price_annual && (
@@ -66,12 +85,17 @@ function CheckoutDialog({ businessId, plan, instructions, onClose }: { businessI
               {(['monthly', 'annual'] as const).map((value) => (
                 <label key={value} className="flex min-h-11 items-center gap-3">
                   <input type="radio" name="interval" value={value} checked={interval === value} onChange={() => setBillingInterval(value)} className="size-5 accent-primary" />
-                  {value === 'monthly' ? `1 month, ${pesoExact(plan.price_monthly)}` : `1 year, ${pesoExact(plan.price_annual!)}`}
+                  {value === 'monthly' ? '1 month' : '1 year'}, {pesoExact(priceOf(value))}
                 </label>
               ))}
             </fieldset>
           )}
-          <p className="text-sm">Amount to pay: <span className="font-semibold tabular-nums">{pesoExact(amount)}</span></p>
+          {current && !renewal && (
+            <p role="alert" className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning">
+              This replaces your current plan when foreventsPh confirms your payment.{periodEnd && current.status !== 'past_due' && ` Any time still left then, up to ${periodEnd}, is lost.`}
+            </p>
+          )}
+          <p className="text-sm">Amount to pay: <span className="font-semibold tabular-nums">{pesoExact(priceOf(interval))}</span></p>
           <section aria-labelledby="instructions-heading">
             <h4 id="instructions-heading" className="text-sm font-medium">How to pay</h4>
             <p className="mt-1 rounded-md bg-muted px-4 py-3 text-sm whitespace-pre-wrap break-words">{instructions}</p>
@@ -102,15 +126,17 @@ function CheckoutDialog({ businessId, plan, instructions, onClose }: { businessI
 }
 
 /** A confirm step for an action that changes the plan. */
-function ConfirmButton({ label, question, confirmLabel, onConfirm, pending }: { label: string; question: string; confirmLabel: string; onConfirm: () => void; pending: boolean }) {
-  const [asking, setAsking] = useState(false)
-  if (!asking) return <Button type="button" variant="outline" size="lg" onClick={() => setAsking(true)}>{label}</Button>
+function ConfirmButton({ label, question, confirmLabel, dismissLabel = 'Keep it', onConfirm, pending }: { label: string; question: string; confirmLabel: string; dismissLabel?: string; onConfirm: () => void; pending: boolean }) {
+  // null until first opened: the button takes the focus back after "Keep it", but not when the page loads.
+  const [asking, setAsking] = useState<boolean | null>(null)
+  const questionId = useId()
+  if (!asking) return <Button type="button" variant="outline" size="lg" autoFocus={asking === false} onClick={() => setAsking(true)}>{label}</Button>
   return (
     <div role="group" aria-label={label} className="grid gap-3 rounded-md border border-border p-4">
-      <p className="text-sm">{question}</p>
+      <p id={questionId} className="text-sm">{question}</p>
       <div className="flex flex-wrap gap-3">
         <Button type="button" size="lg" disabled={pending} onClick={onConfirm}>{confirmLabel}</Button>
-        <Button type="button" variant="outline" size="lg" onClick={() => setAsking(false)}>Keep it</Button>
+        <Button type="button" variant="outline" size="lg" autoFocus aria-describedby={questionId} onClick={() => setAsking(false)}>{dismissLabel}</Button>
       </div>
     </div>
   )
@@ -119,10 +145,23 @@ function ConfirmButton({ label, question, confirmLabel, onConfirm, pending }: { 
 function PlanBody({ businessId, billing }: { businessId: string; billing: Billing }) {
   const queryClient = useQueryClient()
   const [choosing, setChoosing] = useState<PlanOffer | null>(null)
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: billingKey(businessId) })
-  const withdraw = useMutation({ mutationFn: (id: string) => withdrawPayment(businessId, id), onSuccess: refresh })
-  const cancel = useMutation({ mutationFn: () => cancelPlan(businessId), onSuccess: refresh })
-  const resume = useMutation({ mutationFn: () => resumePlan(businessId), onSuccess: refresh })
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [note, setNote] = useState('')
+  // The confirm step goes away with its buttons, so the focus moves to the plan it changed.
+  // Pending until the plan is loaded again, so the same button cannot be used twice.
+  const done = (message: string) => () => {
+    setNote(message)
+    heading.current?.focus()
+    return queryClient.invalidateQueries({ queryKey: billingKey(businessId) })
+  }
+  const withdraw = useMutation({ mutationFn: (id: string) => withdrawPayment(businessId, id), onSuccess: done('Payment withdrawn.') })
+  const cancel = useMutation({ mutationFn: () => cancelPlan(businessId), onSuccess: done('Cancelled. Your plan stays active until this period ends.') })
+  const resume = useMutation({ mutationFn: () => resumePlan(businessId), onSuccess: done('Your plan continues.') })
+  // The result of the last action goes away when the next one starts. One still running keeps its button and its error.
+  const clear = () => {
+    for (const action of [withdraw, cancel, resume]) if (!action.isPending) action.reset()
+    setNote('')
+  }
   const owner = billing.can_manage
   const pending = billing.pending_payment
   const sub = billing.current
@@ -133,7 +172,10 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
 
   return (
     <div className="grid gap-10">
-      <CurrentPlan billing={billing} />
+      <div>
+        <CurrentPlan billing={billing} headingRef={heading} />
+        <p role="status" className="text-sm font-medium">{note}</p>
+      </div>
       {!owner && <p className="text-sm text-muted-foreground">Only the owner can change the plan.</p>}
       <FormAlert error={actionError ? withFieldMessage(actionError) : null} />
 
@@ -146,14 +188,19 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
             <div><dt className="inline text-muted-foreground">Paid with: </dt><dd className="inline">{METHOD_LABEL[pending.method] ?? pending.method}</dd></div>
             {pending.payer_reference && <div><dt className="inline text-muted-foreground">Reference: </dt><dd className="inline">{pending.payer_reference}</dd></div>}
           </dl>
-          {owner && <Button type="button" variant="outline" size="lg" className="mt-4" disabled={withdraw.isPending} onClick={() => withdraw.mutate(pending.id)}>Withdraw</Button>}
+          {owner && (
+            <div className="mt-4">
+              <ConfirmButton label="Withdraw" question="Withdraw this payment? foreventsPh will not check it. If you already sent the money, keep it." confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => { clear(); withdraw.mutate(pending.id) }} />
+            </div>
+          )}
         </section>
       )}
 
       {owner && sub && !sub.granted && sub.status !== 'past_due' && (
+        // The keys close the confirm step when the plan changes; an open one would ask the opposite question under the same click.
         sub.cancel_at_period_end
-          ? <div><ConfirmButton label="Keep my plan" question={`Keep ${sub.plan.name} after this period?`} confirmLabel="Yes, keep it" pending={resume.isPending} onConfirm={() => resume.mutate()} /></div>
-          : <div><ConfirmButton label="Cancel plan" question={cancelQuestion} confirmLabel="Yes, cancel at period end" pending={cancel.isPending} onConfirm={() => cancel.mutate()} /></div>
+          ? <div key="keep"><ConfirmButton label="Keep my plan" question={`Keep ${sub.plan.name} after this period?`} confirmLabel="Yes, keep it" dismissLabel="Not now" pending={resume.isPending} onConfirm={() => { clear(); resume.mutate() }} /></div>
+          : <div key="cancel"><ConfirmButton label="Cancel plan" question={cancelQuestion} confirmLabel="Yes, cancel at period end" pending={cancel.isPending} onConfirm={() => { clear(); cancel.mutate() }} /></div>
       )}
 
       <section aria-labelledby="plans-heading">
@@ -174,9 +221,10 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
                 {planFeatures(plan.limits).map((line) => <li key={line}>{line}</li>)}
               </ul>
               {plan.is_current && <p className="mt-4 text-sm font-medium text-brand-strong">Your current plan</p>}
-              {owner && !plan.is_default && billing.payment_instructions && !pending && (
-                <Button type="button" size="lg" variant={plan.is_current ? 'outline' : 'default'} className="mt-4 w-full" onClick={() => setChoosing(plan)}>
-                  {plan.is_current ? 'Pay to renew' : `Choose ${plan.name}`}
+              {owner && !plan.is_default && !plan.offered && <p className="mt-4 text-sm text-muted-foreground">This plan is not on sale, so you cannot pay for it or renew it.</p>}
+              {owner && plan.offered && billing.payment_instructions && !pending && (
+                <Button type="button" size="lg" variant={plan.is_current ? 'outline' : 'default'} className="mt-4 w-full" onClick={() => { clear(); setChoosing(plan) }}>
+                  {isRenewal(plan, startInterval(plan, sub), sub) ? 'Pay to renew' : plan.is_current ? `Pay for ${plan.name}` : `Choose ${plan.name}`}
                 </Button>
               )}
             </li>
@@ -204,7 +252,7 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
       )}
 
       {choosing && billing.payment_instructions && (
-        <CheckoutDialog businessId={businessId} plan={choosing} instructions={billing.payment_instructions} onClose={() => setChoosing(null)} />
+        <CheckoutDialog businessId={businessId} plan={choosing} current={sub} instructions={billing.payment_instructions} onClose={() => setChoosing(null)} />
       )}
     </div>
   )
@@ -215,13 +263,13 @@ export function SupplierPlanPage() {
   usePageTitle('Plan')
   const { active } = useActiveBusiness()
   const query = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active })
-  if (!active) return null
+  if (!active) return <AddBusiness />
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <h2 className="mb-6 text-2xl font-semibold tracking-tight">Plan</h2>
       {query.isPending ? <p role="status" className="text-muted-foreground">Loading your plan…</p>
-        : query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+        : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
           : <PlanBody businessId={active.id} billing={query.data} />}
     </div>
   )

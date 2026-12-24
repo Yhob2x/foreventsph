@@ -115,6 +115,8 @@ class BillingController extends Controller
             'price_annual' => $plan->price_annual,
             'is_default' => $plan->is_default,
             'is_current' => $isCurrent,
+            // Same rule as SubscriptionService::checkout.
+            'offered' => $plan->is_active && $plan->is_public && ! $plan->is_default,
             'limits' => $out,
         ];
     }

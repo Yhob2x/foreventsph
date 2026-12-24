@@ -124,7 +124,7 @@ class UserController extends Controller
         return response()->json(['data' => [
             ...$this->summary($user, $actor),
             'businesses' => $user->suppliers()->orderBy('name')->get()->map(fn (Supplier $supplier) => [
-                'name' => $supplier->name, 'slug' => $supplier->slug, 'status' => $supplier->status->value,
+                'id' => $supplier->ulid, 'name' => $supplier->name, 'slug' => $supplier->slug, 'status' => $supplier->status->value,
             ])->all(),
             'inquiries_count' => SupplierInquiry::query()->where('customer_user_id', $user->id)->count(),
             'event_requests_count' => $user->eventRequests()->count(),

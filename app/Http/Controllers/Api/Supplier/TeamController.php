@@ -125,7 +125,7 @@ class TeamController extends Controller
                 'id' => $log->id,
                 'action' => $log->action,
                 // foreventsPh staff confirm or refund payments; their names are not shown to suppliers.
-                'actor' => str_starts_with($log->action, 'supplier.team.') || in_array($log->action, ['payment.submitted', 'payment.withdrawn'], true)
+                'actor' => str_starts_with($log->action, 'supplier.team.') || in_array($log->action, ['payment.submitted', 'payment.withdrawn', 'subscription.cancel_requested', 'subscription.resumed'], true)
                     ? $log->actor?->name : 'foreventsPh',
                 // Team entries carry only names, emails the owner typed and roles; billing details stay in the Plan tab.
                 'details' => str_starts_with($log->action, 'supplier.team.') ? $log->changes : null,

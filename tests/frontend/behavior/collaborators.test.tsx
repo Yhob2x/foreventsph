@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import { FeedCard } from '@/components/public/feed-card'
 import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
@@ -94,6 +95,16 @@ describe('event collaborators (WP-2.17)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Leave credit on Reyes debut' }))
     expect(collaboratorsApi.respondCollaboration).toHaveBeenCalledWith('01jbiz00000000000000000001', '01jcredit000000000000000002', 'leave')
+  })
+
+  it('says why an answer was refused', async () => {
+    vi.mocked(collaboratorsApi.getCollaborations).mockResolvedValue([
+      { id: '01jcredit000000000000000001', status: 'pending', role: 'Flowers', album: { title: 'Santos wedding', cover_url: null }, owner: { name: 'Santos Photo', slug: 'santos-photo', logo_url: null } },
+    ])
+    vi.mocked(collaboratorsApi.respondCollaboration).mockRejectedValueOnce(new ApiError({ message: 'The submitted data is invalid.', status: 422, code: 'VALIDATION_FAILED', details: { action: ['This invitation was already answered.'] } }))
+    renderWithQueryClient(<CollaborationsSection businessId="01jbiz00000000000000000001" />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }))
+    expect(await screen.findByText('This invitation was already answered.')).toBeInTheDocument()
   })
 
   it('shows nothing when the business has no collaborations', async () => {

@@ -12,6 +12,7 @@ type Resolver = (url: string) => TestPage
 let page: TestPage = { component: 'home', url: '/', props: {} }
 let resolve: Resolver = (url) => ({ ...page, url })
 const listeners = new Set<() => void>()
+const beforeVisit = new Set<(event: CustomEvent) => void>()
 
 function show(next: TestPage) {
   page = next
@@ -36,7 +37,16 @@ type ClientVisit = { url?: string }
 
 export const router = {
   cancelAll: () => {},
-  visit: (url: string) => show(resolve(url)),
+  /** Like Inertia, a "before" listener can stop a visit (unsaved changes). */
+  visit: (url: string) => {
+    const event = new CustomEvent('before', { cancelable: true, detail: { visit: { prefetch: false } } })
+    beforeVisit.forEach((listener) => listener(event))
+    if (!event.defaultPrevented) show(resolve(url))
+  },
+  on: (name: string, listener: (event: CustomEvent) => void) => {
+    if (name === 'before') beforeVisit.add(listener)
+    return () => void beforeVisit.delete(listener)
+  },
   get: (url: string) => show(resolve(url)),
   /** react-router name kept for older tests. */
   navigate: (url: string) => show(resolve(url)),

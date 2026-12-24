@@ -7,6 +7,8 @@ const categorySchema = z.object({
   description: z.string().nullable(),
   icon_key: z.string().nullable(),
   published_supplier_count: z.number().int(),
+  /** Small version of the photo the feed shows first in this category. */
+  thumbnail_url: z.string().nullable().optional(),
 })
 const eventTypeSchema = z.object({ slug: z.string(), name: z.string() })
 const locationSchema = z.object({

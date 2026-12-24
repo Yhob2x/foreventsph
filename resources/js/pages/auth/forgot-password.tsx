@@ -65,7 +65,7 @@ export function ForgotPasswordPage() {
           {...register('email')}
         />
         <SubmitButton pending={mutation.isPending} label="Send reset link" pendingLabel="Sending…" />
-        <Link href="/supplier/login" className="text-sm text-brand-strong underline underline-offset-4">
+        <Link href="/admin/login" className="text-sm text-brand-strong underline underline-offset-4">
           Back to sign in
         </Link>
       </form>

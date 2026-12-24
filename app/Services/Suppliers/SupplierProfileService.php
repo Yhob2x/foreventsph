@@ -10,13 +10,16 @@ use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Exceptions\ApiException;
 use App\Models\CategoryAttribute;
+use App\Models\EditorialPick;
 use App\Models\EventType;
+use App\Models\FeaturedPlacement;
 use App\Models\Location;
 use App\Models\SubscriptionPayment;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
 use App\Models\User;
+use App\Services\Billing\FeaturedPlacementService;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\SupplierSlug;
@@ -45,6 +48,8 @@ class SupplierProfileService
         private readonly EntitlementService $entitlements,
         private readonly ProfileCompleteness $completeness,
         private readonly PortfolioService $portfolio,
+        private readonly FeaturedPlacementService $featured,
+        private readonly EditorialSpotlightService $spotlight,
     ) {}
 
     /**
@@ -166,11 +171,19 @@ class SupplierProfileService
         return $this->replace($supplier, $user, 'categories', function () use ($supplier, $sync, $removedIds) {
             // Same transaction (WP-2.12, §5.2): a removed category takes its declared details with it.
             Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->first();
+            $saved = $supplier->categories()->get()->mapWithKeys(fn (SupplierCategory $c) => [
+                $c->id => ['is_primary' => (bool) $c->pivot->is_primary, 'sort_order' => (int) $c->pivot->sort_order],
+            ])->all();
+            if ($saved == $sync) {
+                return false;
+            }
             if ($removedIds !== []) {
                 $supplier->attributeValues()->whereIn('category_attribute_id',
                     CategoryAttribute::query()->whereIn('supplier_category_id', $removedIds)->select('id'))->delete();
             }
             $supplier->categories()->sync($sync);
+
+            return true;
         }, $slugs);
     }
 
@@ -205,7 +218,7 @@ class SupplierProfileService
                 $this->fail('service_areas', "Your current plan allows up to {$max} service areas.");
             }
 
-            return $this->replace($supplier, $user, 'service_areas', fn () => $supplier->serviceAreas()->sync($ids->all()), $slugs);
+            return $this->replace($supplier, $user, 'service_areas', fn () => array_filter($supplier->serviceAreas()->sync($ids->all())) !== [], $slugs);
         });
     }
 
@@ -225,7 +238,7 @@ class SupplierProfileService
             $this->fail('event_types', 'Choose event types from the list.');
         }
 
-        return $this->replace($supplier, $user, 'event_types', fn () => $supplier->eventTypes()->sync($ids->all()), $slugs);
+        return $this->replace($supplier, $user, 'event_types', fn () => array_filter($supplier->eventTypes()->sync($ids->all())) !== [], $slugs);
     }
 
     public function delete(Supplier $supplier, User $user): void
@@ -240,17 +253,27 @@ class SupplierProfileService
             $supplier->subscriptions()->current()->update(['status' => SubscriptionStatus::Expired, 'expired_at' => now()]);
             $supplier->subscriptions()->where('status', SubscriptionStatus::PendingPayment)->update(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => now()]);
             SubscriptionPayment::query()->where('supplier_id', $supplier->id)->where('status', PaymentStatus::Pending)->update(['status' => PaymentStatus::Void]);
+            // Its featured places and spotlight picks end too, so they do not block a place for others.
+            FeaturedPlacement::query()->where('supplier_id', $supplier->id)->where('ends_at', '>', now())->get()
+                ->each(fn (FeaturedPlacement $placement) => $this->featured->end($placement, $user));
+            EditorialPick::query()->where('supplier_id', $supplier->id)->where('ends_at', '>', now())->get()
+                ->each(fn (EditorialPick $pick) => $this->spotlight->end($pick, $user, 'The business was deleted.'));
             $supplier->delete();
         });
     }
 
     /**
+     * Saving the same list again is not activity: no audit entry and no fresh last_activity_at.
+     *
+     * @param  callable(): bool  $sync  true when something changed
      * @param  list<string>  $slugs
      */
     private function replace(Supplier $supplier, User $user, string $what, callable $sync, array $slugs): Supplier
     {
         return DB::transaction(function () use ($supplier, $user, $what, $sync, $slugs) {
-            $sync();
+            if (! $sync()) {
+                return $supplier;
+            }
             $supplier->touch();
             $this->audit->record("supplier.{$what}_replaced", $user, $supplier, changes: ['after' => $slugs]);
             $this->completeness->refresh($supplier);

@@ -171,8 +171,10 @@ class RankingController extends Controller
         $supplier = Supplier::query()->where('slug', $slug)->with('logo')->firstOrFail();
         $rank = $rankings->rankOf($supplier, $list, $category, $town);
         if ($rank === null) {
-            // Not held (or no longer public): its cached pictures go too.
-            Storage::disk('local')->deleteDirectory("share-cards/rankings/{$supplier->ulid}");
+            // No longer public: its cached pictures go too. Not holding this one rank keeps the others.
+            if (! Supplier::query()->whereKey($supplier->id)->publiclyEligible()->exists()) {
+                Storage::disk('local')->deleteDirectory("share-cards/rankings/{$supplier->ulid}");
+            }
             abort(404);
         }
 

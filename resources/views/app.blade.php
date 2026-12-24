@@ -36,8 +36,10 @@
         @endisset
         <meta name="twitter:card" content="{{ isset($meta['image']) ? 'summary_large_image' : 'summary' }}">
 
+        {{-- The signed-in areas load their layout separately (layout-for.ts); naming it here saves a round trip. --}}
+        @php(preg_match('#^(admin|supplier)/(?!login$|invite$|welcome$)#', $page['component'], $area))
         @viteReactRefresh
-        @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        @vite(['resources/js/app.tsx', ...($area ? ["resources/js/layouts/{$area[1]}-layout.tsx"] : []), "resources/js/pages/{$page['component']}.tsx"])
     </head>
     <body>
         <x-inertia::app />

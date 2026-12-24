@@ -17,6 +17,8 @@ const verificationDetailSchema = z.object({
 })
 const supplierItemSchema = z.object({
   id: z.string(), name: z.string(), slug: z.string(), status: z.string(), status_reason: z.string().nullable(),
+  // Published but not public: what the profile still needs, in words.
+  missing_for_visibility: z.array(z.string()).default([]),
   verification_status: z.string(), completeness_score: z.number(), base_location: z.string().nullable(),
   categories: z.array(z.string()), service_count: z.number(), package_count: z.number(), portfolio_count: z.number(),
   submitted_at: z.string().nullable(), published_at: z.string().nullable(),
@@ -39,14 +41,16 @@ export type SupplierReviewDetail = z.infer<typeof supplierDetailSchema>
 export type PageMeta = z.infer<typeof metaSchema>
 export const adminVerificationKey = ['admin', 'verifications'] as const
 export const adminSuppliersKey = ['admin', 'suppliers'] as const
+/** One business in Publication review. */
+export const publicationReviewUrl = (supplierId: string) => `/admin/publication-review?open=${encodeURIComponent(supplierId)}`
 export const adminBestOfKey = ['admin', 'best-of'] as const
 export const adminAuditLogsKey = ['admin', 'audit-logs'] as const
 
 async function parse<T>(promise: Promise<{ data: unknown }>, schema: z.ZodType<T>): Promise<T> {
   try { return schema.parse((await promise).data) } catch (error) { throw toApiError(error) }
 }
-export async function listVerifications(status = 'pending', page = 1) {
-  return parse(api.get('/admin/verifications', { params: { status, page } }), z.object({ data: z.array(verificationItemSchema), meta: metaSchema }))
+export async function listVerifications(status = 'pending', page = 1, q?: string) {
+  return parse(api.get('/admin/verifications', { params: { status, page, q } }), z.object({ data: z.array(verificationItemSchema), meta: metaSchema }))
 }
 export async function getVerification(id: string) {
   return (await parse(api.get('/admin/verifications/' + encodeURIComponent(id)), z.object({ data: verificationDetailSchema }))).data
@@ -70,8 +74,8 @@ export async function downloadVerificationEvidence(url: string) {
     URL.revokeObjectURL(blobUrl)
   } catch (error) { throw toApiError(error) }
 }
-export async function listSuppliers(status = 'pending_review', page = 1) {
-  return parse(api.get('/admin/suppliers', { params: { status, page } }), z.object({ data: z.array(supplierItemSchema), meta: metaSchema }))
+export async function listSuppliers(status = 'pending_review', page = 1, q?: string) {
+  return parse(api.get('/admin/suppliers', { params: { status, page, q } }), z.object({ data: z.array(supplierItemSchema), meta: metaSchema }))
 }
 export async function getSupplierReview(id: string) {
   return (await parse(api.get('/admin/suppliers/' + encodeURIComponent(id)), z.object({ data: supplierDetailSchema }))).data
@@ -94,8 +98,10 @@ export async function moderatePhoto(photoId: string, action: 'remove' | 'restore
   const url = '/admin/portfolio/' + encodeURIComponent(photoId) + '/' + action
   return (await parse(api.post(url, { reason }), z.object({ data: z.object({ id: z.string(), moderation_status: z.string() }) }))).data
 }
-export async function listAuditLogs(action = '', page = 1) {
-  return parse(api.get('/admin/audit-logs', { params: action ? { action, page } : { page } }), z.object({
+/** `from` and `to` are Manila calendar days (YYYY-MM-DD), both included; `actor` is part of a name or email. */
+export type AuditLogFilters = Partial<Record<'action' | 'actor' | 'from' | 'to', string>>
+export async function listAuditLogs(filters: AuditLogFilters = {}, page = 1) {
+  return parse(api.get('/admin/audit-logs', { params: { ...filters, page } }), z.object({
     data: z.array(z.object({
       row_ref: z.string(), actor: z.string().nullable(), actor_email: z.string().nullable(), actor_role: z.string().nullable(),
       action: z.string(), auditable_type: z.string().nullable(), subject: z.string().nullable(), auditable_ref: z.string().nullable(), reason: z.string().nullable(),
@@ -108,6 +114,8 @@ export async function listAuditLogs(action = '', page = 1) {
 const spotlightPickSchema = z.object({
   id: z.string(), supplier: z.object({ name: z.string(), slug: z.string() }), kind: z.enum(['supplier_of_the_week', 'new_supplier']),
   label: z.string(), starts_at: z.string(), ends_at: z.string(),
+  // Only in the list: false when the business is no longer public, whatever the dates.
+  showing: z.boolean().optional(),
 })
 export type SpotlightPick = z.infer<typeof spotlightPickSchema>
 export const adminSpotlightKey = ['admin', 'spotlight'] as const
