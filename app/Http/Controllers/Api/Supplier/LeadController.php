@@ -47,12 +47,14 @@ class LeadController extends Controller
         ]);
     }
 
-    /** Opening a delivered lead marks it viewed (first open only). */
+    /** Opening a delivered lead marks it viewed (first open only), unless the member can only view (BR-032): it stays new for those who can answer. */
     public function show(Supplier $supplier, string $lead): JsonResponse
     {
         Gate::authorize('view', $supplier);
 
-        return response()->json(['data' => new SupplierLeadResource($this->leads->open($supplier, $lead))]);
+        $opened = Gate::allows('update', $supplier) ? $this->leads->open($supplier, $lead) : $this->leads->find($supplier, $lead);
+
+        return response()->json(['data' => new SupplierLeadResource($opened)]);
     }
 
     public function decline(DeclineLeadRequest $request, Supplier $supplier, string $lead): JsonResponse

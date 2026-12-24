@@ -17,6 +17,7 @@ use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\PublicPortfolioFixtures;
@@ -109,6 +110,40 @@ class SupplierTeamApiTest extends TestCase
         $this->setTeamLimit(1);
         $this->actingAs($this->owner)->getJson($this->url('team'))->assertOk()->assertJsonCount(2, 'data.members')->assertJsonPath('data.seats.max', 1);
         $this->invite('three@example.com')->assertStatus(409);
+    }
+
+    /** BR-032 (integrity audit O-04): over the plan's team size, the editors who joined last can only look. */
+    public function test_editors_over_the_plans_team_size_can_only_view(): void
+    {
+        $first = $this->editor('first@example.com');
+        $this->travel(1)->hours();
+        $second = $this->editor('second@example.com');
+        $edit = fn (User $user) => $this->actingAs($user)->patchJson($this->url(''), ['tagline' => 'By '.$user->email]);
+        $edit($second)->assertOk();
+
+        $this->setTeamLimit(2); // the owner and one editor
+        $edit($this->owner)->assertOk();
+        $edit($first)->assertOk();
+        $edit($second)->assertForbidden();
+        $this->actingAs($second)->putJson($this->url('service-areas'), ['service_areas' => ['kabankalan-city']])->assertForbidden();
+        $this->actingAs($second)->getJson($this->url(''))->assertOk();
+        $this->actingAs($second)->getJson($this->url('inquiries'))->assertOk();
+        $this->actingAs($second)->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.suppliers.0.read_only', true);
+        $this->actingAs($first)->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.suppliers.0.read_only', false);
+        $this->assertSame([false, false, true], array_column($this->actingAs($this->owner)->getJson($this->url('team'))->assertOk()->json('data.members'), 'read_only'));
+
+        // The check above runs before the supplier row lock, so the write looks the plan up again instead of using that answer.
+        $this->assertTrue(Gate::forUser($first)->allows('update', $this->supplier));
+        SubscriptionLimit::whereRelation('feature', 'feature_key', 'service_areas.max')->update(['value' => '7']);
+        $this->assertSame(7, app(EntitlementService::class)->limit($this->supplier, 'service_areas.max'));
+
+        // Removing someone, or a bigger plan, gives the place back.
+        $this->actingAs($this->owner)->deleteJson($this->url("team/members/{$first->ulid}"))->assertNoContent();
+        $edit($second)->assertOk();
+        $this->setTeamLimit(1);
+        $edit($second)->assertForbidden();
+        $edit($this->owner)->assertOk();
+        $this->actingAs($second)->postJson($this->url('team/leave'))->assertNoContent();
     }
 
     public function test_a_full_team_offers_an_upgrade_only_when_one_can_be_bought(): void

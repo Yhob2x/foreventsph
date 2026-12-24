@@ -313,7 +313,8 @@ class SupplierProfileApiTest extends TestCase
         $put(['kabankalan-city', 'ilog', 'cauayan', 'himamaylan-city'])->assertOk()->assertJsonCount(4, 'data.service_areas'); // removing is fine
         $put(['kabankalan-city', 'ilog', 'cauayan', 'negros-occidental'])->assertUnprocessable() // a swap adds one
             ->assertJsonPath('error.details.service_areas.0', 'Your current plan allows up to 3 service areas.');
-        $this->assertSame(4, $this->supplier->serviceAreas()->count());
+        $this->assertSame(4, $this->supplier->allServiceAreas()->count());
+        $this->assertSame(3, $this->supplier->serviceAreas()->count()); // the fourth is hidden by the plan (BR-062)
         $put(['kabankalan-city', 'negros-occidental'])->assertOk(); // under the limit again, anything goes
     }
 

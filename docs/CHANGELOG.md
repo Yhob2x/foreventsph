@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Limits after a downgrade (branch `downgrade-limits`)
+
+- **O-04 (owner decision, BR-062):** when a plan ends or its limit is lowered, service areas over the limit are hidden like photos. Customers do not find the business in those places, and event requests from there are not sent to it. Nothing is deleted; they come back on upgrade, or when the supplier removes another place. The base town stays first, then the places added first.
+- **O-04 (owner decision, BR-032):** editors over the plan's team size stay on the team but can only view. Owners and the editors who joined first keep working.
+- **Suppliers** see which places are hidden in the profile editor, "view only" in the Team tab, and a line on top of every supplier page when they can only view. The cancel question and the "Your plan ended" notice say what changes.
+- **Admins** are asked first when they lower the photo, service area or team limit of a plan. The service area limit cannot be 0, because that would take every business on the plan offline. Opening or closing a place chooses again which places count.
+- **After pulling:** `php artisan migrate` (one new column, `supplier_service_areas.hidden_by_plan`), then `npm run build`. Service areas of a business that is over its limit today are not hidden by the migration, but the next time its plan, its places, its base town or a photo or service area limit of the plan changes. The team rule applies at once: on the Free plan, which has room for the owner only, every editor becomes view only.
+
 ## 2026-12-24 - Only real replies count (branch `responded-count`)
 
 - **O-03 (owner decision, BR-275):** the response rate counts an inquiry as answered only when the supplier replied in Messages. "Mark as responded" stays as the supplier's own note and still tells the customer, but no longer counts. Leads count as before: a sent proposal.

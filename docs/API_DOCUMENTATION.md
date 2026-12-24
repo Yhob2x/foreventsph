@@ -380,7 +380,7 @@ Taxonomy rows are addressed by **slug**, in admin routes too (they have no ULID 
 
 ### 5.7 Supplier business profile — implemented (WP-1.4)
 
-All under `/api/v1/supplier/businesses`, `auth:sanctum` + `active` + role `supplier`. `{supplier}` is the business ULID. `SupplierPolicy` allows accepted members only; **non-members get `404`** (no disclosure). Every write is audited (`supplier.created`, `supplier.updated` with field names only — contact values stay out of the log, `supplier.{categories,service_areas,event_types}_replaced`, `supplier.deleted`) and recomputes `completeness_score`. Tested in `tests/Feature/Api/SupplierProfileApiTest.php`.
+All under `/api/v1/supplier/businesses`, `auth:sanctum` + `active` + role `supplier`. `{supplier}` is the business ULID. `SupplierPolicy` allows accepted members only; **non-members get `404`** (no disclosure). An editor over the plan's team size can read but gets `403` on every change, and opening a lead or a thread does not mark it viewed or read (BR-032); `GET /me` has `suppliers[].read_only` and `GET …/team` has `members[].read_only`. Every write is audited (`supplier.created`, `supplier.updated` with field names only — contact values stay out of the log, `supplier.{categories,service_areas,event_types}_replaced`, `supplier.deleted`) and recomputes `completeness_score`. Tested in `tests/Feature/Api/SupplierProfileApiTest.php`.
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
@@ -400,7 +400,7 @@ All under `/api/v1/supplier/businesses`, `auth:sanctum` + `active` + role `suppl
 
 **Owner-only fields (BR-030):** a `PATCH` by an editor that changes `name`, `slug`, `public_email`, `public_phone`, `facebook_url`, `instagram_url`, `tiktok_url` or `website_url` answers `403 OWNER_ONLY` and saves nothing. Sending the current values back is allowed.
 
-**Business** = the fields above plus `id` (ULID), `status`, `verification_status`, `role` (caller's membership), `categories [{ slug, name, is_primary, is_active }]`, `service_areas [{ slug, name, type, province, is_active }]`, `event_types [{ slug, name }]`, `completeness { score, missing: [{ key, label }] }`, `decisions` (what applies against the business now, with the reason, §5.25), `updated_at`. Never included: `status_reason`, `created_by_user_id`, view counts.
+**Business** = the fields above plus `id` (ULID), `status`, `verification_status`, `role` (caller's membership), `categories [{ slug, name, is_primary, is_active }]`, `service_areas [{ slug, name, type, province, is_active, hidden_by_plan }]` (over the plan's limit, places are hidden from customers, not deleted: BR-062), `event_types [{ slug, name }]`, `completeness { score, missing: [{ key, label }] }`, `decisions` (what applies against the business now, with the reason, §5.25), `updated_at`. Never included: `status_reason`, `created_by_user_id`, view counts.
 
 Not in WP-1.4: external video links (M11), staff invitations (OD-10). Logo and cover upload are implemented (KI-015), see below.
 

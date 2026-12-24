@@ -134,6 +134,25 @@ describe('Team tab (audit R13)', () => {
     expect(teamApi.activityText({ ...entry, action: 'subscription.resumed' })).toBe('Test Owner: Kept the plan after all')
   })
 
+  it('marks editors over the plan as view only, and tells them so on every page', async () => {
+    const view = ownerView({ seats: { used: 2, max: 1 } })
+    team.fetchTeam.mockResolvedValue({ ...view, members: view.members.map((member) => ({ ...member, read_only: member.role === 'editor' })) })
+    const { unmount } = renderRoute('/supplier/test-supplier/team')
+    expect(await screen.findByText(/Your plan has room for the owner only\. People marked/)).toBeInTheDocument()
+    expect(screen.getByText(/Editor, view only/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Make owner' }))
+    expect(screen.getByText(/room for the owner only, so you will only be able to view/)).toBeInTheDocument()
+    expect(screen.queryByText(/You can only view/)).not.toBeInTheDocument()
+    unmount()
+
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({
+      email_verified: true,
+      suppliers: [{ id: ID, name: 'Test Supplier', slug: 'test-supplier', status: 'draft', role: 'editor', read_only: true }],
+    }))
+    renderRoute('/supplier/test-supplier/team')
+    expect(await screen.findByText(/You can only view Test Supplier/)).toBeInTheDocument()
+  })
+
   it('gives editors a read-only list and a Leave button', async () => {
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({
       email_verified: true,

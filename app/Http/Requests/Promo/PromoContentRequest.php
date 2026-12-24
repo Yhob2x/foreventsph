@@ -16,7 +16,8 @@ class PromoContentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        Gate::authorize('update', $this->route('supplier'));
+        // Only drawing a template, nothing saved: a member who can only view may do it (BR-032).
+        Gate::authorize($this->route('template') !== null ? 'view' : 'update', $this->route('supplier'));
 
         return true;
     }

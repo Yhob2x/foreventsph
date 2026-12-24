@@ -19,6 +19,8 @@ export const meSchema = z.object({
       slug: z.string(),
       status: z.string(),
       role: z.string(),
+      /** An editor over the plan's team size: can look, not change (BR-032). */
+      read_only: z.boolean().optional(),
     }),
   ),
 })

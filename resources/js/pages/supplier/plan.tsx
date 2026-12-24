@@ -168,7 +168,7 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
   const actionError = [withdraw, cancel, resume].find((m) => m.isError)?.error
   const freePhotos = billing.plans.find((plan) => plan.is_default)?.limits.portfolio_photos
   const cancelQuestion = `Your plan stays active ${sub?.current_period_end ? `until ${manilaDate(sub.current_period_end)}` : 'until the end of this period'}. `
-    + `After that, photos over ${typeof freePhotos === 'number' ? freePhotos : 'the free plan limit'} are hidden, not deleted, and come back if you upgrade again. Cancel?`
+    + `After that, photos over ${typeof freePhotos === 'number' ? freePhotos : 'the free plan limit'} and extra service areas are hidden, and extra editors can only view. Nothing is deleted, and all of it comes back if you upgrade again. Cancel?`
 
   return (
     <div className="grid gap-10">

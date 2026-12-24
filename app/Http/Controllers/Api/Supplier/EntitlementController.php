@@ -23,7 +23,7 @@ class EntitlementController extends Controller
             'limits' => [
                 'service_areas' => [
                     'max' => $entitlements->limit($supplier, 'service_areas.max'),
-                    'used' => $supplier->serviceAreas()->count(),
+                    'used' => $supplier->allServiceAreas()->count(),
                 ],
                 'portfolio_photos' => [
                     'max' => $entitlements->limit($supplier, 'portfolio.max_photos'),

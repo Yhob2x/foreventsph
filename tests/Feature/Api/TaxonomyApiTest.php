@@ -219,20 +219,23 @@ class TaxonomyApiTest extends TestCase
         $both = $this->publishedSupplierIn($photography);
         $both->categories()->attach($catering->id, ['is_primary' => false, 'sort_order' => 1]);
         $both->serviceAreas()->attach($this->province->id);
+        // One place counts, but an open one hidden by the plan would take its spot (BR-062): it stays visible. Not offline.
+        $spare = $this->publishedSupplierIn($photography);
+        $spare->allServiceAreas()->attach($this->province->id, ['hidden_by_plan' => true]);
         // Not visible today, so hiding the category changes nothing for these.
         $this->publishedSupplierIn($photography)->forceFill(['status' => 'draft'])->save();
         $this->publishedSupplierIn($photography)->forceFill(['facebook_url' => null])->save();
 
         $categories = collect($this->actingAs($admin)->getJson('/api/v1/admin/categories')->assertOk()->json('data'))->keyBy('slug');
-        $this->assertSame([5, 2], [$categories['photography']['supplier_count'], $categories['photography']['offline_if_hidden_count']]);
+        $this->assertSame([6, 3], [$categories['photography']['supplier_count'], $categories['photography']['offline_if_hidden_count']]);
         $this->assertSame(0, $categories['catering']['offline_if_hidden_count']);
         $this->assertSame(0, $categories['venues']['offline_if_hidden_count']);
         $places = collect($this->actingAs($admin)->getJson('/api/v1/admin/locations')->assertOk()->json('data'))->keyBy('slug');
-        $this->assertSame([5, 2], [$places['kabankalan-city']['supplier_count'], $places['kabankalan-city']['offline_if_hidden_count']]);
+        $this->assertSame([6, 2], [$places['kabankalan-city']['supplier_count'], $places['kabankalan-city']['offline_if_hidden_count']]);
         $this->assertSame(0, $places['negros-occidental']['offline_if_hidden_count']);
 
         // The count is what really happens.
-        $this->assertSame(3, Supplier::query()->publiclyEligible()->count());
+        $this->assertSame(4, Supplier::query()->publiclyEligible()->count());
         $this->actingAs($admin)->patchJson('/api/v1/admin/categories/photography', ['is_active' => false])->assertOk()->assertJsonPath('data.offline_if_hidden_count', 0);
         $this->assertSame(1, Supplier::query()->publiclyEligible()->count());
     }

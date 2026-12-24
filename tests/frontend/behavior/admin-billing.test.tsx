@@ -83,7 +83,7 @@ describe('admin plans', () => {
     expect(await screen.findByText('Pro saved.')).toBeInTheDocument()
   })
 
-  it('asks before a lower photo limit hides photos, and leaves an unticked limit empty', async () => {
+  it('asks before a lower limit takes something away, and leaves an unticked limit empty', async () => {
     const user = userEvent.setup()
     api.getPlans.mockResolvedValue({ ...catalogue, plans: catalogue.plans.map((plan) => ({ ...plan, limits: { ...plan.limits, 'portfolio.max_photos': 'unlimited' } })) })
     api.updatePlan.mockResolvedValue(catalogue)
@@ -98,13 +98,13 @@ describe('admin plans', () => {
 
     await user.type(photos, '20')
     await user.click(within(pro).getByRole('button', { name: 'Save Pro' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Lower the photo limit of Pro?' })
+    const dialog = await screen.findByRole('dialog', { name: 'Lower the limits of Pro?' })
     expect(dialog).toHaveTextContent('Portfolio photos: from unlimited to 20')
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(api.updatePlan).not.toHaveBeenCalled()
 
     await user.click(within(pro).getByRole('button', { name: 'Save Pro' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Lower limit and save' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Lower and save' }))
     await waitFor(() => expect(api.updatePlan).toHaveBeenCalledWith('pro', { limits: { 'portfolio.max_photos': '20' } }))
   })
 

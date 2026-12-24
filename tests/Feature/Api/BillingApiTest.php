@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\LocationType;
 use App\Enums\SupplierMemberRole;
 use App\Models\AuditLog;
+use App\Models\Location;
 use App\Models\PaymentTransaction;
 use App\Models\PlatformSetting;
 use App\Models\SubscriptionFeature;
@@ -210,6 +212,45 @@ class BillingApiTest extends TestCase
         $this->assertSame(15, $this->visible());
     }
 
+    /** BR-062 for service areas (integrity audit O-04): hidden, not deleted, and back with the plan. */
+    public function test_a_downgrade_hides_service_areas_over_the_limit_and_an_upgrade_brings_them_back(): void
+    {
+        $this->confirmed('premium');
+        $towns = collect(['Ilog', 'Cauayan', 'Himamaylan', 'Sipalay'])->map(function (string $name, int $i) {
+            $town = new Location;
+            $town->forceFill(['name' => $name, 'slug' => Str::slug($name), 'type' => LocationType::City, 'is_active' => true, 'psgc_code' => '99300000'.$i])->save();
+            $this->supplier->allServiceAreas()->attach($town->id);
+
+            return $town;
+        });
+        // The base town was added last and still stays; the rest in the order they were added.
+        $this->supplier->forceFill(['base_location_id' => $towns[3]->id])->save();
+        $found = fn (string $slug): int => count($this->getJson("/api/v1/suppliers?location={$slug}")->assertOk()->json('data'));
+        $this->assertSame(1, $found('cauayan'));
+
+        $billing = app(SubscriptionService::class);
+        $billing->end(SupplierSubscription::sole(), $this->admin, 'Test');
+
+        $this->assertEqualsCanonicalizing(['kabankalan-city', 'ilog', 'sipalay'], $this->supplier->serviceAreas()->pluck('slug')->all());
+        $this->assertSame(5, $this->supplier->allServiceAreas()->count()); // nothing deleted
+        $this->assertSame([0, 0, 1], [$found('cauayan'), $found('himamaylan'), $found('sipalay')]);
+        $public = $this->getJson("/api/v1/suppliers/{$this->supplier->slug}")->assertOk()->json('data.service_areas');
+        $this->assertEqualsCanonicalizing(['kabankalan-city', 'ilog', 'sipalay'], array_column($public, 'slug'));
+
+        // The supplier sees all five, with the hidden ones marked; unticking one brings the next back.
+        $mine = $this->actingAs($this->owner)->getJson($this->url(''))->assertOk()->json('data.service_areas');
+        $this->assertEqualsCanonicalizing(['cauayan', 'himamaylan'], array_column(array_filter($mine, fn ($a) => $a['hidden_by_plan']), 'slug'));
+        $this->actingAs($this->owner)->putJson($this->url('service-areas'), ['service_areas' => ['kabankalan-city', 'cauayan', 'himamaylan', 'sipalay']])->assertOk();
+        $this->assertEqualsCanonicalizing(['kabankalan-city', 'cauayan', 'sipalay'], $this->supplier->serviceAreas()->pluck('slug')->all());
+
+        $billing->grant($this->supplier, SubscriptionPlan::where('code', 'premium')->sole(), $this->admin, 30, 'Test');
+        $this->assertSame(4, $this->supplier->serviceAreas()->count());
+
+        // An admin lowering the plan's own limit applies it too.
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/premium', ['limits' => ['service_areas.max' => '1']])->assertOk();
+        $this->assertSame(['sipalay'], $this->supplier->serviceAreas()->pluck('slug')->all());
+    }
+
     public function test_a_paid_plan_lapses_after_grace_by_date_even_when_the_scheduler_did_not_run(): void
     {
         $this->confirmed('pro');
@@ -347,6 +388,7 @@ class BillingApiTest extends TestCase
 
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/premium', ['limits' => ['analytics.level' => 'gold']])->assertUnprocessable();
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/premium', ['limits' => ['service_areas.max' => '-1']])->assertUnprocessable();
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/premium', ['limits' => ['service_areas.max' => '0']])->assertUnprocessable(); // would take every business on it offline
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/free', ['is_active' => false])->assertUnprocessable();
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/free', ['price_monthly' => 10])->assertUnprocessable();
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/billing-settings', ['payment_instructions' => 'BDO 1234 (test)', 'subscription_grace_days' => 3])->assertOk()

@@ -30,9 +30,12 @@ class InquiryMessageService
     {
         Gate::authorize('viewAny', [InquiryMessage::class, $inquiry, $reader]);
         $page = $inquiry->messages()->withTrashed()->orderByDesc('created_at')->orderByDesc('id')->paginate(self::PER_PAGE);
-        // Only up to the newest message shown: one that arrives meanwhile stays unread.
-        $inquiry->messages()->where('id', '<=', $page->getCollection()->max('id') ?? 0)
-            ->where('sender_role', $reader->other())->whereNull('read_at')->update(['read_at' => now()]);
+        // A member who can only view (BR-032) cannot answer, so the message stays unread for those who can.
+        if ($reader === InquiryMessageSender::Customer || Gate::allows('update', $inquiry->supplier)) {
+            // Only up to the newest message shown: one that arrives meanwhile stays unread.
+            $inquiry->messages()->where('id', '<=', $page->getCollection()->max('id') ?? 0)
+                ->where('sender_role', $reader->other())->whereNull('read_at')->update(['read_at' => now()]);
+        }
 
         return response()->json([
             'data' => InquiryMessageResource::collection($page->items()),

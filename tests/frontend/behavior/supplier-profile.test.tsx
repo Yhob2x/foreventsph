@@ -236,6 +236,17 @@ describe('supplier business profile', () => {
     expect(within(section).getByLabelText(/City of Himamaylan/)).toBeDisabled()
   })
 
+  it('shows which places the plan hides, and how to choose', async () => {
+    const user = userEvent.setup()
+    const area = (slug: string, name: string, hidden_by_plan: boolean) => ({ slug, name, type: 'city', province: null, is_active: true, hidden_by_plan })
+    supplier.getBusiness.mockResolvedValue(createBusiness({ service_areas: [area('kabankalan-city', 'City of Kabankalan', false), area('himamaylan-city', 'City of Himamaylan', true)] }))
+    await openEditor(user)
+    expect(screen.getByText('Hidden by your plan: City of Himamaylan')).toBeInTheDocument()
+    const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
+    expect(within(section).getByText(/Untick the places you do not need/)).toBeInTheDocument()
+    expect(await within(section).findByLabelText(/City of Himamaylan.*hidden by your plan/)).toBeChecked()
+  })
+
   it('leaves out a saved area that is no longer offered', async () => {
     const user = userEvent.setup()
     const closed = { slug: 'closed-town', name: 'Closed Town' } as never

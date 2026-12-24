@@ -29,6 +29,7 @@ class TeamController extends Controller
         Gate::authorize('view', $supplier);
         $owner = Gate::allows('manageTeam', $supplier);
 
+        $readOnly = $this->team->readOnlyIds($supplier);
         $members = $supplier->members()->wherePivotNotNull('accepted_at')->orderBy('supplier_users.accepted_at')->get()
             ->map(fn (User $user) => [
                 'id' => $user->ulid,
@@ -38,6 +39,7 @@ class TeamController extends Controller
                 'role' => $this->roleName($user->pivot->role),
                 'joined_at' => $user->pivot->accepted_at?->toIso8601String(),
                 'is_you' => $user->is($request->user()),
+                'read_only' => in_array($user->id, $readOnly, true),
             ]);
 
         $invites = $owner ? SupplierInvite::query()->where('supplier_id', $supplier->id)->pending()->latest('id')->get()

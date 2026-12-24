@@ -85,7 +85,8 @@ class PlanController extends Controller
                 FeatureValueType::Boolean => in_array($value, ['true', 'false'], true),
                 FeatureValueType::Enum => in_array($value, $feature->allowed_values ?? [], true),
             };
-            if (! $ok) {
+            // With no place left, every business on the plan would go offline (BR-001).
+            if (! $ok || ($key === 'service_areas.max' && $value !== 'unlimited' && (int) $value < 1)) {
                 throw ValidationException::withMessages(["limits.{$key}" => "Not a valid value for {$feature->name}."]);
             }
         }
@@ -106,7 +107,7 @@ class PlanController extends Controller
                 $changes["limits.{$key}"] = ['before' => $limit->value, 'after' => $value];
                 $limit->value = $value;
                 $limit->save();
-                $limitsChanged = $limitsChanged || in_array($key, ['portfolio.max_photos', 'catalog.max_photos'], true);
+                $limitsChanged = $limitsChanged || in_array($key, ['portfolio.max_photos', 'catalog.max_photos', 'service_areas.max'], true);
             }
             if ($changes !== []) {
                 $audit->record('plan.updated', $request->user(), $plan, changes: $changes);

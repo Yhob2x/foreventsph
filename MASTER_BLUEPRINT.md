@@ -385,7 +385,7 @@ Search → profile view → contact click or inquiry → supplier response → p
 | Renewal | Monthly or annual billing interval |
 | Failed payment | Subscription → `past_due`; grace period (default 7 days, configurable) |
 | Grace period ends | → `expired`; supplier falls back to the default plan |
-| Downgrade or expiry over limits [R] | Nothing is deleted. Excess portfolio items become `hidden_by_plan` (the lowest-ordered visible ones stay) and come back on upgrade |
+| Downgrade or expiry over limits [R] | Nothing is deleted. Excess portfolio items become `hidden_by_plan` (the lowest-ordered visible ones stay) and come back on upgrade. Service areas over the limit are hidden the same way, and editors over the team size can only view (owner decision O-04, 2026-12-24) |
 | Cancellation | Active until period end, then expires |
 | Refunds | Recorded in `subscription_payments` / `payment_transactions` with reason and admin |
 | Admin adjustment | Manual extension or comp plan, audited |

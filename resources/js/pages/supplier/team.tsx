@@ -36,13 +36,13 @@ function Confirm({ label, question, confirmLabel, onConfirm, pending, destructiv
   )
 }
 
-function TransferForm({ businessId, businessName, member, onDone }: { businessId: string; businessName: string; member: TeamMember; onDone: () => void }) {
+function TransferForm({ businessId, businessName, member, ownerOnly, onDone }: { businessId: string; businessName: string; member: TeamMember; ownerOnly: boolean; onDone: () => void }) {
   const [name, setName] = useState('')
   const transfer = useMutation({ mutationFn: () => transferOwnership(businessId, member.id, name), onSuccess: onDone })
   const onSubmit = (event: FormEvent) => { event.preventDefault(); if (!transfer.isPending) transfer.mutate() }
   return (
     <form onSubmit={onSubmit} className="grid w-full gap-3 rounded-md border border-border p-4">
-      <p className="text-sm">{member.name} becomes the owner, with billing and team access. You stay on the team as an editor.</p>
+      <p className="text-sm">{member.name} becomes the owner, with billing and team access. You stay on the team as an editor.{ownerOnly && ' Your plan has room for the owner only, so you will only be able to view.'}</p>
       <div className="grid gap-2">
         <Label htmlFor={`transfer-${member.id}`}>Type {businessName} to confirm</Label>
         <Input id={`transfer-${member.id}`} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
@@ -187,6 +187,9 @@ function TeamBody({ businessId, businessName, team }: { businessId: string; busi
       <section aria-labelledby="members-heading">
         <h3 id="members-heading" className="text-lg font-medium">Members</h3>
         {!owner && <p className="mt-1 text-sm text-muted-foreground">Only the owner can invite or remove people.</p>}
+        {owner && team.members.some((member) => member.read_only) && (
+          <p className="mt-1 text-sm text-muted-foreground">Your plan has room for {team.seats.max === 1 ? 'the owner only' : `${team.seats.max} people`}. People marked “view only” can look but not change anything until you remove someone or your plan has more room.</p>
+        )}
         <FormAlert error={remove.isError ? withFieldMessage(remove.error) : null} />
         <ul className="mt-3 divide-y divide-border border-y border-border">
           {team.members.map((member) => (
@@ -196,7 +199,7 @@ function TeamBody({ businessId, businessName, team }: { businessId: string; busi
                   <span className="font-medium">{member.name}{member.is_you ? ' (you)' : ''}</span>
                   {member.email && <span className="block break-all text-muted-foreground">{member.email}</span>}
                 </span>
-                <span className="text-muted-foreground">{ROLE_LABEL[member.role]}{member.joined_at ? ` · since ${manilaDate(member.joined_at)}` : ''}</span>
+                <span className="text-muted-foreground">{ROLE_LABEL[member.role]}{member.read_only ? ', view only' : ''}{member.joined_at ? ` · since ${manilaDate(member.joined_at)}` : ''}</span>
               </div>
               {owner && member.role === 'editor' && (
                 <div className="flex flex-wrap gap-3">
@@ -204,7 +207,7 @@ function TeamBody({ businessId, businessName, team }: { businessId: string; busi
                   <Confirm label="Remove" question={`Remove ${member.name}? They lose access to this business at once.`} confirmLabel="Yes, remove" destructive
                     pending={remove.isPending} onConfirm={() => remove.mutate(member.id)} />
                   {transferTo === member.id && (
-                    <TransferForm businessId={businessId} businessName={businessName} member={member}
+                    <TransferForm businessId={businessId} businessName={businessName} member={member} ownerOnly={team.seats.max === 1}
                       onDone={() => { setTransferTo(null); refresh(); void queryClient.invalidateQueries({ queryKey: meQueryKey }) }} />
                   )}
                 </div>
