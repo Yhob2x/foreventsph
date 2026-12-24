@@ -38,6 +38,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | **Code complete** (WP-3.1–WP-3.6 done in code 2026-12-23; owner started Phase 3 before the Phase 2 owner check, owner override). Exit gate: code complete; owner real-data check + lead-quality review pending | Matching correctness and fairness tests; lead-quality metrics reviewed |
 | **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | **Mostly built** (validation gate waived by the owner 2026-12-23): WP-4.1, WP-4.2 and WP-4.4 done in code; WP-4.3 payment gateway not started; WP-4.5 deferred; WP-4.6 partly done. Owner check, final prices (OD-04, OD-05) and terms (OD-11) pending | §20.4 validation gate waived; pricing and terms approved; payment idempotency tests |
 | **5 Growth** | SEO landing pages, planning guides, reviews, PWA, expansion **within Negros only** | Not started, except the installable app (WP-5.3, moved forward by the owner) | Per-feature approval; per-area validation gate |
+| **6 Event planner** (owner request 2026-12-25, ahead of phase 5) | Private event plans, published plans with admin review, "Use this plan"; weddings first | **Code complete on branch `event-planner`** (ADR-0008) | No open critical or high audit findings; owner real-data check |
 
 ---
 
@@ -157,6 +158,15 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 ---
 
+## Phase 6 — Event planner *(owner request 2026-12-25, ADR-0008)*
+
+| WP | Work package | Modules | Status | Depends on |
+|---|---|---|---|---|
+| WP-6.1 | Event planner: plans, checklist, budget, suppliers and recommendations, inspiration, timeline, collaborators; publishing with admin review; Discover Event Plans; "Use this plan"; admin moderation, report and CSV | M34, M35, M36 | **In review** on branch `event-planner`; evidence in `docs/qa/EVENT_PLANNER_COMPLETION.md` | WP-2.1, WP-2.6, WP-2.11 |
+| WP-6.2 | More event types (debut, birthday, corporate): add their starter lists | M34 | Not started | Real use of the wedding planner |
+
+---
+
 ## End-to-end workflows mapped to phases
 
 Blueprint §17 requires "the twelve workflows in master prompt §15", but that list is **not reproduced in the blueprint**. The list below is reconstructed from blueprint §4, §8, §9 and §10 [R] and must be reconciled with the master prompt's list before Phase 1 QA.
@@ -175,6 +185,7 @@ Blueprint §17 requires "the twelve workflows in master prompt §15", but that l
 | E2E-10 | Supplier sends a proposal (contact still hidden); customer compares and accepts or chooses "Share my contact"; contact revealed to that supplier only; "not a booking" message | 3 |
 | E2E-11 | Supplier upgrades with manual payment confirmation; entitlements change; downgrade hides excess photos without deleting | 4 |
 | E2E-12 | Featured placement appears in a labeled slot without changing organic order | 4 |
+| E2E-19 | Someone plans a wedding, adds a supplier and publishes the plan; an admin approves it; another customer finds it, uses it and changes the copy, while the original stays the same | 6 |
 
 ---
 

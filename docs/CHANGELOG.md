@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Event planner, Discover Event Plans and "Use this plan" (WP-6.1, ADR-0008, branch `event-planner`)
+
+- **My plans:** customers plan a wedding with a checklist, budget, suppliers, inspiration board and timeline, alone or with people they invite as editor or viewer. Only a title is needed to start. Dates follow the event date until someone sets them.
+- **Suppliers in a plan** are references with a private status and notes. "Selected" is a note, not a booking. **Add to plan** is on supplier profiles and photos. An inquiry sent from a plan marks the supplier as contacted; the supplier does not see the plan.
+- **Recommendations** explain why each supplier fits. Weights are set by admins. Paid plans, views, likes and copies do not count, and paid places are shown apart with their label. Search and rankings are unchanged.
+- **Publishing** shares a fixed version the owner previews and agrees to: unlisted at once, public after an admin approves it. It never includes the event date, people, notes, spending, payments or inquiries.
+- **Discover Event Plans** (`/event-plans`) and **Use this plan:** makes an independent copy with new dates and rechecked suppliers. Later changes to the original never reach it.
+- **Admin:** Event plans (review, hide, restore, stop someone from publishing), reports on plans, and an Event planner report with CSV export.
+- Supplier profile, photo viewer, inquiry form, content reports, account export and the daily purges know about plans. Weddings are the only event type for now.
+- **After pulling:** `php artisan migrate` (additive), `php artisan db:seed --class=PlatformSettingSeeder`, `npm run build`. The scheduler sends plan reminders at 08:00.
+
 ## 2026-12-25 - Status documents match the code again
 
 - Documents only. The roadmap overview shows Phase 4 as mostly built, and old Phase 0 and 1 rows show their real result. `HANDOFF.md` no longer calls merged branches unmerged, and its lost launch section (§6) is back with today's open decisions. `IMPLEMENTATION_STATUS.md` is marked as a Phase 0 and 1 record.
