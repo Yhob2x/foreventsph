@@ -23,8 +23,12 @@ class MyEventRequestController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        // `plan`: only the requests this person sent from that event plan (WP-6.6). Others in the plan never see them.
+        $plan = $request->validate(['plan' => ['sometimes', 'string', 'max:26']])['plan'] ?? null;
+
         return MyEventRequestResource::collection(
-            $request->user()->eventRequests()->with(self::WITH)->latest()->orderByDesc('id')->paginate(20),
+            $request->user()->eventRequests()->with(self::WITH)
+                ->when($plan, fn ($q) => $q->whereHas('eventPlan', fn ($p) => $p->where('ulid', $plan)))->latest()->orderByDesc('id')->paginate(20),
         );
     }
 

@@ -8,8 +8,10 @@ use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Http\Resources\Supplier\SupplierProposalResource;
+use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierProposal;
+use App\Services\EventPlans\EventPlanSnapshot;
 use App\Support\LocalDate;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -48,6 +50,10 @@ class MyProposalResource extends JsonResource
             ],
             'title' => $this->title,
             'summary' => $this->summary,
+            'exclusions' => $this->exclusions,
+            'availability' => $this->availability?->value,
+            // The supplier's own work, while it is public (ProposalService::forCustomer).
+            'photos' => $this->portfolioItems->map(fn (PortfolioItem $photo) => EventPlanSnapshot::photo($photo))->all(),
             'items' => SupplierProposalResource::items($this->resource),
             'total_amount' => $this->total_amount,
             'currency' => 'PHP',

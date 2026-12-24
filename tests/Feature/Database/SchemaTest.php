@@ -20,7 +20,7 @@ class SchemaTest extends TestCase
         'supplier_event_types', 'supplier_service_areas', 'supplier_services', 'supplier_packages',
         'media_assets', 'user_profiles', 'supplier_verifications', 'supplier_verification_evidence',
         'portfolio_albums', 'portfolio_items', 'supplier_inquiries', 'notifications', 'audit_logs',
-        'content_reports', 'lead_distributions', 'lead_matches', 'supplier_proposals', 'proposal_items', 'inquiry_messages',
+        'content_reports', 'lead_distributions', 'lead_matches', 'supplier_proposals', 'proposal_items', 'proposal_portfolio_items', 'inquiry_messages',
         'supplier_subscriptions', 'promo_collections', 'promo_templates', 'promo_template_categories', 'promo_designs', 'promo_template_events',
     ];
 

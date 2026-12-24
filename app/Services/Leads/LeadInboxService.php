@@ -26,7 +26,7 @@ class LeadInboxService
     {
         return LeadDistribution::query()->where('supplier_id', $supplier->id)
             ->whereHas('eventRequest')
-            ->with(['category', 'latestProposal.items', 'eventRequest' => fn ($q) => $q->with(['eventType', 'location', 'categories', 'customer.profile'])]);
+            ->with(['category', 'latestProposal.items', 'latestProposal.portfolioItems' => fn ($q) => $q->publicWork(), 'eventRequest' => fn ($q) => $q->with(['eventType', 'location', 'categories', 'customer.profile'])]);
     }
 
     public function find(Supplier $supplier, string $ulid): LeadDistribution

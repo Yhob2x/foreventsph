@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import { MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
+import { AVAILABILITY_LABEL, MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
 import { Button } from '@/components/ui/button'
 import { peso } from '@/lib/format/price'
 import { useContactActions } from '@/components/public/use-contact-actions'
@@ -25,7 +25,12 @@ export function ProposalActions({ proposal, onAction }: { proposal: MyProposal; 
  * Proposals for one event request compared side by side per requested service (WP-3.4, REQ-M24-01, UI_UX §10):
  * one column per proposal, three fit the page, more scroll sideways (and on mobile). Never "Book".
  */
-export function ProposalComparison({ proposals, consent }: { proposals: MyProposal[]; consent: string | null | undefined }) {
+export function ProposalComparison({ proposals, consent, extra }: {
+  proposals: MyProposal[]
+  consent: string | null | undefined
+  /** One more action per proposal, for example saving the supplier to an event plan. */
+  extra?: (proposal: MyProposal) => ReactNode
+}) {
   const { open, dialog, message } = useContactActions(consent)
   const groups = new Map<string, MyProposal[]>()
   for (const proposal of proposals) {
@@ -37,12 +42,15 @@ export function ProposalComparison({ proposals, consent }: { proposals: MyPropos
     ['Inclusions', (p) => (
       <ul className="list-disc pl-4">{p.items.map((item, i) => <li key={i}>{item.description}{Number(item.quantity) !== 1 ? ` × ${Number(item.quantity)}` : ''}</li>)}</ul>
     )],
+    ['Not included', (p) => <span className="whitespace-pre-line">{p.exclusions ?? 'Not stated'}</span>],
+    ['Free on the date', (p) => AVAILABILITY_LABEL[p.availability ?? 'unknown']],
     ['Valid until', (p) => formatDate(p.valid_until)],
     ['Status', (p) => MY_PROPOSAL_STATUS[p.status]],
     ['Actions', (p) => (
       <div className="grid gap-2">
         <Link href={`/account/proposals/${p.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold underline">View proposal</Link>
         <ProposalActions proposal={p} onAction={open} />
+        {extra?.(p)}
       </div>
     )],
   ]

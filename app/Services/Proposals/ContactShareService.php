@@ -81,7 +81,7 @@ class ContactShareService
             InAppNotice::toSupplier(Supplier::query()->findOrFail($proposal->supplier_id), 'proposal.accepted', 'Proposal accepted',
                 "Your proposal for {$category} was accepted".($alreadyShared ? '.' : ' — the customer shared their contact details.'), 'leads', ['lead' => $lead->ulid]);
 
-            return $proposal->load(['items', 'eventRequest', 'supplier.logo', 'lead.category']);
+            return $proposal->load(ProposalService::customerRelations());
         });
     }
 

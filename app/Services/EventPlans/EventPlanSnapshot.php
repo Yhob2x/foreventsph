@@ -178,13 +178,19 @@ class EventPlanSnapshot
     public static function photos(array $ids): Collection
     {
         return PortfolioItem::query()->publiclyVisible()->where('item_type', PortfolioItemType::Image)->whereKey($ids)->with(['mediaAsset', 'supplier'])->get()->keyBy('id')
-            ->map(fn (PortfolioItem $item) => [
-                'id' => $item->ulid,
-                'url' => PublicSupplierResource::publicMediaUrl($item->mediaAsset),
-                'srcset' => ImageSrcset::from($item->mediaAsset->variants),
-                'alt_text' => $item->alt_text,
-                'caption' => $item->caption,
-                'supplier' => ['slug' => $item->supplier->slug, 'name' => $item->supplier->name],
-            ]);
+            ->map(self::photo(...));
+    }
+
+    /** @return array<string, mixed> a public photo; needs mediaAsset and supplier */
+    public static function photo(PortfolioItem $item): array
+    {
+        return [
+            'id' => $item->ulid,
+            'url' => PublicSupplierResource::publicMediaUrl($item->mediaAsset),
+            'srcset' => ImageSrcset::from($item->mediaAsset->variants),
+            'alt_text' => $item->alt_text,
+            'caption' => $item->caption,
+            'supplier' => ['slug' => $item->supplier->slug, 'name' => $item->supplier->name],
+        ];
     }
 }

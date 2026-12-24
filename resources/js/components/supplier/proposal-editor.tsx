@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { CheckIcon } from 'dafyn'
 import { useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -11,22 +12,28 @@ import {
   type ProposalInput, type SupplierLead, type SupplierProposal,
 } from '@/lib/supplier/api'
 import { manilaDate } from '@/lib/supplier/billing'
+import { getPortfolio, isPublicPhoto, itemName, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { lineCents, PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
 import { confirmDiscard, useReportUnsaved } from '@/lib/unsaved'
 
 type Item = ProposalInput['items'][number]
 
 const MAX_ITEMS = 30
+const MAX_PHOTOS = 6
+const AVAILABILITY = { available: 'Yes, we are free', needs_confirmation: 'We still need to check' } as const
 const field = 'h-11 w-full rounded-md border border-input bg-background px-3 text-sm font-normal'
 const blank = (): Item => ({ description: '', quantity: '1', unit_price: '' })
 
 const pesoCents = (cents: number) => peso((cents / 100).toFixed(2)) ?? '₱0'
 
 function fromProposal(proposal: SupplierProposal | null): ProposalInput {
-  if (!proposal || proposal.status === 'withdrawn') return { title: '', summary: null, valid_until: '', terms_note: null, items: [blank()] }
+  if (!proposal || proposal.status === 'withdrawn') return { title: '', summary: null, exclusions: null, availability: null, photos: [], valid_until: '', terms_note: null, items: [blank()] }
   return {
     title: proposal.title,
     summary: proposal.summary,
+    exclusions: proposal.exclusions,
+    availability: proposal.status === 'expired' ? null : proposal.availability, // ask again: the date may be taken by now
+    photos: proposal.photos,
     valid_until: proposal.status === 'expired' ? '' : proposal.valid_until, // passed: choose a new date
     terms_note: proposal.terms_note,
     items: proposal.items.map(({ description, quantity, unit_price }) => ({ description, quantity, unit_price })),
@@ -38,6 +45,33 @@ function FieldErrors({ error }: { error: ApiError | null }) {
   if (!details || typeof details !== 'object') return null
   const messages = [...new Set(Object.values(details as Record<string, string[]>).flat())]
   return messages.length ? <ul className="mt-2 list-disc pl-5 text-sm text-destructive">{messages.map((message) => <li key={message}>{message}</li>)}</ul> : null
+}
+
+/** Up to six public photos of the business. They stay the supplier's own work: a photo taken down later leaves the proposal too. */
+function PhotoPicker({ businessId, chosen, onChange }: { businessId: string; chosen: string[]; onChange: (photos: string[]) => void }) {
+  const portfolio = useQuery({ queryKey: portfolioKey(businessId), queryFn: () => getPortfolio(businessId) })
+  const photos = portfolio.data?.filter(isPublicPhoto) ?? []
+  // A chosen photo that is no longer public would be refused, so it is offered for removal by leaving it out here.
+  const known = portfolio.data ? chosen.filter((id) => photos.some((photo) => photo.id === id)) : chosen
+  if (photos.length === 0) return null
+  return (
+    <div role="group" aria-labelledby="proposal-photos" className="grid gap-1.5">
+      <span id="proposal-photos" className="text-sm font-medium">Show your work (optional, {known.length} of {MAX_PHOTOS})</span>
+      <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5">
+        {photos.map((photo, index) => {
+          const on = known.includes(photo.id)
+          return (
+            <button key={photo.id} type="button" aria-pressed={on} aria-label={itemName(photo, index)} aria-disabled={!on && known.length >= MAX_PHOTOS}
+              onClick={() => { if (on) onChange(known.filter((id) => id !== photo.id)); else if (known.length < MAX_PHOTOS) onChange([...known, photo.id]) }}
+              className={`relative aspect-square overflow-hidden rounded border-2 bg-muted focus-visible:outline-2 focus-visible:outline-primary aria-disabled:opacity-40 ${on ? 'border-primary' : 'border-transparent hover:border-border'}`}>
+              <img src={photo.image.thumb?.url ?? photo.image.card?.url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+              {on && <span aria-hidden="true" className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-primary text-white"><CheckIcon className="size-3.5" /></span>}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -121,6 +155,9 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
           ))}
         </ul>
         <p className="mt-2 flex justify-between font-semibold"><span>Total</span><span>{peso(proposal.total_amount)}</span></p>
+        {proposal.exclusions && <p className="mt-3 whitespace-pre-wrap text-sm"><span className="font-semibold">Not included: </span>{proposal.exclusions}</p>}
+        {proposal.availability && <p className="mt-3 text-sm"><span className="font-semibold">Free on this date: </span>{AVAILABILITY[proposal.availability]}</p>}
+        {proposal.photos.length > 0 && <p className="mt-3 text-sm">{proposal.photos.length} {proposal.photos.length === 1 ? 'photo' : 'photos'} of your work attached</p>}
         {proposal.terms_note && <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{proposal.terms_note}</p>}
         {proposal.status === 'accepted' && <p className="mt-3 text-sm">The customer accepted this proposal. It can no longer be withdrawn.</p>}
         {proposal.status === 'declined' && <p className="mt-3 text-sm">The customer declined this proposal{proposal.decline_reason ? `: “${proposal.decline_reason}”` : '.'}</p>}
@@ -197,6 +234,19 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
         <p className="flex justify-between font-semibold"><span>Total</span><span aria-label="Proposal total">{pesoCents(total)}</span></p>
         <p className="text-xs text-muted-foreground">foreventsPh recalculates the total when you save. Payment is arranged directly with the customer.</p>
       </fieldset>
+
+      <label className="grid gap-1.5 text-sm font-medium">
+        Not included (optional)
+        <textarea className="min-h-20 rounded-md border border-input bg-background p-3 text-sm font-normal" maxLength={2000} value={form.exclusions ?? ''} placeholder="For example: travel outside the city, meals for the crew" onChange={(event) => setForm({ ...form, exclusions: event.target.value || null })} />
+      </label>
+      <label className="grid gap-1.5 text-sm font-medium">
+        Are you free on this date? (optional)
+        <select className={field} value={form.availability ?? ''} onChange={(event) => setForm({ ...form, availability: (event.target.value || null) as ProposalInput['availability'] })}>
+          <option value="">Do not say</option>
+          {Object.entries(AVAILABILITY).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <PhotoPicker businessId={businessId} chosen={form.photos} onChange={(photos) => setForm({ ...form, photos })} />
 
       <label className="grid gap-1.5 text-sm font-medium">
         Valid until

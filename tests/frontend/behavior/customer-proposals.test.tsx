@@ -29,6 +29,9 @@ const proposal: MyProposal = {
   supplier: { name: 'Lens Studio', slug: 'lens-studio', listed: true, logo_url: null, verified: true },
   title: 'Birthday coverage',
   summary: 'Six hours, two shooters.',
+  exclusions: 'Travel outside Kabankalan',
+  availability: 'available',
+  photos: [{ id: '01jphoto00000000000000001', url: 'https://example.test/a.webp', srcset: null, alt_text: 'Cake table', caption: null }],
   items: [{ description: 'Coverage', quantity: '1.00', unit_price: '15000.00', line_total: '15000.00' }],
   total_amount: '15000.00',
   currency: 'PHP',
@@ -73,10 +76,11 @@ describe('customer proposals (WP-3.3, WP-3.4)', () => {
     expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       expect.stringContaining('Lens Studio'), expect.stringContaining('Flash Co'),
     ])
-    expect(within(table).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual(['Supplier', 'Total', 'Inclusions', 'Valid until', 'Status', 'Actions'])
+    expect(within(table).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual(['Supplier', 'Total', 'Inclusions', 'Not included', 'Free on the date', 'Valid until', 'Status', 'Actions'])
     expect(within(table).getByText('₱15,000')).toBeInTheDocument()
     expect(within(table).getByText('₱12,000')).toBeInTheDocument()
     expect(within(table).getByText('Album × 2')).toBeInTheDocument()
+    expect(within(table).getAllByText('They say yes')).toHaveLength(2)
     expect(within(table).getByText('Jan 31, 2027')).toBeInTheDocument()
     expect(within(table).getAllByRole('link', { name: 'View proposal' })[0]).toHaveAttribute('href', `/account/proposals/${proposal.id}`)
     expect(within(table).getAllByRole('button', { name: 'Accept' })).toHaveLength(2)
@@ -162,6 +166,9 @@ describe('customer proposals (WP-3.3, WP-3.4)', () => {
     vi.mocked(proposals.getMyProposal).mockResolvedValue({ ...proposal, status: 'viewed' })
     vi.mocked(proposals.declineMyProposal).mockResolvedValue({ ...proposal, status: 'declined', can_decline: false, can_accept: false })
     renderRoute(`/account/proposals/${proposal.id}`)
+    expect(await screen.findByText(/This does not reserve the date/)).toBeInTheDocument()
+    expect(screen.getByText('Travel outside Kabankalan')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Cake table' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 1, name: 'Birthday coverage' })).toBeInTheDocument()
     expect(screen.getByText('Viewed')).toBeInTheDocument()
     expect(screen.getByRole('table', { name: 'Proposal items' })).toHaveTextContent('Coverage')

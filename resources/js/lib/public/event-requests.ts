@@ -38,13 +38,15 @@ export type NewEventRequest = {
   budget_total?: number
   notes?: string
   consent: true
+  /** The event plan it is sent from. */
+  plan?: string
 }
 
 export const myEventRequestsKey = ['me', 'event-requests'] as const
 
-export async function listMyEventRequests(page: number): Promise<MyEventRequestPage> {
+export async function listMyEventRequests(page: number, plan?: string): Promise<MyEventRequestPage> {
   try {
-    return pageSchema.parse((await api.get('/me/event-requests', { params: { page } })).data)
+    return pageSchema.parse((await api.get('/me/event-requests', { params: { page, plan } })).data)
   } catch (error) {
     throw toApiError(error)
   }

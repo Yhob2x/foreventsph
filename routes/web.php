@@ -93,9 +93,13 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Event planner (WP-6.1). The API decides who may open a plan.
     Route::inertia('/account/plans', 'account-plans')->name('account.plans');
     Route::get('/account/plans/new', [PageController::class, 'newEventPlan'])->name('account.plans.new');
-    Route::get('/account/plans/{ulid}/{tab?}', fn (string $ulid, string $tab = 'overview') => inertia('account-plan', ['id' => $ulid, 'tab' => $tab]))
+    Route::get('/account/plans/{ulid}/{tab?}', fn (string $ulid, string $tab = 'overview') => inertia('account-plan', [
+        'id' => $ulid, 'tab' => $tab,
+        // The Proposals tab shares a contact with the same wording as the requests page (BR-171).
+        'contactConsent' => $tab === 'proposals' ? ConsentText::current(ContactShareService::CONSENT_KEY)->value('body') : null,
+    ]))
         ->where('ulid', '[0-9A-Za-z]{26}')
-        ->whereIn('tab', ['checklist', 'budget', 'suppliers', 'recommendations', 'inspiration', 'timeline', 'event-day', 'guests', 'documents', 'people', 'publish', 'settings'])->name('account.plan');
+        ->whereIn('tab', ['checklist', 'budget', 'suppliers', 'proposals', 'recommendations', 'inspiration', 'timeline', 'event-day', 'guests', 'documents', 'people', 'publish', 'settings'])->name('account.plan');
     Route::inertia('/topics', 'topics')->name('topics');
     // Promo Studio library pictures (WP-2.15).
     Route::get('/promo/templates/{template}/sample', PromoSampleController::class)->middleware('throttle:promo-images')->name('promo.sample');

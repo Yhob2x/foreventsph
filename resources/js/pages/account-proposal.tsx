@@ -5,7 +5,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { NOT_A_BOOKING } from '@/components/public/contact-consent-dialog'
 import { ProposalActions } from '@/components/public/proposal-comparison'
-import { MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
+import { AVAILABILITY_LABEL, MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
 import { Loading, SkeletonAvatar, SkeletonButton, SkeletonText } from '@/components/skeletons'
 import { useContactActions } from '@/components/public/use-contact-actions'
 import { Button } from '@/components/ui/button'
@@ -105,10 +105,25 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
       </table>
 
       <p className="mt-4 text-sm">Valid until {formatDate(p.valid_until)}</p>
+      <p className="mt-1 text-sm">Free on your date: {AVAILABILITY_LABEL[p.availability ?? 'unknown']}.{p.availability === 'available' && ' This does not reserve the date. Ask again before you agree.'}</p>
+      {p.exclusions && (
+        <div className="mt-4">
+          <h2 className="text-sm font-semibold">Not included</h2>
+          <p className="mt-1 whitespace-pre-wrap text-sm">{p.exclusions}</p>
+        </div>
+      )}
       {p.terms_note && (
         <div className="mt-4">
           <h2 className="text-sm font-semibold">Terms</h2>
           <p className="mt-1 whitespace-pre-wrap text-sm">{p.terms_note}</p>
+        </div>
+      )}
+      {p.photos.length > 0 && (
+        <div className="mt-6">
+          <h2 className="text-sm font-semibold">Their work</h2>
+          <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {p.photos.map((photo) => <li key={photo.id}><img src={photo.url ?? undefined} srcSet={photo.srcset ?? undefined} sizes="(min-width: 640px) 18rem, 45vw" loading="lazy" alt={photo.alt_text ?? photo.caption ?? `Work of ${p.supplier.name}`} className="aspect-[4/3] w-full rounded-lg bg-muted object-cover" /></li>)}
+          </ul>
         </div>
       )}
       <p className="mt-6 text-sm text-muted-foreground">

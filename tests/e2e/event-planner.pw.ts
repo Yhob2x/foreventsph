@@ -4,7 +4,7 @@ import { signIn, stubExternal, test } from './support/browser'
 // WP-6.1 end to end: one person plans and publishes, a helper joins as viewer, an admin approves, someone else copies
 // the plan and changes the copy, and the original stays as it was. Each browser project has its own three people.
 
-const TABS = ['', '/checklist', '/budget', '/suppliers', '/recommendations', '/inspiration', '/timeline', '/event-day', '/guests', '/documents', '/people', '/publish', '/settings']
+const TABS = ['', '/checklist', '/budget', '/suppliers', '/proposals', '/recommendations', '/inspiration', '/timeline', '/event-day', '/guests', '/documents', '/people', '/publish', '/settings']
 
 async function fits(page: Page) {
   await expect(page.locator('h1')).toHaveCount(1)

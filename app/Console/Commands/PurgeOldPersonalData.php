@@ -144,11 +144,11 @@ class PurgeOldPersonalData extends Command
     private function eraseEventRequest(EventRequest $request): bool
     {
         // Without the customer, a supplier who was shown the contact no longer sees it (SupplierLeadResource).
-        $request->forceFill(['customer_user_id' => null, 'notes' => null, 'admin_note' => null])->save();
+        $request->forceFill(['customer_user_id' => null, 'event_plan_id' => null, 'notes' => null, 'admin_note' => null])->save();
         $request->leadDistributions()->update(['contact_shared_by_user_id' => null]);
         $proposals = SupplierProposal::withTrashed()->where('event_request_id', $request->id);
         ProposalItem::query()->whereIn('supplier_proposal_id', $proposals->clone()->select('id'))->update(['description' => self::REMOVED]);
-        $proposals->update(['title' => 'Proposal', 'summary' => null, 'terms_note' => null, 'decline_reason' => null]);
+        $proposals->update(['title' => 'Proposal', 'summary' => null, 'exclusions' => null, 'terms_note' => null, 'decline_reason' => null]);
 
         return true;
     }

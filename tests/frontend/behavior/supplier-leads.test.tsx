@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import { ApiError } from '@/lib/api'
 import * as supplierApi from '@/lib/supplier/api'
+import { getPortfolio } from '@/lib/supplier/portfolio-api'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -165,8 +166,10 @@ describe('supplier lead inbox', () => {
 
   it('writes a proposal: live total from qty × unit price, then saves and sends it (WP-3.3)', async () => {
     const user = userEvent.setup()
+    const photo = { id: '01jphoto000000000000000001', caption: 'Garden wedding', alt_text: null, type: 'image' as const, video: null, album: null, visibility: 'visible' as const, moderation_status: 'approved', sort_order: 0, processing_status: 'ready' as const, size_bytes: 1, image: {}, created_at: null }
+    vi.mocked(getPortfolio).mockResolvedValue([photo, { ...photo, id: '01jphoto000000000000000002', caption: 'Hidden one', visibility: 'hidden' }])
     const proposal: supplierApi.SupplierProposal = {
-      id: '01jprop0000000000000000001', status: 'sent', title: 'Birthday coverage', summary: null,
+      id: '01jprop0000000000000000001', status: 'sent', title: 'Birthday coverage', summary: null, exclusions: null, availability: null, photos: [],
       items: [{ description: 'Coverage', quantity: '2.50', unit_price: '333.33', line_total: '833.33' }],
       total_amount: '833.33', currency: 'PHP', valid_until: '2027-01-31', terms_note: null,
       sent_at: '2026-12-23T08:00:00+08:00', viewed_at: null, accepted_at: null, declined_at: null, decline_reason: null, withdrawn_at: null, expired_at: null, updated_at: null,
@@ -188,12 +191,16 @@ describe('supplier lead inbox', () => {
     expect(within(form).getAllByLabelText('Description')).toHaveLength(2)
     await user.click(within(form).getAllByRole('button', { name: 'Remove' })[1])
     await user.type(within(form).getByLabelText('Valid until'), '2027-01-31')
+    await user.type(within(form).getByLabelText('Not included (optional)'), 'Travel')
+    await user.selectOptions(within(form).getByLabelText('Are you free on this date? (optional)'), 'needs_confirmation')
+    await user.click(await within(form).findByRole('button', { name: 'Garden wedding' }))
     await user.click(within(form).getByRole('button', { name: 'Send proposal' }))
     await waitFor(() => expect(supplier.sendProposal).toHaveBeenCalledWith(businessId, lead.id))
     expect(supplier.saveProposal).toHaveBeenCalledWith(businessId, lead.id, {
-      title: 'Birthday coverage', summary: null, valid_until: '2027-01-31', terms_note: null,
+      title: 'Birthday coverage', summary: null, exclusions: 'Travel', availability: 'needs_confirmation', photos: ['01jphoto000000000000000001'], valid_until: '2027-01-31', terms_note: null,
       items: [{ description: 'Coverage', quantity: '2.5', unit_price: '333.33' }],
     })
+    expect(within(form).queryByRole('button', { name: 'Hidden one' })).not.toBeInTheDocument()
     const sent = await screen.findByRole('region', { name: 'Your proposal' })
     expect(within(sent).getByText(/Proposal sent · Valid until January 31, 2027/)).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/\bbook/i)
@@ -230,7 +237,7 @@ describe('supplier lead inbox', () => {
     expect(within(form).getByLabelText('Title')).toHaveValue('Coverage')
 
     supplier.saveProposal.mockResolvedValue({ ...lead, status: 'viewed', proposal: {
-      id: '01jprop0000000000000000001', status: 'draft', title: 'Coverage', summary: null, items: [{ description: 'Photos', quantity: '1.00', unit_price: '1000.00', line_total: '1000.00' }],
+      id: '01jprop0000000000000000001', status: 'draft', title: 'Coverage', summary: null, exclusions: null, availability: null, photos: [], items: [{ description: 'Photos', quantity: '1.00', unit_price: '1000.00', line_total: '1000.00' }],
       total_amount: '1000.00', currency: 'PHP', valid_until: '2027-01-31', terms_note: null, sent_at: null, viewed_at: null, accepted_at: null, declined_at: null, decline_reason: null, withdrawn_at: null, expired_at: null, updated_at: null,
     } })
     await user.click(within(form).getByRole('button', { name: 'Save draft' }))
@@ -312,7 +319,7 @@ describe('supplier lead inbox', () => {
   it('shows name, email and mobile with the not-a-booking line after an accept, and no withdraw', async () => {
     const user = userEvent.setup()
     const accepted: supplierApi.SupplierProposal = {
-      id: '01jprop0000000000000000001', status: 'accepted', title: 'Birthday coverage', summary: null,
+      id: '01jprop0000000000000000001', status: 'accepted', title: 'Birthday coverage', summary: null, exclusions: null, availability: null, photos: [],
       items: [{ description: 'Coverage', quantity: '1.00', unit_price: '1000.00', line_total: '1000.00' }],
       total_amount: '1000.00', currency: 'PHP', valid_until: '2027-01-31', terms_note: null,
       sent_at: '2026-12-23T08:00:00+08:00', viewed_at: '2026-12-23T08:10:00+08:00', accepted_at: '2026-12-23T09:00:00+08:00',

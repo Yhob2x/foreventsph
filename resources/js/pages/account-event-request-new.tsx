@@ -8,9 +8,11 @@ import { SkeletonForm } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { usePageUrl } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import type { Me } from '@/lib/auth/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
+import { eventPlanKeys, getPlan, type Plan } from '@/lib/event-plans'
 import { createEventRequest, myEventRequestsKey } from '@/lib/public/event-requests'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
@@ -27,12 +29,18 @@ const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0'
 export function AccountEventRequestNewPage({ consent }: { consent?: string | null }) {
   usePageTitle('Plan an event')
   const { data: me } = useMe()
+  // From an event plan (WP-6.6): its details fill the form, and the proposals show in the plan.
+  const planId = usePageUrl().searchParams.get('plan')
+  const plan = useQuery({ queryKey: eventPlanKeys.plan(planId ?? ''), queryFn: () => getPlan(planId!), enabled: !!me && planId !== null })
 
-  if (!me) return <MeStatus title="Plan an event" loading={<SkeletonForm label="Loading…" fields={6} />} />
-  return <NewRequest key={me.id} me={me} consent={consent} />
+  if (!me || (planId !== null && plan.isPending)) return <MeStatus title="Plan an event" loading={<SkeletonForm label="Loading…" fields={6} />} />
+  return <NewRequest key={me.id} me={me} consent={consent} plan={plan.data?.role === 'viewer' ? undefined : plan.data} planFailed={plan.isError} />
 }
 
-function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
+/** What the plan says that helps a supplier answer; the person reads and changes it before sending. */
+const planNotes = (plan: Plan) => [plan.theme && `Theme: ${plan.theme}`, plan.style && `Style: ${plan.style}`, plan.setting && `Setting: ${plan.setting}`].filter(Boolean).join('\n')
+
+function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: string | null; plan?: Plan; planFailed: boolean }) {
   const client = useQueryClient()
   const isCustomer = me.roles.includes('customer')
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, enabled: isCustomer })
@@ -59,7 +67,7 @@ function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
       <p className="mt-2 text-muted-foreground">We're sharing your event details with matching suppliers. They don't see your name, phone or email.</p>
       <p className="mt-2 text-sm text-muted-foreground">You can follow its status in your account.</p>
       <div className="mt-5 flex flex-wrap gap-3">
-        <Button asChild className="h-11 px-6"><Link href="/account/event-requests">View your requests</Link></Button>
+        <Button asChild className="h-11 px-6">{plan ? <Link href={`/account/plans/${plan.id}/proposals`}>Back to your plan</Link> : <Link href="/account/event-requests">View your requests</Link>}</Button>
         <Button asChild variant="outline" className="h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
       </div>
     </div>)
@@ -82,12 +90,15 @@ function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
       ...(value('budget_total') ? { budget_total: Number(value('budget_total')) } : {}),
       ...(value('notes') ? { notes: value('notes') } : {}),
       consent: true,
+      ...(plan ? { plan: plan.id } : {}),
     })
   }
 
   return wrap(<>
     <h1 className="text-3xl font-semibold tracking-tight">Plan an event</h1>
     <p className="mt-2 text-muted-foreground">Tell us about your event and the services you need. We share the event details, not your name, phone or email, with a few matching suppliers per service.</p>
+    {plan && <p className="mt-2 text-sm">Filled in from your plan “{plan.title}”. Suppliers do not see the plan itself.</p>}
+    {planFailed && <p role="alert" className="mt-2 text-sm">Your plan could not be loaded, so this request will not be linked to it.</p>}
     {failed ? (
       <div className="mt-8"><FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} /></div>
     ) : !consent ? (
@@ -118,29 +129,29 @@ function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelClass}>Event type *
-            <select name="event_type" required defaultValue="" className={fieldClass}>
+            <select name="event_type" key={`type-${eventTypes.data?.length}`} required defaultValue={plan?.event_type.slug ?? ''} className={fieldClass}>
               <option value="" disabled>{eventTypes.isPending ? 'Loading…' : 'Select event type'}</option>
               {(eventTypes.data ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
             </select>
           </label>
           <label className={labelClass}>Event date *
-            <input name="event_date" type="date" required min={today} className={fieldClass} />
+            <input name="event_date" type="date" required min={today} defaultValue={plan?.event_date ?? undefined} className={fieldClass} />
           </label>
           <label className={labelClass}>Town or city *
-            <select name="location" required defaultValue="" className={fieldClass}>
+            <select name="location" key={`town-${towns.length}`} required defaultValue={plan?.location?.slug ?? ''} className={fieldClass}>
               <option value="" disabled>{locations.isPending ? 'Loading…' : 'Select town or city'}</option>
               {towns.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
             </select>
           </label>
           <label className={labelClass}>Guests *
-            <input name="guest_count" type="number" required min="1" max="65535" className={fieldClass} />
+            <input name="guest_count" type="number" required min="1" max="65535" defaultValue={plan?.guest_count ?? undefined} className={fieldClass} />
           </label>
           <label className={labelClass}>Total budget in PHP (optional)
-            <input name="budget_total" type="number" min="0" step="0.01" className={fieldClass} />
+            <input name="budget_total" type="number" min="0" step="0.01" defaultValue={plan?.budget_total ?? undefined} className={fieldClass} />
           </label>
         </div>
         <label className={labelClass}>Notes (optional)
-          <textarea name="notes" maxLength={2000} rows={4} className={fieldClass} placeholder="Venue, timing or anything else that helps…" aria-describedby="notes-hint" />
+          <textarea name="notes" defaultValue={plan && planNotes(plan)} maxLength={2000} rows={4} className={fieldClass} placeholder="Venue, timing or anything else that helps…" aria-describedby="notes-hint" />
         </label>
         <p id="notes-hint" className="-mt-2 text-xs text-muted-foreground">Matched suppliers see these notes. Don't add your name, phone or email here.</p>
         <label className="flex items-start gap-3 text-sm text-muted-foreground">
@@ -150,7 +161,7 @@ function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
         {create.isError && <FormAlert error={withFieldMessage(create.error)} />}
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
           {services.length === 0 && <p id="send-hint" className="mr-auto text-sm text-muted-foreground">Choose at least one service above to send.</p>}
-          <Button asChild variant="outline" className="h-11 px-5"><Link href="/account/event-requests">Cancel</Link></Button>
+          <Button asChild variant="outline" className="h-11 px-5"><Link href={plan ? `/account/plans/${plan.id}/proposals` : '/account/event-requests'}>Cancel</Link></Button>
           <Button type="submit" className="h-11 px-6" aria-describedby={services.length === 0 ? 'send-hint' : undefined} disabled={create.isPending || services.length === 0}>{create.isPending ? 'Sending…' : 'Send request'}</Button>
         </div>
       </form>

@@ -3,11 +3,13 @@
 namespace App\Services\Proposals;
 
 use App\Enums\LeadDistributionStatus;
+use App\Enums\PortfolioItemType;
 use App\Enums\ProposalStatus;
 use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
+use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierProposal;
 use App\Models\User;
@@ -35,7 +37,7 @@ class ProposalService
     /**
      * Create or replace the lead's draft (items are replaced as a whole).
      *
-     * @param  array{title: string, summary?: ?string, valid_until: string, terms_note?: ?string, items: list<array{description: string, quantity: int|float|string, unit_price: int|float|string}>}  $data
+     * @param  array{title: string, summary?: ?string, exclusions?: ?string, availability?: ?string, photos?: list<string>, valid_until: string, terms_note?: ?string, items: list<array{description: string, quantity: int|float|string, unit_price: int|float|string}>}  $data
      */
     public function saveDraft(Supplier $supplier, string $leadUlid, User $actor, array $data): void
     {
@@ -46,6 +48,7 @@ class ProposalService
                 throw new ApiException(409, 'PROPOSAL_NOT_DRAFT', 'Only a draft proposal can be changed.');
             }
             $this->assertValidity($data['valid_until'], $request);
+            $photos = $this->ownPhotos($supplier, $data['photos'] ?? []);
 
             $items = [];
             $total = 0;
@@ -77,12 +80,15 @@ class ProposalService
             $proposal->forceFill([
                 'title' => $data['title'],
                 'summary' => $data['summary'] ?? null,
+                'exclusions' => $data['exclusions'] ?? null,
+                'availability' => $data['availability'] ?? null,
                 'valid_until' => $data['valid_until'],
                 'terms_note' => $data['terms_note'] ?? null,
                 'total_amount' => self::decimal($total),
             ])->save();
             $proposal->items()->delete();
             $proposal->items()->createMany($items);
+            $proposal->portfolioItems()->sync($photos);
             if ($isNew) {
                 $this->audit->record('proposal.drafted', $actor, $proposal, changes: ['lead_distribution_id' => $lead->id]);
             }
@@ -146,7 +152,13 @@ class ProposalService
             ->whereNotNull('sent_at') // an unsent draft becomes expired when the request ends
             ->whereHas('eventRequest', fn ($q) => $q->where('customer_user_id', $customer->id))
             ->whereHas('supplier')
-            ->with(['items', 'eventRequest', 'supplier.logo', 'lead.category']);
+            ->with(self::customerRelations());
+    }
+
+    /** What MyProposalResource shows; only photos that are public now. @return array<int|string, mixed> */
+    public static function customerRelations(): array
+    {
+        return ['items', 'eventRequest', 'supplier.logo', 'lead.category', 'portfolioItems' => fn ($q) => $q->publiclyVisible()->with(['mediaAsset', 'supplier'])];
     }
 
     /** The customer's first open marks a sent proposal viewed. */
@@ -244,6 +256,23 @@ class ProposalService
     {
         return SupplierProposal::query()->where('lead_distribution_id', $lead->id)
             ->whereNotIn('status', [ProposalStatus::Withdrawn, ProposalStatus::Expired])->latest('id')->lockForUpdate()->first();
+    }
+
+    /**
+     * Only photos of this business that anyone can see already, in the order given.
+     *
+     * @param  list<string>  $ulids
+     * @return array<int, array{sort_order: int}>
+     */
+    private function ownPhotos(Supplier $supplier, array $ulids): array
+    {
+        $ids = $ulids === [] ? collect() : PortfolioItem::query()->publicWork()->where('item_type', PortfolioItemType::Image)
+            ->where('supplier_id', $supplier->id)->whereIn('ulid', $ulids)->pluck('id', 'ulid');
+        if ($ids->count() !== count($ulids)) {
+            throw ValidationException::withMessages(['photos' => 'One of these photos is no longer public in your portfolio. Choose your photos again.']);
+        }
+
+        return collect($ulids)->mapWithKeys(fn (string $ulid, int $i) => [$ids[$ulid] => ['sort_order' => $i]])->all();
     }
 
     /** Valid from today up to the event date (a calendar date, BR-184). */

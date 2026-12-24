@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\ProposalAvailability;
 use App\Enums\ProposalStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -21,6 +23,7 @@ class SupplierProposal extends Model
     {
         return [
             'status' => ProposalStatus::class,
+            'availability' => ProposalAvailability::class,
             'total_amount' => 'decimal:2',
             'valid_until' => 'date',
             'sent_at' => 'datetime',
@@ -36,6 +39,12 @@ class SupplierProposal extends Model
     public function items(): HasMany
     {
         return $this->hasMany(ProposalItem::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** Photos of the supplier's own work, in the order they chose (WP-6.6). @return BelongsToMany<PortfolioItem, $this> */
+    public function portfolioItems(): BelongsToMany
+    {
+        return $this->belongsToMany(PortfolioItem::class, 'proposal_portfolio_items')->withPivot('sort_order')->orderByPivot('sort_order');
     }
 
     /** @return BelongsTo<Supplier, $this> */

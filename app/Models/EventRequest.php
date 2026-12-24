@@ -61,6 +61,12 @@ class EventRequest extends Model
         return $this->belongsTo(User::class, 'customer_user_id');
     }
 
+    /** The event plan it was sent from (WP-6.6). Never shown to suppliers or admins. @return BelongsTo<EventPlan, $this> */
+    public function eventPlan(): BelongsTo
+    {
+        return $this->belongsTo(EventPlan::class);
+    }
+
     /** @return BelongsTo<EventType, $this> */
     public function eventType(): BelongsTo
     {

@@ -3,7 +3,7 @@ import type { PlanChange } from '@/components/planner/use-plan-change'
 import type { Plan } from '@/lib/event-plans'
 
 /** `canEdit` only hides controls; the server checks every change. */
-export type PlanTabProps = { plan: Plan; canEdit: boolean; change: PlanChange }
+export type PlanTabProps = { plan: Plan; canEdit: boolean; change: PlanChange; contactConsent?: string | null }
 
 export function TabHeader({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
   return (

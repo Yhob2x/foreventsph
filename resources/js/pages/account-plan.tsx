@@ -13,6 +13,7 @@ import { InspirationTab } from '@/components/planner/inspiration-tab'
 import { OverviewTab } from '@/components/planner/overview-tab'
 import { PeopleTab } from '@/components/planner/people-tab'
 import { countdown, planDate, PUBLICATION_LABEL, ROLE_LABEL } from '@/components/planner/plan-text'
+import { ProposalsTab } from '@/components/planner/proposals-tab'
 import { PublishTab } from '@/components/planner/publish-tab'
 import { RecommendationsTab } from '@/components/planner/recommendations-tab'
 import { SettingsTab } from '@/components/planner/settings-tab'
@@ -38,6 +39,7 @@ const TABS: { key: string; label: string; group?: string; who?: 'editor' | 'owne
   { key: 'guests', label: 'Guests', view: GuestsTab },
   { key: 'documents', label: 'Documents', who: 'editor', view: DocumentsTab },
   { key: 'suppliers', label: 'Suppliers', group: 'Suppliers', view: SuppliersTab },
+  { key: 'proposals', label: 'Proposals', who: 'editor', view: ProposalsTab },
   { key: 'recommendations', label: 'Suggestions', view: RecommendationsTab },
   { key: 'inspiration', label: 'Inspiration', group: 'Ideas', view: InspirationTab },
   { key: 'people', label: 'People', group: 'This plan', view: PeopleTab },
@@ -52,7 +54,7 @@ const sectionClass = (active: boolean) => cn(
 )
 
 /** One event plan (WP-6.1). Every tab reads the same query, and every change answers with the whole plan. */
-export function AccountPlanPage({ id, tab }: { id: string; tab: string }) {
+export function AccountPlanPage({ id, tab, contactConsent }: { id: string; tab: string; contactConsent?: string | null }) {
   const { data: me } = useMe()
   const query = useQuery({ queryKey: eventPlanKeys.plan(id), queryFn: () => getPlan(id), enabled: !!me })
   const label = TABS.find((entry) => entry.key === tab)?.label ?? 'Overview'
@@ -78,10 +80,10 @@ export function AccountPlanPage({ id, tab }: { id: string; tab: string }) {
       </section>
     )
   }
-  return <PlanView key={id} plan={query.data} tab={tab} />
+  return <PlanView key={id} plan={query.data} tab={tab} contactConsent={contactConsent} />
 }
 
-function PlanView({ plan, tab }: { plan: Plan; tab: string }) {
+function PlanView({ plan, tab, contactConsent }: { plan: Plan; tab: string; contactConsent?: string | null }) {
   const change = usePlanChange(plan.id)
   const canEdit = plan.role !== 'viewer'
   const { searchParams } = usePageUrl()
@@ -120,7 +122,7 @@ function PlanView({ plan, tab }: { plan: Plan; tab: string }) {
           ))}
         </ProfileNav>
       <div ref={content} tabIndex={-1} className="mt-8 min-w-0 outline-none lg:mt-0">
-        {View ? <View plan={plan} canEdit={canEdit} change={change} />
+        {View ? <View plan={plan} canEdit={canEdit} change={change} contactConsent={contactConsent} />
           : active ? <OverviewTab plan={plan} canEdit={canEdit} change={change} isFreshCopy={searchParams.get('copied') === '1' && plan.source !== null} />
             : <p>Only {tab === 'publish' ? 'the owner' : 'people who can edit this plan'} can open this page. <Link href={`/account/plans/${plan.id}`} className="inline-flex min-h-11 items-center underline">Go to the overview</Link></p>}
       </div>

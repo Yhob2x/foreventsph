@@ -15,6 +15,10 @@ const proposalSchema = z.object({
   supplier: z.object({ name: z.string(), slug: z.string(), listed: z.boolean().default(true), logo_url: z.string().nullable(), verified: z.boolean() }),
   title: z.string(),
   summary: z.string().nullable(),
+  exclusions: z.string().nullable(),
+  /** Null: the supplier did not say. Never a reservation. */
+  availability: z.enum(['available', 'needs_confirmation']).nullable(),
+  photos: z.array(z.object({ id: z.string(), url: z.string().nullable(), srcset: z.string().nullable(), alt_text: z.string().nullable(), caption: z.string().nullable() })),
   items: z.array(z.object({ description: z.string(), quantity: z.string(), unit_price: z.string(), line_total: z.string() })),
   total_amount: z.string(),
   currency: z.literal('PHP'),

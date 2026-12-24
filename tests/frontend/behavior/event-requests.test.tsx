@@ -6,6 +6,8 @@ import { ApiError } from '@/lib/api'
 import * as adminApi from '@/lib/admin/event-requests-api'
 import * as eventRequests from '@/lib/public/event-requests'
 import type { MyEventRequest } from '@/lib/public/event-requests'
+import { getPlan } from '@/lib/event-plans'
+import { createPlan, PLAN_ID } from '../fixtures/event-plan'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -15,6 +17,7 @@ vi.mock('@/lib/public/event-requests', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/public/event-requests')>()),
   listMyEventRequests: vi.fn(), createEventRequest: vi.fn(), cancelEventRequest: vi.fn(),
 }))
+vi.mock('@/lib/event-plans', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/event-plans')>()), getPlan: vi.fn() }))
 vi.mock('@/lib/admin/event-requests-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/event-requests-api')>()),
   listAdminEventRequests: vi.fn(), getAdminEventRequest: vi.fn(), decideEventRequest: vi.fn(),
@@ -84,6 +87,19 @@ describe('Plan an event form', () => {
     expect(screen.getByText("We're sharing your event details with matching suppliers. They don't see your name, phone or email.")).toBeInTheDocument()
     expect(screen.queryByText(/notified|sent to suppliers|booked/i)).toBeNull()
     expect(screen.getByRole('link', { name: 'View your requests' })).toHaveAttribute('href', '/account/event-requests')
+  })
+
+  it('fills the form from an event plan and links the request to it', async () => {
+    vi.mocked(getPlan).mockResolvedValue(createPlan({ event_type: { slug: 'birthday', name: 'Birthday' }, location: { slug: 'kabankalan-city', name: 'City of Kabankalan' }, event_date: '2099-06-12', guest_count: 80, budget_total: '200000.00', theme: 'Garden', style: 'Rustic' }))
+    vi.mocked(eventRequests.createEventRequest).mockResolvedValue(row())
+    renderRoute(`/account/event-requests/new?plan=${PLAN_ID}`)
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Catering' }))
+    expect(screen.getByLabelText(/Notes/)).toHaveValue('Theme: Garden\nStyle: Rustic')
+    await waitFor(() => expect(screen.getByLabelText(/Town or city/)).toHaveValue('kabankalan-city'))
+    await userEvent.click(screen.getByRole('checkbox', { name: /I agree/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }))
+    await waitFor(() => expect(vi.mocked(eventRequests.createEventRequest).mock.calls[0]?.[0]).toMatchObject({ plan: PLAN_ID, event_type: 'birthday', event_date: '2099-06-12', location: 'kabankalan-city', guest_count: 80, budget_total: 200000, categories: ['catering'] }))
+    expect(await screen.findByRole('link', { name: 'Back to your plan' })).toHaveAttribute('href', `/account/plans/${PLAN_ID}/proposals`)
   })
 
   it('tells supplier accounts that requests are for customers', async () => {

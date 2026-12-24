@@ -118,6 +118,9 @@ const proposalSchema = z.object({
   status: z.enum(['draft', 'sent', 'viewed', 'accepted', 'declined', 'expired', 'withdrawn']),
   title: z.string(),
   summary: z.string().nullable(),
+  exclusions: z.string().nullable(),
+  availability: z.enum(['available', 'needs_confirmation']).nullable(),
+  photos: z.array(z.string()),
   items: z.array(proposalItemSchema),
   total_amount: z.string(),
   currency: z.literal('PHP'),
@@ -193,6 +196,9 @@ export type SupplierProposal = z.infer<typeof proposalSchema>
 export type ProposalInput = {
   title: string
   summary: string | null
+  exclusions: string | null
+  availability: SupplierProposal['availability']
+  photos: string[]
   valid_until: string
   terms_note: string | null
   items: { description: string; quantity: string; unit_price: string }[]

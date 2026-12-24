@@ -6,6 +6,7 @@ use App\Enums\EventRequestStatus;
 use App\Exceptions\ApiException;
 use App\Jobs\MatchEventRequest;
 use App\Models\ConsentText;
+use App\Models\EventPlan;
 use App\Models\EventRequest;
 use App\Models\EventType;
 use App\Models\Location;
@@ -38,7 +39,12 @@ class EventRequestService
             throw ValidationException::withMessages(['consent' => 'Event requests are temporarily unavailable. Please try again later.']);
         }
 
-        $request = DB::transaction(function () use ($customer, $data, $consent) {
+        $plan = isset($data['plan']) ? EventPlan::query()->visibleTo($customer)->where('ulid', $data['plan'])->first() : null;
+        if (isset($data['plan']) && ! $plan?->roleOf($customer)->canEdit()) {
+            throw ValidationException::withMessages(['plan' => 'You can no longer change this event plan. Send your request without it.']);
+        }
+
+        $request = DB::transaction(function () use ($customer, $data, $consent, $plan) {
             // The route limiter counts after the response, so parallel sends could all pass it. Count here,
             // one request per customer at a time.
             User::query()->whereKey($customer->id)->lockForUpdate()->first();
@@ -49,6 +55,7 @@ class EventRequestService
             $request = new EventRequest;
             $request->forceFill([
                 'customer_user_id' => $customer->id,
+                'event_plan_id' => $plan?->id,
                 'event_type_id' => EventType::query()->where('slug', $data['event_type'])->value('id'),
                 'location_id' => Location::query()->where('slug', $data['location'])->value('id'),
                 'event_date' => $data['event_date'],

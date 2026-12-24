@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import { ApiError } from '@/lib/api'
 import * as plans from '@/lib/event-plans'
-import { createPlan, createTask, createViewerPlan, PLAN_ID } from '../fixtures/event-plan'
+import { listMyEventRequests, type MyEventRequest } from '@/lib/public/event-requests'
+import { listMyProposals, type MyProposal } from '@/lib/public/proposals'
+import { createPlan, createPlanSupplier, createTask, createViewerPlan, PLAN_ID } from '../fixtures/event-plan'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -12,9 +14,11 @@ vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<
 vi.mock('@/lib/event-plans', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/event-plans')>()),
   listPlanGuests: vi.fn(), addPlanGuest: vi.fn(async () => {}), updatePlanGuest: vi.fn(async () => {}), importPlanGuests: vi.fn(),
-  addPlanDocument: vi.fn(), downloadPlanDocument: vi.fn(),
+  addPlanSupplier: vi.fn(), updatePlanSupplier: vi.fn(), addPlanDocument: vi.fn(), downloadPlanDocument: vi.fn(),
   getPlan: vi.fn(), addPlanItem: vi.fn(), updatePlanItem: vi.fn(), reorderPlanItems: vi.fn(), getPlanRecommendations: vi.fn(async () => ({ data: [], open_categories: [] })),
 }))
+vi.mock('@/lib/public/event-requests', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/event-requests')>()), listMyEventRequests: vi.fn() }))
+vi.mock('@/lib/public/proposals', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/proposals')>()), listMyProposals: vi.fn() }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listCategories: vi.fn(async () => []) }))
 
 const base = `/account/plans/${PLAN_ID}`
@@ -119,6 +123,35 @@ describe('Documents', () => {
     renderRoute(`${base}/documents`)
     expect(await screen.findByText(/Only people who can edit this plan can open this page/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Documents' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Proposals', () => {
+  const request: MyEventRequest = {
+    id: '01jrequest0000000000000001', status: 'open', can_cancel: true, event_type: { slug: 'wedding', name: 'Wedding' }, event_date: '2099-01-01', location: null, guest_count: 100, budget_total: null,
+    categories: [{ slug: 'photography', name: 'Photography' }], notes: null, suppliers_found: 1, suppliers_declined: 0, unmatched_categories: [], created_at: '2026-12-23T08:00:00+08:00',
+  }
+  const proposal: MyProposal = {
+    id: '01jprop0000000000000000001', event_request_id: request.id, status: 'sent', can_decline: true, can_accept: true, contact_shared_at: null, can_share_contact: true,
+    category: { slug: 'photography', name: 'Photography' }, supplier: { name: 'Flash Co', slug: 'flash-co', listed: true, logo_url: null, verified: true }, title: 'Coverage', summary: null, exclusions: null,
+    availability: null, photos: [], items: [], total_amount: '15000.00', currency: 'PHP', valid_until: '2027-01-31', terms_note: null, sent_at: null, viewed_at: null, accepted_at: null, declined_at: null, decline_reason: null,
+  }
+  beforeEach(() => {
+    vi.mocked(listMyEventRequests).mockResolvedValue({ data: [request], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
+    vi.mocked(listMyProposals).mockResolvedValue([proposal])
+  })
+  it('compares the proposals of this plan and saves a supplier as quoted', async () => {
+    const saved = createPlan({ suppliers: [{ ...createPlanSupplier(), id: 's9', status: 'shortlisted', supplier: { ...createPlanSupplier().supplier!, slug: 'flash-co', name: 'Flash Co' } }] })
+    vi.mocked(plans.addPlanSupplier).mockResolvedValue(saved)
+    vi.mocked(plans.updatePlanSupplier).mockResolvedValue({ ...saved, suppliers: [{ ...saved.suppliers[0], status: 'quoted' }] })
+    renderRoute(`${base}/proposals`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Save to plan: Flash Co' }))
+    await waitFor(() => expect(plans.updatePlanSupplier).toHaveBeenCalledWith(PLAN_ID, 's9', { status: 'quoted' }))
+    expect(plans.addPlanSupplier).toHaveBeenCalledWith(PLAN_ID, { supplier: 'flash-co', category: 'photography' })
+    expect(await screen.findByText('In your plan')).toBeInTheDocument()
+    expect(listMyEventRequests).toHaveBeenCalledWith(1, PLAN_ID)
+    expect(screen.getByRole('link', { name: 'Ask for proposals' })).toHaveAttribute('href', `/account/event-requests/new?plan=${PLAN_ID}`)
+    expect(screen.getByText(/A request keeps the date you sent it with/)).toBeInTheDocument()
   })
 })
 

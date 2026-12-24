@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Supplier;
 
+use App\Enums\ProposalAvailability;
 use App\Support\LocalDate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
  * Save a proposal draft for a lead (WP-3.3, BR-181). Only these fields are read: any total or line total
@@ -14,6 +16,8 @@ use Illuminate\Support\Facades\Gate;
 class SaveProposalRequest extends FormRequest
 {
     public const MAX_ITEMS = 30;
+
+    public const MAX_PHOTOS = 6;
 
     public function authorize(): bool
     {
@@ -29,6 +33,10 @@ class SaveProposalRequest extends FormRequest
         return [
             'title' => ['required', 'string', 'max:150'],
             'summary' => ['nullable', 'string', 'max:5000'],
+            'exclusions' => ['nullable', 'string', 'max:2000'],
+            'availability' => ['nullable', Rule::enum(ProposalAvailability::class)],
+            'photos' => ['sometimes', 'array', 'max:'.self::MAX_PHOTOS],
+            'photos.*' => ['string', 'max:26', 'distinct'],
             'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.LocalDate::today()],
             'terms_note' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:'.self::MAX_ITEMS],
@@ -43,6 +51,7 @@ class SaveProposalRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'photos.max' => 'Choose up to '.self::MAX_PHOTOS.' photos.',
             'items.*.description.required' => 'Item :position: enter a description.',
             'items.*.description.max' => 'Item :position: keep the description under 500 characters.',
             'items.*.quantity' => 'Item :position: enter the quantity as a number only, for example 100. The most is 10,000.',
