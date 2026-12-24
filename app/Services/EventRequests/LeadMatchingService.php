@@ -5,6 +5,7 @@ namespace App\Services\EventRequests;
 use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\LeadMatchReason;
+use App\Enums\SupplierMemberRole;
 use App\Enums\VerificationStatus;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
@@ -25,7 +26,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Matching engine (WP-3.1, MASTER_BLUEPRINT §8.3/§8.4, BR-150..BR-159). For each requested category it
  * picks up to N eligible suppliers (platform setting, OD-15), ranks them by §7.4 relevance, breaks ties by
- * fewest leads in the last 7 days, and stores one `lead_distributions` row per recipient. Since WP-3.2 it also
+ * fewest leads in the last 7 days, and stores one `lead_distributions` row per recipient. Businesses of one
+ * owner share one place per category (BR-160). Since WP-3.2 it also
  * upserts one `lead_matches` row per supplier considered (offers the category) with its rank inputs and the
  * first criterion it failed, in the same transaction (BR-156).
  *
@@ -98,6 +100,23 @@ class LeadMatchingService
         $thisMonth = $this->leadCounts($ids, LocalDate::now()->startOfMonth()->utc());
         $lastWeek = $this->leadCounts($ids, now()->subDays(7));
 
+        // BR-160: businesses of one owner share one place. Whoever holds this request takes the place in the category
+        // of its lead and in every other category it offers, so copies get what a single business would get.
+        $people = $ids->merge($existing->pluck('supplier_id'))->unique();
+        $owners = DB::table('supplier_users')->whereIn('supplier_id', $people)->where('role', SupplierMemberRole::Owner->value)
+            ->get(['supplier_id', 'user_id'])->groupBy('supplier_id');
+        $offers = DB::table('supplier_category_assignments')->whereIn('supplier_id', $people)
+            ->get(['supplier_id', 'supplier_category_id'])->groupBy('supplier_id');
+        $taken = [];
+        $take = function (int $supplierId, int $categoryId) use (&$taken, $owners, $offers): void {
+            foreach ($offers->get($supplierId, collect())->pluck('supplier_category_id')->push($categoryId) as $category) {
+                foreach ($owners->get($supplierId, []) as $owner) {
+                    $taken[$category][$owner->user_id] = true;
+                }
+            }
+        };
+        $existing->each(fn (LeadDistribution $lead) => $take($lead->supplier_id, $lead->supplier_category_id));
+
         $leadFor = $existing->keyBy(fn (LeadDistribution $lead) => $lead->supplier_category_id.':'.$lead->supplier_id);
         $new = collect();
         $matches = [];
@@ -124,10 +143,11 @@ class LeadMatchingService
 
                     continue;
                 }
-                // §8.3.6: not already holding this request, and within the monthly cap; then N per category.
+                // §8.3.6: not already holding this request, and within the monthly cap; then one per owner, N per category.
                 $reason = match (true) {
                     isset($holding[$supplier->id]) => LeadMatchReason::AlreadyHolding,
                     ($thisMonth[$supplier->id] ?? 0) >= $limits['monthly_lead_cap'] => LeadMatchReason::LeadCap,
+                    $owners->get($supplier->id, collect())->contains(fn ($owner) => isset($taken[$category->id][$owner->user_id])) => LeadMatchReason::SameOwner,
                     $slots <= 0 => LeadMatchReason::CapReached,
                     default => null,
                 };
@@ -147,6 +167,7 @@ class LeadMatchingService
                 ])->save();
                 $row($category->id, $supplier->id, null, $position + 1, $criteria, $lead->id);
                 $holding[$supplier->id] = true;
+                $take($supplier->id, $category->id);
                 $thisMonth[$supplier->id] = ($thisMonth[$supplier->id] ?? 0) + 1;
                 $perCategory[$category->id] = ($perCategory[$category->id] ?? 0) + 1;
                 $slots--;

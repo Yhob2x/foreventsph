@@ -45,7 +45,7 @@ const PRIVACY = 'Customer contact details are shared only if the customer choose
 /** Supplier lead inbox (WP-3.2, UI_UX_GUIDELINES §11): list with status filters, detail beside it (stacked on mobile). */
 export function SupplierLeadsPage() {
   usePageTitle('Leads')
-  const { active } = useActiveBusiness()
+  const { active, businesses } = useActiveBusiness()
   const client = useQueryClient()
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(1)
@@ -124,6 +124,10 @@ export function SupplierLeadsPage() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Leads</h2>
           <p className="mt-1 text-sm text-muted-foreground">Event requests foreventsPh matched to {active.name}. {PRIVACY}</p>
+          {/* BR-160 */}
+          {active.role === 'owner' && businesses.filter((business) => business.role === 'owner').length > 1 && (
+            <p className="mt-1 text-sm text-muted-foreground">You own more than one business. When they offer the same service, only one of them gets each event request.</p>
+          )}
         </div>
         <span className="text-sm text-muted-foreground">{list.data.meta.total} total</span>
       </div>

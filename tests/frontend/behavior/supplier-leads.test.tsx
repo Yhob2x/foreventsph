@@ -83,6 +83,20 @@ describe('supplier lead inbox', () => {
     expect(await screen.findByRole('link', { name: 'Get verified' })).toHaveAttribute('href', '/supplier/test-supplier/verification')
   })
 
+  it('tells an owner of several businesses that they share one lead per request', async () => {
+    const [mine] = createMe().suppliers
+    const note = /only one of them gets each event request/
+    auth.fetchMe.mockResolvedValue(createMe({ suppliers: [mine, { ...mine, id: '01jfake0000000000000000002', slug: 'second', name: 'Second', role: 'editor' }] }))
+    const { unmount } = renderRoute('/supplier/test-supplier/leads')
+    await screen.findByRole('list', { name: 'Leads' })
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
+    unmount()
+
+    auth.fetchMe.mockResolvedValue(createMe({ suppliers: [mine, { ...mine, id: '01jfake0000000000000000002', slug: 'second', name: 'Second' }] }))
+    renderRoute('/supplier/test-supplier/leads')
+    expect(await screen.findByText(note)).toBeInTheDocument()
+  })
+
   it('is a profile tab and lists leads with status badges and the privacy line', async () => {
     renderRoute('/supplier/test-supplier/leads')
     expect(await screen.findByRole('heading', { name: 'Leads' })).toBeInTheDocument()

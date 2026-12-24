@@ -36,6 +36,7 @@ const MATCH_REASON: Record<string, string> = {
   entitlement: 'Plan has matched leads off',
   already_holding: 'Already has this request',
   lead_cap: 'Monthly lead cap reached',
+  same_owner: 'Another business of the same owner has this request',
   cap_reached: 'Service already has enough suppliers',
 }
 

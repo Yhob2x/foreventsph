@@ -3,14 +3,17 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\EventRequestStatus;
+use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Models\AuditLog;
 use App\Models\LeadDistribution;
+use App\Models\LeadMatch;
 use App\Models\SubscriptionFeature;
 use App\Models\SubscriptionLimit;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\LeadMatchingService;
 use App\Support\LocalDate;
@@ -178,6 +181,69 @@ class LeadMatchingApiTest extends TestCase
             ->assertJsonPath('data.suppliers_per_category', 6);
         $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/match")->assertOk()->assertJsonPath('meta.new_leads', 1)->assertJsonCount(6, 'data.leads');
         $this->assertSame(['Photo 7', 'Photo 6', 'Photo 5', 'Photo 4', 'Photo 3', 'Photo 2'], $this->recipients($request));
+    }
+
+    /** O-08, BR-160: several businesses of one owner do not fill several of the N places for the same service. */
+    public function test_businesses_of_one_owner_share_one_place_per_request_and_service(): void
+    {
+        $this->setting(LeadMatchingService::PER_CATEGORY_KEY, 3);
+        $first = $this->supplier('Brand A', ['completeness_score' => 80]);
+        $owner = $this->member($first, 'owner@example.test');
+        foreach (['Brand B' => 70, 'Brand C' => 60] as $name => $score) {
+            $this->ownedBy($owner, $this->supplier($name, ['completeness_score' => $score]));
+        }
+        $this->supplier('Rival', ['completeness_score' => 50]);
+
+        $request = $this->submit();
+        $this->assertSame(['Brand A', 'Rival'], $this->recipients($request));
+        $this->assertSame(2, LeadMatch::where('event_request_id', $request->id)->where('exclusion_reason', 'same_owner')->count());
+
+        // A free place on a later run does not go to the owner's next business, even when the first one is gone.
+        $this->assertSame(0, app(LeadMatchingService::class)->match($request));
+        $first->categories()->detach();
+        $first->delete();
+        $this->assertSame(0, app(LeadMatchingService::class)->match($request->fresh()));
+        // The next request goes to another business of the same owner.
+        $this->assertSame(['Brand B', 'Rival'], $this->recipients($this->submit()));
+    }
+
+    public function test_one_owner_with_different_services_gets_a_lead_for_each_but_copies_do_not(): void
+    {
+        $studio = $this->supplier('Studio');
+        $owner = $this->member($studio, 'owner@example.test');
+        $this->ownedBy($owner, $this->supplier('Kitchen', categories: ['catering']));
+        $this->assertEqualsCanonicalizing(['Studio', 'Kitchen'], $this->recipients($this->submit(['categories' => ['photography', 'catering']])));
+
+        // Two businesses that both offer both services get what one business would get: one lead (§8.3.6).
+        Supplier::query()->each(fn (Supplier $s) => $s->categories()->syncWithoutDetaching(
+            SupplierCategory::whereIn('slug', ['photography', 'catering'])->pluck('id')->mapWithKeys(fn ($id) => [$id => ['is_primary' => false, 'sort_order' => 1]])->all()));
+        $this->assertCount(1, $this->recipients($this->submit(['categories' => ['photography', 'catering']])));
+    }
+
+    /** One person may help several businesses; only ownership makes them the same supplier. */
+    public function test_a_shared_editor_does_not_cost_a_business_its_lead(): void
+    {
+        $helper = $this->member($this->supplier('Own Studio'), 'helper@example.test');
+        $this->ownedBy($helper, $this->supplier('Other Studio'), SupplierMemberRole::Editor);
+
+        $this->assertEqualsCanonicalizing(['Own Studio', 'Other Studio'], $this->recipients($this->submit()));
+    }
+
+    /** At its monthly cap a business does not take the place, so the owner's next one can. */
+    public function test_a_capped_business_leaves_the_place_to_the_owners_next_one(): void
+    {
+        $this->setting(LeadMatchingService::MONTHLY_CAP_KEY, 1);
+        $owner = $this->member($this->supplier('Brand A', ['completeness_score' => 80]), 'owner@example.test');
+        $this->ownedBy($owner, $this->supplier('Brand B', ['completeness_score' => 70]));
+
+        $this->assertSame(['Brand A'], $this->recipients($this->submit()));
+        $this->assertSame(['Brand B'], $this->recipients($this->submit()));
+        $this->assertSame([], $this->recipients($this->submit()));
+    }
+
+    private function ownedBy(User $user, Supplier $supplier, SupplierMemberRole $role = SupplierMemberRole::Owner): void
+    {
+        $supplier->members()->attach($user->id, ['role' => $role->value, 'accepted_at' => now()]);
     }
 
     public function test_monthly_cap_holds_across_categories_and_requests_and_resets_next_month(): void

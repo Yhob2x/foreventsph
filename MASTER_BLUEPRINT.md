@@ -316,6 +316,7 @@ For **each requested service category**, candidate suppliers must:
 ### 8.4 Distribution [R]
 - Up to **N suppliers per requested category** (default 5, `platform_settings.lead_max_suppliers_per_category`). This prevents over-sharing customer data and lead fatigue.
 - Ordering: the relevance criteria in §7.4, in groups instead of exact scores: completeness of 80 and above counts as equal, and activity means active in the last 30 days (owner decision O-02, 2026-12-24). Ties go to the supplier with the fewest leads received in the last 7 days, to spread opportunities fairly.
+- Businesses of one owner share one place per requested service, so owning several businesses in a category does not take several of the N places (owner decision O-08, 2026-12-24, BR-160).
 - One `lead_matches` row is stored per candidate considered, with score and reason (auditable). A `lead_distributions` row is stored per supplier who actually receives the lead.
 - Matching runs in a queued job inside a transaction, so it is idempotent per (request, supplier).
 - If no supplier matches, the customer is told honestly and the request stays visible to admins for manual follow-up.
