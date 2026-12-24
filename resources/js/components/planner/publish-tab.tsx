@@ -1,0 +1,202 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@inertiajs/react'
+import { useState } from 'react'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { FormAlert } from '@/components/auth/form-alert'
+import { PlanContentView } from '@/components/event-plans/plan-content-view'
+import { Field } from '@/components/planner/event-fields'
+import { fieldErrors, labelClass } from '@/components/planner/event-form'
+import { planTime, PUBLICATION_LABEL } from '@/components/planner/plan-text'
+import { TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
+import { FadeImage } from '@/components/public/fade-image'
+import { SkeletonPanel } from '@/components/skeletons'
+import { Button } from '@/components/ui/button'
+import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
+import { eventPlanKeys, getPlanPublication, previewPlan, publishPlan, unpublishPlan, type Plan, type PlanPreview, type PlanPublication, type PublishChoices } from '@/lib/event-plans'
+import { copyToClipboard } from '@/lib/public/share'
+
+function State({ state }: { state: PlanPublication }) {
+  const [copied, setCopied] = useState('')
+  const url = state.slug ? `${window.location.origin}/event-plans/${state.slug}` : null
+  const review = state.review
+  return (
+    <section aria-label="Sharing now" className="mt-6 rounded-lg border border-border p-4 sm:p-6">
+      <p className="text-lg font-semibold">{PUBLICATION_LABEL[state.state]}</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {state.state === 'private' && 'Only the people in this plan can see it.'}
+        {state.state === 'unlisted' && 'Anyone with the link can see and copy the version you shared. It is not listed anywhere.'}
+        {state.state === 'public' && 'Listed in Discover Event Plans. Anyone can see and copy the version you shared.'}
+        {state.state === 'hidden' && 'Nobody else can see or copy it. Fix the plan and publish it as public, so an admin can check it again.'}
+      </p>
+      {state.live_version !== null && state.state !== 'hidden' && state.published_at && <p className="mt-1 text-sm text-muted-foreground">People see the version you shared on {planTime(state.published_at)}. Later changes to your plan are not shared until you publish again.</p>}
+      {review?.status === 'pending' && <p className="mt-3 rounded-md bg-muted p-3 text-sm"><span className="font-semibold">Waiting for review.</span> An admin checks public plans first. Sent on {planTime(review.submitted_at)}.</p>}
+      {review?.status === 'rejected' && <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"><span className="font-semibold text-destructive">Your last version was not approved.</span> {review.reason}</p>}
+      {url && state.state !== 'hidden' && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button asChild variant="outline" className="h-11"><Link href={`/event-plans/${state.slug}`}>View shared plan</Link></Button>
+          <Button type="button" variant="outline" className="h-11" onClick={async () => setCopied((await copyToClipboard(url)) ? 'Link copied' : `Copy failed. The link is ${url}`)}>Copy link</Button>
+          <p role="status" className="text-sm break-all">{copied}</p>
+        </div>
+      )}
+      {(state.views > 0 || state.copies > 0) && <p className="mt-3 text-sm text-muted-foreground">{state.views.toLocaleString('en-PH')} {state.views === 1 ? 'view' : 'views'} · Copied by {state.copies.toLocaleString('en-PH')} {state.copies === 1 ? 'person' : 'people'}</p>}
+    </section>
+  )
+}
+
+function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: PlanPublication, visibility: 'unlisted' | 'public') => void }) {
+  const photos = plan.inspirations.flatMap((entry) => (entry.photo ? [entry.photo] : []))
+  const [choices, setChoices] = useState<PublishChoices>({ creator_name: plan.owner_name?.split(' ')[0] ?? '', include_budget: false, include_suppliers: true, include_inspiration: true, cover: null })
+  const [visibility, setVisibility] = useState<'unlisted' | 'public'>('public')
+  const [consent, setConsent] = useState(false)
+  // The preview and the choices it was made with. What was agreed to is what was shown: any change asks for a new preview and a new yes.
+  const [shown, setShown] = useState<{ choices: PublishChoices; content: PlanPreview } | null>(null)
+  const content = shown?.choices === choices ? shown.content : null
+  const preview = useMutation({
+    mutationFn: (used: PublishChoices) => previewPlan(plan.id, used),
+    onSuccess: (next, used) => {
+      setShown({ choices: used, content: next })
+      setConsent(false)
+    },
+  })
+  const publish = useMutation({
+    mutationFn: (key: string) => publishPlan(plan.id, { ...choices, visibility, consent: true, preview_key: key }),
+    onSuccess: (state) => onPublished(state, visibility),
+    onError: (cause) => {
+      // Someone changed the plan after the preview: the message stays while the new preview loads.
+      if (toApiError(cause).code !== 'PLAN_CHANGED') return
+      setConsent(false)
+      preview.mutate(choices)
+    },
+  })
+  const choose = (change: Partial<PublishChoices>) => {
+    setChoices({ ...choices, ...change })
+    setConsent(false)
+    preview.reset()
+    publish.reset()
+  }
+  const refused = publish.error ? toApiError(publish.error) : null
+  const error = preview.error ? toApiError(preview.error) : null
+  const errors = fieldErrors(refused ?? error)
+  const includes = [
+    ['include_budget', 'Planned budget', 'Your total and planned amounts. Never what you paid.'],
+    ['include_suppliers', 'Suppliers', 'The names of the suppliers in your plan, except those you are not choosing.'],
+    ['include_inspiration', 'Inspiration', 'Photos and ideas, without your notes.'],
+  ] as const
+
+  return (
+    <div className="mt-10">
+      <h3 className="text-xl font-semibold">Share a version of this plan</h3>
+      <p className="mt-1 max-w-prose text-sm text-muted-foreground">Other people can use it as the start of their own plan. They get a copy: nobody can change yours.</p>
+      <div className="mt-4 max-w-prose rounded-lg bg-muted p-4 text-sm">
+        <p className="font-semibold">Always shared</p>
+        <p>The plan name, theme, description, town, number of guests, checklist and milestones. Dates are shown as "3 months before", not as your event date.</p>
+        <p className="mt-2 font-semibold">Never shared</p>
+        <p>Your account, email and event date, the people in the plan, notes, actual costs, payments, quotations, supplier statuses, inquiries and messages.</p>
+        <p className="mt-1">If you or someone in this plan has a business on foreventsPh, that business is left out too.</p>
+      </div>
+      <form
+        className="mt-6 grid max-w-2xl gap-5"
+        onSubmit={(event) => { event.preventDefault(); if (preview.isPending) return; publish.reset(); preview.mutate(choices) }}
+      >
+        <Field id="creator-name" label="Name people see" hint="A first name or nickname is enough." error={errors.creator_name}>
+          {(props) => <input {...props} required minLength={2} maxLength={80} value={choices.creator_name} onChange={(event) => choose({ creator_name: event.target.value })} />}
+        </Field>
+        <fieldset>
+          <legend className={labelClass}>Also share</legend>
+          {includes.map(([key, label, hint]) => (
+            <label key={key} className="flex min-h-11 items-start gap-3 py-2 text-sm">
+              <input type="checkbox" checked={choices[key]} onChange={(event) => choose({ [key]: event.target.checked })} className="mt-0.5 size-5 shrink-0 accent-primary" />
+              <span>{label}<span className="block text-xs text-muted-foreground">{hint}</span></span>
+            </label>
+          ))}
+        </fieldset>
+        {choices.include_inspiration && photos.length > 1 && (
+          <fieldset>
+            <legend className={labelClass}>Cover photo</legend>
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+              {photos.map((photo, i) => (
+                <label key={photo.id} className="relative cursor-pointer rounded-lg has-checked:ring-2 has-checked:ring-primary has-focus-visible:ring-2 has-focus-visible:ring-ring">
+                  <input type="radio" name="cover" className="absolute top-2 left-2 z-10 size-5 accent-primary" checked={(choices.cover ?? photos[0].id) === photo.id} onChange={() => choose({ cover: photo.id })} aria-label={`Photo ${i + 1} by ${photo.supplier.name}`} />
+                  <FadeImage src={photo.url ?? undefined} srcSet={photo.srcset ?? undefined} sizes="150px" alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <div><Button type="submit" variant={content ? 'outline' : 'default'} size="lg" disabled={preview.isPending}>{preview.isPending ? 'Preparing…' : content ? 'Refresh preview' : 'See what people will see'}</Button></div>
+        {error && !errors.creator_name && <FormAlert error={withFieldMessage(error)} />}
+      </form>
+
+      {content && (
+        <section aria-label="Preview" className="mt-8">
+          <h4 className="text-lg font-semibold">Preview</h4>
+          <div className="mt-3 rounded-xl border border-border p-4 sm:p-6">
+            <p className="text-2xl font-semibold break-words">{content.title}</p>
+            <p className="mt-1 mb-6 text-sm text-muted-foreground">{[content.event_type.name, content.location?.name, `Shared by ${content.creator_name}`].filter(Boolean).join(' · ')}</p>
+            <PlanContentView content={content} level={3} />
+          </div>
+          <form className="mt-6 grid max-w-2xl gap-5" onSubmit={(event) => { event.preventDefault(); if (!publish.isPending && !preview.isPending) publish.mutate(content.preview_key) }}>
+            <fieldset>
+              <legend className={labelClass}>Who can find it?</legend>
+              {([['public', 'Everyone', 'Listed in Discover Event Plans after an admin checks it.'], ['unlisted', 'People with the link', 'Works right away. Anyone who gets the link can open and copy it.']] as const).map(([value, label, hint]) => (
+                <label key={value} className="flex min-h-11 items-start gap-3 py-2 text-sm">
+                  <input type="radio" name="visibility" checked={visibility === value} onChange={() => { setVisibility(value); setConsent(false) }} className="mt-0.5 size-5 shrink-0 accent-primary" />
+                  <span>{label}<span className="block text-xs text-muted-foreground">{hint}</span></span>
+                </label>
+              ))}
+            </fieldset>
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+              <span>I agree to share this version. I know people can copy it, and copies they already made stay with them when I stop sharing.</span>
+            </label>
+            {refused && <FormAlert error={withFieldMessage(refused)} />}
+            <div><Button type="submit" size="lg" disabled={publish.isPending || preview.isPending}>{publish.isPending ? 'Sending…' : visibility === 'public' ? 'Send for review' : 'Share by link'}</Button></div>
+          </form>
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** Owner only. Readers see a fixed version, never the plan itself. */
+export function PublishTab({ plan }: PlanTabProps) {
+  const client = useQueryClient()
+  const key = eventPlanKeys.publication(plan.id)
+  const query = useQuery({ queryKey: key, queryFn: () => getPlanPublication(plan.id) })
+  const [asking, setAsking] = useState(false)
+  const [note, setNote] = useState('')
+  const show = (state: PlanPublication, text: string) => {
+    client.setQueryData(key, state)
+    // The plan's own copy of the state, its activity list and the public pages.
+    void client.invalidateQueries({ queryKey: eventPlanKeys.plan(plan.id), exact: true })
+    void client.invalidateQueries({ queryKey: [...eventPlanKeys.mine, 'list'] })
+    void client.invalidateQueries({ queryKey: ['event-plans'] })
+    setNote(text)
+    window.scrollTo(0, 0)
+  }
+  const unpublish = useMutation({ mutationFn: () => unpublishPlan(plan.id), onSuccess: (state) => show(state, 'Your plan is no longer shared.') })
+  const state = query.data
+  const shared = !!state && (state.state !== 'private' || state.review?.status === 'pending')
+
+  return (
+    <div>
+      <TabHeader title="Share your plan" text="Sharing is your choice. Your plan is private until you publish a version of it." />
+      <p role="status" className={note ? 'mt-4 rounded-lg bg-brand-subtle px-4 py-3 text-sm font-semibold' : 'sr-only'}>{note}</p>
+      {query.isPending ? <div className="mt-6"><SkeletonPanel label="Loading sharing…" lines={3} /></div>
+        : !state ? <div className="mt-6"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div> : <>
+          <State state={state} />
+          {shared && (
+            <div className="mt-3">
+              {unpublish.isError && <div className="mb-3"><FormAlert error={toApiError(unpublish.error)} /></div>}
+              <Button type="button" variant="ghost" className="h-11 text-destructive" disabled={unpublish.isPending} onClick={() => setAsking(true)}>{unpublish.isPending ? 'Stopping…' : state.state === 'private' ? 'Withdraw from review' : 'Stop sharing'}</Button>
+            </div>
+          )}
+          {state.suspended
+            ? <p className="mt-6 rounded-lg bg-muted p-4">An admin stopped you from publishing plans. <Link href="/contact" className="inline-flex min-h-11 items-center font-semibold underline">Contact us</Link> if you think this is a mistake.</p>
+            : <PublishForm key={`${state.live_version}-${state.review?.version}`} plan={plan} onPublished={(next, visibility) => show(next, visibility === 'public' ? 'Sent. We tell you when an admin has checked it.' : 'Shared. Copy the link below to send it to people.')} />}
+        </>}
+      <ConfirmDialog open={asking} title="Stop sharing this plan?" description="The link stops working and nobody can make new copies. Copies people already made stay with them." confirmLabel="Stop sharing" dismissLabel="Keep sharing" onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); unpublish.mutate() }} />
+    </div>
+  )
+}

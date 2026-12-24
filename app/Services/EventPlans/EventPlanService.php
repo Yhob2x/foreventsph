@@ -3,6 +3,7 @@
 namespace App\Services\EventPlans;
 
 use App\Enums\EventPlanSupplierStatus;
+use App\Enums\PortfolioItemType;
 use App\Exceptions\ApiException;
 use App\Models\EventPlan;
 use App\Models\EventPlanInspiration;
@@ -337,7 +338,7 @@ class EventPlanService
             $columns['assigned_user_id'] = $data['assignee'] === null ? null : $this->memberId($plan, $data['assignee']);
         }
         if ($list === 'inspirations' && isset($data['photo'])) {
-            $columns['portfolio_item_id'] = PortfolioItem::query()->publiclyVisible()->where('ulid', $data['photo'])->value('id')
+            $columns['portfolio_item_id'] = PortfolioItem::query()->publiclyVisible()->where('item_type', PortfolioItemType::Image)->where('ulid', $data['photo'])->value('id')
                 ?? throw ValidationException::withMessages(['photo' => 'This photo is no longer public.']);
         }
 

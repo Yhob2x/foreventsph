@@ -477,4 +477,15 @@ class EventPlanApiTest extends TestCase
         $this->assertSame($few, $count());
         $this->assertLessThan(60, $few);
     }
+
+    public function test_a_video_cannot_be_an_inspiration_photo(): void
+    {
+        $plan = $this->plan();
+        $photo = $this->photoOf($this->supplier('Studio One'));
+        $video = $this->photoOf($this->supplier('Studio Two'));
+        $video->forceFill(['item_type' => 'video_link'])->save();
+
+        $this->actingAs($this->customer)->postJson($this->on($plan, '/inspirations'), ['photo' => $photo->ulid])->assertCreated();
+        $this->postJson($this->on($plan, '/inspirations'), ['photo' => $video->ulid])->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['photo']]]);
+    }
 }

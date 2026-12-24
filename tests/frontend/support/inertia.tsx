@@ -61,8 +61,8 @@ export const router = {
   },
 }
 
-export const Link = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; as?: ComponentType }>(
-  function Link({ href, onClick, as: _as, ...rest }, ref) {
+export const Link = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; as?: ComponentType; replace?: boolean; preserveState?: boolean; preserveScroll?: boolean }>(
+  function Link({ href, onClick, as: _as, replace: _replace, preserveState: _state, preserveScroll: _scroll, ...rest }, ref) {
     return (
       <a
         ref={ref}

@@ -1,0 +1,128 @@
+import { router } from '@inertiajs/react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { FormAlert } from '@/components/auth/form-alert'
+import { Field } from '@/components/planner/event-fields'
+import { fieldClass, fieldErrors } from '@/components/planner/event-form'
+import { personName, planTime, ROLE_LABEL } from '@/components/planner/plan-text'
+import { TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
+import { Button } from '@/components/ui/button'
+import { toApiError } from '@/lib/api'
+import { eventPlanKeys, invitePlanMember, leavePlan, removePlanMember, updatePlanMember, type PlanPerson } from '@/lib/event-plans'
+import { copyToClipboard } from '@/lib/public/share'
+
+type Role = 'editor' | 'viewer'
+const roleOptions = <><option value="editor">Can edit</option><option value="viewer">Can view</option></>
+
+/** The link exists only in the answer to the invite, so it stays on screen until the person leaves the page or invites again. */
+function InviteForm({ plan, change }: PlanTabProps) {
+  const [link, setLink] = useState<{ url: string; email: string } | null>(null)
+  const [copied, setCopied] = useState('')
+  const invite = useMutation({
+    mutationFn: async (input: { email: string; role: Role }) => {
+      let url = ''
+      await change.save(async () => {
+        const result = await invitePlanMember(plan.id, input)
+        url = result.invite_url
+        return result.data
+      }, 'Invite link ready.')
+      return { url, email: input.email }
+    },
+    onSuccess: setLink,
+  })
+  const error = invite.isError ? toApiError(invite.error) : null
+  const errors = fieldErrors(error)
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const element = event.currentTarget
+    const form = new FormData(element)
+    setCopied('')
+    setLink(null)
+    invite.mutate({ email: String(form.get('email')).trim(), role: form.get('role') as Role }, { onSuccess: () => element.reset() })
+  }
+
+  return (
+    <section aria-labelledby="invite-heading" className="mt-8 rounded-lg border border-border p-4 sm:p-6">
+      <h3 id="invite-heading" className="text-lg font-semibold">Invite someone</h3>
+      <p className="mt-1 text-sm text-muted-foreground">We make a link for one Google account. We do not send an email: you share the link yourself.</p>
+      <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-start">
+        <Field id="invite-email" label="Their Google email" error={errors.email}>{(props) => <input {...props} name="email" type="email" required maxLength={254} autoComplete="off" />}</Field>
+        <Field id="invite-role" label="They" error={errors.role}>{(props) => <select {...props} name="role" defaultValue="editor">{roleOptions}</select>}</Field>
+        <Button type="submit" size="lg" className="sm:mt-6" disabled={invite.isPending}>{invite.isPending ? 'Making the link…' : 'Make link'}</Button>
+      </form>
+      <p className="mt-3 text-xs text-muted-foreground">People who can view do not see actual costs, quotation notes, notes on suppliers or inquiries.</p>
+      {error && !errors.email && <div className="mt-4"><FormAlert error={error} /></div>}
+      {link && (
+        <div className="mt-4 rounded-lg bg-brand-subtle p-4">
+          <label className="block text-sm font-semibold">Link for {link.email}
+            <input readOnly value={link.url} onFocus={(event) => event.currentTarget.select()} className={fieldClass} />
+          </label>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button type="button" className="h-11" onClick={async () => setCopied((await copyToClipboard(link.url)) ? 'Link copied' : 'Copy failed. Select the link and copy it.')}>Copy link</Button>
+            <p role="status" className="text-sm">{copied}</p>
+          </div>
+          <p className="mt-2 text-sm">Copy it now: we cannot show this link again. It works once, for 7 days. Inviting the same email again makes a new link.</p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function PeopleTab({ plan, canEdit, change }: PlanTabProps) {
+  const client = useQueryClient()
+  const isOwner = plan.role === 'owner'
+  const [removing, setRemoving] = useState<PlanPerson | null>(null)
+  const [leaving, setLeaving] = useState(false)
+  const leave = useMutation({
+    mutationFn: () => leavePlan(plan.id),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: [...eventPlanKeys.mine, 'list'] })
+      router.visit('/account/plans', { replace: true })
+    },
+  })
+
+  return (
+    <div>
+      <TabHeader title="People" text={isOwner ? 'Plan together with family, friends or your coordinator.' : 'Only the owner can invite or remove people.'} />
+      <ul className="mt-6 divide-y divide-border border-y border-border">
+        {plan.people.map((person) => (
+          <li key={person.id ?? 'owner'} className="flex flex-wrap items-center gap-3 py-3">
+            <div className="min-w-0 flex-1 basis-48">
+              <p className="font-semibold break-words">{personName(person)}</p>
+              <p className="text-sm text-muted-foreground">
+                {ROLE_LABEL[person.role]}{person.pending && (person.expired ? ' · Invite expired' : ` · Invited, link works until ${person.expires_at ? planTime(person.expires_at) : 'it is used'}`)}
+              </p>
+            </div>
+            {isOwner && person.id && <>
+              {!person.expired && (
+                <select aria-label={`What ${personName(person)} may do`} value={person.role} disabled={change.busy} onChange={(event) => { const role = event.target.value as Role; change.apply(() => updatePlanMember(plan.id, person.id!, role), `${personName(person)}: ${ROLE_LABEL[role].toLowerCase()}.`) }} className={`${fieldClass} mt-0 w-auto`}>{roleOptions}</select>
+              )}
+              <Button type="button" variant="ghost" className="h-11 px-4 text-destructive" onClick={() => setRemoving(person)}>{person.pending ? 'Cancel invite' : 'Remove'}{' '}<span className="sr-only">{personName(person)}</span></Button>
+            </>}
+          </li>
+        ))}
+      </ul>
+      {isOwner ? <InviteForm plan={plan} canEdit={canEdit} change={change} /> : (
+        <div className="mt-6">
+          {leave.isError && <div className="mb-3"><FormAlert error={toApiError(leave.error)} /></div>}
+          <Button type="button" variant="outline" size="lg" disabled={leave.isPending} onClick={() => setLeaving(true)}>{leave.isPending ? 'Leaving…' : 'Leave this plan'}</Button>
+        </div>
+      )}
+      <ConfirmDialog
+        open={removing !== null}
+        title={removing?.pending ? 'Cancel this invite?' : `Remove ${removing ? personName(removing) : ''}?`}
+        description={removing?.pending ? 'The link stops working right away.' : 'They can no longer open this plan. Tasks given to them stay, without a name.'}
+        confirmLabel={removing?.pending ? 'Cancel invite' : 'Remove'}
+        dismissLabel="Keep"
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          if (removing?.id) { const { id, pending } = removing; change.apply(() => removePlanMember(plan.id, id), pending ? 'Invite cancelled.' : 'Person removed.') }
+          setRemoving(null)
+        }}
+      />
+      <ConfirmDialog open={leaving} title="Leave this plan?" description="You can only come back when the owner invites you again." confirmLabel="Leave plan" onClose={() => setLeaving(false)} onConfirm={() => { setLeaving(false); leave.mutate() }} />
+    </div>
+  )
+}

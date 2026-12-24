@@ -4,6 +4,7 @@ import { Link } from '@inertiajs/react'
 import { Tabs } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
+import { AddToPlanButton } from '@/components/planner/add-to-plan-button'
 import { InfoRow, ProfileLayout } from '@/components/profile/profile-layout'
 import { CollaboratorsPopover } from '@/components/public/collaborators-popover'
 import { BadgeChip } from '@/components/public/badge-chip'
@@ -417,6 +418,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
           Share
         </Button>
       </div>
+      <AddToPlanButton target={{ supplier }} variant="block" className="mt-3 w-full" />
       {/* Always mounted so screen readers announce the text when it changes. */}
       <p role="status" className="mt-2 min-h-5 text-sm text-muted-foreground">{shareNote}</p>
       {/* Phones: one row that opens the same dialog. The full box would push the work off the first screens. */}

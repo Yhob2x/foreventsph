@@ -3,6 +3,7 @@ import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, FlagIcon, Image
 import { useEffect, useRef, useState } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { useBackToClose } from '@/hooks/use-back-to-close'
+import { AddToPlanButton } from '@/components/planner/add-to-plan-button'
 import { MoreLikeThis } from '@/components/public/more-like-this'
 import { FadeImage } from '@/components/public/fade-image'
 import { ReportDialog } from '@/components/public/report-dialog'
@@ -321,7 +322,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
           )}
         </div>
 
-        <div role="group" aria-label="Supplier actions" className="grid grid-cols-3 justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
+        <div role="group" aria-label="Supplier actions" className="grid grid-cols-4 justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
             <Link replace href={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
               {avatar}
@@ -345,6 +346,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
             </div>
           )}
           <SaveButton slug={slug} variant="rail" onNote={setCopyNote} />
+          {photo.id && !photo.video && <AddToPlanButton target={{ supplier: { slug, name }, photo: photo.id }} variant="rail" />}
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
             <button type="button" aria-label="Share" onClick={() => void share()} className={railButton}>
               <ShareIcon aria-hidden="true" />

@@ -1,0 +1,61 @@
+import type { Plan, PlanSummary, PlanSupplier, PlanTask } from '@/lib/event-plans'
+import { supplierSchema } from '@/lib/public/discovery'
+
+/** Synthetic plan for tests only — not a real event, person or supplier. */
+export const PLAN_ID = '01JFAKEPLAN000000000000000'
+const wedding = { slug: 'wedding', name: 'Wedding' }
+
+export function createPlanSummary(overrides: Partial<PlanSummary> = {}): PlanSummary {
+  return {
+    id: PLAN_ID, title: 'Garden wedding', role: 'owner', owner_name: 'Bea Santos', event_type: wedding, theme: null,
+    event_date: '2099-06-12', is_date_confirmed: true, days_left: 120, location: { slug: 'kabankalan-city', name: 'City of Kabankalan' },
+    guest_count: 100, budget_total: '200000.00', currency: 'PHP', progress: { done: 1, total: 3, percent: 33 },
+    publication: { state: 'private' }, updated_at: '2026-12-24T08:00:00+08:00', ...overrides,
+  }
+}
+
+export const createTask = (id: string, title: string, overrides: Partial<PlanTask> = {}): PlanTask => ({
+  id, title, category: 'Venue', supplier_category: null, notes: null, due_date: null, follows_event_date: false, assignee: null, completed_at: null, ...overrides,
+})
+
+export const planSupplier = supplierSchema.parse({ slug: 'bloom-studio', name: 'Bloom Studio', contact: { messenger_url: 'https://m.me/bloom' } })
+export const createPlanSupplier = (overrides: Partial<PlanSupplier> = {}): PlanSupplier => ({
+  id: 'row1', category: { slug: 'florist', name: 'Florist' }, status: 'shortlisted', is_from_copy: false, available: true, supplier: planSupplier,
+  serves_location: true, notes: null, inquiry: null, ...overrides,
+})
+
+export function createPlan(overrides: Partial<Plan> = {}): Plan {
+  return {
+    ...createPlanSummary(),
+    description: null,
+    tasks: [
+      createTask('t1', 'Book the venue', { due_date: '2020-01-05' }),
+      createTask('t2', 'Visit the venue', { completed_at: '2026-12-20T08:00:00+08:00' }),
+      createTask('t3', 'Order the cake', { category: 'Food' }),
+    ],
+    milestones: [{ id: 'm1', kind: 'milestone', title: 'Final head count', notes: null, due_date: '2099-05-12', follows_event_date: true, is_confirmed: false, completed_at: null }],
+    budget: {
+      items: [{ id: 'b1', name: 'Catering', supplier_category: null, planned_amount: '90000.00', actual_amount: '95000.00', payment_status: 'partial', quote_notes: null, is_over: true }],
+      planned: '90000.00', unplanned: '110000.00', is_overplanned: false, actual: '95000.00', remaining: '105000.00', is_overspent: false,
+    },
+    suppliers: [createPlanSupplier()],
+    inspirations: [{ id: 'i1', title: 'Long table', group: 'Reception', notes: null, is_photo: false, photo: null }],
+    people: [
+      { id: null, user: 'u1', name: 'Bea Santos', role: 'owner', pending: false },
+      { id: 'p2', user: 'u2', name: 'Ana Reyes', role: 'editor', pending: false },
+    ],
+    activities: [{ action: 'tasks.completed', subject: 'Visit the venue', by: 'Ana Reyes', at: '2026-12-20T08:00:00+08:00' }],
+    source: null,
+    ...overrides,
+  }
+}
+
+/** What the server sends a viewer: no costs, notes or inquiries, and fewer activities. */
+export function createViewerPlan(): Plan {
+  const plan = createPlan({ role: 'viewer' })
+  return {
+    ...plan,
+    budget: { items: [{ id: 'b1', name: 'Catering', supplier_category: null, planned_amount: '90000.00' }], planned: '90000.00', unplanned: '110000.00', is_overplanned: false },
+    suppliers: plan.suppliers.map(({ notes: _notes, inquiry: _inquiry, ...row }) => row),
+  }
+}

@@ -70,3 +70,4 @@ function onDemand<P extends { onClose: () => void }>(load: () => Promise<Compone
 
 export const PhotoViewer = onDemand(() => import('@/components/public/photo-viewer').then((module) => module.PhotoViewer))
 export const SupplierInquiryDialog = onDemand(() => import('@/components/public/supplier-inquiry-dialog').then((module) => module.SupplierInquiryDialog))
+export const AddToPlanDialog = onDemand(() => import('@/components/planner/add-to-plan-dialog').then((module) => module.AddToPlanDialog))

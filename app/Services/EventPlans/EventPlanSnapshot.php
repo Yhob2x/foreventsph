@@ -4,6 +4,7 @@ namespace App\Services\EventPlans;
 
 use App\Enums\EventPlanMilestoneKind;
 use App\Enums\EventPlanSupplierStatus;
+use App\Enums\PortfolioItemType;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\EventPlan;
 use App\Models\EventPlanMilestone;
@@ -40,7 +41,7 @@ class EventPlanSnapshot
                 : max(0, (int) $entry->due_date->diffInDays($plan->event_date));
         };
         $photos = $options['include_inspiration']
-            ? PortfolioItem::query()->publiclyVisible()->whereKey($plan->inspirations->pluck('portfolio_item_id')->filter())->pluck('id', 'ulid')
+            ? PortfolioItem::query()->publiclyVisible()->where('item_type', PortfolioItemType::Image)->whereKey($plan->inspirations->pluck('portfolio_item_id')->filter())->pluck('id', 'ulid')
             : collect();
         $suppliers = $options['include_suppliers']
             ? $plan->planSuppliers->reject(fn ($row) => in_array($row->status, EventPlanSupplierStatus::CLOSED, true))
@@ -160,7 +161,7 @@ class EventPlanSnapshot
      */
     public static function photos(array $ids): Collection
     {
-        return PortfolioItem::query()->publiclyVisible()->where('item_type', 'image')->whereKey($ids)->with(['mediaAsset', 'supplier'])->get()->keyBy('id')
+        return PortfolioItem::query()->publiclyVisible()->where('item_type', PortfolioItemType::Image)->whereKey($ids)->with(['mediaAsset', 'supplier'])->get()->keyBy('id')
             ->map(fn (PortfolioItem $item) => [
                 'id' => $item->ulid,
                 'url' => PublicSupplierResource::publicMediaUrl($item->mediaAsset),

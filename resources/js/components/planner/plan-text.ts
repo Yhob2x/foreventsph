@@ -1,0 +1,72 @@
+import type { Plan, PlanMilestone, PlanPerson, PlanSummary, PlanSupplier, PlanSupplierStatus, milestoneKinds, paymentStatuses } from '@/lib/event-plans'
+import { peso } from '@/lib/format/price'
+import type { PublicSupplier } from '@/lib/public/discovery'
+
+export const ROLE_LABEL: Record<PlanSummary['role'], string> = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' }
+
+/** The planners' own notes about a supplier. "Selected" never means booked. */
+export const SUPPLIER_STATUS_LABEL: Record<PlanSupplierStatus, string> = {
+  suggested: 'Suggested', shortlisted: 'Shortlisted', contacted: 'Contacted', quoted: 'Quoted', selected: 'Selected', rejected: 'Not choosing', unavailable: 'Unavailable',
+}
+export const NOT_A_BOOKING = 'These statuses are notes for the people in this plan. "Selected" does not book anyone: agree on the date, price and terms with the supplier directly.'
+export const ASK_FIRST = 'Suggestions do not say whether a supplier is free on your date or what they charge. Ask them directly.'
+
+export const KIND_LABEL: Record<(typeof milestoneKinds)[number], string> = { milestone: 'Milestone', supplier_deadline: 'Supplier deadline', payment: 'Payment', follow_up: 'Follow-up' }
+export const PAYMENT_LABEL: Record<(typeof paymentStatuses)[number], string> = { unpaid: 'Not paid', partial: 'Partly paid', paid: 'Paid' }
+export const PUBLICATION_LABEL: Record<PlanSummary['publication']['state'], string> = { private: 'Private', unlisted: 'Shared by link', public: 'Public', hidden: 'Taken down by an admin' }
+
+/** The supplier's own mark on an inquiry sent from this plan. */
+export const inquiryLabel = (status: string) => ({ new: 'Sent', viewed: 'Seen by supplier', responded: 'Supplier marked as replied', closed: 'Closed' })[status] ?? 'Sent'
+
+/** A plain date (YYYY-MM-DD) without a time zone shift. */
+export const planDate = (date: string, style: 'long' | 'medium' = 'medium') => new Intl.DateTimeFormat('en-PH', { dateStyle: style }).format(new Date(`${date}T00:00:00`))
+export const planTime = (at: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(new Date(at))
+
+/** What the plan knows about the inquiry to a supplier. */
+export const inquiryLine = (row: PlanSupplier) => row.inquiry ? `Inquiry: ${inquiryLabel(row.inquiry.status)}, ${planDate(new Date(row.inquiry.sent_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))}` : 'No inquiry sent yet'
+
+/** "Packages from ₱15,000", as on the supplier's profile; the price itself is always the supplier's to confirm. */
+export const startingPrice = (supplier: PublicSupplier) => {
+  const amount = peso(supplier.min_package_price)
+  return amount ? `Packages from ${amount}` : 'Price on request'
+}
+
+export function countdown(days: number | null): string {
+  if (days === null) return 'No date yet'
+  if (days === 0) return 'Today'
+  const count = Math.abs(days).toLocaleString('en-PH')
+  if (days < 0) return `${count} ${days === -1 ? 'day' : 'days'} ago`
+  return `${count} ${days === 1 ? 'day' : 'days'} to go`
+}
+
+export const personName = (person: PlanPerson) => person.name ?? person.email ?? 'Someone who left'
+
+/** Estimated until someone confirms it; an estimated date follows the event date until it is set by hand. */
+export const certainty = (date: PlanMilestone) => date.is_confirmed ? 'Confirmed' : date.follows_event_date ? 'Estimated, follows the event date' : 'Estimated'
+
+const LIST_NOUN: Record<string, string> = { tasks: 'the task', 'budget-items': 'the budget item', milestones: 'the date', inspirations: 'the idea' }
+const ACTIVITY: Record<string, string> = {
+  'plan.created': 'made this plan', 'plan.copied': 'made this plan from', 'plan.updated': 'changed the plan details', 'plan.date_changed': 'changed the event date',
+  'members.invited': 'invited someone', 'members.joined': 'joined the plan', 'members.left': 'left the plan', 'members.removed': 'removed someone from the plan',
+  'members.invite_cancelled': 'cancelled an invite', 'members.role_changed': 'changed what someone may do',
+  'publication.submitted': 'sent the plan for review', 'publication.unlisted': 'shared the plan by link', 'publication.unpublished': 'stopped sharing the plan',
+  'suppliers.added': 'added', 'suppliers.replaced': 'replaced a supplier with', 'suppliers.removed': 'removed', 'suppliers.updated': 'changed the notes on', 'suppliers.contacted': 'contacted',
+}
+const VERB: Record<string, string> = { added: 'added', updated: 'changed', completed: 'completed', reopened: 'reopened', removed: 'removed' }
+
+/** One line of the activity list, for example: Ana completed the task "Order the cake". */
+export function activityText({ action, subject, by }: Plan['activities'][number]): string {
+  const who = by ?? 'Someone'
+  const [group, verb] = action.split('.')
+  const what = ACTIVITY[action]
+    ?? (LIST_NOUN[group] && VERB[verb] ? `${VERB[verb]} ${LIST_NOUN[group]}` : undefined)
+    ?? (group === 'suppliers' && verb in SUPPLIER_STATUS_LABEL ? `marked as ${SUPPLIER_STATUS_LABEL[verb as PlanSupplierStatus].toLowerCase()}:` : 'changed the plan')
+  return subject ? `${who} ${what} "${subject}"` : `${who} ${what}`
+}
+
+/** `ids` with one of them moved past its neighbour in `group`; the other places stay. */
+export function moveInGroup(ids: string[], group: string[], id: string, delta: -1 | 1): string[] {
+  const other = group[group.indexOf(id) + delta]
+  if (!other) return ids
+  return ids.map((entry) => (entry === id ? other : entry === other ? id : entry))
+}

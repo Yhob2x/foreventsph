@@ -1,0 +1,126 @@
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from 'dafyn'
+import { useState } from 'react'
+import { ItemDialog, type ItemField } from '@/components/planner/item-dialog'
+import { manilaToday } from '@/components/planner/event-form'
+import { moveInGroup, personName, planDate } from '@/components/planner/plan-text'
+import { Empty, Progress, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
+import { useServiceOptions } from '@/components/planner/use-service-options'
+import { Button } from '@/components/ui/button'
+import { addPlanItem, removePlanItem, reorderPlanItems, updatePlanItem, type Plan, type PlanTask } from '@/lib/event-plans'
+
+const FILTERS = [['all', 'All'], ['open', 'To do'], ['done', 'Done']] as const
+
+/** Due date and who does it, in words; "Overdue" is said, not only colored. */
+export function TaskMeta({ task }: { task: PlanTask }) {
+  const late = !task.completed_at && !!task.due_date && task.due_date < manilaToday()
+  const parts = [
+    task.due_date && <span key="due" className={late ? 'font-semibold text-destructive' : undefined}>{late ? 'Overdue: ' : 'Due '}{planDate(task.due_date)}</span>,
+    task.assignee && <span key="who">{task.assignee.name}</span>,
+  ].filter(Boolean)
+  if (parts.length === 0) return null
+  return <span className="block text-sm text-muted-foreground">{parts.map((part, i) => <span key={i}>{i > 0 && ' · '}{part}</span>)}</span>
+}
+
+function TaskDialog({ plan, task, change, onClose }: { plan: Plan; task: PlanTask | null; change: PlanTabProps['change']; onClose: () => void }) {
+  const services = useServiceOptions(task?.supplier_category)
+  const people = plan.people.filter((person) => person.user && !person.pending)
+  const fields: ItemField[] = [
+    { name: 'title', label: 'Task', value: task?.title, required: true, maxLength: 150 },
+    { name: 'category', label: 'Group', value: task?.category, required: true, maxLength: 60, suggestions: [...new Set(plan.tasks.map((entry) => entry.category))] },
+    { name: 'due_date', label: 'Due date (optional)', type: 'date', value: task?.due_date, hint: task?.follows_event_date ? 'Moves with the event date until you pick a date yourself.' : undefined },
+    { name: 'assignee', label: 'Who does it', type: 'select', value: task?.assignee?.id, options: [{ value: '', label: 'Nobody yet' }, ...people.map((person) => ({ value: person.user!, label: personName(person) }))] },
+    { name: 'supplier_category', label: 'Service to look for', type: 'select', value: task?.supplier_category?.slug, options: services, hint: 'We suggest suppliers for the services your open tasks need.' },
+    { name: 'notes', label: 'Notes (optional)', type: 'textarea', value: task?.notes, maxLength: 2000 },
+  ]
+  return (
+    <ItemDialog
+      title={task ? 'Edit task' : 'Add a task'}
+      fields={fields}
+      isNew={!task}
+      submitLabel={task ? 'Save' : 'Add task'}
+      onSubmit={(values) => task
+        ? change.save(() => updatePlanItem(plan.id, 'tasks', task.id, values), 'Task saved.')
+        : change.save(() => addPlanItem(plan.id, 'tasks', values), 'Task added.')}
+      onDelete={task ? () => change.save(() => removePlanItem(plan.id, 'tasks', task.id), 'Task deleted.') : undefined}
+      deleteLabel="Delete task"
+      onClose={onClose}
+    />
+  )
+}
+
+export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
+  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('all')
+  const [open, setOpen] = useState<PlanTask | 'new' | null>(null)
+  const [ordering, setOrdering] = useState(false)
+  // The box answers at once on a slow connection; a change that fails goes back by itself.
+  const [ticking, setTicking] = useState('')
+  const groups = new Map<string, PlanTask[]>()
+  for (const task of plan.tasks) groups.set(task.category, [...(groups.get(task.category) ?? []), task])
+  const shown = (task: PlanTask) => filter === 'all' || (filter === 'done') === (task.completed_at !== null)
+  const visible = [...groups].map(([name, tasks]) => ({ name, tasks: tasks.filter(shown), all: tasks })).filter((group) => group.tasks.length > 0)
+
+  const move = (task: PlanTask, delta: -1 | 1) => {
+    const group = groups.get(task.category)!.filter(shown).map((entry) => entry.id)
+    const ids = moveInGroup(plan.tasks.map((entry) => entry.id), group, task.id, delta)
+    change.apply(() => reorderPlanItems(plan.id, 'tasks', ids), `"${task.title}" moved ${delta < 0 ? 'up' : 'down'}.`)
+  }
+
+  return (
+    <div>
+      <TabHeader title="Checklist" text={canEdit ? 'Start with these common tasks, then change them to fit your event.' : undefined}>
+        {canEdit && <>
+          {plan.tasks.length > 1 && <Button type="button" variant="outline" size="lg" aria-pressed={ordering} onClick={() => setOrdering(!ordering)}>{ordering ? 'Done ordering' : 'Change order'}</Button>}
+          <Button type="button" size="lg" onClick={() => setOpen('new')}><PlusIcon aria-hidden="true" /> Add task</Button>
+        </>}
+      </TabHeader>
+      {plan.tasks.length > 0 && <div className="mt-6 max-w-xl"><Progress {...plan.progress} /></div>}
+      {plan.tasks.length > 0 && (
+        <div role="group" aria-label="Show tasks" className="mt-5 flex flex-wrap gap-2">
+          {FILTERS.map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+              {label} ({key === 'all' ? plan.progress.total : key === 'done' ? plan.progress.done : plan.progress.total - plan.progress.done})
+            </button>
+          ))}
+        </div>
+      )}
+      {plan.tasks.length === 0 ? <Empty><p>This checklist is empty.</p></Empty>
+        : visible.length === 0 ? <Empty><p>{filter === 'done' ? 'No tasks are done yet.' : 'Everything is done.'}</p></Empty> : (
+        <div className="mt-6 grid gap-8">
+          {visible.map((group) => (
+            <section key={group.name} aria-label={group.name}>
+              <h3 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold"><span className="min-w-0 break-words">{group.name}</span> <span className="text-sm font-normal text-muted-foreground">{group.all.filter((task) => task.completed_at).length} of {group.all.length} done</span></h3>
+              <ul className="mt-2 divide-y divide-border border-y border-border">
+                {group.tasks.map((task, i) => (
+                  <li key={task.id} className="flex items-start gap-2 py-2">
+                    <label className="flex min-h-11 min-w-0 flex-1 items-start gap-3 py-1.5">
+                      <input
+                        type="checkbox"
+                        checked={(task.completed_at !== null) !== (change.busy && ticking === task.id)}
+                        disabled={!canEdit || change.busy}
+                        onChange={() => {
+                          setTicking(task.id)
+                          change.apply(() => updatePlanItem(plan.id, 'tasks', task.id, { completed: !task.completed_at }), task.completed_at ? 'Task reopened.' : 'Task done.')
+                        }}
+                        className="mt-0.5 size-5 shrink-0 accent-primary"
+                      />
+                      <span className="min-w-0">
+                        <span className={`block break-words ${task.completed_at ? 'text-muted-foreground line-through' : ''}`}>{task.title}</span>
+                        <TaskMeta task={task} />
+                        {task.notes && <span className="mt-1 block text-sm break-words whitespace-pre-line text-muted-foreground">{task.notes}</span>}
+                      </span>
+                    </label>
+                    {canEdit && (ordering ? <>
+                      <Button type="button" variant="ghost" className="size-11 px-0" disabled={i === 0 || change.busy} aria-label={`Move "${task.title}" up`} onClick={() => move(task, -1)}><ArrowUpIcon aria-hidden="true" /></Button>
+                      <Button type="button" variant="ghost" className="size-11 px-0" disabled={i === group.tasks.length - 1 || change.busy} aria-label={`Move "${task.title}" down`} onClick={() => move(task, 1)}><ArrowDownIcon aria-hidden="true" /></Button>
+                    </> : <Button type="button" variant="ghost" className="h-11 px-3" aria-label={`Edit "${task.title}"`} onClick={() => setOpen(task)}>Edit</Button>)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+      {open && <TaskDialog plan={plan} task={open === 'new' ? null : open} change={change} onClose={() => setOpen(null)} />}
+    </div>
+  )
+}

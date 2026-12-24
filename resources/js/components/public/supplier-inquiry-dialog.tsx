@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import type { Plan } from '@/lib/event-plans'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
 import { withFieldMessage } from '@/lib/auth/form-errors'
@@ -18,6 +19,8 @@ type Props = {
   interest?: string
   /** Gets focus on close when the button that opened the form is gone by then (it sat in another dialog). */
   returnTo?: HTMLElement | null
+  /** Sent from an event plan: its details are filled in and the plan remembers the inquiry. */
+  plan?: Plan
   onClose: () => void
 }
 
@@ -46,7 +49,7 @@ function messengerLinkWithText(url: string, build: (notes: string) => string, no
 /** What was typed, per account and supplier, so closing the form by accident loses nothing. In memory only: a reload clears it. */
 const drafts = new Map<string, Record<string, string>>()
 
-export function SupplierInquiryDialog({ supplier, interest, returnTo, onClose }: Props) {
+export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onClose }: Props) {
   const queryClient = useQueryClient()
   // Signed-in customers start with their account name, email and mobile (WP-2.6); they can edit them.
   const { data: account } = useMe()
@@ -58,7 +61,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, onClose }:
   ]
     .filter((item, index, all) => all.findIndex((other) => other.key === item.key) === index)
     .map((item, _, all) => ({ ...item, clash: all.some((other) => other.name === item.name && other.kind !== item.kind) }))
-  const draftKey = `${account?.id ?? 'guest'}:${supplier.slug}`
+  const draftKey = `${account?.id ?? 'guest'}:${supplier.slug}${plan ? `:${plan.id}` : ''}`
   const draft = drafts.get(draftKey) ?? {}
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -68,6 +71,10 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, onClose }:
   const [messengerUrl, setMessengerUrl] = useState('')
   const [spamBlocked, setSpamBlocked] = useState(false)
   const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
+  // The plan's event type or town can be missing from the supplier's own lists; the supplier can still say yes.
+  const withPlans = (list: { slug: string; name: string }[], own?: { slug: string; name: string } | null) => (!own || list.some((item) => item.slug === own.slug) ? list : [...list, own])
+  const eventTypes = withPlans(supplier.event_types, plan?.event_type)
+  const places = withPlans(supplier.service_areas, plan?.location)
   const saved = messengerUrl !== '' && !spamBlocked
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -95,6 +102,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, onClose }:
         ...(value('budget') ? { budget: Number(value('budget')) } : {}),
         ...(picked ? { interest: picked.name } : {}),
         ...(value('message') ? { message: value('message') } : {}),
+        ...(plan && me ? { event_plan: plan.id } : {}),
         consent: true,
       })
       void queryClient.invalidateQueries({ queryKey: myInquiriesKey }) // the customer's own list, flagged ones included
@@ -113,9 +121,9 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, onClose }:
         email: value('contact_email'),
         mobile: value('contact_mobile'),
         interest: picked ? (picked.clash ? `${picked.name} (${picked.kind}, ${picked.price})` : picked.name) : '',
-        eventType: supplier.event_types.find((item) => item.slug === value('event_type'))?.name ?? value('event_type'),
+        eventType: eventTypes.find((item) => item.slug === value('event_type'))?.name ?? value('event_type'),
         eventDate: value('event_date'),
-        location: supplier.service_areas.find((item) => item.slug === value('location'))?.name ?? value('location'),
+        location: places.find((item) => item.slug === value('location'))?.name ?? value('location'),
         guests: value('guest_count'),
         budget: value('budget'),
         message,
@@ -226,22 +234,22 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, onClose }:
                 <input name="contact_mobile" type="tel" maxLength={20} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
               </label>
               <label className={labelClass}>Event type
-                <select name="event_type" defaultValue={draft.event_type ?? ''} className={fieldClass}>
+                <select name="event_type" defaultValue={draft.event_type ?? plan?.event_type.slug ?? ''} className={fieldClass}>
                   <option value="">Select event type</option>
-                  {supplier.event_types.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+                  {eventTypes.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
               </label>
               <label className={labelClass}>Event date
-                <input name="event_date" type="date" defaultValue={draft.event_date ?? ''} min={today} className={fieldClass} />
+                <input name="event_date" type="date" defaultValue={draft.event_date ?? (plan?.event_date && plan.event_date >= today ? plan.event_date : '')} min={today} className={fieldClass} />
               </label>
               <label className={labelClass}>Event location
-                <select name="location" defaultValue={draft.location ?? ''} className={fieldClass}>
+                <select name="location" defaultValue={draft.location ?? plan?.location?.slug ?? ''} className={fieldClass}>
                   <option value="">Select location</option>
-                  {supplier.service_areas.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+                  {places.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
               </label>
               <label className={labelClass}>Estimated guests
-                <input name="guest_count" type="number" defaultValue={draft.guest_count ?? ''} min="1" max="65535" className={fieldClass} />
+                <input name="guest_count" type="number" defaultValue={draft.guest_count ?? plan?.guest_count ?? ''} min="1" max="65535" className={fieldClass} />
               </label>
               <label className={labelClass}>Estimated budget (PHP)
                 <input name="budget" type="number" defaultValue={draft.budget ?? ''} min="0" step="0.01" className={fieldClass} />

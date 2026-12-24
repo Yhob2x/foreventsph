@@ -3,6 +3,7 @@
 namespace App\Services\EventPlans;
 
 use App\Enums\EventPlanSupplierStatus;
+use App\Enums\PortfolioItemType;
 use App\Exceptions\ApiException;
 use App\Models\EventPlan;
 use App\Models\EventPlanTemplate;
@@ -112,7 +113,7 @@ class CopyEventPlanTemplateService
             }
         }
 
-        $photos = PortfolioItem::query()->publiclyVisible()->whereKey(array_filter(array_column($snapshot['inspirations'], 'portfolio_item_id')))->pluck('id')->flip();
+        $photos = PortfolioItem::query()->publiclyVisible()->where('item_type', PortfolioItemType::Image)->whereKey(array_filter(array_column($snapshot['inspirations'], 'portfolio_item_id')))->pluck('id')->flip();
         foreach ($snapshot['inspirations'] as $i => $entry) {
             if ($entry['portfolio_item_id'] === null || $photos->has($entry['portfolio_item_id'])) {
                 $plan->inspirations()->make()->forceFill([

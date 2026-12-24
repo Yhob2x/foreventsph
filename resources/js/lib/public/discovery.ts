@@ -91,6 +91,8 @@ export type PublicInquiryInput = {
   budget?: number
   interest?: string
   message?: string
+  /** The customer's event plan it is sent from (WP-6.1); the supplier does not see it. */
+  event_plan?: string
   consent: true
 }
 export async function submitPublicInquiry(slug: string, input: PublicInquiryInput) {
