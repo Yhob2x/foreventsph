@@ -10,9 +10,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Auth\GoogleSignInRequest;
 use App\Http\Resources\MeResource;
 use App\Models\User;
+use App\Services\Moderation\ModerationActionService;
 use App\Support\Auth\GoogleIdToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -45,7 +47,7 @@ class GoogleSignInController extends Controller
                 throw new ApiException(403, 'ACCOUNT_DELETED', 'This account was deleted. Contact foreventsPh support if you think this is a mistake.');
             }
             if ($user->status !== UserStatus::Active) {
-                throw ApiException::accountSuspended();
+                throw $this->suspended($user, $google['sub']);
             }
             if ($user->google_id === null) {
                 // Google has verified that this person owns the email address.
@@ -90,5 +92,16 @@ class GoogleSignInController extends Controller
         $user->forceFill(['last_login_at' => now()])->save();
 
         return MeResource::make($user->load(['roles', 'suppliers']))->response()->setStatusCode($created ? 201 : 200);
+    }
+
+    /** Google just confirmed who this is, so they may read why, and ask for a review without a session (BR-317). */
+    private function suspended(User $user, string $googleId): ApiException
+    {
+        $decision = in_array($user->google_id, [null, $googleId], true) ? app(ModerationActionService::class)->forAccount($user) : null;
+
+        return $decision === null ? ApiException::accountSuspended() : ApiException::accountSuspended('You can read why below.', [
+            'decision' => ModerationActionService::present($decision),
+            'review_url' => URL::temporarySignedRoute('api.v1.account-reviews.store', now()->addHour(), ['action' => $decision->ulid], absolute: false),
+        ]);
     }
 }

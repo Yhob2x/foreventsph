@@ -116,6 +116,7 @@ class PageRoutesTest extends TestCase
         $this->get('/admin/users')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/users'));
         $this->get('/admin/best-of')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/best-of'));
         $this->get('/admin/messages')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/messages'));
+        $this->get('/admin/review-requests')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/review-requests'));
         $this->get('/admin/reports')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/reports'));
     }
 }

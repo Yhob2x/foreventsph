@@ -3,7 +3,9 @@
 namespace App\Services\Rankings;
 
 use App\Enums\LocationType;
+use App\Enums\ModerationActionType;
 use App\Enums\UserStatus;
+use App\Exceptions\ApiException;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\AuditLog;
 use App\Models\Location;
@@ -11,6 +13,8 @@ use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
+use App\Notifications\InAppNotice;
+use App\Services\Moderation\ModerationActionService;
 use App\Support\Audit\AuditLogger;
 use App\Support\LocalDate;
 use App\Support\ShareCards\SupplierRankingCard;
@@ -174,14 +178,28 @@ class SupplierRankingService
         Cache::forever('rankings:generation', self::generation() + 1);
     }
 
-    /** Leave a business out of every ranking (true) or bring it back (false), with a reason; audited. */
+    /** Leave a business out of every ranking (true) or bring it back (false), with a reason the supplier reads; audited. */
     public function exclude(Supplier $supplier, User $admin, bool $excluded, ?string $reason): void
     {
-        $supplier->forceFill([
-            'rankings_excluded_at' => $excluded ? now() : null,
-            'rankings_exclusion_reason' => $excluded ? $reason : null,
-        ])->saveQuietly();
-        app(AuditLogger::class)->record($excluded ? 'ranking.supplier_excluded' : 'ranking.supplier_restored', $admin, $supplier, reason: $reason);
+        DB::transaction(function () use ($supplier, $admin, $excluded, $reason) {
+            $locked = Supplier::query()->whereKey($supplier->id)->lockForUpdate()->firstOrFail();
+            if (($locked->rankings_excluded_at !== null) === $excluded) {
+                throw new ApiException(409, 'RANKING_UNCHANGED', 'Another admin already did this. Reload the page.');
+            }
+            $locked->forceFill([
+                'rankings_excluded_at' => $excluded ? now() : null,
+                'rankings_exclusion_reason' => $excluded ? $reason : null,
+            ])->saveQuietly();
+            app(AuditLogger::class)->record($excluded ? 'ranking.supplier_excluded' : 'ranking.supplier_restored', $admin, $locked, reason: $reason);
+            $decisions = app(ModerationActionService::class);
+            if ($excluded) {
+                $decisions->record(ModerationActionType::RankingsExcluded, ['supplier_id' => $locked->id], $admin, (string) $reason);
+                InAppNotice::toSupplier($locked, 'ranking.supplier_excluded', 'Left out of rankings', "{$locked->name} no longer appears in public rankings. The reason is on your dashboard.", '');
+            } else {
+                $decisions->lift([ModerationActionType::RankingsExcluded], ['supplier_id' => $locked->id]);
+                InAppNotice::toSupplier($locked, 'ranking.supplier_restored', 'Back in rankings', "{$locked->name} can appear in public rankings again.", '');
+            }
+        });
         self::forgetCached();
         Storage::disk('local')->deleteDirectory("share-cards/rankings/{$supplier->ulid}");
     }

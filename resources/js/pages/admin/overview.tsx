@@ -8,6 +8,7 @@ const QUEUES = [
   { to: '/admin/verifications', title: 'Verification review', text: 'Check the evidence suppliers send that their business is real.' },
   { to: '/admin/publication-review', title: 'Publication review', text: 'Review profiles and photos before they appear publicly.' },
   { to: '/admin/reports', title: 'Reports', text: 'Photos and profiles visitors reported for review.' },
+  { to: '/admin/review-requests', title: 'Review requests', text: 'Suppliers who ask you to look at a decision again.' },
   { to: '/admin/event-requests', title: 'Event requests', text: 'Follow up with customers, by hand when nothing matched.' },
   { to: '/admin/payments', title: 'Payments', text: 'Confirm or reject the plan payments suppliers sent.' },
 ]

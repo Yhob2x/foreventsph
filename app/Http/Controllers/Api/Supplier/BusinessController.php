@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Supplier\StoreSupplierBusinessRequest;
 use App\Http\Requests\Supplier\UpdateSupplierProfileRequest;
 use App\Http\Resources\Supplier\SupplierBusinessResource;
+use App\Models\ModerationAction;
 use App\Models\Supplier;
 use App\Policies\SupplierPolicy;
+use App\Services\Moderation\ModerationActionService;
 use App\Services\Suppliers\SupplierProfileService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -61,6 +63,17 @@ class BusinessController extends Controller
         $this->profiles->update($supplier, $request->user(), $request->profileData());
 
         return $this->resource($request, $supplier->refresh())->response();
+    }
+
+    /** Asks an admin to review a decision about this business (BR-317). Also while it is suspended; the owner only, once per decision. */
+    public function askReview(Request $request, Supplier $supplier, string $action, ModerationActionService $decisions): JsonResponse
+    {
+        Gate::authorize('askReview', $supplier);
+        $data = $request->validate(['message' => ['required', 'string', 'min:10', 'max:2000']]);
+        $decision = ModerationAction::query()->where('supplier_id', $supplier->id)->where('ulid', $action)->firstOrFail();
+        $decisions->appeal($decision, $request->user(), trim($data['message']));
+
+        return $this->resource($request, $supplier)->response();
     }
 
     /** Soft delete, owner only; the owner must type the business name to confirm. */

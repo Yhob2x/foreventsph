@@ -18,15 +18,17 @@ import { formatDate, humanize } from '@/lib/admin/format'
 import {
   adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, moderatePhoto, setBadgeRevoked, setCurated, type SupplierReviewDetail,
 } from '@/lib/admin/review-api'
+import { reviewRequestsKey } from '@/lib/admin/review-requests-api'
 import { packagePrice } from '@/lib/format/price'
+import { cn } from '@/lib/utils'
 
 type Action = 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate'
 const ACTION: Record<Action, { label: string; text: string; done: string }> = {
   publish: { label: 'Publish supplier', text: 'The profile becomes public. You can add a note for the audit log.', done: 'Supplier published.' },
-  unpublish: { label: 'Unpublish', text: 'The profile goes offline and the supplier is told. Only admins see this reason; use Message suppliers to explain it.', done: 'Supplier unpublished.' },
-  reject: { label: 'Reject submission', text: 'The supplier is told that changes are needed. Only admins see this reason; use Message suppliers to explain what to change.', done: 'Submission rejected.' },
-  suspend: { label: 'Suspend', text: 'The whole profile goes offline and the supplier is told. Only admins see this reason; use Message suppliers to explain it.', done: 'Supplier suspended.' },
-  reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The profile stays offline until you publish it. Only admins see this reason.', done: 'Supplier reinstated.' },
+  unpublish: { label: 'Unpublish', text: 'The profile goes offline. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier unpublished.' },
+  reject: { label: 'Reject submission', text: 'The supplier reads this reason, so say what to change before they submit again.', done: 'Submission rejected.' },
+  suspend: { label: 'Suspend', text: 'The whole profile goes offline and cannot be edited. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier suspended.' },
+  reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The profile stays offline until you publish it. The supplier reads this reason, so do not name who reported it.', done: 'Supplier reinstated.' },
 }
 const COLUMNS = [
   { label: 'Business' }, { label: 'Category' }, { label: 'Area' }, { label: 'Profile', align: 'right' as const },
@@ -65,6 +67,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
     onSettled: () => {
       void client.invalidateQueries({ queryKey: adminSuppliersKey })
       void client.invalidateQueries({ queryKey: adminBestOfKey })
+      void client.invalidateQueries({ queryKey: reviewRequestsKey })
     },
   })
   // Remove a badge, or give it back, with a reason (recognition audit R-2, D-7).
@@ -72,8 +75,14 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   const revoke = useMutation({
     mutationFn: ({ key, revoked, reason }: { key: string; revoked: boolean; reason: string }) => setBadgeRevoked(data.id, key, revoked, reason),
     onSuccess: () => setBadge(null),
-    onSettled: () => void client.invalidateQueries({ queryKey: adminSuppliersKey }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: adminSuppliersKey })
+      void client.invalidateQueries({ queryKey: reviewRequestsKey })
+    },
   })
+  // A review request about one photo links to it (O-05).
+  const [params] = useSearchParams()
+  const asked = params.get('photo')
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [])
   const hidden = data.missing_for_visibility.length > 0
@@ -118,7 +127,8 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         {data.portfolio.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">No photos uploaded.</p> : (
           <ul className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
             {data.portfolio.map((photo, index) => (
-              <li key={photo.id ?? index} className="flex flex-col text-sm">
+              <li key={photo.id ?? index} className={cn('flex flex-col text-sm', asked && photo.id === asked && 'rounded outline-2 outline-offset-4 outline-brand')}>
+                {asked && photo.id === asked && <p className="mb-1 font-semibold">Review requested</p>}
                 <div className="aspect-[4/3] overflow-hidden rounded bg-muted">
                   {photo.thumb_url
                     ? <img src={photo.thumb_url} alt={photo.alt_text ?? photo.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="size-full object-cover" />
@@ -146,7 +156,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
 
       <div className="border-t border-border pt-5">
         <h3 className="font-semibold">Badges</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Earned from the profile&apos;s data. Remove one only when it misleads customers; the reason goes in the audit log.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Earned from the profile&apos;s data. Remove one only when it misleads customers; the supplier reads your reason.</p>
         <ul className="mt-3 grid gap-2 text-sm">
           {data.badges.map((item) => (
             <li key={item.key} className="flex flex-wrap items-center gap-2">
@@ -181,7 +191,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
           <span className="mb-1 block font-medium text-foreground">{data.name}{photo?.caption && `: ${photo.caption}`}</span>
           {photo?.action === 'restore'
             ? 'It shows again on the profile and in the feed, unless the supplier hid it. The supplier is told. Only admins see this reason.'
-            : 'It disappears from the profile and the feed. The supplier is told it was removed. Only admins see this reason. You can restore it.'}
+            : 'It disappears from the profile and the feed. You can restore it. The supplier reads this reason and can ask for a review, so do not name who reported it.'}
         </>}
         label="Reason"
         confirmLabel={photo?.action === 'restore' ? 'Restore' : 'Remove'}
@@ -197,7 +207,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         description={<>
           <span className="mb-1 block font-medium text-foreground">{data.name}: {badge?.label}</span>
           {badge?.revoked ? 'The badge shows again whenever the profile meets its rule.' : 'The badge stops showing on the profile and cards, even while the profile meets its rule. You can restore it.'}
-          {' Only admins see this reason.'}
+          {badge?.revoked ? ' The supplier is told. Only admins see this reason.' : ' The supplier reads this reason and can ask for a review, so do not name who reported it.'}
         </>}
         label="Reason"
         confirmLabel={badge?.revoked ? 'Restore' : 'Remove'}
@@ -233,11 +243,16 @@ export function AdminPublicationQueuePage() {
       setPending(null)
       setDone(ACTION[action].done)
     },
-    onSettled: () => void client.invalidateQueries({ queryKey: adminSuppliersKey }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: adminSuppliersKey })
+      // Undoing a decision closes its review request (BR-317).
+      void client.invalidateQueries({ queryKey: reviewRequestsKey })
+    },
   })
   /** Opening a record or a page adds a history entry, so Back works; a filter replaces it and starts at page 1. */
   const go = (changes: Record<string, string>, options?: { replace: boolean }) => {
     const next = new URLSearchParams(params)
+    next.delete('photo')
     Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)))
     setParams(next, options)
     setDone('')

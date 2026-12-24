@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Penalty reasons and review requests (branch `penalty-reasons`)
+
+- **O-05 (owner decision, BR-316):** a supplier reads why on the dashboard when a business is rejected, unpublished or suspended, a photo or badge is removed, or it is left out of rankings. A suspended person reads why when they try to sign in with Google.
+- **New notices:** badge removed or given back, left out of rankings or back in, account reinstated, review request answered. The person whose message is removed reads the reason in the notice.
+- **O-05 (owner decision, BR-317):** the owner, or the suspended person, can ask for one review of each decision, also while suspended. A rejected submission is changed and submitted again instead.
+- **Admin:** new page Review requests with a waiting count. Undo the decision on its own page, or keep it with an answer. Dialogs now say who reads the reason. A content report asks for two texts: a note for admins and a reason for the supplier or sender.
+- Reasons written before this change stay hidden, because they were written for admins only.
+- **Fixed on the way:** removing the same badge or excluding the same supplier twice is refused instead of recorded again.
+- **After pulling:** `php artisan migrate` (one new table, `moderation_actions`; nothing existing changes), then `npm run build`.
+
 ## 2026-12-24 - Owner-only contact details and duplicate warning (branch `owner-only-contact`)
 
 - **O-01 (owner decision, BR-030):** only an owner can change the business name, profile link, public email, phone, website and social pages. Editors see these fields as read-only and keep editing the rest, the address included.

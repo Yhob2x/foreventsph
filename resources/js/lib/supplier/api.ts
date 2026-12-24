@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
+import { decisionSchema } from '@/lib/moderation'
 import { threadSummarySchema } from '@/lib/inquiry-thread-summary'
 
 const imageSchema = z.object({ processing_status: z.enum(['pending', 'processing', 'ready', 'failed']), url: z.string().nullable() }).nullable()
@@ -30,6 +31,8 @@ const businessSchema = z.object({
     z.object({ slug: z.string(), name: z.string(), type: z.string(), province: z.string().nullable(), is_active: z.boolean() }),
   ),
   event_types: z.array(z.object({ slug: z.string(), name: z.string() })),
+  /** Decisions by foreventsPh that apply now, with the reason (BR-316). */
+  decisions: z.array(decisionSchema).default([]),
   completeness: z.object({
     score: z.number().int(),
     missing: z.array(z.object({ key: z.string(), label: z.string() })),
@@ -264,6 +267,7 @@ async function call<T>(run: () => Promise<{ data: unknown }>, schema: z.ZodType<
 export const getBusiness = (id: string) => call(() => api.get(base(id)), businessSchema)
 /** The signed-in supplier becomes the owner; the rest of the profile is filled in afterwards. */
 export const createBusiness = (name: string) => call(() => api.post('/supplier/businesses', { name }), businessSchema)
+export const askBusinessReview = (id: string, decision: string, message: string) => call(() => api.post(`${base(id)}/decisions/${decision}/review`, { message }), businessSchema)
 export const updateBusiness = (id: string, input: ProfileInput) => call(() => api.patch(base(id), input), businessSchema)
 
 /** Soft delete, owner only; the server checks the typed name (case and outer spaces ignored). */

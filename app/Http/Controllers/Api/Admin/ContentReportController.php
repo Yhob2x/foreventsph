@@ -72,9 +72,10 @@ class ContentReportController extends Controller
         $data = $request->validate([
             'action' => ['required', Rule::in(['remove_item', 'remove_message', 'suspend_supplier'])],
             'note' => ['required', 'string', 'min:5', 'max:2000'],
+            'shown_reason' => ['required', 'string', 'min:5', 'max:500'],
         ]);
 
-        return $this->resolved($this->reports->act($report, $request->user(), $data['action'], trim($data['note'])));
+        return $this->resolved($this->reports->act($report, $request->user(), $data['action'], trim($data['note']), trim($data['shown_reason'])));
     }
 
     private function resolved(int $count): JsonResponse

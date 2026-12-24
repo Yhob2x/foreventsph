@@ -7,6 +7,7 @@ import { Link, router } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
+import { SignInAlert } from '@/components/moderation/sign-in-alert'
 import { FormField } from '@/components/auth/form-field'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { SubmitButton } from '@/components/auth/submit-button'
@@ -76,7 +77,7 @@ export function SignInPage() {
     return (
       <AuthPage title="Sign in to foreventsPh" intro={<p>Continue with Google. A free account is created the first time.</p>}>
         <div className="grid gap-5">
-          <FormAlert error={error ? toApiError(error) : null} />
+          <SignInAlert error={error ? toApiError(error) : null} />
           <GoogleSignInButton onCredential={(credential) => signIn.mutate(credential)} />
           {signIn.isPending && (
             <p role="status" className="text-sm text-muted-foreground">

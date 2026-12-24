@@ -88,7 +88,7 @@ class FortifyServiceProvider extends ServiceProvider
                 throw ValidationException::withMessages(['email' => 'This account signs in with Google.']);
             }
             if ($user->status !== UserStatus::Active) {
-                throw ApiException::accountSuspended();
+                throw ApiException::accountSuspended('Ask a super admin.');
             }
 
             return $user;

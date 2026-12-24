@@ -22,9 +22,9 @@ const STATUSES: { value: ReportStatus; label: string }[] = [
 ]
 const DECISION: Record<ReportDecision, { title: string; text: string; confirm: string }> = {
   dismiss: { title: 'Dismiss report', text: 'Nothing changes for the supplier. Other open reports on the same target are dismissed too.', confirm: 'Dismiss' },
-  remove_item: { title: 'Remove photo', text: 'The item disappears from the public feed and profile. The supplier sees it marked “Removed by foreventsPh”.', confirm: 'Remove photo' },
-  remove_message: { title: 'Remove message', text: 'Both sides see “Message removed by foreventsPh” instead of the text. The sender is told it was removed, not who reported it.', confirm: 'Remove message' },
-  suspend_supplier: { title: 'Suspend supplier', text: 'The whole profile goes offline and the supplier is told. Only admins see this note.', confirm: 'Suspend supplier' },
+  remove_item: { title: 'Remove photo', text: 'The item disappears from the public feed and profile. The supplier reads the reason you give them and can ask for a review.', confirm: 'Remove photo' },
+  remove_message: { title: 'Remove message', text: 'Both sides see “Message removed by foreventsPh” instead of the text. The sender is told why it was removed, not who reported it.', confirm: 'Remove message' },
+  suspend_supplier: { title: 'Suspend supplier', text: 'The whole profile goes offline. The supplier reads the reason you give them and can ask for a review.', confirm: 'Suspend supplier' },
 }
 const reasonLabel = (value: string) => REPORT_REASONS.find((item) => item.value === value)?.label ?? value
 
@@ -99,7 +99,7 @@ export function AdminReportsPage() {
   const [pending, setPending] = useState<{ report: AdminReport; decision: ReportDecision } | null>(null)
   const [done, setDone] = useState('')
   const decide = useMutation({
-    mutationFn: ({ report, decision, note }: { report: AdminReport; decision: ReportDecision; note: string }) => decideReport(report.id, decision, note),
+    mutationFn: ({ report, decision, note, shown }: { report: AdminReport; decision: ReportDecision; note: string; shown: string }) => decideReport(report.id, decision, note, shown),
     onSuccess: (count) => {
       setPending(null)
       setDone(`Resolved ${count} ${count === 1 ? 'report' : 'reports'}.`)
@@ -134,12 +134,13 @@ export function AdminReportsPage() {
         open={pending !== null}
         title={pending ? DECISION[pending.decision].title : ''}
         description={pending && <>{affected && <span className="mb-1 block font-medium text-foreground">{affected}</span>}{DECISION[pending.decision].text}</>}
-        label="Note"
+        label="Note for admins"
+        shownLabel={!pending || pending.decision === 'dismiss' ? undefined : pending.decision === 'remove_message' ? 'Reason for the sender' : 'Reason for the supplier'}
         confirmLabel={pending ? DECISION[pending.decision].confirm : ''}
         destructive={!!pending && pending.decision !== 'dismiss'}
         pending={decide.isPending}
         error={decide.isError ? toApiError(decide.error) : null}
-        onConfirm={(note) => pending && decide.mutate({ ...pending, note })}
+        onConfirm={(note, shown) => pending && decide.mutate({ ...pending, note, shown })}
         onClose={() => setPending(null)}
       />
     </AdminPage>

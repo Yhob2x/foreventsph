@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Models\ContentReport;
 use App\Models\EventRequest;
 use App\Models\InquiryMessage;
+use App\Models\ModerationAction;
 use App\Models\PortfolioItem;
 use App\Models\SupplierInquiry;
 use App\Models\User;
@@ -52,6 +53,9 @@ class PurgeDeletedAccounts extends Command
                         EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
                         // Reports the user filed stay for moderation history, without who filed them (WP-2.9).
                         ContentReport::query()->where('reporter_user_id', $user->id)->update(['reporter_user_id' => null, 'reporter_email' => null]);
+                        // Decisions about the account go with it; a review the user asked for a business stays, without who asked.
+                        ModerationAction::query()->where('user_id', $user->id)->delete();
+                        ModerationAction::query()->where('appealed_by_user_id', $user->id)->update(['appealed_by_user_id' => null]);
                         $user->notifications()->delete();
                         $user->syncRoles([]);
                         $user->forceFill([

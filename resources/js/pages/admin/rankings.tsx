@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { excludeFromRankings, getRankingReview, rankingReviewKey, restoreToRankings } from '@/lib/admin/rankings-api'
+import { reviewRequestsKey } from '@/lib/admin/review-requests-api'
 
 /**
  * Rankings review (owner request 2026-12-24): sudden jumps in counted appreciations flagged hourly, and businesses left
@@ -30,6 +31,7 @@ export function AdminRankingsPage() {
       setPicked(null)
       setDone(target.action === 'exclude' ? `${target.name} is left out of rankings.` : `${target.name} counts in rankings again.`)
     },
+    onSettled: () => void client.invalidateQueries({ queryKey: reviewRequestsKey }),
   })
   const start = (target: NonNullable<typeof pending>) => {
     decide.reset()
@@ -88,7 +90,7 @@ export function AdminRankingsPage() {
         title={excluding ? 'Leave out of rankings' : 'Restore to rankings'}
         description={<>
           <span className="mb-1 block font-medium text-foreground">{pending?.name}</span>
-          {excluding ? 'It no longer appears in public rankings. Its profile and search results do not change.' : 'It can appear in public rankings again.'} Only admins see this reason.
+          {excluding ? 'It no longer appears in public rankings. Its profile and search results do not change. The supplier reads this reason and can ask for a review, so do not name who reported it.' : 'It can appear in public rankings again. The supplier is told. Only admins see this reason.'}
         </>}
         label="Reason"
         maxLength={500}

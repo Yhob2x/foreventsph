@@ -50,7 +50,9 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
   if (counts.inquiries > 0) steps.push({ key: 'inquiries', title: plural(counts.inquiries, 'new inquiry', 'new inquiries'), text: 'Reply soon while the customer is still choosing.', tab: '/inquiries' })
   if (counts.leads > 0) steps.push({ key: 'leads', title: plural(counts.leads, 'new lead', 'new leads'), text: 'Customers planning an event that fits your services.', tab: '/leads' })
   // A suspended business cannot be edited (BR-049), so no other step would work.
-  if (business.status === 'suspended') return [{ key: 'suspended', title: 'Your business is suspended', text: 'Customers cannot see it and it cannot be edited. Contact foreventsPh support.' }, ...steps]
+  // The dashboard shows a decision with its reason above these steps; older ones have none.
+  const explained = business.decisions.some((decision) => decision.type === `business_${business.status}`)
+  if (business.status === 'suspended') return explained ? steps : [{ key: 'suspended', title: 'Your business is suspended', text: 'Customers cannot see it and it cannot be edited. Contact foreventsPh support.' }, ...steps]
 
   const { score } = business.completeness
   const missing = missingItems(business)
@@ -58,7 +60,7 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
   if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: missingItemTab(missing[0].key) })
 
   if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'An admin checks it before it is published. You can keep editing.' })
-  if (business.status === 'unpublished') steps.push({ key: 'publish', title: 'Your profile is offline', text: 'foreventsPh took it offline. Only an admin can publish it again; contact foreventsPh support.' })
+  if (business.status === 'unpublished' && !explained) steps.push({ key: 'publish', title: 'Your profile is offline', text: 'foreventsPh took it offline. Only an admin can publish it again; contact foreventsPh support.' })
 
   // Only the owner can send evidence (SupplierVerificationService::submit), so an editor gets the news without a link.
   const owner = business.role === 'owner'

@@ -167,6 +167,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         </p>
       )}
       <p className="mt-2 text-sm text-muted-foreground">{businessStatusLabel(data.status)}</p>
+      {data.decisions.some((decision) => decision.type === `business_${data.status}`) && <Link href={`/supplier/${data.slug}/dashboard`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-strong underline">See the reason</Link>}
       <ul className="mt-5 grid gap-1">
         {data.tagline ? <InfoRow icon={<QuoteIcon />}>{data.tagline}</InfoRow> : <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
         {main ? <InfoRow icon={<TagIcon />}>{main.name}</InfoRow> : <AddRow icon={<TagIcon />} label="Add main category" onClick={() => edit('categories')} />}

@@ -22,9 +22,10 @@ class ApiException extends RuntimeException
         parent::__construct($message);
     }
 
-    public static function accountSuspended(): self
+    /** @param  array<string, mixed>  $details  the decision and how to ask for a review, only after the person proved who they are */
+    public static function accountSuspended(string $next = 'Contact foreventsPh support if you think this is a mistake.', array $details = []): self
     {
-        return new self(403, 'ACCOUNT_SUSPENDED', 'This account is suspended. Contact foreventsPh support if you think this is a mistake.');
+        return new self(403, 'ACCOUNT_SUSPENDED', "This account is suspended. {$next}", $details);
     }
 
     /** A taxonomy row that suppliers or customer requests still reference cannot be deleted; it can be deactivated. */
@@ -45,7 +46,7 @@ class ApiException extends RuntimeException
 
     public static function supplierSuspended(): self
     {
-        return new self(409, 'SUPPLIER_SUSPENDED', 'This business is suspended, so it cannot be changed. Contact foreventsPh support.');
+        return new self(409, 'SUPPLIER_SUSPENDED', 'This business is suspended, so it cannot be changed. The dashboard shows what you can do.');
     }
 
     /** For customers: the supplier was suspended, without saying so. */

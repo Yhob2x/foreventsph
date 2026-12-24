@@ -10,6 +10,7 @@ use App\Models\EventType;
 use App\Models\FeaturedPlacement;
 use App\Models\LeadDistribution;
 use App\Models\Location;
+use App\Models\ModerationAction;
 use App\Models\MonthlyRanking;
 use App\Models\PortfolioAlbum;
 use App\Models\PortfolioItem;
@@ -39,6 +40,7 @@ class AuditLogController extends Controller
         PortfolioItem::class, PortfolioAlbum::class, SupplierService::class, SupplierPackage::class,
         SupplierVerification::class, SupplierProposal::class, LeadDistribution::class,
         SupplierSubscription::class, SubscriptionPayment::class, FeaturedPlacement::class, EditorialPick::class, ContentReport::class,
+        ModerationAction::class,
     ];
 
     /** Records that have a name of their own. */
@@ -78,6 +80,7 @@ class AuditLogController extends Controller
             $morph->withTrashed()->morphWith([
                 ...array_fill_keys(self::OF_A_SUPPLIER, ['supplier' => fn ($q) => $q->withTrashed()]),
                 SupplierVerificationEvidence::class => ['verification.supplier' => fn ($q) => $q->withTrashed()],
+                ModerationAction::class => ['supplier' => fn ($q) => $q->withTrashed(), 'user'],
             ]);
         }])->paginate(50)->through(fn (AuditLog $log, int $index) => [
             'row_ref' => hash('sha256', implode('|', [
@@ -112,6 +115,9 @@ class AuditLogController extends Controller
     private function subject(AuditLog $log): ?string
     {
         $record = $log->auditable;
+        if ($record instanceof ModerationAction && $record->supplier_id === null) {
+            return $record->user?->name;
+        }
         if ($record !== null && in_array($record::class, self::OF_A_SUPPLIER, true)) {
             // Raw attributes: reading a column the model does not have throws outside production.
             $columns = $record->getAttributes();

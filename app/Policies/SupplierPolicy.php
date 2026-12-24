@@ -47,6 +47,12 @@ class SupplierPolicy
         return $this->ownerOnly($user, $supplier, 'Only the owner of this business can change its plan.');
     }
 
+    /** Asking an admin to review a decision about the business (BR-317). */
+    public function askReview(User $user, Supplier $supplier): Response
+    {
+        return $this->ownerOnly($user, $supplier, 'Only the owner of this business can ask for a review.');
+    }
+
     /** Inviting, removing, transferring ownership and reading the team activity log. */
     public function manageTeam(User $user, Supplier $supplier): Response
     {

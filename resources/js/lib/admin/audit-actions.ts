@@ -23,6 +23,8 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'inquiry_message.removed': 'Inquiry message removed',
   'lead.contact_shared': 'Customer contact shared',
   'lead.declined': 'Lead declined',
+  'moderation.review_refused': 'Review request answered, decision kept',
+  'moderation.review_requested': 'Review of a decision requested',
   'payment.confirmed': 'Payment confirmed',
   'payment.refunded': 'Payment refunded',
   'payment.rejected': 'Payment rejected',

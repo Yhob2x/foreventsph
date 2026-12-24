@@ -130,6 +130,10 @@ foreach (['desktop', 'phone'] as $project) {
     $payer = $supplier(['slug' => "billing-{$project}", 'name' => $project === 'desktop' ? 'Sample Lights Desktop' : 'Sample Lights Phone'], true);
     $users["payer-{$project}"] = $user("payer-{$project}@example.test", "Test Payer {$project}", 'supplier');
     $payer->members()->attach($users["payer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+    // E2E-18: a published business the admin suspends; its owner asks for a review.
+    $reviewed = $supplier(['slug' => "reviewed-{$project}", 'name' => $project === 'desktop' ? 'Sample Florals Desktop' : 'Sample Florals Phone', 'facebook_url' => "https://www.facebook.com/example.reviewed.{$project}"], true);
+    $users["reviewed-{$project}"] = $user("reviewed-{$project}@example.test", "Test Florist {$project}", 'supplier');
+    $reviewed->members()->attach($users["reviewed-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
     // WP-2.17: a published business that credits Rival Studio on an event album; one per project.
     $users["crediter-{$project}"] = $user("crediter-{$project}@example.test", "Test Crediter {$project}", 'supplier');
     $crediters[$project]->members()->attach($users["crediter-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);

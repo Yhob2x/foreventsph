@@ -88,7 +88,7 @@ describe('Admin Reports page (WP-2.11)', () => {
     vi.mocked(adminReports.decideReport).mockResolvedValue(2)
   })
 
-  it('lists a report and removes the photo with a note', async () => {
+  it('lists a report and removes the photo with a note and a reason for the supplier', async () => {
     const user = userEvent.setup()
     renderRoute('/admin/reports')
     expect(await screen.findByText('owner@example.test', { exact: false })).toBeInTheDocument()
@@ -99,12 +99,13 @@ describe('Admin Reports page (WP-2.11)', () => {
     await user.click(screen.getByRole('button', { name: 'Remove photo' }))
     const dialog = await screen.findByRole('dialog', { name: 'Remove photo' })
     const confirm = within(dialog).getByRole('button', { name: 'Remove photo' })
-    await user.type(within(dialog).getByLabelText('Note'), 'Copy')
+    await user.type(within(dialog).getByLabelText('Reason for the supplier'), 'Another photographer owns this photo.')
+    await user.type(within(dialog).getByLabelText('Note for admins'), 'Copy')
     expect(confirm).toBeDisabled()
-    await user.type(within(dialog).getByLabelText('Note'), 'right confirmed')
+    await user.type(within(dialog).getByLabelText('Note for admins'), 'right confirmed')
     await user.click(confirm)
 
-    expect(adminReports.decideReport).toHaveBeenCalledWith('01jreport00000000000000001', 'remove_item', 'Copyright confirmed')
+    expect(adminReports.decideReport).toHaveBeenCalledWith('01jreport00000000000000001', 'remove_item', 'Copyright confirmed', 'Another photographer owns this photo.')
     expect(await screen.findByText('Resolved 2 reports.')).toBeInTheDocument()
   })
 
@@ -112,9 +113,9 @@ describe('Admin Reports page (WP-2.11)', () => {
     const user = userEvent.setup()
     renderRoute('/admin/reports')
     await user.click(await screen.findByRole('button', { name: 'Dismiss' }))
-    await user.type(within(await screen.findByRole('dialog', { name: 'Dismiss report' })).getByLabelText('Note'), 'Licensed photo')
+    await user.type(within(await screen.findByRole('dialog', { name: 'Dismiss report' })).getByLabelText('Note for admins'), 'Licensed photo')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Dismiss' }))
-    await waitFor(() => expect(adminReports.decideReport).toHaveBeenCalledWith('01jreport00000000000000001', 'dismiss', 'Licensed photo'))
+    await waitFor(() => expect(adminReports.decideReport).toHaveBeenCalledWith('01jreport00000000000000001', 'dismiss', 'Licensed photo', ''))
 
     await user.click(await screen.findByRole('button', { name: 'Suspend supplier' }))
     const dialog = await screen.findByRole('dialog', { name: 'Suspend supplier' })
@@ -160,8 +161,10 @@ describe('Admin Reports page (WP-2.11)', () => {
 
     await user.click(within(fromSupplier).getByRole('button', { name: 'Remove message' }))
     const dialog = await screen.findByRole('dialog', { name: 'Remove message' })
-    await user.type(within(dialog).getByLabelText('Note'), 'Abusive words')
+    await user.type(within(dialog).getByLabelText('Note for admins'), 'Abusive words')
+    expect(within(dialog).getByRole('button', { name: 'Remove message' })).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Reason for the sender'), 'Keep messages polite')
     await user.click(within(dialog).getByRole('button', { name: 'Remove message' }))
-    await waitFor(() => expect(adminReports.decideReport).toHaveBeenCalledWith('r1', 'remove_message', 'Abusive words'))
+    await waitFor(() => expect(adminReports.decideReport).toHaveBeenCalledWith('r1', 'remove_message', 'Abusive words', 'Keep messages polite'))
   })
 })

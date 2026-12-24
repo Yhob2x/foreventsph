@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
+import { SignInAlert } from '@/components/moderation/sign-in-alert'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { TermsCheckbox } from '@/components/auth/terms-checkbox'
 import { Button } from '@/components/ui/button'
@@ -100,7 +101,7 @@ export function SupplierInvitePage({ token }: { token: string }) {
           </form>
         ) : (
           <>
-            <FormAlert error={signInError} />
+            <SignInAlert error={signInError} />
             <GoogleSignInButton onCredential={(credential) => signIn.mutate(credential)} />
             {signIn.isPending && <p role="status" className="text-sm text-muted-foreground">Signing in…</p>}
           </>

@@ -19,12 +19,14 @@ use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolio
 use App\Http\Controllers\Api\Admin\PortfolioModerationController as AdminPortfolioModerationController;
 use App\Http\Controllers\Api\Admin\PromoCollectionController as AdminPromoCollectionController;
 use App\Http\Controllers\Api\Admin\PromoTemplateController as AdminPromoTemplateController;
+use App\Http\Controllers\Api\Admin\ReviewRequestController as AdminReviewRequestController;
 use App\Http\Controllers\Api\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierRankingController as AdminSupplierRankingController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
+use App\Http\Controllers\Api\Auth\AccountReviewController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\GoogleSignInController;
 use App\Http\Controllers\Api\FavoriteController;
@@ -119,6 +121,10 @@ Route::prefix('v1')
         // Content reports (WP-2.11): guests or signed-in users, publicly visible targets only.
         Route::post('/reports', [ContentReportController::class, 'store'])->middleware('throttle:reports')->name('reports.store');
 
+        // A suspended person has no session; the signed link comes from their Google sign-in attempt (BR-317).
+        Route::post('/account-reviews/{action:ulid}', AccountReviewController::class)
+            ->middleware(['signed:relative', 'throttle:10,1'])->name('account-reviews.store');
+
         // Public taxonomy (M03, M04). Inactive rows are never returned.
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
         Route::get('/categories/{category:slug}', [CategoryController::class, 'show'])->name('categories.show');
@@ -182,6 +188,7 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}', [BusinessController::class, 'show'])->name('show');
                 Route::patch('/{supplier:ulid}', [BusinessController::class, 'update'])->name('update');
                 Route::delete('/{supplier:ulid}', [BusinessController::class, 'destroy'])->name('destroy');
+                Route::post('/{supplier:ulid}/decisions/{action}/review', [BusinessController::class, 'askReview'])->middleware('throttle:10,1')->name('decisions.review');
                 Route::put('/{supplier:ulid}/categories', BusinessSelectionController::class)
                     ->defaults('selection', 'categories')->name('categories');
                 Route::put('/{supplier:ulid}/service-areas', BusinessSelectionController::class)
@@ -374,6 +381,9 @@ Route::prefix('v1')
                 // Take one photo or video down, or undo that (M33).
                 Route::post('/portfolio/{item:ulid}/remove', [AdminPortfolioModerationController::class, 'remove'])->name('portfolio.remove');
                 Route::post('/portfolio/{item:ulid}/restore', [AdminPortfolioModerationController::class, 'restore'])->name('portfolio.restore');
+                // Requests to review a decision (O-05, BR-317). Requests about an account also need `users.manage`.
+                Route::get('/review-requests', [AdminReviewRequestController::class, 'index'])->name('review-requests.index');
+                Route::post('/review-requests/{action:ulid}/refuse', [AdminReviewRequestController::class, 'refuse'])->name('review-requests.refuse');
                 // Content reports (WP-2.11).
                 Route::get('/reports', [AdminContentReportController::class, 'index'])->name('reports.index');
                 Route::get('/reports/{report:ulid}/message', [AdminContentReportController::class, 'message'])->name('reports.message');

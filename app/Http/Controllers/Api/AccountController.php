@@ -14,13 +14,16 @@ use App\Models\ContentReport;
 use App\Models\EventRequest;
 use App\Models\InquiryMessage;
 use App\Models\LeadDistribution;
+use App\Models\ModerationAction;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Services\Moderation\ModerationActionService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -169,6 +172,21 @@ class AccountController extends Controller
                     'status' => $report->status->value,
                     'reported_at' => $report->created_at?->toIso8601String(),
                 ])->values()->all(),
+            // Decisions about the account, and the reviews this user asked for (BR-316, BR-317).
+            // A person who left the business keeps only their own message.
+            'decisions' => ModerationAction::query()->with(['portfolioItem', 'supplier' => fn ($q) => $q->withTrashed()])
+                ->where(fn ($q) => $q->where('user_id', $user->id)->orWhere('appealed_by_user_id', $user->id))->latest('id')->get()
+                ->map(fn (ModerationAction $action) => $action->supplier_id === null || $user->suppliers->contains('id', $action->supplier_id)
+                    ? [
+                        'supplier' => $action->supplier?->name,
+                        ...Arr::except(ModerationActionService::present($action), 'can_ask_review'),
+                        'ended_at' => $action->lifted_at?->toIso8601String(),
+                    ]
+                    : [
+                        'supplier' => $action->supplier?->name,
+                        'type' => $action->type->value,
+                        'review' => ['message' => $action->appeal, 'sent_at' => $action->appealed_at?->toIso8601String()],
+                    ])->values()->all(),
             'businesses' => $user->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,
                 'name' => $supplier->name,
