@@ -95,6 +95,11 @@ class SupplierRankingService
 
     public const FAIR_ACCOUNT_DAYS = 7;
 
+    /** @var array<string, Collection<int, int>> */
+    private array $scores = [];
+
+    private string $scoresAt = '';
+
     /** One account counts toward at most this many suppliers a week. */
     public const MAX_SUPPLIERS_PER_WEEK = 20;
 
@@ -221,27 +226,29 @@ class SupplierRankingService
                 ->orderBy('name')->get(['id', 'slug', 'name', 'parent_id', 'province_id']);
             $categories = SupplierCategory::query()->active()->orderBy('sort_order')->orderBy('name')->get(['id', 'slug', 'name']);
 
-            $inTown = fn (Supplier $supplier, Location $town) => $supplier->serviceAreas->pluck('id')
-                ->intersect(array_filter([$town->id, $town->parent_id, $town->province_id]))->isNotEmpty();
-            $inCategory = fn (Supplier $supplier, SupplierCategory $category) => $supplier->categories->contains('id', $category->id);
-            $enough = fn (Collection $matching) => $matching->count() >= self::MIN_ELIGIBLE;
-
-            $pairs = [];
-            foreach ($categories as $category) {
-                foreach ($towns as $town) {
-                    if ($enough($suppliers->filter(fn ($s) => $inCategory($s, $category) && $inTown($s, $town)))) {
-                        $pairs[] = ['category' => $category->slug, 'town' => $town->slug];
+            // Counted in one pass over the suppliers, not once per category and town.
+            $inCategory = $inTown = $inBoth = [];
+            foreach ($suppliers as $supplier) {
+                $areas = $supplier->serviceAreas->pluck('id', 'id');
+                $served = $towns->filter(fn (Location $t) => $areas->hasAny([$t->id, $t->parent_id, $t->province_id]))->pluck('id');
+                foreach ($served as $town) {
+                    $inTown[$town] = ($inTown[$town] ?? 0) + 1;
+                }
+                foreach ($supplier->categories->pluck('id')->unique() as $category) {
+                    $inCategory[$category] = ($inCategory[$category] ?? 0) + 1;
+                    foreach ($served as $town) {
+                        $inBoth["{$category}|{$town}"] = ($inBoth["{$category}|{$town}"] ?? 0) + 1;
                     }
                 }
             }
+            $enough = fn (int $count) => $count >= self::MIN_ELIGIBLE;
 
             return [
                 'eligible' => $suppliers->count(),
-                'categories' => $categories->filter(fn ($c) => $enough($suppliers->filter(fn ($s) => $inCategory($s, $c))))
-                    ->map(fn ($c) => $c->only(['slug', 'name']))->values()->all(),
-                'towns' => $towns->filter(fn ($t) => $enough($suppliers->filter(fn ($s) => $inTown($s, $t))))
-                    ->map(fn ($t) => $t->only(['slug', 'name']))->values()->all(),
-                'pairs' => $pairs,
+                'categories' => $categories->filter(fn ($c) => $enough($inCategory[$c->id] ?? 0))->map(fn ($c) => $c->only(['slug', 'name']))->values()->all(),
+                'towns' => $towns->filter(fn ($t) => $enough($inTown[$t->id] ?? 0))->map(fn ($t) => $t->only(['slug', 'name']))->values()->all(),
+                'pairs' => $categories->flatMap(fn ($c) => $towns->filter(fn ($t) => $enough($inBoth["{$c->id}|{$t->id}"] ?? 0))
+                    ->map(fn ($t) => ['category' => $c->slug, 'town' => $t->slug]))->values()->all(),
             ];
         });
     }
@@ -354,7 +361,8 @@ class SupplierRankingService
     private function fair(QueryBuilder $rows, string $supplierColumn): Collection
     {
         // shortcut: de-duplicates weeks in PHP so MySQL and SQLite agree; fine at Negros scale, move to SQL if activity reaches millions of rows.
-        return $rows->join('users as u', 'u.id', '=', 'act.user_id')
+        // One pass with lookups by key: Collection::unique() compares each row with all earlier ones (17 s at 60,000 rows).
+        $activity = $rows->join('users as u', 'u.id', '=', 'act.user_id')
             ->join('suppliers as s', 's.id', '=', $supplierColumn)
             ->whereNull('s.deleted_at')
             ->whereNotNull('u.email_verified_at')
@@ -364,17 +372,26 @@ class SupplierRankingService
                 ->whereColumn('su.supplier_id', $supplierColumn)->whereColumn('su.user_id', 'act.user_id'))
             ->where(fn ($q) => $q->whereNull('s.public_email')->orWhereRaw('LOWER(s.public_email) <> LOWER(u.email)'))
             ->orderBy('act.created_at')->orderBy('act.id')
-            ->get(["{$supplierColumn} as supplier_id", 'act.user_id', 'act.created_at', 'u.created_at as account_created_at'])
-            ->filter(fn ($row) => Carbon::parse($row->account_created_at)->addDays(self::FAIR_ACCOUNT_DAYS)->lte(Carbon::parse($row->created_at)))
-            ->map(fn ($row) => [
-                'supplier_id' => (int) $row->supplier_id,
-                'user_id' => (int) $row->user_id,
-                'week' => Carbon::parse($row->created_at)->tz(LocalDate::TIMEZONE)->startOfWeek(Carbon::MONDAY)->toDateString(),
-            ])
-            ->unique(fn ($row) => "{$row['supplier_id']}|{$row['user_id']}|{$row['week']}")
-            ->groupBy(fn ($row) => "{$row['user_id']}|{$row['week']}")
-            ->flatMap(fn (Collection $week) => $week->take(self::MAX_SUPPLIERS_PER_WEEK))
-            ->values();
+            ->get(["{$supplierColumn} as supplier_id", 'act.user_id', 'act.created_at', 'u.created_at as account_created_at']);
+
+        $counted = $seen = $suppliersInWeek = $weekOfHour = [];
+        foreach ($activity as $row) {
+            if (strtotime($row->account_created_at ?? 'now') + self::FAIR_ACCOUNT_DAYS * 86400 > strtotime($row->created_at)) { // both in UTC
+                continue;
+            }
+            $week = $weekOfHour[substr($row->created_at, 0, 13)] ??= Carbon::parse($row->created_at)->tz(LocalDate::TIMEZONE)->startOfWeek(Carbon::MONDAY)->toDateString();
+            $account = "{$row->user_id}|{$week}";
+            if (isset($seen["{$row->supplier_id}|{$account}"])) {
+                continue;
+            }
+            $seen["{$row->supplier_id}|{$account}"] = true;
+            $suppliersInWeek[$account] = ($suppliersInWeek[$account] ?? 0) + 1;
+            if ($suppliersInWeek[$account] <= self::MAX_SUPPLIERS_PER_WEEK) {
+                $counted[] = ['supplier_id' => (int) $row->supplier_id, 'user_id' => (int) $row->user_id, 'week' => $week];
+            }
+        }
+
+        return collect($counted);
     }
 
     /**
@@ -447,6 +464,23 @@ class SupplierRankingService
     }
 
     /**
+     * Counted activity per supplier. Kept while one request reads several lists (a supplier's own places: up to seven),
+     * for a minute at most and never past forgetCached(), as a queue worker can reuse this object.
+     *
+     * @param  'counted'|'countedSaves'  $kind
+     * @return Collection<int, int>
+     */
+    private function scores(string $kind, int $days): Collection
+    {
+        $at = self::generation().now()->format(':YmdHi');
+        if ($at !== $this->scoresAt) {
+            [$this->scores, $this->scoresAt] = [[], $at];
+        }
+
+        return $this->scores["{$kind}:{$days}"] ??= $this->{$kind}(now()->subDays($days))->countBy('supplier_id');
+    }
+
+    /**
      * Rank the pool. Scores come from SQL; order and the cut are in PHP so ties sort the same on MySQL and SQLite.
      *
      * @param  Builder<Supplier>  $pool
@@ -458,10 +492,10 @@ class SupplierRankingService
         $counted = $saves = collect();
 
         if ($list === 'top') {
-            $counted = $this->counted(now()->subDays(90))->countBy('supplier_id');
+            $counted = $this->scores('counted', 90);
         } elseif ($list === 'most-engaged') {
-            $counted = $this->counted(now()->subDays(30))->countBy('supplier_id');
-            $saves = $this->countedSaves(now()->subDays(30))->countBy('supplier_id');
+            $counted = $this->scores('counted', 30);
+            $saves = $this->scores('countedSaves', 30);
         } elseif ($list === 'most-viewed') {
             $query->addSelect('suppliers.views_30d as score');
         } else {

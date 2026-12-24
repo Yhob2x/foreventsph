@@ -36,6 +36,15 @@
         @endisset
         <meta name="twitter:card" content="{{ isset($meta['image']) ? 'summary_large_image' : 'summary' }}">
 
+        {{-- The page's first API requests, so they do not wait for the scripts (PageController). `use-credentials` matches lib/api.ts. --}}
+        @foreach ($preload ?? [] as $url)
+            <link rel="preload" as="fetch" crossorigin="use-credentials" href="{{ $url }}">
+        @endforeach
+
+        {{-- Home's first photo. The sizes are IMAGE_SIZES.grid (image-sizes.ts); with other sizes the browser would load it twice. --}}
+        @isset($firstPhoto)
+            <link rel="preload" as="image" imagesrcset="{{ $firstPhoto }}" imagesizes="(min-width:1536px) 20vw, (min-width:1280px) 25vw, (min-width:1024px) 33vw, 50vw">
+        @endisset
         {{-- The signed-in areas load their layout separately (layout-for.ts); naming it here saves a round trip. --}}
         @php(preg_match('#^(admin|supplier)/(?!login$|invite$|welcome$)#', $page['component'], $area))
         @viteReactRefresh

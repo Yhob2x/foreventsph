@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
  * ranking). The caption shows on hover but nothing is hover-only.
  * A plain click opens the photo viewer in place (WP-2.2); the link still works for new tabs.
  */
-export function FeedCard({ item, eager = false, onOpen }: { item: FeedItem; eager?: boolean; onOpen?: () => void }) {
+export function FeedCard({ item, eager = false, first = false, onOpen }: { item: FeedItem; eager?: boolean; /** Seen first on a phone: sent before the photos further down. */ first?: boolean; onOpen?: () => void }) {
   const profile = `/suppliers/${item.supplier.slug}`
   const photo = `${profile}#photo-${item.id}`
   return (
@@ -36,6 +36,7 @@ export function FeedCard({ item, eager = false, onOpen }: { item: FeedItem; eage
           width={item.image.width ?? undefined}
           height={item.image.height ?? undefined}
           loading={eager ? 'eager' : 'lazy'}
+          fetchPriority={first ? 'high' : undefined}
           decoding="async"
           className="aspect-[4/3] w-full object-cover group-hover:scale-[1.02] group-focus-visible:scale-[1.02]"
         />

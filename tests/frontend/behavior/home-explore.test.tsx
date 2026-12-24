@@ -373,6 +373,9 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
       renderRoute('/')
       expect(await screen.findByAltText('Work 0')).toHaveAttribute('loading', 'eager')
       expect(screen.getByAltText('Work 6')).toHaveAttribute('loading', 'lazy')
+      // The photos a visitor sees first are not sent after the ones further down.
+      expect(screen.getByAltText('Work 0')).toHaveAttribute('fetchpriority', 'high')
+      expect(screen.getByAltText('Work 6')).not.toHaveAttribute('fetchpriority')
     })
 
     it('the Work | Suppliers switch works with the arrow keys', async () => {
