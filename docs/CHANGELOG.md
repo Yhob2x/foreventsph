@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - A pause after a declined album credit (branch `credit-cooldown`)
+
+- **O-11 (BR-070):** a supplier that declined or left a credit on an album cannot be asked again for that album for 30 days. Before, the album owner could send the request again at once, with a notice each time.
+- Removing the declined credit and inviting again does not get around it. The owner reads the date from which they can ask again.
+- A request that the owner takes back and sends again before it is answered (to correct the role, for example) still works, but sends no second notice within 30 days.
+- Another album is another event and is not affected. No migration and no build.
+
 ## 2026-12-25 - Feed turns in every order, Best of per category (branch `feed-fairness`)
 
 - **O-10 (BR-100):** suppliers now also take turns in the "Most appreciated" and "Most viewed" feed orders. Before, one popular supplier could fill the first screen. First comes every supplier's most liked photo, from the highest count down, then everyone's second. Photos nobody appreciated or viewed yet come last. The default order is unchanged.
