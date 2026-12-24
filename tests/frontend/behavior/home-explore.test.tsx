@@ -338,17 +338,11 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
       expect(await screen.findByRole('link', { name: /Church baptism/ })).toBeInTheDocument()
     })
 
-    it('a chip with no photos shows just its name', async () => {
-      renderRoute('/')
-      const chip = await screen.findByRole('link', { name: 'Photography' })
-      expect(chip.querySelector('img')).toBeNull()
-    })
-
-    it('a chip shows a real photo of its category without a feed request of its own', async () => {
+    it('a category chip shows just its name, without a photo or a feed request of its own', async () => {
       vi.mocked(taxonomy.listCategories).mockResolvedValueOnce([{ slug: 'photography', name: 'Photography', published_supplier_count: 1, thumbnail_url: photo.image.url }] as never)
       renderRoute('/')
       const chip = await screen.findByRole('link', { name: 'Photography' })
-      expect(chip.querySelector('img')).toHaveAttribute('src', photo.image.url)
+      expect(chip.querySelector('img')).toBeNull()
       await screen.findByRole('link', { name: /Garden wedding/ })
       expect(feed.getFeed).toHaveBeenCalledTimes(1)
     })

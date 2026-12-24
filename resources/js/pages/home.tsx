@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { FormAlert } from '@/components/auth/form-alert'
-import { CategoryChip } from '@/components/public/category-chip'
 import { ScrollRow } from '@/components/public/scroll-row'
 import { BestOfRow, DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
 import { Loading, SkeletonButton } from '@/components/skeletons'
@@ -16,7 +15,7 @@ import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonom
 function chipClass(active: boolean) {
   return cn(
     'inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap',
-    active ? 'border-brand bg-brand text-white' : 'border-border bg-white hover:border-foreground',
+    active ? 'border-brand bg-brand text-white' : 'border-transparent bg-border/80 transition-colors duration-150 hover:bg-border',
   )
 }
 
@@ -62,7 +61,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: Hom
         <div className="flex items-start gap-2 pb-4 sm:pb-6">
           {chipsLoading ? (
             <Loading label="Loading categories…" className="flex gap-2 overflow-hidden py-1 pl-1">
-              {[0, 1, 2, 3, 4, 5].map((i) => <SkeletonButton key={i} className={i === 0 ? 'w-14' : 'w-32 rounded-md'} />)}
+              {[0, 1, 2, 3, 4, 5].map((i) => <SkeletonButton key={i} className={i === 0 ? 'w-14' : 'w-32'} />)}
             </Loading>
           ) : withWork.length > 0 && (
             <ScrollRow as="nav" label="Filter by category" className="-mr-4 flex gap-2 py-1 pr-4 pl-1 sm:mr-0 sm:pr-0">
@@ -77,7 +76,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: Hom
                 All
               </Link>
               {withWork.map((c) => (
-                <CategoryChip key={c.slug} category={c} to={href({ category: c.slug, feed: '' })} active={category === c.slug} />
+                <Link key={c.slug} href={href({ category: c.slug, feed: '' })} aria-current={category === c.slug ? 'true' : undefined} className={chipClass(category === c.slug)}>{c.name}</Link>
               ))}
             </ScrollRow>
           )}

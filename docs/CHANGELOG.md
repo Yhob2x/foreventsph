@@ -2,6 +2,11 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Plain grey category chips on Home
+
+- The category chips on Home are plain grey pills instead of photos with a dark layer (owner request). The selected chip is teal, like All. Unselected All and For you chips are grey too.
+- The topic tiles after sign-in keep their photos. No API change and no migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - Status documents match the code again
 
 - Documents only. The roadmap overview shows Phase 4 as mostly built, and old Phase 0 and 1 rows show their real result. `HANDOFF.md` no longer calls merged branches unmerged, and its lost launch section (§6) is back with today's open decisions. `IMPLEMENTATION_STATUS.md` is marked as a Phase 0 and 1 record.
