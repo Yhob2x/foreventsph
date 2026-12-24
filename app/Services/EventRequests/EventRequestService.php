@@ -70,7 +70,7 @@ class EventRequestService
             $this->audit->record('event_request.submitted', $customer, $request);
 
             return $request;
-        });
+        }, 3); // a change of the same plan at that moment can deadlock: person first here, plan first there
         MatchEventRequest::dispatch($request->id);
 
         return $request->refresh();

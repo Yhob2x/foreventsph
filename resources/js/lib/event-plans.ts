@@ -160,6 +160,7 @@ const documentSchema = z.object({
   uploaded_at: z.string(),
   can_delete: z.boolean(),
 })
+const guestTotalsSchema = z.object({ rows: z.number(), seats: z.number(), attending: z.number(), maybe: z.number(), declined: z.number(), waiting: z.number(), not_invited: z.number(), attended: z.number() })
 const planSchema = planSummarySchema.extend({
   description: z.string().nullable(),
   ...styleShape,
@@ -183,7 +184,7 @@ const planSchema = planSummarySchema.extend({
     is_overspent: z.boolean().optional(),
   }),
   /** In seats, except `rows`. The list itself is only for people who can edit. */
-  guests: z.object({ rows: z.number(), seats: z.number(), attending: z.number(), maybe: z.number(), declined: z.number(), waiting: z.number(), not_invited: z.number(), attended: z.number() }),
+  guests: guestTotalsSchema,
   /** Only for people who can edit. */
   documents: z.array(documentSchema).optional(),
   suppliers: z.array(planSupplierSchema),
@@ -368,14 +369,16 @@ export const reorderPlanItems = (id: string, list: PlanList, ids: string[]) => p
 
 const given = (filters: object) => Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== ''))
 export const listPlanGuests = (id: string, filters: PlanGuestFilters) => call(guestIndexSchema, 'get', `/me/event-plans${at(id)}/guests`, undefined, given(filters))
-export const addPlanGuest = async (id: string, input: PlanGuestInput): Promise<void> => { await call(nothing, 'post', `/me/event-plans${at(id)}/guests`, input) }
-export const updatePlanGuest = async (id: string, guest: string, input: PlanGuestInput): Promise<void> => { await call(nothing, 'patch', `/me/event-plans${at(id, 'guests', guest)}`, input) }
-export const removePlanGuest = async (id: string, guest: string): Promise<void> => { await call(nothing, 'delete', `/me/event-plans${at(id, 'guests', guest)}`) }
-export const clearPlanGuests = async (id: string): Promise<void> => { await call(nothing, 'delete', `/me/event-plans${at(id)}/guests`) }
-export const importPlanGuests = async (id: string, file: File): Promise<{ added: number; skipped: number }> => {
+// Every change to the list answers with the new totals, which belong to the plan.
+const withTotals = z.object({ totals: guestTotalsSchema })
+export const addPlanGuest = async (id: string, input: PlanGuestInput) => (await call(withTotals, 'post', `/me/event-plans${at(id)}/guests`, input)).totals
+export const updatePlanGuest = (id: string, guest: string, input: PlanGuestInput) => call(withTotals.extend({ data: guestSchema }), 'patch', `/me/event-plans${at(id, 'guests', guest)}`, input)
+export const removePlanGuest = async (id: string, guest: string) => (await call(withTotals, 'delete', `/me/event-plans${at(id, 'guests', guest)}`)).totals
+export const clearPlanGuests = async (id: string) => (await call(withTotals, 'delete', `/me/event-plans${at(id)}/guests`)).totals
+export const importPlanGuests = (id: string, file: File) => {
   const body = new FormData()
   body.append('file', file)
-  return (await call(wrapped(z.object({ added: z.number(), skipped: z.number() })), 'post', `/me/event-plans${at(id)}/guests/import`, body)).data
+  return call(withTotals.extend({ data: z.object({ added: z.number(), skipped: z.number() }) }), 'post', `/me/event-plans${at(id)}/guests/import`, body)
 }
 
 export const addPlanDocument = (id: string, file: File, input: PlanDocumentInput) => {

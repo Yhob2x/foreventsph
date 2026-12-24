@@ -227,6 +227,13 @@ class EventPlanResource extends JsonResource
             // Payments without a budget item are under the key ''.
             $actual = $plan->budgetItems->reduce(fn (string $sum, EventPlanBudgetItem $item) => bcadd($sum, $cost($item) ?? '0', 2), $paid->get('', '0.00'));
             $allPaid = $add($plan->payments, 'amount');
+            // A quote is owed once a part of it was paid; before that it is only an offer.
+            $toPay = $plan->budgetItems->reduce(function (string $sum, EventPlanBudgetItem $item) use ($paid): string {
+                $part = $paid->get($item->id);
+                $left = bcsub($item->actual_amount ?? ($part === null ? '0' : $item->quoted_amount) ?? '0', $part ?? '0', 2);
+
+                return bccomp($left, '0', 2) > 0 ? bcadd($sum, $left, 2) : $sum;
+            }, '0.00');
             $budget += [
                 'payments' => $plan->payments->map(fn (EventPlanPayment $payment) => [
                     'id' => $payment->ulid,
@@ -238,7 +245,7 @@ class EventPlanResource extends JsonResource
                 ])->all(),
                 'quoted' => $add($plan->budgetItems, 'quoted_amount'),
                 'paid_total' => $allPaid,
-                'to_pay' => bcsub($actual, $allPaid, 2),
+                'to_pay' => $toPay,
                 'used_percent' => $total === null || bccomp($total, '0', 2) === 0 ? null : (int) bcdiv(bcmul($actual, '100', 2), $total, 0),
                 'actual' => $actual,
                 'remaining' => $total === null ? null : bcsub($total, $actual, 2),

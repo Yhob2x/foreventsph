@@ -131,7 +131,7 @@ export function BudgetTab({ plan, canEdit, change }: PlanTabProps) {
         {canEdit && <Total label={budget.is_overspent ? 'Over budget by' : 'Remaining'} value={budget.is_overspent ? budget.remaining?.replace('-', '') : budget.remaining} note={budget.remaining === null ? 'Set a total budget first' : undefined} />}
         {canEdit && <Total label="Quoted" value={budget.quoted} note="What suppliers told you" />}
         {canEdit && <Total label="Paid" value={budget.paid_total} note="Payments you recorded" />}
-        {canEdit && <Total label="Still to pay" value={budget.to_pay} note="Actual cost less what you paid" />}
+        {canEdit && <Total label="Still to pay" value={budget.to_pay} note="Actual cost, or the quote once you paid a part of it, less what you paid" />}
       </dl>
       {plan.budget_total === null && canEdit && <p className="mt-3 text-sm"><Link href={`/account/plans/${plan.id}/settings`} className="inline-flex min-h-11 items-center font-semibold text-brand-strong underline">Set your total budget</Link></p>}
       {(budget.is_overplanned || budget.is_overspent) && (

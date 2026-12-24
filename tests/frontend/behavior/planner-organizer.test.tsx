@@ -13,7 +13,7 @@ import { renderRoute } from '../support/render-with-providers'
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
 vi.mock('@/lib/event-plans', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/event-plans')>()),
-  listPlanGuests: vi.fn(), addPlanGuest: vi.fn(async () => {}), updatePlanGuest: vi.fn(async () => {}), importPlanGuests: vi.fn(),
+  listPlanGuests: vi.fn(), addPlanGuest: vi.fn(), updatePlanGuest: vi.fn(), importPlanGuests: vi.fn(),
   addPlanSupplier: vi.fn(), updatePlanSupplier: vi.fn(), addPlanDocument: vi.fn(), downloadPlanDocument: vi.fn(),
   getPlan: vi.fn(), addPlanItem: vi.fn(), updatePlanItem: vi.fn(), reorderPlanItems: vi.fn(), getPlanRecommendations: vi.fn(async () => ({ data: [], open_categories: [] })),
 }))
@@ -51,16 +51,26 @@ describe('Event day', () => {
 
 describe('Guests', () => {
   const guest: plans.PlanGuest = { id: 'g1', name: 'Santos family', group_name: 'Bride', seats: 4, reply: 'invited', dietary: 'No pork', table_name: '1', notes: null, attended_at: null }
+  const totals = { ...createPlan().guests, attending: 77 }
   beforeEach(() => {
+    vi.mocked(plans.addPlanGuest).mockResolvedValue(totals)
+    vi.mocked(plans.updatePlanGuest).mockImplementation(async (_, __, input) => ({ data: { ...guest, ...(input.attended ? { attended_at: '2027-01-01T10:00:00+08:00' } : { reply: input.reply ?? guest.reply }) }, totals }))
     vi.mocked(plans.listPlanGuests).mockResolvedValue({ data: [guest], meta: { current_page: 1, last_page: 1, per_page: 50, total: 1, max: 1500 }, groups: ['Bride'] })
   })
-  it('finds guests, notes a reply and reads the totals again', async () => {
+  it('finds guests, notes a reply and shows the new totals', async () => {
     renderRoute(`${base}/guests`)
     expect(await screen.findByText('Bride · Table: 1 · No pork')).toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Reply of Santos family'), 'attending')
     await waitFor(() => expect(plans.updatePlanGuest).toHaveBeenCalledWith(PLAN_ID, 'g1', { reply: 'attending' }))
     expect(await screen.findByText('Santos family: coming.')).toBeInTheDocument()
-    expect(plans.getPlan).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('77')).toBeInTheDocument()
+    // At the door: one request for each arrival.
+    const reads = vi.mocked(plans.listPlanGuests).mock.calls.length
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Arrived: Santos family' }))
+    expect(await screen.findByText('Santos family arrived.')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Arrived: Santos family' })).toBeChecked()
+    expect(plans.listPlanGuests).toHaveBeenCalledTimes(reads)
+    expect(plans.getPlan).toHaveBeenCalledTimes(1)
     await userEvent.type(screen.getByRole('searchbox', { name: 'Name, group or table' }), 'santos')
     await userEvent.click(screen.getByRole('button', { name: 'Search' }))
     await waitFor(() => expect(plans.listPlanGuests).toHaveBeenLastCalledWith(PLAN_ID, { q: 'santos', reply: '', group: '', page: 1 }))
@@ -76,13 +86,16 @@ describe('Guests', () => {
   it('lists the wrong rows of a file, then says how many were added', async () => {
     vi.mocked(plans.importPlanGuests)
       .mockRejectedValueOnce(new ApiError({ message: 'Invalid', status: 422, code: 'VALIDATION_ERROR', details: { file: ['Row 3: Write the name of the guest or family.'] } }))
-      .mockResolvedValueOnce({ added: 2, skipped: 1 })
+      .mockResolvedValueOnce({ data: { added: 2, skipped: 1 }, totals })
     renderRoute(`${base}/guests`)
     await userEvent.click(await screen.findByRole('button', { name: 'Import' }))
     const dialog = screen.getByRole('dialog', { name: 'Import a guest list' })
     await userEvent.upload(within(dialog).getByLabelText('CSV file'), new File(['Name'], 'guests.csv', { type: 'text/csv' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Import' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Row 3: Write the name of the guest or family.')
+    // A changed file has to be chosen again: the browser cannot read the old one any more.
+    expect(within(dialog).getByRole('button', { name: 'Import' })).toBeDisabled()
+    await userEvent.upload(within(dialog).getByLabelText('CSV file'), new File(['Name\nAna'], 'guests.csv', { type: 'text/csv' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Import' }))
     expect(await screen.findByText('2 guests added, 1 already on your list.')).toBeInTheDocument()
   })
@@ -112,7 +125,7 @@ describe('Documents', () => {
     vi.mocked(plans.downloadPlanDocument).mockRejectedValue(new ApiError({ message: 'Not found', status: 404, code: 'NOT_FOUND' }))
     renderRoute(`${base}/documents`)
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Venue contract.pdf' }))
-    expect(screen.getByText(/Only Ana Reyes or the owner/)).toBeInTheDocument()
+    expect(screen.getByText(/Only Ana Reyes or someone who manages/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete document' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await userEvent.click(screen.getByRole('button', { name: 'Download Catering quotation.pdf' }))

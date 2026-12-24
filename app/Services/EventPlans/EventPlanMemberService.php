@@ -86,7 +86,7 @@ class EventPlanMemberService
             $member->forceFill(['user_id' => $user->id, 'accepted_at' => now(), 'token_hash' => null, 'expires_at' => null])->save();
             $this->plans->log($plan, $user, 'members.joined');
             $this->audit->record('event_plan.member_joined', $user, $plan, changes: ['user' => $user->ulid, 'role' => $member->role->value]);
-            InAppNotice::toUser(User::find($plan->owner_user_id), 'event_plan.member_joined', 'Someone joined your plan', "Someone you invited joined \"{$plan->title}\".", "/account/plans/{$plan->ulid}/people");
+            InAppNotice::toUser(User::find($plan->owner_user_id), 'event_plan.member_joined', 'Someone joined your plan', "Someone who was invited joined \"{$plan->title}\".", "/account/plans/{$plan->ulid}/people");
         });
 
         return $found->plan;
@@ -147,6 +147,8 @@ class EventPlanMemberService
     {
         if ($member->user_id !== null) {
             $plan->tasks()->where('assigned_user_id', $member->user_id)->update(['assigned_user_id' => null]);
+            // Links they made and nobody used yet would let people in after they are gone.
+            $plan->members()->whereNull('user_id')->where('invited_by_user_id', $member->user_id)->delete();
         }
         $member->delete();
     }

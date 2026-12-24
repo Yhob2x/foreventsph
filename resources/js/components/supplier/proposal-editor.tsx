@@ -12,7 +12,7 @@ import {
   type ProposalInput, type SupplierLead, type SupplierProposal,
 } from '@/lib/supplier/api'
 import { manilaDate } from '@/lib/supplier/billing'
-import { getPortfolio, isPublicPhoto, itemName, portfolioKey } from '@/lib/supplier/portfolio-api'
+import { getPortfolio, isPublicPhoto, itemName, portfolioKey, type PortfolioItem } from '@/lib/supplier/portfolio-api'
 import { lineCents, PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
 import { confirmDiscard, useReportUnsaved } from '@/lib/unsaved'
 
@@ -48,11 +48,7 @@ function FieldErrors({ error }: { error: ApiError | null }) {
 }
 
 /** Up to six public photos of the business. They stay the supplier's own work: a photo taken down later leaves the proposal too. */
-function PhotoPicker({ businessId, chosen, onChange }: { businessId: string; chosen: string[]; onChange: (photos: string[]) => void }) {
-  const portfolio = useQuery({ queryKey: portfolioKey(businessId), queryFn: () => getPortfolio(businessId) })
-  const photos = portfolio.data?.filter(isPublicPhoto) ?? []
-  // A chosen photo that is no longer public would be refused, so it is offered for removal by leaving it out here.
-  const known = portfolio.data ? chosen.filter((id) => photos.some((photo) => photo.id === id)) : chosen
+function PhotoPicker({ photos, known, onChange }: { photos: PortfolioItem[]; known: string[]; onChange: (photos: string[]) => void }) {
   if (photos.length === 0) return null
   return (
     <div role="group" aria-labelledby="proposal-photos" className="grid gap-1.5">
@@ -87,6 +83,10 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
   // Manila calendar day, matching the server's valid_until rule.
   const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
   const packages = useQuery({ queryKey: packagesKey(businessId), queryFn: () => getPackages(businessId), enabled: editing })
+  const portfolio = useQuery({ queryKey: portfolioKey(businessId), queryFn: () => getPortfolio(businessId), enabled: editing })
+  const publicPhotos = portfolio.data?.filter(isPublicPhoto) ?? []
+  // A chosen photo that is no longer public would be refused, so it is left out.
+  const known = portfolio.data ? form.photos.filter((id) => publicPhotos.some((photo) => photo.id === id)) : form.photos
   const save = useMutation({
     mutationFn: async ({ input, andSend }: { input: ProposalInput; andSend: boolean }) => {
       const saved = await saveProposal(businessId, lead.id, input)
@@ -100,6 +100,11 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
       onSaved(updated)
     },
   })
+  const submit = (andSend: boolean) => {
+    const input = { ...form, photos: known }
+    setForm(input)
+    save.mutate({ input, andSend })
+  }
   const withdraw = useMutation({
     mutationFn: () => withdrawProposal(businessId, lead.id),
     onSuccess: (updated) => {
@@ -189,7 +194,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
   }
 
   return (
-    <form aria-label="Proposal" className="mt-6 grid gap-4 border-t border-border pt-5" onSubmit={(event) => { event.preventDefault(); save.mutate({ input: form, andSend: true }) }}>
+    <form aria-label="Proposal" className="mt-6 grid gap-4 border-t border-border pt-5" onSubmit={(event) => { event.preventDefault(); submit(true) }}>
       <h4 className="font-semibold">Your proposal</h4>
       {packages.data && packages.data.length > 0 && (
         <label className="grid gap-1.5 text-sm font-medium">
@@ -246,7 +251,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
           {Object.entries(AVAILABILITY).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
-      <PhotoPicker businessId={businessId} chosen={form.photos} onChange={(photos) => setForm({ ...form, photos })} />
+      <PhotoPicker photos={publicPhotos} known={known} onChange={(photos) => setForm({ ...form, photos })} />
 
       <label className="grid gap-1.5 text-sm font-medium">
         Valid until
@@ -261,7 +266,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
       <p className="text-sm text-muted-foreground">Sending does not share the customer’s contact details with you.</p>
       <div className="flex flex-wrap gap-3">
         <Button type="submit" className="h-11" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Send proposal'}</Button>
-        <Button type="button" variant="outline" className="h-11" disabled={save.isPending} onClick={(event) => { if (event.currentTarget.form?.reportValidity()) save.mutate({ input: form, andSend: false }) }}>Save draft</Button>
+        <Button type="button" variant="outline" className="h-11" disabled={save.isPending} onClick={(event) => { if (event.currentTarget.form?.reportValidity()) submit(false) }}>Save draft</Button>
         <Button type="button" variant="ghost" className="h-11" onClick={() => { if (!dirty || confirmDiscard()) setEditing(false) }}>Close</Button>
         {save.isSuccess && !dirty && <p role="status" className="self-center text-sm text-muted-foreground">Draft saved</p>}
       </div>

@@ -88,7 +88,7 @@ export function DocumentsTab({ plan, change }: PlanTabProps) {
               }} />}
             </Field>
           )}
-          {document && !document.can_delete && <p className="text-sm text-muted-foreground">Only {document.uploaded_by ?? 'the person who uploaded it'} or the owner of this plan can delete this document.</p>}
+          {document && !document.can_delete && <p className="text-sm text-muted-foreground">Only {document.uploaded_by ?? 'the person who uploaded it'} or someone who manages this plan can delete this document.</p>}
         </ItemDialog>
       )}
     </div>

@@ -13,7 +13,7 @@ The owner asked to grow the event planner into a complete event organizer: every
 ## Decision
 
 1. **The plan stays the one container.** Each new list belongs to `event_plans`, is changed under the plan's row lock, and answers with the whole plan. The guest list is the exception: it can be long, so it has its own paged endpoints.
-2. **Guests, documents, payments, the event-day program and proposals are never published.** The snapshot is an allowed list (ADR-0008 §2) and none of these are on it. Viewers get neither the guest list, the documents nor the payments.
+2. **Guests, documents, payments and proposals are never published.** The snapshot is an allowed list (ADR-0008 §2) and none of these are on it. Of the event-day program a published plan shows the times and titles only, never places, people in charge or notes; the Share tab says so before the owner publishes. Viewers get neither the guest list, the documents nor the payments.
 3. **Documents** are stored on the private disk under a random name and leave only through an authorized download, which is written to the audit log. There is no public or guessable address. The type is read from the file's content, and Office files with macros are refused. There is no virus scan.
 4. **Payments are the planners' own notes.** foreventsPh takes no money and checks none of it, and the page says so.
 5. **Proposals stay in the event-request system.** A request can name the plan it was made for. The plan shows a person only the proposals to their own requests, because contact consent belongs to the person who sent the request.

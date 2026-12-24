@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * A customer's private event plan (WP-6.1, ADR-0008). Only its owner and accepted members may open it; others get
@@ -28,7 +27,7 @@ class EventPlan extends Model
     protected static function booted(): void
     {
         static::forceDeleted(fn (self $plan) => DB::afterCommit(
-            fn () => Storage::disk(EventPlanDocumentService::DISK)->deleteDirectory(EventPlanDocumentService::folder($plan)),
+            fn () => EventPlanDocumentService::erase(EventPlanDocumentService::folder($plan)),
         ));
     }
 

@@ -14,7 +14,7 @@ import { SkeletonText } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiError, type ApiError } from '@/lib/api'
-import { addPlanGuest, clearPlanGuests, eventPlanKeys, getPlan, importPlanGuests, listPlanGuests, removePlanGuest, updatePlanGuest, type PlanGuest, type PlanGuestInput, type PlanGuestReply } from '@/lib/event-plans'
+import { addPlanGuest, clearPlanGuests, eventPlanKeys, importPlanGuests, listPlanGuests, removePlanGuest, updatePlanGuest, type Plan, type PlanGuest, type PlanGuestInput, type PlanGuestReply } from '@/lib/event-plans'
 
 const replies = Object.entries(REPLY_LABEL).map(([value, label]) => ({ value, label }))
 const EXAMPLE = `data:text/csv;charset=utf-8,${encodeURIComponent('Name,Group,Seats,Reply,Food needs,Table,Notes\nSample family,Bride,4,attending,No pork,1,\nSample guest,Groom,1,not invited,,,\n')}`
@@ -31,6 +31,7 @@ function Totals({ guests }: { guests: PlanTabProps['plan']['guests'] }) {
 
 function ImportDialog({ onImport, onClose }: { onImport: (file: File) => Promise<unknown>; onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   const problems = (error?.details as { file?: string[] } | undefined)?.file
@@ -43,8 +44,14 @@ function ImportDialog({ onImport, onClose }: { onImport: (file: File) => Promise
       await onImport(file)
       onClose()
     } catch (cause) {
-      setError(toApiError(cause))
+      const failed = toApiError(cause)
+      setError(failed)
       setBusy(false)
+      if (failed.status === 422) {
+        // The browser will not read a file that was changed after it was chosen, so it has to be chosen again.
+        setFile(null)
+        setAttempt(attempt + 1)
+      }
     }
   }
   return (
@@ -56,10 +63,10 @@ function ImportDialog({ onImport, onClose }: { onImport: (file: File) => Promise
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="grid gap-4">
           <a href={EXAMPLE} download="guest-list-example.csv" className="inline-flex min-h-11 w-fit items-center text-sm font-semibold underline">Download an example file</a>
-          <Field id="guest-file" label="CSV file" hint="Up to 1 MB. Guests already on your list are skipped.">{(props) => <input {...props} type="file" accept=".csv,text/csv" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />}</Field>
+          <Field id="guest-file" label="CSV file" hint="Up to 1 MB. Guests already on your list are skipped.">{(props) => <input key={attempt} autoFocus={attempt > 0} {...props} type="file" accept=".csv,text/csv" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />}</Field>
           {problems ? (
             <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
-              <p className="font-semibold text-destructive">Nothing was imported. Correct the file and try again.</p>
+              <p className="font-semibold text-destructive">Nothing was imported. Correct the file, save it, and choose it again.</p>
               <ul className="mt-1 list-disc pl-5">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>
             </div>
           ) : <FormAlert error={error} />}
@@ -94,13 +101,19 @@ function GuestList({ plan, change }: PlanTabProps) {
   const guest = typeof open === 'object' ? open : null
   const list = query.data
   const filter = (next: Partial<typeof filters>) => setFilters({ ...filters, page: 1, ...next })
-  /** Totals come with the plan, so both are read again before the screen says it is saved. */
-  const then = (run: () => Promise<unknown>) => async () => {
-    await run()
-    const [fresh] = await Promise.all([getPlan(plan.id), client.invalidateQueries({ queryKey: eventPlanKeys.guests(plan.id) })])
-    return fresh
+  // The last entry of a later page is gone.
+  if (list && !query.isPlaceholderData && list.data.length === 0 && filters.page > 1) setFilters({ ...filters, page: Math.min(filters.page - 1, list.meta.last_page) })
+  /** The answer has the new totals; the list is read again before the screen says it is saved. */
+  const then = (run: () => Promise<Plan['guests']>, reload = true) => async (): Promise<Plan> => {
+    const guests = await run()
+    if (reload) await client.invalidateQueries({ queryKey: eventPlanKeys.guests(plan.id) })
+    return { ...(client.getQueryData<Plan>(eventPlanKeys.plan(plan.id)) ?? plan), guests }
   }
-  const patch = (entry: PlanGuest, input: PlanGuestInput) => then(() => updatePlanGuest(plan.id, entry.id, input))
+  const patch = (entry: PlanGuest, input: PlanGuestInput) => then(async () => {
+    const { data, totals } = await updatePlanGuest(plan.id, entry.id, input)
+    client.setQueriesData<typeof list>({ queryKey: eventPlanKeys.guests(plan.id) }, (old) => old && { ...old, data: old.data.map((row) => (row.id === data.id ? data : row)) })
+    return totals
+  }, input.attended === undefined) // no filter looks at arrivals, and at the door every second counts
 
   return (
     <div>
@@ -167,8 +180,9 @@ function GuestList({ plan, change }: PlanTabProps) {
         let text = ''
         // The words are known only after the import, so they are set after `save` has said that it is done.
         await change.save(then(async () => {
-          const { added, skipped } = await importPlanGuests(plan.id, file)
+          const { data: { added, skipped }, totals } = await importPlanGuests(plan.id, file)
           text = `${count(added, 'guest', 'guests')} added${skipped > 0 ? `, ${skipped} already on your list` : ''}.`
+          return totals
         }), () => text)
       }} />}
       <ConfirmDialog open={open === 'clear'} title="Delete the whole guest list?" description={`${count(plan.guests.rows, 'entry is', 'entries are')} deleted. You cannot undo this.`} confirmLabel="Delete all" onClose={() => setOpen(null)} onConfirm={() => { setOpen(null); void change.apply(then(() => clearPlanGuests(plan.id)), 'Guest list deleted.') }} />

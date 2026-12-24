@@ -10,11 +10,13 @@ use App\Models\EventPlanGuest;
 use App\Services\EventPlans\EventPlanGuestService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
-/** The guest list of a plan (WP-6.4), for the people who may change the plan. Viewers get totals with the plan only. */
+/**
+ * The guest list of a plan (WP-6.4), for the people who may change the plan. Viewers get totals with the plan only. Every
+ * change answers with the new totals.
+ */
 class EventPlanGuestController extends Controller
 {
     public function __construct(private readonly EventPlanGuestService $guests) {}
@@ -46,28 +48,28 @@ class EventPlanGuestController extends Controller
 
     public function store(SaveEventPlanGuestRequest $request, EventPlan $plan): JsonResponse
     {
-        return response()->json(['data' => self::present($this->guests->add($plan, $request->user(), $request->validated()))], 201);
+        return response()->json(['data' => self::present($this->guests->add($plan, $request->user(), $request->validated())), 'totals' => EventPlanGuestService::totals($plan)], 201);
     }
 
     public function update(SaveEventPlanGuestRequest $request, EventPlan $plan, string $guest): JsonResponse
     {
-        return response()->json(['data' => self::present($this->guests->update($plan, $guest, $request->validated()))]);
+        return response()->json(['data' => self::present($this->guests->update($plan, $guest, $request->validated())), 'totals' => EventPlanGuestService::totals($plan)]);
     }
 
-    public function destroy(Request $request, EventPlan $plan, string $guest): Response
+    public function destroy(Request $request, EventPlan $plan, string $guest): JsonResponse
     {
         Gate::authorize('edit', $plan);
         $this->guests->remove($plan, $request->user(), $guest);
 
-        return response()->noContent();
+        return response()->json(['totals' => EventPlanGuestService::totals($plan)]);
     }
 
-    public function clear(Request $request, EventPlan $plan): Response
+    public function clear(Request $request, EventPlan $plan): JsonResponse
     {
         Gate::authorize('edit', $plan);
         $this->guests->clear($plan, $request->user());
 
-        return response()->noContent();
+        return response()->json(['totals' => EventPlanGuestService::totals($plan)]);
     }
 
     public function import(Request $request, EventPlan $plan): JsonResponse
@@ -78,7 +80,7 @@ class EventPlanGuestController extends Controller
             'file' => 'Choose a CSV file. In Excel or Google Sheets, save or download the list as CSV.',
         ]);
 
-        return response()->json(['data' => $this->guests->import($plan, $request->user(), $request->file('file')->get())], 201);
+        return response()->json(['data' => $this->guests->import($plan, $request->user(), $request->file('file')->get()), 'totals' => EventPlanGuestService::totals($plan)], 201);
     }
 
     /** @return array<string, mixed> */

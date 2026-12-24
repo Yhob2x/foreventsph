@@ -449,7 +449,11 @@ class EventPlanApiTest extends TestCase
         // The owner takes the role back: it ends with the next request.
         $this->actingAs($this->customer)->patchJson($this->on($plan, '/members/'.$id('manager@example.test')), ['role' => 'editor'])->assertOk();
         $this->actingAs($manager)->postJson($this->on($plan, '/invites'), ['email' => 'late@example.test', 'role' => 'viewer'])->assertForbidden();
-        $this->actingAs($second)->postJson($this->on($plan, '/leave'))->assertNoContent();
+        // Links an administrator made stop working when they are gone.
+        $token = Str::afterLast($this->actingAs($second)->postJson($this->on($plan, '/invites'), ['email' => 'guest@example.test', 'role' => 'editor'])->assertCreated()->json('invite_url'), '/');
+        $this->postJson($this->on($plan, '/leave'))->assertNoContent();
+        $this->actingAs($this->user('customer', 'guest@example.test'))->postJson("/api/v1/event-plan-invites/{$token}/accept")->assertGone();
+        $this->assertTrue($plan->members()->where('email', 'new@example.test')->exists());
     }
 
     public function test_a_member_can_leave_but_the_owner_cannot(): void

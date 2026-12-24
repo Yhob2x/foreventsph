@@ -24,6 +24,7 @@ use App\Models\SupplierProposal;
 use App\Models\SupplierService;
 use App\Models\SupplierVerification;
 use App\Models\User;
+use App\Services\EventPlans\EventPlanDocumentService;
 use App\Support\Audit\AuditLogger;
 use App\Support\LocalDate;
 use Illuminate\Console\Command;
@@ -63,7 +64,7 @@ class PurgeOldPersonalData extends Command
             'inquiries' => [$this->dueInquiries(), $this->eraseInquiry(...)],
             'event_requests' => [$this->dueEventRequests(), $this->eraseEventRequest(...)],
             'deleted_businesses' => [$this->dueSuppliers(), $this->eraseSupplier(...)],
-            'deleted_event_plans' => [$this->dueEventPlans(), fn (EventPlan $plan): bool => (bool) $plan->forceDelete()],
+            'deleted_event_plans' => [$this->dueEventPlans(), fn (EventPlan $plan): bool => EventPlanDocumentService::erase(EventPlanDocumentService::folder($plan)) && $plan->forceDelete()], // files first: tried again when that fails
             'unused_plan_invites' => [EventPlanMember::query()->whereNull('user_id')->where('expires_at', '<=', now()->subDays(self::DELETED_PLAN_DAYS)), fn (EventPlanMember $invite): bool => (bool) $invite->delete()],
         ];
         $sessions = DB::table('sessions')->whereIn('user_id', User::onlyTrashed()->select('id'));

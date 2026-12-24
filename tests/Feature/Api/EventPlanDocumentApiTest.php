@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\PlannerFixtures;
 use Tests\TestCase;
@@ -156,6 +157,18 @@ class EventPlanDocumentApiTest extends TestCase
         $this->deleteJson($this->on($this->plan, "/documents/{$mine}"))->assertForbidden();
         $this->deleteJson($this->on($this->plan, "/documents/{$theirs}"))->assertOk();
         $this->assertSame([$mine], EventPlanDocument::pluck('ulid')->all());
+    }
+
+    public function test_a_plan_stays_due_when_its_files_cannot_be_deleted(): void
+    {
+        $plan = $this->plan();
+        $this->actingAs($this->customer)->deleteJson($this->on($plan))->assertNoContent();
+        $this->travel(31)->days();
+        $disk = Mockery::mock(Storage::disk('local'))->makePartial();
+        $disk->shouldReceive('deleteDirectory')->andReturnFalse();
+        Storage::set('local', $disk);
+        $this->artisan('retention:purge')->assertFailed();
+        $this->assertTrue(EventPlan::withTrashed()->whereKey($plan->id)->exists());
     }
 
     public function test_the_files_go_when_the_plan_or_its_owner_is_erased(): void

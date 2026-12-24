@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
+import { SETTING_LABEL } from '@/components/event-plans/plan-labels'
 import { SkeletonForm } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
@@ -38,7 +39,7 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
 }
 
 /** What the plan says that helps a supplier answer; the person reads and changes it before sending. */
-const planNotes = (plan: Plan) => [plan.theme && `Theme: ${plan.theme}`, plan.style && `Style: ${plan.style}`, plan.setting && `Setting: ${plan.setting}`].filter(Boolean).join('\n')
+const planNotes = (plan: Plan) => [plan.theme && `Theme: ${plan.theme}`, plan.style && `Style: ${plan.style}`, plan.setting && `Setting: ${SETTING_LABEL[plan.setting]}`].filter(Boolean).join('\n')
 
 function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: string | null; plan?: Plan; planFailed: boolean }) {
   const client = useQueryClient()

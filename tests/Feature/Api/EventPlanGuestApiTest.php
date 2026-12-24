@@ -52,12 +52,12 @@ class EventPlanGuestApiTest extends TestCase
 
         $this->patchJson($this->on($this->plan, "/guests/{$santos}"), ['attended' => true, 'table_name' => null])->assertOk()->assertJsonPath('data.table_name', null)->assertJsonPath('data.seats', 4);
         $this->getJson($this->on($this->plan))->assertJsonPath('data.guests', ['rows' => 3, 'seats' => 6, 'attending' => 4, 'maybe' => 0, 'declined' => 0, 'waiting' => 1, 'not_invited' => 1, 'attended' => 4]);
-        $this->deleteJson($this->on($this->plan, "/guests/{$santos}"))->assertNoContent();
+        $this->deleteJson($this->on($this->plan, "/guests/{$santos}"))->assertOk()->assertJsonStructure(['totals' => ['rows', 'seats']]);
         $this->deleteJson($this->on($this->plan, "/guests/{$santos}"))->assertNotFound();
         foreach ([['name' => ''], ['seats' => 0], ['seats' => 51], ['reply' => 'yes'], ['name' => str_repeat('a', 121)]] as $wrong) {
             $this->postJson($this->on($this->plan, '/guests'), $wrong + ['name' => 'X'])->assertUnprocessable();
         }
-        $this->deleteJson($this->on($this->plan, '/guests'))->assertNoContent();
+        $this->deleteJson($this->on($this->plan, '/guests'))->assertOk()->assertJsonPath('totals.rows', 0);
         $this->assertSame(0, EventPlanGuest::count());
     }
 
@@ -107,15 +107,18 @@ class EventPlanGuestApiTest extends TestCase
         $this->actingAs($this->customer)->getJson('/api/v1/me/export')->assertOk()->assertJsonPath('data.event_plans.0.guests.0.name', 'SECRET Santos');
     }
 
-    public function test_a_file_from_excel_is_imported_without_doubles(): void
+    public function test_a_file_from_excel_is_imported_and_a_second_time_adds_nothing(): void
     {
         $this->guest('Ben Cruz', ['group_name' => 'Groom']);
         $csv = "\xEF\xBB\xBFName;Group;Pax;RSVP;Food needs;Table;Phone\r\nPeña family;Bride;4;Attending;\"No pork; no nuts\";1;0917\r\n\r\nben cruz;groom;;;;;\r\nAna;;;Not invited;;;\r\nAna;;;;;;\r\n";
-        $this->import($csv)->assertCreated()->assertJsonPath('data', ['added' => 2, 'skipped' => 2]);
+        $this->import($csv)->assertCreated()->assertJsonPath('data', ['added' => 3, 'skipped' => 1])->assertJsonPath('totals.rows', 4);
         $this->assertDatabaseHas('event_plan_guests', ['name' => 'Peña family', 'group_name' => 'Bride', 'seats' => 4, 'reply' => 'attending', 'dietary' => 'No pork; no nuts', 'table_name' => '1']);
         $this->assertDatabaseHas('event_plan_guests', ['name' => 'Ana', 'seats' => 1, 'reply' => 'not_invited']);
-        $this->assertCount(3, array_unique(EventPlanGuest::pluck('ulid')->all()));
+        $this->assertCount(4, array_unique(EventPlanGuest::pluck('ulid')->all()));
         $this->assertStringNotContainsString('0917', (string) json_encode(EventPlanGuest::all())); // unknown columns are left out
+
+        $this->import($csv)->assertCreated()->assertJsonPath('data', ['added' => 0, 'skipped' => 4]);
+        $this->import("Name,Guest\nAna,Ben\n")->assertUnprocessable()->assertSee('Two columns of this file mean the same');
 
         $this->import(mb_convert_encoding("Name\nNiño\n", 'Windows-1252', 'UTF-8'))->assertCreated();
         $this->assertDatabaseHas('event_plan_guests', ['name' => 'Niño']);

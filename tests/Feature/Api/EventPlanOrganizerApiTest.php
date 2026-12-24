@@ -43,7 +43,7 @@ class EventPlanOrganizerApiTest extends TestCase
         $first = $this->add($plan, 'payments', ['description' => 'Deposit', 'amount' => '100.25', 'paid_on' => '2026-12-01', 'budget_item' => $cake]);
         $this->getJson($this->on($plan))->assertOk()
             ->assertJsonPath('data.budget.items.0.payment_status', 'partial')->assertJsonPath('data.budget.items.0.paid_amount', '100.25')
-            ->assertJsonPath('data.budget.items.0.difference', '199.75')->assertJsonPath('data.budget.actual', '100.25')->assertJsonPath('data.budget.to_pay', '0.00')
+            ->assertJsonPath('data.budget.items.0.difference', '199.75')->assertJsonPath('data.budget.actual', '100.25')->assertJsonPath('data.budget.to_pay', '220.25')
             ->assertJsonPath('data.budget.quoted', '320.50')->assertJsonPath('data.budget.payments.0.budget_item', $cake);
 
         // The actual cost is now known: what is left to pay follows from it.

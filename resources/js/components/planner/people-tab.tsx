@@ -55,7 +55,7 @@ function InviteForm({ plan, change }: PlanTabProps) {
         <Field id="invite-role" label="What they can do" error={errors.role}>{(props) => <select {...props} name="role" defaultValue="editor">{roleOptions(plan.role === 'owner')}</select>}</Field>
         <Button type="submit" size="lg" className="sm:mt-6" disabled={invite.isPending}>{invite.isPending ? 'Making the link…' : 'Make link'}</Button>
       </form>
-      <p className="mt-3 text-xs text-muted-foreground">People who can edit see everything in the plan, private notes too. People who can manage also invite and remove people. People who can view do not see quoted and actual costs, payments, the guest list, quotation notes, notes on suppliers or inquiries.</p>
+      <p className="mt-3 text-xs text-muted-foreground">People who can edit see everything in the plan, private notes too. People who can manage also invite and remove people. People who can view do not see quoted and actual costs, payments, the guest list, documents, quotation notes, notes on suppliers or inquiries.</p>
       {error && !errors.email && <div className="mt-4"><FormAlert error={error} /></div>}
       {link && (
         <div className="mt-4 rounded-lg bg-brand-subtle p-4">

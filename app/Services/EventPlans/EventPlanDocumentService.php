@@ -13,6 +13,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Private files of a plan (WP-6.5). They are on the private disk, which has no public address, and leave it only
@@ -61,7 +62,7 @@ class EventPlanDocumentService
                 'extension' => $extension, 'size_bytes' => $file->getSize(),
             ] + $this->columns($plan, $data));
             $document->path = $file->storeAs(self::folder($plan)."/{$document->ulid}", "file.{$extension}", self::DISK)
-                ?: throw new \RuntimeException('Unable to store a plan document.');
+                ?: throw new RuntimeException('Unable to store a plan document.');
             // A later failure rolls the row back; the file must not stay behind, unseen by the purge.
             DB::afterRollBack(fn () => Storage::disk(self::DISK)->delete($document->path));
             $document->save();
@@ -94,8 +95,19 @@ class EventPlanDocumentService
             $document->delete();
             $this->plans->log($plan, $actor, 'documents.removed', $document->name);
             $this->audit->record('event_plan.document_deleted', $actor, $document, changes: ['plan' => $plan->ulid, 'category' => $document->category->value]);
-            DB::afterCommit(fn () => Storage::disk(self::DISK)->deleteDirectory(dirname($document->path)));
+            DB::afterCommit(fn () => self::erase(dirname($document->path)));
         });
+    }
+
+    /** Files that stay behind have no row that points to them, so a failure is reported. */
+    public static function erase(string $folder): bool
+    {
+        $done = Storage::disk(self::DISK)->deleteDirectory($folder);
+        if (! $done) {
+            report(new RuntimeException("Could not delete the private folder {$folder}."));
+        }
+
+        return $done;
     }
 
     public static function mayDelete(?EventPlanRole $role, EventPlanDocument $document, User $user): bool

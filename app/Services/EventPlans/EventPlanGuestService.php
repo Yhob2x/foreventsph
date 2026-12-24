@@ -79,7 +79,8 @@ class EventPlanGuestService
 
     /**
      * Adds every row of a CSV file, or none when a row is wrong. A guest already on the list, by name and group, is
-     * skipped, so importing a corrected file again does not make doubles.
+     * skipped, so importing a corrected file again does not make doubles. Equal rows inside one file are all added: a list may
+     * have three times "Plus one".
      *
      * @return array{added: int, skipped: int}
      */
@@ -96,7 +97,6 @@ class EventPlanGuestService
                 if (isset($known[$key($row['name'], $row['group_name'])])) {
                     continue;
                 }
-                $known[$key($row['name'], $row['group_name'])] = true;
                 $new[] = $row + [
                     'ulid' => (new EventPlanGuest)->newUniqueId(), 'event_plan_id' => $plan->id, 'seats' => 1, 'reply' => EventPlanGuestReply::NotInvited->value,
                     'dietary' => null, 'table_name' => null, 'notes' => null, 'created_at' => now(), 'updated_at' => now(),
@@ -163,6 +163,11 @@ class EventPlanGuestService
         $columns = array_map(fn (?string $title) => self::COLUMNS[mb_strtolower(trim((string) $title))] ?? null, fgetcsv($stream, separator: $separator, escape: ''));
         if (! in_array('name', $columns, true)) {
             $refuse('The first line must name the columns, and one of them must be "Name".');
+        }
+
+        $used = array_filter($columns);
+        if (count($used) !== count(array_unique($used))) {
+            $refuse('Two columns of this file mean the same, for example "Name" and "Guest". Keep one of them.');
         }
 
         $rows = $errors = [];
