@@ -75,21 +75,21 @@
   --popover: #ffffff;
   --popover-foreground: #20231d;
 
-  /* Primary action = brand blue pill (ADR-0005) */
-  --primary: #0057ff;               /* white text on it 5.52:1 */
+  /* Primary action = brand teal pill (ADR-0005) */
+  --primary: #0f766e;               /* white text on it 5.47:1 */
   --primary-foreground: #ffffff;
   --secondary: #f5f5f5;             /* neutral surface */
   --secondary-foreground: #20231d;
   --muted: #f5f5f5;
   --muted-foreground: #5f6368;      /* 6.04:1 on white, ≥4.5:1 on muted */
-  --accent: #ebf1ff;                /* hover/selected wash (blue-tinted) */
+  --accent: #e7f3f1;                /* hover/selected wash (teal-tinted) */
   --accent-foreground: #20231d;
 
-  /* Brand blue (replaces Bright Olive, 2026-12-20) */
-  --brand: #0057ff;                 /* fills, links, indicators — 5.52:1 on white */
-  --brand-hover: #0046cc;           /* pressed/hover fill — white text 7.64:1 */
-  --brand-strong: #0046cc;          /* blue TEXT & links — 7.64:1 on white */
-  --brand-subtle: #ebf1ff;          /* tinted background */
+  /* Brand teal (replaces blue, 2026-12-25) */
+  --brand: #0f766e;                 /* fills, links, indicators — 5.47:1 on white */
+  --brand-hover: #115e59;           /* pressed/hover fill — white text 7.58:1 */
+  --brand-strong: #115e59;          /* teal TEXT & links — 7.58:1 on white */
+  --brand-subtle: #e7f3f1;          /* tinted background */
 
   /* Status (text-safe on white) */
   --destructive: #b42318;           /* 6.57:1 */
@@ -104,26 +104,26 @@
   /* Lines & focus */
   --border: #e8e8e8;
   --input: #d6d6d6;
-  --ring: #0057ff;                  /* focus ring, 5.52:1 against white */
+  --ring: #0f766e;                  /* focus ring, 5.47:1 against white */
 
   --radius: 0.5rem;                 /* 8px base radius; cards use rounded (4px), buttons rounded-full */
 
-  /* Charts (sequential blue → charcoal) */
-  --chart-1: #0057ff;
-  --chart-2: #0046cc;
-  --chart-3: #8fb0ff;
+  /* Charts (sequential teal → charcoal) */
+  --chart-1: #0f766e;
+  --chart-2: #115e59;
+  --chart-3: #7fbab4;
   --chart-4: #646961;
   --chart-5: #20231d;
 
   /* Dashboard sidebar */
   --sidebar: #f5f5f5;
   --sidebar-foreground: #20231d;
-  --sidebar-primary: #0057ff;
+  --sidebar-primary: #0f766e;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ebf1ff;
+  --sidebar-accent: #e7f3f1;
   --sidebar-accent-foreground: #20231d;
   --sidebar-border: #e8e8e8;
-  --sidebar-ring: #0057ff;
+  --sidebar-ring: #0f766e;
 }
 
 @layer base {

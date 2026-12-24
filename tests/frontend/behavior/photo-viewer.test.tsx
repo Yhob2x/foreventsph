@@ -95,7 +95,7 @@ describe('Home feed photo viewer', () => {
     await userEvent.click(button)
     expect(appreciations.setAppreciated).toHaveBeenLastCalledWith('01jfeed000000000000000001', true)
     expect(within(side).getByRole('button', { name: 'Appreciated, 1' })).toHaveAttribute('aria-pressed', 'true')
-    // Blue when on: the white background must not stay alongside it.
+    // Teal when on: the white background must not stay alongside it.
     expect(within(side).getByRole('button', { name: 'Appreciated, 1' })).toHaveClass('bg-brand')
     expect(within(side).getByRole('button', { name: 'Appreciated, 1' })).not.toHaveClass('bg-white')
     await userEvent.click(within(side).getByRole('button', { name: 'Appreciated, 1' }))

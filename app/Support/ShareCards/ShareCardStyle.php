@@ -28,7 +28,7 @@ final readonly class ShareCardStyle
     public static function for(?SupplierCategory $category): self
     {
         return match ($category?->slug) {
-            'photography', 'videography' => new self(ShareCardTemplate::Editorial, 0.62, 'rect', false, '#0057FF', cta: 'View portfolio'),
+            'photography', 'videography' => new self(ShareCardTemplate::Editorial, 0.62, 'rect', false, '#0F766E', cta: 'View portfolio'),
             'catering', 'cakes-desserts' => new self(ShareCardTemplate::Minimalist, 0.54, 'rounded', true, '#A8401C'),
             'venues' => new self(ShareCardTemplate::Editorial, 0.6, 'rect', true, '#4A6148'),
             'event-styling-florists' => new self(ShareCardTemplate::Editorial, 0.5, 'arch', false, '#9C3D5A', italic: true, cta: 'View portfolio'),
@@ -39,8 +39,8 @@ final readonly class ShareCardStyle
             default => match ($category?->presentation?->value) {
                 'menu' => new self(ShareCardTemplate::Minimalist, 0.54, 'rounded', true, '#A8401C'),
                 'performer' => new self(ShareCardTemplate::Bold, 0.56, 'slant', false, '#B3261E', dark: true),
-                'gallery' => new self(ShareCardTemplate::Editorial, 0.56, 'rect', false, '#0057FF', cta: 'View portfolio'),
-                default => new self(ShareCardTemplate::Minimalist, 0.52, 'rounded', false, '#0057FF'),
+                'gallery' => new self(ShareCardTemplate::Editorial, 0.56, 'rect', false, '#0F766E', cta: 'View portfolio'),
+                default => new self(ShareCardTemplate::Minimalist, 0.52, 'rounded', false, '#0F766E'),
             },
         };
     }

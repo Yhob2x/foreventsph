@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Teal replaces blue as the brand color
+
+- The accent is teal `#0F766E` instead of blue `#0057FF` (owner decision, ADR-0005 amended): buttons, links, selected items, focus ring, charts, the "Ph" in the wordmark, the browser and app icons. Darker teal `#115E59` for hover and text links. Layout, spacing, type and features are unchanged.
+- Pictures the site draws (supplier share cards, ranking cards, the website ranking badge) use teal too and are drawn again on their next request. Copies already shared elsewhere stay blue.
+- Promo Studio templates and the color choices suppliers pick from keep their own colors, including Blue.
+- No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - A password reset also closes open admin pages (branch `admin-reset-ends-sessions`)
 
 - After an admin's password reset, their other sessions could no longer load data or change anything, but could still open admin pages without data. Now those pages go to the sign-in page too.

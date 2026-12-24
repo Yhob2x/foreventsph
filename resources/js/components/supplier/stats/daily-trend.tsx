@@ -9,7 +9,7 @@ const W = 600
 const H = 96
 
 /**
- * One metric per day as a thin line (audit R9). One series per chart, so no legend; the brand blue marks the line,
+ * One metric per day as a thin line (audit R9). One series per chart, so no legend; the brand teal marks the line,
  * text stays in text colors. A visible summary and a table of the non-zero days are the accessible version.
  */
 export function DailyTrend({ label, unit, points }: { label: string; unit: string; points: TrendPoint[] }) {

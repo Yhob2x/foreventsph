@@ -32,6 +32,10 @@ The owner wants foreventsPh to look and behave like Behance, a portfolio platfor
 - **Free plan seed raised to 12 portfolio items** (AUD-2; was 6). A data migration changes the stored value only where it is still the old seed; an admin's own value is kept.
 - **Video links are portfolio items** (CAT-3, BR-068): YouTube, Vimeo and Facebook links only, no uploads. They count toward `portfolio.max_photos`, show on the profile as a branded play tile (no third-party thumbnail, UI_UX §19), play in an embed only when opened, and stay out of the photo feed.
 
+## Amended 2026-12-25 (owner)
+
+- **Accent color is teal `#0F766E`** (5.47:1 on white), hover and text `#115E59` (7.58:1), wash `#E7F3F1`. This replaces the blue in Decision 2, so the site no longer shares Behance's accent. Layout, components, spacing and typography do not change.
+
 ## Rollback
 
 Restore `UI_UX_GUIDELINES.md` v1.0.0 from git history and the `--brand*` tokens in `src/index.css`; the feed and profile layout can stay with the old colors.

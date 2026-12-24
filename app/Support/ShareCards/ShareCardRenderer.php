@@ -13,7 +13,7 @@ use GdImage;
 final class ShareCardRenderer
 {
     /** Raise when a design changes, so cached cards are drawn again. */
-    public const VERSION = 3;
+    public const VERSION = 4;
 
     private const INK = '#20231D';
 
@@ -59,7 +59,7 @@ final class ShareCardRenderer
             ? $this->picture('arch', $x + 24, 44, $w - 72, self::H - 44)
             : $this->picture('rect', $x, 0, $w, self::H);
         [$left, $width] = $this->column($w, 56);
-        $this->wordmark($left, 48, 24, self::INK, '#0047D1');
+        $this->wordmark($left, 48, 24, self::INK, '#115E59');
         $this->cornerLogo($left + $width, 32, $style->accent);
         $this->body($left, 104, 440, $width, $style->italic ? CardFont::SerifItalic : CardFont::Serif, 68, self::INK, self::MUTED, $style->accent, rule: $style->accent, withLogo: false);
         $this->footer($left, 478, $width, self::INK, self::MUTED, $style->accent);
@@ -81,7 +81,7 @@ final class ShareCardRenderer
         }
         $this->body($left, $top, 442, $width, CardFont::SansBold, 56, self::INK, self::MUTED, $style->accent, withLogo: false);
         $this->footer($left, 480, $width, self::INK, self::MUTED, $style->accent);
-        $this->wordmark($left + $width, $this->logo !== null ? 62 : 44, 22, self::INK, '#0047D1', 'right');
+        $this->wordmark($left + $width, $this->logo !== null ? 62 : 44, 22, self::INK, '#115E59', 'right');
     }
 
     /** Soft gradient, geometric shapes behind a cut photo, geometric type and a button. */
@@ -100,7 +100,7 @@ final class ShareCardRenderer
         $this->canvas->polygon([[$inner - 70, 0], [$inner + 20, 0], [$inner - 60, 150], [$inner - 150, 150]], $accent, 0.12);
         $this->picture($style->shape === 'rect' ? 'rounded' : $style->shape, $x + 44, 52, $w - 88, self::H - 104);
         [$left, $width] = $this->column($w, 52);
-        $this->wordmark($left, 52, 24, $ink, $style->dark ? $accent : '#0047D1');
+        $this->wordmark($left, 52, 24, $ink, $style->dark ? $accent : '#115E59');
         $this->cornerLogo($left + $width, 36, $accent);
         $this->body($left, 110, 440, $width, CardFont::Geometric, 52, $ink, $muted, $accent, pill: true, withLogo: false);
         $this->footer($left, 474, $width, $ink, $muted, $accent, button: true);
