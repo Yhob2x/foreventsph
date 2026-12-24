@@ -18,11 +18,12 @@ class RoleSeeder extends Seeder
     public const ADMIN_PERMISSIONS = [
         'admin.access', 'suppliers.verify', 'suppliers.moderate', 'taxonomy.manage', 'reports.manage',
         'inquiries.moderate', 'event-requests.moderate', 'users.manage', 'privacy-requests.manage',
-        'analytics.platform', 'plans.manage', 'payments.manage', 'featured.manage', 'reviews.moderate',
+        'analytics.platform', 'payments.manage', 'featured.manage', 'reviews.moderate',
         'audit-logs.view', 'data.export', 'promo-templates.manage',
     ];
 
-    public const SUPER_ADMIN_ONLY_PERMISSIONS = ['settings.manage', 'admins.manage'];
+    /** Plan prices, refunds and plans given by hand need a super admin (BR-237). */
+    public const SUPER_ADMIN_ONLY_PERMISSIONS = ['settings.manage', 'admins.manage', 'plans.manage', 'payments.adjust'];
 
     public function run(): void
     {

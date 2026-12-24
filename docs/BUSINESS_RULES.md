@@ -195,7 +195,7 @@
 
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
-| BR-220 | Plans, prices, features and limits live in MySQL and are editable by admins; nothing about plans is hard-coded in UI or business logic. (§10.1, FR-10) | [C] | Service, DB | 1 (tables) / 4 (admin editor) |
+| BR-220 | Plans, prices, features and limits live in MySQL and are editable by super admins (BR-237); nothing about plans is hard-coded in UI or business logic. (§10.1, FR-10) | [C] | Service, DB | 1 (tables) / 4 (admin editor) |
 | BR-221 | Seed values: Free ₱0 / 6 photos, Pro ₱199 / 12, Premium ₱399 / 20 per month — hypotheses, not constants. Only Free is seeded in Phase 1; Pro and Premium are seeded in Phase 4. Final values OD-04, OD-05. (§2.3, §10.1) | [C] hypothesis / [R] phasing | DB (seeders) | 1 (Free) / 4 (paid) |
 | BR-222 | Exactly one plan is flagged `is_default` (Free). (§10.3) | [R] | DB, Service | 1 (seed) |
 | BR-223 | Entitlements resolve from the supplier's active or grace-period subscription, otherwise from the default plan. In Phases 1–3 no subscriptions exist, so every supplier resolves to Free. (§10.3) | [R] | Service (EntitlementService) | 1 (default only) / 4 |
@@ -212,6 +212,7 @@
 | BR-234 | Tax treatment of subscription fees is [TBD] (OD-04/OD-05). | [TBD] | — | 4 |
 | BR-235 | No plan affects verification (BR-026), organic ranking (BR-092) or the availability of direct inquiries (BR-110). | [R]/[C] | Service | 4 |
 | BR-236 | Monetization does not start before the §20.4 validation gate and owner approval of pricing and terms. | [C] (§18) | Process | 4 |
+| BR-237 | An `admin` sees payments and subscriptions, and confirms or rejects a payment. Only a `super_admin` changes plans, prices, limits, the payment instructions and the grace days, records a refund, and gives, changes, extends or ends a plan by hand. Every action stays audited. (§3.1; O-07, 2026-12-24) | [C] | Route permission (`plans.manage`, `payments.adjust`) | 4 |
 
 ## 14. Featured placements *(Phase 4)*
 

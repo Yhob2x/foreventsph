@@ -32,7 +32,7 @@ What foreventsPh does **not** do (blueprint §2.2, §18):
 | **Guest visitor** | Find a supplier for an event at a place and date | None needed to browse [C]; direct inquiry as guest is the default pending OD-03 |
 | **Customer** | Save suppliers, post one event request covering several services, compare proposals, track inquiries | Free self-registration (Phase 2) [C] |
 | **Supplier owner** | Get discovered, show work, receive and answer leads | Self-registration as supplier (Phase 1) |
-| **Administrator** | Verify suppliers, moderate, manage categories, locations, plans and the platform | Created only by a super-admin; every action audited |
+| **Administrator** | Verify suppliers, moderate, manage categories and locations, check payments; plans and platform settings need a super admin | Created only by a super-admin; every action audited |
 
 One account can hold both customer and supplier roles [R].
 

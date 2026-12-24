@@ -314,7 +314,7 @@ The twelve workflows come from the master prompt (blueprint §17 [C]). Each is a
 | 9 | Match suppliers | 3 | M21 | Only eligible suppliers receive the lead (§8.3); at most N per category; no-match case reported honestly; supplier sees limited fields only (no customer contact) |
 | 10 | Respond to leads | 3 | M22 | Supplier views, declines (at no cost) or responds; status tracked |
 | 11 | Submit a proposal | 3 | M23, M24 | Line items and total; customer compares side by side; accept reveals contact details per consent; accept is not a booking |
-| 12 | Manage subscriptions | 4 | M26, M27 | Admin edits plan prices and limits without code; supplier upgrade/downgrade; over-limit photos become `hidden_by_plan` and come back on upgrade |
+| 12 | Manage subscriptions | 4 | M26, M27 | Super admin edits plan prices and limits without code; supplier upgrade/downgrade; over-limit photos become `hidden_by_plan` and come back on upgrade |
 
 Phase 1 exit gate (blueprint §18): **supplier onboarding → admin publish → guest finds the supplier → inquiry received** (workflows 1–6 chained).
 

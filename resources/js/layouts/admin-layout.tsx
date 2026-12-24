@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { AwardIcon, CalendarHeartIcon, ChartBarIcon, CreditCardIcon, FlagIcon, HistoryIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
+import { useMe } from '@/hooks/use-me'
+import { canOpen } from '@/lib/auth/roles'
 
 const NAV: DashboardNavGroup[] = [
   { items: [{ to: '/admin', label: 'Overview', icon: HomeIcon, end: true }] },
@@ -53,5 +55,7 @@ const NAV: DashboardNavGroup[] = [
 
 export function AdminLayout({ children }: { children: ReactNode }) {
   const counts = useAdminQueues()
-  return <DashboardShell area="Admin" homeTo="/admin" signInPath="/admin/login" nav={NAV} counts={counts}>{children}</DashboardShell>
+  const { data: me } = useMe()
+  const nav = NAV.map((group) => ({ ...group, items: group.items.filter((item) => canOpen(me, item.to)) }))
+  return <DashboardShell area="Admin" homeTo="/admin" signInPath="/admin/login" nav={nav} counts={counts}>{children}</DashboardShell>
 }

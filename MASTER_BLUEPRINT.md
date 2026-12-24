@@ -361,7 +361,7 @@ Search → profile view → contact click or inquiry → supplier response → p
 ## 10. Configurable subscription features, portfolio limits and pricing
 
 ### 10.1 Model [C]
-`subscription_plans` → `subscription_features` (catalogue) → `subscription_limits` (plan × feature value). Prices and limits live in MySQL and are editable by admins. Nothing about plans is hard-coded in UI or business logic.
+`subscription_plans` → `subscription_features` (catalogue) → `subscription_limits` (plan × feature value). Prices and limits live in MySQL and are editable by super admins. Nothing about plans is hard-coded in UI or business logic.
 
 **Phasing [R]:** the plan, feature and limit tables are created in **Phase 1** with only the default **Free** plan seeded, so portfolio limits (FR-04) are enforced from day one through `EntitlementService`. Paid plans, the admin plan editor, subscriptions and payments arrive in Phase 4.
 

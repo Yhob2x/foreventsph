@@ -2,7 +2,9 @@ import { Link } from '@inertiajs/react'
 import { ChevronRightIcon } from 'dafyn'
 import { AdminPage } from '@/components/admin/admin-page'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
+import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { canOpen } from '@/lib/auth/roles'
 
 const QUEUES = [
   { to: '/admin/verifications', title: 'Verification review', text: 'Check the evidence suppliers send that their business is real.' },
@@ -33,6 +35,7 @@ const SECTIONS = [
 export function AdminOverviewPage() {
   usePageTitle('Admin')
   const counts = useAdminQueues()
+  const { data: me } = useMe()
 
   return (
     <AdminPage title="Overview" intro="What is waiting for a decision, and where to manage the rest.">
@@ -62,7 +65,7 @@ export function AdminOverviewPage() {
       <section aria-labelledby="manage-heading" className="grid gap-3 lg:hidden">
         <h2 id="manage-heading" className="text-lg font-semibold">Manage</h2>
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-          {SECTIONS.map((section) => (
+          {SECTIONS.filter((section) => canOpen(me, section.to)).map((section) => (
             <li key={section.to}>
               <Link href={section.to} className="flex min-h-14 items-center gap-4 px-5 py-3 -outline-offset-2 transition-colors hover:bg-accent/50">
                 <span className="min-w-0 flex-1">
