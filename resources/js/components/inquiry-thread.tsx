@@ -55,8 +55,8 @@ function OpenThread({ thread, unread, otherName }: { thread: ThreadRef; unread: 
       setBody('')
       return refresh()
     },
-    // The supplier may have closed the inquiry meanwhile: show the thread as it is now.
-    onError: (error) => { if (toApiError(error).status === 409) void refresh() },
+    // The inquiry may be closed by now, or a send that timed out here may still have arrived: show the thread as it is.
+    onError: () => void refresh(),
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()

@@ -236,13 +236,22 @@ class BillingApiTest extends TestCase
 
         $this->travelTo($end->copy()->addMinute());
         app(SubscriptionService::class)->advance();
-        $this->assertStringContainsString('Renew within', $notice()['body']);
+        $this->assertStringContainsString('Renew by '.$end->copy()->addDays(7)->timezone('Asia/Manila')->format('F j, Y'), $notice()['body']);
 
         $this->owner->notifications()->delete();
         SupplierSubscription::sole()->forceFill(['status' => 'active', 'grace_ends_at' => null])->save();
         SubscriptionPlan::query()->where('code', 'pro')->update(['is_public' => false]);
         app(SubscriptionService::class)->advance();
         $this->assertStringContainsString('no longer on sale', $notice()['body']);
+        $this->assertStringNotContainsString('Renew', $notice()['title'].$notice()['body']);
+
+        // Payments closed: neither renewing nor another plan is possible.
+        $this->owner->notifications()->delete();
+        SupplierSubscription::sole()->forceFill(['status' => 'active', 'grace_ends_at' => null])->save();
+        SubscriptionPlan::query()->where('code', 'pro')->update(['is_public' => true]);
+        PlatformSetting::query()->where('setting_key', SubscriptionService::INSTRUCTIONS_KEY)->delete();
+        app(SubscriptionService::class)->advance();
+        $this->assertStringContainsString('Payments are not open', $notice()['body']);
         $this->assertStringNotContainsString('Renew', $notice()['title'].$notice()['body']);
     }
 

@@ -8,7 +8,7 @@ import { toApiError } from '@/lib/api'
 export function MeStatus() {
   const me = useMe()
   const { pathname, search } = usePageUrl()
-  const signIn = pathname.startsWith('/supplier') ? '/supplier/login' : `/sign-in?redirect=${encodeURIComponent(pathname + search)}`
+  const signIn = pathname.startsWith('/supplier') ? '/supplier/login' : pathname.startsWith('/admin') ? '/admin/login' : `/sign-in?redirect=${encodeURIComponent(pathname + search)}`
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-16">
       {me.isPending ? <p role="status" className="text-muted-foreground">Loading…</p>

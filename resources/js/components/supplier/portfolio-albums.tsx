@@ -46,7 +46,11 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
     mutationFn: ({ album, form }: { album: PortfolioAlbum | null; form: AlbumInput }) =>
       album ? updateAlbum(businessId, album.id, form) : createAlbum(businessId, form),
     // A new album stays open, now as "Edit album", so its photos can be chosen straight away.
-    onSuccess: (saved, { album, form }) => setEditing(album ? null : { album: saved, form, start: form }),
+    onSuccess: (saved, { album, form }) => {
+      // Opened again before the list reloads, the album must show what was just saved.
+      queryClient.setQueryData<PortfolioAlbum[]>(albumsKey(businessId), (list) => list?.map((item) => (item.id === saved.id ? saved : item)))
+      setEditing(album ? null : { album: saved, form, start: form })
+    },
     onSettled: () => void refresh(), // not awaited: the save is over, so Cancel must work while the lists reload
   })
   const remove = useMutation({

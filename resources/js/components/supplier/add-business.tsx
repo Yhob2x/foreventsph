@@ -19,7 +19,8 @@ export function AddBusiness() {
   const create = useMutation({
     mutationFn: () => createBusiness(name.trim()),
     // Once "me" lists the business, the profile page opens it by its own address.
-    onSuccess: () => client.invalidateQueries({ queryKey: meQueryKey }),
+    // After an error too: a request that timed out here may still have added it.
+    onSettled: () => client.invalidateQueries({ queryKey: meQueryKey }),
   })
 
   if (!me) return <MeStatus />

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { FormAlert } from '@/components/auth/form-alert'
+import { MeStatus } from '@/components/auth/me-status'
 import { CategoryIcon } from '@/components/supplier/category-icon'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
@@ -21,17 +22,10 @@ import { safeCustomerRedirect } from '@/lib/auth/redirect'
  */
 export function TopicsPage() {
   usePageTitle('Pick your topics')
-  const { data: me, isPending } = useMe()
+  const { data: me } = useMe()
 
-  if (isPending) {
-    return (
-      <p role="status" className="mx-auto max-w-2xl px-4 py-16 text-muted-foreground">
-        Loading…
-      </p>
-    )
-  }
-  if (!me) return null // the server sends guests to sign-in (auth middleware)
-  return <TopicPicker me={me} />
+  if (!me) return <MeStatus />
+  return <TopicPicker key={me.id} me={me} />
 }
 
 function TopicPicker({ me }: { me: Me }) {

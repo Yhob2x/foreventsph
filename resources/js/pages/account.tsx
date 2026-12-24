@@ -27,7 +27,8 @@ export function AccountPage() {
     <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Account settings</h1>
       <p className="mt-2 text-muted-foreground">Signed in with Google as {me.email}.</p>
-      <ProfileForm me={me} />
+      {/* The key: another tab can sign in someone else, and this form must not keep the first person's details. */}
+      <ProfileForm key={me.id} me={me} />
       <div className="mt-10 grid gap-3 border-t border-border pt-8">
         <h2 className="text-xl font-semibold">Your topics</h2>
         <p className="text-muted-foreground">

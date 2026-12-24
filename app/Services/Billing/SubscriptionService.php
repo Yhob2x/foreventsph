@@ -422,15 +422,19 @@ class SubscriptionService
                     } else {
                         $subscription->forceFill(['status' => SubscriptionStatus::PastDue, 'grace_ends_at' => $subscription->current_period_end->copy()->addDays($grace)])->save();
                         $this->audit->record('subscription.past_due', null, $subscription);
-                        // A plan that is off sale cannot be renewed (checkout), so do not ask for it.
-                        $offered = $subscription->plan->is_active && $subscription->plan->is_public;
+                        // Checkout refuses a plan that is off sale, and every plan while payments are closed: do not ask for it.
+                        $payable = self::paymentInstructions() !== '';
+                        $renewable = $payable && $subscription->plan->is_active && $subscription->plan->is_public;
+                        $ends = $subscription->grace_ends_at->timezone('Asia/Manila')->format('F j, Y');
                         InAppNotice::toSupplier(
                             $locked,
                             'subscription_past_due',
-                            $offered ? 'Your plan needs renewal' : 'Your plan is ending',
-                            $offered
-                                ? "Renew within {$grace} days to keep your plan. After that your business moves to the Free plan."
-                                : "This plan is no longer on sale. In {$grace} days your business moves to the Free plan, or choose another plan before then.",
+                            $renewable ? 'Your plan needs renewal' : 'Your plan is ending',
+                            match (true) {
+                                $renewable => "Renew by {$ends} to keep your plan. After that your business moves to the Free plan.",
+                                $payable => "This plan is no longer on sale. On {$ends} your business moves to the Free plan, or choose another plan before then.",
+                                default => "Payments are not open right now. On {$ends} your business moves to the Free plan.",
+                            },
                             'plan',
                         );
 

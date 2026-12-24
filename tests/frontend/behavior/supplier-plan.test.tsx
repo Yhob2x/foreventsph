@@ -150,6 +150,43 @@ describe('Plan tab (WP-4.2)', () => {
     expect(billing.withdrawPayment).toHaveBeenCalledWith(ID, '01jpay00000000000000000001')
   })
 
+  it('cannot withdraw twice while the plan reloads, and drops the message when a new payment starts', async () => {
+    let reload = undefined as unknown as (billing: Billing) => void
+    billing.fetchBilling.mockResolvedValueOnce(data({ pending_payment: payment() })).mockReturnValueOnce(new Promise((resolve) => { reload = resolve }))
+    billing.withdrawPayment.mockResolvedValue(payment({ status: 'void' }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    await user.click(await screen.findByRole('button', { name: 'Withdraw' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, withdraw it' }))
+    expect(await screen.findByText('Payment withdrawn.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yes, withdraw it' })).toBeDisabled()
+
+    reload(data())
+    await user.click(await screen.findByRole('button', { name: 'Choose Pro' }))
+    expect(screen.queryByText('Payment withdrawn.')).not.toBeInTheDocument()
+  })
+
+  it('still reports a failed cancel when another action started meanwhile', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00', current_period_start: null, current_period_end: '2027-01-20T15:59:59+00:00', grace_ends_at: null, cancel_at_period_end: false, granted: false },
+      current_plan: { code: 'pro', name: 'Pro' },
+      plans: [offer('free', { is_default: true }), { ...pro, is_current: true }, premium],
+    }))
+    let fail = undefined as unknown as (error: Error) => void
+    billing.cancelPlan.mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel plan' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel at period end' }))
+    await user.click(screen.getByRole('button', { name: 'Choose Premium' }))
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('button', { name: 'Yes, cancel at period end' })).toBeDisabled()
+    fail(new ApiError({ message: 'Could not cancel.', status: 500, code: 'SERVER_ERROR' }))
+    expect(await screen.findByText('Could not cancel.')).toBeInTheDocument()
+  })
+
   it('cancels a paid plan only after a confirm step', async () => {
     billing.fetchBilling.mockResolvedValue(data({
       current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00', current_period_start: null, current_period_end: '2027-01-20T15:59:59+00:00', grace_ends_at: null, cancel_at_period_end: false, granted: false },
@@ -273,6 +310,15 @@ describe('Plan tab (WP-4.2)', () => {
     renderRoute('/supplier/test-supplier/plan')
     expect(await screen.findByText('Ends on December 27, 2026')).toBeInTheDocument()
     expect(screen.queryByText(/Renew by/)).not.toBeInTheDocument()
+  })
+
+  it('does not ask to renew while payments are closed', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'past_due', billing_interval: 'monthly', price_amount: '199.00', current_period_start: null, current_period_end: '2026-12-20T15:59:59+00:00', grace_ends_at: '2026-12-27T15:59:59+00:00', cancel_at_period_end: false, granted: false },
+      plans: [{ ...free, is_current: false }, { ...pro, is_current: true }], payment_instructions: null,
+    }))
+    renderRoute('/supplier/test-supplier/plan')
+    expect(await screen.findByText('Ends on December 27, 2026')).toBeInTheDocument()
   })
 })
 

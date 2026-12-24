@@ -34,7 +34,7 @@ const isRenewal = (plan: PlanOffer, interval: Interval, sub: Subscription | null
 
 function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Ref<HTMLHeadingElement> }) {
   const sub = billing.current
-  const renewable = billing.plans.find((plan) => plan.is_current)?.offered
+  const renewable = billing.payment_instructions && billing.plans.find((plan) => plan.is_current)?.offered
   return (
     <section aria-labelledby="current-plan-heading">
       <h3 ref={headingRef} tabIndex={-1} id="current-plan-heading" className="text-lg font-medium outline-none">Current plan: {billing.current_plan.name}</h3>
@@ -148,14 +148,20 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
   const heading = useRef<HTMLHeadingElement>(null)
   const [note, setNote] = useState('')
   // The confirm step goes away with its buttons, so the focus moves to the plan it changed.
+  // Pending until the plan is loaded again, so the same button cannot be used twice.
   const done = (message: string) => () => {
-    void queryClient.invalidateQueries({ queryKey: billingKey(businessId) })
     setNote(message)
     heading.current?.focus()
+    return queryClient.invalidateQueries({ queryKey: billingKey(businessId) })
   }
   const withdraw = useMutation({ mutationFn: (id: string) => withdrawPayment(businessId, id), onSuccess: done('Payment withdrawn.') })
   const cancel = useMutation({ mutationFn: () => cancelPlan(businessId), onSuccess: done('Cancelled. Your plan stays active until this period ends.') })
   const resume = useMutation({ mutationFn: () => resumePlan(businessId), onSuccess: done('Your plan continues.') })
+  // The result of the last action goes away when the next one starts. One still running keeps its button and its error.
+  const clear = () => {
+    for (const action of [withdraw, cancel, resume]) if (!action.isPending) action.reset()
+    setNote('')
+  }
   const owner = billing.can_manage
   const pending = billing.pending_payment
   const sub = billing.current
@@ -184,7 +190,7 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
           </dl>
           {owner && (
             <div className="mt-4">
-              <ConfirmButton label="Withdraw" question="Withdraw this payment? foreventsPh will not check it. If you already sent the money, keep it." confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => withdraw.mutate(pending.id)} />
+              <ConfirmButton label="Withdraw" question="Withdraw this payment? foreventsPh will not check it. If you already sent the money, keep it." confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => { clear(); withdraw.mutate(pending.id) }} />
             </div>
           )}
         </section>
@@ -193,8 +199,8 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
       {owner && sub && !sub.granted && sub.status !== 'past_due' && (
         // The keys close the confirm step when the plan changes; an open one would ask the opposite question under the same click.
         sub.cancel_at_period_end
-          ? <div key="keep"><ConfirmButton label="Keep my plan" question={`Keep ${sub.plan.name} after this period?`} confirmLabel="Yes, keep it" dismissLabel="Not now" pending={resume.isPending} onConfirm={() => resume.mutate()} /></div>
-          : <div key="cancel"><ConfirmButton label="Cancel plan" question={cancelQuestion} confirmLabel="Yes, cancel at period end" pending={cancel.isPending} onConfirm={() => cancel.mutate()} /></div>
+          ? <div key="keep"><ConfirmButton label="Keep my plan" question={`Keep ${sub.plan.name} after this period?`} confirmLabel="Yes, keep it" dismissLabel="Not now" pending={resume.isPending} onConfirm={() => { clear(); resume.mutate() }} /></div>
+          : <div key="cancel"><ConfirmButton label="Cancel plan" question={cancelQuestion} confirmLabel="Yes, cancel at period end" pending={cancel.isPending} onConfirm={() => { clear(); cancel.mutate() }} /></div>
       )}
 
       <section aria-labelledby="plans-heading">
@@ -217,7 +223,7 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
               {plan.is_current && <p className="mt-4 text-sm font-medium text-brand-strong">Your current plan</p>}
               {owner && !plan.is_default && !plan.offered && <p className="mt-4 text-sm text-muted-foreground">This plan is not on sale, so you cannot pay for it or renew it.</p>}
               {owner && plan.offered && billing.payment_instructions && !pending && (
-                <Button type="button" size="lg" variant={plan.is_current ? 'outline' : 'default'} className="mt-4 w-full" onClick={() => setChoosing(plan)}>
+                <Button type="button" size="lg" variant={plan.is_current ? 'outline' : 'default'} className="mt-4 w-full" onClick={() => { clear(); setChoosing(plan) }}>
                   {isRenewal(plan, startInterval(plan, sub), sub) ? 'Pay to renew' : plan.is_current ? `Pay for ${plan.name}` : `Choose ${plan.name}`}
                 </Button>
               )}

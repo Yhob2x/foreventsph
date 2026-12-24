@@ -120,17 +120,21 @@ export function SupplierServicesPackagesPage() {
     void queryClient.invalidateQueries({ queryKey: businessKey(active.id) })
   }
 
+  // Opened again before the list reloads, an item must show what was just saved.
+  const replaceSaved = <T extends { id: string }>(queryKey: readonly unknown[], saved: T) =>
+    queryClient.setQueryData<T[]>(queryKey, (list) => list?.map((item) => (item.id === saved.id ? saved : item)))
+
   const serviceSave = useMutation({
     mutationFn: (input: ServiceInput) => editingService
       ? updateService(active!.id, editingService.id, input)
       : createService(active!.id, input),
-    onSuccess: () => { setServiceOpen(false); setEditingService(null); setServiceForm(emptyService); refresh() },
+    onSuccess: (saved) => { replaceSaved(servicesKey(active!.id), saved); setServiceOpen(false); setEditingService(null); setServiceForm(emptyService); refresh() },
   })
   const packageSave = useMutation({
     mutationFn: (input: PackageInput) => editingPackage
       ? updatePackage(active!.id, editingPackage.id, input)
       : createPackage(active!.id, input),
-    onSuccess: () => { setPackageOpen(false); setEditingPackage(null); setPackageForm(emptyPackage); refresh() },
+    onSuccess: (saved) => { replaceSaved(packagesKey(active!.id), saved); setPackageOpen(false); setEditingPackage(null); setPackageForm(emptyPackage); refresh() },
   })
   const serviceDelete = useMutation({
     mutationFn: (id: string) => deleteService(active!.id, id),

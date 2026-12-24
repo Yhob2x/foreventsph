@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import type { Me } from '@/lib/auth/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { createEventRequest, myEventRequestsKey } from '@/lib/public/event-requests'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
@@ -25,8 +26,14 @@ const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0'
 export function AccountEventRequestNewPage({ consent }: { consent?: string | null }) {
   usePageTitle('Plan an event')
   const { data: me } = useMe()
+
+  if (!me) return <MeStatus />
+  return <NewRequest key={me.id} me={me} consent={consent} />
+}
+
+function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
   const client = useQueryClient()
-  const isCustomer = !!me?.roles.includes('customer')
+  const isCustomer = me.roles.includes('customer')
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, enabled: isCustomer })
   const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, enabled: isCustomer })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, enabled: isCustomer })
@@ -35,8 +42,6 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
     mutationFn: createEventRequest,
     onSuccess: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }),
   })
-
-  if (!me) return <MeStatus />
 
   const wrap = (content: React.ReactNode) => <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">{content}</section>
 

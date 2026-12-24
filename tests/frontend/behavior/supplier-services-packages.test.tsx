@@ -270,3 +270,19 @@ it('deletes a service only after asking in a dialog', async () => {
   await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }))
   await waitFor(() => expect(supplier.deleteService).toHaveBeenCalledWith(businessId, '01jservice0000000000000001'))
 })
+
+it('shows what was just saved when the same service is opened before the list reloads', async () => {
+  const user = userEvent.setup()
+  const service = { id: '01jservice0000000000000001', name: 'Drone video', is_active: true, category: { slug: 'photography', name: 'Photography' }, description: null, price_from: null, price_to: null, price_unit: null, specs: {} } as unknown as supplierApi.SupplierService
+  supplier.getServices.mockResolvedValueOnce([service]).mockReturnValue(new Promise(() => {}))
+  supplier.updateService.mockResolvedValue({ ...service, name: 'Drone film' })
+  renderRoute('/supplier/test-supplier/services')
+  await user.click(await screen.findByRole('button', { name: 'Edit' }))
+  const name = await screen.findByLabelText('Service name')
+  await user.clear(name)
+  await user.type(name, 'Drone film')
+  await user.click(screen.getByRole('button', { name: 'Save service' }))
+  await waitFor(() => expect(screen.queryByLabelText('Service name')).not.toBeInTheDocument())
+  await user.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(await screen.findByLabelText('Service name')).toHaveValue('Drone film')
+})

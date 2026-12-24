@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { CloseIcon, MenuIcon } from 'dafyn'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useState, type ComponentType, type ReactNode } from 'react'
+import { MeStatus } from '@/components/auth/me-status'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -124,7 +125,7 @@ export function DashboardShell({ area, homeTo, signInPath, nav, counts, children
           <NavLinks nav={nav} counts={counts} />
         </nav>
         <main id="main" className="min-w-0 flex-1">
-          {children}
+          {me === null ? <MeStatus /> : children}
         </main>
       </div>
     </div>
