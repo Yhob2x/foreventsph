@@ -116,7 +116,8 @@ final class SupplierRecognition
         return ['level' => ['number' => $current, 'name' => self::LEVELS[$current]['name']], 'next' => $next];
     }
 
-    private function isActive(Supplier $supplier): bool
+    /** Active in the last ACTIVE_DAYS; lead matching uses the same rule (BR-155). */
+    public function isActive(Supplier $supplier): bool
     {
         return $supplier->last_activity_at !== null && $supplier->last_activity_at->gt(now()->subDays(self::ACTIVE_DAYS));
     }
