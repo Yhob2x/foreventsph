@@ -21,7 +21,7 @@
 | `guest` | No account | Browse and search published suppliers, view profiles and portfolios, send a direct inquiry [R] ([TBD OD-03]), report content | 1 |
 | `customer` | Self-registration (`account_type: customer`) | Own profile, favorites, event requests, inquiries sent while signed in, proposals received, notifications | 2 |
 | `supplier` | Self-registration as supplier (`account_type: supplier`) | Only the businesses the user belongs to through `supplier_users` | 1 |
-| `admin` | Created by a `super_admin` only; **never** through public signup [C] | Platform operations: verification, moderation, taxonomy, plans, payments; every action audited | 1 |
+| `admin` | Created by a `super_admin` only; **never** through public signup [C] | Platform operations: verification, moderation, taxonomy, checking payments; every action audited | 1 |
 | `super_admin` [R] | Seeded or created via an Artisan CLI command on the server | Everything `admin` can do, plus managing admins, platform settings and plan governance | 1 |
 
 ### 1.2 Supplier membership roles (`supplier_users.role`) [R]
@@ -56,7 +56,7 @@ One account may hold both `customer` and `supplier` roles (a supplier who hires 
 
 ### 1.6 Recommended implementation [R]
 
-- **spatie/laravel-permission 8.6 is installed** (WP-1.1, 2026-12-19; teams disabled). `RoleSeeder` creates the global roles (`customer`, `supplier`, `admin`, `super_admin`) and the admin permissions of §4.2: `admin` gets all except `settings.manage` and `admins.manage`, which are `super_admin` only. `customer` and `supplier` have no global permissions; supplier access comes from `supplier_users` and Policies.
+- **spatie/laravel-permission 8.6 is installed** (WP-1.1, 2026-12-19; teams disabled). `RoleSeeder` creates the global roles (`customer`, `supplier`, `admin`, `super_admin`) and the admin permissions of §4.2: `admin` gets all except `settings.manage`, `admins.manage`, `plans.manage` and `payments.adjust`, which are `super_admin` only. `customer` and `supplier` have no global permissions; supplier access comes from `supplier_users` and Policies.
 - Alternative if the dependency is not approved: a `user_roles` pivot (or a small set of boolean/enum columns) plus Gates defined in code.
 - In both options, **business ownership is not a global role**: it is resolved through `supplier_users` in Policies.
 
@@ -154,10 +154,11 @@ Legend: ✓ allowed · **own** = only records they own or belong to · **party**
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | View public plans and prices (M26) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 4 |
 | View own entitlements | — | — | own | own | ✓ | ✓ | 1 (defaults) / 4 |
-| Create/edit plans, features, limits (M26) | — | — | — | — | ✓ audited [R] | ✓ | 4 |
+| Create/edit plans, features, limits, payment instructions (M26, BR-237) | — | — | — | — | — | SA, audited | 4 |
 | View own subscription and payment history (M27) | — | — | own | — | ✓ | ✓ | 4 |
 | Upgrade / cancel subscription; submit payment reference (M27) | — | — | own | — | — | — | 4 |
-| Confirm / reject / refund payments; adjust subscriptions (M27) | — | — | — | — | ✓ reason required, audited | ✓ | 4 |
+| Confirm / reject payments, view subscriptions (M27) | — | — | — | — | ✓ audited | ✓ | 4 |
+| Refund payments; give, change, extend or end a plan by hand (M27, BR-237) | — | — | — | — | — | SA, reason required, audited | 4 |
 | Manage featured placements (M28) | — | — | view own | view own | ✓ audited | ✓ | 4 |
 | View own lead-credit balance and transactions (M29) | — | — | own | — | ✓ | ✓ | 4 (if validated) |
 | Spend credits (explicit paid action) (M29) | — | — | own | — | — | — | 4 (if validated) |
@@ -278,8 +279,9 @@ Blueprint §13 names the policies Supplier, PortfolioItem, Package, Inquiry, Eve
 | `privacy-requests.manage` | admin | Data-subject requests |
 | `analytics.platform` | admin | Platform KPIs |
 | `promo-templates.manage` | admin | Promo Studio templates, collections and template use (WP-2.15) |
-| `plans.manage` | admin [R] (owner may restrict to super_admin) | Plans, features, limits |
-| `payments.manage` | admin | Confirm/reject/refund payments, subscription adjustments, credit adjustments |
+| `plans.manage` | super_admin (O-07, 2026-12-24) | Plans, prices, features, limits, payment instructions, grace days |
+| `payments.manage` | admin | View payments and subscriptions, confirm or reject a payment |
+| `payments.adjust` | super_admin (O-07) | Refunds, and giving, changing, extending or ending a plan by hand |
 | `featured.manage` | admin | Featured placements |
 | `reviews.moderate` | admin | Review moderation |
 | `audit-logs.view` | admin | Audit log search |

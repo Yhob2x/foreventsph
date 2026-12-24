@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Plans and refunds need a super admin (branch `finance-permissions`)
+
+- **O-07 (owner decision, BR-237):** only a super admin changes plans, prices, limits, the payment instructions and the grace days, records a refund, and gives, changes, extends or ends a plan by hand. Before, every admin could. This is what blueprint §3.1 already said about plans.
+- **Admins** still see payments and subscriptions, and confirm or reject payments. The Plans page and the buttons they cannot use are hidden, and the Payments page says who can do the rest.
+- New permission `payments.adjust`; `plans.manage` moves from `admin` to `super_admin`.
+- **After pulling:** `php artisan migrate` (moves the permissions; no table changes), then `npm run build`. An install that has only plain admins needs a super admin first: `php artisan app:create-admin {email} --super`, with an email address that has no account yet.
+
 ## 2026-12-24 - Reasons for featured places and Best of the month (branch `placement-reasons`)
 
 - **O-06 (owner decision, BR-256):** scheduling a featured place needs a written reason, and a payment reference or the choice "No payment for this place". Ending one early needs a reason. The Featured page lists the payment reference. Places scheduled before this change show "None recorded".

@@ -113,10 +113,14 @@ class PageRoutesTest extends TestCase
         $admin = User::factory()->create();
         $admin->assignRole('admin');
         $this->actingAs($admin)->get('/admin/audit-logs')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/audit-logs'));
+        $this->get('/admin/plans')->assertRedirect('/admin?redirect=%2Fadmin%2Fplans'); // super admins only (BR-237)
         $this->get('/admin/users')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/users'));
         $this->get('/admin/best-of')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/best-of'));
         $this->get('/admin/messages')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/messages'));
         $this->get('/admin/review-requests')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/review-requests'));
         $this->get('/admin/reports')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/reports'));
+
+        $admin->syncRoles('super_admin');
+        $this->get('/admin/plans')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/plans'));
     }
 }

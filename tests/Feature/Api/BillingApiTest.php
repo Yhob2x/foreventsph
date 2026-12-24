@@ -20,6 +20,7 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
 
@@ -44,7 +45,53 @@ class BillingApiTest extends TestCase
         $this->owner = $this->memberOf($this->supplier);
         $this->owner->assignRole('supplier');
         $this->admin = User::factory()->create();
-        $this->admin->assignRole('admin');
+        $this->admin->assignRole('super_admin');
+    }
+
+    /** Integrity audit O-07, BR-237. */
+    public function test_a_plain_admin_checks_payments_but_only_a_super_admin_changes_plans_gives_them_or_refunds(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $paid = $this->confirmed('pro');
+        $subscription = SupplierSubscription::sole()->ulid;
+        $why = ['reason' => 'Asked by a friend'];
+        foreach ([
+            ['GET', 'plans', []],
+            ['PATCH', 'plans/premium', ['price_monthly' => 1]],
+            ['PATCH', 'billing-settings', ['payment_instructions' => 'GCash 0999 999 9999 (test)']],
+            ['POST', "payments/{$paid}/refund", $why + ['amount' => '50', 'idempotency_key' => 'refund-key-plain-1']],
+            ['POST', "subscriptions/{$subscription}/extend", $why + ['days' => 30]],
+            ['POST', "subscriptions/{$subscription}/change", $why + ['plan_code' => 'premium']],
+            ['POST', "subscriptions/{$subscription}/end", $why],
+            ['POST', 'subscriptions/grant', $why + ['supplier' => $this->publicSupplier()->slug, 'plan_code' => 'premium', 'days' => 30]],
+        ] as [$method, $path, $body]) {
+            $this->assertSame(403, $this->actingAs($admin)->json($method, "/api/v1/admin/{$path}", $body)->status(), "{$method} {$path}");
+        }
+        $this->assertSame('399.00', SubscriptionPlan::where('code', 'premium')->value('price_monthly'));
+        $this->assertSame('GCash 0900 000 0000 (test)', SubscriptionService::paymentInstructions());
+
+        $this->actingAs($admin)->getJson('/api/v1/admin/subscriptions')->assertOk();
+        $waiting = $this->checkout('premium')->assertCreated()->json('data.id');
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments')->assertOk()->assertJsonPath('data.0.id', $waiting);
+        $this->actingAs($admin)->postJson("/api/v1/admin/payments/{$waiting}/reject", ['reason' => 'No such reference'])->assertOk();
+        $again = $this->checkout('premium', ['payer_reference' => 'GC-99999', 'idempotency_key' => 'plain-admin-key-0002'])->assertCreated()->json('data.id');
+        $this->actingAs($admin)->postJson("/api/v1/admin/payments/{$again}/confirm")->assertOk()->assertJsonPath('data.status', 'confirmed');
+    }
+
+    public function test_the_migration_takes_the_plan_editor_from_admins_on_a_seeded_install(): void
+    {
+        [$admin, $super] = [Role::findByName('admin', 'web'), Role::findByName('super_admin', 'web')];
+        $admin->givePermissionTo('plans.manage');
+        $super->revokePermissionTo('payments.adjust');
+        $migration = require database_path('migrations/2026_12_24_730000_move_plan_and_refund_permissions_to_super_admin.php');
+
+        $migration->up();
+        $this->assertFalse($admin->fresh()->hasPermissionTo('plans.manage'));
+        $this->assertTrue($admin->fresh()->hasPermissionTo('payments.manage'));
+        $this->assertTrue($super->fresh()->hasAllPermissions('plans.manage', 'payments.adjust'));
+        $migration->down();
+        $this->assertTrue($admin->fresh()->hasPermissionTo('plans.manage'));
     }
 
     public function test_checkout_needs_instructions_an_offered_plan_and_the_owner_and_is_idempotent(): void

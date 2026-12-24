@@ -347,9 +347,9 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 ### PHASE 4 — Monetization *(only after the §20.4 validation gate and owner decisions OD-04–OD-07)*
 
 #### M26 Subscription plans, features, limits
-- REQ-M26-01 Admins edit plans, prices, features and limits without code changes; paid plans (Pro, Premium) are seeded in this phase — the tables and the Free plan already exist from Phase 1. Refs FR-10, §10.1.
+- REQ-M26-01 Super admins edit plans, prices, features and limits without code changes; paid plans (Pro, Premium) are seeded in this phase — the tables and the Free plan already exist from Phase 1. Refs FR-10, §10.1.
 - REQ-M26-02 `EntitlementService` resolves limits from the active or grace-period subscription, else the default plan. Refs §10.3.
-- **US-M26-01** *Given* an admin changes Pro `portfolio.max_photos` from 12 to 15, *then* Pro suppliers can upload up to 15 without a deployment, and the change is audited.
+- **US-M26-01** *Given* a super admin changes Pro `portfolio.max_photos` from 12 to 15, *then* Pro suppliers can upload up to 15 without a deployment, and the change is audited.
 
 #### M27 Supplier subscriptions, billing, payment history
 - REQ-M27-01 Upgrade, renewal, failed payment (`past_due`, grace 7 days configurable), expiry, cancellation (active until period end), refunds and admin adjustments per §10.4. Refs BR-220–BR-236.

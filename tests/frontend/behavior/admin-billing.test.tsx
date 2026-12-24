@@ -48,7 +48,7 @@ const page = <T,>(data: T[]) => ({ data, meta: { current_page: 1, last_page: 1, 
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
+  vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['super_admin'], permissions: ['plans.manage', 'payments.adjust'], suppliers: [] }))
   api.getPlans.mockResolvedValue(catalogue)
   api.listPayments.mockResolvedValue(page([payment('01jpay00000000000000000001', 'pending'), payment('01jpay00000000000000000002', 'confirmed')]))
   api.listSubscriptions.mockResolvedValue(page([subscription]))
@@ -197,6 +197,19 @@ describe('admin payments', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm payment from Bloom Studio' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm payment' }))
     await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Admin' })).getByRole('link', { name: 'Payments' })).toBeInTheDocument())
+  })
+
+  it('lets a plain admin confirm and reject, and leaves refunds, plan changes and the plan editor to a super admin', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], permissions: ['payments.manage'], suppliers: [] }))
+    renderRoute('/admin/payments')
+    expect(await screen.findByRole('button', { name: 'Confirm payment from Bloom Studio' })).toBeInTheDocument()
+    expect(await screen.findByText(/Only a super admin can refund/)).toBeInTheDocument()
+    const subscriptions = await screen.findByRole('table', { name: 'Current subscriptions' })
+    expect(within(subscriptions).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Refund payment/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Give a plan' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Admin' })).queryByRole('link', { name: 'Plans' })).not.toBeInTheDocument()
+    expect(api.getPlans).not.toHaveBeenCalled()
   })
 
   it('reuses the refund key on retry and makes a new one for a new refund', async () => {

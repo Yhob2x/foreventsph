@@ -322,18 +322,20 @@ Route::prefix('v1')
                 Route::post('/verifications/{verification}/revoke', [AdminVerificationController::class, 'revoke'])->name('verifications.revoke');
             });
 
-        // Monetization (WP-4.1, 4.2, 4.4).
+        // Monetization (WP-4.1, 4.2, 4.4). An admin checks payments; only a super admin changes plans, gives them or refunds (BR-237).
         Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:plans.manage'])->group(function () {
             Route::get('/plans', [AdminPlanController::class, 'index'])->name('plans.index');
             Route::patch('/plans/{plan:code}', [AdminPlanController::class, 'update'])->name('plans.update');
+            Route::patch('/billing-settings', [AdminPlanController::class, 'updateSettings'])->name('billing-settings.update');
         });
         Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:payments.manage'])->group(function () {
-            Route::patch('/billing-settings', [AdminPlanController::class, 'updateSettings'])->name('billing-settings.update');
             Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');
             Route::post('/payments/{payment:ulid}/confirm', [AdminPaymentController::class, 'confirm'])->name('payments.confirm');
             Route::post('/payments/{payment:ulid}/reject', [AdminPaymentController::class, 'reject'])->name('payments.reject');
-            Route::post('/payments/{payment:ulid}/refund', [AdminPaymentController::class, 'refund'])->name('payments.refund');
             Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
+        });
+        Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:payments.adjust'])->group(function () {
+            Route::post('/payments/{payment:ulid}/refund', [AdminPaymentController::class, 'refund'])->name('payments.refund');
             Route::post('/subscriptions/grant', [AdminSubscriptionController::class, 'grant'])->name('subscriptions.grant');
             Route::post('/subscriptions/{subscription:ulid}/extend', [AdminSubscriptionController::class, 'extend'])->name('subscriptions.extend');
             Route::post('/subscriptions/{subscription:ulid}/change', [AdminSubscriptionController::class, 'change'])->name('subscriptions.change');

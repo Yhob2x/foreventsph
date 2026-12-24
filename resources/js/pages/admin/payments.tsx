@@ -11,6 +11,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError, type ApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
@@ -101,9 +102,11 @@ function FieldsDialog({ open, ...form }: FieldsProps & { open: boolean }) {
   )
 }
 
+/** `canAdjust`: refunds and changes to a plan by hand are for super admins (`payments.adjust`, BR-237); the API checks it. */
+type SectionProps = { canAdjust: boolean; onDone: (message: string) => void }
 type PaymentAction = { payment: AdminPayment; action: 'confirm' } | { payment: AdminPayment; action: 'reject' } | { payment: AdminPayment; action: 'refund'; key: string }
 
-function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
+function PaymentsSection({ canAdjust, onDone }: SectionProps) {
   const client = useQueryClient()
   const [status, setStatus] = useState<PaymentFilter>('pending')
   const [q, setQ] = useState('')
@@ -181,7 +184,7 @@ function PaymentsSection({ onDone }: { onDone: (message: string) => void }) {
                     <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start({ payment, action: 'reject' })} aria-label={`Reject payment from ${payment.supplier.name}`}>Reject</Button>
                   </>
                 )}
-                {(payment.status === 'confirmed' || payment.status === 'partially_refunded') && (
+                {canAdjust && (payment.status === 'confirmed' || payment.status === 'partially_refunded') && (
                   // One key per opened dialog: a retry after a lost response reuses it, so the refund is recorded once.
                   <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start({ payment, action: 'refund', key: crypto.randomUUID() })} aria-label={`Refund payment from ${payment.supplier.name}`}>Refund</Button>
                 )}
@@ -276,12 +279,12 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
 
 type SubscriptionAction = 'extend' | 'change' | 'end'
 
-function SubscriptionsSection({ onDone }: { onDone: (message: string) => void }) {
+function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
   const client = useQueryClient()
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const query = useQuery({ queryKey: [...adminSubscriptionsKey, q, page], queryFn: () => listSubscriptions(q, page) })
-  const plans = useQuery({ queryKey: adminPlansKey, queryFn: getPlans })
+  const plans = useQuery({ queryKey: adminPlansKey, queryFn: getPlans, enabled: canAdjust })
   const others = (subscription: AdminSubscription) => plans.data?.plans.filter((plan) => !plan.is_default && plan.is_active && plan.code !== subscription.plan.code) ?? []
   const [open, setOpen] = useState<{ subscription: AdminSubscription; action: SubscriptionAction } | null>(null)
   const act = useMutation({
@@ -317,7 +320,7 @@ function SubscriptionsSection({ onDone }: { onDone: (message: string) => void })
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data?.data.length === 0 && <EmptyState>{q ? 'No current subscription for this name.' : 'No business is on a paid plan yet.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
-        <DataTable caption="Current subscriptions" columns={SUB_COLUMNS}>
+        <DataTable caption="Current subscriptions" columns={canAdjust ? SUB_COLUMNS : SUB_COLUMNS.slice(0, -1)}>
           {query.data.data.map((subscription) => {
             const name = subscription.supplier?.name ?? 'Business'
             return (
@@ -332,11 +335,11 @@ function SubscriptionsSection({ onDone }: { onDone: (message: string) => void })
                 </Cell>
                 <Cell label="Period ends">{formatDate(subscription.current_period_end)}{subscription.grace_ends_at && <span className="block text-muted-foreground">Grace to {formatDate(subscription.grace_ends_at)}</span>}</Cell>
                 <Cell label="Given by admin">{subscription.granted ? 'Yes' : 'No'}</Cell>
-                <ActionsCell>
+                {canAdjust && <ActionsCell>
                   {others(subscription).length > 0 && <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'change')} aria-label={`Change plan of ${name}`}>Change plan</Button>}
                   <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'extend')} aria-label={`Extend ${name}`}>Extend</Button>
                   <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => start(subscription, 'end')} aria-label={`End plan of ${name} now`}>End now</Button>
-                </ActionsCell>
+                </ActionsCell>}
               </Row>
             )
           })}
@@ -394,13 +397,15 @@ export function AdminPaymentsPage() {
   usePageTitle('Payments')
   const [done, setDone] = useState('')
   const [giving, setGiving] = useState(false)
+  const { data: me } = useMe()
+  const canAdjust = me?.permissions.includes('payments.adjust') ?? false
   return (
-    <AdminPage title="Payments" intro="Confirm a payment only after the money is in your account."
-      actions={<Button size="lg" variant="outline" onClick={() => setGiving(true)}>Give a plan</Button>}
+    <AdminPage title="Payments" intro={`Confirm a payment only after the money is in the foreventsPh account.${me && !canAdjust ? ' Only a super admin can refund, or give, change, extend or end a plan.' : ''}`}
+      actions={canAdjust && <Button size="lg" variant="outline" onClick={() => setGiving(true)}>Give a plan</Button>}
     >
       <Notice>{done}</Notice>
-      <PaymentsSection onDone={setDone} />
-      <SubscriptionsSection onDone={setDone} />
+      <PaymentsSection canAdjust={canAdjust} onDone={setDone} />
+      <SubscriptionsSection canAdjust={canAdjust} onDone={setDone} />
       <Dialog open={giving} onOpenChange={setGiving}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"><GrantForm onDone={(message) => { setGiving(false); setDone(message) }} /></DialogContent>
       </Dialog>

@@ -780,7 +780,7 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 
 **Rules.** Entitlements come from the `active` or `past_due` subscription, else the default plan (§10.3). A new plan starts on confirmation and runs one month (or a year); the old one is cancelled, with no credit (P4-4). Paying for the same plan again extends from the period end (P4-5). `subscriptions:advance` (hourly): period end → `cancelled` (cancel requested), `expired` (granted, or 0 grace days) or `past_due` with `grace_ends_at` (`subscription_grace_days`, default 7); grace end → `expired`. Every plan change re-applies the photo limit: in sort order the first N photos stay visible, the rest become `hidden_by_plan`, nothing is deleted (§10.4). Analytics periods: basic 30, standard 30/90, advanced 30/90/365 days (`GET /stats?days=`). Deleting a business expires its plan and voids a waiting payment; payment history stays.
 
-**Admin** (`plans.manage`, `payments.manage`, `featured.manage`):
+**Admin.** `plans.manage` (super admin only): `/admin/plans`, `/admin/billing-settings`. `payments.adjust` (super admin only): `refund` and every `POST /admin/subscriptions/…`. `payments.manage`: the payment list, `confirm`, `reject` and the subscription list. `featured.manage`: `/admin/featured`. Others get `403` (BR-237).
 
 | Method | Path | Body | Response |
 |---|---|---|---|
@@ -1056,13 +1056,13 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | POST | `/admin/event-requests/{eventRequest}/rematch` | Re-run matching (idempotent per request+supplier) | admin | M21 | 3 |
 | POST | `/admin/lead-distributions/{leadDistribution}/invalidate` | Mark lead invalid/duplicate (auto-refund credits in Phase 4) | admin | M21 / M29 | 3 |
 | GET | `/admin/analytics` | Platform KPIs (blueprint §20) | admin | M25 | 3 |
-| GET / POST / PATCH | `/admin/plans[/{plan}]` | Plan CRUD (prices as decimal strings) | admin [R] | M26 | 4 |
-| GET / POST / PATCH | `/admin/features[/{feature}]` | Feature catalogue | admin | M26 | 4 |
-| PUT | `/admin/plans/{plan}/limits` | Plan × feature values | admin | M26 | 4 |
+| GET / POST / PATCH | `/admin/plans[/{plan}]` | Plan CRUD (prices as decimal strings) | super_admin | M26 | 4 |
+| GET / POST / PATCH | `/admin/features[/{feature}]` | Feature catalogue | super_admin | M26 | 4 |
+| PUT | `/admin/plans/{plan}/limits` | Plan × feature values | super_admin | M26 | 4 |
 | GET | `/admin/subscriptions` | Subscriptions list | admin | M27 | 4 |
-| POST | `/admin/subscriptions/{subscription}/adjust` | Extension / comp plan with reason | admin | M27 | 4 |
+| POST | `/admin/subscriptions/{subscription}/adjust` | Extension / comp plan with reason | super_admin | M27 | 4 |
 | GET | `/admin/payments` | Payment records | admin | M27 | 4 |
-| POST | `/admin/payments/{payment}/confirm`, `/reject`, `/refund` | Manual confirmation / refund with reason (`Idempotency-Key`) | admin | M27 | 4 |
+| POST | `/admin/payments/{payment}/confirm`, `/reject`, `/refund` | Manual confirmation / refund with reason (`Idempotency-Key`) | admin; `/refund` super_admin | M27 | 4 |
 | GET / POST / PATCH / DELETE | `/admin/featured-placements[/{placement}]` | Labeled featured slots (OD-07) | admin | M28 | 4 |
 | POST | `/admin/suppliers/{supplier}/lead-credits/adjust` | Manual credit adjustment with reason | admin | M29 | 4 (if validated) |
 | GET / POST | `/admin/reviews`, `/admin/reviews/{review}/hide`, `/restore` | Review moderation | admin | M30 | 5 |
