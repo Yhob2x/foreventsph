@@ -26,7 +26,7 @@ class CreateAdmin extends Command
         $role = $this->option('super') ? 'super_admin' : 'admin';
 
         $name = (string) $this->ask('Full name');
-        $password = (string) $this->secret('Password (min. 8 characters)');
+        $password = (string) $this->secret('Password (min. 12 characters)');
         $confirmation = (string) $this->secret('Repeat the password');
 
         $validator = Validator::make(

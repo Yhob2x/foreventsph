@@ -128,11 +128,11 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 
 **Implemented:** the `api` limiter (`AppServiceProvider`) allows `API_RATE_LIMIT_PER_MINUTE` requests per minute (default **60**) per signed-in user id. Guests share `API_GUEST_RATE_LIMIT_PER_MINUTE` (default **300**) per IP address, because mobile carriers put many visitors behind one address. It is applied to the whole `/api/v1` group (`routes/api.php`, `throttle:api`). It does **not** apply to `/`, `/up` or `/sanctum/csrf-cookie`. Successful responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`; a `429` carries `Retry-After`, `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 
-**Implemented named limiters (WP-1.2 and WP-1.6, `AppServiceProvider`).** Keys are SHA-256 hashes, so raw emails and IPs are never cache keys.
+**Implemented named limiters (WP-1.2 and WP-1.6, `AppServiceProvider`).** Keys are SHA-256 hashes, so raw emails and IPs are never cache keys. In every limit, "IP" means the whole IPv4 address, or the /64 block of an IPv6 address (`VisitorAddress`), because one IPv6 connection can use every address in its block.
 
 | Limiter | Key | Limit | Routes |
 |---|---|---|---|
-| `login` | email + IP | 5/min | `POST /login` |
+| `login` | email + IP; also IP alone; also email alone | 5/min; 20/min per IP; 10 refused sign-ins (`422`)/15 min per email, from all addresses together | `POST /login` |
 | `google-sign-in` | IP | 10/min | `POST /auth/google` |
 | `password-reset` | email + IP; also IP alone | 3/15 min; 20/15 min per IP | `POST /forgot-password`, `POST /reset-password` |
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
@@ -327,7 +327,7 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
 | POST | `/auth/google` | `credential` (Google ID token); `account_type?: "supplier" (default) \| "customer"` (ADR-0006). Supplier sign-up also needs `business_name`, `accept_terms: true`; customer sign-up needs `accept_terms: true` | `200` `{ data: Me }` for an existing account; `201` when a new account is created (supplier: plus a draft supplier and the `owner` membership; customer: the `customer` role only). Email verified, no password. An existing supplier signing in as customer gets the `customer` role; an existing customer signing in as supplier is asked for a business and gets the `supplier` role (REQ-M15-03). Session id regenerated | `401 GOOGLE_TOKEN_INVALID`; `422 REGISTRATION_REQUIRED` with `details: { name, email }` when the sign-up fields are missing; `422` on `details.credential` for an admin email or an email linked to another Google account; `403 ACCOUNT_DELETED` (deactivated); `403 ACCOUNT_SUSPENDED`; `429` |
-| POST | `/login` (Fortify) | `email`, `password`, `remember?` | `200` `{ data: Me }`; session id regenerated. **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
+| POST | `/login` (Fortify) | `email`, `password` | `200` `{ data: Me }`; session id regenerated. There is no "remember me": the sign-in ends with the session, or after 30 minutes without a request (then `401`). **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
 | POST | `/logout` (Fortify) | — | `204`; session invalidated, CSRF token regenerated | `401` |
 | POST | `/forgot-password` (Fortify) | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
 | POST | `/reset-password` (Fortify) | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset` | `422` (invalid/expired token on `email`) |
@@ -346,7 +346,7 @@ Admin two-factor sign-in was removed on 2026-12-22 (owner decision, MASTER_BLUEP
 
 Emails link to app pages: reset → `APP_URL/reset-password?token=…&email=…`; verification → `APP_URL/verify-email?verify_url=<signed API URL>`. The page only follows a `verify_url` that starts with `{its origin}/api/v1/auth/email/verify/`.
 
-Passwords: 8–72 characters (`Password::defaults()`). The breached-password check (Have I Been Pwned range API) is implemented behind `AUTH_CHECK_BREACHED_PASSWORDS`, **off** until the owner approves the external call.
+Passwords: 12–72 characters (`Password::defaults()`), checked when a password is set; an older, shorter one keeps working until then. The breached-password check (Have I Been Pwned range API) is implemented behind `AUTH_CHECK_BREACHED_PASSWORDS`, **off** until the owner approves the external call.
 
 Admins are not created through the API: `php artisan app:create-admin {email} [--super]` (prompts for name and password; audit `admin.created`).
 

@@ -1,0 +1,149 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/** Admins have no second factor, so the password sign-in itself is strict (SECURITY_GUIDELINES §3.1). */
+class AdminSignInHardeningTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PASSWORD = 'correct-horse-battery';
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+        // Same-origin requests, so Sanctum treats them as stateful (session + CSRF).
+        $this->withHeaders(['Origin' => 'http://localhost:8000', 'Referer' => 'http://localhost:8000/']);
+        $this->admin = User::factory()->create(['email' => 'admin@example.test', 'password' => self::PASSWORD]);
+        $this->admin->assignRole('admin');
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function signIn(string $password = self::PASSWORD, array $extra = []): TestResponse
+    {
+        return $this->postJson('/login', ['email' => 'admin@example.test', 'password' => $password, ...$extra]);
+    }
+
+    /** The next request reads the user from the session again, as a real one does. */
+    private function nextRequest(): static
+    {
+        app('auth')->forgetGuards();
+
+        return $this;
+    }
+
+    public function test_admin_sign_in_never_gives_a_remember_cookie(): void
+    {
+        $this->signIn(extra: ['remember' => true])->assertOk()->assertCookieMissing(Auth::guard('web')->getRecallerName());
+    }
+
+    public function test_a_remember_cookie_from_before_no_longer_signs_an_admin_in_but_still_does_for_a_supplier(): void
+    {
+        $supplier = User::factory()->create();
+        $supplier->assignRole('supplier');
+
+        foreach ([[$this->admin, false], [$supplier, true]] as [$user, $works]) {
+            $user->forceFill(['remember_token' => $token = str_repeat('a', 60)])->save();
+            $cookie = $user->id.'|'.$token.'|'.Auth::guard('web')->hashPasswordForCookie((string) $user->getAuthPassword());
+            $response = $this->nextRequest()->withCredentials()->withCookie(Auth::guard('web')->getRecallerName(), $cookie)->getJson('/api/v1/me');
+            $works ? $response->assertOk() : $response->assertUnauthorized();
+        }
+    }
+
+    public function test_an_admin_is_signed_out_after_30_minutes_without_a_request(): void
+    {
+        $this->signIn()->assertOk();
+
+        // Each request starts the 30 minutes again.
+        foreach ([1, 2] as $_) {
+            $this->travel(29)->minutes();
+            $this->nextRequest()->getJson('/api/v1/admin/audit-logs')->assertOk();
+        }
+
+        $this->travel(30)->minutes();
+        $this->nextRequest()->getJson('/api/v1/admin/audit-logs')->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHENTICATED');
+        $this->nextRequest()->getJson('/api/v1/me')->assertUnauthorized();
+    }
+
+    public function test_an_idle_admin_opening_a_page_goes_to_sign_in_and_comes_back(): void
+    {
+        $this->signIn()->assertOk();
+        $this->nextRequest()->get('/admin/users')->assertOk();
+
+        $this->travel(31)->minutes();
+        $this->nextRequest()->followingRedirects()->get('/admin/users')->assertOk()
+            ->assertInertia(fn ($page) => $page->component('admin/login')->url('/admin/login?redirect=%2Fadmin%2Fusers'));
+    }
+
+    public function test_signing_in_again_over_an_idle_session_starts_a_new_30_minutes(): void
+    {
+        $this->signIn()->assertOk();
+        $this->nextRequest()->getJson('/api/v1/me')->assertOk();
+
+        $this->travel(40)->minutes();
+        $this->nextRequest()->signIn()->assertOk();
+        $this->nextRequest()->getJson('/api/v1/me')->assertOk();
+    }
+
+    public function test_the_30_minutes_start_at_sign_in(): void
+    {
+        $this->signIn()->assertOk();
+
+        $this->travel(31)->minutes();
+        $this->nextRequest()->getJson('/api/v1/me')->assertUnauthorized();
+    }
+
+    public function test_suppliers_and_customers_have_no_idle_limit(): void
+    {
+        foreach (['supplier', 'customer'] as $role) {
+            $user = User::factory()->create();
+            $user->assignRole($role);
+            $this->actingAs($user)->getJson('/api/v1/me')->assertOk();
+            $this->travel(60)->minutes();
+            $this->getJson('/api/v1/me')->assertOk();
+        }
+    }
+
+    public function test_wrong_passwords_are_capped_per_account_across_addresses(): void
+    {
+        $from = fn (int $n) => $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$n}"]);
+
+        foreach (range(1, 10) as $n) {
+            $from($n)->signIn('wrong-password')->assertUnprocessable();
+        }
+        $from(11)->signIn()->assertTooManyRequests()->assertHeader('Retry-After');
+        // Another account is not affected.
+        $from(12)->postJson('/login', ['email' => 'other@example.test', 'password' => 'wrong-password'])->assertUnprocessable();
+
+        $this->travel(15)->minutes();
+        $from(13)->signIn()->assertOk();
+    }
+
+    public function test_successful_sign_ins_do_not_use_up_the_account_limit(): void
+    {
+        foreach (range(1, 11) as $n) {
+            $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$n}"])->signIn()->assertOk();
+        }
+    }
+
+    public function test_a_new_password_needs_12_characters(): void
+    {
+        $reset = fn (string $password) => $this->postJson('/reset-password', [
+            'token' => Password::createToken($this->admin), 'email' => 'admin@example.test', 'password' => $password, 'password_confirmation' => $password,
+        ]);
+
+        $reset('elevenchars')->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['password']]]);
+        $reset('twelve-chars')->assertOk();
+    }
+}

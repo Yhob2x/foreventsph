@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
+use App\Http\Middleware\ThrottleVisitors;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\EventRequestService;
 use App\Services\Inquiries\InquiryMessageService;
+use App\Support\VisitorAddress;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -15,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -30,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Entitlement lookups are cached for one request or queued job only (MASTER_BLUEPRINT §10.3).
         $this->app->scoped(EntitlementService::class);
+
+        // Every `throttle:` in the routes; bound here so tests can still switch ThrottleRequests off.
+        $this->app->bind(ThrottleRequests::class, ThrottleVisitors::class);
 
         // `php artisan serve` drops TEMP/TMP, so on Windows PHP cannot store uploads
         // ("unable to create a temporary file") and the browser reports a lost connection.
@@ -56,34 +62,37 @@ class AppServiceProvider extends ServiceProvider
             // Sign-in, inquiries, reports and uploads keep their own strict limits.
             return ($user = $request->user())
                 ? Limit::perMinute((int) config('app.api_rate_limit', 60))->by($user->id)
-                : Limit::perMinute((int) config('app.api_guest_rate_limit', 300))->by($request->ip());
+                : Limit::perMinute((int) config('app.api_guest_rate_limit', 300))->by(VisitorAddress::of($request));
         });
 
         // Named auth limiters (docs/API_DOCUMENTATION.md §3.2). Keys are hashed so raw emails
         // and IPs are not stored in the cache.
         // The per-IP limit stops one address from trying many emails.
         RateLimiter::for('login', fn (Request $request) => [
-            Limit::perMinute(5)->by('login:'.self::limiterKey(self::emailKey($request).'|'.$request->ip())),
-            Limit::perMinute(20)->by('login-ip:'.self::limiterKey((string) $request->ip())),
+            Limit::perMinute(5)->by('login:'.self::limiterKey(self::emailKey($request).'|'.VisitorAddress::of($request))),
+            Limit::perMinute(20)->by('login-ip:'.self::limiterKey(VisitorAddress::of($request))),
+            // Wrong passwords for one account from any number of addresses. While it is reached, the right password is refused too.
+            Limit::perMinutes(15, 10)->by('login-account:'.self::limiterKey(self::emailKey($request)))
+                ->after(fn ($response) => $response->getStatusCode() === 422),
         ]);
         RateLimiter::for('google-sign-in', fn (Request $request) => Limit::perMinute(10)
-            ->by('google-sign-in:'.self::limiterKey((string) $request->ip())));
+            ->by('google-sign-in:'.self::limiterKey(VisitorAddress::of($request))));
         // The per-IP limit stops one address from sending reset mail to many accounts.
         RateLimiter::for('password-reset', fn (Request $request) => [
-            Limit::perMinutes(15, 3)->by('password-reset:'.self::limiterKey(self::emailKey($request).'|'.$request->ip())),
-            Limit::perMinutes(15, 20)->by('password-reset-ip:'.self::limiterKey((string) $request->ip())),
+            Limit::perMinutes(15, 3)->by('password-reset:'.self::limiterKey(self::emailKey($request).'|'.VisitorAddress::of($request))),
+            Limit::perMinutes(15, 20)->by('password-reset-ip:'.self::limiterKey(VisitorAddress::of($request))),
         ]);
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)
-            ->by('uploads:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
+            ->by('uploads:'.self::limiterKey((string) ($request->user()?->id ?: VisitorAddress::of($request)))));
 
         RateLimiter::for('appreciations', fn (Request $request) => Limit::perMinute(60)
-            ->by('appreciations:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
+            ->by('appreciations:'.self::limiterKey((string) ($request->user()?->id ?: VisitorAddress::of($request)))));
 
         RateLimiter::for('views', fn (Request $request) => Limit::perMinute(120)
-            ->by('views:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: $request->ip()))));
+            ->by('views:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
 
         RateLimiter::for('contact-clicks', fn (Request $request) => Limit::perMinute(60)
-            ->by('contact-clicks:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: $request->ip()))));
+            ->by('contact-clicks:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
 
         // Event requests (WP-2.5): signed-in customers only, so one bucket per account. Only saved
         // requests count, so fixing a form error does not use up the day's allowance.
@@ -92,7 +101,7 @@ class AppServiceProvider extends ServiceProvider
             ->after(fn ($response) => $response->getStatusCode() === 201));
 
         RateLimiter::for('favorites', fn (Request $request) => Limit::perMinute(60)
-            ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
+            ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: VisitorAddress::of($request)))));
 
         // Promo Studio (WP-2.15): drawing a picture costs the server far more than a normal request.
         RateLimiter::for('promo-renders', fn (Request $request) => Limit::perMinute(40)
@@ -116,7 +125,7 @@ class AppServiceProvider extends ServiceProvider
             // Only saved inquiries count; a mistyped form must not use up someone's messages.
             $saved = fn ($response) => $response->getStatusCode() === 201;
             $limits = [
-                Limit::perHour(SupplierInquiryController::HOURLY_IP_LIMIT)->by('inquiries:ip:'.self::limiterKey((string) $request->ip()))->after($saved),
+                Limit::perHour(SupplierInquiryController::HOURLY_IP_LIMIT)->by('inquiries:ip:'.self::limiterKey(VisitorAddress::of($request)))->after($saved),
             ];
 
             foreach (['contact_email', 'contact_mobile'] as $field) {
@@ -131,7 +140,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Content reports (WP-2.11): 5 an hour per IP, and per account when signed in.
         RateLimiter::for('reports', function (Request $request) {
-            $limits = [Limit::perHour(5)->by('reports:ip:'.self::limiterKey((string) $request->ip()))];
+            $limits = [Limit::perHour(5)->by('reports:ip:'.self::limiterKey(VisitorAddress::of($request)))];
             if ($user = $request->user('sanctum')) {
                 $limits[] = Limit::perHour(5)->by('reports:user:'.self::limiterKey((string) $user->getKey()));
             }
@@ -145,12 +154,12 @@ class AppServiceProvider extends ServiceProvider
             ->after(fn ($response) => $response->getStatusCode() === 201));
 
         RateLimiter::for('verification-resend', fn (Request $request) => Limit::perHour(6)
-            ->by('verification:'.($request->user()?->id ?: self::limiterKey((string) $request->ip()))));
+            ->by('verification:'.($request->user()?->id ?: self::limiterKey(VisitorAddress::of($request)))));
 
-        // Passwords: at least 8 characters, at most 72 bytes (bcrypt limit). The breach check is an
+        // Passwords (only admins have one): at least 12 characters, at most 72 bytes (bcrypt limit). The breach check is an
         // external call to Have I Been Pwned and stays off until the owner approves it.
         Password::defaults(function () {
-            $rule = Password::min(8)->max(72);
+            $rule = Password::min(12)->max(72);
 
             return config('auth.check_breached_passwords') ? $rule->uncompromised() : $rule;
         });

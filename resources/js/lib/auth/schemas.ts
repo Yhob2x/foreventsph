@@ -4,7 +4,7 @@ import { z } from 'zod'
 const email = z.string().trim().min(1, 'Enter your email address.').email('Enter an email address like name@example.com.')
 const newPassword = z
   .string()
-  .min(8, 'Use at least 8 characters.')
+  .min(12, 'Use at least 12 characters.')
   .max(72, 'Keep your password under 72 characters.')
 
 export const businessSchema = z.object({
@@ -25,7 +25,6 @@ export const accountSchema = z.object({
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, 'Enter your password.'),
-  remember: z.boolean(),
 })
 
 export const forgotPasswordSchema = z.object({ email })

@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Stricter admin sign-in, and one IPv6 connection counts as one visitor (branch `admin-sign-in-hardening`)
+
+- **Admin sign-in (BR-313), still without two-factor:** an admin is signed out after 30 minutes without a request. "Remember me" no longer exists for admins, and cookies from before stop working. Suppliers and customers stay signed in as before.
+- After 10 wrong passwords in 15 minutes for one account, from any number of addresses, that account cannot sign in until the 15 minutes are over, even with the right password. Before, only attempts from one address were limited.
+- A new admin password needs at least 12 characters (was 8). Existing passwords keep working until they are changed.
+- **IPv6:** one connection can use a whole block of addresses (/64). View counts, all limits per address, the hourly inquiry limit and the check for repeated reports now count that block as one visitor. IPv4 is unchanged.
+- No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - Browser tests pass on GitHub again (branch `e2e-inquiry-limit`)
 
 - Every GitHub Actions run on `main` had failed since 2026-12-24 18:04 on one browser test (E2E-13, phone). One address may save 5 inquiries an hour, and the desktop and phone tests together save 6. The phone tests now visit from their own address.

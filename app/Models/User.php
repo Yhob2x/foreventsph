@@ -84,6 +84,12 @@ class User extends Authenticatable implements MustVerifyEmail
             ->withTimestamps();
     }
 
+    /** Null for admins, so "stay signed in" cookies never work for them, whenever they were issued. */
+    public function getRememberToken(): ?string
+    {
+        return $this->isAdmin() ? null : parent::getRememberToken();
+    }
+
     public function isAdmin(): bool
     {
         return $this->hasAnyRole(['admin', 'super_admin']);

@@ -67,7 +67,7 @@ export async function googleSignIn(input: GoogleSignInInput): Promise<Me> {
 /** Laravel Fortify's sign-in routes live at the app root, not under /api/v1 (ADR-0007). */
 const fortify = { baseURL: '/' }
 
-export async function login(input: { email: string; password: string; remember: boolean }): Promise<Me> {
+export async function login(input: { email: string; password: string }): Promise<Me> {
   await ensureCsrfCookie()
   return (await call(() => api.post('/login', input, fortify), meEnvelope)).data
 }

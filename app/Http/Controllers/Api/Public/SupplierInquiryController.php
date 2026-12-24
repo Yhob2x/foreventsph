@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Support\LocalDate;
 use App\Support\Suppliers\FacebookMessengerUrl;
+use App\Support\VisitorAddress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -91,7 +92,7 @@ class SupplierInquiryController extends Controller
 
         $spamScore = $this->spamScore($message);
         $isSpam = $spamScore >= 60;
-        $ipHash = hash_hmac('sha256', (string) $request->ip(), (string) config('app.key'));
+        $ipHash = hash_hmac('sha256', VisitorAddress::of($request), (string) config('app.key'));
 
         $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $ipHash, $spamScore, $isSpam, $customerId) {
             $this->assertUnderLimits($supplier, $data, $ipHash);
