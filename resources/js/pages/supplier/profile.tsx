@@ -40,7 +40,6 @@ import { SupplierPortfolioPage } from '@/pages/supplier/portfolio'
 import { SupplierPromoPage } from '@/pages/supplier/promo'
 import { SupplierRecognitionPage } from '@/pages/supplier/recognition'
 import { SupplierServicesPackagesPage } from '@/pages/supplier/services-packages'
-import { SupplierTeamPage } from '@/pages/supplier/team'
 import { SupplierVerificationPage } from '@/pages/supplier/verification'
 import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
 
@@ -56,7 +55,6 @@ const TABS = [
   { label: 'Dashboard', path: '/dashboard' },
   { label: 'Recognition', path: '/recognition' },
   { label: 'Plan', path: '/plan' },
-  { label: 'Team', path: '/team' },
 ]
 
 /** Tab pages that open under the profile header, keyed by the URL segment after the slug. */
@@ -70,7 +68,6 @@ const TAB_PAGES: Record<string, ComponentType> = {
   dashboard: SupplierOverviewPage,
   recognition: SupplierRecognitionPage,
   plan: SupplierPlanPage,
-  team: SupplierTeamPage,
 }
 
 /** The business's own Facebook Page or website, opened in a new tab like on the public profile. */

@@ -123,12 +123,14 @@ export type PlanRow = { label: string; value: string | boolean }
 /** A missing limit is left out; null means unlimited. */
 const limitRow = (label: string, value: number | null | undefined): PlanRow[] => (value === undefined ? [] : [{ label, value: String(value ?? 'Unlimited') }])
 
-/** What a plan gives and does not give: only differences the server enforces (StatsController decides the analytics rows). */
+/**
+ * What a plan gives and does not give: only differences the server enforces (StatsController decides the analytics rows).
+ * The team size is left out: suppliers have no Team page (owner 2026-12-25).
+ */
 export function planRows(limits: PlanOffer['limits']): PlanRow[] {
   return [
     ...limitRow('Portfolio photos', limits.portfolio_photos),
     ...limitRow('Catalog item photos', limits.catalog_photos),
-    ...limitRow('Team members', limits.team_members),
     ...limitRow('Service areas', limits.service_areas),
     { label: 'Dashboard history', value: HISTORY[limits.analytics_level] ?? HISTORY.basic },
     { label: 'Top work and inquiries per package', value: limits.analytics_level !== 'basic' },
