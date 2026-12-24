@@ -11,6 +11,8 @@ use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierVerification;
 use App\Models\User;
+use App\Services\Suppliers\SupplierProfileService;
+use App\Support\Suppliers\FacebookMessengerUrl;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -193,6 +195,94 @@ class SupplierVerificationApiTest extends TestCase
             ->assertOk()->assertJsonPath('data.status', 'revoked');
         $this->assertSame(VerificationStatus::Revoked, $this->supplier->fresh()->verification_status);
         $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.revoked']);
+    }
+
+    public function test_a_new_name_or_facebook_page_sends_a_verified_business_back_to_review(): void
+    {
+        $verify = function (): void {
+            $this->supplier->verifications()->update(['status' => VerificationStatus::Verified]);
+            $this->supplier->forceFill(['verification_status' => VerificationStatus::Verified, 'verified_at' => now()])->save();
+        };
+        $save = fn (User $user, array $data) => $this->actingAs($user)->patchJson($this->supplierUrl(), $data)->assertOk();
+        $this->supplier->forceFill(['name' => 'Bloom Studio', 'facebook_url' => 'https://www.facebook.com/bloom.studio'])->save();
+        $this->verification();
+        $verify();
+
+        // The same business: other fields, letter case, spaces, or another address of the same Page.
+        $save($this->owner, ['tagline' => 'Flowers for every event', 'public_phone' => '0917 123 4567', 'name' => 'BLOOM  studio', 'facebook_url' => 'https://m.facebook.com/Bloom.Studio/'])
+            ->assertJsonPath('data.verification_status', 'verified');
+        $this->assertSame(1, $this->supplier->verifications()->count());
+        $save($this->owner, ['name' => 'Bloom Studio', 'facebook_url' => 'https://www.facebook.com/bloom.studio']);
+
+        $editor = User::factory()->create(['name' => 'Eddie Editor']);
+        $editor->assignRole('supplier');
+        $this->supplier->members()->attach($editor->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]);
+        $save($editor, ['name' => 'Famous Events'])->assertJsonPath('data.verification_status', 'pending');
+
+        $this->assertNull($this->supplier->fresh()->verified_at);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.recheck', 'actor_user_id' => $editor->id]);
+        $notice = $this->owner->notifications()->sole()->data;
+        $this->assertSame('verification.pending', $notice['type']);
+        $this->assertStringContainsString('Eddie Editor changed the name', $notice['body']);
+
+        // The admin sees the old and the new identity. A second change keeps the last verified one and adds no second record.
+        $save($this->owner, ['name' => 'More Famous Events']);
+        $this->assertSame(2, $this->supplier->verifications()->count());
+        $id = $this->actingAs($this->admin)->getJson($this->adminUrl('/verifications?status=pending'))->assertOk()->assertJsonCount(1, 'data')->json('data.0.id');
+        $record = $this->getJson($this->adminUrl('/verifications/'.$id))->assertOk()
+            ->assertJsonPath('data.supplier.name', 'More Famous Events')
+            ->assertJsonPath('data.supplier.facebook_url', 'https://www.facebook.com/bloom.studio')->json('data');
+        $this->assertStringContainsString('Bloom Studio', $record['supplier_note']);
+        $this->postJson($this->adminUrl('/verifications/'.$id.'/approve'))->assertOk()->assertJsonPath('data.status', 'verified');
+
+        $save($this->owner, ['facebook_url' => 'https://www.facebook.com/another.page'])->assertJsonPath('data.verification_status', 'pending');
+        $this->assertSame(3, $this->supplier->verifications()->count());
+    }
+
+    public function test_an_admin_cannot_approve_a_name_or_page_they_did_not_see(): void
+    {
+        $this->supplier->forceFill(['name' => 'Bloom Studio', 'facebook_url' => 'https://www.facebook.com/bloom.studio'])->save();
+        $earlier = $this->verification(['status' => VerificationStatus::NeedsInfo]);
+        $record = $this->verification();
+        $seen = $this->actingAs($this->admin)->getJson($this->adminUrl('/verifications/'.$record->ulid))->assertOk()
+            ->assertJsonPath('data.previous_id', $earlier->ulid)->assertJsonPath('data.is_latest', true)->json('data.supplier');
+        $this->getJson($this->adminUrl('/verifications/'.$earlier->ulid))->assertJsonPath('data.previous_id', null)->assertJsonPath('data.is_latest', false);
+        $approve = fn (string $name, ?string $page) => $this->actingAs($this->admin)
+            ->postJson($this->adminUrl('/verifications/'.$record->ulid.'/approve'), ['seen' => ['name' => $name, 'facebook_url' => $page]]);
+
+        $this->actingAs($this->owner)->patchJson($this->supplierUrl(), ['name' => 'Famous Events'])->assertOk();
+        $approve($seen['name'], $seen['facebook_url'])->assertUnprocessable();
+        $approve('Famous Events', 'https://www.facebook.com/other.page')->assertUnprocessable();
+        $this->assertSame(VerificationStatus::Pending, $record->fresh()->status);
+        $approve('Famous Events', $seen['facebook_url'])->assertOk()->assertJsonPath('data.status', 'verified');
+    }
+
+    public function test_a_page_link_that_resolves_to_another_page_is_refused(): void
+    {
+        $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/bloom.studio', 'verification_status' => VerificationStatus::Verified])->save();
+        foreach (['/../evil.page', '/%2e%2e/evil.page', '/.%2E/evil.page', '/posts/../../evil.page', '/..'] as $path) {
+            $this->actingAs($this->owner)->patchJson($this->supplierUrl(), ['facebook_url' => 'https://www.facebook.com/bloom.studio'.$path])
+                ->assertUnprocessable()->assertJsonValidationErrors('facebook_url', 'error.details');
+            $this->assertNull(FacebookMessengerUrl::fromFacebookUrl('https://www.facebook.com/bloom.studio'.$path), $path);
+        }
+        $this->assertNull(FacebookMessengerUrl::fromFacebookUrl('https://www.facebook.com/bloom.studio/\\..\\..\\evil.page'));
+        $this->assertSame('https://m.me/bloom.studio', FacebookMessengerUrl::fromFacebookUrl('https://www.facebook.com/bloom.studio/about'));
+    }
+
+    public function test_an_edit_that_started_before_the_approval_still_starts_a_new_check(): void
+    {
+        $stale = Supplier::query()->findOrFail($this->supplier->id);
+        $this->supplier->forceFill(['verification_status' => VerificationStatus::Verified, 'verified_at' => now()])->save();
+
+        app(SupplierProfileService::class)->update($stale, $this->owner, ['name' => 'Famous Events']);
+        $this->assertSame(VerificationStatus::Pending, $this->supplier->fresh()->verification_status);
+    }
+
+    public function test_a_business_that_is_not_verified_can_change_its_name_without_a_new_review(): void
+    {
+        $this->actingAs($this->owner)->patchJson($this->supplierUrl(), ['name' => 'Another Name'])
+            ->assertOk()->assertJsonPath('data.verification_status', 'not_submitted');
+        $this->assertDatabaseCount('supplier_verifications', 0);
     }
 
     public function test_request_info_and_rejection_require_reasons_and_supplier_can_resubmit(): void

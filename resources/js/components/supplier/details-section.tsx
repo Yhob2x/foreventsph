@@ -13,6 +13,7 @@ import { useBusinessSaved } from '@/hooks/use-business'
 import type { ApiError } from '@/lib/api'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { updateBusiness, type Business } from '@/lib/supplier/api'
+import { recheckHint } from '@/lib/supplier/status'
 import { useReportUnsaved } from '@/lib/unsaved'
 
 const DESCRIPTION_MIN = 80
@@ -97,7 +98,7 @@ export function DetailsSection({ business }: { business: Business }) {
         })}
       >
         <FormAlert error={formError} />
-        <FormField id="biz-name" label="Business name" error={errors.name?.message} {...register('name')} />
+        <FormField id="biz-name" label="Business name" hint={recheckHint(business, 'the name')} error={errors.name?.message} {...register('name')} />
         <FormField
           id="biz-slug"
           label="foreventsPh profile link"

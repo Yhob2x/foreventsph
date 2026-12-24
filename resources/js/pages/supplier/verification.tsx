@@ -136,8 +136,8 @@ export function SupplierVerificationPage() {
             {STATUS_LABEL[status] ?? status.replaceAll('_', ' ')}
           </span>
         </p>
-        {status === 'pending' && <p className="mt-2 text-sm text-muted-foreground">Your submission is waiting for administrator review. You can submit again if the administrator requests more information.</p>}
-        {status === 'verified' && <p className="mt-2 text-sm text-muted-foreground">Your business is verified. If your evidence or business details change, contact the platform administrator.</p>}
+        {status === 'pending' && <p className="mt-2 text-sm text-muted-foreground">An admin is checking your business. The Verified badge shows after approval. You can send evidence again if the admin asks for more.</p>}
+        {status === 'verified' && <p className="mt-2 text-sm text-muted-foreground">Your business is verified. If you change its name or Facebook Page, the badge is hidden until an admin checks it again.</p>}
         {latest?.decision_reason && <p className="mt-2 text-sm text-muted-foreground">Admin feedback: {latest.decision_reason}</p>}
         {latest?.submitted_at && <p className="mt-1 text-xs text-muted-foreground">Submitted {manilaDate(latest.submitted_at)}</p>}
         {canSubmit && !owner && <p className="mt-2 text-sm">Only the owner can submit business evidence.</p>}

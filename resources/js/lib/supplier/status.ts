@@ -12,6 +12,10 @@ const STATUS_LABEL: Record<string, string> = {
 
 export const businessStatusLabel = (status: string) => STATUS_LABEL[status] ?? status
 
+/** Next to the name and Facebook Page of a verified business (SupplierVerificationService::recheckAfterEdit). */
+export const recheckHint = (business: Business, field: string) => business.verification_status === 'verified'
+  ? `Changing ${field} hides your Verified badge until an admin checks your business again. Until then you may get no new customer leads.` : ''
+
 /** Statuses the supplier can submit for review from (SupplierVerificationService::submitForPublication). */
 export const canSubmitForReview = (status: string) => status === 'draft' || status === 'rejected'
 

@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Verified badge is checked again after a rename (branch `verified-recheck`)
+
+- **O-01 (owner decision, BR-029):** when a verified business changes its name or Facebook Page, it goes back to admin review and the Verified badge is hidden until an admin approves. Letter case, spaces and another address of the same Page do not count.
+- **Suppliers:** a warning next to both fields before saving, and a notice to the whole team that names who made the change.
+- **Admin:** the business returns to Verification review with the last verified name and Page next to the current ones.
+- **Admin:** approving is refused when the name or Page changed after the page was opened. A button opens the earlier submission with its evidence.
+- **Fixed on the way:** a profile edit locks the business first, so it cannot slip past a decision made at the same moment. Facebook links that resolve to another Page (`/page/../other`) are refused.
+- No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-24 - Full-system quality audit (branch `full-system-quality`)
 
 Report with every finding, evidence, measurements and open decisions: `docs/audit/2026-12-24-full-system-quality-audit.md`. No new migration, no product rule changed.

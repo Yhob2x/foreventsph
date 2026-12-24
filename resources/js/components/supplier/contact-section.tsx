@@ -13,6 +13,7 @@ import { useBusinessSaved } from '@/hooks/use-business'
 import type { ApiError } from '@/lib/api'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { updateBusiness, type Business } from '@/lib/supplier/api'
+import { recheckHint } from '@/lib/supplier/status'
 import type { PublicLocation } from '@/lib/taxonomy/public'
 import { useReportUnsaved } from '@/lib/unsaved'
 
@@ -28,7 +29,7 @@ const facebookPageUrl = optionalUrl('Enter the full link to your Facebook page, 
     const url = new URL(value)
     const host = url.hostname.toLowerCase().replace(/^www\./, '')
     const username = url.pathname.split('/').filter(Boolean)[0] ?? ''
-    const reserved = ['pages', 'groups', 'events', 'watch', 'share', 'sharer', 'login', 'marketplace', 'people', 'photo', 'photos', 'reel', 'reels', 'stories', 'story', 'videos', 'hashtag', 'help']
+    const reserved = ['pages', 'groups', 'events', 'watch', 'share', 'sharer', 'login', 'marketplace', 'people', 'photo', 'photos', 'reel', 'reels', 'stories', 'story', 'videos', 'hashtag', 'help', 'messages']
     if (!['facebook.com', 'fb.com', 'm.facebook.com', 'web.facebook.com'].includes(host) || reserved.includes(username.toLowerCase()) || !/^(?=.*[A-Za-z])[A-Za-z0-9.]{3,100}$/.test(username) || /\.php$/i.test(username)) {
       context.addIssue({ code: 'custom', message: 'Use a Facebook Page URL with a page username. Personal profile and numeric-only links cannot be converted reliably to Messenger.' })
     }
@@ -187,7 +188,7 @@ export function ContactSection({ business, places }: { business: Business; place
           error={errors.public_phone?.message}
           {...register('public_phone')}
         />
-        <FormField id="biz-facebook" label="Facebook Page (required to publish)" type="url" hint="Customers message you through Messenger. Enter your Page link, e.g. https://www.facebook.com/yourpage. foreventsPh turns it into a Messenger link; personal profiles and numeric-only links do not work." error={errors.facebook_url?.message} {...register('facebook_url')} />
+        <FormField id="biz-facebook" label="Facebook Page (required to publish)" type="url" hint={`Customers message you through Messenger. Enter your Page link, e.g. https://www.facebook.com/yourpage. foreventsPh turns it into a Messenger link; personal profiles and numeric-only links do not work. ${recheckHint(business, 'the Page')}`.trim()} error={errors.facebook_url?.message} {...register('facebook_url')} />
         <FormField id="biz-instagram" label="Instagram (optional)" type="url" error={errors.instagram_url?.message} {...register('instagram_url')} />
         <FormField id="biz-tiktok" label="TikTok (optional)" type="url" error={errors.tiktok_url?.message} {...register('tiktok_url')} />
         <FormField id="biz-website" label="Website (optional)" type="url" error={errors.website_url?.message} {...register('website_url')} />

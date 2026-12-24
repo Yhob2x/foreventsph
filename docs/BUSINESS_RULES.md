@@ -45,6 +45,7 @@
 | BR-026 | The Verified badge is **never sold** and does not depend on the subscription plan. | [R] (§2.2) | Service, Process | 1 |
 | BR-027 | Unverified suppliers are excluded from lead matching by default (`platform_settings`, configurable). | [R] (§8.3) | Service | 3 |
 | BR-028 | Verification evidence files are stored on a private disk, never at a public URL. Submitting supplier members can view their own submission metadata, external links and admin feedback; file contents are downloadable only by authorized admins through a protected endpoint. Admin review and file access are audited. | [R] (§11.3, §15) | Policy, Service | 1 |
+| BR-029 | When a member changes the **name or Facebook Page** of a verified business, the edit goes live (BR-008) but the business returns to `pending` review and the Verified badge is hidden until an admin approves. Letter case, spaces and another address of the same Page do not count as a change. All team members are told who changed it. | [C] owner decision O-01, 2026-12-24 | Service (same transaction), UI | 1 |
 
 ## 3. Categories, event types, locations and service areas
 

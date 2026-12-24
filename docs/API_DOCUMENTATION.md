@@ -393,6 +393,8 @@ All under `/api/v1/supplier/businesses`, `auth:sanctum` + `active` + role `suppl
 
 **Profile fields:** `name` (2–150), `slug` (lowercase-hyphen, unique across suppliers, soft-deleted suppliers and redirects), `tagline` (≤160), `description` (≤5000), `base_location` (slug of an active location), `address_line`, `show_address`, `public_email`, `public_phone` (Philippine number, stored as `+63…`), `facebook_url` / `instagram_url` / `tiktok_url` (https on that site only), `website_url`, `years_in_business` (0–100). Empty strings become `null`. `status`, scores and verification fields are never accepted.
 
+**Verified businesses (BR-029):** a `PATCH` that changes `name` or `facebook_url` sets `verification_status` to `pending` and opens a new verification record; `GET /admin/verifications/{id}` returns `supplier.facebook_url` and the last verified values in `supplier_note`, plus `previous_id` and `is_latest`. `POST …/approve` accepts `seen: { name, facebook_url }` and answers `422` when the business changed either since.
+
 **Business** = the fields above plus `id` (ULID), `status`, `verification_status`, `role` (caller's membership), `categories [{ slug, name, is_primary, is_active }]`, `service_areas [{ slug, name, type, province, is_active }]`, `event_types [{ slug, name }]`, `completeness { score, missing: [{ key, label }] }`, `updated_at`. Never included: `status_reason`, `created_by_user_id`, view counts.
 
 Not in WP-1.4: external video links (M11), staff invitations (OD-10). Logo and cover upload are implemented (KI-015), see below.
@@ -744,7 +746,7 @@ Database channel on the existing `notifications` table; **no email** (OD-16 open
 | POST | `/me/notifications/{id}/read` | — | `204` | `404` (not yours or unknown) |
 | POST | `/me/notifications/read-all` | — | `204` | `401`, `403` |
 
-- Types: supplier members (active, accepted) get `inquiry.received` (not for spam-flagged inquiries), `supplier.published|unpublished|rejected|suspended|reinstated`, `verification.verified|needs_info|rejected|revoked`, `portfolio.removed`, `inquiry.message`, `inquiry.message_removed`. Linked active customers get `inquiry.seen`, `inquiry.replied`, `inquiry.message`, `inquiry.message_removed` (WP-2.6), `event_request.closed` (also for a spam rejection), `event_request.expired`.
+- Types: supplier members (active, accepted) get `inquiry.received` (not for spam-flagged inquiries), `supplier.published|unpublished|rejected|suspended|reinstated`, `verification.verified|needs_info|rejected|revoked|pending` (`pending`: a verified business changed its name or Facebook Page, BR-029), `portfolio.removed`, `inquiry.message`, `inquiry.message_removed`. Linked active customers get `inquiry.seen`, `inquiry.replied`, `inquiry.message`, `inquiry.message_removed` (WP-2.6), `event_request.closed` (also for a spam rejection), `event_request.expired`.
 - `data` holds the type, display text (business name at most) and a relative link. Never contact details, messages, budgets, notes, admin reasons or IPs.
 - Retention: `model:prune` (daily) deletes read notifications older than 90 days and all older than 180 days (`App\Models\Notification`). `account:purge-deleted` deletes the user's notifications.
 
