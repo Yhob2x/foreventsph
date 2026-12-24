@@ -98,7 +98,7 @@ function PerformanceSection({ businessId, periods, billing }: { businessId: stri
           {responseRate && (
             <p className="mb-3 text-sm">
               <span className="font-medium">Response rate {Math.round(responseRate.rate * 100)}%</span>
-              <span className="text-muted-foreground"> · last {responseRate.days} days · based on {responseRate.sample} inquiries and leads</span>
+              <span className="text-muted-foreground"> · last {responseRate.days} days · based on {responseRate.sample} inquiries and leads, guests left out</span>
             </p>
           )}
           {/* Cards grow, so a last row of one or two fills the width instead of leaving a hole. */}

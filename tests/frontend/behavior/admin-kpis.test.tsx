@@ -39,7 +39,7 @@ describe('Admin KPI report (WP-3.5)', () => {
     for (const label of ['Verified share', 'Supplier response rate', 'Proposal acceptance', 'Spam or invalid', 'Median first response']) {
       expect(within(tile(label)).getByText('Not enough data')).toBeInTheDocument()
     }
-    expect(within(tile('Supplier response rate')).getByText('Shown from 5 inquiries and leads; 0 so far')).toBeInTheDocument()
+    expect(within(tile('Supplier response rate')).getByText('Shown from 5 inquiries and leads, guests left out; 0 so far')).toBeInTheDocument()
     expect(within(tile('Visits from shared links')).getByText('7')).toBeInTheDocument()
     expect(screen.queryByText(/NaN|0%/)).not.toBeInTheDocument()
     expect(kpis.getKpis).toHaveBeenCalledWith(30)

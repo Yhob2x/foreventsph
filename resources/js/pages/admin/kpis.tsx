@@ -81,7 +81,7 @@ function Report({ data }: { data: AdminKpis }) {
           <Tile label="Matched suppliers per request" value={demand.matched_suppliers_per_request.value === null ? NOT_ENOUGH : String(demand.matched_suppliers_per_request.value)}
             detail={demand.matched_suppliers_per_request.requests > 0 ? `Across ${number(demand.matched_suppliers_per_request.requests)} matched requests` : undefined} />
           <Tile label="Supplier response rate" value={demand.response_rate.value === null ? NOT_ENOUGH : percent(demand.response_rate)}
-            detail={demand.response_rate.value === null ? `Shown from ${demand.response_rate.min_sample} inquiries and leads; ${number(demand.response_rate.denominator)} so far` : of(demand.response_rate)} />
+            detail={demand.response_rate.value === null ? `Shown from ${demand.response_rate.min_sample} inquiries and leads, guests left out; ${number(demand.response_rate.denominator)} so far` : of(demand.response_rate)} />
           <Tile label="Median first response" value={median(demand.median_first_response_hours.value, 'hours')}
             detail={demand.median_first_response_hours.sample > 0 ? `${number(demand.median_first_response_hours.sample)} responses` : undefined} />
           <Tile label="Proposal acceptance" value={percent(demand.proposal_acceptance)} detail={of(demand.proposal_acceptance)} />

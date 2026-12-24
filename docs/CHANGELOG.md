@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Only real replies count (branch `responded-count`)
+
+- **O-03 (owner decision, BR-275):** the response rate counts an inquiry as answered only when the supplier replied in Messages. "Mark as responded" stays as the supplier's own note and still tells the customer, but no longer counts. Leads count as before: a sent proposal.
+- Unanswered inquiries that cannot be answered in Messages no longer count against a supplier: guest inquiries, and those from accounts since closed or suspended.
+- **O-03 (BR-343):** inquiry points need a reply in Messages: 10 within 24 hours, 5 later. The button alone earns nothing. The weekly cap of 50 already existed. Points already earned stay.
+- **KPI report:** the median first response uses the first reply in Messages instead of the button.
+- **Suppliers** read on each open inquiry that only a reply in Messages counts, also when they answered in Messenger, and on a guest inquiry that it does not affect their response rate.
+- The last 90 days are recalculated with the new rule: an inquiry that was only marked as responded and then closed now counts as unanswered.
+- No migration. **After pulling:** `npm run build`. Response rates change at the next nightly run, or right away with `php artisan suppliers:refresh-views`.
+
 ## 2026-12-24 - Leads take turns among good profiles (branch `lead-rotation`)
 
 - **O-02 (owner decision, BR-155):** when more suppliers match an event request than can receive it, a completeness of 80 and above now counts as equal, and activity means "active in the last 30 days" instead of the exact date. Among equal suppliers the one with the fewest leads in the last 7 days goes first. Before, one more point or one newer day sent every lead to the same few suppliers.

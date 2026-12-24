@@ -4,12 +4,14 @@ namespace App\Services\Analytics;
 
 use App\Enums\EventRequestStatus;
 use App\Enums\InquiryOutcome;
+use App\Enums\UserStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Supplier response rate (BR-275, WP-3.5): (inquiries the supplier answered in Messages or marked responded, also when later closed,
- * + leads with a sent proposal) / (non-spam inquiries received + leads delivered), over the trailing window.
+ * Supplier response rate (BR-275, WP-3.5; integrity audit O-03): (inquiries with a supplier reply in Messages + leads with a
+ * sent proposal) / (non-spam inquiries that could be answered in Messages + leads delivered), over the trailing window.
+ * "Mark as responded" is the supplier's own note and never counts: nothing on foreventsPh shows that a reply was sent.
  * Shown or ranked only once the sample reaches MIN_SAMPLE.
  */
 final class ResponseRate
@@ -55,6 +57,9 @@ final class ResponseRate
 
     private static function inquiries(Carbon $since, ?Carbon $until)
     {
+        // A reply an admin removed still counts here (quality audit Q-6, waiting for the owner); points leave it out.
+        $reply = "EXISTS (SELECT 1 FROM inquiry_messages m WHERE m.supplier_inquiry_id = supplier_inquiries.id AND m.sender_role = 'supplier')";
+
         // Spam excluded like the dashboard and KPIs (BR-273).
         return DB::query()->fromSub(DB::table('supplier_inquiries')
             ->whereNull('deleted_at')
@@ -62,8 +67,10 @@ final class ResponseRate
             ->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', '!=', InquiryOutcome::Spam->value))
             ->where('created_at', '>=', $since)
             ->when($until, fn ($q) => $q->where('created_at', '<=', $until))
-            ->selectRaw('supplier_id, CASE WHEN responded_at IS NOT NULL OR EXISTS (SELECT 1 FROM inquiry_messages m'
-                ." WHERE m.supplier_inquiry_id = supplier_inquiries.id AND m.sender_role = 'supplier') THEN 1 ELSE 0 END AS responded"), 'i');
+            // Guests, and accounts closed or suspended before a reply, cannot be answered in Messages: left out, not held against the supplier.
+            ->where(fn ($q) => $q->whereRaw($reply)->orWhereIn('customer_user_id', DB::table('users')->select('id')
+                ->where('status', UserStatus::Active->value)->whereNull('deleted_at')))
+            ->selectRaw("supplier_id, CASE WHEN {$reply} THEN 1 ELSE 0 END AS responded"), 'i');
     }
 
     private static function leads(Carbon $since, ?Carbon $until)

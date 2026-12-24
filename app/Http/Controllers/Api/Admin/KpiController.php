@@ -97,9 +97,11 @@ class KpiController extends Controller
 
         $responseRate = ResponseRate::platform($since, $until);
 
-        // First response: inquiry marked responded, or the first proposal sent on a lead.
-        $hours = $notSpam($inquiries())->whereNotNull('responded_at')->get(['created_at', 'responded_at'])
-            ->map(fn ($row) => Carbon::parse($row->created_at)->diffInMinutes(Carbon::parse($row->responded_at)) / 60)
+        // First response: the supplier's first reply in Messages, or the first proposal sent on a lead.
+        $hours = $notSpam($inquiries())
+            ->selectRaw("created_at, (SELECT MIN(m.created_at) FROM inquiry_messages m WHERE m.supplier_inquiry_id = supplier_inquiries.id AND m.sender_role = 'supplier') AS first_reply_at")
+            ->get()->whereNotNull('first_reply_at')
+            ->map(fn ($row) => Carbon::parse($row->created_at)->diffInMinutes(Carbon::parse($row->first_reply_at)) / 60)
             ->merge(DB::table('lead_distributions as l')->whereBetween('l.distributed_at', [$since, $until])
                 ->selectRaw('l.distributed_at, (SELECT MIN(p.sent_at) FROM supplier_proposals p WHERE p.lead_distribution_id = l.id AND p.deleted_at IS NULL) AS first_sent_at')
                 ->get()->whereNotNull('first_sent_at')

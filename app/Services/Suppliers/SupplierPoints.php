@@ -120,15 +120,13 @@ final class SupplierPoints
             ->where('supplier_inquiries.created_at', '<=', now()->subDay())
             ->where(fn ($q) => $q->whereNull('customer_user_id')->orWhereNotIn('customer_user_id', $self))
             ->where(fn ($q) => $q->whereNull('contact_email')->orWhereNotIn(DB::raw('LOWER(contact_email)'), $selfEmails))
-            ->leftJoinSub($firstReply, 'r', 'r.supplier_inquiry_id', '=', 'supplier_inquiries.id')
-            ->where(fn ($q) => $q->whereNotNull('responded_at')->orWhereNotNull('r.first_at'))
-            ->get(['supplier_inquiries.id', 'supplier_inquiries.created_at', 'responded_at', 'r.first_at'])
+            // Only a real message in the thread earns; the "mark responded" button alone earns nothing (integrity audit O-03).
+            ->joinSub($firstReply, 'r', 'r.supplier_inquiry_id', '=', 'supplier_inquiries.id')
+            ->get(['supplier_inquiries.id', 'supplier_inquiries.created_at', 'r.first_at'])
             ->each(function ($i) use ($add) {
-                $reply = $i->first_at ? Carbon::parse($i->first_at) : null;
-                // Fast only for a real message in the thread; the "mark responded" button alone earns the slower award.
-                $fast = $reply !== null && $reply->lte($i->created_at->copy()->addDay());
-                $at = collect([$reply, $i->responded_at])->filter()->min();
-                $add($fast ? 'inquiry_answered_fast' : 'inquiry_answered', 'supplier_inquiry', $i->id, $at);
+                $reply = Carbon::parse($i->first_at);
+                $fast = $reply->lte($i->created_at->copy()->addDay());
+                $add($fast ? 'inquiry_answered_fast' : 'inquiry_answered', 'supplier_inquiry', $i->id, $reply);
             });
 
         // Once per lead, so send, withdraw and send again cannot earn twice.
