@@ -2,6 +2,10 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Browser tests pass on GitHub again (branch `e2e-inquiry-limit`)
+
+- Every GitHub Actions run on `main` had failed since 2026-12-24 18:04 on one browser test (E2E-13, phone). One address may save 5 inquiries an hour, and the desktop and phone tests together save 6. The phone tests now visit from their own address.
+- Tests only: the app and its limit are unchanged. No migration and no build.
 ## 2026-12-25 - Loading shapes on every page (branch `skeleton-loading`)
 
 - While a page loads, it shows grey shapes in the layout of the content that is coming, with a soft moving light. Before, many pages showed one line of text and then jumped. With reduced motion on, the shapes stand still.
