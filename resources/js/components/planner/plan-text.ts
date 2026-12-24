@@ -1,5 +1,5 @@
 import { formatDate, formatDateTime } from '@/lib/admin/format'
-import type { Plan, PlanMilestone, PlanPerson, PlanSummary, PlanSupplier, PlanSupplierStatus, milestoneKinds, paymentStatuses, runSheetStatuses, taskPriorities } from '@/lib/event-plans'
+import type { Plan, PlanGuestReply, PlanMilestone, PlanPerson, PlanSummary, PlanSupplier, PlanSupplierStatus, milestoneKinds, paymentStatuses, runSheetStatuses, taskPriorities } from '@/lib/event-plans'
 import { peso } from '@/lib/format/price'
 import type { PublicSupplier } from '@/lib/public/discovery'
 
@@ -14,6 +14,7 @@ export const ASK_FIRST = 'Suggestions do not say whether a supplier is free on y
 
 export const KIND_LABEL: Record<(typeof milestoneKinds)[number], string> = { milestone: 'Milestone', supplier_deadline: 'Supplier deadline', payment: 'Payment', follow_up: 'Follow-up' }
 export const PAYMENT_LABEL: Record<(typeof paymentStatuses)[number], string> = { unpaid: 'Not paid', partial: 'Partly paid', paid: 'Paid' }
+export const REPLY_LABEL: Record<PlanGuestReply, string> = { not_invited: 'Not invited yet', invited: 'Invited, no answer', attending: 'Coming', maybe: 'Maybe', declined: 'Not coming' }
 export const PRIORITY_LABEL: Record<(typeof taskPriorities)[number], string> = { low: 'Low', normal: 'Normal', high: 'High' }
 export const RUN_STATUS_LABEL: Record<(typeof runSheetStatuses)[number], string> = { pending: 'Not started', in_progress: 'Happening now', done: 'Done' }
 export const PUBLICATION_LABEL: Record<PlanSummary['publication']['state'], string> = { private: 'Private', unlisted: 'Shared by link', public: 'Public', hidden: 'Taken down by an admin' }
@@ -56,6 +57,7 @@ const ACTIVITY: Record<string, string> = {
   'members.invited': 'invited someone', 'members.joined': 'joined the plan', 'members.left': 'left the plan', 'members.removed': 'removed someone from the plan',
   'members.invite_cancelled': 'cancelled an invite', 'members.role_changed': 'changed what someone may do',
   'publication.submitted': 'sent the plan for review', 'publication.unlisted': 'shared the plan by link', 'publication.unpublished': 'stopped sharing the plan',
+  'guests.added': 'added guests', 'guests.removed': 'removed guests', 'guests.imported': 'imported guests:', 'guests.cleared': 'deleted the guest list',
   'suppliers.added': 'added', 'suppliers.replaced': 'replaced a supplier with', 'suppliers.removed': 'removed', 'suppliers.updated': 'changed the notes on', 'suppliers.contacted': 'contacted',
 }
 const VERB: Record<string, string> = { added: 'added', updated: 'changed', completed: 'completed', reopened: 'reopened', removed: 'removed' }

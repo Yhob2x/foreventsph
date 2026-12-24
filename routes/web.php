@@ -95,7 +95,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/account/plans/new', [PageController::class, 'newEventPlan'])->name('account.plans.new');
     Route::get('/account/plans/{ulid}/{tab?}', fn (string $ulid, string $tab = 'overview') => inertia('account-plan', ['id' => $ulid, 'tab' => $tab]))
         ->where('ulid', '[0-9A-Za-z]{26}')
-        ->whereIn('tab', ['checklist', 'budget', 'suppliers', 'recommendations', 'inspiration', 'timeline', 'event-day', 'people', 'publish', 'settings'])->name('account.plan');
+        ->whereIn('tab', ['checklist', 'budget', 'suppliers', 'recommendations', 'inspiration', 'timeline', 'event-day', 'guests', 'people', 'publish', 'settings'])->name('account.plan');
     Route::inertia('/topics', 'topics')->name('topics');
     // Promo Studio library pictures (WP-2.15).
     Route::get('/promo/templates/{template}/sample', PromoSampleController::class)->middleware('throttle:promo-images')->name('promo.sample');

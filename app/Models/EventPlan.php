@@ -121,6 +121,12 @@ class EventPlan extends Model
         return $this->hasMany(EventPlanPayment::class)->orderByDesc('paid_on')->orderByDesc('id');
     }
 
+    /** The private guest list, by name. @return HasMany<EventPlanGuest, $this> */
+    public function guests(): HasMany
+    {
+        return $this->hasMany(EventPlanGuest::class)->orderBy('name')->orderBy('id');
+    }
+
     /** @return HasMany<EventPlanSupplier, $this> */
     public function planSuppliers(): HasMany
     {

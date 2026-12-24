@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\Auth\AccountReviewController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\GoogleSignInController;
 use App\Http\Controllers\Api\EventPlans\EventPlanController;
+use App\Http\Controllers\Api\EventPlans\EventPlanGuestController;
 use App\Http\Controllers\Api\EventPlans\EventPlanMemberController;
 use App\Http\Controllers\Api\EventPlans\EventPlanPublicationController;
 use App\Http\Controllers\Api\FavoriteController;
@@ -210,7 +211,14 @@ Route::prefix('v1')
                 Route::post('/{plan:ulid}/publication/preview', [EventPlanPublicationController::class, 'preview'])->name('publication.preview');
                 Route::post('/{plan:ulid}/publication', [EventPlanPublicationController::class, 'store'])->middleware('throttle:event-plan-publish')->name('publication.store');
                 Route::delete('/{plan:ulid}/publication', [EventPlanPublicationController::class, 'destroy'])->name('publication.destroy');
-                // The checklist, budget, timeline and inspiration board.
+                // The guest list (WP-6.4).
+                Route::get('/{plan:ulid}/guests', [EventPlanGuestController::class, 'index'])->name('guests.index');
+                Route::post('/{plan:ulid}/guests', [EventPlanGuestController::class, 'store'])->name('guests.store');
+                Route::delete('/{plan:ulid}/guests', [EventPlanGuestController::class, 'clear'])->name('guests.clear');
+                Route::post('/{plan:ulid}/guests/import', [EventPlanGuestController::class, 'import'])->middleware('throttle:uploads')->name('guests.import');
+                Route::patch('/{plan:ulid}/guests/{guest}', [EventPlanGuestController::class, 'update'])->name('guests.update');
+                Route::delete('/{plan:ulid}/guests/{guest}', [EventPlanGuestController::class, 'destroy'])->name('guests.destroy');
+                // The checklist, budget, payments, timeline, event day and inspiration board.
                 Route::whereIn('list', array_keys(EventPlanService::LISTS))->group(function () {
                     Route::put('/{plan:ulid}/{list}/order', [EventPlanController::class, 'reorder'])->name('items.reorder');
                     Route::post('/{plan:ulid}/{list}', [EventPlanController::class, 'storeItem'])->name('items.store');

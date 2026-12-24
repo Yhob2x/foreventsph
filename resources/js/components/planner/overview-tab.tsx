@@ -122,6 +122,15 @@ export function OverviewTab({ plan, canEdit, isFreshCopy }: PlanTabProps & { isF
         </Card>
         {overdue.length > 0 && <Card title={`Overdue (${overdue.length})`} href={`${base}/checklist`} link="Open checklist">{taskList(overdue)}</Card>}
         <Card title="Next tasks" href={`${base}/checklist`} link="Open checklist">{next.length > 0 ? taskList(next) : <p className="text-sm text-muted-foreground">Nothing left to do.</p>}</Card>
+        <Card title="Guests" href={`${base}/guests`} link="Open guests">
+          {plan.guests.rows === 0 ? <p className="text-sm text-muted-foreground">No guest list yet.</p> : (
+            <dl className="text-sm">
+              <Fact label="On the list" value={plan.guests.seats.toLocaleString('en-PH')} />
+              <Fact label="Coming" value={plan.guests.attending.toLocaleString('en-PH')} />
+              <Fact label="No answer yet" value={(plan.guests.waiting + plan.guests.maybe).toLocaleString('en-PH')} />
+            </dl>
+          )}
+        </Card>
         <Card title="Event day" href={`${base}/event-day`} link="Open event day">
           {plan.run_sheet.length === 0 ? <p className="text-sm text-muted-foreground">No program yet.</p> : (
             <ul className="divide-y divide-border text-sm">

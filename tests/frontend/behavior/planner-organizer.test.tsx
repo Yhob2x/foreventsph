@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
+import { ApiError } from '@/lib/api'
 import * as plans from '@/lib/event-plans'
 import { createPlan, createTask, createViewerPlan, PLAN_ID } from '../fixtures/event-plan'
 import { createMe } from '../fixtures/me'
@@ -10,6 +11,7 @@ import { renderRoute } from '../support/render-with-providers'
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
 vi.mock('@/lib/event-plans', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/event-plans')>()),
+  listPlanGuests: vi.fn(), addPlanGuest: vi.fn(async () => {}), updatePlanGuest: vi.fn(async () => {}), importPlanGuests: vi.fn(),
   getPlan: vi.fn(), addPlanItem: vi.fn(), updatePlanItem: vi.fn(), reorderPlanItems: vi.fn(), getPlanRecommendations: vi.fn(async () => ({ data: [], open_categories: [] })),
 }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listCategories: vi.fn(async () => []) }))
@@ -39,6 +41,52 @@ describe('Event day', () => {
     renderRoute(`${base}/event-day`)
     expect(await screen.findByText('Ceremony')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Add entry|Edit/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Guests', () => {
+  const guest: plans.PlanGuest = { id: 'g1', name: 'Santos family', group_name: 'Bride', seats: 4, reply: 'invited', dietary: 'No pork', table_name: '1', notes: null, attended_at: null }
+  beforeEach(() => {
+    vi.mocked(plans.listPlanGuests).mockResolvedValue({ data: [guest], meta: { current_page: 1, last_page: 1, per_page: 50, total: 1, max: 1500 }, groups: ['Bride'] })
+  })
+  it('finds guests, notes a reply and reads the totals again', async () => {
+    renderRoute(`${base}/guests`)
+    expect(await screen.findByText('Bride · Table: 1 · No pork')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Reply of Santos family'), 'attending')
+    await waitFor(() => expect(plans.updatePlanGuest).toHaveBeenCalledWith(PLAN_ID, 'g1', { reply: 'attending' }))
+    expect(await screen.findByText('Santos family: coming.')).toBeInTheDocument()
+    expect(plans.getPlan).toHaveBeenCalledTimes(2)
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Name, group or table' }), 'santos')
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+    await waitFor(() => expect(plans.listPlanGuests).toHaveBeenLastCalledWith(PLAN_ID, { q: 'santos', reply: '', group: '', page: 1 }))
+  })
+  it('adds a guest', async () => {
+    renderRoute(`${base}/guests`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add guest' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add a guest' })
+    await userEvent.type(within(dialog).getByLabelText('Name of the guest or family'), 'Ben Cruz')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add guest' }))
+    await waitFor(() => expect(plans.addPlanGuest).toHaveBeenCalledWith(PLAN_ID, { name: 'Ben Cruz', seats: '1', reply: 'not_invited' }))
+  })
+  it('lists the wrong rows of a file, then says how many were added', async () => {
+    vi.mocked(plans.importPlanGuests)
+      .mockRejectedValueOnce(new ApiError({ message: 'Invalid', status: 422, code: 'VALIDATION_ERROR', details: { file: ['Row 3: Write the name of the guest or family.'] } }))
+      .mockResolvedValueOnce({ added: 2, skipped: 1 })
+    renderRoute(`${base}/guests`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Import' }))
+    const dialog = screen.getByRole('dialog', { name: 'Import a guest list' })
+    await userEvent.upload(within(dialog).getByLabelText('CSV file'), new File(['Name'], 'guests.csv', { type: 'text/csv' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Import' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Row 3: Write the name of the guest or family.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Import' }))
+    expect(await screen.findByText('2 guests added, 1 already on your list.')).toBeInTheDocument()
+  })
+  it('shows viewers the totals only', async () => {
+    vi.mocked(plans.getPlan).mockResolvedValue(createViewerPlan())
+    renderRoute(`${base}/guests`)
+    expect(await screen.findByText(/The names are only for people who can edit/)).toBeInTheDocument()
+    expect(screen.queryByText('Santos family')).not.toBeInTheDocument()
+    expect(plans.listPlanGuests).not.toHaveBeenCalled()
   })
 })
 

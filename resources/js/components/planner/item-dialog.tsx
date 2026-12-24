@@ -11,10 +11,12 @@ import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount } from '@/lib/format/price'
 export type ItemField = {
   name: string
   label: string
-  type?: 'text' | 'textarea' | 'date' | 'time' | 'amount' | 'select' | 'checkbox'
+  type?: 'text' | 'textarea' | 'date' | 'time' | 'number' | 'amount' | 'select' | 'checkbox'
   value?: string | boolean | null
   required?: boolean
   maxLength?: number
+  min?: number
+  max?: number
   hint?: string
   options?: { value: string; label: string }[]
   /** Texts to pick from; anything else can be typed too. */
@@ -99,6 +101,7 @@ export function ItemDialog({ title, description, fields, isNew, submitLabel = 'S
                 // The key: options can arrive after the first render, and only then can the saved one be selected.
                 if (field.type === 'select') return <select {...common} key={field.options?.length}>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
                 if (field.type === 'date') return <input {...common} type="date" min="2000-01-02" max="2099-12-31" />
+                if (field.type === 'number') return <input {...common} type="number" inputMode="numeric" min={field.min} max={field.max} />
                 if (field.type === 'time') return <input {...common} type="time" />
                 if (field.type === 'amount') return <input {...common} type="text" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} maxLength={20} placeholder="₱" />
                 return (

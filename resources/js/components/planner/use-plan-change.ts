@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { ApiError, toApiError } from '@/lib/api'
 import { eventPlanKeys, type Plan } from '@/lib/event-plans'
 
-type Change = { run: () => Promise<Plan>; done: string }
+/** `done`: what to say after saving; a function when only the answer tells. */
+type Change = { run: () => Promise<Plan>; done: string | (() => string) }
 export type PlanChange = {
   busy: boolean
   /** What the last change did, or why it failed; shown by ChangeStatus. */
@@ -11,7 +12,7 @@ export type PlanChange = {
   error: ApiError | null
   clear: () => void
   /** For dialogs: throws, so the dialog can show the error beside its fields. */
-  save: (run: Change['run'], done: string) => Promise<Plan>
+  save: (run: Change['run'], done: Change['done']) => Promise<Plan>
   /** For buttons and checkboxes: a failure shows in ChangeStatus. */
   apply: (run: Change['run'], done: string) => Promise<void>
 }
@@ -42,7 +43,7 @@ export function usePlanChange(id: string): PlanChange {
       client.setQueryData(eventPlanKeys.plan(id), (old: Plan | undefined) => old && plan)
       void client.invalidateQueries({ queryKey: [...eventPlanKeys.plan(id), 'recommendations'] })
       void client.invalidateQueries({ queryKey: [...eventPlanKeys.mine, 'list'] })
-      setNote(done)
+      setNote(typeof done === 'string' ? done : done())
     },
     onError: (cause) => {
       // Someone else may have changed the plan: show what it looks like now. Typed values that were refused need no reload.

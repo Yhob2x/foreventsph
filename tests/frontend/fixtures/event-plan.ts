@@ -45,6 +45,7 @@ export function createPlan(overrides: Partial<Plan> = {}): Plan {
       quoted: '92000.00', paid_total: '20000.00', to_pay: '75000.00', used_percent: 47,
       payments: [{ id: 'pay1', description: 'Catering deposit', amount: '20000.00', paid_on: '2026-12-01', budget_item: 'b1', notes: null }],
     },
+    guests: { rows: 2, seats: 5, attending: 4, maybe: 0, declined: 0, waiting: 1, not_invited: 0, attended: 0 },
     suppliers: [createPlanSupplier()],
     inspirations: [{ id: 'i1', title: 'Long table', group: 'Reception', notes: null, link_url: null, supplier_category: null, is_photo: false, photo: null }],
     people: [

@@ -138,7 +138,7 @@ class AccountController extends Controller
                     'submitted_at' => $eventRequest->created_at?->toIso8601String(),
                 ])->values()->all(),
             // Event plans the user owns (WP-6.1), with everything written in them; other people by name only.
-            'event_plans' => $user->eventPlans()->with(['eventType', 'location', 'members.user', 'tasks', 'budgetItems', 'milestones', 'runSheetItems', 'payments', 'planSuppliers.supplier', 'inspirations.portfolioItem' => fn ($q) => $q->withTrashed(), 'template'])
+            'event_plans' => $user->eventPlans()->with(['eventType', 'location', 'members.user', 'tasks', 'budgetItems', 'milestones', 'runSheetItems', 'payments', 'guests', 'planSuppliers.supplier', 'inspirations.portfolioItem' => fn ($q) => $q->withTrashed(), 'template'])
                 ->orderByDesc('id')->get()->map(fn (EventPlan $plan) => [
                     'id' => $plan->ulid,
                     'title' => $plan->title,
@@ -161,6 +161,7 @@ class AccountController extends Controller
                     'budget' => $plan->budgetItems->map(fn ($b) => ['name' => $b->name, 'planned_amount' => $b->planned_amount, 'quoted_amount' => $b->quoted_amount, 'actual_amount' => $b->actual_amount, 'payment_status' => $b->payment_status->value, 'quote_notes' => $b->quote_notes])->all(),
                     'timeline' => $plan->milestones->map(fn ($m) => ['kind' => $m->kind->value, 'title' => $m->title, 'notes' => $m->notes, 'due_date' => $m->due_date?->toDateString(), 'is_confirmed' => $m->is_confirmed])->all(),
                     'event_day' => $plan->runSheetItems->map(fn ($r) => ['starts_at' => $r->starts_at, 'ends_at' => $r->ends_at, 'is_next_day' => $r->is_next_day, 'title' => $r->title, 'responsible' => $r->responsible, 'location' => $r->location, 'notes' => $r->notes])->all(),
+                    'guests' => $plan->guests->map(fn ($g) => ['name' => $g->name, 'group' => $g->group_name, 'seats' => $g->seats, 'reply' => $g->reply->value, 'dietary' => $g->dietary, 'table' => $g->table_name, 'notes' => $g->notes, 'attended_at' => $g->attended_at?->toIso8601String()])->all(),
                     'payments' => $plan->payments->map(fn ($p) => ['description' => $p->description, 'amount' => $p->amount, 'paid_on' => $p->paid_on->toDateString(), 'notes' => $p->notes])->all(),
                     'suppliers' => $plan->planSuppliers->map(fn ($s) => ['name' => $s->knownName(), 'status' => $s->status->value, 'notes' => $s->notes])->all(),
                     'inspirations' => $plan->inspirations->map(fn ($i) => ['title' => $i->title, 'group' => $i->group_name, 'notes' => $i->notes, 'link_url' => $i->link_url, 'photo_id' => $i->portfolioItem?->ulid])->all(),

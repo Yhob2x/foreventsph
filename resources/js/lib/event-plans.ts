@@ -19,6 +19,7 @@ export const planSupplierStatuses = ['suggested', 'shortlisted', 'contacted', 'q
 export const milestoneKinds = ['milestone', 'supplier_deadline', 'payment', 'follow_up'] as const
 export const taskPriorities = ['low', 'normal', 'high'] as const
 export const runSheetStatuses = ['pending', 'in_progress', 'done'] as const
+export const guestReplies = ['not_invited', 'invited', 'attending', 'maybe', 'declined'] as const
 export const planSettings = ['indoor', 'outdoor', 'both'] as const
 export const paymentStatuses = ['unpaid', 'partial', 'paid'] as const
 const publicationState = z.enum(['private', 'unlisted', 'public', 'hidden'])
@@ -165,12 +166,26 @@ const planSchema = planSummarySchema.extend({
     remaining: z.string().nullable().optional(),
     is_overspent: z.boolean().optional(),
   }),
+  /** In seats, except `rows`. The list itself is only for people who can edit. */
+  guests: z.object({ rows: z.number(), seats: z.number(), attending: z.number(), maybe: z.number(), declined: z.number(), waiting: z.number(), not_invited: z.number(), attended: z.number() }),
   suppliers: z.array(planSupplierSchema),
   inspirations: z.array(inspirationSchema),
   people: z.array(personSchema),
   activities: z.array(z.object({ action: z.string(), subject: z.string().nullable(), by: z.string().nullable(), at: z.string() })),
   source: z.object({ title: z.string().nullable(), creator_name: z.string().nullable(), slug: z.string().nullable() }).nullable(),
 })
+const guestSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  group_name: z.string().nullable(),
+  seats: z.number(),
+  reply: z.enum(guestReplies),
+  dietary: z.string().nullable(),
+  table_name: z.string().nullable(),
+  notes: z.string().nullable(),
+  attended_at: z.string().nullable(),
+})
+const guestIndexSchema = z.object({ data: z.array(guestSchema), meta: meta.extend({ per_page: z.number(), max: z.number() }), groups: z.array(z.string()) })
 const planIndexSchema = z.object({ data: z.array(planSummarySchema), meta: meta.extend({ max: z.number() }) })
 
 const publicationSchema = z.object({
@@ -242,6 +257,10 @@ export type PlanMilestone = z.infer<typeof milestoneSchema>
 export type PlanBudgetItem = z.infer<typeof budgetItemSchema>
 export type PlanRunSheetItem = z.infer<typeof runSheetSchema>
 export type PlanPayment = z.infer<typeof paymentSchema>
+export type PlanGuest = z.infer<typeof guestSchema>
+export type PlanGuestReply = (typeof guestReplies)[number]
+export type PlanGuestInput = Partial<Omit<PlanGuest, 'id' | 'attended_at' | 'seats'> & { seats: number | string; attended: boolean }>
+export type PlanGuestFilters = { q?: string; reply?: string; group?: string; page?: number }
 export type PlanSupplier = z.infer<typeof planSupplierSchema>
 export type PlanInspiration = z.infer<typeof inspirationSchema>
 export type PlanPerson = z.infer<typeof personSchema>
@@ -294,6 +313,7 @@ export const eventPlanKeys = {
   publication: (id: string) => ['me', 'event-plans', 'plan', id, 'publication'] as const,
   /** Under the plan's key, so a changed plan also gets fresh suggestions. */
   recommendations: (id: string, category?: string, page = 1) => ['me', 'event-plans', 'plan', id, 'recommendations', category ?? '', page] as const,
+  guests: (id: string, filters?: PlanGuestFilters) => ['me', 'event-plans', 'plan', id, 'guests', ...(filters ? [filters] : [])] as const,
   published: (filters: PublishedPlanFilters) => ['event-plans', filters] as const,
   publishedPlan: (slug: string) => ['event-plans', 'one', slug] as const,
   invite: (token: string) => ['event-plan-invite', token] as const,
@@ -326,6 +346,18 @@ export const removePlanItem = (id: string, list: PlanList, item: string) => plan
 /** `ids`: every item of the list, in the new order. */
 export const reorderPlanItems = (id: string, list: PlanList, ids: string[]) => plan('put', at(id, list, 'order'), { ids })
 
+const given = (filters: object) => Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== ''))
+export const listPlanGuests = (id: string, filters: PlanGuestFilters) => call(guestIndexSchema, 'get', `/me/event-plans${at(id)}/guests`, undefined, given(filters))
+export const addPlanGuest = async (id: string, input: PlanGuestInput): Promise<void> => { await call(nothing, 'post', `/me/event-plans${at(id)}/guests`, input) }
+export const updatePlanGuest = async (id: string, guest: string, input: PlanGuestInput): Promise<void> => { await call(nothing, 'patch', `/me/event-plans${at(id, 'guests', guest)}`, input) }
+export const removePlanGuest = async (id: string, guest: string): Promise<void> => { await call(nothing, 'delete', `/me/event-plans${at(id, 'guests', guest)}`) }
+export const clearPlanGuests = async (id: string): Promise<void> => { await call(nothing, 'delete', `/me/event-plans${at(id)}/guests`) }
+export const importPlanGuests = async (id: string, file: File): Promise<{ added: number; skipped: number }> => {
+  const body = new FormData()
+  body.append('file', file)
+  return (await call(wrapped(z.object({ added: z.number(), skipped: z.number() })), 'post', `/me/event-plans${at(id)}/guests/import`, body)).data
+}
+
 export const addPlanSupplier = (id: string, input: { supplier: string; category?: string; replaces?: string }) => plan('post', at(id, 'suppliers'), input)
 export const updatePlanSupplier = (id: string, row: string, input: { status?: PlanSupplierStatus; notes?: string | null }) => plan('patch', at(id, 'suppliers', row), input)
 export const removePlanSupplier = (id: string, row: string) => plan('delete', at(id, 'suppliers', row))
@@ -350,7 +382,7 @@ export const getPlanInvite = async (token: string): Promise<PlanInvite> => (awai
 export const acceptPlanInvite = async (token: string): Promise<string> => (await call(wrapped(z.object({ plan: z.string() })), 'post', `/event-plan-invites${at(token)}/accept`)).data.plan
 
 export const listPublishedPlans = (filters: PublishedPlanFilters) =>
-  call(z.object({ data: z.array(publishedPlanCardSchema), meta: meta.extend({ per_page: z.number() }) }), 'get', '/event-plans', undefined, Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== '')))
+  call(z.object({ data: z.array(publishedPlanCardSchema), meta: meta.extend({ per_page: z.number() }) }), 'get', '/event-plans', undefined, given(filters))
 export const getPublishedPlan = async (slug: string): Promise<PublishedPlan> => (await call(wrapped(publishedPlanSchema), 'get', `/event-plans${at(slug)}`)).data
 export const recordPlanView = async (slug: string): Promise<void> => { await call(nothing, 'post', `/event-plans${at(slug)}/views`) }
 export const copyPublishedPlan = async (slug: string, input: CopyPlanInput): Promise<Plan> => (await call(wrapped(planSchema), 'post', `/event-plans${at(slug)}/copy`, input)).data

@@ -20,6 +20,7 @@ use App\Models\EventPlanTask;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierInquiry;
+use App\Services\EventPlans\EventPlanGuestService;
 use App\Services\EventPlans\EventPlanSnapshot;
 use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Model;
@@ -89,12 +90,14 @@ class EventPlanResource extends JsonResource
                 'status' => $entry->status->value,
             ])->all(),
             'budget' => self::budget($plan, $canEdit),
+            // Totals only: names and food needs are other people's data (EventPlanGuestController).
+            'guests' => EventPlanGuestService::totals($plan),
             'suppliers' => self::suppliers($plan, $canEdit, $request),
             'inspirations' => self::inspirations($plan),
             'people' => self::people($plan, $role),
             'activities' => $plan->activities()->with('user')
                 // Spending, payments and inquiries are for the people who plan.
-                ->when(! $canEdit, fn ($q) => $q->where('action', '!=', 'suppliers.contacted')->where('action', 'not like', 'budget-items.%')->where('action', 'not like', 'payments.%')->where('action', 'not like', 'milestones.%'))
+                ->when(! $canEdit, fn ($q) => $q->where('action', '!=', 'suppliers.contacted')->where('action', 'not like', 'budget-items.%')->where('action', 'not like', 'payments.%')->where('action', 'not like', 'guests.%')->where('action', 'not like', 'milestones.%'))
                 ->limit(20)->get()->map(fn (EventPlanActivity $entry) => [
                     'action' => $entry->action,
                     'subject' => $entry->subject,
