@@ -61,7 +61,7 @@ Severity: CRITICAL / HIGH / MEDIUM / LOW. Status: **Fixed** (in this branch, tes
 | O-11 (TEAM-3, SEC-6) | LOW, **done 2026-12-25**: BR-070, 30 days per album. Known gap: the same supplier can still be asked for another album, because that is another event | A declined album credit can be re-sent without limit (30 a minute), with a notice each time. | A cooldown after a decline; the owner picks the window. |
 | O-12 (DATA-8) | LOW, **done 2026-12-25**: BR-161, hourly, only for requests whose matching did not finish (stuck in `matching`, or never run). Needs the scheduler to run on the server | A request whose matching job failed three times stays in `matching` until an admin acts. Scheduling `event-requests:match` would also send late leads for every live request, which is a behaviour change. | Schedule it hourly, or only for requests stuck in `matching`. |
 | O-13 (ABUSE-8, DATA-7) | LOW, **done 2026-12-25**: removed, because BR-110 and BR-235 keep direct inquiries open on every plan | The `inquiries.direct` entitlement can be edited but is never enforced. | Enforce it, or remove it from the plan editor. |
-| O-14 (GOV-7) | LOW | The audit log is append-only by model events, not by database grants. | At hosting time, revoke UPDATE and DELETE on `audit_logs` from the app's database user. |
+| O-14 (GOV-7) | LOW, **prepared 2026-12-25**: BR-312, `database/production/app-user-grants.sql`, tried on MySQL 8. Not in force anywhere yet: it has to be run on the server once hosting is approved (OD-09) | The audit log is append-only by model events, not by database grants. | At hosting time, revoke UPDATE and DELETE on `audit_logs` from the app's database user. |
 
 ### Accepted or open
 

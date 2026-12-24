@@ -177,7 +177,7 @@ plus HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. No
 - `APP_ENV=production`, `APP_DEBUG=false`, unique `APP_KEY`, `APP_URL` = HTTPS.
 - `SESSION_SECURE_COOKIE=true`, `SESSION_DOMAIN=.<domain>`, `SESSION_DRIVER=database|redis`, `SANCTUM_STATEFUL_DOMAINS` and `CORS_ALLOWED_ORIGINS` = production SPA origin only.
 - `php artisan config:cache route:cache event:cache`; `storage/` and `bootstrap/cache` writable by PHP-FPM only; web root = `public/`.
-- MySQL bound to `127.0.0.1`; dedicated DB user with least privileges (no `SUPER`, no `FILE`); strong password.
+- MySQL bound to `127.0.0.1`; dedicated DB user with least privileges (no `SUPER`, no `FILE`; `audit_logs` add and read only, through `database/production/app-user-grants.sql`); strong password.
 - Firewall: 22 restricted (keys only, no root login, non-root deploy user), 80/443 open, everything else closed (blueprint §16).
 - PHP: `expose_php=Off`, `display_errors=Off`, disabled dangerous functions where practical; Nginx `server_tokens off`.
 - Queue worker and scheduler under systemd/Supervisor with the deploy user.
