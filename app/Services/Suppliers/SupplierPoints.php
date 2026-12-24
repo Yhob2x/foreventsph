@@ -116,6 +116,8 @@ final class SupplierPoints
         SupplierInquiry::query()->where('supplier_inquiries.supplier_id', $supplier->id)
             ->where('is_spam_flagged', false)
             ->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', '!=', InquiryOutcome::Spam->value))
+            // Without its customer, an inquiry the supplier sent itself can no longer be told apart (retention:purge).
+            ->whereNull('anonymized_at')
             // Settled: the 24-hour window has closed, and a self-sent inquiry closed as spam that day never earns.
             ->where('supplier_inquiries.created_at', '<=', now()->subDay())
             ->where(fn ($q) => $q->whereNull('customer_user_id')->orWhereNotIn('customer_user_id', $self))

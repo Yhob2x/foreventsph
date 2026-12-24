@@ -198,7 +198,7 @@ export function AdminEventRequestsPage() {
             {request && (
               <div className="grid gap-1 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base font-semibold">{request.customer?.name ?? 'Deleted account'}</p>
+                  <p className="text-base font-semibold">{request.customer?.name ?? 'Customer details erased'}</p>
                   <StatusPill status={request.status} label={STATUS_LABEL[request.status]} />
                 </div>
                 {request.customer && <p><a href={`mailto:${request.customer.email}`} className="break-all text-brand-strong underline">{request.customer.email}</a></p>}

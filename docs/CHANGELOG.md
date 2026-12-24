@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Retention periods and the daily purge (branch `data-retention`)
+
+- **O-09 (BR-291):** the proposed retention periods are now enforced by a daily job, `retention:purge`. Before, guest inquiries, event requests and the data of deleted businesses were kept with no end date.
+- **12 months after the event:** inquiries, their messages and event requests are made anonymous: names, contact details, texts, the link to the account and the hashed IP address go. This includes guest inquiries and inquiries a supplier kept after the customer deleted their account. An inquiry without an event date counts from the day it was sent. Dates, town, numbers and proposal amounts stay for statistics. Customers no longer see these in their lists.
+- **30 days after a business is deleted:** its contact details, texts, services, packages, promo designs, team invites, verification notes and photo files are erased. The name and payment records stay. Verification documents keep their own 90-day rule.
+- Session rows of erased accounts are deleted.
+- An open report postpones the erasure until it is decided. `--dry-run` only counts. Each run that erased something is in the audit log, with counts only.
+- The draft Privacy Notice, the delete-account text and the delete-business text say this.
+- **The legal review (OD-11) still has to confirm the periods.** Content reports, audit logs and payment records have no period yet.
+- **After pulling:** `php artisan migrate` (`event_requests.customer_user_id` may be empty; new column `suppliers.purged_at`), then `npm run build`. Nothing is erased until the scheduler runs or someone runs the command. **Erasing cannot be undone.**
+
 ## 2026-12-24 - One lead per owner (branch `one-lead-per-owner`)
 
 - **O-08 (owner decision, BR-160):** one person may still own several businesses in the same category, but for each requested service only one of them receives an event request. Before, three businesses of one owner could take three of the five places. The place goes to the owner's highest-ranked business that is under its monthly cap; the places this frees go to other owners.

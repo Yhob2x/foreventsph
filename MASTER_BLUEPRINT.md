@@ -464,6 +464,7 @@ Transparency, legitimate purpose, proportionality (collect only what is needed),
 | Verification evidence (business activity proof) | Verification | Deleted 90 days after decision unless disputed |
 | IP addresses (raw) | Security, rate limiting | ≤ 30 days in logs. Analytics store hashed or truncated values only |
 | Analytics events | Aggregate supplier stats | Raw events 90 days, then rollups only |
+| Deleted business: contact details, texts, services, packages, photo files | Public profile | 30 days after the deletion (O-09, 2026-12-24) |
 
 ### 14.3 Rules [C] / [R]
 - Customer contact information and event details are **never public** [C].

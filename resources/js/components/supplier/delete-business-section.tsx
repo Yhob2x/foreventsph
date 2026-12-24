@@ -27,7 +27,7 @@ export function DeleteBusinessSection({ business }: { business: Business }) {
     <SectionCard
       id="delete-business"
       title="Delete business"
-      description="Your profile, services, packages and photos leave foreventsPh at once, and saved links to your photos stop working. Verification documents you sent are erased after 90 days. You cannot undo this."
+      description="Your profile, services, packages and photos leave foreventsPh at once, and saved links to your photos stop working. Contact details, texts, services, packages and photo files are erased after 30 days, and verification documents after 90 days. Payment records and the business name stay. You cannot undo this."
     >
       <form
         className="grid gap-4"

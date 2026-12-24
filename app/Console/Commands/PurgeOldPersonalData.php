@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Enums\ContentReportStatus;
+use App\Enums\EventRequestStatus;
+use App\Enums\MediaCollection;
+use App\Models\ContentReport;
+use App\Models\EventRequest;
+use App\Models\InquiryMessage;
+use App\Models\MediaAsset;
+use App\Models\PortfolioAlbum;
+use App\Models\PortfolioItem;
+use App\Models\PromoDesign;
+use App\Models\ProposalItem;
+use App\Models\Supplier;
+use App\Models\SupplierInquiry;
+use App\Models\SupplierInvite;
+use App\Models\SupplierPackage;
+use App\Models\SupplierProposal;
+use App\Models\SupplierService;
+use App\Models\SupplierVerification;
+use App\Models\User;
+use App\Support\Audit\AuditLogger;
+use App\Support\LocalDate;
+use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
+
+/**
+ * Erases personal data whose retention period is over (O-09, BR-291). Rows stay, without who they were about, so
+ * statistics, billing and moderation history still add up. The periods are the proposals of MASTER_BLUEPRINT
+ * §14.2; the OD-11 legal review may change them. Something named in a report that is still open waits for the decision.
+ */
+class PurgeOldPersonalData extends Command
+{
+    /** Inquiries and event requests: months after the event date (an inquiry without a date: after it was sent). */
+    public const EVENT_MONTHS = 12;
+
+    /** Contact details, texts and photo files of a deleted business: days after the deletion. */
+    public const DELETED_BUSINESS_DAYS = 30;
+
+    /** What a supplier reads in place of an erased name or message. */
+    public const REMOVED = 'Removed';
+
+    private const OPEN_REPORT = [ContentReportStatus::Open, ContentReportStatus::InReview];
+
+    protected $signature = 'retention:purge {--dry-run : Only count what would be erased}';
+
+    protected $description = 'Erase personal data whose retention period is over';
+
+    public function handle(AuditLogger $audit): int
+    {
+        $steps = [
+            'inquiries' => [$this->dueInquiries(), $this->eraseInquiry(...)],
+            'event_requests' => [$this->dueEventRequests(), $this->eraseEventRequest(...)],
+            'deleted_businesses' => [$this->dueSuppliers(), $this->eraseSupplier(...)],
+        ];
+        $sessions = DB::table('sessions')->whereIn('user_id', User::onlyTrashed()->select('id'));
+
+        if ($this->option('dry-run')) {
+            $counts = array_map(fn (array $step) => $step[0]->count(), $steps) + ['sessions' => $sessions->count()];
+            $this->info('Would erase: '.$this->summary($counts));
+
+            return self::SUCCESS;
+        }
+
+        $counts = [];
+        $failed = false;
+        foreach ($steps as $name => [$due, $erase]) {
+            $counts[$name] = 0;
+            $due->clone()->select('id')->chunkById(100, function ($rows) use ($due, $erase, $name, &$counts, &$failed): void {
+                foreach ($rows as $row) {
+                    try {
+                        // Read again under a lock: a report may have been filed since the list was made.
+                        $done = DB::transaction(function () use ($due, $erase, $row): ?bool {
+                            $locked = $due->clone()->whereKey($row->id)->lockForUpdate()->first();
+
+                            return $locked === null ? null : $erase($locked);
+                        });
+                    } catch (Throwable $e) {
+                        // One bad row must not keep all others; it stays due and is tried again tomorrow.
+                        report($e);
+                        $done = false;
+                    }
+                    $counts[$name] += $done === true ? 1 : 0;
+                    $failed = $failed || $done === false;
+                }
+            });
+        }
+        $counts['sessions'] = $sessions->delete();
+        if (array_sum($counts) > 0) {
+            $audit->record('retention.purged', changes: $counts);
+        }
+        $this->info('Erased: '.$this->summary($counts));
+
+        return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    /** @return Builder<SupplierInquiry> */
+    private function dueInquiries(): Builder
+    {
+        $before = LocalDate::now()->startOfDay()->subMonthsNoOverflow(self::EVENT_MONTHS);
+
+        return SupplierInquiry::withTrashed()->whereNull('anonymized_at')
+            ->where(fn (Builder $q) => $q->where('event_date', '<', $before->toDateString())
+                ->orWhere(fn (Builder $undated) => $undated->whereNull('event_date')->where('created_at', '<', $before->copy()->utc())))
+            ->whereNotIn('id', InquiryMessage::withTrashed()->select('supplier_inquiry_id')
+                ->whereIn('id', ContentReport::query()->select('inquiry_message_id')->whereNotNull('inquiry_message_id')->whereIn('status', self::OPEN_REPORT)));
+    }
+
+    private function eraseInquiry(SupplierInquiry $inquiry): bool
+    {
+        $inquiry->forceFill([
+            'customer_user_id' => null, 'contact_name' => self::REMOVED, 'contact_email' => null, 'contact_mobile' => null,
+            'preferred_contact_method' => null, 'contact_verified_at' => null, 'message' => self::REMOVED, 'ip_hash' => null,
+            'anonymized_at' => now(),
+        ])->save();
+        // The rows stay: reply times and reports count them.
+        InquiryMessage::withTrashed()->where('supplier_inquiry_id', $inquiry->id)->update(['sender_user_id' => null, 'body' => self::REMOVED]);
+
+        return true;
+    }
+
+    /** @return Builder<EventRequest> */
+    private function dueEventRequests(): Builder
+    {
+        // A request that is still live waits for `event-requests:expire`, which also ends its leads and proposals.
+        return EventRequest::withTrashed()->whereNotNull('customer_user_id')
+            ->where('event_date', '<', LocalDate::now()->subMonthsNoOverflow(self::EVENT_MONTHS)->toDateString())
+            ->where(fn (Builder $q) => $q->whereNotIn('status', EventRequestStatus::LIVE)->orWhereNotNull('deleted_at'));
+    }
+
+    private function eraseEventRequest(EventRequest $request): bool
+    {
+        // Without the customer, a supplier who was shown the contact no longer sees it (SupplierLeadResource).
+        $request->forceFill(['customer_user_id' => null, 'notes' => null, 'admin_note' => null])->save();
+        $request->leadDistributions()->update(['contact_shared_by_user_id' => null]);
+        $proposals = SupplierProposal::withTrashed()->where('event_request_id', $request->id);
+        ProposalItem::query()->whereIn('supplier_proposal_id', $proposals->clone()->select('id'))->update(['description' => self::REMOVED]);
+        $proposals->update(['title' => 'Proposal', 'summary' => null, 'terms_note' => null, 'decline_reason' => null]);
+
+        return true;
+    }
+
+    /** @return Builder<Supplier> */
+    private function dueSuppliers(): Builder
+    {
+        $open = fn (string $column) => ContentReport::query()->select($column)->whereNotNull($column)->whereIn('status', self::OPEN_REPORT);
+
+        return Supplier::onlyTrashed()->whereNull('purged_at')
+            ->where('deleted_at', '<=', now()->subDays(self::DELETED_BUSINESS_DAYS))
+            ->whereNotIn('id', $open('supplier_id'))
+            ->whereNotIn('id', PortfolioItem::withTrashed()->select('supplier_id')->whereIn('id', $open('portfolio_item_id')));
+    }
+
+    /**
+     * The name, address on foreventsPh and category stay for billing, the audit log and customers' own history.
+     * Verification evidence has its own rule (`verification:evidence-purge`).
+     */
+    private function eraseSupplier(Supplier $supplier): bool
+    {
+        $collections = [MediaCollection::Portfolio, MediaCollection::Logo, MediaCollection::Cover];
+        foreach ($collections as $collection) {
+            foreach (['local', 'public'] as $disk) {
+                // Files first: a business whose files could not be deleted stays due and is tried again.
+                if (! Storage::disk($disk)->deleteDirectory("suppliers/{$supplier->ulid}/{$collection->value}")) {
+                    $this->warn("Could not delete the {$collection->value} files of supplier {$supplier->ulid}.");
+
+                    return false;
+                }
+            }
+        }
+        MediaAsset::query()->where('supplier_id', $supplier->id)->whereIn('collection', $collections)->delete();
+        PortfolioItem::withTrashed()->where('supplier_id', $supplier->id)->update(['caption' => null, 'alt_text' => null, 'external_video_url' => null]);
+        PortfolioAlbum::withTrashed()->where('supplier_id', $supplier->id)->update(['title' => self::REMOVED, 'description' => null]);
+        SupplierPackage::withTrashed()->where('supplier_id', $supplier->id)->forceDelete();
+        SupplierService::withTrashed()->where('supplier_id', $supplier->id)->forceDelete();
+        SupplierVerification::query()->where('supplier_id', $supplier->id)->where('is_disputed', false)->update(['supplier_note' => null]);
+        PromoDesign::query()->where('supplier_id', $supplier->id)->delete();
+        SupplierInvite::query()->where('supplier_id', $supplier->id)->delete();
+        $supplier->forceFill([
+            'tagline' => null, 'description' => null, 'address_line' => null, 'show_address' => false,
+            'public_email' => null, 'public_phone' => null, 'facebook_url' => null, 'instagram_url' => null,
+            'tiktok_url' => null, 'website_url' => null, 'logo_media_asset_id' => null, 'cover_media_asset_id' => null,
+            'purged_at' => now(),
+        ])->saveQuietly();
+
+        return true;
+    }
+
+    /** @param array<string, int> $counts */
+    private function summary(array $counts): string
+    {
+        return collect($counts)->map(fn (int $count, string $name) => $count.' '.str_replace('_', ' ', $name))->join(', ').'.';
+    }
+}

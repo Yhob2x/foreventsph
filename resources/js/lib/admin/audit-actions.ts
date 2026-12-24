@@ -118,6 +118,7 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'supplier.unpublished': 'Business unpublished',
   'supplier.updated': 'Profile changed',
   'supplier.verification.evidence_downloaded': 'Evidence downloaded',
+  'retention.purged': 'Old personal data erased',
   'supplier.verification.evidence_purged': 'Old evidence erased',
   'supplier.verification.evidence_removed': 'Evidence removed',
   'supplier.verification.needs_info': 'More evidence requested',

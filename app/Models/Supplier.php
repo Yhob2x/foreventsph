@@ -87,6 +87,7 @@ class Supplier extends Model
             'published_at' => 'datetime',
             'revoked_badges' => 'array',
             'suspended_at' => 'datetime',
+            'purged_at' => 'datetime',
             'verified_at' => 'datetime',
             'min_package_price' => 'decimal:2',
             'last_activity_at' => 'datetime',

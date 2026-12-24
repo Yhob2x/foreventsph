@@ -49,7 +49,7 @@ class PurgeDeletedAccounts extends Command
                         InquiryMessage::withTrashed()->where('sender_user_id', $user->id)->update(['sender_user_id' => null]);
                         // Event requests go with the account (BR-291), and with them their leads, proposals and every
                         // contact share (WP-3.4), so no supplier can see this customer's contact afterwards.
-                        // shortcut: the 12-months-after-event anonymization of live accounts is not built; add it with Phase 3 matching.
+                        // Requests of live accounts: `retention:purge`, 12 months after the event.
                         EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
                         // Reports the user filed stay for moderation history, without who filed them (WP-2.9).
                         ContentReport::query()->where('reporter_user_id', $user->id)->update(['reporter_user_id' => null, 'reporter_email' => null]);
