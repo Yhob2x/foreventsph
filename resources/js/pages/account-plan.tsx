@@ -6,6 +6,7 @@ import { MeStatus } from '@/components/auth/me-status'
 import { BudgetTab } from '@/components/planner/budget-tab'
 import { ChangeStatus } from '@/components/planner/change-status'
 import { ChecklistTab } from '@/components/planner/checklist-tab'
+import { DocumentsTab } from '@/components/planner/documents-tab'
 import { EventDayTab } from '@/components/planner/event-day-tab'
 import { GuestsTab } from '@/components/planner/guests-tab'
 import { InspirationTab } from '@/components/planner/inspiration-tab'
@@ -35,6 +36,7 @@ const TABS: { key: string; label: string; group?: string; who?: 'editor' | 'owne
   { key: 'event-day', label: 'Event day', view: EventDayTab },
   { key: 'budget', label: 'Budget', view: BudgetTab },
   { key: 'guests', label: 'Guests', view: GuestsTab },
+  { key: 'documents', label: 'Documents', who: 'editor', view: DocumentsTab },
   { key: 'suppliers', label: 'Suppliers', group: 'Suppliers', view: SuppliersTab },
   { key: 'recommendations', label: 'Suggestions', view: RecommendationsTab },
   { key: 'inspiration', label: 'Inspiration', group: 'Ideas', view: InspirationTab },

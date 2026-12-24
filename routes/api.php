@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\Auth\AccountReviewController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\GoogleSignInController;
 use App\Http\Controllers\Api\EventPlans\EventPlanController;
+use App\Http\Controllers\Api\EventPlans\EventPlanDocumentController;
 use App\Http\Controllers\Api\EventPlans\EventPlanGuestController;
 use App\Http\Controllers\Api\EventPlans\EventPlanMemberController;
 use App\Http\Controllers\Api\EventPlans\EventPlanPublicationController;
@@ -218,6 +219,11 @@ Route::prefix('v1')
                 Route::post('/{plan:ulid}/guests/import', [EventPlanGuestController::class, 'import'])->middleware('throttle:uploads')->name('guests.import');
                 Route::patch('/{plan:ulid}/guests/{guest}', [EventPlanGuestController::class, 'update'])->name('guests.update');
                 Route::delete('/{plan:ulid}/guests/{guest}', [EventPlanGuestController::class, 'destroy'])->name('guests.destroy');
+                // Private files (WP-6.5).
+                Route::post('/{plan:ulid}/documents', [EventPlanDocumentController::class, 'store'])->middleware('throttle:uploads')->name('documents.store');
+                Route::get('/{plan:ulid}/documents/{document}', [EventPlanDocumentController::class, 'download'])->name('documents.download');
+                Route::patch('/{plan:ulid}/documents/{document}', [EventPlanDocumentController::class, 'update'])->name('documents.update');
+                Route::delete('/{plan:ulid}/documents/{document}', [EventPlanDocumentController::class, 'destroy'])->name('documents.destroy');
                 // The checklist, budget, payments, timeline, event day and inspiration board.
                 Route::whereIn('list', array_keys(EventPlanService::LISTS))->group(function () {
                     Route::put('/{plan:ulid}/{list}/order', [EventPlanController::class, 'reorder'])->name('items.reorder');

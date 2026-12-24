@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Models\ContentReport;
 use App\Models\EventPlan;
 use App\Models\EventPlanActivity;
+use App\Models\EventPlanDocument;
 use App\Models\EventPlanMember;
 use App\Models\EventPlanTask;
 use App\Models\EventRequest;
@@ -65,6 +66,7 @@ class PurgeDeletedAccounts extends Command
                         EventPlanTask::query()->where('assigned_user_id', $user->id)->update(['assigned_user_id' => null]);
                         EventPlanTask::query()->where('completed_by_user_id', $user->id)->update(['completed_by_user_id' => null]);
                         EventPlanActivity::query()->where('user_id', $user->id)->update(['user_id' => null]);
+                        EventPlanDocument::query()->where('uploaded_by_user_id', $user->id)->update(['uploaded_by_user_id' => null]);
                         // Reports the user filed stay for moderation history, without who filed them (WP-2.9).
                         ContentReport::query()->where('reporter_user_id', $user->id)->update(['reporter_user_id' => null, 'reporter_email' => null]);
                         // Decisions about the account go with it; a review the user asked for a business stays, without who asked.

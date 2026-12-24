@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -12,6 +12,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<
 vi.mock('@/lib/event-plans', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/event-plans')>()),
   listPlanGuests: vi.fn(), addPlanGuest: vi.fn(async () => {}), updatePlanGuest: vi.fn(async () => {}), importPlanGuests: vi.fn(),
+  addPlanDocument: vi.fn(), downloadPlanDocument: vi.fn(),
   getPlan: vi.fn(), addPlanItem: vi.fn(), updatePlanItem: vi.fn(), reorderPlanItems: vi.fn(), getPlanRecommendations: vi.fn(async () => ({ data: [], open_categories: [] })),
 }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listCategories: vi.fn(async () => []) }))
@@ -87,6 +88,37 @@ describe('Guests', () => {
     expect(await screen.findByText(/The names are only for people who can edit/)).toBeInTheDocument()
     expect(screen.queryByText('Santos family')).not.toBeInTheDocument()
     expect(plans.listPlanGuests).not.toHaveBeenCalled()
+  })
+})
+
+describe('Documents', () => {
+  it('uploads a file with its kind and shows what it belongs to', async () => {
+    renderRoute(`${base}/documents`)
+    expect(await screen.findByText(/234 KB · Bea Santos.*Budget: Catering/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }))
+    const dialog = screen.getByRole('dialog', { name: 'Upload a document' })
+    const file = new File(['%PDF-1.4'], 'receipt.pdf', { type: 'application/pdf' })
+    await userEvent.upload(within(dialog).getByLabelText('File'), file)
+    await userEvent.selectOptions(within(dialog).getByLabelText('Kind'), 'receipt')
+    // jsdom calls a required file input empty after an upload, so its own check would stop a click.
+    fireEvent.submit(within(dialog).getByRole('button', { name: 'Upload' }).closest('form')!)
+    await waitFor(() => expect(plans.addPlanDocument).toHaveBeenCalledWith(PLAN_ID, file, { category: 'receipt' }))
+  })
+  it('downloads on request, and offers deleting only where it is allowed', async () => {
+    vi.mocked(plans.downloadPlanDocument).mockRejectedValue(new ApiError({ message: 'Not found', status: 404, code: 'NOT_FOUND' }))
+    renderRoute(`${base}/documents`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Venue contract.pdf' }))
+    expect(screen.getByText(/Only Ana Reyes or the owner/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete document' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download Catering quotation.pdf' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+  it('is not there for viewers', async () => {
+    vi.mocked(plans.getPlan).mockResolvedValue(createViewerPlan())
+    renderRoute(`${base}/documents`)
+    expect(await screen.findByText(/Only people who can edit this plan can open this page/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Documents' })).not.toBeInTheDocument()
   })
 })
 

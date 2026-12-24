@@ -36,7 +36,7 @@ class SchemaTest extends TestCase
     private const PLANNER_TABLES = [
         'event_plans', 'event_plan_members', 'event_plan_tasks', 'event_plan_budget_items', 'event_plan_milestones', 'event_plan_suppliers',
         'event_plan_inspirations', 'event_plan_activities', 'event_plan_templates', 'event_plan_template_versions', 'event_plan_template_views', 'event_plan_template_daily_views',
-        'event_plan_run_sheet_items', 'event_plan_payments', 'event_plan_guests',
+        'event_plan_run_sheet_items', 'event_plan_payments', 'event_plan_guests', 'event_plan_documents',
     ];
 
     /** Foreign keys given an explicit short name in their migration (WP-2.13). */

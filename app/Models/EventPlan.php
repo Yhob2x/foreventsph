@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EventPlanRole;
 use App\Enums\EventPlanSetting;
 use App\Models\Concerns\HasPublicUlid;
+use App\Services\EventPlans\EventPlanDocumentService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * A customer's private event plan (WP-6.1, ADR-0008). Only its owner and accepted members may open it; others get
@@ -20,6 +23,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class EventPlan extends Model
 {
     use HasPublicUlid, SoftDeletes;
+
+    /** Rows go by foreign key; files do not. A plan is only erased through the model (retention and account purges). */
+    protected static function booted(): void
+    {
+        static::forceDeleted(fn (self $plan) => DB::afterCommit(
+            fn () => Storage::disk(EventPlanDocumentService::DISK)->deleteDirectory(EventPlanDocumentService::folder($plan)),
+        ));
+    }
 
     protected function casts(): array
     {
@@ -125,6 +136,12 @@ class EventPlan extends Model
     public function guests(): HasMany
     {
         return $this->hasMany(EventPlanGuest::class)->orderBy('name')->orderBy('id');
+    }
+
+    /** Private files, the latest first. @return HasMany<EventPlanDocument, $this> */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(EventPlanDocument::class)->orderByDesc('id');
     }
 
     /** @return HasMany<EventPlanSupplier, $this> */

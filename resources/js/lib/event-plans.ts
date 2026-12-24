@@ -17,6 +17,7 @@ const photoSchema = z.object({
 /** Mirror the enums of the same name in App\Enums. */
 export const planSupplierStatuses = ['suggested', 'shortlisted', 'contacted', 'quoted', 'selected', 'rejected', 'unavailable'] as const
 export const milestoneKinds = ['milestone', 'supplier_deadline', 'payment', 'follow_up'] as const
+export const documentCategories = ['quotation', 'contract', 'receipt', 'venue', 'reference', 'other'] as const
 export const taskPriorities = ['low', 'normal', 'high'] as const
 export const runSheetStatuses = ['pending', 'in_progress', 'done'] as const
 export const guestReplies = ['not_invited', 'invited', 'attending', 'maybe', 'declined'] as const
@@ -144,6 +145,18 @@ const personSchema = z.object({
 /** How the event looks; also part of a published plan. */
 const styleShape = { style: z.string().nullable(), setting: z.enum(planSettings).nullable(), colors: z.array(z.string()) }
 
+const documentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  file_name: z.string(),
+  category: z.enum(documentCategories),
+  size_bytes: z.number(),
+  task: z.string().nullable(),
+  budget_item: z.string().nullable(),
+  uploaded_by: z.string().nullable(),
+  uploaded_at: z.string(),
+  can_delete: z.boolean(),
+})
 const planSchema = planSummarySchema.extend({
   description: z.string().nullable(),
   ...styleShape,
@@ -168,6 +181,8 @@ const planSchema = planSummarySchema.extend({
   }),
   /** In seats, except `rows`. The list itself is only for people who can edit. */
   guests: z.object({ rows: z.number(), seats: z.number(), attending: z.number(), maybe: z.number(), declined: z.number(), waiting: z.number(), not_invited: z.number(), attended: z.number() }),
+  /** Only for people who can edit. */
+  documents: z.array(documentSchema).optional(),
   suppliers: z.array(planSupplierSchema),
   inspirations: z.array(inspirationSchema),
   people: z.array(personSchema),
@@ -302,6 +317,8 @@ export type PlanItemInput = {
   payments: Partial<{ description: string; amount: string; paid_on: string; budget_item: string | null; notes: string | null }>
   inspirations: Partial<{ photo: string; title: string | null; group: string | null; notes: string | null; link_url: string | null; supplier_category: string | null }>
 }
+export type PlanDocument = z.output<typeof documentSchema>
+export type PlanDocumentInput = Partial<{ name: string; category: (typeof documentCategories)[number]; task: string | null; budget_item: string | null }>
 export type PublishChoices = { creator_name: string; include_budget: boolean; include_suppliers: boolean; include_inspiration: boolean; cover?: string | null }
 export type CopyPlanInput = { request_key: string; title: string } & Partial<Pick<PlanDetails, 'event_date' | 'location' | 'guest_count' | 'budget_total'>>
 export type PublishedPlanFilters = { q?: string; event_type?: string; location?: string; max_budget?: string; min_guests?: string; max_guests?: string; sort?: 'newest' | 'most_copied'; page?: number }
@@ -356,6 +373,29 @@ export const importPlanGuests = async (id: string, file: File): Promise<{ added:
   const body = new FormData()
   body.append('file', file)
   return (await call(wrapped(z.object({ added: z.number(), skipped: z.number() })), 'post', `/me/event-plans${at(id)}/guests/import`, body)).data
+}
+
+export const addPlanDocument = (id: string, file: File, input: PlanDocumentInput) => {
+  const body = new FormData()
+  body.append('file', file)
+  for (const [name, value] of Object.entries(input)) if (value) body.append(name, value)
+  return plan('post', at(id, 'documents'), body)
+}
+export const updatePlanDocument = (id: string, document: string, input: PlanDocumentInput) => plan('patch', at(id, 'documents', document), input)
+export const removePlanDocument = (id: string, document: string) => plan('delete', at(id, 'documents', document))
+/** Saves the file on the person's device. It has no public address, so it is fetched with their session. */
+export async function downloadPlanDocument(id: string, document: PlanDocument): Promise<void> {
+  try {
+    const response = await api.get(`/me/event-plans${at(id, 'documents', document.id)}`, { responseType: 'blob' })
+    const url = URL.createObjectURL(response.data as Blob)
+    const link = window.document.createElement('a')
+    link.href = url
+    link.download = document.file_name
+    link.click()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    throw toApiError(error)
+  }
 }
 
 export const addPlanSupplier = (id: string, input: { supplier: string; category?: string; replaces?: string }) => plan('post', at(id, 'suppliers'), input)

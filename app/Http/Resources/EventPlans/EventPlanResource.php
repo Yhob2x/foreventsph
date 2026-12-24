@@ -10,6 +10,7 @@ use App\Enums\InquiryStatus;
 use App\Models\EventPlan;
 use App\Models\EventPlanActivity;
 use App\Models\EventPlanBudgetItem;
+use App\Models\EventPlanDocument;
 use App\Models\EventPlanInspiration;
 use App\Models\EventPlanMember;
 use App\Models\EventPlanMilestone;
@@ -20,6 +21,7 @@ use App\Models\EventPlanTask;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierInquiry;
+use App\Services\EventPlans\EventPlanDocumentService;
 use App\Services\EventPlans\EventPlanGuestService;
 use App\Services\EventPlans\EventPlanSnapshot;
 use App\Support\LocalDate;
@@ -30,7 +32,7 @@ use Illuminate\Support\Collection;
 
 /**
  * A whole plan as one of its people sees it. Viewers get the plan without what the planners spent, payment dates,
- * quote notes, notes on suppliers and the state of inquiries. Email addresses are for the owner only.
+ * quote notes, documents, notes on suppliers and the state of inquiries. Email addresses are for the owner only.
  *
  * @mixin EventPlan
  */
@@ -38,7 +40,7 @@ class EventPlanResource extends JsonResource
 {
     public const WITH = [
         'eventType', 'location', 'owner', 'members.user', 'tasks.supplierCategory', 'tasks.assignee', 'budgetItems.supplierCategory',
-        'milestones', 'runSheetItems', 'payments', 'planSuppliers.supplierCategory', 'inspirations.supplierCategory', 'template', 'sourceTemplate',
+        'milestones', 'runSheetItems', 'payments', 'documents.uploader', 'planSuppliers.supplierCategory', 'inspirations.supplierCategory', 'template', 'sourceTemplate',
     ];
 
     /** @return array<string, mixed> */
@@ -97,7 +99,7 @@ class EventPlanResource extends JsonResource
             'people' => self::people($plan, $role),
             'activities' => $plan->activities()->with('user')
                 // Spending, payments and inquiries are for the people who plan.
-                ->when(! $canEdit, fn ($q) => $q->where('action', '!=', 'suppliers.contacted')->where('action', 'not like', 'budget-items.%')->where('action', 'not like', 'payments.%')->where('action', 'not like', 'guests.%')->where('action', 'not like', 'milestones.%'))
+                ->when(! $canEdit, fn ($q) => $q->where('action', '!=', 'suppliers.contacted')->where('action', 'not like', 'budget-items.%')->where('action', 'not like', 'payments.%')->where('action', 'not like', 'guests.%')->where('action', 'not like', 'documents.%')->where('action', 'not like', 'milestones.%'))
                 ->limit(20)->get()->map(fn (EventPlanActivity $entry) => [
                     'action' => $entry->action,
                     'subject' => $entry->subject,
@@ -110,7 +112,18 @@ class EventPlanResource extends JsonResource
                 // A link only while the original can still be opened.
                 'slug' => $plan->sourceTemplate !== null && $plan->sourceTemplate->newQuery()->viewable()->whereKey($plan->source_template_id)->exists() ? $plan->sourceTemplate->slug : null,
             ],
-        ];
+        ] + ($canEdit ? ['documents' => $plan->documents->map(fn (EventPlanDocument $file) => [
+            'id' => $file->ulid,
+            'name' => $file->name,
+            'file_name' => $file->fileName(),
+            'category' => $file->category->value,
+            'size_bytes' => $file->size_bytes,
+            'task' => $plan->tasks->firstWhere('id', $file->event_plan_task_id)?->ulid,
+            'budget_item' => $plan->budgetItems->firstWhere('id', $file->event_plan_budget_item_id)?->ulid,
+            'uploaded_by' => $file->uploader?->name,
+            'uploaded_at' => $file->created_at->toIso8601String(),
+            'can_delete' => EventPlanDocumentService::mayDelete($role, $file, $request->user()),
+        ])->all()] : []);
     }
 
     /**

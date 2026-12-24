@@ -46,6 +46,10 @@ export function createPlan(overrides: Partial<Plan> = {}): Plan {
       payments: [{ id: 'pay1', description: 'Catering deposit', amount: '20000.00', paid_on: '2026-12-01', budget_item: 'b1', notes: null }],
     },
     guests: { rows: 2, seats: 5, attending: 4, maybe: 0, declined: 0, waiting: 1, not_invited: 0, attended: 0 },
+    documents: [
+      { id: 'd1', name: 'Catering quotation', file_name: 'Catering quotation.pdf', category: 'quotation', size_bytes: 240000, task: null, budget_item: 'b1', uploaded_by: 'Bea Santos', uploaded_at: '2026-12-20T08:00:00+08:00', can_delete: true },
+      { id: 'd2', name: 'Venue contract', file_name: 'Venue contract.pdf', category: 'contract', size_bytes: 1500000, task: 't1', budget_item: null, uploaded_by: 'Ana Reyes', uploaded_at: '2026-12-21T08:00:00+08:00', can_delete: false },
+    ],
     suppliers: [createPlanSupplier()],
     inspirations: [{ id: 'i1', title: 'Long table', group: 'Reception', notes: null, link_url: null, supplier_category: null, is_photo: false, photo: null }],
     people: [
