@@ -38,7 +38,7 @@ class ReferenceSeedTest extends TestCase
         $this->assertSame(7, EventType::count());
         $this->assertSame(4, ConsentText::count());
         $this->assertSame(7, PlatformSetting::count());
-        $this->assertSame(9, SubscriptionFeature::count());
+        $this->assertSame(8, SubscriptionFeature::count());
 
         // No fabricated content: no users, no suppliers.
         $this->assertSame(0, User::count());
@@ -63,7 +63,6 @@ class ReferenceSeedTest extends TestCase
             'analytics.level' => 'basic',
             'catalog.max_photos' => '10',
             'featured.eligible' => 'false',
-            'inquiries.direct' => 'true',
             'leads.matching' => 'true',
             'portfolio.max_photos' => '12',
             'promo.premium_templates' => 'false',

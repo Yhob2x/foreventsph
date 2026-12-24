@@ -373,8 +373,9 @@ Search → profile view → contact click or inquiry → supplier response → p
 | `service_areas.max` | integer | 3 | 10 | unlimited |
 | `analytics.level` | enum | basic | standard | advanced |
 | `featured.eligible` | boolean | no | no | yes |
-| `inquiries.direct` | boolean | yes | yes | yes |
 | `leads.matching` | boolean | yes [R] | yes | yes |
+
+Direct inquiries are not a plan feature: they are open on every plan (§2.2). The key `inquiries.direct` was removed on 2026-12-25 (O-13).
 
 ### 10.3 Entitlement resolution [R]
 `EntitlementService::for($supplier)` returns the limits of the supplier's active or grace-period subscription, or the plan flagged `is_default` (Free). It is cached per request and invalidated when the subscription changes.

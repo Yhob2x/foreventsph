@@ -43,6 +43,6 @@ export function createEntitlements(maxAreas = 3, usedAreas = 0): Entitlements {
   return {
     plan: { code: 'free', name: 'Free' },
     limits: { service_areas: { max: maxAreas, used: usedAreas }, portfolio_photos: { max: 6, used: 0 } },
-    features: { analytics_level: 'basic', featured_eligible: false, inquiries_direct: true, leads_matching: true },
+    features: { analytics_level: 'basic', featured_eligible: false, leads_matching: true },
   }
 }

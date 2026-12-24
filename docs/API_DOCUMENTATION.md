@@ -392,7 +392,7 @@ All under `/api/v1/supplier/businesses`, `auth:sanctum` + `active` + role `suppl
 | PUT | `/{supplier}/categories` | `categories: [slug]` — 1–5 active slugs, the first is primary | `200 { data: Business }` | 404, 409, 422 |
 | PUT | `/{supplier}/service-areas` | `service_areas: [slug]` — ≥ 1 active province, city or municipality; at most `service_areas.max` (Free 3), checked under a row lock | `200` | 404, 409, 422 `"Your current plan allows up to 3 service areas."` |
 | PUT | `/{supplier}/event-types` | `event_types: [slug]` — 0–20 active slugs | `200` | 404, 409, 422 |
-| GET | `/{supplier}/entitlements` | — | `200 { data: { plan: { code, name }, limits: { service_areas: { max, used }, portfolio_photos: { max, used (visible + hidden_by_plan photos, WP-2.3a) } }, features: { analytics_level, featured_eligible, inquiries_direct, leads_matching } } }` | 404 |
+| GET | `/{supplier}/entitlements` | — | `200 { data: { plan: { code, name }, limits: { service_areas: { max, used }, portfolio_photos: { max, used (visible + hidden_by_plan photos, WP-2.3a) } }, features: { analytics_level, featured_eligible, leads_matching } } }` | 404 |
 
 **Profile fields:** `name` (2–150), `slug` (lowercase-hyphen, unique across suppliers, soft-deleted suppliers and redirects), `tagline` (≤160), `description` (≤5000), `base_location` (slug of an active location), `address_line`, `show_address`, `public_email`, `public_phone` (Philippine number, stored as `+63…`), `facebook_url` / `instagram_url` / `tiktok_url` (https on that site only), `website_url`, `years_in_business` (0–100). Empty strings become `null`. `status`, scores and verification fields are never accepted.
 

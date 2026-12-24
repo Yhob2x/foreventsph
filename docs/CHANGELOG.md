@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - "Direct inquiries" is no longer a plan setting (branch `direct-inquiry-entitlement`)
+
+- **O-13:** the plan editor had a "Direct inquiries" switch that did nothing. It is gone. Direct inquiries stay open on every plan, also Free (BR-110, BR-235), exactly as before.
+- `GET /supplier/businesses/{supplier}/entitlements` no longer has `features.inquiries_direct`.
+- **After pulling:** `php artisan migrate` (deletes the feature `inquiries.direct` and its value on each plan; nothing else), then `npm run build`.
+
 ## 2026-12-25 - Requests stuck in matching finish by themselves (branch `stuck-matching`)
 
 - **O-12 (BR-161):** an event request whose matching job failed or was lost is now matched again every hour, until it succeeds or the event date passes. Before, it stayed in "matching" until an admin opened it and ran matching again.
