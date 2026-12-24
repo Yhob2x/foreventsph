@@ -46,7 +46,7 @@ export function AddToPlanDialog({ target, replace, onClose }: { target: AddToPla
                   <li key={plan.id}>
                     <button type="button" aria-disabled={add.isPending} onClick={() => { if (!add.isPending) add.mutate(plan) }} className="flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
                       <span className="max-w-full text-base font-semibold break-words">{plan.title}</span>
-                      <span className="text-muted-foreground">{[plan.event_date ? planDate(plan.event_date) : 'No date yet', plan.role === 'editor' && plan.owner_name && `${plan.owner_name}'s plan`].filter(Boolean).join(' · ')}</span>
+                      <span className="text-muted-foreground">{[plan.event_date ? planDate(plan.event_date) : 'No date yet', plan.role !== 'owner' && plan.owner_name && `${plan.owner_name}'s plan`].filter(Boolean).join(' · ')}</span>
                     </button>
                   </li>
                 ))}

@@ -144,9 +144,9 @@ class EventPlanApiTest extends TestCase
             'add supplier' => ['post', '/suppliers', ['supplier' => 'studio-one'], 'editor'],
             'edit supplier' => ['patch', '/suppliers/{supplier}', ['status' => 'selected'], 'editor'],
             'remove supplier' => ['delete', '/suppliers/{supplier}', [], 'editor'],
-            'invite' => ['post', '/invites', ['email' => 'new@example.test', 'role' => 'editor'], 'owner'],
-            'change role' => ['patch', '/members/{member}', ['role' => 'editor'], 'owner'],
-            'remove member' => ['delete', '/members/{member}', [], 'owner'],
+            'invite' => ['post', '/invites', ['email' => 'new@example.test', 'role' => 'editor'], 'administrator'],
+            'change role' => ['patch', '/members/{member}', ['role' => 'viewer'], 'administrator'],
+            'remove member' => ['delete', '/members/{member}', [], 'administrator'],
             'publication' => ['get', '/publication', [], 'owner'],
             'preview' => ['post', '/publication/preview', ['creator_name' => 'Bea', 'include_budget' => true, 'include_suppliers' => true, 'include_inspiration' => true], 'owner'],
             'publish' => ['post', '/publication', ['visibility' => 'unlisted', 'creator_name' => 'Bea', 'include_budget' => true, 'include_suppliers' => true, 'include_inspiration' => true, 'consent' => true], 'owner'],
@@ -174,9 +174,9 @@ class EventPlanApiTest extends TestCase
             'stranger' => $this->user('customer', 'stranger@example.test'),
             'supplier' => $this->member($old, 'old@example.test'),
             'admin' => $this->user('super_admin', 'admin@example.test'),
-            'viewer' => $viewer, 'editor' => $editor,
+            'viewer' => $viewer, 'editor' => $editor, 'administrator' => $this->planMember($plan, 'administrator', 'manager@example.test'),
         ];
-        $rank = ['viewer' => 1, 'editor' => 2, 'owner' => 3];
+        $rank = ['viewer' => 1, 'editor' => 2, 'administrator' => 3, 'owner' => 4];
         if (isset($body['consent'])) {
             $body['preview_key'] = $this->actingAs($this->customer)->postJson($this->on($plan, '/publication/preview'), $body)->json('data.preview_key');
         }
@@ -420,6 +420,36 @@ class EventPlanApiTest extends TestCase
         $accept($new)->assertGone();
         $this->actingAs($this->customer)->postJson($this->on($plan, '/invites'), ['email' => $this->customer->email, 'role' => 'viewer'])->assertUnprocessable();
         $this->postJson($this->on($plan, '/invites'), ['email' => 'x@example.test', 'role' => 'owner'])->assertUnprocessable();
+    }
+
+    public function test_an_administrator_looks_after_editors_and_viewers_only(): void
+    {
+        $plan = $this->plan();
+        $manager = $this->planMember($plan, 'administrator', 'manager@example.test');
+        $second = $this->planMember($plan, 'administrator', 'second@example.test');
+        $this->planMember($plan, 'editor', 'editor@example.test');
+        $id = fn (string $email): string => $plan->members()->where('email', $email)->sole()->ulid;
+
+        $this->actingAs($manager);
+        $this->postJson($this->on($plan, '/invites'), ['email' => 'new@example.test', 'role' => 'administrator'])->assertForbidden();
+        $this->postJson($this->on($plan, '/invites'), ['email' => $this->customer->email, 'role' => 'viewer'])->assertUnprocessable();
+        $this->patchJson($this->on($plan, '/members/'.$id('editor@example.test')), ['role' => 'administrator'])->assertForbidden();
+        foreach (['manager@example.test', 'second@example.test'] as $email) {
+            $this->patchJson($this->on($plan, '/members/'.$id($email)), ['role' => 'viewer'])->assertForbidden();
+            $this->deleteJson($this->on($plan, '/members/'.$id($email)))->assertForbidden();
+        }
+        $this->postJson($this->on($plan, '/invites'), ['email' => 'new@example.test', 'role' => 'viewer'])->assertCreated();
+        $this->patchJson($this->on($plan, '/members/'.$id('editor@example.test')), ['role' => 'viewer'])->assertOk();
+
+        // An open invite the owner made for an administrator is not theirs to change, renew or cancel.
+        $this->actingAs($this->customer)->postJson($this->on($plan, '/invites'), ['email' => 'third@example.test', 'role' => 'administrator'])->assertCreated();
+        $this->actingAs($manager)->postJson($this->on($plan, '/invites'), ['email' => 'third@example.test', 'role' => 'viewer'])->assertForbidden();
+        $this->deleteJson($this->on($plan, '/members/'.$id('third@example.test')))->assertForbidden();
+
+        // The owner takes the role back: it ends with the next request.
+        $this->actingAs($this->customer)->patchJson($this->on($plan, '/members/'.$id('manager@example.test')), ['role' => 'editor'])->assertOk();
+        $this->actingAs($manager)->postJson($this->on($plan, '/invites'), ['email' => 'late@example.test', 'role' => 'viewer'])->assertForbidden();
+        $this->actingAs($second)->postJson($this->on($plan, '/leave'))->assertNoContent();
     }
 
     public function test_a_member_can_leave_but_the_owner_cannot(): void

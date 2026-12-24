@@ -13,14 +13,14 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
-/** People in a plan (WP-6.1): the owner invites and removes, a member can leave, and the invite link page. */
+/** People in a plan (WP-6.1): the owner and administrators invite and remove, a member can leave, and the invite link page. */
 class EventPlanMemberController extends Controller
 {
     public function __construct(private readonly EventPlanMemberService $members) {}
 
     public function invite(Request $request, EventPlan $plan): JsonResponse
     {
-        Gate::authorize('own', $plan);
+        Gate::authorize('manage', $plan);
         $data = $request->validate(['email' => ['required', 'email:rfc', 'max:254'], 'role' => $this->roleRule()]);
         $token = $this->members->invite($plan, $request->user(), $data['email'], EventPlanRole::from($data['role']));
 
@@ -30,7 +30,7 @@ class EventPlanMemberController extends Controller
 
     public function update(Request $request, EventPlan $plan, string $member): EventPlanResource
     {
-        Gate::authorize('own', $plan);
+        Gate::authorize('manage', $plan);
         $data = $request->validate(['role' => $this->roleRule()]);
         $this->members->setRole($plan, $request->user(), $member, EventPlanRole::from($data['role']));
 
@@ -39,7 +39,7 @@ class EventPlanMemberController extends Controller
 
     public function destroy(Request $request, EventPlan $plan, string $member): EventPlanResource
     {
-        Gate::authorize('own', $plan);
+        Gate::authorize('manage', $plan);
         $this->members->remove($plan, $request->user(), $member);
 
         return EventPlanController::payload($plan);
@@ -76,6 +76,6 @@ class EventPlanMemberController extends Controller
     /** @return list<mixed> */
     private function roleRule(): array
     {
-        return ['required', Rule::in([EventPlanRole::Editor->value, EventPlanRole::Viewer->value])];
+        return ['required', Rule::in([EventPlanRole::Administrator->value, EventPlanRole::Editor->value, EventPlanRole::Viewer->value])];
     }
 }

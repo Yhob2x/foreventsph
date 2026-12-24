@@ -100,6 +100,13 @@ export function OverviewTab({ plan, canEdit, isFreshCopy }: PlanTabProps & { isF
           <figcaption><Link href={`/suppliers/${cover.supplier.slug}`} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">Photo by {cover.supplier.name}</Link></figcaption>
         </figure>
       )}
+      {canEdit && (
+        <nav aria-label="Quick actions" className="mb-4 flex flex-wrap gap-2">
+          {([['suppliers', 'Add a supplier'], ['proposals', 'Ask for proposals'], ['guests', 'Add guests'], ['documents', 'Add a document'], ['people', 'Invite someone']] as const).map(([tab, label]) => (
+            <Button key={tab} asChild variant="outline" className="h-11"><Link href={`${base}/${tab}`} preserveScroll>{label}</Link></Button>
+          ))}
+        </nav>
+      )}
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Card title="Progress" href={`${base}/checklist`} link="Open checklist"><Progress {...plan.progress} /></Card>
         <Card title="Countdown" href={`${base}/timeline`} link="Open timeline">

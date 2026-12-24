@@ -185,3 +185,22 @@ it('filters the checklist by high priority', async () => {
   expect(screen.getByText('Book the venue')).toBeInTheDocument()
   expect(screen.queryByText('Order the cake')).not.toBeInTheDocument()
 })
+
+describe('People who can manage', () => {
+  it('lets an administrator look after editors, not other administrators', async () => {
+    const plan = createPlan()
+    vi.mocked(plans.getPlan).mockResolvedValue(createPlan({ role: 'administrator', people: [
+      ...plan.people.filter((person) => person.role === 'owner'),
+      { ...plan.people[0], id: 'm1', name: 'Mia Cruz', role: 'administrator', pending: false },
+      { ...plan.people[0], id: 'm2', name: 'Ed Lim', role: 'editor', pending: false },
+    ] }))
+    renderRoute(`${base}/people`)
+    const role = await screen.findByLabelText('What Ed Lim may do')
+    expect(within(role).queryByRole('option', { name: 'Can manage' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('What Mia Cruz may do')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove Mia Cruz' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove Ed Lim' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Make link' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Leave this plan' })).toBeInTheDocument()
+  })
+})

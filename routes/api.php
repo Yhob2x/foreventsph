@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
 use App\Http\Controllers\Api\Admin\EditorialPickController as AdminEditorialPickController;
 use App\Http\Controllers\Api\Admin\EventPlanAnalyticsController as AdminEventPlanAnalyticsController;
+use App\Http\Controllers\Api\Admin\EventPlanStarterController;
 use App\Http\Controllers\Api\Admin\EventPlanTemplateController as AdminEventPlanTemplateController;
 use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
@@ -367,6 +368,10 @@ Route::prefix('v1')
                 Route::post('/event-types', [AdminEventTypeController::class, 'store'])->name('event-types.store');
                 Route::patch('/event-types/{eventType:slug}', [AdminEventTypeController::class, 'update'])->name('event-types.update');
                 Route::delete('/event-types/{eventType:slug}', [AdminEventTypeController::class, 'destroy'])->name('event-types.destroy');
+                // What a new event plan of this type starts with (WP-6.7).
+                Route::get('/event-types/{eventType:slug}/starter', [EventPlanStarterController::class, 'show'])->name('event-types.starter.show');
+                Route::put('/event-types/{eventType:slug}/starter', [EventPlanStarterController::class, 'update'])->name('event-types.starter.update');
+                Route::delete('/event-types/{eventType:slug}/starter', [EventPlanStarterController::class, 'destroy'])->name('event-types.starter.destroy');
 
                 Route::get('/locations', [AdminLocationController::class, 'index'])->name('locations.index');
                 Route::patch('/locations/{location:slug}', [AdminLocationController::class, 'update'])->name('locations.update');

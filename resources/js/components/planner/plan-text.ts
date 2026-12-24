@@ -3,7 +3,7 @@ import type { Plan, PlanDocument, PlanGuestReply, PlanMilestone, PlanPerson, Pla
 import { peso } from '@/lib/format/price'
 import type { PublicSupplier } from '@/lib/public/discovery'
 
-export const ROLE_LABEL: Record<PlanSummary['role'], string> = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' }
+export const ROLE_LABEL: Record<PlanSummary['role'], string> = { owner: 'Owner', administrator: 'Can manage', editor: 'Can edit', viewer: 'Can view' }
 
 /** The planners' own notes about a supplier. "Selected" never means booked. */
 export const SUPPLIER_STATUS_LABEL: Record<PlanSupplierStatus, string> = {

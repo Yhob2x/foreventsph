@@ -16,6 +16,9 @@ const photoSchema = z.object({
 
 /** Mirror the enums of the same name in App\Enums. */
 export const planSupplierStatuses = ['suggested', 'shortlisted', 'contacted', 'quoted', 'selected', 'rejected', 'unavailable'] as const
+/** Everyone but the owner. */
+export const memberRoles = ['administrator', 'editor', 'viewer'] as const
+export type PlanMemberRole = (typeof memberRoles)[number]
 export const milestoneKinds = ['milestone', 'supplier_deadline', 'payment', 'follow_up'] as const
 export const documentCategories = ['quotation', 'contract', 'receipt', 'venue', 'reference', 'other'] as const
 export const taskPriorities = ['low', 'normal', 'high'] as const
@@ -28,7 +31,7 @@ const publicationState = z.enum(['private', 'unlisted', 'public', 'hidden'])
 const planSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
-  role: z.enum(['owner', 'editor', 'viewer']),
+  role: z.enum(['owner', ...memberRoles]),
   owner_name: z.string().nullable(),
   event_type: named,
   theme: z.string().nullable(),
@@ -135,7 +138,7 @@ const personSchema = z.object({
   id: z.string().nullable(),
   user: z.string().nullable(),
   name: z.string().nullable(),
-  role: z.enum(['owner', 'editor', 'viewer']),
+  role: z.enum(['owner', ...memberRoles]),
   pending: z.boolean(),
   email: z.string().optional(),
   expired: z.boolean().optional(),
@@ -263,7 +266,7 @@ const recommendationsSchema = z.object({
   })),
   open_categories: z.array(named),
 })
-const inviteSchema = z.object({ plan: z.string(), owner_name: z.string().nullable(), role: z.enum(['editor', 'viewer']), email_hint: z.string() })
+const inviteSchema = z.object({ plan: z.string(), owner_name: z.string().nullable(), role: z.enum(memberRoles), email_hint: z.string() })
 
 export type PlanSummary = z.infer<typeof planSummarySchema>
 export type Plan = z.infer<typeof planSchema>
@@ -405,9 +408,9 @@ export const getPlanRecommendations = (id: string, category?: string, page = 1) 
   call(recommendationsSchema, 'get', `/me/event-plans${at(id)}/recommendations`, undefined, category ? { category, page } : {})
 
 /** The link is in this answer only; it cannot be shown again. */
-export const invitePlanMember = (id: string, input: { email: string; role: 'editor' | 'viewer' }) =>
+export const invitePlanMember = (id: string, input: { email: string; role: PlanMemberRole }) =>
   call(z.object({ data: planSchema, invite_url: z.string() }), 'post', `/me/event-plans${at(id)}/invites`, input)
-export const updatePlanMember = (id: string, member: string, role: 'editor' | 'viewer') => plan('patch', at(id, 'members', member), { role })
+export const updatePlanMember = (id: string, member: string, role: PlanMemberRole) => plan('patch', at(id, 'members', member), { role })
 export const removePlanMember = (id: string, member: string) => plan('delete', at(id, 'members', member))
 export const leavePlan = async (id: string): Promise<void> => { await call(nothing, 'post', `/me/event-plans${at(id)}/leave`) }
 

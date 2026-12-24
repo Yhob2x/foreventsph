@@ -130,6 +130,7 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/', 'admin/overview')->name('admin.overview');
     Route::inertia('/taxonomy/categories', 'admin/categories')->name('admin.categories');
     Route::inertia('/taxonomy/event-types', 'admin/event-types')->name('admin.event-types');
+    Route::get('/taxonomy/event-types/{slug}/starter', fn (string $slug) => inertia('admin/event-plan-starter', ['slug' => $slug]))->name('admin.event-plan-starter');
     Route::inertia('/taxonomy/locations', 'admin/locations')->name('admin.locations');
     Route::inertia('/verifications', 'admin/verification-queue')->name('admin.verifications');
     Route::inertia('/publication-review', 'admin/publication-queue')->name('admin.publication-review');

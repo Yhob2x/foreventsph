@@ -8,7 +8,13 @@ import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
 import { toApiError } from '@/lib/api'
-import { acceptPlanInvite, eventPlanKeys, getPlanInvite } from '@/lib/event-plans'
+import { acceptPlanInvite, eventPlanKeys, getPlanInvite, type PlanMemberRole } from '@/lib/event-plans'
+
+const INVITE_TEXT: Record<PlanMemberRole, string> = {
+  administrator: 'You can see and change everything in the plan, and invite or remove people.',
+  editor: 'You can see everything in the plan and change the checklist, budget, suppliers and dates.',
+  viewer: 'You can see the plan, without what was paid, quotations or notes on suppliers.',
+}
 
 /** An invite to someone's event plan (WP-6.1). Joining needs the Google account that was invited; the server checks it. */
 export function EventPlanInvitePage({ token }: { token: string }) {
@@ -45,7 +51,7 @@ export function EventPlanInvitePage({ token }: { token: string }) {
   return (
     <AuthPage
       title={`Join "${plan}"`}
-      intro={<p>{owner_name ?? 'Someone'} invited you to their event plan. {role === 'editor' ? 'You can see everything in the plan and change the checklist, budget, suppliers and dates.' : 'You can see the plan, without what was paid, quotations or notes on suppliers.'}</p>}
+      intro={<p>{owner_name ?? 'Someone'} invited you to their event plan. {INVITE_TEXT[role]}</p>}
     >
       <div className="grid gap-5">
         <p className="text-sm">This invite is for the Google account <span className="font-medium">{email_hint}</span>.</p>

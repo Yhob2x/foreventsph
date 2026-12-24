@@ -29,7 +29,7 @@ Some parts of the request met earlier decisions or existing features. They were 
 5. **"Use this plan" copies the snapshot** in one transaction (`CopyEventPlanTemplateService`). The copy is an independent plan that keeps the source's title, creator name and version. Dates follow the new event date. Suppliers are checked again: one that is no longer public is marked unavailable, with alternatives offered. One request key makes one plan, also when requests arrive at the same moment. A person counts once in the number of copies.
 6. **"Selected" is a note, not a booking.** The planner never contacts, books or pays a supplier.
 7. **Recommendations** use recorded facts with weights admins can change (`platform_settings.planner_recommendation_weights`: service 25, town 25, quality 20, portfolio 15, response 10, preferences 5). Views, likes, copies and paid plans are not part of it. Paid places are shown apart, with their label.
-8. **Weddings first.** Another event type opens by adding its starter lists to `EventPlanStarter`; nothing else depends on the type.
+8. **Weddings first.** *(Replaced by ADR-0009: every event type can be planned.)* Another event type opens by adding its starter lists to `EventPlanStarter`; nothing else depends on the type.
 9. **Discover** shows at most a few plans per creator before everybody else's, whatever the sort order.
 10. **Invites** follow the supplier-team invites: a single-use link for one email address, stored as a hash, valid for 7 days. No email is sent; the owner shares the link.
 

@@ -83,13 +83,13 @@ class EventPlanDocumentService
         });
     }
 
-    /** People delete what they uploaded; the owner deletes anything. */
+    /** People delete what they uploaded; the owner and administrators delete anything. */
     public function remove(EventPlan $plan, User $actor, string $ulid): void
     {
         $this->plans->change($plan, function (EventPlan $plan) use ($actor, $ulid): void {
             $document = $this->find($plan, $ulid);
             if (! self::mayDelete($plan->roleOf($actor), $document, $actor)) {
-                throw new ApiException(403, 'FORBIDDEN', 'Only the owner of this plan, or the person who uploaded this document, can delete it.');
+                throw new ApiException(403, 'FORBIDDEN', 'Only the person who uploaded this document, or someone who manages this plan, can delete it.');
             }
             $document->delete();
             $this->plans->log($plan, $actor, 'documents.removed', $document->name);
@@ -100,7 +100,7 @@ class EventPlanDocumentService
 
     public static function mayDelete(?EventPlanRole $role, EventPlanDocument $document, User $user): bool
     {
-        return $role === EventPlanRole::Owner || $document->uploaded_by_user_id === $user->id;
+        return $role?->canManage() || $document->uploaded_by_user_id === $user->id;
     }
 
     /** By its public id, inside this plan only. */

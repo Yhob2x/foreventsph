@@ -32,7 +32,7 @@ use Illuminate\Support\Collection;
 
 /**
  * A whole plan as one of its people sees it. Viewers get the plan without what the planners spent, payment dates,
- * quote notes, documents, notes on suppliers and the state of inquiries. Email addresses are for the owner only.
+ * quote notes, documents, notes on suppliers and the state of inquiries. Email addresses of open invites are for the people who manage the plan.
  *
  * @mixin EventPlan
  */
@@ -314,20 +314,20 @@ class EventPlanResource extends JsonResource
         ])->all();
     }
 
-    /** @return list<array<string, mixed>> the owner first, then members; open invites for the owner only */
+    /** @return list<array<string, mixed>> the owner first, then members; open invites for those who manage the plan only */
     private static function people(EventPlan $plan, EventPlanRole $role): array
     {
-        $isOwner = $role === EventPlanRole::Owner;
+        $manages = $role->canManage();
 
         return [
             ['id' => null, 'user' => $plan->owner?->ulid, 'name' => $plan->owner?->name, 'role' => EventPlanRole::Owner->value, 'pending' => false],
-            ...$plan->members->filter(fn (EventPlanMember $m) => $m->user_id !== null || $isOwner)->map(fn (EventPlanMember $m) => [
+            ...$plan->members->filter(fn (EventPlanMember $m) => $m->user_id !== null || $manages)->map(fn (EventPlanMember $m) => [
                 'id' => $m->ulid,
                 'user' => $m->user?->ulid,
                 'name' => $m->user?->name,
                 'role' => $m->role->value,
                 'pending' => $m->user_id === null,
-            ] + ($isOwner && $m->user_id === null ? ['email' => $m->email, 'expired' => ! $m->isPending(), 'expires_at' => $m->expires_at?->toIso8601String()] : []))->values(),
+            ] + ($manages && $m->user_id === null ? ['email' => $m->email, 'expired' => ! $m->isPending(), 'expires_at' => $m->expires_at?->toIso8601String()] : []))->values(),
         ];
     }
 }

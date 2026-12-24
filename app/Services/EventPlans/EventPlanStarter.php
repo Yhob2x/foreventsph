@@ -3,11 +3,12 @@
 namespace App\Services\EventPlans;
 
 use App\Enums\EventPlanMilestoneKind;
+use App\Models\EventPlanStarterList;
 
 /**
  * The checklist, timeline and budget lines a new plan starts with, by event type. A type that is not listed here
  * starts with the `other` lists. Days are common planning lead times the customer can change, not rules; no prices
- * or budget shares are suggested.
+ * or budget shares are suggested. An admin can replace the lists of a type (WP-6.7); the standard ones stay here.
  */
 final class EventPlanStarter
 {
@@ -258,7 +259,31 @@ final class EventPlanStarter
     /** @return array{tasks: list<array{string, string, int, ?string}>, milestones: list<array{EventPlanMilestoneKind, string, int}>, budget: list<array{string, ?string}>} */
     public static function for(string $eventType): array
     {
-        return self::TYPES[$eventType] ?? self::TYPES['other'];
+        $lists = EventPlanStarterList::query()->whereHas('eventType', fn ($type) => $type->where('slug', $eventType))->first()?->content;
+        if ($lists === null) {
+            return self::TYPES[$eventType] ?? self::TYPES['other'];
+        }
+
+        return [
+            'tasks' => array_map(fn (array $row) => [$row['group'], $row['title'], (int) $row['days_before'], $row['supplier_category']], $lists['tasks']),
+            'milestones' => array_map(fn (array $row) => [EventPlanMilestoneKind::from($row['kind']), $row['title'], (int) $row['days_before']], $lists['milestones']),
+            'budget' => array_map(fn (array $row) => [$row['name'], $row['supplier_category']], $lists['budget']),
+        ];
+    }
+
+    /**
+     * The same lists with named fields, as an admin reads and saves them.
+     *
+     * @param  array{tasks: list<array{string, string, int, ?string}>, milestones: list<array{EventPlanMilestoneKind, string, int}>, budget: list<array{string, ?string}>}  $starter
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public static function toLists(array $starter): array
+    {
+        return [
+            'tasks' => array_map(fn (array $row) => array_combine(['group', 'title', 'days_before', 'supplier_category'], $row), $starter['tasks']),
+            'milestones' => array_map(fn (array $row) => ['kind' => $row[0]->value, 'title' => $row[1], 'days_before' => $row[2]], $starter['milestones']),
+            'budget' => array_map(fn (array $row) => array_combine(['name', 'supplier_category'], $row), $starter['budget']),
+        ];
     }
 
     /**

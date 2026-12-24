@@ -14,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Who may open a plan (WP-6.1), with the rules of supplier team invites: a single-use link for one email address,
- * stored as a hash, valid for 7 days, and no email is sent (the owner shares the link). Changes lock the plan row.
+ * stored as a hash, valid for 7 days, and no email is sent (whoever invites shares the link). Changes lock the plan row,
+ * and the role of the person who makes them is read again under that lock.
  */
 class EventPlanMemberService
 {
@@ -26,19 +27,26 @@ class EventPlanMemberService
     public function __construct(private readonly EventPlanService $plans, private readonly AuditLogger $audit) {}
 
     /** Invites someone, or gives their open invite a new link and role. @return string the link's token, shown once */
-    public function invite(EventPlan $plan, User $owner, string $email, EventPlanRole $role): string
+    public function invite(EventPlan $plan, User $actor, string $email, EventPlanRole $role): string
     {
         $email = mb_strtolower(trim($email));
-        if ($email === mb_strtolower($owner->email)) {
+        if ($email === mb_strtolower($actor->email)) {
             throw ValidationException::withMessages(['email' => 'You are already in this plan.']);
         }
         $token = Str::random(48);
-        $this->plans->change($plan, function (EventPlan $plan) use ($owner, $email, $role, $token): void {
+        $this->plans->change($plan, function (EventPlan $plan) use ($actor, $email, $role, $token): void {
+            $this->assertMayGive($plan, $actor, $role);
+            if ($email === mb_strtolower((string) $plan->owner?->email)) {
+                throw ValidationException::withMessages(['email' => 'This person is already in your plan.']);
+            }
             // An invite that ran out frees its place.
             $plan->members()->whereNull('user_id')->where('expires_at', '<=', now())->where('email', '!=', $email)->delete();
             $member = $plan->members()->where('email', $email)->first();
             if ($member?->user_id !== null) {
                 throw ValidationException::withMessages(['email' => 'This person is already in your plan.']);
+            }
+            if ($member !== null) {
+                $this->assertMayGive($plan, $actor, $member->role);
             }
             if ($member === null && $plan->members()->count() >= self::MAX_MEMBERS) {
                 throw new ApiException(409, 'PLAN_MEMBERS_FULL', 'A plan can have up to '.self::MAX_MEMBERS.' people besides you.', ['max' => self::MAX_MEMBERS]);
@@ -46,10 +54,10 @@ class EventPlanMemberService
             $member ??= $plan->members()->make();
             $member->forceFill([
                 'email' => $email, 'role' => $role, 'token_hash' => hash('sha256', $token),
-                'invited_by_user_id' => $owner->id, 'expires_at' => now()->addDays(self::INVITE_DAYS),
+                'invited_by_user_id' => $actor->id, 'expires_at' => now()->addDays(self::INVITE_DAYS),
             ])->save();
-            $this->plans->log($plan, $owner, 'members.invited');
-            $this->audit->record('event_plan.member_invited', $owner, $plan, changes: ['invite' => $member->ulid, 'role' => $role->value]);
+            $this->plans->log($plan, $actor, 'members.invited');
+            $this->audit->record('event_plan.member_invited', $actor, $plan, changes: ['invite' => $member->ulid, 'role' => $role->value]);
         });
 
         return $token;
@@ -84,28 +92,31 @@ class EventPlanMemberService
         return $found->plan;
     }
 
-    public function setRole(EventPlan $plan, User $owner, string $ulid, EventPlanRole $role): void
+    public function setRole(EventPlan $plan, User $actor, string $ulid, EventPlanRole $role): void
     {
-        $this->plans->change($plan, function (EventPlan $plan) use ($owner, $ulid, $role): void {
+        $this->plans->change($plan, function (EventPlan $plan) use ($actor, $ulid, $role): void {
             $member = $plan->members()->where('ulid', $ulid)->firstOrFail();
+            $this->assertMayGive($plan, $actor, $member->role);
+            $this->assertMayGive($plan, $actor, $role);
             if ($member->role === $role) {
                 return;
             }
             $before = $member->role->value;
             $member->forceFill(['role' => $role])->save();
-            $this->plans->log($plan, $owner, 'members.role_changed');
-            $this->audit->record('event_plan.member_role_changed', $owner, $plan, changes: ['member' => $member->ulid, 'role' => ['before' => $before, 'after' => $role->value]]);
+            $this->plans->log($plan, $actor, 'members.role_changed');
+            $this->audit->record('event_plan.member_role_changed', $actor, $plan, changes: ['member' => $member->ulid, 'role' => ['before' => $before, 'after' => $role->value]]);
         });
     }
 
     /** Removes a member or cancels an invite; the link stops working at once. */
-    public function remove(EventPlan $plan, User $owner, string $ulid): void
+    public function remove(EventPlan $plan, User $actor, string $ulid): void
     {
-        $this->plans->change($plan, function (EventPlan $plan) use ($owner, $ulid): void {
+        $this->plans->change($plan, function (EventPlan $plan) use ($actor, $ulid): void {
             $member = $plan->members()->where('ulid', $ulid)->firstOrFail();
+            $this->assertMayGive($plan, $actor, $member->role);
             $this->drop($plan, $member);
-            $this->plans->log($plan, $owner, $member->user_id === null ? 'members.invite_cancelled' : 'members.removed');
-            $this->audit->record('event_plan.member_removed', $owner, $plan, changes: ['member' => $member->ulid]);
+            $this->plans->log($plan, $actor, $member->user_id === null ? 'members.invite_cancelled' : 'members.removed');
+            $this->audit->record('event_plan.member_removed', $actor, $plan, changes: ['member' => $member->ulid]);
             if ($member->user_id !== null) {
                 InAppNotice::toUser(User::find($member->user_id), 'event_plan.member_removed', 'Removed from a plan', "You no longer have access to \"{$plan->title}\".", '/account/plans');
             }
@@ -121,6 +132,15 @@ class EventPlanMemberService
             $this->plans->log($plan, $user, 'members.left');
             $this->audit->record('event_plan.member_left', $user, $plan, changes: ['user' => $user->ulid]);
         });
+    }
+
+    /** Administrators look after editors and viewers; only the owner makes, changes or removes an administrator. */
+    private function assertMayGive(EventPlan $plan, User $actor, EventPlanRole $role): void
+    {
+        $own = $plan->roleOf($actor);
+        if ($own !== EventPlanRole::Owner && ! ($own === EventPlanRole::Administrator && $role !== EventPlanRole::Administrator)) {
+            throw new ApiException(403, 'FORBIDDEN', 'Only the owner of this plan can do that.');
+        }
     }
 
     private function drop(EventPlan $plan, EventPlanMember $member): void

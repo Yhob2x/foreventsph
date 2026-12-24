@@ -41,6 +41,7 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/supplier\/profile$/, 'supplier/profile', () => ({})],
   [new RegExp(`^/supplier/([^/]+)(?:/(${TABS}))?$`), 'supplier/profile', (m) => ({ slug: m[1], tab: m[2] ?? null })],
   [/^\/admin$/, 'admin/overview', () => ({})],
+  [/^\/admin\/taxonomy\/event-types\/([^/]+)\/starter$/, 'admin/event-plan-starter', (m) => ({ slug: m[1] })],
   [/^\/admin\/taxonomy\/(categories|event-types|locations)$/, 'admin/', () => ({})],
   [/^\/admin\/verifications$/, 'admin/verification-queue', () => ({})],
   [/^\/admin\/publication-review$/, 'admin/publication-queue', () => ({})],

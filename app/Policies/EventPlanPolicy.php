@@ -26,7 +26,19 @@ class EventPlanPolicy
         };
     }
 
-    /** Members, publishing and deleting. */
+    /** Inviting and removing people. EventPlanMemberService decides which people. */
+    public function manage(User $user, EventPlan $plan): Response
+    {
+        $role = $plan->roleOf($user);
+
+        return match (true) {
+            $role === null => Response::denyAsNotFound(),
+            $role->canManage() => Response::allow(),
+            default => Response::deny('Only the owner of this plan, or someone who can manage it, can do that.'),
+        };
+    }
+
+    /** Publishing and deleting. */
     public function own(User $user, EventPlan $plan): Response
     {
         $role = $plan->roleOf($user);
