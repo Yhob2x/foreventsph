@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\SupplierStatus;
+use App\Models\SupplierCategory;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -86,6 +87,47 @@ class PageRoutesTest extends TestCase
         $home(true);
         $photo->supplier->forceFill(['status' => SupplierStatus::Suspended])->save();
         $home(false);
+    }
+
+    public function test_public_pages_name_their_first_api_requests_so_the_browser_asks_at_once(): void
+    {
+        $preloads = function (string $url): array {
+            preg_match_all('#<link rel="preload" as="fetch" crossorigin="use-credentials" href="([^"]+)">#', (string) $this->get($url)->assertOk()->getContent(), $found);
+
+            return array_map('html_entity_decode', $found[1]);
+        };
+        $supplier = $this->publicSupplier();
+        $photo = $this->publicPhoto($supplier);
+
+        $this->assertSame(['/api/v1/portfolio?per_page=24', '/api/v1/categories'], $preloads('/'));
+        $photo->forceFill(['curated_at' => now()])->save();
+        $this->assertSame(['/api/v1/portfolio?curated=1&per_page=12', '/api/v1/portfolio?per_page=24', '/api/v1/categories'], $preloads('/'));
+        $this->assertSame(['/api/v1/portfolio?category=photography&per_page=24'], $preloads('/categories/photography'));
+        $this->assertSame(['/api/v1/portfolio?location=kabankalan-city&per_page=24'], $preloads('/locations/kabankalan-city'));
+        $this->assertSame(["/api/v1/suppliers/{$supplier->slug}"], $preloads("/suppliers/{$supplier->slug}"));
+
+        // Another view, filter or a signed-in visitor's own topics ask for something else.
+        $this->assertSame([], $preloads('/?view=suppliers'));
+        $this->assertSame([], $preloads('/categories/photography?view=suppliers'));
+        SupplierCategory::query()->where('slug', 'photography')->update(['presentation' => 'menu']);
+        $this->assertSame([], $preloads('/categories/photography'));
+        $this->actingAs(User::factory()->create());
+        $this->assertSame(['/api/v1/portfolio?curated=1&per_page=12', '/api/v1/categories'], $preloads('/'));
+    }
+
+    public function test_home_names_its_first_picked_photo_with_the_sizes_the_grid_uses(): void
+    {
+        $this->get('/')->assertDontSee('as="image"', false);
+        $supplier = $this->publicSupplier();
+        $this->publicPhoto($supplier)->forceFill(['curated_at' => now()->subDay()])->save();
+        $this->publicPhoto($supplier)->forceFill(['curated_at' => now()])->save();
+
+        $first = $this->getJson('/api/v1/portfolio?curated=1&per_page=12')->json('data.0.image.srcset');
+        $this->assertNotEmpty($first);
+        preg_match('#<link rel="preload" as="image" imagesrcset="([^"]+)" imagesizes="([^"]+)">#', (string) $this->get('/')->getContent(), $link);
+        $this->assertSame($first, $link[1] ?? null);
+        $this->assertStringContainsString("grid: '{$link[2]}'", (string) file_get_contents(resource_path('js/lib/format/image-sizes.ts')));
+        $this->get('/?view=suppliers')->assertDontSee('as="image"', false);
     }
 
     public function test_account_pages_send_guests_to_sign_in(): void

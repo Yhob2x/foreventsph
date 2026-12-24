@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CheckIcon } from 'dafyn'
 import { useId, useRef, useState, type FormEvent, type Ref } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { PlanRowList, PlanTable } from '@/components/supplier/plan-compare'
 import { SkeletonCards } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -11,10 +13,14 @@ import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
+import { cn } from '@/lib/utils'
 import {
-  billingKey, cancelPlan, checkout, fetchBilling, manilaDate, METHOD_LABEL, PAYMENT_STATUS_LABEL, pesoExact, planFeatures, resumePlan, withdrawPayment,
+  billingKey, cancelPlan, checkout, fetchBilling, manilaDate, METHOD_LABEL, PAYMENT_STATUS_LABEL, pesoExact, planRows, resumePlan, withdrawPayment,
   type Billing, type CheckoutBody, type PlanOffer, type Subscription,
 } from '@/lib/supplier/billing'
+
+/** Looks only: prices, limits and features come from the server. A plan with another code gets the plain look. */
+const CARD: Record<string, string> = { pro: 'border-primary', premium: 'border-foreground bg-foreground text-background' }
 
 const NOT_OPEN = 'Paid plans are not open for payment yet.'
 
@@ -35,7 +41,8 @@ const isRenewal = (plan: PlanOffer, interval: Interval, sub: Subscription | null
 
 function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Ref<HTMLHeadingElement> }) {
   const sub = billing.current
-  const renewable = billing.payment_instructions && billing.plans.find((plan) => plan.is_current)?.offered
+  const plan = billing.plans.find((item) => item.is_current)
+  const renewable = billing.payment_instructions && plan?.offered
   return (
     <section aria-labelledby="current-plan-heading">
       <h3 ref={headingRef} tabIndex={-1} id="current-plan-heading" className="text-lg font-medium outline-none">Current plan: {billing.current_plan.name}</h3>
@@ -45,6 +52,12 @@ function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Re
           {sub.status === 'past_due' && sub.grace_ends_at ? <li className="font-medium text-foreground">{renewable ? 'Renew by' : 'Ends on'} {manilaDate(sub.grace_ends_at)}</li>
             : sub.current_period_end && <li>{sub.cancel_at_period_end ? 'Ends on' : sub.granted ? 'Active until' : 'Paid until'} {manilaDate(sub.current_period_end)}</li>}
         </ul>
+      )}
+      {plan && (
+        <>
+          <h4 id="plan-includes" className="mt-4 text-sm font-medium">Your {plan.name} plan includes</h4>
+          <PlanRowList rows={planRows(plan.limits).filter((row) => row.value !== false)} aria-labelledby="plan-includes" className="mt-2 sm:grid-cols-2" />
+        </>
       )}
     </section>
   )
@@ -164,6 +177,7 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
     setNote('')
   }
   const owner = billing.can_manage
+  const compare = billing.plans.length > 1
   const pending = billing.pending_payment
   const sub = billing.current
   const actionError = [withdraw, cancel, resume].find((m) => m.isError)?.error
@@ -210,27 +224,32 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
         {billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">foreventsPh confirms each payment by hand after checking your reference number.</p>}
         {owner && pending && billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">Withdraw the payment that is waiting to choose another plan.</p>}
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {billing.plans.map((plan) => (
-            <li key={plan.code} className={`flex flex-col rounded-lg border p-5 ${plan.is_current ? 'border-primary' : 'border-border'}`}>
-              <h4 className="font-semibold">{plan.name}</h4>
-              <p className="mt-1 text-sm">
-                <span className="text-xl font-semibold tabular-nums">{pesoExact(plan.price_monthly)}</span> per month
-                {plan.price_annual && <span className="block text-muted-foreground">or {pesoExact(plan.price_annual)} per year{annualSaving(plan)}</span>}
-              </p>
-              {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
-              <ul className="mt-3 grid flex-1 content-start gap-1 text-sm">
-                {planFeatures(plan.limits).map((line) => <li key={line}>{line}</li>)}
-              </ul>
-              {plan.is_current && <p className="mt-4 text-sm font-medium text-brand-strong">Your current plan</p>}
-              {owner && !plan.is_default && !plan.offered && <p className="mt-4 text-sm text-muted-foreground">This plan is not on sale, so you cannot pay for it or renew it.</p>}
-              {owner && plan.offered && billing.payment_instructions && !pending && (
-                <Button type="button" size="lg" variant={plan.is_current ? 'outline' : 'default'} className="mt-4 w-full" onClick={() => { clear(); setChoosing(plan) }}>
-                  {isRenewal(plan, startInterval(plan, sub), sub) ? 'Pay to renew' : plan.is_current ? `Pay for ${plan.name}` : `Choose ${plan.name}`}
-                </Button>
-              )}
-            </li>
-          ))}
+          {billing.plans.map((plan) => {
+            const dark = plan.code === 'premium'
+            const muted = dark ? 'text-background/80' : 'text-muted-foreground'
+            return (
+              <li key={plan.code} className={cn('flex flex-col rounded-lg border-2 p-5', CARD[plan.code] ?? 'border-border')}>
+                <h4 className="text-lg font-semibold">{plan.name}</h4>
+                <p className="mt-1 text-sm">
+                  <span className="text-2xl font-semibold tabular-nums">{pesoExact(plan.price_monthly)}</span> per month
+                  {plan.price_annual && <span className={cn('block', muted)}>or {pesoExact(plan.price_annual)} per year{annualSaving(plan)}</span>}
+                </p>
+                {plan.description && <p className={cn('mt-2 text-sm', muted)}>{plan.description}</p>}
+                <PlanRowList rows={planRows(plan.limits)} className={cn('mt-4', compare && 'md:hidden')} />
+                <div className="mt-auto grid gap-4 pt-4 empty:hidden">
+                  {plan.is_current && <p className="flex items-center gap-1.5 text-sm font-semibold"><CheckIcon aria-hidden="true" className="size-4" /> Your current plan</p>}
+                  {owner && !plan.is_default && !plan.offered && <p className={cn('text-sm', muted)}>This plan is not on sale, so you cannot pay for it or renew it.</p>}
+                  {owner && plan.offered && billing.payment_instructions && !pending && (
+                    <Button type="button" size="lg" variant={plan.is_current || dark ? 'outline' : 'default'} className={cn('w-full', dark && 'text-foreground')} onClick={() => { clear(); setChoosing(plan) }}>
+                      {isRenewal(plan, startInterval(plan, sub), sub) ? 'Pay to renew' : plan.is_current ? `Pay for ${plan.name}` : `Choose ${plan.name}`}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            )
+          })}
         </ul>
+        {compare && <PlanTable plans={billing.plans} className="mt-8 hidden md:table" />}
       </section>
 
       {billing.payments.length > 0 && (

@@ -13,6 +13,24 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Supplier profile, photo viewer, inquiry form, content reports, account export and the daily purges know about plans. Weddings are the only event type for now.
 - **After pulling:** `php artisan migrate` (additive), `php artisan db:seed --class=PlatformSettingSeeder`, `npm run build`. The scheduler sends plan reminders at 08:00.
 
+## 2026-12-25 - Suppliers see how Free, Pro and Premium differ
+
+- **Plan page:** each plan has its own look (Free plain, Pro teal outline, Premium charcoal) and a table compares every feature, with the supplier's own plan marked. On phones each card lists what is and is not included. Suppliers also read what their current plan includes.
+- The list now also names top work and inquiries per package, the CSV download and matched leads, which the plans already gave. A featured place is marked "paid separately": Premium only makes it possible.
+- A plan label shows next to the business name on the supplier's own pages. Customers never see it.
+- Prices, limits and ranking are unchanged. `GET .../billing` also returns `limits.leads_matching` per plan. Design: `docs/superpowers/specs/2026-12-25-plan-comparison-design.md`.
+- No migration. **After pulling:** `npm run build`.
+
+## 2026-12-25 - Faster pages before launch (branch `optimize-production`)
+
+Measured with made-up volume data (600 suppliers, 14,400 photos, 60,000 appreciations) on a throwaway MySQL 8. What pages show is unchanged.
+
+- **Supplier rankings:** the top list took 17 s without its cache, now 0.8 s; the rankings hub 0.5 s, now 0.2 s. The supplier's own Rankings tab did not finish in 90 s, now 1.5 s. The counting rules are the same.
+- **Supplier list and search** (`GET /api/v1/suppliers`): 256 ms, now 45 ms.
+- **Photos appear sooner.** Home, category, town and supplier pages name their first API requests in the HTML, and Home its first picked photo, so the browser fetches them while the scripts load. The first photos in a row are sent before the ones further down. Main content on a slow phone line (1.6 Mbps): Home 4.4 to 4.0 s, supplier page 3.8 to 3.7 s, category page 4.8 to 4.6 s. On a normal mobile line all three are under the 2.5 s target (Home 2.5 to 2.2 s).
+- `docs/DEPLOYMENT.md` (draft): browser cache for photos, better compression, OPcache and MySQL memory settings.
+- No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - Status documents match the code again
 
 - Documents only. The roadmap overview shows Phase 4 as mostly built, and old Phase 0 and 1 rows show their real result. `HANDOFF.md` no longer calls merged branches unmerged, and its lost launch section (§6) is back with today's open decisions. `IMPLEMENTATION_STATUS.md` is marked as a Phase 0 and 1 record.

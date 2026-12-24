@@ -68,14 +68,43 @@ describe('Plan tab (WP-4.2)', () => {
     expect(within(proCard).getByText('or ₱1,990 per year — save ₱398')).toBeInTheDocument()
     expect(screen.getByText('foreventsPh confirms each payment by hand after checking your reference number.')).toBeInTheDocument()
     expect(within(proCard).getByText('Portfolio photos: 50')).toBeInTheDocument()
-    expect(within(proCard).getByText('Dashboard: up to 90 days')).toBeInTheDocument()
-    expect(within(proCard).queryByText('Can be featured on search pages')).not.toBeInTheDocument()
+    expect(within(proCard).getByText('Dashboard history: 90 days')).toBeInTheDocument()
+    expect(within(proCard).getByText('Can have a featured place (paid separately)').closest('li')).toHaveTextContent('Not included: Can have a featured place (paid separately)')
     const premiumCard = screen.getByRole('heading', { name: 'Premium' }).closest('li')!
     expect(within(premiumCard).getByText('Portfolio photos: Unlimited')).toBeInTheDocument()
     expect(within(premiumCard).getByText('Service areas: Unlimited')).toBeInTheDocument()
-    expect(within(premiumCard).getByText('Can be featured on search pages')).toBeInTheDocument()
+    expect(within(premiumCard).getByText('Can have a featured place (paid separately)').closest('li')).not.toHaveTextContent('Not included')
     expect(within(premiumCard).queryByText(/per year/)).not.toBeInTheDocument()
     expect(screen.getByText('Your current plan')).toBeInTheDocument()
+  })
+
+  it('compares the plans side by side, marks the own plan and says what it includes', async () => {
+    const included = { ...pro, is_current: true, limits: { ...pro.limits, premium_templates: true, team_members: 2 } }
+    billing.fetchBilling.mockResolvedValue(data({ current_plan: { code: 'pro', name: 'Pro' }, plans: [{ ...free, is_current: false }, included, premium] }))
+    vi.mocked(supplierApi.getEntitlements).mockResolvedValue({ ...createEntitlements(2), plan: { code: 'pro', name: 'Pro' } })
+    renderRoute('/supplier/test-supplier/plan')
+
+    const table = await screen.findByRole('table', { name: 'Compare plans' })
+    expect(within(table).getByRole('columnheader', { name: 'Pro Your plan' })).toBeInTheDocument()
+    const cells = (label: string) => within(within(table).getByRole('rowheader', { name: label }).closest('tr')!).getAllByRole('cell').map((cell) => cell.textContent)
+    expect(cells('Portfolio photos')).toEqual(['12', '50', 'Unlimited'])
+    expect(cells('Dashboard history')).toEqual(['30 days', '90 days', '1 year'])
+    expect(cells('Top work and inquiries per package')).toEqual(['Not included', 'Included', 'Included'])
+    expect(cells('Download daily numbers (CSV)')).toEqual(['Not included', 'Not included', 'Included'])
+    // Free and Premium have no value for this limit in the fixture.
+    expect(cells('Team members')).toEqual(['Not set', '2', 'Not set'])
+
+    const mine = screen.getByRole('list', { name: 'Your Pro plan includes' })
+    expect(within(mine).getByText('All premium templates in Promo Studio')).toBeInTheDocument()
+    expect(within(mine).queryByText('Download daily numbers (CSV)')).not.toBeInTheDocument()
+    expect(await screen.findByText('Pro plan')).toBeInTheDocument()
+  })
+
+  it('has no table to compare with when only one plan is offered', async () => {
+    billing.fetchBilling.mockResolvedValue(data({ plans: [free] }))
+    renderRoute('/supplier/test-supplier/plan')
+    expect(await screen.findByRole('list', { name: 'Your Free plan includes' })).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('shows the instructions verbatim and sends the same idempotency key on a retry', async () => {
@@ -328,10 +357,10 @@ describe('dashboard upgrade band and period (WP-4.2)', () => {
     renderRoute('/supplier/test-supplier/dashboard')
 
     const band = (await screen.findByRole('heading', { name: 'More with a paid plan' })).closest('section')!
-    expect(within(band).getByText(/Portfolio photos: 50 · Dashboard: up to 90 days/)).toBeInTheDocument()
+    expect(within(band).getByText(/Portfolio photos: 50 · Dashboard history: 90 days/)).toBeInTheDocument()
     // Pro has the same service areas as Free: not listed as a difference.
     expect(within(band).getAllByText(/Service areas/)).toHaveLength(1)
-    expect(within(band).getByText(/Can be featured on search pages/)).toBeInTheDocument()
+    expect(within(band).getByText(/Can have a featured place \(paid separately\)/)).toBeInTheDocument()
     expect(within(band).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
   })
 

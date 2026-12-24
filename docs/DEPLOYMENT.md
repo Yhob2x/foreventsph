@@ -241,7 +241,11 @@ server {
     server_tokens off;
 
     gzip on;
-    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_vary on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    # Both names for JavaScript: the one Nginx sends depends on its mime.types
+    gzip_types text/css application/javascript text/javascript application/json application/manifest+json image/svg+xml;
 
     # Vite output: content-hashed file names → cache for a year
     location /build/assets/ {
@@ -251,8 +255,10 @@ server {
     }
 
     # Uploaded photos: static files, never run as PHP. Signed links to private photos have no file here; Laravel answers them
+    # A new upload always gets a new file name, so browsers may keep a photo for 30 days
     location ^~ /storage/ {
         add_header X-Content-Type-Options "nosniff" always;
+        add_header Cache-Control "public, max-age=2592000";
         try_files $uri /index.php?$query_string;
     }
 
@@ -319,7 +325,9 @@ upload_max_filesize = 50M
 post_max_size = 55M
 max_execution_time = 60
 opcache.enable = 1
-opcache.memory_consumption = 128
+opcache.memory_consumption = 192
+opcache.interned_strings_buffer = 16
+opcache.max_accelerated_files = 20000   ; app + vendor have about 10,300 PHP files
 opcache.validate_timestamps = 0   ; requires `systemctl reload php8.4-fpm` on every deploy
 realpath_cache_size = 4096K
 realpath_cache_ttl = 600
@@ -328,7 +336,7 @@ realpath_cache_ttl = 600
 ### 4.7 MySQL
 
 - In `/etc/mysql/mysql.conf.d/mysqld.cnf`, set `bind-address = 127.0.0.1` and `mysqlx = OFF`. Run `mysql_secure_installation`.
-- Defaults: `character-set-server = utf8mb4`, `collation-server = utf8mb4_unicode_ci`, `default-time-zone = '+00:00'`. Turn on the slow query log (`long_query_time = 1`).
+- Defaults: `character-set-server = utf8mb4`, `collation-server = utf8mb4_unicode_ci`, `default-time-zone = '+00:00'`. Turn on the slow query log (`long_query_time = 1`). Set `innodb_buffer_pool_size` to about a quarter of the server's memory (the default is 128 MB), and check it after the pilot load test [R].
 - **Least-privilege users** [R]. Use a separate password for each, stored only on the server:
 
   | User | Privileges | Used by |
