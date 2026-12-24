@@ -106,6 +106,8 @@
 | BR-097 | Availability: an explicit `supplier_unavailable_dates` entry excludes the supplier for that date; no data means "unknown", never "available". (§7.3) | [R] | Service | 1 (filter) / owner module [TBD, new] |
 | BR-098 | Ties after all ranking factors are broken by a fixed, deterministic key so that pagination is stable. | [R]† — prevents suppliers appearing on two pages or none | Service | 1 |
 | BR-099 | Search uses MySQL only (`LIKE` and the taxonomy tables, no FULLTEXT since 2026-12-23); no external search service in the MVP. | [C] (§7.3) | Service | 1 |
+| BR-100 | Suppliers take turns in the photo feed, in every order a visitor can choose: one photo per supplier per turn. Newest: each supplier's newest photo first. Most appreciated and Most viewed: each supplier's photo with the highest count first, highest count at the top; photos with a count of 0 come last. Admin picks (Best of foreventsPh) keep their own order. (Owner decision 2026-12-23; O-10, 2026-12-25) | [C] | Service, tests | 2 |
+| BR-101 | A month's Best of has an overall top 10 (at most 2 works per supplier) and a top 3 per category (one work per supplier). A supplier counts only in its main category, the one shown next to its name. A category needs appreciated work from at least 3 suppliers in that month, otherwise it has no list. Never sold. (O-10, 2026-12-25) | [R] | Service, tests | 2 |
 
 ## 7. Direct inquiries
 

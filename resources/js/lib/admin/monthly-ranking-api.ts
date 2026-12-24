@@ -11,6 +11,8 @@ export const rankingEntrySchema = z.object({
   appreciations: z.number().int().nonnegative(),
   supplier: z.object({ slug: z.string(), name: z.string(), category: z.string().nullable() }),
 })
+/** The top three suppliers of one category; only categories with enough suppliers are sent. */
+const categoryListSchema = z.object({ slug: z.string(), name: z.string(), entries: z.array(rankingEntrySchema) })
 const rankingSchema = z.object({
   month: z.string(),
   title: z.string(),
@@ -19,6 +21,7 @@ const rankingSchema = z.object({
   published_at: z.string().nullable(),
   month_ended: z.boolean(),
   entries: z.array(rankingEntrySchema),
+  categories: z.array(categoryListSchema),
   excluded: z.array(z.object({ id: z.string(), caption: z.string().nullable(), supplier: z.string().nullable() })),
   public_url: z.string().nullable(),
   share_url: z.string().nullable(),
@@ -26,6 +29,7 @@ const rankingSchema = z.object({
   square_image_url: z.string().nullable(),
 })
 export type RankingEntry = z.infer<typeof rankingEntrySchema>
+export type CategoryList = z.infer<typeof categoryListSchema>
 export type MonthlyRanking = z.infer<typeof rankingSchema>
 
 export const monthlyRankingKey = (month: string) => ['admin', 'monthly-ranking', month] as const

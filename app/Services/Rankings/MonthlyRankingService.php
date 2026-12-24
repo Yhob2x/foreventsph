@@ -8,6 +8,7 @@ use App\Exceptions\ApiException;
 use App\Models\MonthlyRanking;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
+use App\Models\SupplierCategory;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
@@ -25,7 +26,7 @@ use Illuminate\Support\Str;
 /**
  * "Best of the month" (owner request 2026-12-24): public photos ranked by the appreciations foreventsPh members
  * gave them during one Asia/Manila calendar month. Real counts only; never sold, and nothing here feeds search
- * or the feed order. Publishing freezes the list; a month can be published only after it has ended.
+ * or the feed order. Publishing freezes the lists (overall and per category); a month can be published only after it has ended.
  */
 class MonthlyRankingService
 {
@@ -33,6 +34,9 @@ class MonthlyRankingService
 
     /** At most this many works per supplier, so one supplier cannot fill the list. */
     public const PER_SUPPLIER = 2;
+
+    /** Places in a category's list, one per supplier. A category with fewer suppliers has no list: first of one says nothing. */
+    public const CATEGORY_SIZE = 3;
 
     public function __construct(private readonly AuditLogger $audit, private readonly MonthlyRankingCard $card) {}
 
@@ -66,13 +70,14 @@ class MonthlyRankingService
     }
 
     /**
-     * The ranking as it stands now: rank, the photo and its appreciations in the month. Ties go to the photo whose
-     * last appreciation in the month came first, then the older photo.
+     * The ranking as it stands now, overall and per category: rank, the photo and its appreciations in the month. Ties
+     * go to the photo whose last appreciation in the month came first, then the older photo. A supplier counts in one
+     * category, the one shown next to its name. A category with too few suppliers has no list (O-10).
      *
      * @param  list<int>  $excluded  portfolio item ids
-     * @return Collection<int, array{rank: int, item: PortfolioItem, appreciations: int}>
+     * @return array{entries: Collection<int, array{rank: int, item: PortfolioItem, appreciations: int}>, categories: Collection<int, array{category: SupplierCategory, entries: Collection<int, array{rank: int, item: PortfolioItem, appreciations: int}>}>}
      */
-    public function live(string $month, array $excluded = []): Collection
+    public function live(string $month, array $excluded = []): array
     {
         [$start, $end] = self::bounds($month);
         // Only active accounts count: suspended ones and accounts waiting for deletion do not decide a public ranking.
@@ -95,34 +100,77 @@ class MonthlyRankingService
             ->orderBy('portfolio_items.id')
             ->get();
 
-        $perSupplier = [];
+        return [
+            'entries' => $this->places($items, self::PER_SUPPLIER, self::SIZE),
+            'categories' => $this->inCategoryOrder($items
+                ->groupBy(fn (PortfolioItem $item) => $item->supplier->categories->first()->id ?? 0)->forget(0)
+                // One place per supplier, so a full list is also proof of enough suppliers.
+                ->map(fn (Collection $group) => ['category' => $group->first()->supplier->categories->first(), 'entries' => $this->places($group, 1, self::CATEGORY_SIZE)])
+                ->filter(fn (array $list) => $list['entries']->count() === self::CATEGORY_SIZE)),
+        ];
+    }
 
-        return $items
-            ->filter(function (PortfolioItem $item) use (&$perSupplier) {
-                $perSupplier[$item->supplier_id] = ($perSupplier[$item->supplier_id] ?? 0) + 1;
+    /**
+     * @param  Collection<int, PortfolioItem>  $ranked
+     * @return Collection<int, array{rank: int, item: PortfolioItem, appreciations: int}>
+     */
+    private function places(Collection $ranked, int $perSupplier, int $size): Collection
+    {
+        $held = [];
 
-                return $perSupplier[$item->supplier_id] <= self::PER_SUPPLIER;
+        return $ranked
+            ->filter(function (PortfolioItem $item) use (&$held, $perSupplier) {
+                $held[$item->supplier_id] = ($held[$item->supplier_id] ?? 0) + 1;
+
+                return $held[$item->supplier_id] <= $perSupplier;
             })
-            ->take(self::SIZE)
+            ->take($size)
             ->values()
             ->map(fn (PortfolioItem $item, int $i) => ['rank' => $i + 1, 'item' => $item, 'appreciations' => (int) $item->month_appreciations]);
     }
 
+    private function inCategoryOrder(Collection $lists): Collection
+    {
+        return $lists->sortBy([fn (array $a, array $b) => [$a['category']->sort_order, $a['category']->name] <=> [$b['category']->sort_order, $b['category']->name]])->values();
+    }
+
     /**
-     * A published month's frozen list. A photo taken down or a supplier no longer public since then is left out;
-     * the others keep their rank.
+     * A published month's frozen lists. A photo taken down or a supplier no longer public since then is left out;
+     * the others keep their rank. A category that is no longer active has no list.
      *
-     * @return Collection<int, array{rank: int, item: PortfolioItem, appreciations: int}>
+     * @return array{entries: Collection<int, array{rank: int, item: PortfolioItem, appreciations: int}>, categories: Collection<int, array{category: SupplierCategory, entries: Collection<int, array{rank: int, item: PortfolioItem, appreciations: int}>}>}
      */
-    public function frozen(MonthlyRanking $ranking): Collection
+    public function frozen(MonthlyRanking $ranking): array
     {
         $items = $this->withDisplay(PortfolioItem::query())->publiclyVisible()
             ->whereIn('id', $ranking->entries()->select('portfolio_item_id'))->get()->keyBy('id');
 
-        return $ranking->entries()->orderBy('rank')->get()
+        [$overall, $byCategory] = $ranking->entries()->orderBy('rank')->get()
             ->filter(fn ($entry) => $items->has($entry->portfolio_item_id))
+            ->partition(fn ($entry) => $entry->supplier_category_id === null);
+        $places = fn (Collection $entries) => $entries
             ->map(fn ($entry) => ['rank' => $entry->rank, 'item' => $items[$entry->portfolio_item_id], 'appreciations' => $entry->appreciations_in_month])
             ->values();
+        $categories = SupplierCategory::query()->where('is_active', true)->whereIn('id', $byCategory->pluck('supplier_category_id'))->get()->keyBy('id');
+
+        return [
+            'entries' => $places($overall),
+            'categories' => $this->inCategoryOrder($byCategory->groupBy('supplier_category_id')->intersectByKeys($categories)
+                ->map(fn (Collection $entries, int $id) => ['category' => $categories[$id], 'entries' => $places($entries)])),
+        ];
+    }
+
+    /** @return array{entries: list<array<string, mixed>>, categories: list<array<string, mixed>>} both kinds of list as pages show them */
+    public static function presentLists(array $lists): array
+    {
+        return [
+            'entries' => $lists['entries']->map(self::present(...))->all(),
+            'categories' => $lists['categories']->map(fn (array $list) => [
+                'slug' => $list['category']->slug,
+                'name' => $list['category']->name,
+                'entries' => $list['entries']->map(self::present(...))->all(),
+            ])->all(),
+        ];
     }
 
     /** @return array<string, mixed> what pages show for one place; only public fields */
@@ -185,21 +233,26 @@ class MonthlyRankingService
             if ($ranking->published_at !== null) {
                 return $ranking;
             }
-            $entries = $this->live($month, $ranking->excluded_item_ids ?? []);
+            ['entries' => $entries, 'categories' => $categories] = $this->live($month, $ranking->excluded_item_ids ?? []);
             if ($entries->isEmpty()) {
                 throw new ApiException(422, 'RANKING_EMPTY', 'No public work was appreciated in this month, so there is nothing to publish.');
             }
 
             $ranking->entries()->delete();
-            $ranking->entries()->createMany($entries->map(fn (array $entry) => [
+            $row = fn (array $entry, ?int $categoryId = null) => [
                 'portfolio_item_id' => $entry['item']->id,
                 'supplier_id' => $entry['item']->supplier_id,
+                'supplier_category_id' => $categoryId,
                 'rank' => $entry['rank'],
                 'appreciations_in_month' => $entry['appreciations'],
-            ])->all());
+            ];
+            $ranking->entries()->createMany([
+                ...$entries->map(fn (array $entry) => $row($entry)),
+                ...$categories->flatMap(fn (array $list) => $list['entries']->map(fn (array $entry) => $row($entry, $list['category']->id))),
+            ]);
             $ranking->forceFill(['published_at' => now(), 'published_by_user_id' => $admin->id])->save();
-            $this->audit->record('ranking.published', $admin, $ranking, changes: ['month' => $month, 'entries' => $entries->count()]);
-            $this->notify($ranking, $entries);
+            $this->audit->record('ranking.published', $admin, $ranking, changes: ['month' => $month, 'entries' => $entries->count(), 'categories' => $categories->pluck('category.slug')->all()]);
+            $this->notify($ranking, $entries, $categories);
 
             return $ranking;
         });
@@ -225,7 +278,7 @@ class MonthlyRankingService
     /** The PNG for a published month: 'wide' 1200 × 630 (link previews) or 'square' 1080 × 1080 (feed posts). Cached per content. */
     public function image(MonthlyRanking $ranking, string $size): string
     {
-        $top = $this->frozen($ranking)->take(4);
+        $top = $this->frozen($ranking)['entries']->take(4);
         $key = md5(json_encode([MonthlyRankingCard::VERSION, $size, $ranking->title, $top->map(fn ($e) => [$e['rank'], $e['item']->id, $e['item']->supplier->name])]));
         $disk = Storage::disk('local');
         $path = "share-cards/best-of/{$ranking->month}/{$key}.png";
@@ -253,20 +306,24 @@ class MonthlyRankingService
     }
 
     /**
-     * Tells each ranked supplier's active members their best rank. `notified_supplier_ids` holds the suppliers last told
+     * Tells each ranked supplier's active members their best rank, and their place in their category. `notified_supplier_ids` holds the suppliers last told
      * they are on the list, so one that lost its place in a corrected list is told too (O-06).
      */
-    private function notify(MonthlyRanking $ranking, Collection $entries): void
+    private function notify(MonthlyRanking $ranking, Collection $entries, Collection $categories): void
     {
         $notified = collect($ranking->notified_supplier_ids ?? []);
         $link = '/best-of/'.$ranking->month;
-        foreach ($entries->groupBy(fn (array $entry) => $entry['item']->supplier_id) as $supplierId => $places) {
-            $rank = $places->min('rank');
+        $overall = $entries->groupBy(fn (array $entry) => $entry['item']->supplier_id)->map(fn (Collection $places) => $places->min('rank'));
+        $inCategory = $categories->flatMap(fn (array $list) => $list['entries']->map(fn (array $entry) => [$entry['item']->supplier_id, "#{$entry['rank']} in {$list['category']->name}"]))
+            ->mapWithKeys(fn (array $place) => [$place[0] => $place[1]]);
+        $listed = $overall->keys()->merge($inCategory->keys())->unique();
+        foreach ($listed as $supplierId) {
+            $rank = $overall->get($supplierId);
+            $category = $inCategory->get($supplierId);
             $members = Supplier::query()->find($supplierId)?->members()->wherePivotNotNull('accepted_at')->where('users.status', UserStatus::Active)->get() ?? collect();
-            Notification::send($members, new InAppNotice('ranking.best_of_month', "Your work is #{$rank} in {$ranking->title}",
-                ($notified->contains($supplierId) ? 'The list is published again. ' : '').'Ranked by appreciations from foreventsPh members. Share the list with your clients.', $link));
+            Notification::send($members, new InAppNotice('ranking.best_of_month', $rank ? "Your work is #{$rank} in {$ranking->title}" : "Your work is {$category}, {$ranking->title}",
+                ($notified->contains($supplierId) ? 'The list is published again. ' : '').($rank && $category ? "Also {$category}. " : '').'Ranked by appreciations from foreventsPh members. Share the list with your clients.', $link));
         }
-        $listed = $entries->map(fn (array $entry) => $entry['item']->supplier_id)->unique();
         foreach ($notified->diff($listed) as $supplierId) {
             $this->tell($supplierId, 'ranking.place_lost', "Your work is no longer in {$ranking->title}", 'The corrected list is published without it.');
         }

@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Behance-style discovery feed (ADR-0005, WP-1.15): visible, approved, processed portfolio photos
- * of publicly eligible suppliers. Newest first by default, with suppliers taking turns (owner decision 2026-12-23); a visitor may choose Most appreciated or Most viewed (`sort`). The default order never reads counts.
+ * of publicly eligible suppliers. Newest first by default; a visitor may choose Most appreciated or Most viewed (`sort`). Suppliers take turns in all three (owner decision 2026-12-23, O-10). The default order never reads counts.
  */
 class PortfolioFeedController extends Controller
 {
@@ -97,10 +97,8 @@ class PortfolioFeedController extends Controller
                 ]),
             ])
             ->when($curated, fn (Builder $q) => $q->whereNotNull('curated_at')->orderByDesc('curated_at'))
-            ->when($sort === 'appreciated', fn (Builder $q) => $q->orderByDesc('appreciations_count'))
-            ->when($sort === 'viewed', fn (Builder $q) => $q->orderByDesc('views_count'))
             ->orderByDesc('id');
-        $ordered = $sort === 'newest' && ! $curated ? $this->takeTurns($feed) : $feed;
+        $ordered = $curated ? $feed : $this->takeTurns($feed, ['appreciated' => 'appreciations_count', 'viewed' => 'views_count'][$sort] ?? null);
         try {
             $page = $ordered->cursorPaginate((int) ($filters['per_page'] ?? 24));
         } catch (\UnexpectedValueException) {
@@ -140,7 +138,7 @@ class PortfolioFeedController extends Controller
                     'large_url' => Storage::disk($large['disk'] ?? 'public')->url($large['path']),
                     'srcset' => ImageSrcset::from($variants),
                 ],
-                // Real counts, display only; the order above never reads them (WP-2.3).
+                // Real counts, display only; the default order never reads them (WP-2.3).
                 'appreciations' => $item->appreciations_count,
                 'views' => $item->views_count,
                 'appreciated' => $appreciated->has($item->id),
@@ -167,23 +165,32 @@ class PortfolioFeedController extends Controller
      * newest photo of every matching supplier, then everyone's second newest, and so on. Every turn goes round in the
      * same order, the supplier with the newest photo first, so two photos of one supplier are neighbours only when
      * nobody else has photos left. Counted after all filters and visibility rules, never random. The cursor holds
-     * both order columns, so the next page goes on where this one stopped.
+     * every order column, so the next page goes on where this one stopped.
+     *
+     * With a count column (Most appreciated, Most viewed) a turn is every supplier's next best photo, highest count
+     * first (O-10). Photos with a count of 0 come after all others, or the first turn would put them before a
+     * well-liked second photo.
      *
      * @param  Builder<PortfolioItem>  $feed
+     * @param  'appreciations_count'|'views_count'|null  $count
      * @return Builder<PortfolioItem>
      */
-    private function takeTurns(Builder $feed): Builder
+    private function takeTurns(Builder $feed, ?string $count): Builder
     {
         $numbered = (clone $feed)->setEagerLoads([])->reorder()
             ->select('portfolio_items.id') // only what the order needs: every visible photo passes through here
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY portfolio_items.supplier_id ORDER BY portfolio_items.id DESC) AS turn')
-            ->selectRaw('MAX(portfolio_items.id) OVER (PARTITION BY portfolio_items.supplier_id) AS supplier_newest_id');
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY portfolio_items.supplier_id ORDER BY '.($count ? "portfolio_items.{$count} DESC, " : '').'portfolio_items.id DESC) AS turn')
+            ->selectRaw($count
+                ? "CASE WHEN portfolio_items.{$count} = 0 THEN 1 ELSE 0 END AS uncounted"
+                : 'MAX(portfolio_items.id) OVER (PARTITION BY portfolio_items.supplier_id) AS supplier_newest_id');
 
         return PortfolioItem::query()->withoutGlobalScopes()
             ->joinSub($numbered, 'turns', 'turns.id', '=', 'portfolio_items.id')
-            ->select('portfolio_items.*', 'turns.turn', 'turns.supplier_newest_id')
+            ->select('portfolio_items.*', 'turns.turn', $count ? 'turns.uncounted' : 'turns.supplier_newest_id')
             ->setEagerLoads($feed->getEagerLoads())
-            ->orderBy('turn')->orderByDesc('supplier_newest_id');
+            ->when($count,
+                fn (Builder $q) => $q->orderBy('uncounted')->orderBy('turn')->orderByDesc($count)->orderByDesc('portfolio_items.id'),
+                fn (Builder $q) => $q->orderBy('turn')->orderByDesc('supplier_newest_id'));
     }
 
     private function logoUrl(Supplier $supplier): ?string

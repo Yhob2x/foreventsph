@@ -25,7 +25,7 @@ class BestOfMonthController extends Controller
             'month' => $month,
             'title' => $ranking->title,
             'label' => $label,
-            'entries' => $rankings->frozen($ranking)->map(MonthlyRankingService::present(...))->all(),
+            ...MonthlyRankingService::presentLists($rankings->frozen($ranking)),
         ])->withViewData('meta', [
             'title' => "{$ranking->title} — foreventsPh",
             'description' => "The most appreciated event work on foreventsPh during {$label}, ranked by members' appreciations. Rankings are never paid for.",
