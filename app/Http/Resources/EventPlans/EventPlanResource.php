@@ -3,6 +3,7 @@
 namespace App\Http\Resources\EventPlans;
 
 use App\Enums\EventPlanMilestoneKind;
+use App\Enums\EventPlanPaymentStatus;
 use App\Enums\EventPlanRole;
 use App\Enums\EventPlanVersionStatus;
 use App\Enums\InquiryStatus;
@@ -12,6 +13,8 @@ use App\Models\EventPlanBudgetItem;
 use App\Models\EventPlanInspiration;
 use App\Models\EventPlanMember;
 use App\Models\EventPlanMilestone;
+use App\Models\EventPlanPayment;
+use App\Models\EventPlanRunSheetItem;
 use App\Models\EventPlanSupplier;
 use App\Models\EventPlanTask;
 use App\Models\Supplier;
@@ -19,6 +22,7 @@ use App\Models\SupplierCategory;
 use App\Models\SupplierInquiry;
 use App\Services\EventPlans\EventPlanSnapshot;
 use App\Support\LocalDate;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
@@ -33,7 +37,7 @@ class EventPlanResource extends JsonResource
 {
     public const WITH = [
         'eventType', 'location', 'owner', 'members.user', 'tasks.supplierCategory', 'tasks.assignee', 'budgetItems.supplierCategory',
-        'milestones', 'planSuppliers.supplierCategory', 'inspirations.supplierCategory', 'template', 'sourceTemplate',
+        'milestones', 'runSheetItems', 'payments', 'planSuppliers.supplierCategory', 'inspirations.supplierCategory', 'template', 'sourceTemplate',
     ];
 
     /** @return array<string, mixed> */
@@ -56,6 +60,7 @@ class EventPlanResource extends JsonResource
                 'category' => $task->category,
                 'supplier_category' => self::category($task->supplierCategory),
                 'title' => $task->title,
+                'priority' => $task->priority->value,
                 'notes' => $task->notes,
                 'due_date' => $task->due_date?->toDateString(),
                 'follows_event_date' => $task->days_before !== null,
@@ -72,13 +77,24 @@ class EventPlanResource extends JsonResource
                 'is_confirmed' => $date->is_confirmed,
                 'completed_at' => $date->completed_at?->toIso8601String(),
             ])->all(),
+            'run_sheet' => $plan->runSheetItems->map(fn (EventPlanRunSheetItem $entry) => [
+                'id' => $entry->ulid,
+                'starts_at' => EventPlanRunSheetItem::clock($entry->starts_at),
+                'ends_at' => EventPlanRunSheetItem::clock($entry->ends_at),
+                'is_next_day' => $entry->is_next_day,
+                'title' => $entry->title,
+                'responsible' => $entry->responsible,
+                'location' => $entry->location,
+                'notes' => $entry->notes,
+                'status' => $entry->status->value,
+            ])->all(),
             'budget' => self::budget($plan, $canEdit),
             'suppliers' => self::suppliers($plan, $canEdit, $request),
             'inspirations' => self::inspirations($plan),
             'people' => self::people($plan, $role),
             'activities' => $plan->activities()->with('user')
                 // Spending, payments and inquiries are for the people who plan.
-                ->when(! $canEdit, fn ($q) => $q->where('action', '!=', 'suppliers.contacted')->where('action', 'not like', 'budget-items.%')->where('action', 'not like', 'milestones.%'))
+                ->when(! $canEdit, fn ($q) => $q->where('action', '!=', 'suppliers.contacted')->where('action', 'not like', 'budget-items.%')->where('action', 'not like', 'payments.%')->where('action', 'not like', 'milestones.%'))
                 ->limit(20)->get()->map(fn (EventPlanActivity $entry) => [
                     'action' => $entry->action,
                     'subject' => $entry->subject,
@@ -154,11 +170,22 @@ class EventPlanResource extends JsonResource
         return $category === null ? null : ['slug' => $category->slug, 'name' => $category->name];
     }
 
-    /** @return array<string, mixed> totals are exact decimals, added without floats */
+    /**
+     * Totals are exact decimals, added without floats. What an item costs so far is its actual cost, or what was paid
+     * for it when that is more, so a payment written down without an actual cost still counts.
+     *
+     * @return array<string, mixed>
+     */
     private static function budget(EventPlan $plan, bool $canEdit): array
     {
-        $sum = fn (string $column): string => $plan->budgetItems->reduce(fn (string $sum, EventPlanBudgetItem $item) => bcadd($sum, $item->{$column} ?? '0', 2), '0.00');
-        $planned = $sum('planned_amount');
+        $add = fn (Collection $rows, string $column): string => $rows->reduce(fn (string $sum, Model $row) => bcadd($sum, $row->{$column} ?? '0', 2), '0.00');
+        $paid = $canEdit ? $plan->payments->groupBy('event_plan_budget_item_id')->map(fn (Collection $rows) => $add($rows, 'amount')) : collect();
+        $cost = fn (EventPlanBudgetItem $item): ?string => match (true) {
+            ! $paid->has($item->id) => $item->actual_amount,
+            $item->actual_amount !== null && bccomp($item->actual_amount, $paid[$item->id], 2) > 0 => $item->actual_amount,
+            default => $paid[$item->id],
+        };
+        $planned = $add($plan->budgetItems, 'planned_amount');
         $total = $plan->budget_total;
         $budget = [
             'items' => $plan->budgetItems->map(fn (EventPlanBudgetItem $item) => [
@@ -167,18 +194,36 @@ class EventPlanResource extends JsonResource
                 'supplier_category' => self::category($item->supplierCategory),
                 'planned_amount' => $item->planned_amount,
             ] + ($canEdit ? [
+                'quoted_amount' => $item->quoted_amount,
                 'actual_amount' => $item->actual_amount,
-                'payment_status' => $item->payment_status->value,
+                'paid_amount' => $paid->get($item->id),
+                // Below zero: it costs more than planned.
+                'difference' => $cost($item) === null || $item->planned_amount === null ? null : bcsub($item->planned_amount, $cost($item), 2),
+                'payment_status' => self::paymentStatus($item, $paid->get($item->id))->value,
                 'quote_notes' => $item->quote_notes,
-                'is_over' => $item->actual_amount !== null && $item->planned_amount !== null && bccomp($item->actual_amount, $item->planned_amount, 2) > 0,
+                'is_over' => $cost($item) !== null && $item->planned_amount !== null && bccomp($cost($item), $item->planned_amount, 2) > 0,
             ] : []))->all(),
             'planned' => $planned,
             'unplanned' => $total === null ? null : bcsub($total, $planned, 2),
             'is_overplanned' => $total !== null && bccomp($planned, $total, 2) > 0,
         ];
         if ($canEdit) {
-            $actual = $sum('actual_amount');
+            // Payments without a budget item are under the key ''.
+            $actual = $plan->budgetItems->reduce(fn (string $sum, EventPlanBudgetItem $item) => bcadd($sum, $cost($item) ?? '0', 2), $paid->get('', '0.00'));
+            $allPaid = $add($plan->payments, 'amount');
             $budget += [
+                'payments' => $plan->payments->map(fn (EventPlanPayment $payment) => [
+                    'id' => $payment->ulid,
+                    'description' => $payment->description,
+                    'amount' => $payment->amount,
+                    'paid_on' => $payment->paid_on->toDateString(),
+                    'budget_item' => $plan->budgetItems->firstWhere('id', $payment->event_plan_budget_item_id)?->ulid,
+                    'notes' => $payment->notes,
+                ])->all(),
+                'quoted' => $add($plan->budgetItems, 'quoted_amount'),
+                'paid_total' => $allPaid,
+                'to_pay' => bcsub($actual, $allPaid, 2),
+                'used_percent' => $total === null || bccomp($total, '0', 2) === 0 ? null : (int) bcdiv(bcmul($actual, '100', 2), $total, 0),
                 'actual' => $actual,
                 'remaining' => $total === null ? null : bcsub($total, $actual, 2),
                 'is_overspent' => $total !== null && bccomp($actual, $total, 2) > 0,
@@ -186,6 +231,19 @@ class EventPlanResource extends JsonResource
         }
 
         return $budget;
+    }
+
+    /** Written-down payments decide; without any, the planners' own mark. */
+    private static function paymentStatus(EventPlanBudgetItem $item, ?string $paid): EventPlanPaymentStatus
+    {
+        $price = $item->actual_amount ?? $item->quoted_amount;
+
+        return match (true) {
+            $paid === null => $item->payment_status,
+            $price !== null && bccomp($paid, $price, 2) >= 0 => EventPlanPaymentStatus::Paid,
+            $price === null && $item->payment_status === EventPlanPaymentStatus::Paid => EventPlanPaymentStatus::Paid,
+            default => EventPlanPaymentStatus::Partial,
+        };
     }
 
     /** @return list<array<string, mixed>> */

@@ -56,7 +56,7 @@ export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatar
 }
 
 /** Underlined bar of links to the owner's pages; looks like the public profile's tabs. The open page has aria-current. */
-export function ProfileNav({ label, children }: { label: string; children: ReactNode }) {
+export function ProfileNav({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null)
   // On phones the bar scrolls sideways: keep the open page's link in view. The links get wider after the first paint
   // (web font, count badges), so measure again whenever one changes size.
@@ -73,7 +73,7 @@ export function ProfileNav({ label, children }: { label: string; children: React
     return () => sizes.disconnect()
   }, [])
   return (
-    <nav ref={nav} aria-label={label} className={tabBarClass}>
+    <nav ref={nav} aria-label={label} className={cn(tabBarClass, className)}>
       {children}
     </nav>
   )

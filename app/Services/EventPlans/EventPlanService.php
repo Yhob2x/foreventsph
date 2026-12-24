@@ -34,6 +34,8 @@ class EventPlanService
         'tasks' => ['relation' => 'tasks', 'max' => 200, 'name' => 'title', 'noun' => 'task'],
         'budget-items' => ['relation' => 'budgetItems', 'max' => 60, 'name' => 'name', 'noun' => 'budget item'],
         'milestones' => ['relation' => 'milestones', 'max' => 100, 'name' => 'title', 'noun' => 'timeline date'],
+        'run-sheet' => ['relation' => 'runSheetItems', 'max' => 150, 'name' => 'title', 'noun' => 'event day entry'],
+        'payments' => ['relation' => 'payments', 'max' => 200, 'name' => 'description', 'noun' => 'payment'],
         'inspirations' => ['relation' => 'inspirations', 'max' => 100, 'name' => 'title', 'noun' => 'inspiration'],
     ];
 
@@ -354,7 +356,7 @@ class EventPlanService
      */
     private function itemColumns(EventPlan $plan, string $list, array $data, ?Model $item = null): array
     {
-        $columns = Arr::except($data, ['completed', 'supplier_category', 'assignee', 'photo', 'group']);
+        $columns = Arr::except($data, ['completed', 'supplier_category', 'assignee', 'photo', 'group', 'budget_item']);
         if (array_key_exists('supplier_category', $data)) {
             $columns['supplier_category_id'] = $data['supplier_category'] === null ? null : SupplierCategory::query()->where('slug', $data['supplier_category'])->value('id');
         }
@@ -366,6 +368,15 @@ class EventPlanService
         }
         if (array_key_exists('assignee', $data)) {
             $columns['assigned_user_id'] = $data['assignee'] === null ? null : $this->memberId($plan, $data['assignee']);
+        }
+        if (array_key_exists('budget_item', $data)) {
+            $columns['event_plan_budget_item_id'] = $data['budget_item'] === null ? null : ($plan->budgetItems()->where('ulid', $data['budget_item'])->value('id')
+                ?? throw ValidationException::withMessages(['budget_item' => 'This budget item is no longer in your plan.']));
+        }
+        foreach (['starts_at', 'ends_at'] as $time) {
+            if (isset($data[$time])) {
+                $columns[$time] = "{$data[$time]}:00"; // as the database gives it back, so an unchanged time is no change
+            }
         }
         if ($list === 'inspirations' && isset($data['photo'])) {
             $columns['portfolio_item_id'] = PortfolioItem::query()->publiclyVisible()->where('item_type', PortfolioItemType::Image)->where('ulid', $data['photo'])->value('id')

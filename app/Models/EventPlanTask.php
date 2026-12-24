@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EventPlanTaskPriority;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,7 @@ class EventPlanTask extends Model
     protected function casts(): array
     {
         return [
+            'priority' => EventPlanTaskPriority::class,
             'due_date' => 'date',
             'days_before' => 'integer',
             'completed_at' => 'datetime',

@@ -1,5 +1,5 @@
 import { formatDate, formatDateTime } from '@/lib/admin/format'
-import type { Plan, PlanMilestone, PlanPerson, PlanSummary, PlanSupplier, PlanSupplierStatus, milestoneKinds, paymentStatuses } from '@/lib/event-plans'
+import type { Plan, PlanMilestone, PlanPerson, PlanSummary, PlanSupplier, PlanSupplierStatus, milestoneKinds, paymentStatuses, runSheetStatuses, taskPriorities } from '@/lib/event-plans'
 import { peso } from '@/lib/format/price'
 import type { PublicSupplier } from '@/lib/public/discovery'
 
@@ -14,6 +14,8 @@ export const ASK_FIRST = 'Suggestions do not say whether a supplier is free on y
 
 export const KIND_LABEL: Record<(typeof milestoneKinds)[number], string> = { milestone: 'Milestone', supplier_deadline: 'Supplier deadline', payment: 'Payment', follow_up: 'Follow-up' }
 export const PAYMENT_LABEL: Record<(typeof paymentStatuses)[number], string> = { unpaid: 'Not paid', partial: 'Partly paid', paid: 'Paid' }
+export const PRIORITY_LABEL: Record<(typeof taskPriorities)[number], string> = { low: 'Low', normal: 'Normal', high: 'High' }
+export const RUN_STATUS_LABEL: Record<(typeof runSheetStatuses)[number], string> = { pending: 'Not started', in_progress: 'Happening now', done: 'Done' }
 export const PUBLICATION_LABEL: Record<PlanSummary['publication']['state'], string> = { private: 'Private', unlisted: 'Shared by link', public: 'Public', hidden: 'Taken down by an admin' }
 
 /** The supplier's own mark on an inquiry sent from this plan. */
@@ -22,6 +24,9 @@ export const inquiryLabel = (status: string) => ({ new: 'Sent', viewed: 'Seen by
 /** A plain date (YYYY-MM-DD) without a time zone shift. */
 export const planDate = (date: string, style: 'long' | 'medium' = 'medium') => style === 'medium' ? formatDate(date) : new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date(`${date}T00:00:00`))
 export const planTime = formatDateTime
+
+/** "14:30" as "2:30 PM". */
+export const clock = (time: string) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(`2000-01-01T${time}:00`))
 
 /** What the plan knows about the inquiry to a supplier. */
 export const inquiryLine = (row: PlanSupplier) => row.inquiry ? `Inquiry: ${inquiryLabel(row.inquiry.status)}, ${planDate(new Date(row.inquiry.sent_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))}` : 'No inquiry sent yet'
@@ -45,7 +50,7 @@ export const personName = (person: PlanPerson) => person.name ?? person.email ??
 /** Estimated until someone confirms it; an estimated date follows the event date until it is set by hand. */
 export const certainty = (date: PlanMilestone) => date.is_confirmed ? 'Confirmed' : date.follows_event_date ? 'Estimated, follows the event date' : 'Estimated'
 
-const LIST_NOUN: Record<string, string> = { tasks: 'the task', 'budget-items': 'the budget item', milestones: 'the date', inspirations: 'the idea' }
+const LIST_NOUN: Record<string, string> = { tasks: 'the task', 'budget-items': 'the budget item', milestones: 'the date', 'run-sheet': 'the event day entry', payments: 'the payment', inspirations: 'the idea' }
 const ACTIVITY: Record<string, string> = {
   'plan.created': 'made this plan', 'plan.copied': 'copied the shared plan', 'plan.updated': 'changed the plan details', 'plan.date_changed': 'changed the event date',
   'members.invited': 'invited someone', 'members.joined': 'joined the plan', 'members.left': 'left the plan', 'members.removed': 'removed someone from the plan',

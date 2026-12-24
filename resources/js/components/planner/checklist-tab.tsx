@@ -2,19 +2,20 @@ import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from 'dafyn'
 import { useState } from 'react'
 import { ItemDialog, type ItemField } from '@/components/planner/item-dialog'
 import { manilaToday } from '@/components/planner/event-form'
-import { moveInGroup, personName, planDate } from '@/components/planner/plan-text'
+import { moveInGroup, personName, planDate, PRIORITY_LABEL } from '@/components/planner/plan-text'
 import { Empty, Progress, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { useShown } from '@/components/planner/use-shown'
 import { useServiceOptions } from '@/components/planner/use-service-options'
 import { Button } from '@/components/ui/button'
 import { addPlanItem, removePlanItem, reorderPlanItems, updatePlanItem, type Plan, type PlanTask } from '@/lib/event-plans'
 
-const FILTERS = [['all', 'All'], ['open', 'To do'], ['done', 'Done']] as const
+const FILTERS = [['all', 'All'], ['open', 'To do'], ['high', 'High priority'], ['done', 'Done']] as const
 
 /** Due date and who does it, in words; "Overdue" is said, not only colored. */
 export function TaskMeta({ task }: { task: PlanTask }) {
   const late = !task.completed_at && !!task.due_date && task.due_date < manilaToday()
   const parts = [
+    task.priority !== 'normal' && !task.completed_at && <span key="priority" className={task.priority === 'high' ? 'font-semibold text-foreground' : undefined}>{PRIORITY_LABEL[task.priority]} priority</span>,
     task.due_date && <span key="due" className={late ? 'font-semibold text-destructive' : undefined}>{late ? 'Overdue: ' : 'Due '}{planDate(task.due_date)}</span>,
     task.assignee && <span key="who">{task.assignee.name}</span>,
   ].filter(Boolean)
@@ -30,6 +31,7 @@ function TaskDialog({ plan, task, change, onClose }: { plan: Plan; task: PlanTas
     { name: 'category', label: 'Group', value: task?.category, required: true, maxLength: 60, suggestions: [...new Set(plan.tasks.map((entry) => entry.category))] },
     { name: 'due_date', label: 'Due date (optional)', type: 'date', value: task?.due_date, hint: task?.follows_event_date ? 'Moves with the event date until you pick a date yourself.' : undefined },
     { name: 'assignee', label: 'Who does it', type: 'select', value: task?.assignee?.id, options: [{ value: '', label: 'Nobody yet' }, ...people.map((person) => ({ value: person.user!, label: personName(person) }))] },
+    { name: 'priority', label: 'Priority', type: 'select', value: task?.priority ?? 'normal', options: Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })) },
     { name: 'supplier_category', label: 'Service to look for', type: 'select', value: task?.supplier_category?.slug, options: services, hint: 'We suggest suppliers for the services your open tasks need.' },
     { name: 'notes', label: 'Notes (optional)', type: 'textarea', value: task?.notes, maxLength: 2000 },
   ]
@@ -56,7 +58,10 @@ export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
   const ticks = useShown<boolean>(change)
   const groups = new Map<string, PlanTask[]>()
   for (const task of plan.tasks) groups.set(task.category, [...(groups.get(task.category) ?? []), task])
-  const shown = (task: PlanTask) => filter === 'all' || (filter === 'done') === (task.completed_at !== null)
+  const matches: Record<(typeof FILTERS)[number][0], (task: PlanTask) => boolean> = {
+    all: () => true, open: (task) => !task.completed_at, high: (task) => !task.completed_at && task.priority === 'high', done: (task) => !!task.completed_at,
+  }
+  const shown = matches[filter]
   const visible = [...groups].map(([name, tasks]) => ({ name, tasks: tasks.filter(shown), all: tasks })).filter((group) => group.tasks.length > 0)
 
   const move = (task: PlanTask, delta: -1 | 1, atEnd: boolean) => {
@@ -79,13 +84,13 @@ export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
         <div role="group" aria-label="Show tasks" className="mt-5 flex flex-wrap gap-2">
           {FILTERS.map(([key, label]) => (
             <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground">
-              {label} ({key === 'all' ? plan.progress.total : key === 'done' ? plan.progress.done : plan.progress.total - plan.progress.done})
+              {label} ({plan.tasks.filter(matches[key]).length})
             </button>
           ))}
         </div>
       )}
       {plan.tasks.length === 0 ? <Empty><p>This checklist is empty.</p></Empty>
-        : visible.length === 0 ? <Empty><p>{filter === 'done' ? 'No tasks are done yet.' : 'Everything is done.'}</p></Empty> : (
+        : visible.length === 0 ? <Empty><p>{filter === 'done' ? 'No tasks are done yet.' : filter === 'high' ? 'No open task has a high priority.' : 'Everything is done.'}</p></Empty> : (
         <div className="mt-6 grid gap-8">
           {visible.map((group) => (
             <section key={group.name} aria-label={group.name}>

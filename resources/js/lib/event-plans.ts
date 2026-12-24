@@ -17,6 +17,8 @@ const photoSchema = z.object({
 /** Mirror the enums of the same name in App\Enums. */
 export const planSupplierStatuses = ['suggested', 'shortlisted', 'contacted', 'quoted', 'selected', 'rejected', 'unavailable'] as const
 export const milestoneKinds = ['milestone', 'supplier_deadline', 'payment', 'follow_up'] as const
+export const taskPriorities = ['low', 'normal', 'high'] as const
+export const runSheetStatuses = ['pending', 'in_progress', 'done'] as const
 export const planSettings = ['indoor', 'outdoor', 'both'] as const
 export const paymentStatuses = ['unpaid', 'partial', 'paid'] as const
 const publicationState = z.enum(['private', 'unlisted', 'public', 'hidden'])
@@ -46,6 +48,7 @@ const taskSchema = z.object({
   category: z.string(),
   supplier_category: named.nullable(),
   title: z.string(),
+  priority: z.enum(taskPriorities),
   notes: z.string().nullable(),
   due_date: z.string().nullable(),
   /** The date moves with the event date until someone sets it by hand. */
@@ -64,13 +67,39 @@ const milestoneSchema = z.object({
   is_confirmed: z.boolean(),
   completed_at: z.string().nullable(),
 })
+/** One entry of the event day. Times are "14:30"; `is_next_day` is for a party that ends after midnight. */
+const runSheetSchema = z.object({
+  id: z.string(),
+  starts_at: z.string(),
+  ends_at: z.string().nullable(),
+  is_next_day: z.boolean(),
+  title: z.string(),
+  responsible: z.string().nullable(),
+  location: z.string().nullable(),
+  notes: z.string().nullable(),
+  status: z.enum(runSheetStatuses),
+})
+/** What the planners wrote down themselves; nobody checked it. */
+const paymentSchema = z.object({
+  id: z.string(),
+  description: z.string(),
+  amount: z.string(),
+  paid_on: z.string(),
+  /** The id of a budget item, or null. */
+  budget_item: z.string().nullable(),
+  notes: z.string().nullable(),
+})
 /** The optional fields are for the owner and editors; the server leaves them out for viewers. */
 const budgetItemSchema = z.object({
   id: z.string(),
   name: z.string(),
   supplier_category: named.nullable(),
   planned_amount: z.string().nullable(),
+  quoted_amount: z.string().nullable().optional(),
   actual_amount: z.string().nullable().optional(),
+  paid_amount: z.string().nullable().optional(),
+  /** Planned minus what it costs so far; below zero when it costs more. */
+  difference: z.string().nullable().optional(),
   payment_status: z.enum(paymentStatuses).optional(),
   quote_notes: z.string().nullable().optional(),
   is_over: z.boolean().optional(),
@@ -121,12 +150,18 @@ const planSchema = planSummarySchema.extend({
   is_budget_flexible: z.boolean(),
   tasks: z.array(taskSchema),
   milestones: z.array(milestoneSchema),
+  run_sheet: z.array(runSheetSchema),
   budget: z.object({
     items: z.array(budgetItemSchema),
     planned: z.string(),
     unplanned: z.string().nullable(),
     is_overplanned: z.boolean(),
     actual: z.string().optional(),
+    quoted: z.string().optional(),
+    paid_total: z.string().optional(),
+    to_pay: z.string().optional(),
+    used_percent: z.number().nullable().optional(),
+    payments: z.array(paymentSchema).optional(),
     remaining: z.string().nullable().optional(),
     is_overspent: z.boolean().optional(),
   }),
@@ -164,6 +199,7 @@ export const planContentSchema = z.object({
   cover: photoSchema.nullable(),
   tasks: z.array(z.object({ category: z.string(), title: z.string(), supplier_category: named.nullable(), days_before: z.number().nullable() })),
   milestones: z.array(z.object({ kind: z.string(), title: z.string(), days_before: z.number().nullable() })),
+  run_sheet: z.array(z.object({ starts_at: z.string(), is_next_day: z.boolean(), title: z.string() })),
   budget_items: z.array(z.object({ name: z.string(), supplier_category: named.nullable(), planned_amount: z.string().nullable() })),
   suppliers: z.array(z.object({ category: named.nullable(), available: z.boolean(), supplier: supplierSchema.nullable() })),
   inspirations: z.array(z.object({ title: z.string().nullable(), group: z.string().nullable(), photo: photoSchema.nullable() })),
@@ -204,6 +240,8 @@ export type Plan = z.infer<typeof planSchema>
 export type PlanTask = z.infer<typeof taskSchema>
 export type PlanMilestone = z.infer<typeof milestoneSchema>
 export type PlanBudgetItem = z.infer<typeof budgetItemSchema>
+export type PlanRunSheetItem = z.infer<typeof runSheetSchema>
+export type PlanPayment = z.infer<typeof paymentSchema>
 export type PlanSupplier = z.infer<typeof planSupplierSchema>
 export type PlanInspiration = z.infer<typeof inspirationSchema>
 export type PlanPerson = z.infer<typeof personSchema>
@@ -216,7 +254,7 @@ export type PublishedPlanCard = z.infer<typeof publishedPlanCardSchema>
 export type PlanRecommendations = z.infer<typeof recommendationsSchema>
 export type PlanInvite = z.infer<typeof inviteSchema>
 export type PlanSupplierStatus = (typeof planSupplierStatuses)[number]
-export type PlanList = 'tasks' | 'budget-items' | 'milestones' | 'inspirations'
+export type PlanList = 'tasks' | 'budget-items' | 'milestones' | 'run-sheet' | 'payments' | 'inspirations'
 
 /** Amounts are strings with at most 2 decimals, so nothing is rounded on the way. */
 export type PlanDetails = {
@@ -238,9 +276,11 @@ export type PlanDetails = {
 /** What a new plan starts with. `services` left out means all of them. */
 export type PlanStart = { checklist: 'full' | 'services' | 'empty'; services: string[] }
 export type PlanItemInput = {
-  tasks: Partial<{ title: string; category: string; supplier_category: string | null; notes: string | null; due_date: string | null; assignee: string | null; completed: boolean }>
-  'budget-items': Partial<{ name: string; supplier_category: string | null; planned_amount: string | null; actual_amount: string | null; payment_status: (typeof paymentStatuses)[number]; quote_notes: string | null }>
+  tasks: Partial<{ title: string; category: string; supplier_category: string | null; priority: (typeof taskPriorities)[number]; notes: string | null; due_date: string | null; assignee: string | null; completed: boolean }>
+  'budget-items': Partial<{ name: string; supplier_category: string | null; planned_amount: string | null; quoted_amount: string | null; actual_amount: string | null; payment_status: (typeof paymentStatuses)[number]; quote_notes: string | null }>
   milestones: Partial<{ title: string; kind: (typeof milestoneKinds)[number]; notes: string | null; due_date: string | null; is_confirmed: boolean; completed: boolean }>
+  'run-sheet': Partial<{ starts_at: string; ends_at: string | null; is_next_day: boolean; title: string; responsible: string | null; location: string | null; notes: string | null; status: (typeof runSheetStatuses)[number] }>
+  payments: Partial<{ description: string; amount: string; paid_on: string; budget_item: string | null; notes: string | null }>
   inspirations: Partial<{ photo: string; title: string | null; group: string | null; notes: string | null; link_url: string | null; supplier_category: string | null }>
 }
 export type PublishChoices = { creator_name: string; include_budget: boolean; include_suppliers: boolean; include_inspiration: boolean; cover?: string | null }

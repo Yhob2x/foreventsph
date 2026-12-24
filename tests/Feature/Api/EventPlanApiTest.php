@@ -137,6 +137,9 @@ class EventPlanApiTest extends TestCase
             'remove task' => ['delete', '/tasks/{task}', [], 'editor'],
             'add budget item' => ['post', '/budget-items', ['name' => 'Rings'], 'editor'],
             'add date' => ['post', '/milestones', ['title' => 'Fitting'], 'editor'],
+            'add event day entry' => ['post', '/run-sheet', ['title' => 'Ceremony', 'starts_at' => '14:00'], 'editor'],
+            'add payment' => ['post', '/payments', ['description' => 'Deposit', 'amount' => '10', 'paid_on' => '2026-12-01'], 'editor'],
+            'order event day' => ['put', '/run-sheet/order', ['ids' => ['{entry}']], 'editor'],
             'add idea' => ['post', '/inspirations', ['title' => 'Candles'], 'editor'],
             'add supplier' => ['post', '/suppliers', ['supplier' => 'studio-one'], 'editor'],
             'edit supplier' => ['patch', '/suppliers/{supplier}', ['status' => 'selected'], 'editor'],
@@ -160,6 +163,10 @@ class EventPlanApiTest extends TestCase
         $old = $this->supplier('Old Studio');
         $this->supplier('Studio One', ['slug' => 'studio-one']);
         $this->postJson($this->on($plan, '/suppliers'), ['supplier' => $old->slug])->assertCreated();
+        $this->postJson($this->on($plan, '/run-sheet'), ['title' => 'Makeup', 'starts_at' => '06:00'])->assertCreated();
+        if ($path === '/run-sheet/order') {
+            $body = ['ids' => $plan->runSheetItems()->pluck('ulid')->all()];
+        }
         $viewer = $this->planMember($plan, 'viewer', 'viewer@example.test');
         $editor = $this->planMember($plan, 'editor', 'editor@example.test');
         $path = strtr($path, ['{task}' => $plan->tasks()->first()->ulid, '{supplier}' => $plan->planSuppliers()->first()->ulid, '{member}' => $plan->members()->first()->ulid]);

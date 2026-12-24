@@ -1,11 +1,12 @@
 import { Link } from '@inertiajs/react'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { Fragment, useEffect, useRef, useState, type ComponentType } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { BudgetTab } from '@/components/planner/budget-tab'
 import { ChangeStatus } from '@/components/planner/change-status'
 import { ChecklistTab } from '@/components/planner/checklist-tab'
+import { EventDayTab } from '@/components/planner/event-day-tab'
 import { InspirationTab } from '@/components/planner/inspiration-tab'
 import { OverviewTab } from '@/components/planner/overview-tab'
 import { PeopleTab } from '@/components/planner/people-tab'
@@ -18,26 +19,33 @@ import type { PlanTabProps } from '@/components/planner/tab-header'
 import { TimelineTab } from '@/components/planner/timeline-tab'
 import { usePlanChange } from '@/components/planner/use-plan-change'
 import { ProfileNav } from '@/components/profile/profile-layout'
-import { tabClass } from '@/components/profile/tab-class'
 import { Loading, SkeletonCards, SkeletonText } from '@/components/skeletons'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { eventPlanKeys, getPlan, type Plan } from '@/lib/event-plans'
+import { cn } from '@/lib/utils'
 
-const TABS: { key: string; label: string; who?: 'editor' | 'owner'; view?: ComponentType<PlanTabProps> }[] = [
+const TABS: { key: string; label: string; group?: string; who?: 'editor' | 'owner'; view?: ComponentType<PlanTabProps> }[] = [
   { key: 'overview', label: 'Overview' },
-  { key: 'checklist', label: 'Checklist', view: ChecklistTab },
-  { key: 'budget', label: 'Budget', view: BudgetTab },
-  { key: 'suppliers', label: 'Suppliers', view: SuppliersTab },
-  { key: 'recommendations', label: 'Suggestions', view: RecommendationsTab },
-  { key: 'inspiration', label: 'Inspiration', view: InspirationTab },
+  { key: 'checklist', label: 'Checklist', group: 'Plan', view: ChecklistTab },
   { key: 'timeline', label: 'Timeline', view: TimelineTab },
-  { key: 'people', label: 'People', view: PeopleTab },
+  { key: 'event-day', label: 'Event day', view: EventDayTab },
+  { key: 'budget', label: 'Budget', view: BudgetTab },
+  { key: 'suppliers', label: 'Suppliers', group: 'Suppliers', view: SuppliersTab },
+  { key: 'recommendations', label: 'Suggestions', view: RecommendationsTab },
+  { key: 'inspiration', label: 'Inspiration', group: 'Ideas', view: InspirationTab },
+  { key: 'people', label: 'People', group: 'This plan', view: PeopleTab },
   { key: 'publish', label: 'Share', who: 'owner', view: PublishTab },
   { key: 'settings', label: 'Settings', who: 'editor', view: SettingsTab },
 ]
+
+/** A row of tabs that scrolls sideways on phones, a grouped side menu on desktop. */
+const sectionClass = (active: boolean) => cn(
+  'inline-flex min-h-11 shrink-0 items-center border-b-2 text-base font-semibold whitespace-nowrap lg:rounded-md lg:border-b-0 lg:px-3 lg:text-sm',
+  active ? 'border-foreground text-foreground lg:bg-brand-subtle lg:text-brand-strong' : 'border-transparent text-muted-foreground hover:text-foreground lg:hover:bg-muted',
+)
 
 /** One event plan (WP-6.1). Every tab reads the same query, and every change answers with the whole plan. */
 export function AccountPlanPage({ id, tab }: { id: string; tab: string }) {
@@ -98,17 +106,20 @@ function PlanView({ plan, tab }: { plan: Plan; tab: string }) {
         <span className="rounded-full bg-muted px-2.5 py-1">{plan.role === 'owner' ? 'Your plan' : `${ROLE_LABEL[plan.role]}${plan.owner_name ? ` · ${plan.owner_name}'s plan` : ''}`}</span>
         <span className="rounded-full bg-muted px-2.5 py-1">{PUBLICATION_LABEL[plan.publication.state]}</span>
       </p>
-      <div className="mt-6">
-        <ProfileNav label="Plan sections">
+      <div className="mt-6 lg:mt-8 lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+        <ProfileNav label="Plan sections" className="lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:flex-col lg:gap-0.5 lg:overflow-x-visible lg:overflow-y-auto lg:border-b-0">
           {tabs.map((entry) => (
-            <Link key={entry.key} href={`/account/plans/${plan.id}${entry.key === 'overview' ? '' : `/${entry.key}`}`} preserveState preserveScroll aria-current={entry.key === tab ? 'page' : undefined} className={tabClass(entry.key === tab)}>{entry.label}</Link>
+            <Fragment key={entry.key}>
+            {entry.group && <span className="hidden px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground lg:block">{entry.group}</span>}
+            <Link href={`/account/plans/${plan.id}${entry.key === 'overview' ? '' : `/${entry.key}`}`} preserveState preserveScroll aria-current={entry.key === tab ? 'page' : undefined} className={sectionClass(entry.key === tab)}>{entry.label}</Link>
+            </Fragment>
           ))}
         </ProfileNav>
-      </div>
-      <div ref={content} tabIndex={-1} className="mt-8 outline-none">
+      <div ref={content} tabIndex={-1} className="mt-8 min-w-0 outline-none lg:mt-0">
         {View ? <View plan={plan} canEdit={canEdit} change={change} />
           : active ? <OverviewTab plan={plan} canEdit={canEdit} change={change} isFreshCopy={searchParams.get('copied') === '1' && plan.source !== null} />
             : <p>Only {tab === 'publish' ? 'the owner' : 'people who can edit this plan'} can open this page. <Link href={`/account/plans/${plan.id}`} className="inline-flex min-h-11 items-center underline">Go to the overview</Link></p>}
+      </div>
       </div>
       <ChangeStatus change={change} />
     </section>

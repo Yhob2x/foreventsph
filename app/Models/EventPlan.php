@@ -109,6 +109,18 @@ class EventPlan extends Model
         return $this->hasMany(EventPlanMilestone::class)->orderByRaw('due_date IS NULL')->orderBy('due_date')->orderBy('sort_order')->orderBy('id');
     }
 
+    /** The program of the event day, by time. @return HasMany<EventPlanRunSheetItem, $this> */
+    public function runSheetItems(): HasMany
+    {
+        return $this->hasMany(EventPlanRunSheetItem::class)->orderBy('is_next_day')->orderBy('starts_at')->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** What the planners wrote down as paid, the latest first. @return HasMany<EventPlanPayment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(EventPlanPayment::class)->orderByDesc('paid_on')->orderByDesc('id');
+    }
+
     /** @return HasMany<EventPlanSupplier, $this> */
     public function planSuppliers(): HasMany
     {

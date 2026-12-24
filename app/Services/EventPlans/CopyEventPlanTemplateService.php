@@ -96,6 +96,11 @@ class CopyEventPlanTemplateService
                 'days_before' => $date['days_before'], 'due_date' => $plan->dateBefore($date['days_before'], $today), 'sort_order' => $i,
             ])->save();
         }
+        foreach ($snapshot['run_sheet'] ?? [] as $i => $entry) {
+            $plan->runSheetItems()->make()->forceFill([
+                'starts_at' => "{$entry['starts_at']}:00", 'is_next_day' => $entry['is_next_day'], 'title' => $entry['title'], 'sort_order' => $i,
+            ])->save();
+        }
         foreach ($snapshot['budget_items'] as $i => $item) {
             $plan->budgetItems()->make()->forceFill([
                 'name' => $item['name'], 'planned_amount' => $item['planned_amount'],

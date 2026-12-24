@@ -8,6 +8,7 @@ use App\Enums\PortfolioItemType;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\EventPlan;
 use App\Models\EventPlanMilestone;
+use App\Models\EventPlanRunSheetItem;
 use App\Models\EventPlanTask;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
@@ -29,7 +30,7 @@ class EventPlanSnapshot
      */
     public function make(EventPlan $plan, array $options): array
     {
-        $plan->loadMissing(['eventType', 'location', 'tasks', 'milestones', 'budgetItems', 'planSuppliers', 'inspirations']);
+        $plan->loadMissing(['eventType', 'location', 'tasks', 'milestones', 'runSheetItems', 'budgetItems', 'planSuppliers', 'inspirations']);
         $categories = SupplierCategory::query()->pluck('slug', 'id');
         $days = function (EventPlanTask|EventPlanMilestone $entry) use ($plan): ?int {
             if ($entry->days_before !== null) {
@@ -73,6 +74,10 @@ class EventPlanSnapshot
             'milestones' => $plan->milestones->whereIn('kind', EventPlanMilestoneKind::PUBLISHABLE)->map(fn ($date) => [
                 'kind' => $date->kind->value, 'title' => $date->title, 'days_before' => $days($date),
             ])->values()->all(),
+            // The order of the day, without who does it, where, and notes.
+            'run_sheet' => $plan->runSheetItems->map(fn ($entry) => [
+                'starts_at' => EventPlanRunSheetItem::clock($entry->starts_at), 'is_next_day' => $entry->is_next_day, 'title' => $entry->title,
+            ])->all(),
             'budget_items' => $options['include_budget'] ? $plan->budgetItems->map(fn ($item) => [
                 'name' => $item->name, 'planned_amount' => $item->planned_amount,
                 'supplier_category' => $categories->get($item->supplier_category_id),
@@ -108,6 +113,7 @@ class EventPlanSnapshot
             'description' => [$snapshot['description']],
             'tasks' => [...array_column($snapshot['tasks'], 'category'), ...array_column($snapshot['tasks'], 'title')],
             'milestones' => array_column($snapshot['milestones'], 'title'),
+            'run_sheet' => array_column($snapshot['run_sheet'] ?? [], 'title'),
             'budget_items' => array_column($snapshot['budget_items'], 'name'),
             'inspirations' => [...array_column($snapshot['inspirations'], 'title'), ...array_column($snapshot['inspirations'], 'group')],
         ]);
@@ -126,7 +132,7 @@ class EventPlanSnapshot
 
         return [
             'theme' => $snapshot['theme'],
-            // Versions published before WP-6.2 do not have these.
+            // Versions published before WP-6.2 do not have these, nor run_sheet.
             'style' => $snapshot['style'] ?? null,
             'setting' => $snapshot['setting'] ?? null,
             'colors' => $snapshot['colors'] ?? [],
@@ -137,6 +143,7 @@ class EventPlanSnapshot
             'cover' => $photos->get($snapshot['cover_id']),
             'tasks' => array_map(fn (array $task) => ['supplier_category' => $category($task['supplier_category'])] + $task, $snapshot['tasks']),
             'milestones' => $snapshot['milestones'],
+            'run_sheet' => $snapshot['run_sheet'] ?? [],
             'budget_items' => array_map(fn (array $item) => ['supplier_category' => $category($item['supplier_category'])] + $item, $snapshot['budget_items']),
             // A supplier that is no longer public shows as its service only, without a name.
             'suppliers' => array_map(fn (array $row) => [

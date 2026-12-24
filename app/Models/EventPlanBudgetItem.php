@@ -16,6 +16,7 @@ class EventPlanBudgetItem extends Model
     {
         return [
             'planned_amount' => 'decimal:2',
+            'quoted_amount' => 'decimal:2',
             'actual_amount' => 'decimal:2',
             'payment_status' => EventPlanPaymentStatus::class,
         ];

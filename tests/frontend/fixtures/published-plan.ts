@@ -20,6 +20,7 @@ export function createPublishedPlan(overrides: Partial<PublishedPlan> = {}): Pub
       { category: 'Venue', title: 'Visit the venue', supplier_category: null, days_before: null },
     ],
     milestones: [{ kind: 'milestone', title: 'Wedding day', days_before: 0 }],
+    run_sheet: [{ starts_at: '14:00', is_next_day: false, title: 'Ceremony' }],
     budget_items: [{ name: 'Catering', supplier_category: null, planned_amount: '90000.00' }],
     suppliers: [
       { category: { slug: 'catering', name: 'Catering' }, available: true, supplier: supplierSchema.parse({ slug: 'bloom-studio', name: 'Bloom Studio', portfolio: [], contact: {} }) },

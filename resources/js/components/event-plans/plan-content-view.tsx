@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useId, type ReactNode } from 'react'
 import { ColorSwatches } from '@/components/event-plans/color-swatches'
 import { daysBeforeLabel, SETTING_LABEL } from '@/components/event-plans/plan-labels'
+import { clock } from '@/components/planner/plan-text'
 import { FadeImage } from '@/components/public/fade-image'
 import { SupplierCard } from '@/components/public/supplier-card'
 import type { PlanContent, PlanPhoto } from '@/lib/event-plans'
@@ -95,6 +96,16 @@ export function PlanContentView({ content, level = 2 }: { content: PlanContent; 
                 <span className="min-w-0 break-words">{date.title}{date.kind === 'supplier_deadline' && <span className="text-muted-foreground"> · Supplier deadline</span>}</span>
                 <span className="text-muted-foreground">{date.days_before === null ? 'No date set' : daysBeforeLabel(date.days_before)}</span>
               </li>
+            ))}
+          </ol>
+        </Section>
+      )}
+
+      {content.run_sheet.length > 0 && (
+        <Section title="Event day" level={level}>
+          <ol className="divide-y divide-border border-y border-border text-sm">
+            {content.run_sheet.map((entry, i) => (
+              <li key={i} className="flex gap-x-4 py-2"><span className="w-28 shrink-0 text-muted-foreground tabular-nums">{clock(entry.starts_at)}{entry.is_next_day && ', next day'}</span><span className="min-w-0 break-words">{entry.title}</span></li>
             ))}
           </ol>
         </Section>

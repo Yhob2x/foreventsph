@@ -2,11 +2,12 @@ import { PlusIcon, WarningIcon } from 'dafyn'
 import { Link } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import { ItemDialog } from '@/components/planner/item-dialog'
-import { PAYMENT_LABEL } from '@/components/planner/plan-text'
+import { manilaToday } from '@/components/planner/event-form'
+import { PAYMENT_LABEL, planDate } from '@/components/planner/plan-text'
 import { Empty, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { useServiceOptions } from '@/components/planner/use-service-options'
 import { Button } from '@/components/ui/button'
-import { addPlanItem, removePlanItem, updatePlanItem, type PlanBudgetItem } from '@/lib/event-plans'
+import { addPlanItem, removePlanItem, updatePlanItem, type PlanBudgetItem, type PlanPayment } from '@/lib/event-plans'
 import { peso } from '@/lib/format/price'
 
 const Warn = ({ children }: { children: ReactNode }) => <p className="flex items-start gap-2 text-sm font-semibold text-destructive"><WarningIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span>{children}</span></p>
@@ -39,8 +40,10 @@ function BudgetDialog({ plan, item, change, onClose }: { plan: PlanTabProps['pla
       fields={[
         { name: 'name', label: 'What is it for?', value: item?.name, required: true, maxLength: 100 },
         { name: 'planned_amount', label: 'Planned amount (PHP)', type: 'amount', value: item?.planned_amount },
+        { name: 'quoted_amount', label: 'Quoted by the supplier (PHP)', type: 'amount', value: item?.quoted_amount },
         { name: 'actual_amount', label: 'Actual cost (PHP)', type: 'amount', value: item?.actual_amount, hint: 'What it really costs, once you know. People who can only view the plan do not see this.' },
-        { name: 'payment_status', label: 'Payment', type: 'select', value: item?.payment_status ?? 'unpaid', options: Object.entries(PAYMENT_LABEL).map(([value, label]) => ({ value, label })), hint: 'Your own note. foreventsPh does not handle payments.' },
+        // Once payments are written down, they decide this.
+        ...(item?.paid_amount ? [] : [{ name: 'payment_status', label: 'Payment', type: 'select' as const, value: item?.payment_status ?? 'unpaid', options: Object.entries(PAYMENT_LABEL).map(([value, label]) => ({ value, label })), hint: 'Your own note. foreventsPh does not handle payments.' }]),
         { name: 'supplier_category', label: 'Service', type: 'select', value: item?.supplier_category?.slug, options: services },
         { name: 'quote_notes', label: 'Quotation notes (optional)', type: 'textarea', value: item?.quote_notes, maxLength: 2000 },
       ]}
@@ -54,9 +57,66 @@ function BudgetDialog({ plan, item, change, onClose }: { plan: PlanTabProps['pla
   )
 }
 
+function PaymentDialog({ plan, payment, change, onClose }: { plan: PlanTabProps['plan']; payment: PlanPayment | null; change: PlanTabProps['change']; onClose: () => void }) {
+  return (
+    <ItemDialog
+      title={payment ? 'Edit payment' : 'Record a payment'}
+      description="Your own record of money you paid outside foreventsPh. We do not handle or check payments."
+      isNew={!payment}
+      submitLabel={payment ? 'Save' : 'Record payment'}
+      fields={[
+        { name: 'description', label: 'What did you pay for?', value: payment?.description, required: true, maxLength: 150 },
+        { name: 'amount', label: 'Amount (PHP)', type: 'amount', value: payment?.amount, required: true },
+        { name: 'paid_on', label: 'Date paid', type: 'date', value: payment?.paid_on ?? manilaToday(), required: true },
+        { name: 'budget_item', label: 'Budget item', type: 'select', value: payment?.budget_item, options: [{ value: '', label: 'None' }, ...plan.budget.items.map((item) => ({ value: item.id, label: item.name }))] },
+        { name: 'notes', label: 'Notes (optional)', type: 'textarea', value: payment?.notes, maxLength: 2000 },
+      ]}
+      onSubmit={(values) => payment
+        ? change.save(() => updatePlanItem(plan.id, 'payments', payment.id, values), 'Payment saved.')
+        : change.save(() => addPlanItem(plan.id, 'payments', values), 'Payment recorded.')}
+      onDelete={payment ? () => change.save(() => removePlanItem(plan.id, 'payments', payment.id), 'Payment deleted.') : undefined}
+      deleteLabel="Delete payment"
+      onClose={onClose}
+    />
+  )
+}
+
+function Payments({ plan, change }: PlanTabProps) {
+  const [open, setOpen] = useState<PlanPayment | 'new' | null>(null)
+  const payments = plan.budget.payments ?? []
+  const nameOf = (id: string | null) => plan.budget.items.find((item) => item.id === id)?.name
+  return (
+    <section aria-labelledby="payments-heading" className="mt-10">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 max-w-prose">
+          <h3 id="payments-heading" className="text-lg font-semibold">Payments you recorded</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Your own notes. foreventsPh does not handle or check payments, so keep the receipts from your suppliers.</p>
+        </div>
+        <Button type="button" variant="outline" size="lg" onClick={() => setOpen('new')}><PlusIcon aria-hidden="true" /> Record payment</Button>
+      </div>
+      {payments.length === 0 ? <Empty><p>No payments recorded yet.</p></Empty> : (
+        <ul className="mt-4 divide-y divide-border border-y border-border">
+          {payments.map((payment) => (
+            <li key={payment.id} className="flex items-start gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap justify-between gap-x-4 font-semibold"><span className="break-words">{payment.description}</span><span className="tabular-nums">{peso(payment.amount)}</span></p>
+                <p className="text-sm text-muted-foreground">{[planDate(payment.paid_on), nameOf(payment.budget_item)].filter(Boolean).join(' · ')}</p>
+                {payment.notes && <p className="mt-1 text-sm break-words whitespace-pre-line text-muted-foreground">{payment.notes}</p>}
+              </div>
+              <Button type="button" variant="ghost" className="h-11 px-3" aria-label={`Edit payment ${payment.description}`} onClick={() => setOpen(payment)}>Edit</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && <PaymentDialog plan={plan} payment={open === 'new' ? null : open} change={change} onClose={() => setOpen(null)} />}
+    </section>
+  )
+}
+
 export function BudgetTab({ plan, canEdit, change }: PlanTabProps) {
   const [open, setOpen] = useState<PlanBudgetItem | 'new' | null>(null)
   const { budget } = plan
+  const share = (amount: string | null) => { const percent = Math.round((Number(amount ?? 0) / Number(plan.budget_total ?? 0)) * 100); return Number.isFinite(percent) && percent > 0 ? ` (${percent}% of the budget)` : '' }
   const max = Math.max(0, ...budget.items.flatMap((item) => [Number(item.planned_amount ?? 0), Number(item.actual_amount ?? 0)]))
 
   return (
@@ -67,8 +127,11 @@ export function BudgetTab({ plan, canEdit, change }: PlanTabProps) {
       <dl className={`mt-6 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 ${canEdit ? 'lg:grid-cols-4' : ''}`}>
         <Total label="Total budget" value={plan.budget_total} />
         <Total label="Planned" value={budget.planned} note={budget.unplanned !== null && !budget.is_overplanned ? `${peso(budget.unplanned)} not planned yet` : undefined} />
-        {canEdit && <Total label="Actual cost" value={budget.actual} />}
+        {canEdit && <Total label="Actual cost" value={budget.actual} note={budget.used_percent != null ? `${budget.used_percent}% of your total budget` : undefined} />}
         {canEdit && <Total label={budget.is_overspent ? 'Over budget by' : 'Remaining'} value={budget.is_overspent ? budget.remaining?.replace('-', '') : budget.remaining} note={budget.remaining === null ? 'Set a total budget first' : undefined} />}
+        {canEdit && <Total label="Quoted" value={budget.quoted} note="What suppliers told you" />}
+        {canEdit && <Total label="Paid" value={budget.paid_total} note="Payments you recorded" />}
+        {canEdit && <Total label="Still to pay" value={budget.to_pay} note="Actual cost less what you paid" />}
       </dl>
       {plan.budget_total === null && canEdit && <p className="mt-3 text-sm"><Link href={`/account/plans/${plan.id}/settings`} className="inline-flex min-h-11 items-center font-semibold text-brand-strong underline">Set your total budget</Link></p>}
       {(budget.is_overplanned || budget.is_overspent) && (
@@ -92,20 +155,23 @@ export function BudgetTab({ plan, canEdit, change }: PlanTabProps) {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold break-words">{item.name}</p>
                   <dl className="mt-0.5 flex flex-wrap gap-x-5 gap-y-0.5 text-sm tabular-nums">
-                    <div className="flex gap-1.5"><dt className="text-muted-foreground">Planned</dt><dd>{peso(item.planned_amount) ?? 'Not set'}</dd></div>
+                    <div className="flex gap-1.5"><dt className="text-muted-foreground">Planned</dt><dd>{peso(item.planned_amount) ?? 'Not set'}{share(item.planned_amount)}</dd></div>
+                    {canEdit && item.quoted_amount && <div className="flex gap-1.5"><dt className="text-muted-foreground">Quoted</dt><dd>{peso(item.quoted_amount)}</dd></div>}
                     {canEdit && <div className="flex gap-1.5"><dt className="text-muted-foreground">Actual</dt><dd>{peso(item.actual_amount) ?? 'Not known yet'}</dd></div>}
-                    {canEdit && item.payment_status && <div className="flex gap-1.5"><dt className="text-muted-foreground">Payment</dt><dd>{PAYMENT_LABEL[item.payment_status]}</dd></div>}
+                    {canEdit && item.payment_status && <div className="flex gap-1.5"><dt className="text-muted-foreground">Payment</dt><dd>{PAYMENT_LABEL[item.payment_status]}{item.paid_amount && `, ${peso(item.paid_amount)} so far`}</dd></div>}
+                    {canEdit && item.difference && !item.is_over && Number(item.difference) > 0 && <div className="flex gap-1.5"><dt className="text-muted-foreground">Under plan by</dt><dd>{peso(item.difference)}</dd></div>}
                   </dl>
                 </div>
                 {canEdit && <Button type="button" variant="ghost" className="h-11 px-3" aria-label={`Edit ${item.name}`} onClick={() => setOpen(item)}>Edit</Button>}
               </div>
               <Bars item={item} max={max} canEdit={canEdit} />
-              {item.is_over && <div className="mt-2"><Warn>Costs more than planned</Warn></div>}
+              {item.is_over && <div className="mt-2"><Warn>Costs {overBy(item.difference)} more than planned</Warn></div>}
               {item.quote_notes && <p className="mt-2 text-sm break-words whitespace-pre-line text-muted-foreground">{item.quote_notes}</p>}
             </li>
           ))}
         </ul>
       </>}
+      {canEdit && <Payments plan={plan} canEdit={canEdit} change={change} />}
       {open && <BudgetDialog plan={plan} item={open === 'new' ? null : open} change={change} onClose={() => setOpen(null)} />}
     </div>
   )

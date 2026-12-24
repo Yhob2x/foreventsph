@@ -15,7 +15,7 @@ export function createPlanSummary(overrides: Partial<PlanSummary> = {}): PlanSum
 }
 
 export const createTask = (id: string, title: string, overrides: Partial<PlanTask> = {}): PlanTask => ({
-  id, title, category: 'Venue', supplier_category: null, notes: null, due_date: null, follows_event_date: false, assignee: null, completed_at: null, ...overrides,
+  id, title, category: 'Venue', priority: 'normal', supplier_category: null, notes: null, due_date: null, follows_event_date: false, assignee: null, completed_at: null, ...overrides,
 })
 
 export const planSupplier = supplierSchema.parse({ slug: 'bloom-studio', name: 'Bloom Studio', contact: { messenger_url: 'https://m.me/bloom' } })
@@ -34,9 +34,16 @@ export function createPlan(overrides: Partial<Plan> = {}): Plan {
       createTask('t3', 'Order the cake', { category: 'Food' }),
     ],
     milestones: [{ id: 'm1', kind: 'milestone', title: 'Final head count', notes: null, due_date: '2099-05-12', follows_event_date: true, is_confirmed: false, completed_at: null }],
+    run_sheet: [
+      { id: 'r1', starts_at: '14:00', ends_at: '15:00', is_next_day: false, title: 'Ceremony', responsible: 'Ana Reyes', location: 'Chapel', notes: null, status: 'pending' },
+      { id: 'r2', starts_at: '15:00', ends_at: null, is_next_day: false, title: 'Photos', responsible: null, location: null, notes: null, status: 'pending' },
+      { id: 'r3', starts_at: '15:00', ends_at: null, is_next_day: false, title: 'Cocktails', responsible: null, location: null, notes: null, status: 'pending' },
+    ],
     budget: {
-      items: [{ id: 'b1', name: 'Catering', supplier_category: null, planned_amount: '90000.00', actual_amount: '95000.00', payment_status: 'partial', quote_notes: null, is_over: true }],
+      items: [{ id: 'b1', name: 'Catering', supplier_category: null, planned_amount: '90000.00', quoted_amount: '92000.00', actual_amount: '95000.00', paid_amount: '20000.00', difference: '-5000.00', payment_status: 'partial', quote_notes: null, is_over: true }],
       planned: '90000.00', unplanned: '110000.00', is_overplanned: false, actual: '95000.00', remaining: '105000.00', is_overspent: false,
+      quoted: '92000.00', paid_total: '20000.00', to_pay: '75000.00', used_percent: 47,
+      payments: [{ id: 'pay1', description: 'Catering deposit', amount: '20000.00', paid_on: '2026-12-01', budget_item: 'b1', notes: null }],
     },
     suppliers: [createPlanSupplier()],
     inspirations: [{ id: 'i1', title: 'Long table', group: 'Reception', notes: null, link_url: null, supplier_category: null, is_photo: false, photo: null }],

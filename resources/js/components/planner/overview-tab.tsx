@@ -5,7 +5,7 @@ import { ColorSwatches } from '@/components/event-plans/color-swatches'
 import { SETTING_LABEL } from '@/components/event-plans/plan-labels'
 import { TaskMeta } from '@/components/planner/checklist-tab'
 import { manilaToday } from '@/components/planner/event-form'
-import { activityText, ASK_FIRST, countdown, inquiryLine, planDate, planTime, startingPrice, SUPPLIER_STATUS_LABEL } from '@/components/planner/plan-text'
+import { activityText, ASK_FIRST, clock, countdown, inquiryLine, planDate, planTime, startingPrice, SUPPLIER_STATUS_LABEL } from '@/components/planner/plan-text'
 import { Progress, type PlanTabProps } from '@/components/planner/tab-header'
 import { FadeImage } from '@/components/public/fade-image'
 import { SkeletonText } from '@/components/skeletons'
@@ -100,7 +100,7 @@ export function OverviewTab({ plan, canEdit, isFreshCopy }: PlanTabProps & { isF
           <figcaption><Link href={`/suppliers/${cover.supplier.slug}`} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">Photo by {cover.supplier.name}</Link></figcaption>
         </figure>
       )}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Card title="Progress" href={`${base}/checklist`} link="Open checklist"><Progress {...plan.progress} /></Card>
         <Card title="Countdown" href={`${base}/timeline`} link="Open timeline">
           <p className="text-2xl font-semibold">{countdown(plan.days_left)}</p>
@@ -112,11 +112,23 @@ export function OverviewTab({ plan, canEdit, isFreshCopy }: PlanTabProps & { isF
             <Fact label="Target budget" value={peso(plan.budget_total) ?? 'Not set'} />
             <Fact label="Planned" value={peso(budget.planned) ?? '₱0'} />
             {canEdit && <Fact label="Actual cost" value={peso(budget.actual) ?? '₱0'} />}
+            {canEdit && <Fact label="Still to pay" value={peso(budget.to_pay) ?? '₱0'} />}
           </dl>
+          {budget.used_percent != null && <>
+            <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${budget.is_overspent ? 'bg-destructive' : 'bg-brand'}`} style={{ width: `${Math.min(100, budget.used_percent)}%` }} /></div>
+            <p className="mt-1 text-sm text-muted-foreground">{budget.used_percent}% of your budget used</p>
+          </>}
           {budget.is_overspent ? <p className="mt-1 text-sm font-semibold text-destructive">Actual costs are over your budget.</p> : budget.is_overplanned && <p className="mt-1 text-sm font-semibold text-destructive">You planned more than your budget.</p>}
         </Card>
         {overdue.length > 0 && <Card title={`Overdue (${overdue.length})`} href={`${base}/checklist`} link="Open checklist">{taskList(overdue)}</Card>}
         <Card title="Next tasks" href={`${base}/checklist`} link="Open checklist">{next.length > 0 ? taskList(next) : <p className="text-sm text-muted-foreground">Nothing left to do.</p>}</Card>
+        <Card title="Event day" href={`${base}/event-day`} link="Open event day">
+          {plan.run_sheet.length === 0 ? <p className="text-sm text-muted-foreground">No program yet.</p> : (
+            <ul className="divide-y divide-border text-sm">
+              {(plan.run_sheet.some((entry) => entry.status !== 'done') ? plan.run_sheet.filter((entry) => entry.status !== 'done') : plan.run_sheet).slice(0, ROWS).map((entry) => <li key={entry.id} className="flex gap-3 py-2"><span className="w-20 shrink-0 text-muted-foreground tabular-nums">{clock(entry.starts_at)}</span><span className="min-w-0 break-words">{entry.title}</span></li>)}
+            </ul>
+          )}
+        </Card>
         <Card title="Suppliers" href={`${base}/suppliers`} link="Open suppliers">
           {plan.suppliers.length === 0 ? <p className="text-sm text-muted-foreground">No suppliers in this plan yet.</p> : (
             <ul className="divide-y divide-border text-sm">
