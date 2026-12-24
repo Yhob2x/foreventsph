@@ -17,4 +17,6 @@ export const e2eEnv = {
   CACHE_STORE: 'array',
   QUEUE_CONNECTION: 'sync',
   MAIL_MAILER: 'array',
+  // Lets the phone project send its own visitor address (playwright.config.ts).
+  TRUSTED_PROXIES: '127.0.0.1',
 }

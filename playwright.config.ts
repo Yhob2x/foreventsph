@@ -24,7 +24,14 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Edge'], viewport: { width: 1440, height: 900 } } },
-    { name: 'phone', use: { ...devices['Desktop Edge'], viewport: { width: 360, height: 800 }, hasTouch: true } },
+    {
+      name: 'phone',
+      use: {
+        ...devices['Desktop Edge'], viewport: { width: 360, height: 800 }, hasTouch: true,
+        // Another visitor than desktop: one address may save 5 inquiries an hour, and both projects together save 6.
+        extraHTTPHeaders: { 'X-Forwarded-For': '192.0.2.2' },
+      },
+    },
   ],
   webServer: {
     // PHP's built-in server with Laravel's router, as `php artisan serve` uses, but keeping the env below (see serve.mjs).

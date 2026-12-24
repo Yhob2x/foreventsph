@@ -2,6 +2,11 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Browser tests pass on GitHub again (branch `e2e-inquiry-limit`)
+
+- Every GitHub Actions run on `main` had failed since 2026-12-24 18:04 on one browser test (E2E-13, phone). One address may save 5 inquiries an hour, and the desktop and phone tests together save 6. The phone tests now visit from their own address.
+- Tests only: the app and its limit are unchanged. No migration and no build.
+
 ## 2026-12-25 - Database rights that protect the audit log, ready for hosting (branch `audit-log-grants`)
 
 - **O-14 (BR-312):** `database/production/app-user-grants.sql` writes the rights of the database user that the live app will use. That user can add to and read the audit log, but not change, delete or empty it. Until now only the app's own code prevented that.
