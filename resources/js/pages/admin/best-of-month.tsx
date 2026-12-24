@@ -63,6 +63,27 @@ export function MonthlyRecap({ month }: { month: string }) {
   )
 }
 
+function Places({ title, entries, category, onLeaveOut, busy }: { title: string; entries: RankingEntry[]; category?: string; onLeaveOut?: (entry: RankingEntry) => void; busy: boolean }) {
+  return (
+    <ol aria-label={title} className="grid gap-3">
+      {entries.map((entry) => (
+        <li key={entry.id} className="flex items-center gap-4 rounded border p-3 text-sm">
+          <span className="w-8 text-center text-lg font-bold" aria-label={`Rank ${entry.rank}`}>{entry.rank}</span>
+          {entry.image.url && <img src={entry.image.url} alt={entry.alt_text ?? entry.caption ?? `Work by ${entry.supplier.name}`} className="size-16 rounded object-cover" />}
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">{entry.supplier.name}</p>
+            <p className="truncate text-muted-foreground">{entry.caption || 'No caption'}</p>
+            <p className="text-muted-foreground">{entry.appreciations} {entry.appreciations === 1 ? 'appreciation' : 'appreciations'} this month</p>
+          </div>
+          {onLeaveOut && (
+            <Button size="sm" variant="outline" className="h-11 md:h-8" aria-label={`Leave out work by ${entry.supplier.name} ranked ${entry.rank}${category ? ` in ${category}` : ''}`} disabled={busy} onClick={() => onLeaveOut(entry)}>Leave out</Button>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 /**
  * "Best of the month" (owner request 2026-12-24): public work ranked by the appreciations members gave it in one
  * Manila month. Live preview with real counts; leave a photo out, publish once the month has ended, then share.
@@ -133,22 +154,22 @@ export function AdminBestOfMonthPage() {
           {data.entries.length === 0 ? (
             <EmptyState>No public work was appreciated in {data.label}.</EmptyState>
           ) : (
-            <ol aria-label={`${data.title} ranking`} className="grid gap-3">
-              {data.entries.map((entry) => (
-                <li key={entry.id} className="flex items-center gap-4 rounded border p-3 text-sm">
-                  <span className="w-8 text-center text-lg font-bold" aria-label={`Rank ${entry.rank}`}>{entry.rank}</span>
-                  {entry.image.url && <img src={entry.image.url} alt={entry.alt_text ?? entry.caption ?? `Work by ${entry.supplier.name}`} className="size-16 rounded object-cover" />}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{entry.supplier.name}</p>
-                    <p className="truncate text-muted-foreground">{entry.caption || 'No caption'}</p>
-                    <p className="text-muted-foreground">{entry.appreciations} {entry.appreciations === 1 ? 'appreciation' : 'appreciations'} this month</p>
-                  </div>
-                  {draft && (
-                    <Button size="sm" variant="outline" className="h-11 md:h-8" aria-label={`Leave out work by ${entry.supplier.name} ranked ${entry.rank}`} disabled={busy} onClick={() => ask(entry)}>Leave out</Button>
-                  )}
-                </li>
+            <Places title={`${data.title} ranking`} entries={data.entries} onLeaveOut={draft ? ask : undefined} busy={busy} />
+          )}
+
+          {data.categories.length > 0 && (
+            <section aria-labelledby="by-category" className="grid gap-4">
+              <div>
+                <h2 id="by-category" className="font-semibold">By category</h2>
+                <p className="text-sm text-muted-foreground">The top three suppliers of each category, one work each. A category with appreciated work from fewer than three suppliers has no list. A work you leave out counts in no list.</p>
+              </div>
+              {data.categories.map((category) => (
+                <div key={category.slug} className="grid gap-2">
+                  <h3 className="text-sm font-semibold">{category.name}</h3>
+                  <Places title={`${data.title} ranking, ${category.name}`} entries={category.entries} category={category.name} onLeaveOut={draft ? ask : undefined} busy={busy} />
+                </div>
               ))}
-            </ol>
+            </section>
           )}
 
           <MonthlyRecap month={month} />

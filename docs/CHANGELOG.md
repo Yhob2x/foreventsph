@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Feed turns in every order, Best of per category (branch `feed-fairness`)
+
+- **O-10 (BR-100):** suppliers now also take turns in the "Most appreciated" and "Most viewed" feed orders. Before, one popular supplier could fill the first screen. First comes every supplier's most liked photo, from the highest count down, then everyone's second. Photos nobody appreciated or viewed yet come last. The default order is unchanged.
+- **O-10 (BR-101):** "Best of the month" also has a list per category: the top three suppliers, one work each. Before, a category with many photos could fill the whole top 10. A supplier counts in its main category only. A category with appreciated work from fewer than three suppliers has no list.
+- The admin page previews these lists, and publishing freezes them together with the top 10. Suppliers on a category list are told their place. The overall top 10, the share picture and the recap caption are unchanged. Months already published keep only their top 10.
+- A category that is on a published list can be deactivated but not deleted. Its list is then hidden.
+- **After pulling:** `php artisan migrate` (new column `monthly_ranking_entries.supplier_category_id`), then `npm run build`.
+
 ## 2026-12-24 - Retention periods and the daily purge (branch `data-retention`)
 
 - **O-09 (BR-291):** the proposed retention periods are now enforced by a daily job, `retention:purge`. Before, guest inquiries, event requests and the data of deleted businesses were kept with no end date.

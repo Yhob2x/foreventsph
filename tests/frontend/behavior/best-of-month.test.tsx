@@ -18,9 +18,13 @@ const entry = (rank: number, id: string, name: string, appreciations: number): r
   appreciations, supplier: { slug: name.toLowerCase().replace(/ /g, '-'), name, category: 'Photography' },
 })
 const entries = [entry(1, '01jrank000000000000000001', 'Lens Studio', 12), entry(2, '01jrank000000000000000002', 'Bloom Florals', 1)]
+const catering: rankingApi.CategoryList = {
+  slug: 'catering', name: 'Catering',
+  entries: [entry(1, '01jrank000000000000000003', 'Kusina Uno', 3), entry(2, '01jrank000000000000000004', 'Kusina Dos', 2), entry(3, '01jrank000000000000000005', 'Kusina Tres', 1)],
+}
 const draft: rankingApi.MonthlyRanking = {
   month: '2026-11', title: 'Best of November 2026', label: 'November 2026', status: 'draft', published_at: null, month_ended: true,
-  entries, excluded: [], public_url: null, share_url: null, image_url: null, square_image_url: null,
+  entries, categories: [], excluded: [], public_url: null, share_url: null, image_url: null, square_image_url: null,
 }
 const url = 'http://localhost:8000/best-of/2026-11'
 const published: rankingApi.MonthlyRanking = {
@@ -54,6 +58,18 @@ describe('Admin Best of the month', () => {
     const left = (await screen.findByRole('heading', { name: 'Left out' })).closest('section')!
     await user.click(within(left).getByRole('button', { name: 'Restore' }))
     expect(api.restoreWork).toHaveBeenCalledWith(expect.any(String), entries[0].id)
+  })
+
+  it('previews the category lists and leaves a work out from there', async () => {
+    const user = userEvent.setup()
+    api.getMonthlyRanking.mockResolvedValue({ ...draft, categories: [catering] })
+    renderWithQueryClient(<AdminBestOfMonthPage />)
+    expect(within(await screen.findByRole('list', { name: 'Best of November 2026 ranking, Catering' })).getAllByRole('listitem')).toHaveLength(3)
+    await user.click(screen.getByRole('button', { name: 'Leave out work by Kusina Dos ranked 2 in Catering' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Leave this work out' })
+    await user.type(within(dialog).getByLabelText('Reason'), 'Not their own photo')
+    await user.click(within(dialog).getByRole('button', { name: 'Leave out' }))
+    expect(api.leaveOut).toHaveBeenCalledWith(expect.any(String), catering.entries[1].id, 'Not their own photo')
   })
 
   it('publishes, then offers the share actions and unpublish', async () => {
@@ -119,7 +135,7 @@ describe('Admin Best of the month', () => {
 
 describe('Public Best of the month page', () => {
   it('shows the ranks, the supplier links and the never-paid note', () => {
-    render(<BestOfMonthPage month="2026-11" title="Best of November 2026" label="November 2026" entries={entries} />)
+    render(<BestOfMonthPage month="2026-11" title="Best of November 2026" label="November 2026" entries={entries} categories={[]} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Best of November 2026' })).toBeInTheDocument()
     expect(screen.getByText('Ranked by appreciations from foreventsPh members during November 2026. Rankings are never paid for.')).toBeInTheDocument()
     const items = within(screen.getByRole('list', { name: 'Best of November 2026' })).getAllByRole('listitem')
@@ -131,8 +147,16 @@ describe('Public Best of the month page', () => {
     expect(document.title).toBe('Best of November 2026 · foreventsPh')
   })
 
+  it('shows a list per category under the overall list', () => {
+    render(<BestOfMonthPage month="2026-11" title="Best of November 2026" label="November 2026" entries={entries} categories={[catering]} />)
+    const list = screen.getByRole('list', { name: 'Best of November 2026, Catering' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(list).getByText('Ranked #2 in Catering, Best of November 2026. Never paid for.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Catering' })).toBeInTheDocument()
+  })
+
   it('says so when no work made the list', () => {
-    render(<BestOfMonthPage month="2026-11" title="Best of November 2026" label="November 2026" entries={[]} />)
+    render(<BestOfMonthPage month="2026-11" title="Best of November 2026" label="November 2026" entries={[]} categories={[]} />)
     expect(screen.getByText('No work made this list for November 2026.')).toBeInTheDocument()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })

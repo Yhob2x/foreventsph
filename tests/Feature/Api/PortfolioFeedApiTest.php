@@ -135,8 +135,35 @@ class PortfolioFeedApiTest extends TestCase
         $this->assertSame(['a4', 'b2', 'c1', 'a3', 'b1'], $order($first));
         $this->assertSame(['a2', 'a1'], $order($feed('per_page=5&cursor='.urlencode($first->json('meta.next_cursor')))));
 
-        // An order the visitor chose is left alone.
-        $this->assertSame(['a4', 'a3', 'a2', 'a1', 'b2', 'b1', 'c1'], $order($feed('sort=viewed')));
+    }
+
+    public function test_the_popularity_orders_take_turns_too(): void
+    {
+        [$a, $b, $c] = [$this->supplier(), $this->supplier('catering'), $this->supplier('venues')];
+        $names = [];
+        // Name, supplier, count. C has the newest photo.
+        foreach ([['a90', $a, 90], ['a80', $a, 80], ['a70', $a, 70], ['b20', $b, 20], ['b30', $b, 30], ['a0', $a, 0], ['c0', $c, 0]] as [$name, $supplier, $count]) {
+            $photo = $this->photo($supplier);
+            $photo->forceFill(['appreciations_count' => $count, 'views_count' => $count])->save();
+            $names[$photo->ulid] = $name;
+        }
+        $feed = fn (string $query) => $this->getJson('/api/v1/portfolio?'.$query)->assertOk();
+        $order = fn ($response): array => array_map(fn (string $id): string => $names[$id], array_column($response->json('data'), 'id'));
+
+        foreach (['appreciated', 'viewed'] as $sort) {
+            // Everyone's best photo first, then everyone's second best. Photos without a count come after all others.
+            $expected = ['a90', 'b30', 'a80', 'b20', 'a70', 'c0', 'a0'];
+            $this->assertSame($expected, $order($feed("sort={$sort}")));
+
+            $paged = [];
+            $cursor = null;
+            do {
+                $page = $feed("sort={$sort}&per_page=2".($cursor ? '&cursor='.urlencode($cursor) : ''));
+                $paged = [...$paged, ...$order($page)];
+                $cursor = $page->json('meta.next_cursor');
+            } while ($cursor);
+            $this->assertSame($expected, $paged);
+        }
     }
 
     public function test_a_supplier_does_not_follow_itself_when_a_new_turn_starts(): void
@@ -156,9 +183,12 @@ class PortfolioFeedApiTest extends TestCase
         $studio = $this->supplier();
         $this->photo($studio);
         $this->photo($studio);
-        $cursor = $this->getJson('/api/v1/portfolio?per_page=1&sort=viewed')->assertOk()->json('meta.next_cursor');
-
-        $this->getJson('/api/v1/portfolio?per_page=1&cursor='.urlencode($cursor))->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['cursor']]]);
+        foreach (['newest', 'appreciated', 'viewed'] as $from) {
+            $cursor = $this->getJson("/api/v1/portfolio?per_page=1&sort={$from}")->assertOk()->json('meta.next_cursor');
+            foreach (array_diff(['newest', 'appreciated', 'viewed'], [$from]) as $to) {
+                $this->getJson("/api/v1/portfolio?per_page=1&sort={$to}&cursor=".urlencode($cursor))->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['cursor']]]);
+            }
+        }
     }
 
     public function test_every_category_reaches_the_first_page_after_bulk_uploads(): void

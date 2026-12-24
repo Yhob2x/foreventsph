@@ -68,7 +68,7 @@ class MonthlyRankingController extends Controller
                 'share_url' => "{$base}?ref=share-bestof",
                 'image_url' => "{$base}/image.png?v={$version}",
                 'square_image_url' => "{$base}/image.png?size=square&v={$version}",
-                'entries' => $this->rankings->frozen($ranking)->map(fn (array $entry) => [
+                'entries' => $this->rankings->frozen($ranking)['entries']->map(fn (array $entry) => [
                     'rank' => $entry['rank'], 'name' => $entry['item']->supplier->name, 'url' => "{$root}/suppliers/".rawurlencode($entry['item']->supplier->slug),
                 ])->values()->all(),
             ];
@@ -137,7 +137,7 @@ class MonthlyRankingController extends Controller
         $ranking = MonthlyRanking::query()->where('month', $month)->first();
         $published = $ranking?->published_at !== null;
         $excludedIds = $ranking->excluded_item_ids ?? [];
-        $entries = $published ? $this->rankings->frozen($ranking) : $this->rankings->live($month, $excludedIds);
+        $lists = $published ? $this->rankings->frozen($ranking) : $this->rankings->live($month, $excludedIds);
         $excluded = PortfolioItem::query()->whereIn('id', $excludedIds)->with('supplier:id,name')->get();
         $base = rtrim((string) config('app.url'), '/').'/best-of/'.$month;
         $version = $published ? $this->rankings->imageVersion($ranking) : null;
@@ -149,7 +149,7 @@ class MonthlyRankingController extends Controller
             'status' => $published ? 'published' : 'draft',
             'published_at' => $ranking?->published_at?->toIso8601String(),
             'month_ended' => MonthlyRankingService::hasEnded($month),
-            'entries' => $entries->map(MonthlyRankingService::present(...))->all(),
+            ...MonthlyRankingService::presentLists($lists),
             'excluded' => $excluded->map(fn (PortfolioItem $item) => ['id' => $item->ulid, 'caption' => $item->caption, 'supplier' => $item->supplier?->name])->values()->all(),
             'public_url' => $published ? $base : null,
             // The link to post: its ref counts clicks through to a supplier as share visits.

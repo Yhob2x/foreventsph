@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** One frozen place in a published "Best of the month". */
-#[Fillable(['portfolio_item_id', 'supplier_id', 'rank', 'appreciations_in_month'])]
+/** One frozen place in a published "Best of the month": in a category's list, or in the overall list when it has no category. */
+#[Fillable(['portfolio_item_id', 'supplier_id', 'supplier_category_id', 'rank', 'appreciations_in_month'])]
 class MonthlyRankingEntry extends Model
 {
     protected function casts(): array

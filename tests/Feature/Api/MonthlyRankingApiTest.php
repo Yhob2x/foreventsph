@@ -6,6 +6,8 @@ use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\MonthlyRanking;
 use App\Models\PortfolioItem;
+use App\Models\Supplier;
+use App\Models\SupplierCategory;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -198,6 +200,104 @@ class MonthlyRankingApiTest extends TestCase
         $post('publish');
         $this->assertSame([], $new($members[0]));
         $this->assertCount(2, $new($members[1]));
+    }
+
+    /** A public supplier whose first category is not photography. */
+    private function supplierIn(string $slug): Supplier
+    {
+        $supplier = $this->publicSupplier();
+        $supplier->categories()->updateExistingPivot(SupplierCategory::where('slug', 'photography')->firstOrFail()->id, ['sort_order' => 1]);
+        $supplier->categories()->attach(SupplierCategory::where('slug', $slug)->firstOrFail()->id, ['is_primary' => false, 'sort_order' => 0]);
+
+        return $supplier;
+    }
+
+    private function categoryRanks($response, string $path): array
+    {
+        return collect($response->json($path))->mapWithKeys(fn ($c) => [$c['slug'] => array_map(fn ($e) => [$e['rank'], $e['id']], $c['entries'])])->all();
+    }
+
+    public function test_categories_get_their_own_list_when_three_suppliers_have_appreciated_work(): void
+    {
+        // Photography fills the whole top 10.
+        $photographers = [];
+        foreach (range(1, 5) as $i) {
+            $supplier = $this->publicSupplier();
+            $photographers[$i] = [$this->publicPhoto($supplier), $this->publicPhoto($supplier)];
+            $this->appreciate($photographers[$i][0], 10 + $i);
+            $this->appreciate($photographers[$i][1], 10);
+        }
+        $caterers = [];
+        foreach ([4, 3, 2, 1] as $i => $count) {
+            $caterers[$i] = $this->publicPhoto($this->supplierIn('catering'));
+            $this->appreciate($caterers[$i], $count);
+        }
+        $second = $this->publicPhoto($caterers[0]->supplier); // one place per supplier
+        $this->appreciate($second, 3);
+        // Two suppliers are too few for a list.
+        $this->appreciate($this->publicPhoto($this->supplierIn('venues')), 5);
+        $this->appreciate($this->publicPhoto($this->supplierIn('venues')), 5);
+        $member = $this->memberOf($caterers[1]->supplier);
+        $both = $this->memberOf($photographers[5][0]->supplier);
+        $none = $this->memberOf($caterers[3]->supplier);
+
+        $url = '/api/v1/admin/monthly-rankings/2026-12';
+        $expected = [
+            'photography' => [[1, $photographers[5][0]->ulid], [2, $photographers[4][0]->ulid], [3, $photographers[3][0]->ulid]],
+            'catering' => [[1, $caterers[0]->ulid], [2, $caterers[1]->ulid], [3, $caterers[2]->ulid]],
+        ];
+        $this->assertEquals($expected, $this->categoryRanks($this->actingAs($this->admin)->getJson($url)->assertOk()->assertJsonCount(10, 'data.entries'), 'data.categories'));
+
+        // Published: frozen, and the overall list is still only the top 10.
+        $this->actingAs($this->admin)->postJson("{$url}/publish")->assertOk();
+        $this->appreciate($caterers[3], 9);
+        $this->assertEquals($expected, $this->categoryRanks($this->actingAs($this->admin)->getJson($url)->assertJsonCount(10, 'data.entries'), 'data.categories'));
+        $this->get('/best-of/2026-12')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('entries', 10)->has('categories', 2)
+            ->where('categories', fn ($categories) => collect($categories)->firstWhere('slug', 'catering')['entries'][1]['id'] === $caterers[1]->ulid));
+
+        $this->assertSame('Your work is #2 in Catering, Best of December 2026', $member->notifications()->sole()->data['title']);
+        $this->assertSame('Your work is #1 in Best of December 2026', $both->notifications()->sole()->data['title']);
+        $this->assertStringContainsString('Also #1 in Photography.', $both->notifications()->sole()->data['body']);
+        $this->assertSame(0, $none->notifications()->count());
+
+        // A photo hidden later leaves the list; the others keep their place.
+        $caterers[0]->forceFill(['visibility' => 'hidden'])->save();
+        $this->assertSame([[2, $caterers[1]->ulid], [3, $caterers[2]->ulid]],
+            $this->categoryRanks($this->actingAs($this->admin)->getJson($url), 'data.categories')['catering']);
+
+        // Everyone on any list is told of a take-down, once, and of the next version.
+        $member->notifications()->delete();
+        $both->notifications()->delete();
+        $this->actingAs($this->admin)->postJson("{$url}/unpublish", ['reason' => 'Wrong photo on the list'])->assertOk();
+        $this->assertSame('ranking.taken_down', $member->notifications()->sole()->data['type']);
+        $this->assertSame('ranking.taken_down', $both->notifications()->sole()->data['type']);
+        $member->notifications()->delete();
+        $this->actingAs($this->admin)->postJson("{$url}/items/{$caterers[1]->ulid}/exclude", ['reason' => 'Not their own photo'])->assertOk();
+        $this->actingAs($this->admin)->postJson("{$url}/publish")->assertOk();
+        $this->assertSame(['ranking.photo_left_out', 'ranking.place_lost'], $member->notifications()->get()->pluck('data.type')->sort()->values()->all());
+        // The corrected list is counted again, with the late appreciations and without the hidden and the excluded photo.
+        $this->assertSame([[1, $caterers[3]->ulid], [2, $second->ulid], [3, $caterers[2]->ulid]],
+            $this->categoryRanks($this->actingAs($this->admin)->getJson($url), 'data.categories')['catering']);
+    }
+
+    public function test_a_category_on_a_published_list_cannot_be_deleted(): void
+    {
+        foreach (range(1, 3) as $i) {
+            $this->appreciate($this->publicPhoto($this->supplierIn('catering')), $i);
+        }
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/monthly-rankings/2026-12/publish')->assertOk();
+        $catering = SupplierCategory::where('slug', 'catering')->firstOrFail();
+        DB::table('supplier_category_assignments')->where('supplier_category_id', $catering->id)->delete();
+
+        $this->actingAs($this->admin)->deleteJson("/api/v1/admin/categories/{$catering->slug}")->assertStatus(409);
+        $this->assertModelExists($catering);
+
+        // Deactivated instead: its list is no longer shown.
+        $url = '/api/v1/admin/monthly-rankings/2026-12';
+        $this->actingAs($this->admin)->getJson($url)->assertJsonCount(1, 'data.categories');
+        $catering->update(['is_active' => false]);
+        $this->actingAs($this->admin)->getJson($url)->assertJsonCount(0, 'data.categories')->assertJsonCount(3, 'data.entries');
     }
 
     public function test_month_that_has_not_ended_or_has_no_work_cannot_be_published(): void
