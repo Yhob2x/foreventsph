@@ -30,6 +30,7 @@ describe('routing and layout', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'About foreventsPh' })).toBeInTheDocument()
     expect(screen.getByText(/does not take bookings or payments/)).toBeInTheDocument()
     expect(screen.getByText(/not a guarantee of service quality/)).toBeInTheDocument()
+    expect(screen.getByText(/that supplier sees the contact details you enter/)).toBeInTheDocument()
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Explore suppliers' })).toHaveAttribute('href', '/?view=suppliers')
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'List your business' })).toHaveAttribute('href', '/supplier/register')
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'About' })).toBeInTheDocument()

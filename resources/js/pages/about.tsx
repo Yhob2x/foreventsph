@@ -13,18 +13,18 @@ const CUSTOMER_STEPS = [
 ]
 const SUPPLIER_STEPS = [
   { title: 'Sign in with Google', text: 'Create your business profile with your categories, service areas and Facebook Page.' },
-  { title: 'Show your best work', text: 'Add photos, albums, services and packages, so customers see what you do.' },
+  { title: 'Show your best work', text: 'Add photos, albums, services and packages.' },
   { title: 'Get published', text: 'An admin checks your profile before customers can see it. You can also apply for the Verified badge.' },
   { title: 'Receive inquiries and leads', text: 'Answer customers, send proposals and see how many people view your profile.' },
 ]
 
 const PROMISES: { icon: ComponentType<SVGProps<SVGSVGElement>>; title: string; text: string }[] = [
   // BR-021, BR-026
-  { icon: BadgeCheckIcon, title: 'What “Verified” means', text: 'foreventsPh reviewed proof that this business actively provides event services. This is not a guarantee of service quality. The Verified badge is never sold.' },
+  { icon: BadgeCheckIcon, title: 'What “Verified” means', text: 'We checked proof that the business really provides event services. This is not a guarantee of service quality. The Verified badge is never sold.' },
   // BR-170, BR-171
-  { icon: LockIcon, title: 'Your contact details stay private', text: 'Suppliers who get your event request do not see your name, phone or email. A supplier sees them only when you accept their proposal or choose to share them.' },
+  { icon: LockIcon, title: 'Who sees your contact details', text: 'When you send an inquiry, that supplier sees the contact details you enter. When you post an event request, suppliers do not see your name, phone or email until you accept their proposal or choose to share them.' },
   // BR-250, BR-251
-  { icon: MegaphoneIcon, title: 'Paid places are labeled', text: 'A paid place always carries a label such as “Featured”. It never changes the order of the normal results.' },
+  { icon: MegaphoneIcon, title: 'Paid spots are labeled', text: 'Suppliers can pay for a featured spot. We always label it, and it never changes the order of the normal results.' },
   // BR-185
   { icon: WalletIcon, title: 'You deal directly with the supplier', text: 'foreventsPh does not take bookings or payments. Confirm the price, date and payment with the supplier.' },
 ]
@@ -33,8 +33,8 @@ const QUESTIONS = [
   { q: 'Is it free for customers?', a: 'Yes. Browsing, sending inquiries and posting event requests are free. You pay the supplier for their service, not foreventsPh.' },
   { q: 'Do I need an account?', a: 'Not to browse or send an inquiry. You need one to save suppliers, post an event request and compare proposals.' },
   // BR-110
-  { q: 'What does it cost to list a business?', a: 'You can start on the Free plan, and every plan receives customer inquiries. Paid plans add room for more photos and extra tools.' },
-  { q: 'Which places do you cover?', a: 'City of Kabankalan first. Other cities and towns in Negros follow.' },
+  { q: 'What does it cost to list a business?', a: 'You can start on the Free plan, and every plan receives customer inquiries. Paid plans give you more photos and extra tools.' },
+  { q: 'Which places do you cover?', a: 'We are starting in City of Kabankalan. Other cities and towns in Negros will follow.' },
 ]
 
 function Steps({ id, title, steps, action }: { id: string; title: string; steps: { title: string; text: string }[]; action: { href: string; label: string; primary?: boolean } }) {
