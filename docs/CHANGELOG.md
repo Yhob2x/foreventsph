@@ -2,6 +2,10 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - A fuller About page
+
+- `/about` explains how foreventsPh works in four steps for customers and four for businesses, what "Verified" and "Featured" mean, who sees contact details, and answers common questions. The wording follows the business rules; the owner reviews it before launch. No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - The Team page is removed
 
 - Suppliers have no Team page or tab any more (owner decision), so nobody can invite editors in the app. The plan comparison and plan notices no longer mention team size. No business had an editor or a waiting invite.
