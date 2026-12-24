@@ -101,7 +101,7 @@ class InquiryController extends Controller
             }
 
             // Closing works from any open status, in one step. It never sets "responded": that would tell
-            // the sender the supplier replied, and it counts toward the response rate.
+            // the sender the supplier replied.
             $allowed = match ($current) {
                 InquiryStatus::New => [InquiryStatus::Viewed, InquiryStatus::Closed],
                 InquiryStatus::Viewed => [InquiryStatus::Responded, InquiryStatus::Closed],

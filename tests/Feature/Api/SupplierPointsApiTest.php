@@ -140,7 +140,7 @@ class SupplierPointsApiTest extends TestCase
         $this->work('2026-12-22 09:00', 'hidden');
         $this->supplier->forceFill(['completeness_score' => 100, 'verification_status' => VerificationStatus::Verified, 'verified_at' => now()])->saveQuietly();
         $this->inquiry('2026-12-21 09:00', '2026-12-21 20:00', reply: '2026-12-21 19:00');
-        $this->inquiry('2026-12-21 09:00', '2026-12-23 08:00');
+        $this->inquiry('2026-12-21 09:00', null, reply: '2026-12-23 08:00');
         $this->inquiry('2026-12-21 09:00', null);
         $this->inquiry('2026-12-21 09:00', '2026-12-21 10:00', spam: true);
         $this->lead(1, ['sent']);
@@ -280,9 +280,9 @@ class SupplierPointsApiTest extends TestCase
         $this->assertSame(5, (int) SupplierPointEvent::sum('points'));
     }
 
-    public function test_fast_inquiry_points_need_a_real_reply_in_messages(): void
+    public function test_inquiry_points_need_a_real_reply_in_messages(): void
     {
-        // Button only, clicked within the hour: answered, not fast.
+        // Button only: nothing on foreventsPh shows a reply, so it earns nothing.
         $this->inquiry('2026-12-21 09:00', '2026-12-21 10:00');
         // Messages reply within 24 hours: fast.
         $this->inquiry('2026-12-21 09:00', null, reply: '2026-12-22 08:59');
@@ -298,7 +298,7 @@ class SupplierPointsApiTest extends TestCase
         $this->award();
         $this->award();
 
-        $this->assertEquals(['inquiry_answered_fast' => 10, 'inquiry_answered' => 10], $this->byKind());
+        $this->assertEquals(['inquiry_answered_fast' => 10, 'inquiry_answered' => 5], $this->byKind());
     }
 
     public function test_inquiries_from_the_business_itself_earn_nothing(): void
@@ -351,7 +351,7 @@ class SupplierPointsApiTest extends TestCase
         // past week is not banked.
         $this->work('2026-11-02 09:00', 'hidden')->forceFill(['visibility' => 'visible'])->saveQuietly();
         $this->supplier->forceFill(['verification_status' => VerificationStatus::Verified, 'verified_at' => Carbon::parse('2026-11-01')])->saveQuietly();
-        $this->inquiry('2026-11-01 09:00', '2026-11-01 10:00');
+        $this->inquiry('2026-11-01 09:00', null, reply: '2026-11-03 10:00');
         $this->service('Old')->forceFill(['updated_at' => Carbon::parse('2026-11-01')])->saveQuietly();
         $this->award();
 

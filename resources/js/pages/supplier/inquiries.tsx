@@ -75,7 +75,7 @@ export function SupplierInquiriesPage() {
   const [spam, setSpam] = useState<SupplierInquiry | null>(null)
   const update = useMutation({
     mutationFn: async ({ inquiry, status, outcome, replied }: { inquiry: SupplierInquiry; status: SupplierInquiry['status']; outcome?: SupplierInquiry['outcome']; replied?: boolean }) => {
-      // A reply counts toward the response rate and tells the customer, so record it before closing.
+      // "Responded" tells the customer, so record it before closing.
       if (replied && inquiry.status !== 'responded') {
         if (inquiry.status === 'new') await updateInquiryStatus(active!.id, inquiry.id, 'viewed')
         await updateInquiryStatus(active!.id, inquiry.id, 'responded')
@@ -202,7 +202,10 @@ export function SupplierInquiriesPage() {
 
                   {item.thread
                     ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only} />
-                    : <p className="mt-4 text-sm text-muted-foreground">Sent without an account, so reply by phone, email or Messenger.</p>}
+                    : <p className="mt-4 text-sm text-muted-foreground">Sent without an account, so reply by phone, email or Messenger. It does not affect your response rate.</p>}
+                  {item.thread?.can_send && (
+                    <p className="mt-3 text-sm text-muted-foreground">Only a reply in Messages counts toward your response rate. If you answered in Messenger or by phone, send a short reply here too. Do it before you close the inquiry.</p>
+                  )}
 
                   {isClosing && (
                     <fieldset className="mt-5 rounded-md border border-border p-4">

@@ -22,7 +22,7 @@ const WHY: Record<string, string> = {
   verified: 'Tells customers an admin checked that your business is real.',
   days_published: 'Comes with time on foreventsPh. Nothing to do.',
   works: 'Your work is the first thing customers look at.',
-  response_rate: 'Counts once enough customers have written to you.',
+  response_rate: 'Counts replies in Messages and proposals you sent. Inquiries from guests are left out.',
   active: 'A recent edit or new photo shows customers you are open for events.',
 }
 

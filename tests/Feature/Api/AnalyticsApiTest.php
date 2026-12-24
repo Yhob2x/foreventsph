@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\EventRequestStatus;
 use App\Enums\InquiryOutcome;
 use App\Enums\InquiryStatus;
+use App\Enums\UserStatus;
 use App\Models\ConsentText;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
@@ -46,16 +47,24 @@ class AnalyticsApiTest extends TestCase
         ]);
     }
 
-    private function inquiry(Supplier $supplier, InquiryStatus $status = InquiryStatus::New, array $attributes = []): void
+    /** From a signed-in customer, unless customer_user_id says otherwise; $replyAt adds a supplier message in the thread. */
+    private function inquiry(Supplier $supplier, InquiryStatus $status = InquiryStatus::New, array $attributes = [], ?Carbon $replyAt = null): SupplierInquiry
     {
         $consent = ConsentText::firstOrCreate(['consent_key' => 'direct_inquiry', 'version' => '9.9'], [
             'body' => 'I agree.', 'body_sha256' => hash('sha256', 'I agree.'), 'effective_at' => now(),
         ]);
-        (new SupplierInquiry)->forceFill(array_merge([
-            'supplier_id' => $supplier->id, 'contact_name' => 'Secret Inquirer', 'contact_email' => 'inquirer-secret@example.test',
+        $inquiry = (new SupplierInquiry)->forceFill(array_merge([
+            'supplier_id' => $supplier->id, 'customer_user_id' => $this->customer->id, 'contact_name' => 'Secret Inquirer', 'contact_email' => 'inquirer-secret@example.test',
             'message' => 'Hello', 'status' => $status, 'consent_text_id' => $consent->id, 'consent_given_at' => now(),
             'responded_at' => in_array($status, [InquiryStatus::Responded], true) ? now() : null,
-        ], $attributes))->save();
+        ], $attributes));
+        $inquiry->save();
+        if ($replyAt !== null) {
+            DB::table('inquiry_messages')->insert(['ulid' => strtolower((string) Str::ulid()), 'supplier_inquiry_id' => $inquiry->id,
+                'sender_role' => 'supplier', 'body' => 'We are free that day.', 'created_at' => $replyAt, 'updated_at' => $replyAt]);
+        }
+
+        return $inquiry;
     }
 
     private function proposal(LeadDistribution $lead, array $attributes = []): void
@@ -113,12 +122,12 @@ class AnalyticsApiTest extends TestCase
     public function test_response_rate_formula_and_minimum_sample(): void
     {
         $supplier = $this->supplier('Rate Studio');
-        $this->inquiry($supplier, InquiryStatus::Responded);
-        $this->inquiry($supplier, InquiryStatus::Closed, ['responded_at' => now()]); // closed after responding
-        $this->inquiry($supplier, InquiryStatus::Closed); // closed without responding
-        $this->inquiry($supplier, InquiryStatus::New, ['is_spam_flagged' => true]); // spam: not in the sample
-        $this->inquiry($supplier, InquiryStatus::Responded, ['outcome' => InquiryOutcome::Spam]);
-        $this->inquiry($supplier, InquiryStatus::Responded, ['created_at' => now()->subDays(91)]); // outside 90 days
+        $this->inquiry($supplier, InquiryStatus::Viewed, replyAt: now());
+        $this->inquiry($supplier, InquiryStatus::Closed, replyAt: now()); // closed after replying
+        $this->inquiry($supplier, InquiryStatus::Closed); // closed without replying
+        $this->inquiry($supplier, InquiryStatus::New, ['is_spam_flagged' => true], now()); // spam: not in the sample
+        $this->inquiry($supplier, InquiryStatus::Responded, ['outcome' => InquiryOutcome::Spam], now());
+        $this->inquiry($supplier, InquiryStatus::Responded, ['created_at' => now()->subDays(91)], now()); // outside 90 days
 
         $this->refresh();
         $fresh = $supplier->fresh();
@@ -135,6 +144,33 @@ class AnalyticsApiTest extends TestCase
         $fresh = $supplier->fresh();
         $this->assertSame(5, (int) $fresh->response_sample);
         $this->assertEqualsWithDelta(0.6, (float) $fresh->response_rate, 0.0001);
+    }
+
+    /** Integrity audit O-03: only what foreventsPh can see counts, and only where a reply in Messages was possible. */
+    public function test_marking_responded_never_counts_and_inquiries_without_a_thread_are_left_out(): void
+    {
+        $supplier = $this->supplier('Rate Studio');
+        $rate = fn (): ?array => ResponseRate::bySupplier(now()->subDays(ResponseRate::WINDOW_DAYS))[$supplier->id] ?? null;
+
+        // Guests cannot be answered in Messages, whatever the supplier marked.
+        $this->inquiry($supplier, InquiryStatus::New, ['customer_user_id' => null]);
+        $this->inquiry($supplier, InquiryStatus::Responded, ['customer_user_id' => null, 'contact_email' => null]);
+        $this->assertNull($rate());
+
+        // The button alone: received, not answered.
+        $this->inquiry($supplier, InquiryStatus::Responded);
+        $this->assertSame(['sample' => 1, 'responded' => 0], $rate());
+
+        $answered = $this->inquiry($supplier, InquiryStatus::Viewed, replyAt: now());
+        $this->assertSame(['sample' => 2, 'responded' => 1], $rate());
+
+        // The customer's account is closed or suspended: unanswered inquiries can no longer be answered; the answered one stays.
+        foreach ([UserStatus::Deactivated, UserStatus::Suspended] as $status) {
+            $this->customer->forceFill(['status' => $status])->save();
+            $this->assertSame(['sample' => 1, 'responded' => 1], $rate(), $status->value);
+        }
+        $answered->forceFill(['customer_user_id' => null])->save(); // purged after 30 days
+        $this->assertSame(['sample' => 1, 'responded' => 1], $rate());
     }
 
     public function test_leads_from_requests_marked_spam_are_left_out_of_the_response_rate(): void
@@ -158,12 +194,12 @@ class AnalyticsApiTest extends TestCase
 
         // Below the minimum the nightly job stores no rate: order unchanged.
         foreach (range(1, 4) as $i) {
-            $this->inquiry($quiet, InquiryStatus::Responded);
+            $this->inquiry($quiet, InquiryStatus::Viewed, replyAt: now());
         }
         $this->refresh();
         $this->getJson('/api/v1/suppliers')->assertJsonPath('data.0.name', 'Active Studio');
 
-        $this->inquiry($quiet, InquiryStatus::Responded);
+        $this->inquiry($quiet, InquiryStatus::Viewed, replyAt: now());
         $this->refresh();
         $this->assertSame(1.0, (float) $quiet->fresh()->response_rate);
         $this->getJson('/api/v1/suppliers')->assertJsonPath('data.0.name', 'Quiet Studio');
@@ -272,9 +308,9 @@ class AnalyticsApiTest extends TestCase
         $verified = $this->supplier('Verified Studio', ['created_at' => now()->subDays(4), 'published_at' => now()->subDay(), 'completeness_score' => 80]);
         $this->supplier('Unverified Studio', ['verification_status' => 'not_submitted', 'created_at' => now()->subDays(2), 'published_at' => now()->subDay(), 'completeness_score' => 40]);
         $this->views($verified, 12);
-        $this->inquiry($verified, InquiryStatus::Responded, ['created_at' => now()->subHours(2), 'responded_at' => now(), 'outcome' => InquiryOutcome::Booked]);
+        $this->inquiry($verified, InquiryStatus::Responded, ['created_at' => now()->subHours(2), 'responded_at' => now()->subHour(), 'outcome' => InquiryOutcome::Booked], now());
         $this->inquiry($verified);
-        $this->inquiry($verified);
+        $this->inquiry($verified, InquiryStatus::Responded, ['responded_at' => now()->addDay()]); // marked only: no reply, no response time
         $this->inquiry($verified, InquiryStatus::New, ['is_spam_flagged' => true]);
         $request = $this->submit(); // one matched request (the verified supplier only: unverified are not matched)
         $this->assertSame(1, LeadDistribution::where('event_request_id', $request->id)->count());
@@ -295,7 +331,7 @@ class AnalyticsApiTest extends TestCase
         $this->assertSame(1, $demand['event_requests']);
         $this->assertSame([['month' => LocalDate::now()->format('Y-m'), 'inquiries' => 3, 'event_requests' => 1]], $demand['by_month']);
         $this->assertEquals(1.0, $demand['matched_suppliers_per_request']['value']);
-        // 1 responded inquiry of 3 + 0 of 1 lead = 1/4: below the minimum sample of 5.
+        // 1 inquiry answered in Messages of 3 + 0 of 1 lead = 1/4: below the minimum sample of 5.
         $this->assertNull($demand['response_rate']['value']);
         $this->assertSame(4, $demand['response_rate']['denominator']);
         $this->assertEquals(2.0, $demand['median_first_response_hours']['value']);
