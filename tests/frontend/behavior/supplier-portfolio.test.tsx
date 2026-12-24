@@ -106,7 +106,7 @@ beforeEach(() => {
   supplier.getEntitlements.mockResolvedValue({
     plan: { code: 'free', name: 'Free' },
     limits: { service_areas: { max: 3, used: 1 }, portfolio_photos: { max: 6, used: 1 } },
-    features: { analytics_level: 'basic', featured_eligible: false, inquiries_direct: true, leads_matching: false },
+    features: { analytics_level: 'basic', featured_eligible: false, leads_matching: false },
   })
   portfolio.getPortfolio.mockResolvedValue([photo])
   portfolio.uploadPortfolioImage.mockResolvedValue(photo)
@@ -135,7 +135,7 @@ describe('supplier portfolio', () => {
     supplier.getEntitlements.mockResolvedValue({
       plan: { code: 'free', name: 'Free' },
       limits: { service_areas: { max: 3, used: 1 }, portfolio_photos: { max: 6, used: 6 } },
-      features: { analytics_level: 'basic', featured_eligible: false, inquiries_direct: true, leads_matching: false },
+      features: { analytics_level: 'basic', featured_eligible: false, leads_matching: false },
     })
     renderRoute('/supplier/test-supplier/photos')
 

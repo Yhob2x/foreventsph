@@ -36,7 +36,7 @@ class EntitlementServiceTest extends TestCase
     {
         $this->assertSame(12, $this->entitlements->limit($this->supplier, 'portfolio.max_photos'));
         $this->assertSame(3, $this->entitlements->limit($this->supplier, 'service_areas.max'));
-        $this->assertTrue($this->entitlements->allows($this->supplier, 'inquiries.direct'));
+        $this->assertTrue($this->entitlements->allows($this->supplier, 'leads.matching'));
         $this->assertFalse($this->entitlements->allows($this->supplier, 'featured.eligible'));
         $this->assertSame('basic', $this->entitlements->value($this->supplier, 'analytics.level'));
     }

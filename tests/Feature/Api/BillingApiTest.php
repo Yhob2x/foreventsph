@@ -19,6 +19,7 @@ use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 use Tests\Concerns\PublicPortfolioFixtures;
@@ -440,6 +441,22 @@ class BillingApiTest extends TestCase
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/free', ['price_monthly' => 10])->assertUnprocessable();
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/billing-settings', ['payment_instructions' => 'BDO 1234 (test)', 'subscription_grace_days' => 3])->assertOk()
             ->assertJsonPath('data.settings.payment_instructions', 'BDO 1234 (test)')->assertJsonPath('data.settings.subscription_grace_days', 3);
+    }
+
+    /** O-13: direct inquiries are open on every plan (BR-110), so there is no switch for them. */
+    public function test_direct_inquiries_are_not_a_plan_setting(): void
+    {
+        $migration = require database_path('migrations/2026_12_25_100000_remove_direct_inquiries_plan_feature.php');
+        $limits = fn (): array => DB::table('subscription_limits')->orderBy('subscription_plan_id')->orderBy('subscription_feature_id')->get(['subscription_plan_id', 'subscription_feature_id', 'value'])->map(fn ($l) => (array) $l)->all();
+        $before = $limits();
+        $migration->down();
+        $this->assertCount(count($before) + 3, $limits()); // an install from before: one value per plan
+        $migration->up();
+        $this->assertSame($before, $limits());
+
+        $features = $this->actingAs($this->admin)->getJson('/api/v1/admin/plans')->assertOk()->json('data.features');
+        $this->assertNotContains('inquiries.direct', array_column($features, 'key'));
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/free', ['limits' => ['inquiries.direct' => 'false']])->assertUnprocessable();
     }
 
     public function test_deleting_the_business_ends_its_plan_and_voids_a_waiting_payment_but_keeps_history(): void
