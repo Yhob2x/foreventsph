@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Loading shapes on every page (branch `skeleton-loading`)
+
+- While a page loads, it shows grey shapes in the layout of the content that is coming, with a soft moving light. Before, many pages showed one line of text and then jumped. With reduced motion on, the shapes stand still.
+- A new page, sort or filter keeps the earlier results on screen, dimmed, until the next ones arrive. Results of one business never show under another.
+- A failed refresh no longer removes what is already on screen. Failed loads offer **Try again**, now also in topics, the supplier welcome page, the notification menu and the admin matching limits.
+- The team invite page called every error an invalid link. Now only a link that really does not exist says so; other errors offer **Try again**.
+- Featured suppliers and Editor's picks load beside the supplier results and appear together with them. If they fail or hang, the results show without them after a short wait. Labels and order are unchanged.
+- Photos that cannot load show a quiet grey block on more pages.
+- Until the scripts arrive, a page shows its top bar instead of a blank screen, and after 10 seconds a message with a link to reload.
+- The footer appears together with the content above it.
+- No API change and no migration. The Home, category and location pages get a little more data from the server (`hasPicks`, `category`, `location`). **After pulling:** `npm run build`.
+
 ## 2026-12-25 - "Direct inquiries" is no longer a plan setting (branch `direct-inquiry-entitlement`)
 
 - **O-13:** the plan editor had a "Direct inquiries" switch that did nothing. It is gone. Direct inquiries stay open on every plan, also Free (BR-110, BR-235), exactly as before.

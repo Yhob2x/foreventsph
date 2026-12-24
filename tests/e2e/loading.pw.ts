@@ -30,6 +30,7 @@ for (const [role, path] of PAGES) {
     })
     await page.goto(path)
     await expect(shapes(page).first()).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     await expect(shapes(page)).toHaveCount(0)
     await page.waitForLoadState('networkidle')
     await expect(shapes(page)).toHaveCount(0)

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
  */
 export function Loading({ label, className, children }: { /** Read by screen readers; the shapes are hidden from them. */ label: string; className?: string; children: ReactNode }) {
   return (
-    <div role="status">
+    <div role="status" className="min-w-0">
       <span className="sr-only">{label}</span>
       <div aria-hidden="true" className={className}>{children}</div>
     </div>
