@@ -77,6 +77,18 @@ describe('supplier inquiry inbox', () => {
     expect(screen.queryByRole('button', { name: 'Mark as viewed' })).not.toBeInTheDocument()
   })
 
+  it('says when a linked inquiry is gone and offers the whole list', async () => {
+    const user = userEvent.setup()
+    supplier.getInquiries.mockImplementation(async (_id, query) => (query && 'inquiry' in query && query.inquiry
+      ? { data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } }
+      : { data: [inquiry], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } }))
+    renderRoute('/supplier/test-supplier/inquiries?inquiry=01jgone0000000000000000001')
+    expect(await screen.findByText('This inquiry is no longer available.')).toBeInTheDocument()
+    expect(screen.queryByText('No inquiries yet')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show all inquiries' }))
+    expect(await screen.findByRole('button', { name: /Jamie Customer/ })).toBeInTheDocument()
+  })
+
   it('does not mark an inquiry viewed again', async () => {
     supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     const user = userEvent.setup()

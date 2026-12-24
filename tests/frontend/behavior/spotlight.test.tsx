@@ -66,12 +66,13 @@ describe("Editor's picks", () => {
   it('ends a pick only with a reason', async () => {
     const user = userEvent.setup()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
-    const pick = { id: '01jpick000000000000000001', supplier: { name: 'Lens Studio', slug: 'lens-studio' }, kind: 'supplier_of_the_week' as const, label: 'Supplier of the week', starts_at: '2026-12-20T00:00:00Z', ends_at: '2026-12-31T00:00:00Z' }
+    const pick = { id: '01jpick000000000000000001', supplier: { name: 'Lens Studio', slug: 'lens-studio' }, kind: 'supplier_of_the_week' as const, label: 'Supplier of the week', starts_at: '2026-12-20T00:00:00Z', ends_at: '2026-12-31T00:00:00Z', showing: false }
     vi.mocked(reviewApi.listSpotlight).mockResolvedValue([pick])
     vi.mocked(reviewApi.endSpotlight).mockResolvedValue(pick)
     renderRoute('/admin/best-of')
 
-    await user.click(await screen.findByRole('button', { name: 'End spotlight of Lens Studio' }))
+    expect(await screen.findByText('Not showing')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'End spotlight of Lens Studio' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(/Reason/), 'Supplier asked to stop.')
     await user.click(within(dialog).getByRole('button', { name: 'End now' }))

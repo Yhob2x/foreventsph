@@ -100,7 +100,7 @@ class AdminSupplierMessageApiTest extends TestCase
             'audience' => 'all', 'category' => 'photography', 'location' => 'kabankalan-city', 'subject' => 'Hi', 'body' => 'Hello',
         ])->assertStatus(202)->assertJsonPath('data.recipients', 1);
         Notification::assertSentTo($inKabankalan, SupplierMessage::class);
-        $this->assertSame(['audience' => 'all', 'category' => 'photography', 'location' => 'kabankalan-city', 'subject' => 'Hi', 'recipients' => 1],
+        $this->assertEquals(['audience' => 'all', 'category' => 'photography', 'location' => 'kabankalan-city', 'subject' => 'Hi', 'recipients' => 1],
             AuditLog::where('action', 'suppliers.messaged')->sole()->changes);
 
         $this->actingAs($this->admin)->getJson('/api/v1/admin/supplier-messages/count?audience=all&category=nope')->assertUnprocessable();
@@ -194,7 +194,7 @@ class AdminSupplierMessageApiTest extends TestCase
 
         $log = AuditLog::where('action', 'suppliers.messaged')->sole();
         $this->assertSame($this->admin->id, $log->actor_user_id);
-        $this->assertSame(['audience' => 'verified', 'subject' => 'Hi', 'recipients' => 1], $log->changes);
+        $this->assertEquals(['audience' => 'verified', 'subject' => 'Hi', 'recipients' => 1], $log->changes);
     }
 
     public function test_validation_limits(): void

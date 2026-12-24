@@ -33,7 +33,7 @@ export function ResetPasswordPage() {
 
   const mutation = useMutation({
     mutationFn: (values: ResetPasswordValues) => resetPassword({ token, email, ...values }),
-    onSuccess: () => router.visit('/supplier/login?reset=1', { replace: true }),
+    onSuccess: () => router.visit('/admin/login?reset=1', { replace: true }),
     onError: (error) => {
       const remaining = applyServerErrors(error, setError, ['password', 'password_confirmation'])
       // Token or email problems come back as 422 on fields the form does not show.

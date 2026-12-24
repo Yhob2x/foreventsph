@@ -1,21 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { FadeImage } from '@/components/public/fade-image'
-import { getFeed } from '@/lib/public/feed'
+import type { PublicCategory } from '@/lib/taxonomy/public'
 import { cn } from '@/lib/utils'
 
-/**
- * Category chip with a real portfolio photo behind its name (WP-2.2c, Behance pattern).
- * Shares the onboarding topic-tile query, so the photo is usually cached already.
- */
-export function CategoryChip({ category, to, active }: { category: { slug: string; name: string; published_supplier_count: number }; to: string; active: boolean }) {
-  const preview = useQuery({
-    queryKey: ['topic-preview', category.slug],
-    queryFn: () => getFeed(category.slug, null, { perPage: 3 }),
-    enabled: category.published_supplier_count > 0,
-    staleTime: 300_000,
-  })
-  const photo = preview.data?.data[0]
+/** Category chip with a real portfolio photo behind its name (WP-2.2c, Behance pattern). */
+export function CategoryChip({ category, to, active }: { category: PublicCategory; to: string; active: boolean }) {
+  const photo = category.thumbnail_url
   return (
     <Link
       href={to}
@@ -28,7 +18,7 @@ export function CategoryChip({ category, to, active }: { category: { slug: strin
     >
       {photo && (
         <>
-          <FadeImage src={photo.image.url} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover group-hover:scale-[1.04] [&_svg]:hidden" />
+          <FadeImage src={photo} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover group-hover:scale-[1.04] [&_svg]:hidden" />
           {/* Dark overlay keeps white text above 4.5:1 on any photo. */}
           <span aria-hidden="true" className="absolute inset-0 bg-black/60" />
         </>

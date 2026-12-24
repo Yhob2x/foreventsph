@@ -5,6 +5,7 @@ import { Logo } from '@/components/supplier/album-credits-dialog'
 import { SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
 import { collaborationsKey, getCollaborations, respondCollaboration, type Collaboration } from '@/lib/supplier/collaborators-api'
 
 /**
@@ -43,7 +44,7 @@ export function CollaborationsSection({ businessId }: { businessId: string }) {
 
   return (
     <SectionCard id="portfolio-collaborations" title="Collaborations" description="Albums of other suppliers that credit your business. Accepted credits show on their album and on your profile.">
-      {respond.isError && <div className="mb-3"><FormAlert error={toApiError(respond.error)} /></div>}
+      {respond.isError && <div className="mb-3"><FormAlert error={withFieldMessage(respond.error)} /></div>}
       {pending.length > 0 && (
         <>
           <h3 className="mb-2 text-sm font-semibold">Invitations</h3>

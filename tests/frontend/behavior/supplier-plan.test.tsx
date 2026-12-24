@@ -33,10 +33,10 @@ const ID = '01jfake0000000000000000001'
 
 // Synthetic plans for tests only.
 const offer = (code: string, overrides: Partial<PlanOffer> = {}): PlanOffer => ({
-  code, name: code[0].toUpperCase() + code.slice(1), description: null, price_monthly: '0.00', price_annual: null, is_default: false, is_current: false,
+  code, name: code[0].toUpperCase() + code.slice(1), description: null, price_monthly: '0.00', price_annual: null, is_default: false, is_current: false, offered: true,
   limits: { portfolio_photos: 12, service_areas: 1, analytics_level: 'basic', featured_eligible: false }, ...overrides,
 })
-const free = offer('free', { is_default: true, is_current: true })
+const free = offer('free', { is_default: true, is_current: true, offered: false })
 const pro = offer('pro', { price_monthly: '199.00', price_annual: '1990.00', limits: { portfolio_photos: 50, service_areas: 1, analytics_level: 'standard', featured_eligible: false } })
 const premium = offer('premium', { price_monthly: '399.00', limits: { portfolio_photos: null, service_areas: null, analytics_level: 'advanced', featured_eligible: true } })
 const payment = (overrides: Partial<Payment> = {}): Payment => ({
@@ -62,7 +62,7 @@ describe('Plan tab (WP-4.2)', () => {
     renderRoute('/supplier/test-supplier/plan')
 
     expect(await screen.findByRole('heading', { name: 'Current plan: Free' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
     const proCard = screen.getByRole('heading', { name: 'Pro' }).closest('li')!
     expect(within(proCard).getByText('₱199')).toBeInTheDocument()
     expect(within(proCard).getByText('or ₱1,990 per year — save ₱398')).toBeInTheDocument()
@@ -144,6 +144,9 @@ describe('Plan tab (WP-4.2)', () => {
     expect(screen.getByText('Refunded ₱99.50')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Choose/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Withdraw' }))
+    expect(billing.withdrawPayment).not.toHaveBeenCalled()
+    expect(screen.getByText(/If you already sent the money, keep it/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Yes, withdraw it' }))
     expect(billing.withdrawPayment).toHaveBeenCalledWith(ID, '01jpay00000000000000000001')
   })
 
@@ -163,15 +166,113 @@ describe('Plan tab (WP-4.2)', () => {
     expect(billing.cancelPlan).toHaveBeenCalledWith(ID)
   })
 
+  it('asks nothing by itself once the plan is cancelled, so a second click cannot undo it', async () => {
+    const current = { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00', current_period_start: null, current_period_end: '2027-01-20T15:59:59+00:00', grace_ends_at: null, cancel_at_period_end: false, granted: false }
+    billing.fetchBilling.mockResolvedValueOnce(data({ current })).mockResolvedValue(data({ current: { ...current, cancel_at_period_end: true } }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel plan' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel at period end' }))
+    expect(await screen.findByText('Ends on January 20, 2027')).toBeInTheDocument()
+    expect(screen.getByText('Cancelled. Your plan stays active until this period ends.')).toHaveAttribute('role', 'status')
+    expect(screen.getByRole('heading', { name: 'Current plan: Free' })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Yes, keep it' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Keep my plan' })).toBeInTheDocument()
+  })
+
+  it('renews at the interval and price already paid for, and warns when another interval replaces the plan', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'annual', price_amount: '1500.00', current_period_start: null, current_period_end: '2027-01-20T15:59:59+00:00', grace_ends_at: null, cancel_at_period_end: false, granted: false },
+      plans: [offer('free', { is_default: true }), { ...pro, is_current: true }, premium],
+    }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    await user.click(await screen.findByRole('button', { name: 'Pay to renew' }))
+    const dialog = screen.getByRole('dialog', { name: 'Renew Pro' })
+    expect(within(dialog).getByLabelText('1 year, ₱1,500')).toBeChecked()
+    expect(within(dialog).getByText('₱1,500', { selector: 'span' })).toBeInTheDocument()
+    expect(within(dialog).getByText('When foreventsPh confirms your payment, your plan is extended from January 20, 2027.')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByLabelText('1 month, ₱199'))
+    expect(screen.getByRole('dialog', { name: 'Pay for Pro' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('This replaces your current plan when foreventsPh confirms your payment. Any time still left then, up to January 20, 2027, is lost.')
+    expect(within(dialog).getByText('₱199', { selector: 'span' })).toBeInTheDocument()
+  })
+
+  it('does not call paying for a plan given by foreventsPh a renewal', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      current: { ...{ id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'annual', price_amount: '1500.00', current_period_start: null, current_period_end: '2027-01-20T15:59:59+00:00', grace_ends_at: null, cancel_at_period_end: false, granted: false }, price_amount: '0.00', granted: true },
+      plans: [offer('free', { is_default: true }), { ...pro, is_current: true }, premium],
+    }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    await user.click(await screen.findByRole('button', { name: 'Pay for Pro' }))
+    const dialog = screen.getByRole('dialog', { name: 'Pay for Pro' })
+    expect(within(dialog).getByText('₱1,990', { selector: 'span' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('This replaces your current plan when foreventsPh confirms your payment.')
+  })
+
+  it('shows no Pay button on a current plan that is not on sale, and says why', async () => {
+    billing.fetchBilling.mockResolvedValue(data({ plans: [offer('free', { is_default: true, offered: false }), { ...pro, is_current: true, offered: false }, premium] }))
+    renderRoute('/supplier/test-supplier/plan')
+
+    expect(await screen.findByText('This plan is not on sale, so you cannot pay for it or renew it.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /renew|Pay for/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose Premium' })).toBeInTheDocument()
+  })
+
+  it('moves the focus into the confirm step and back to its button', async () => {
+    billing.fetchBilling.mockResolvedValue(data({ pending_payment: payment() }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    const withdraw = await screen.findByRole('button', { name: 'Withdraw' })
+    expect(withdraw).not.toHaveFocus()
+    await user.click(withdraw)
+    const keep = screen.getByRole('button', { name: 'Keep it' })
+    expect(keep).toHaveFocus()
+    expect(keep).toHaveAccessibleDescription(/Withdraw this payment\?/)
+    await user.click(keep)
+    expect(screen.getByRole('button', { name: 'Withdraw' })).toHaveFocus()
+    expect(billing.withdrawPayment).not.toHaveBeenCalled()
+  })
+
+  it('keeps an open checkout when a background refresh fails', async () => {
+    billing.fetchBilling.mockResolvedValueOnce(data()).mockRejectedValue(new ApiError({ message: 'Server error.', status: 500, code: 'SERVER_ERROR' }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+    await user.click(await screen.findByRole('button', { name: 'Choose Pro' }))
+    await user.type(screen.getByLabelText('Reference number'), 'REF-1')
+    window.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(billing.fetchBilling).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByText('Server error.')).not.toBeInTheDocument())
+    expect(screen.getByLabelText('Reference number')).toHaveValue('REF-1')
+  })
+
   it('says when a granted plan or a renewal deadline applies', async () => {
     billing.fetchBilling.mockResolvedValue(data({
       current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'past_due', billing_interval: 'monthly', price_amount: '0.00', current_period_start: null, current_period_end: '2026-12-20T15:59:59+00:00', grace_ends_at: '2026-12-27T15:59:59+00:00', cancel_at_period_end: false, granted: true },
+      plans: [free, { ...pro, is_current: true }].map((plan) => ({ ...plan, is_current: plan.code === 'pro' })),
     }))
     renderRoute('/supplier/test-supplier/plan')
 
     expect(await screen.findByText('Given by foreventsPh')).toBeInTheDocument()
     expect(screen.getByText('Renew by December 27, 2026')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel plan' })).not.toBeInTheDocument()
+  })
+
+  it('does not ask to renew a plan that is off sale', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'past_due', billing_interval: 'monthly', price_amount: '199.00', current_period_start: null, current_period_end: '2026-12-20T15:59:59+00:00', grace_ends_at: '2026-12-27T15:59:59+00:00', cancel_at_period_end: false, granted: false },
+      plans: [{ ...free, is_current: false }, { ...pro, is_current: true, offered: false }],
+    }))
+    renderRoute('/supplier/test-supplier/plan')
+    expect(await screen.findByText('Ends on December 27, 2026')).toBeInTheDocument()
+    expect(screen.queryByText(/Renew by/)).not.toBeInTheDocument()
   })
 })
 

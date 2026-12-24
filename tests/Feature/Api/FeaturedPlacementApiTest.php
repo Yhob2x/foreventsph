@@ -2,14 +2,19 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\AuditLog;
+use App\Models\FeaturedPlacement;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
+use App\Services\Billing\FeaturedPlacementService;
 use App\Services\Billing\SubscriptionService;
+use App\Services\Suppliers\SupplierProfileService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
 
@@ -90,6 +95,79 @@ class FeaturedPlacementApiTest extends TestCase
         $this->place($supplier, ['starts_at' => $start->format('Y-m-d\\TH:i:sP'), 'ends_at' => $start->copy()->addDay()->format('Y-m-d\\TH:i:sP')])->assertCreated()
             ->assertJsonPath('data.starts_at', $start->copy()->utc()->toIso8601String());
         $this->getJson('/api/v1/featured')->assertJsonCount(1, 'data');
+    }
+
+    public function test_ending_in_the_second_it_starts_keeps_a_valid_window(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $id = $this->place($this->premium($this->publicSupplier()), ['starts_at' => now()->toIso8601String()])->assertCreated()->json('data.id');
+        $this->travelTo(now()->addMilliseconds(600));
+        $this->postJson("/api/v1/admin/featured/{$id}/end")->assertOk();
+        $placement = FeaturedPlacement::query()->sole();
+        $this->assertTrue($placement->ends_at->greaterThan($placement->starts_at)); // MySQL refuses an empty window
+    }
+
+    public function test_a_deleted_business_ends_its_placements_frees_them_and_keeps_the_admin_list_open(): void
+    {
+        $this->freezeSecond();
+        $supplier = $this->premium($this->publicSupplier());
+        $this->place($supplier)->assertCreated();
+        $this->place($supplier, ['starts_at' => now()->addDays(10)->toIso8601String(), 'ends_at' => now()->addDays(12)->toIso8601String()])->assertCreated();
+        $long = ['starts_at' => now()->toIso8601String(), 'ends_at' => now()->addDays(20)->toIso8601String()];
+        $this->place($this->premium($this->publicSupplier()), $long)->assertCreated();
+        $waiting = $this->premium($this->publicSupplier());
+        $this->place($waiting, $long)->assertUnprocessable();
+
+        app(SupplierProfileService::class)->delete($supplier, $this->admin);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/featured')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/admin/featured?status=all')->assertOk()->assertJsonCount(3, 'data')->assertJsonFragment(['name' => $supplier->name]);
+        $this->assertSame(2, AuditLog::where('action', 'featured.ended')->count());
+        // Both places, now and in 10 days, are free again.
+        $this->place($waiting, $long)->assertCreated();
+        $this->place($this->premium($this->publicSupplier()), $long)->assertCreated();
+    }
+
+    public function test_a_deleted_business_never_takes_a_public_place_even_with_an_open_placement(): void
+    {
+        $gone = $this->premium($this->publicSupplier());
+        $this->place($gone)->assertCreated();
+        $gone->delete();
+
+        $this->assertCount(0, app(FeaturedPlacementService::class)->live(null, null));
+        $this->getJson('/api/v1/featured')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/featured')->assertOk()
+            ->assertJsonPath('data.0.supplier.name', $gone->name)->assertJsonPath('data.0.showing', false);
+    }
+
+    public function test_the_admin_list_tells_which_placements_do_not_show_without_a_query_per_row(): void
+    {
+        $shown = $this->premium($this->publicSupplier());
+        $lostPlan = $this->premium($this->publicSupplier());
+        $offline = $this->premium($this->publicSupplier());
+        $movedOn = $this->premium($this->publicSupplier());
+        $this->place($shown, ['category' => 'photography'])->assertCreated();
+        $this->place($movedOn, ['category' => 'photography'])->assertCreated();
+        $this->place($lostPlan)->assertCreated();
+        $this->place($offline)->assertCreated();
+        app(SubscriptionService::class)->end($lostPlan->subscriptions()->sole(), $this->admin, 'Test ended');
+        $offline->forceFill(['status' => 'unpublished'])->save();
+        $movedOn->categories()->sync([SupplierCategory::where('slug', 'catering')->sole()->id => ['is_primary' => true, 'sort_order' => 0]]);
+
+        $list = fn () => $this->actingAs($this->admin)->getJson('/api/v1/admin/featured')->assertOk()->json('data');
+        $this->assertEquals([$shown->slug => true, $movedOn->slug => false, $lostPlan->slug => false, $offline->slug => false], array_column(array_map(
+            fn (array $row) => ['slug' => $row['supplier']['slug'], 'showing' => $row['showing']], $list()), 'showing', 'slug'));
+
+        $queries = function () use ($list) {
+            $this->app->forgetScopedInstances(); // a new request starts without cached plans
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $list();
+
+            return count(DB::getQueryLog());
+        };
+        $before = $queries();
+        $this->place($this->premium($this->publicSupplier()))->assertCreated();
+        $this->assertSame($before, $queries());
     }
 
     private function premium(Supplier $supplier): Supplier

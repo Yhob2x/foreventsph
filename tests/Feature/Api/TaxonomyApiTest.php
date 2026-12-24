@@ -205,6 +205,38 @@ class TaxonomyApiTest extends TestCase
         $this->actingAs($admin)->getJson('/api/v1/admin/categories')->assertJsonCount(13, 'data');
     }
 
+    public function test_admin_sees_how_many_published_suppliers_hiding_would_take_offline(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $photography = SupplierCategory::where('slug', 'photography')->sole();
+        $catering = SupplierCategory::where('slug', 'catering')->sole();
+        $venues = SupplierCategory::where('slug', 'venues')->sole();
+        $venues->update(['is_active' => false]);
+
+        $this->publishedSupplierIn($photography);
+        // Its other category is inactive, so it does not keep the business visible.
+        $this->publishedSupplierIn($photography)->categories()->attach($venues->id, ['is_primary' => false, 'sort_order' => 1]);
+        $both = $this->publishedSupplierIn($photography);
+        $both->categories()->attach($catering->id, ['is_primary' => false, 'sort_order' => 1]);
+        $both->serviceAreas()->attach($this->province->id);
+        // Not visible today, so hiding the category changes nothing for these.
+        $this->publishedSupplierIn($photography)->forceFill(['status' => 'draft'])->save();
+        $this->publishedSupplierIn($photography)->forceFill(['facebook_url' => null])->save();
+
+        $categories = collect($this->actingAs($admin)->getJson('/api/v1/admin/categories')->assertOk()->json('data'))->keyBy('slug');
+        $this->assertSame([5, 2], [$categories['photography']['supplier_count'], $categories['photography']['offline_if_hidden_count']]);
+        $this->assertSame(0, $categories['catering']['offline_if_hidden_count']);
+        $this->assertSame(0, $categories['venues']['offline_if_hidden_count']);
+        $places = collect($this->actingAs($admin)->getJson('/api/v1/admin/locations')->assertOk()->json('data'))->keyBy('slug');
+        $this->assertSame([5, 2], [$places['kabankalan-city']['supplier_count'], $places['kabankalan-city']['offline_if_hidden_count']]);
+        $this->assertSame(0, $places['negros-occidental']['offline_if_hidden_count']);
+
+        // The count is what really happens.
+        $this->assertSame(3, Supplier::query()->publiclyEligible()->count());
+        $this->actingAs($admin)->patchJson('/api/v1/admin/categories/photography', ['is_active' => false])->assertOk()->assertJsonPath('data.offline_if_hidden_count', 0);
+        $this->assertSame(1, Supplier::query()->publiclyEligible()->count());
+    }
+
     public function test_admin_cannot_delete_a_category_in_use_but_can_delete_an_unused_one(): void
     {
         $admin = $this->userWithRole('admin');
@@ -259,7 +291,7 @@ class TaxonomyApiTest extends TestCase
             ->assertJsonPath('data.is_active', true)
             ->assertJsonPath('data.name', 'City of Himamaylan');
 
-        $this->assertSame(['before' => ['is_active' => false], 'after' => ['is_active' => true]],
+        $this->assertEquals(['before' => ['is_active' => false], 'after' => ['is_active' => true]],
             AuditLog::where('action', 'taxonomy.location.updated')->sole()->changes);
         $this->getJson('/api/v1/locations/himamaylan-city')->assertOk();
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { tabBarClass } from '@/components/profile/tab-class'
 import { FadeImage } from '@/components/public/fade-image'
 import { cn } from '@/lib/utils'
 
@@ -12,7 +13,10 @@ type ProfileLayoutProps = {
   avatarAction?: ReactNode
   /** Left info column under the name (UI_UX_GUIDELINES §9, §11.1). */
   side: ReactNode
-  /** Low banner for the owner's work tabs, so the tools start near the top of the screen. */
+  /**
+   * Low header for the owner's work tabs, so the tools start near the top of the screen: a low banner on desktop;
+   * below it only a small logo and the name on one line. The logo and cover are edited on the Work tab there.
+   */
   compact?: boolean
   children: ReactNode
 }
@@ -24,25 +28,25 @@ type ProfileLayoutProps = {
 export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatarAction, side, compact = false, children }: ProfileLayoutProps) {
   return (
     <div>
-      <div className={cn('relative overflow-hidden bg-muted', compact ? 'h-20 sm:h-28' : bannerUrl ? 'h-40 sm:h-[310px]' : 'h-32 sm:h-40')}>
+      <div className={cn('relative overflow-hidden bg-muted', compact ? 'hidden h-28 lg:block' : bannerUrl ? 'h-40 sm:h-[310px]' : 'h-32 sm:h-40')}>
         {bannerUrl && <FadeImage key={bannerUrl} src={bannerUrl} alt="" fetchPriority="high" className="h-full w-full object-cover" />}
         {bannerAction && <div className="absolute right-4 bottom-4 sm:right-8 sm:bottom-6">{bannerAction}</div>}
       </div>
-      <div className="mx-auto grid w-full max-w-[1600px] gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-12 lg:px-8">
-        <aside className="-mt-14 sm:-mt-16">
-          <div className="relative size-28 sm:size-32">
-            <div className="size-full overflow-hidden rounded-full border-4 border-white bg-muted shadow-sm">
+      <div className={cn('mx-auto grid w-full max-w-[1600px] px-4 pb-16 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-12 lg:px-8', compact ? 'gap-2' : 'gap-8')}>
+        <aside className={compact ? 'mt-3 flex min-w-0 items-center gap-3 lg:-mt-16 lg:block' : '-mt-14 sm:-mt-16'}>
+          <div className={cn('relative', compact ? 'size-10 shrink-0 lg:size-32' : 'size-28 sm:size-32')}>
+            <div className={cn('size-full overflow-hidden rounded-full border-white bg-muted shadow-sm', compact ? 'lg:border-4' : 'border-4')}>
               {avatarUrl ? (
                 <FadeImage key={avatarUrl} src={avatarUrl} alt="" className="size-full object-cover" />
               ) : (
-                <span aria-hidden="true" className="flex size-full items-center justify-center bg-foreground text-4xl font-bold text-white">
+                <span aria-hidden="true" className={cn('flex size-full items-center justify-center bg-foreground font-bold text-white', compact ? 'text-lg lg:text-4xl' : 'text-4xl')}>
                   {name.charAt(0).toUpperCase()}
                 </span>
               )}
             </div>
-            {avatarAction && <div className="absolute right-0 bottom-0">{avatarAction}</div>}
+            {avatarAction && <div className={cn('absolute right-0 bottom-0', compact && 'hidden lg:block')}>{avatarAction}</div>}
           </div>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight break-words">{name}</h1>
+          <h1 className={cn('font-bold tracking-tight', compact ? 'truncate text-lg lg:mt-4 lg:text-3xl lg:break-words lg:whitespace-normal' : 'mt-4 text-3xl break-words')}>{name}</h1>
           {side}
         </aside>
         <div className="min-w-0 lg:pt-8">{children}</div>
@@ -51,19 +55,27 @@ export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatar
   )
 }
 
-/** Underlined tab bar (Behance profile tabs). Items are buttons (in-page) or links (other pages). */
-export function ProfileTabs({ label, children }: { label: string; children: ReactNode }) {
-  const list = useRef<HTMLDivElement>(null)
-  // On phones the bar scrolls sideways: start with the open tab in view.
+/** Underlined bar of links to the owner's pages; looks like the public profile's tabs. The open page has aria-current. */
+export function ProfileNav({ label, children }: { label: string; children: ReactNode }) {
+  const nav = useRef<HTMLElement>(null)
+  // On phones the bar scrolls sideways: keep the open page's link in view. The links get wider after the first paint
+  // (web font, count badges), so measure again whenever one changes size.
   useEffect(() => {
-    const bar = list.current
-    const tab = bar?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (bar && tab) bar.scrollLeft = tab.offsetLeft - bar.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2
+    const bar = nav.current
+    if (!bar) return
+    const showOpen = () => {
+      const link = bar.querySelector<HTMLElement>('[aria-current="page"]')
+      if (link) bar.scrollLeft = link.offsetLeft - bar.offsetLeft - (bar.clientWidth - link.offsetWidth) / 2
+    }
+    showOpen()
+    const sizes = new ResizeObserver(showOpen)
+    for (const item of [bar, ...bar.children]) sizes.observe(item)
+    return () => sizes.disconnect()
   }, [])
   return (
-    <div ref={list} role="tablist" aria-label={label} className="flex gap-6 overflow-x-auto border-b border-border">
+    <nav ref={nav} aria-label={label} className={tabBarClass}>
       {children}
-    </div>
+    </nav>
   )
 }
 

@@ -16,4 +16,10 @@ export async function prepareImage(file: File): Promise<File> {
   return new File([jpeg], file.name.replace(HEIC_NAME, '') + '.jpg', { type: 'image/jpeg' })
 }
 
+const MAX_BYTES = 50 * 1024 * 1024
+
+/** Checked before an upload starts; the server checks again. */
+export const canUploadImage = (file: File) => (['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || isHeicFile(file)) && file.size <= MAX_BYTES
+export const imagesNotAdded = (files: File[]) => `Not added: ${files.map((file) => file.name).join(', ')}. Choose JPEG, PNG, WebP or HEIC images of 50 MB or smaller.`
+
 export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'

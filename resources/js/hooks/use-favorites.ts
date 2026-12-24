@@ -20,7 +20,9 @@ export function useFavorites() {
       )
       return { previous }
     },
-    onError: (_error, _vars, context) => queryClient.setQueryData(favoritesKey, context?.previous),
+    onError: (_error, { slug }, context) =>
+      // Gone after sign-out: stays gone. Never loaded: only take back this one entry.
+      queryClient.setQueryData<Favorite[]>(favoritesKey, (old) => old && (context?.previous ?? old.filter((f) => f.slug !== slug))),
     // Refetch only after the last overlapping save/unsave settles, so the button never flickers back.
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey: favoritesKey }) === 1) return queryClient.invalidateQueries({ queryKey: favoritesKey })
@@ -35,7 +37,8 @@ export function useFavorites() {
     error: query.data ? null : query.error,
     refetch: () => void query.refetch(),
     isSaved,
-    toggle: (slug: string) => mutation.mutate({ slug, save: !isSaved(slug) }),
+    /** `onError` lets the caller say so: the button itself only goes back to what it was. */
+    toggle: (slug: string, onError?: () => void) => mutation.mutate({ slug, save: !isSaved(slug) }, { onError }),
     isPending: mutation.isPending,
   }
 }

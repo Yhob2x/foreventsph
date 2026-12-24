@@ -108,6 +108,11 @@ vi.mock('@/lib/admin/rankings-api', async (importOriginal) => ({
   getRankingReview: vi.fn(), excludeFromRankings: vi.fn(), restoreToRankings: vi.fn(),
 }))
 
+vi.mock('@/lib/admin/messages-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/admin/messages-api')>()),
+  searchSuppliers: vi.fn(async () => [{ id: '01jbloom', slug: 'bloom-florals', name: 'Bloom Florals' }]),
+}))
+
 describe('Admin rankings review', () => {
   it('lists flags and exclusions, and leaves a business out with a reason', async () => {
     const admin = vi.mocked(await import('@/lib/admin/rankings-api'))
@@ -118,10 +123,39 @@ describe('Admin rankings review', () => {
     const user = userEvent.setup()
     renderWithQueryClient(<AdminRankingsPage />)
     expect(await screen.findByText(/Week of 2027-01-18: 15 counted, previous weekly average 1/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Use in form' }))
-    await user.type(screen.getByLabelText('Reason (also used to restore)'), 'Confirmed fake accounts')
-    await user.click(screen.getByRole('button', { name: 'Leave out' }))
+    await user.click(screen.getByRole('button', { name: 'Leave out Lens Studio' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Leave out of rankings' })
+    await user.type(within(dialog).getByLabelText('Reason'), 'Confirmed fake accounts')
+    await user.click(within(dialog).getByRole('button', { name: 'Leave out' }))
     expect(admin.excludeFromRankings).toHaveBeenCalledWith('lens-studio', 'Confirmed fake accounts')
-    expect(await screen.findByText('Confirmed fake accounts')).toBeInTheDocument()
+    expect(await screen.findByText('Lens Studio is left out of rankings.')).toBeInTheDocument()
+    expect(screen.getByText('Confirmed fake accounts')).toBeInTheDocument()
+
+    // Restore asks for its own reason.
+    admin.restoreToRankings.mockResolvedValue({ flags: [], excluded: [] })
+    await user.click(screen.getByRole('button', { name: 'Restore Lens Studio' }))
+    const restore = await screen.findByRole('dialog', { name: 'Restore to rankings' })
+    expect(within(restore).getByRole('button', { name: 'Restore' })).toBeDisabled()
+    await user.type(within(restore).getByLabelText('Reason'), 'Reviewed again, real')
+    await user.click(within(restore).getByRole('button', { name: 'Restore' }))
+    expect(admin.restoreToRankings).toHaveBeenCalledWith('01jlens', 'Reviewed again, real')
+    expect(await screen.findByText('Lens Studio counts in rankings again.')).toBeInTheDocument()
+  })
+
+  it('finds the business to leave out by name', async () => {
+    const admin = vi.mocked(await import('@/lib/admin/rankings-api'))
+    const { AdminRankingsPage } = await import('@/pages/admin/rankings')
+    admin.getRankingReview.mockResolvedValue({ flags: [], excluded: [] })
+    admin.excludeFromRankings.mockReset().mockResolvedValue({ flags: [], excluded: [] })
+    const user = userEvent.setup()
+    renderWithQueryClient(<AdminRankingsPage />)
+    expect(screen.getByRole('button', { name: 'Leave out' })).toBeDisabled()
+    await user.type(screen.getByLabelText('Find business'), 'Bloom')
+    await user.click(await screen.findByRole('button', { name: /Bloom Florals/ }))
+    await user.click(screen.getByRole('button', { name: 'Leave out' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Reason'), 'Confirmed fake accounts')
+    await user.click(within(dialog).getByRole('button', { name: 'Leave out' }))
+    expect(admin.excludeFromRankings).toHaveBeenCalledWith('bloom-florals', 'Confirmed fake accounts')
   })
 })

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
+import { Link } from '@inertiajs/react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
+import { publicationReviewUrl } from '@/lib/admin/review-api'
 import { adminUsersKey, changeUserStatus, getUser, listUsers, USER_ROLE_LABEL, type AdminUser, type AdminUserDetail } from '@/lib/admin/users-api'
 
 const COLUMNS = [{ label: 'Name' }, { label: 'Role' }, { label: 'Status' }, { label: 'Joined' }, { label: 'Last sign-in' }, { label: 'Actions', srOnly: true }]
@@ -49,8 +51,8 @@ function UserDetails({ user, onChange }: { user: AdminUserDetail; onChange: () =
           <h3 id="user-businesses" className="font-semibold">Businesses</h3>
           <ul className="mt-2 grid gap-2">
             {user.businesses.map((business) => (
-              <li key={business.slug} className="flex items-center justify-between gap-4">
-                <span className="min-w-0 break-words">{business.name}</span>
+              <li key={business.id} className="flex items-center justify-between gap-4">
+                <Link href={publicationReviewUrl(business.id)} className="min-w-0 break-words text-brand-strong underline">{business.name}</Link>
                 <StatusPill status={business.status} />
               </li>
             ))}
@@ -86,7 +88,8 @@ export function AdminUsersPage() {
   const [text, setText] = useState('')
   const [filters, setFilters] = useState(NO_FILTERS)
   const [selected, setSelected] = useState<AdminUser | null>(null)
-  const [deciding, setDeciding] = useState(false)
+  // Fixed when the dialog opens: a refresh after a conflict must not turn "Suspend" into "Reinstate".
+  const [deciding, setDeciding] = useState<'suspend' | 'reinstate' | null>(null)
   const [done, setDone] = useState('')
   const query = useQuery({ queryKey: [...adminUsersKey, filters], queryFn: () => listUsers(filters) })
   // Each opening is recorded in the audit log, so it is not repeated in the background.
@@ -97,15 +100,16 @@ export function AdminUsersPage() {
   const filter = (next: Partial<typeof NO_FILTERS>) => { setFilters((current) => ({ ...current, page: 1, ...next })); setDone('') }
   const filtered = !!(filters.q || filters.role || filters.status)
   const user = details.data
-  const suspending = user?.status === 'active'
+  const suspending = deciding === 'suspend'
   const change = useMutation({
-    mutationFn: (reason: string) => changeUserStatus(user!.id, suspending ? 'suspend' : 'reinstate', reason),
+    mutationFn: (reason: string) => changeUserStatus(user!.id, deciding!, reason),
     onSuccess: (updated) => {
       setDone(`${updated.name} is ${updated.status === 'suspended' ? 'suspended' : 'active again'}.`)
-      setDeciding(false)
+      setDeciding(null)
       setSelected(null)
-      void client.invalidateQueries({ queryKey: adminUsersKey, predicate: ({ queryKey }) => queryKey[2] !== 'detail' })
     },
+    // After a refusal another admin may have acted first, so the open account reloads too (one more audited view).
+    onSettled: (_, error) => void client.invalidateQueries({ queryKey: adminUsersKey, predicate: ({ queryKey }) => !!error || queryKey[2] !== 'detail' }),
   })
 
   return (
@@ -162,16 +166,19 @@ export function AdminUsersPage() {
             <DialogDescription className="break-all">{user?.email ?? (selected && maskEmail(selected.email))}</DialogDescription>
           </DialogHeader>
           {details.isError ? <FormAlert error={toApiError(details.error)} onRetry={() => void details.refetch()} />
-            : user ? <UserDetails user={user} onChange={() => setDeciding(true)} /> : <LoadingRows label="Loading account…" rows={2} />}
+            : user ? <UserDetails user={user} onChange={() => { change.reset(); setDeciding(user.status === 'active' ? 'suspend' : 'reinstate') }} /> : <LoadingRows label="Loading account…" rows={2} />}
         </DialogContent>
       </Dialog>
       <ReasonDialog
-        open={deciding}
+        open={deciding !== null}
         title={suspending ? 'Suspend account' : 'Reinstate account'}
         description={<>
           <span className="mb-1 block font-medium text-foreground">{user?.name} ({user?.email})</span>
           {suspending
-            ? <>They are signed out and cannot sign in until you reinstate the account.{user.businesses.length > 0 && ' Their business profile stays online; suspend it separately in Publication review.'}</>
+            ? <>They are signed out and cannot sign in until you reinstate the account.{!!user?.businesses.length && <> Their business profile stays online; suspend it separately in Publication review:{' '}
+              {user.businesses.map((business, index) => (
+                <Fragment key={business.id}>{index > 0 && ', '}<a href={publicationReviewUrl(business.id)} target="_blank" rel="noreferrer" className="text-brand-strong underline">{business.name}</a></Fragment>
+              ))}.</>}</>
             : 'They can sign in and use the platform again.'}
         </>}
         label="Reason"
@@ -180,7 +187,7 @@ export function AdminUsersPage() {
         pending={change.isPending}
         error={change.isError ? toApiError(change.error) : null}
         onConfirm={(reason) => change.mutate(reason)}
-        onClose={() => setDeciding(false)}
+        onClose={() => setDeciding(null)}
       />
     </AdminPage>
   )

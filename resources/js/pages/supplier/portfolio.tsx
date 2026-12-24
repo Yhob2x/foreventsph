@@ -1,8 +1,9 @@
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownIcon, ArrowUpIcon, PlayIcon } from 'dafyn'
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { ArrowDownIcon, ArrowUpIcon, PlayIcon, UploadIcon } from 'dafyn'
+import { useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { AddBusiness } from '@/components/supplier/add-business'
 import { CollaborationsSection } from '@/components/supplier/collaborations-section'
 import { PortfolioAlbums, selectClass } from '@/components/supplier/portfolio-albums'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
@@ -16,16 +17,15 @@ import { useActiveBusiness } from '@/hooks/use-active-business'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { getEntitlements, entitlementsKey } from '@/lib/supplier/api'
-import { billingKey, fetchBilling } from '@/lib/supplier/billing'
+import { billingKey, fetchBilling, plansOpen } from '@/lib/supplier/billing'
 import {
-  albumsKey, deletePortfolioItem, getAlbums, getPortfolio, isPublicPhoto, portfolioKey, reorderPortfolio, updatePortfolioItem,
+  albumsKey, deletePortfolioItem, getAlbums, getPortfolio, isPublicPhoto, itemName, pollWhileProcessing, portfolioKey, reorderPortfolio, updatePortfolioItem,
   uploadPortfolioImage, type PortfolioItem, type PortfolioItemChanges,
 } from '@/lib/supplier/portfolio-api'
 import { usePageTitle } from '@/hooks/use-page-title'
-import { IMAGE_ACCEPT, isHeicFile, prepareImage } from '@/lib/supplier/prepare-image'
+import { canUploadImage, IMAGE_ACCEPT, imagesNotAdded, isHeicFile, prepareImage } from '@/lib/supplier/prepare-image'
+import { cn } from '@/lib/utils'
 
-const MAX_BYTES = 50 * 1024 * 1024
-const accepted = ['image/jpeg', 'image/png', 'image/webp']
 const formatBytes = (bytes: number) => bytes < 1024 * 1024
   ? `${(bytes / 1024).toFixed(0)} KB`
   : `${(bytes / (1024 * 1024)).toFixed(2)} MB`
@@ -42,6 +42,7 @@ export function SupplierPortfolioPage() {
   // Several files upload one after another; the server still takes one request per file.
   const [uploads, setUploads] = useState<Upload[]>([])
   const [uploading, setUploading] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [caption, setCaption] = useState('')
   const [altText, setAltText] = useState('')
   const [uploaded, setUploaded] = useState(0)
@@ -51,11 +52,12 @@ export function SupplierPortfolioPage() {
   const [deleting, setDeleting] = useState<PortfolioItem | null>(null)
   const [videoOpen, setVideoOpen] = useState(false)
   const [sharing, setSharing] = useState<string | null>(null)
+  const [moved, setMoved] = useState('')
   const itemsQuery = useQuery({
     queryKey: portfolioKey(active?.id ?? ''),
     queryFn: () => getPortfolio(active!.id),
     enabled: !!active?.id,
-    refetchInterval: (query) => query.state.data?.some((item) => item.processing_status === 'pending' || item.processing_status === 'processing') ? 2500 : false,
+    refetchInterval: (query) => pollWhileProcessing(query.state.data),
   })
   const entitlementQuery = useQuery({
     queryKey: entitlementsKey(active?.id ?? ''),
@@ -74,7 +76,6 @@ export function SupplierPortfolioPage() {
   const catalog = entitlementQuery.data?.limits.catalog_photos
   // "See plans" only when paid plans can be bought, as on the dashboard (UpgradeBand).
   const billingQuery = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active?.id && full })
-  const plansOpen = !!billingQuery.data?.payment_instructions && billingQuery.data.plans.some((plan) => !plan.is_default && !plan.is_current)
   // A failed photo stays in the batch, so uploading again retries it.
   const waiting = uploads.filter((upload) => upload.status === 'waiting' || upload.status === 'failed')
   // Changes wait for the fresh list, so the next move starts from the real order. A refused change reloads it too:
@@ -103,10 +104,19 @@ export function SupplierPortfolioPage() {
   function chooseFiles(event: ChangeEvent<HTMLInputElement>) {
     const chosen = [...(event.target.files ?? [])]
     event.target.value = ''
-    const refused = chosen.filter((file) => (!accepted.includes(file.type) && !isHeicFile(file)) || file.size > MAX_BYTES)
-    setLocalError(refused.length
-      ? `Not added: ${refused.map((file) => file.name).join(', ')}. Choose JPEG, PNG, WebP or HEIC images of 50 MB or smaller.`
-      : null)
+    addFiles(chosen)
+  }
+
+  // Always handled here: a file the page does not take would open in the browser and leave the page.
+  function dropFiles(event: DragEvent) {
+    event.preventDefault()
+    setDragging(false)
+    if (!uploading && event.dataTransfer.files.length > 0) addFiles([...event.dataTransfer.files])
+  }
+
+  function addFiles(chosen: File[]) {
+    const refused = chosen.filter((file) => !canUploadImage(file))
+    setLocalError(refused.length ? imagesNotAdded(refused) : null)
     const fresh = chosen.filter((file) => !refused.includes(file)).map((file): Upload => ({ file, preview: isHeicFile(file) ? null : URL.createObjectURL(file), status: 'waiting' }))
     setUploaded(0)
     setUploads((all) => [...all.filter((upload) => upload.status !== 'done'), ...fresh])
@@ -165,12 +175,12 @@ export function SupplierPortfolioPage() {
     const index = items.findIndex((candidate) => candidate.id === item.id)
     const next = [...items]
     const target = index + direction
-    if (target < 0 || target >= next.length) return
+    if (reorder.isPending || target < 0 || target >= next.length) return
     ;[next[index], next[target]] = [next[target], next[index]]
-    reorder.mutate(next.map((entry) => entry.id))
+    reorder.mutate(next.map((entry) => entry.id), { onSuccess: () => setMoved(`${itemName(item, index)} moved to position ${target + 1} of ${items.length}.`) })
   }
 
-  if (!active) return <p className="py-8 text-sm text-muted-foreground">Select a business to manage its portfolio.</p>
+  if (!active) return <AddBusiness />
 
   return (
     <div className="grid gap-6">
@@ -196,7 +206,18 @@ export function SupplierPortfolioPage() {
         <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-image">Image files</Label>
-            <Input id="portfolio-image" type="file" multiple accept={IMAGE_ACCEPT} onChange={chooseFiles} disabled={uploading} />
+            {/* The real file input lies invisibly over the whole area, so tap, keyboard and screen readers work as usual. */}
+            <div
+              onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true) }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={dropFiles}
+              className={cn('relative grid min-h-36 place-content-center justify-items-center gap-2 rounded-lg border-2 border-dashed border-input p-4 text-center text-sm transition-colors has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
+                dragging ? 'border-primary bg-brand-subtle' : uploading ? 'opacity-50' : 'hover:bg-muted/50')}
+            >
+              <UploadIcon aria-hidden="true" className="size-6 text-muted-foreground" />
+              <p aria-hidden="true"><span className="font-semibold text-brand-strong">Choose photos</span> or drag them here</p>
+              <input id="portfolio-image" type="file" title="" multiple accept={IMAGE_ACCEPT} onChange={chooseFiles} disabled={uploading} className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:pointer-events-none" />
+            </div>
             {uploads.length > 0 && (
               <ul aria-label="Selected photos" aria-live="polite" className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3 lg:grid-cols-4">
                 {uploads.map((upload, index) => (
@@ -238,8 +259,7 @@ export function SupplierPortfolioPage() {
           {/* Subscription audit R4: say why the buttons are off and what to do; no countdown or pressure. */}
           {full && (
             <p id="portfolio-limit" className="rounded-md border border-border bg-muted/50 p-3 text-sm">
-              You&apos;ve used all {max} photo and video slots on your plan. Remove or hide one to add another, or{' '}
-              <Link href={`/supplier/${active.slug}/plan`} className="text-brand-strong underline">see plans</Link>.
+              You&apos;ve used all {max} photo and video slots on your plan. Remove or hide one to add another{plansOpen(billingQuery.data) && <>, or <Link href={`/supplier/${active.slug}/plan`} className="text-brand-strong underline">see plans</Link></>}.
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -250,18 +270,13 @@ export function SupplierPortfolioPage() {
               <PlayIcon aria-hidden="true" /> Add video link
             </Button>
           </div>
-          {full && (
-            <p className="text-sm text-muted-foreground">
-              You've used all {max} photo spaces. Remove one to add another{plansOpen ? <>, or <Link href={`/supplier/${active.slug}/plan`} className="text-brand-strong underline">see plans</Link></> : ''}.
-            </p>
-          )}
         </form>
       </SectionCard>
 
       <PortfolioAlbums businessId={active.id} items={items} />
 
       <SectionCard id="portfolio-gallery" title="Your photos" description="Reorder photos, update visibility or remove an item. Pending images appear after processing finishes.">
-        {itemsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading portfolio…</p> : itemsQuery.isError ? <FormAlert error={toApiError(itemsQuery.error)} onRetry={() => void itemsQuery.refetch()} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No portfolio photos yet.</p> : (
+        {itemsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading portfolio…</p> : !itemsQuery.data ? <FormAlert error={toApiError(itemsQuery.error)} onRetry={() => void itemsQuery.refetch()} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No portfolio photos yet.</p> : (
           <div className="grid gap-x-4 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((item, index) => (
               <article key={item.id}>
@@ -316,9 +331,10 @@ export function SupplierPortfolioPage() {
                     )}
                   </div>
                   <div className="flex items-center justify-between gap-1">
+                    {/* aria-disabled, not disabled: that would drop the keyboard focus on every move. */}
                     <div className="flex gap-1">
-                      <Button type="button" variant="outline" size="icon" className={control} disabled={index === 0 || reorder.isPending} onClick={() => move(item, -1)} aria-label="Move photo up"><ArrowUpIcon aria-hidden="true" /></Button>
-                      <Button type="button" variant="outline" size="icon" className={control} disabled={index === items.length - 1 || reorder.isPending} onClick={() => move(item, 1)} aria-label="Move photo down"><ArrowDownIcon aria-hidden="true" /></Button>
+                      <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(item, -1)} aria-label={`Move ${itemName(item, index)} up`}><ArrowUpIcon aria-hidden="true" /></Button>
+                      <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === items.length - 1 || reorder.isPending} onClick={() => move(item, 1)} aria-label={`Move ${itemName(item, index)} down`}><ArrowDownIcon aria-hidden="true" /></Button>
                     </div>
                     <Button type="button" variant="ghost" className={`${control} text-destructive hover:bg-destructive/10 hover:text-destructive`} onClick={() => { remove.reset(); setDeleting(item) }}>Delete</Button>
                   </div>
@@ -327,6 +343,7 @@ export function SupplierPortfolioPage() {
             ))}
           </div>
         )}
+        <p role="status" className="sr-only">{moved}</p>
         {update.isError && <div className="mt-4"><FormAlert error={withFieldMessage(update.error)} /></div>}
         {reorder.isError && <div className="mt-4"><FormAlert error={withFieldMessage(reorder.error)} /></div>}
       </SectionCard>

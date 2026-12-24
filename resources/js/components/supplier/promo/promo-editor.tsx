@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react'
+import { Link } from '@inertiajs/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftIcon, CheckIcon, DownloadIcon, PlusIcon, ShareIcon, TrashIcon } from 'dafyn'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
@@ -12,7 +12,7 @@ import { PromoPreview, ShapePicker } from '@/components/supplier/promo/promo-pre
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { usePageUrl } from '@/hooks/use-search-params'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toApiError, type ApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { supplierShareUrl } from '@/lib/public/share'
@@ -46,33 +46,6 @@ const ACCENTS = [
 ]
 
 const canShareFiles = () => !!navigator.canShare?.({ files: [new File([''], 'design.jpg', { type: 'image/jpeg' })] })
-
-/** Asks before unsaved changes are lost: closing the tab, a link to another page, or the browser's Back button. */
-function useLeaveWarning(dirty: boolean) {
-  const { href, pathname, search } = usePageUrl()
-  useEffect(() => {
-    if (!dirty) return
-    const { state } = window.history
-    const unload = (event: BeforeUnloadEvent) => event.preventDefault()
-    // Capture: runs before Inertia's own listener, which would already open the previous page.
-    const back = (event: PopStateEvent) => {
-      const samePage = window.location.pathname === pathname && window.location.search === search // only a #hash changed
-      if (samePage || confirmDiscard()) return
-      event.stopImmediatePropagation()
-      window.history.pushState(state, '', href)
-    }
-    const stopLinks = router.on('before', (event) => {
-      if (!event.detail.visit.prefetch && !confirmDiscard()) event.preventDefault()
-    })
-    window.addEventListener('beforeunload', unload)
-    window.addEventListener('popstate', back, true)
-    return () => {
-      stopLinks()
-      window.removeEventListener('beforeunload', unload)
-      window.removeEventListener('popstate', back, true)
-    }
-  }, [dirty, href, pathname, search])
-}
 
 type EditorProps = { businessId: string; slug: string; studio: PromoStudio; go: GoTo }
 

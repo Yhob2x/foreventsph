@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMe } from '@/hooks/use-me'
+import { adminPaymentsKey, listPayments } from '@/lib/admin/billing'
 import { adminEventRequestsKey, listAdminEventRequests } from '@/lib/admin/event-requests-api'
 import { adminReportsKey, listReports } from '@/lib/admin/reports-api'
 import { adminSuppliersKey, adminVerificationKey, listSuppliers, listVerifications } from '@/lib/admin/review-api'
@@ -10,15 +12,21 @@ import { adminSuppliersKey, adminVerificationKey, listSuppliers, listVerificatio
  */
 export function useAdminQueues(): Record<string, number | undefined> {
   const staleTime = 60_000
+  const { data: me } = useMe()
   const verifications = useQuery({ queryKey: [...adminVerificationKey, 'list', 'pending', 1], queryFn: () => listVerifications('pending', 1), staleTime })
   const suppliers = useQuery({ queryKey: [...adminSuppliersKey, 'list', 'pending_review', 1], queryFn: () => listSuppliers('pending_review', 1), staleTime })
   const reports = useQuery({ queryKey: [...adminReportsKey, 'open', 1], queryFn: () => listReports('open', 1), staleTime })
   const requests = useQuery({ queryKey: [...adminEventRequestsKey, { status: 'submitted' }, 1], queryFn: () => listAdminEventRequests({ status: 'submitted' }, 1), staleTime })
+  const payments = useQuery({
+    queryKey: [...adminPaymentsKey, 'pending', '', 1], queryFn: () => listPayments('pending', '', 1), staleTime,
+    enabled: me?.permissions.includes('payments.manage') ?? false,
+  })
 
   return {
     '/admin/verifications': verifications.data?.meta.total,
     '/admin/publication-review': suppliers.data?.meta.total,
     '/admin/reports': reports.data?.meta.total,
     '/admin/event-requests': requests.data?.meta.total,
+    '/admin/payments': payments.data?.meta.total,
   }
 }

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
+import { AddBusiness } from '@/components/supplier/add-business'
 import { SpecFields } from '@/components/supplier/attributes-section'
 import { fieldClass as inputClass } from '@/components/supplier/field-class'
 import { SectionCard } from '@/components/supplier/section-card'
@@ -33,6 +35,7 @@ import {
   type SupplierService,
 } from '@/lib/supplier/api'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { confirmDiscard } from '@/lib/unsaved'
 
 type ServiceForm = {
@@ -100,6 +103,7 @@ export function SupplierServicesPackagesPage() {
   const specsInput = (scope: 'service_attributes' | 'package_attributes', category: string, specs: Specs) =>
     details.isSuccess && (!category || details.data.some((item) => item.slug === category)) ? { specs: specsFor(definitionsFor(scope, category), specs) } : {}
 
+  const [deleting, setDeleting] = useState<{ name: string; run: () => void } | null>(null)
   const [serviceOpen, setServiceOpen] = useState(false)
   const [packageOpen, setPackageOpen] = useState(false)
   const [editingService, setEditingService] = useState<SupplierService | null>(null)
@@ -150,7 +154,7 @@ export function SupplierServicesPackagesPage() {
   const categories = business.data?.categories.filter((category) => category.is_active) ?? []
   const serviceItems = services.data ?? []
   const packageItems = packages.data ?? []
-  const failed = [business, services, packages].find((query) => query.isError)
+  const failed = [business, services, packages].find((query) => query.isError && !query.data)
 
   // An item in a category an admin closed keeps it, so its price can still be corrected.
   const closedCategory = (item: { category?: { slug: string; name: string } | null } | null) =>
@@ -167,10 +171,13 @@ export function SupplierServicesPackagesPage() {
     setServiceStart(form)
     setServiceOpen(true)
   }
+  const serviceDirty = serviceOpen && JSON.stringify(serviceForm) !== JSON.stringify(serviceStart)
+  const packageDirty = packageOpen && JSON.stringify(packageForm) !== JSON.stringify(packageStart)
+  useLeaveWarning(serviceDirty || packageDirty)
   // A save in progress keeps its form open: closing it here would close the next form when the save ends.
   const closeService = () => {
     if (serviceSave.isPending) return
-    if (JSON.stringify(serviceForm) === JSON.stringify(serviceStart) || confirmDiscard()) setServiceOpen(false)
+    if (!serviceDirty || confirmDiscard()) setServiceOpen(false)
   }
   const startPackage = (item: SupplierPackage | null, form: PackageForm) => {
     packageSave.reset()
@@ -181,7 +188,7 @@ export function SupplierServicesPackagesPage() {
   }
   const closePackage = () => {
     if (packageSave.isPending) return
-    if (JSON.stringify(packageForm) === JSON.stringify(packageStart) || confirmDiscard()) setPackageOpen(false)
+    if (!packageDirty || confirmDiscard()) setPackageOpen(false)
   }
 
   const openNewService = () => startService(null, { ...emptyService, category: categories[0]?.slug ?? '' })
@@ -242,7 +249,7 @@ export function SupplierServicesPackagesPage() {
     })
   }
 
-  if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
+  if (!active) return <AddBusiness />
   if (failed) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} /></div>
   if (!business.data || !services.data || !packages.data) {
     return <p role="status" aria-live="polite" className="px-4 py-8 text-muted-foreground sm:px-6">Loading services and packages…</p>
@@ -275,7 +282,7 @@ export function SupplierServicesPackagesPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">{item.name}</h3>
-                      <span className={item.is_active ? 'rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300' : 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground'}>
+                      <span className={item.is_active ? 'rounded-full bg-success/10 px-2 py-0.5 text-xs text-success' : 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground'}>
                         {item.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </div>
@@ -285,7 +292,7 @@ export function SupplierServicesPackagesPage() {
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <Button type="button" variant="outline" onClick={() => openEditService(item)}>Edit</Button>
                     <Button type="button" variant="outline" disabled={serviceToggle.isPending} onClick={() => serviceToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
-                    <Button type="button" variant="destructive" onClick={() => { if (window.confirm(`Delete “${item.name}”? This removes it from your active catalogue.`)) serviceDelete.mutate(item.id) }}>Delete</Button>
+                    <Button type="button" variant="destructive" onClick={() => setDeleting({ name: item.name, run: () => serviceDelete.mutate(item.id) })}>Delete</Button>
                   </div>
                 </li>
               ))}
@@ -309,7 +316,7 @@ export function SupplierServicesPackagesPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">{item.name}</h3>
-                      <span className={item.is_active ? 'rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300' : 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground'}>
+                      <span className={item.is_active ? 'rounded-full bg-success/10 px-2 py-0.5 text-xs text-success' : 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground'}>
                         {item.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </div>
@@ -327,7 +334,7 @@ export function SupplierServicesPackagesPage() {
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <Button type="button" variant="outline" onClick={() => openEditPackage(item)}>Edit</Button>
                     <Button type="button" variant="outline" disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
-                    <Button type="button" variant="destructive" onClick={() => { if (window.confirm(`Delete “${item.name}”? This removes it from your active catalogue.`)) packageDelete.mutate(item.id) }}>Delete</Button>
+                    <Button type="button" variant="destructive" onClick={() => setDeleting({ name: item.name, run: () => packageDelete.mutate(item.id) })}>Delete</Button>
                   </div>
                 </li>
               ))}
@@ -337,6 +344,15 @@ export function SupplierServicesPackagesPage() {
           {packageToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageToggle.error)} /></div>}
         </SectionCard>
       </div>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title={`Delete “${deleting?.name ?? ''}”?`}
+        description="This removes it from your active catalogue."
+        confirmLabel="Delete"
+        onConfirm={() => { deleting?.run(); setDeleting(null) }}
+        onClose={() => setDeleting(null)}
+      />
 
       <Dialog open={serviceOpen} onOpenChange={(open) => { if (!open) closeService() }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">

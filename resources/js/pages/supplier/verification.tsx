@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheckIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { AddBusiness } from '@/components/supplier/add-business'
 import { fieldClass } from '@/components/supplier/field-class'
 import { PublishSteps } from '@/components/supplier/publish-card'
 import { SectionCard } from '@/components/supplier/section-card'
@@ -14,6 +15,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey } from '@/lib/supplier/api'
+import { manilaDate } from '@/lib/supplier/billing'
 import { businessStatusLabel, canSubmitForReview } from '@/lib/supplier/status'
 import {
   getSupplierVerification, supplierVerificationKey, submitSupplierVerification,
@@ -22,6 +24,10 @@ import {
 
 /** All files of one submission together; the server refuses a larger request. */
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024
+/** Mirrors the evidence rules of SupplierVerificationController::store. */
+const MAX_FILE_BYTES = 10 * 1024 * 1024
+const acceptedFile = (file: File) => file.size <= MAX_FILE_BYTES
+  && (/^(application\/pdf|image\/(jpeg|png|webp))$/.test(file.type) || /\.(pdf|jpe?g|png|webp)$/i.test(file.name))
 /** Why there is nothing to submit in this status. */
 const PUBLICATION_NOTE: Record<string, string> = {
   pending_review: 'An admin is checking your profile. You can keep editing it.',
@@ -69,8 +75,15 @@ export function SupplierVerificationPage() {
     setEvidence((current) => current.map((item, i) => i === index ? { ...item, ...changes } : item))
   }
   function chooseFile(index: number, event: ChangeEvent<HTMLInputElement>) {
-    updateEvidence(index, { file: event.target.files?.[0] ?? null, url: '' })
+    const file = event.target.files?.[0]
     event.target.value = ''
+    if (!file) return
+    if (!acceptedFile(file)) {
+      setLocalError(`Not added: ${file.name}. Choose a PDF, JPG, PNG or WebP file of 10 MB or smaller.`)
+      return
+    }
+    setLocalError(null)
+    updateEvidence(index, { file, url: '' })
   }
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -94,11 +107,12 @@ export function SupplierVerificationPage() {
     submit.mutate()
   }
 
-  if (!active) return <p className="px-4 py-8 text-sm text-muted-foreground">Select a business to manage verification.</p>
+  if (!active) return <AddBusiness />
 
   const status = query.data?.status ?? 'not_submitted'
   const latest = query.data?.latest
   const canSubmit = status !== 'pending' && status !== 'verified'
+  const owner = active.role === 'owner'
 
   return (
     <div className="grid grid-cols-1 gap-6 px-4 py-8 sm:px-6">
@@ -114,7 +128,7 @@ export function SupplierVerificationPage() {
         ) : <p className="text-sm text-muted-foreground">{PUBLICATION_NOTE[active.status]}</p>}
       </SectionCard>
 
-      {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading verification…</p> : query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <>
+      {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading verification…</p> : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <>
       <SectionCard id="verification-status" title="Verification status" description="Verification confirms business activity only. It is not a quality guarantee or identity check.">
         <p className="text-sm">
           <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[status] ?? 'bg-muted text-muted-foreground'}`}>
@@ -125,10 +139,11 @@ export function SupplierVerificationPage() {
         {status === 'pending' && <p className="mt-2 text-sm text-muted-foreground">Your submission is waiting for administrator review. You can submit again if the administrator requests more information.</p>}
         {status === 'verified' && <p className="mt-2 text-sm text-muted-foreground">Your business is verified. If your evidence or business details change, contact the platform administrator.</p>}
         {latest?.decision_reason && <p className="mt-2 text-sm text-muted-foreground">Admin feedback: {latest.decision_reason}</p>}
-        {latest?.submitted_at && <p className="mt-1 text-xs text-muted-foreground">Submitted {new Date(latest.submitted_at).toLocaleString()}</p>}
+        {latest?.submitted_at && <p className="mt-1 text-xs text-muted-foreground">Submitted {manilaDate(latest.submitted_at)}</p>}
+        {canSubmit && !owner && <p className="mt-2 text-sm">Only the owner can submit business evidence.</p>}
       </SectionCard>
 
-      {canSubmit && (
+      {canSubmit && owner && (
       <SectionCard id="verification-evidence" title="Submit business evidence" description="Upload supporting files or provide HTTPS links. Examples include business pages, records of completed services, or other evidence of genuine business activity.">
         <div className="mb-5 rounded-md border border-border bg-muted/40 p-3 text-sm">
           <strong>Government ID is not required.</strong> Do not upload PhilSys, passport, driver's license or other personal identity documents.
@@ -156,7 +171,12 @@ export function SupplierVerificationPage() {
                 <div className="grid gap-1.5">
                   <Label htmlFor={'evidence-file-' + index}>Upload file (PDF, JPG, PNG or WebP · up to 10 MB)</Label>
                   <Input id={'evidence-file-' + index} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => chooseFile(index, event)} />
-                  {item.file && <p className="text-xs text-muted-foreground">{item.file.name} · {(item.file.size / 1024 / 1024).toFixed(2)} MB</p>}
+                  {item.file && (
+                    <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                      {item.file.name} · {(item.file.size / 1024 / 1024).toFixed(2)} MB
+                      <Button type="button" variant="ghost" className="h-11" onClick={() => updateEvidence(index, { file: null })}>Remove file</Button>
+                    </p>
+                  )}
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor={'evidence-url-' + index}>Or evidence link (HTTPS)</Label>

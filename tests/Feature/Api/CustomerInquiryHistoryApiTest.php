@@ -69,6 +69,7 @@ class CustomerInquiryHistoryApiTest extends TestCase
             'message' => 'Do you have a package for 120 guests?',
             'consent' => true,
         ], $overrides))->assertCreated();
+        $this->travel(1)->days(); // past the limits per connection and per contact
     }
 
     public function test_signed_in_customer_inquiry_is_linked_and_guest_inquiry_is_not(): void

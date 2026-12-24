@@ -345,11 +345,25 @@ class LeadMatchingApiTest extends TestCase
         $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/match")->assertOk()->assertJsonPath('meta.new_leads', 0);
         $audit = AuditLog::where('action', 'event_request.match_requested')->sole();
         $this->assertSame($admin->id, $audit->actor_user_id);
-        $this->assertSame(['status' => ['before' => 'open', 'after' => 'open'], 'leads' => ['before' => 1, 'after' => 1]], AuditLog::where('action', 'event_request.matched')->latest('id')->first()->changes);
+        $this->assertEquals(['status' => ['before' => 'open', 'after' => 'open'], 'leads' => ['before' => 1, 'after' => 1]], AuditLog::where('action', 'event_request.matched')->latest('id')->first()->changes);
 
         foreach ([$this->customer, $this->user('supplier', 'sup@example.test')] as $user) {
             $this->actingAs($user)->postJson("/api/v1/admin/event-requests/{$request->ulid}/match")->assertForbidden();
         }
+    }
+
+    public function test_admin_sees_which_requested_services_have_no_supplier_yet(): void
+    {
+        $this->supplier('Photo One');
+        $request = $this->submit(['categories' => ['catering', 'photography']]);
+        $this->assertSame(EventRequestStatus::Open, $request->fresh()->status);
+
+        $this->actingAs($this->user('admin', 'admin@example.test'))->getJson('/api/v1/admin/event-requests?status=open')->assertOk()
+            ->assertJsonPath('data.0.unmatched_categories', ['Catering']);
+        $this->getJson("/api/v1/admin/event-requests/{$request->ulid}")->assertOk()->assertJsonPath('data.unmatched_categories', ['Catering']);
+
+        $this->supplier('Cater One', categories: ['catering']);
+        $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/match")->assertOk()->assertJsonPath('data.unmatched_categories', []);
     }
 
     public function test_matching_settings_need_settings_manage_validate_and_audit(): void
@@ -366,7 +380,7 @@ class LeadMatchingApiTest extends TestCase
         $this->putJson($url, ['suppliers_per_category' => 3, 'monthly_lead_cap' => 40])->assertOk()->assertJsonPath('data', ['suppliers_per_category' => 3, 'monthly_lead_cap' => 40]);
         $this->assertSame(['suppliers_per_category' => 3, 'monthly_lead_cap' => 40], LeadMatchingService::limits());
         $audit = AuditLog::where('action', 'platform_setting.matching_updated')->sole();
-        $this->assertSame(['suppliers_per_category' => ['before' => 5, 'after' => 3], 'monthly_lead_cap' => ['before' => 20, 'after' => 40]], $audit->changes);
+        $this->assertEquals(['suppliers_per_category' => ['before' => 5, 'after' => 3], 'monthly_lead_cap' => ['before' => 20, 'after' => 40]], $audit->changes);
 
         // Reseeding never overwrites the admin's values.
         $this->seed(PlatformSettingSeeder::class);

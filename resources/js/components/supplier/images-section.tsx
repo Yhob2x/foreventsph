@@ -5,9 +5,9 @@ import { SectionCard } from '@/components/supplier/section-card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useBusinessSaved } from '@/hooks/use-business'
-import { toApiError, type ApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
 import { uploadBusinessImage, type Business } from '@/lib/supplier/api'
-import { IMAGE_ACCEPT, prepareImage } from '@/lib/supplier/prepare-image'
+import { canUploadImage, IMAGE_ACCEPT, imagesNotAdded, prepareImage } from '@/lib/supplier/prepare-image'
 
 type Kind = 'logo' | 'cover'
 const LABELS: Record<Kind, { title: string; hint: string }> = {
@@ -26,23 +26,26 @@ function status(image: Business['logo'], justUploaded: boolean): string {
 export function ImagesSection({ business }: { business: Business }) {
   const saved = useBusinessSaved()
   const [rightsAttested, setRightsAttested] = useState(false)
-  const [error, setError] = useState<ApiError | null>(null)
+  const [refused, setRefused] = useState<File | null>(null)
   const [uploaded, setUploaded] = useState<Kind[]>([])
   const mutation = useMutation({
     mutationFn: async ({ kind, file }: { kind: Kind; file: File }) => uploadBusinessImage(business.id, kind, await prepareImage(file), rightsAttested),
-    onSuccess: (updated, { kind }) => { setError(null); setUploaded((list) => [...list, kind]); saved(updated) },
-    onError: (e) => setError(toApiError(e)),
+    onSuccess: (updated, { kind }) => { setUploaded((list) => [...list, kind]); saved(updated) },
   })
 
   const choose = (kind: Kind) => (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (file) mutation.mutate({ kind, file })
+    if (!file) return
+    mutation.reset()
+    setRefused(canUploadImage(file) ? null : file)
+    if (canUploadImage(file)) mutation.mutate({ kind, file })
   }
 
   return (
     <SectionCard id="images" title="Logo and cover photo" description="JPEG, PNG, WebP or HEIC, up to 50 MB. We compress it automatically. Uploading a new image replaces the old one.">
-      <FormAlert error={error} />
+      <FormAlert error={mutation.isError ? withFieldMessage(mutation.error) : null} />
+      {refused && <p role="alert" className="mb-3 text-sm text-destructive">{imagesNotAdded([refused])}</p>}
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1 size-4" />
         <span>I own these images or have permission to use them.</span>

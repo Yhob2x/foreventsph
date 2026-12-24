@@ -10,6 +10,7 @@ export function createMe(overrides: Partial<Me> = {}): Me {
     mobile_number: null,
     interests: [],
     roles: ['supplier'],
+    permissions: [],
     suppliers: [{ id: '01jfake0000000000000000001', name: 'Test Supplier', slug: 'test-supplier', status: 'draft', role: 'owner' }],
     ...overrides,
   }

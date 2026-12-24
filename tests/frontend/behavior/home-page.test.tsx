@@ -5,6 +5,7 @@ import { listCategories,listLocations } from '@/lib/taxonomy/public'
 import { listSuppliers } from '@/lib/public/discovery'
 import { getFeed } from '@/lib/public/feed'
 import userEvent from '@testing-library/user-event'
+vi.mock('@/lib/auth/api',async importOriginal=>({...await importOriginal<typeof import('@/lib/auth/api')>(),fetchMe:vi.fn(async()=>null)}))
 vi.mock('@/lib/taxonomy/public',async importOriginal=>{
  const actual=await importOriginal<typeof import('@/lib/taxonomy/public')>()
  return {...actual,listCategories:vi.fn(),listLocations:vi.fn()}
@@ -64,9 +65,9 @@ describe('public homepage',()=>{
   await waitFor(()=>expect(feedMock).toHaveBeenCalled())
   await user.click(screen.getByRole('link',{name:'Explore'}))
   await waitFor(()=>expect(router.state.location.search).toBe(''))
-  const homeCalls=()=>feedMock.mock.calls.filter(c=>c[2]?.perPage!==3&&!c[2]?.filters?.q).length
+  const homeCalls=()=>feedMock.mock.calls.filter(c=>!c[2]?.filters?.q).length
+  await waitFor(()=>expect(homeCalls()).toBeGreaterThan(0))
   const before=homeCalls()
-  expect(before).toBeGreaterThan(0)
   // A second click while already on / still reloads, as Behance's Explore does.
   await user.click(screen.getByRole('link',{name:'Explore'}))
   await waitFor(()=>expect(homeCalls()).toBeGreaterThan(before))
@@ -85,7 +86,6 @@ describe('public homepage',()=>{
  })
  it('shows the grid of real work and loads more with the cursor',async()=>{
   const user=userEvent.setup()
-  // Keyed by cursor: the category chips also ask the feed for a photo.
   feedMock.mockImplementation(async(_category:string,cursor:string|null)=>cursor==='abc'
    ?{data:[photo('01jfeed000000000000000002','Second Studio')],meta:{next_cursor:null,per_page:24}}
    :{data:[photo('01jfeed000000000000000001','Lens Studio')],meta:{next_cursor:'abc',per_page:24}})

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import * as usersApi from '@/lib/admin/users-api'
 import * as authApi from '@/lib/auth/api'
 import { createMe } from '../fixtures/me'
@@ -67,6 +68,35 @@ describe('admin users', () => {
     expect(await screen.findByText('Test Customer is suspended.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(api.getUser).toHaveBeenCalledTimes(1)
+  })
+
+  it('links the businesses to Publication review, also from the suspend dialog', async () => {
+    const user = userEvent.setup()
+    api.getUser.mockResolvedValue({ ...detail, businesses: [{ id: '01jbiz', name: 'Lens Studio', slug: 'lens-studio', status: 'published' }] })
+    renderRoute('/admin/users')
+    await user.click(await screen.findByRole('button', { name: 'View Test Customer' }))
+    expect(await screen.findByRole('link', { name: 'Lens Studio' })).toHaveAttribute('href', '/admin/publication-review?open=01jbiz')
+    await user.click(screen.getByRole('button', { name: 'Suspend account' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Suspend account' })
+    expect(within(confirm).getByRole('link', { name: 'Lens Studio' })).toHaveAttribute('href', '/admin/publication-review?open=01jbiz')
+  })
+
+  it('reloads the account after another admin acted first, without turning the open dialog around', async () => {
+    const user = userEvent.setup()
+    api.getUser.mockResolvedValueOnce(detail).mockResolvedValue({ ...detail, status: 'suspended' })
+    api.changeUserStatus.mockRejectedValue(new ApiError({ message: 'This account is suspended, so this action does not apply.', status: 409, code: 'USER_STATUS_CHANGED' }))
+    renderRoute('/admin/users')
+    await user.click(await screen.findByRole('button', { name: 'View Test Customer' }))
+    await user.click(await screen.findByRole('button', { name: 'Suspend account' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Suspend account' })
+    await user.type(within(confirm).getByLabelText('Reason'), 'Sent fake inquiries.')
+    await user.click(within(confirm).getByRole('button', { name: 'Suspend account' }))
+
+    expect(await within(confirm).findByText(/This account is suspended/)).toBeInTheDocument()
+    await waitFor(() => expect(api.getUser).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('dialog', { name: 'Suspend account' })).toBeInTheDocument()
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByRole('button', { name: 'Reinstate account' })).toBeInTheDocument()
   })
 
   it('has no suspend button for an account this admin may not change', async () => {

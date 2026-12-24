@@ -99,9 +99,10 @@ function PerformanceSection({ businessId, periods, billing }: { businessId: stri
               <span className="text-muted-foreground"> · last {responseRate.days} days · based on {responseRate.sample} inquiries and leads</span>
             </p>
           )}
-          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Cards grow, so a last row of one or two fills the width instead of leaving a hole. */}
+          <dl className="flex flex-wrap gap-3">
             {cards.map((card) => (
-              <div key={card.label} className="rounded-md border border-border p-4">
+              <div key={card.label} className="grow basis-full rounded-md border border-border p-4 sm:basis-[45%] lg:basis-[30%]">
                 <dt className="text-sm text-muted-foreground">{card.label}</dt>
                 <dd className="mt-1 text-2xl font-semibold tabular-nums">{card.value.toLocaleString('en-PH')}</dd>
                 {card.detail && <dd className="mt-1 text-sm text-muted-foreground">{card.detail}</dd>}

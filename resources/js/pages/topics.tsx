@@ -55,7 +55,7 @@ function TopicPicker({ me }: { me: Me }) {
       return updated
     },
     onSuccess: (updated) => {
-      queryClient.setQueryData(meQueryKey, updated)
+      queryClient.setQueryData<Me | null>(meQueryKey, (old) => old && updated)
       router.visit(done, { replace: true })
     },
   })
@@ -117,16 +117,8 @@ function listNames(names: string[]): string {
   return `${names.slice(0, 2).join(', ')} and more`
 }
 
-/** A topic with up to three real portfolio photos from that category; the icon stands in when there are none yet. */
+/** A topic with a real portfolio photo from that category; the icon stands in when there is none yet. */
 function TopicTile({ category, on, onToggle }: { category: PublicCategory; on: boolean; onToggle: () => void }) {
-  const preview = useQuery({
-    queryKey: ['topic-preview', category.slug],
-    queryFn: () => getFeed(category.slug, null, { perPage: 3 }),
-    enabled: category.published_supplier_count > 0,
-    staleTime: 300_000,
-  })
-  const photos = preview.data?.data ?? []
-
   return (
     <button
       type="button"
@@ -137,12 +129,8 @@ function TopicTile({ category, on, onToggle }: { category: PublicCategory; on: b
         on ? 'border-brand' : 'border-border hover:border-foreground/40',
       )}
     >
-      {photos.length > 0 ? (
-        <span className="grid h-28 grid-cols-3 gap-0.5 overflow-hidden bg-muted">
-          {photos.map((item) => (
-            <img key={item.id} src={item.image.url} alt="" loading="lazy" className="h-28 w-full object-cover" />
-          ))}
-        </span>
+      {category.thumbnail_url ? (
+        <img src={category.thumbnail_url} alt="" loading="lazy" className="h-28 w-full bg-muted object-cover" />
       ) : (
         <span className="flex h-28 items-center justify-center bg-brand-subtle">
           <CategoryIcon iconKey={category.icon_key} className="size-12 text-brand-strong" />

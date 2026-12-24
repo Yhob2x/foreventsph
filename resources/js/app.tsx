@@ -1,7 +1,7 @@
 import { createInertiaApp } from '@inertiajs/react'
 import type { ComponentType } from 'react'
 import { installBackToClose } from '@/hooks/use-back-to-close'
-import { layoutFor } from '@/layouts/layout-for'
+import { layoutFor, loadLayout } from '@/layouts/layout-for'
 import { QueryProvider } from '@/providers/query-provider'
 import '../css/app.css'
 
@@ -14,7 +14,8 @@ void createInertiaApp({
   resolve: async (name) => {
     const load = pages[`./pages/${name}.tsx`]
     if (!load) throw new Error(`Unknown page: ${name}`)
-    return (await load()).default
+    const [page] = await Promise.all([load(), loadLayout(name)])
+    return page.default
   },
   layout: layoutFor,
   strictMode: true,

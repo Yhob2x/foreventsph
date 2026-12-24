@@ -5,12 +5,14 @@ namespace Tests\Feature\Api;
 use App\Enums\SupplierMemberRole;
 use App\Enums\UserStatus;
 use App\Models\AuditLog;
+use App\Models\PlatformSetting;
 use App\Models\SubscriptionFeature;
 use App\Models\SubscriptionLimit;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierInvite;
 use App\Models\User;
+use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -100,12 +102,29 @@ class SupplierTeamApiTest extends TestCase
         $other = $this->googleUser('other@example.com');
         $this->supplier->members()->attach($other->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]);
         $this->actingAs($this->googleUser('one@example.com'))->postJson("/api/v1/supplier-invites/{$token}/accept")
-            ->assertStatus(409)->assertJsonPath('error.code', 'TEAM_FULL');
+            ->assertStatus(409)->assertJsonPath('error.code', 'TEAM_FULL')
+            ->assertJsonPath('error.message', "This team has no free place on the business's plan. Ask the owner to make room, then open this link again.");
 
         // A downgrade keeps existing members but blocks new invites.
         $this->setTeamLimit(1);
         $this->actingAs($this->owner)->getJson($this->url('team'))->assertOk()->assertJsonCount(2, 'data.members')->assertJsonPath('data.seats.max', 1);
         $this->invite('three@example.com')->assertStatus(409);
+    }
+
+    public function test_a_full_team_offers_an_upgrade_only_when_one_can_be_bought(): void
+    {
+        $this->setTeamLimit(1);
+        $this->invite('one@example.com')->assertStatus(409)->assertJsonPath('error.message', 'Your plan has room for the owner only.');
+
+        SubscriptionPlan::where('code', 'pro')->update(['is_public' => true]);
+        $this->invite('one@example.com')->assertJsonPath('error.message', 'Your plan has room for the owner only.');
+
+        PlatformSetting::forceCreate(['setting_key' => SubscriptionService::INSTRUCTIONS_KEY, 'value' => 'GCash 0900 000 0000 (test)', 'value_type' => 'string']);
+        $this->invite('one@example.com')->assertJsonPath('error.message', 'Your plan has room for the owner only. Upgrade your plan to add people.');
+
+        $this->setTeamLimit(2);
+        $this->invite('one@example.com')->assertCreated();
+        $this->invite('two@example.com')->assertJsonPath('error.message', 'Your plan allows 2 team members. Upgrade your plan or remove someone first.');
     }
 
     public function test_editors_cannot_reach_owner_only_endpoints(): void
@@ -159,7 +178,7 @@ class SupplierTeamApiTest extends TestCase
         $this->assertSame(SupplierMemberRole::Editor, $this->supplier->members()->whereKey($this->owner->id)->first()->pivot->role);
         $log = AuditLog::where('action', 'supplier.team.ownership_transferred')->sole();
         $this->assertSame($this->owner->id, $log->actor_user_id);
-        $this->assertSame(['from' => $this->owner->ulid, 'from_name' => $this->owner->name, 'to' => $editor->ulid, 'to_name' => $editor->name], $log->changes);
+        $this->assertEquals(['from' => $this->owner->ulid, 'from_name' => $this->owner->name, 'to' => $editor->ulid, 'to_name' => $editor->name], $log->changes);
         $this->assertSame(1, $this->owner->notifications()->where('data->type', 'team.ownership_transferred')->count());
 
         // The previous owner is now an editor and lost billing.

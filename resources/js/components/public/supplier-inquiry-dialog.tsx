@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PublicSupplier } from '@/lib/public/discovery'
@@ -5,18 +6,23 @@ import { submitPublicInquiry } from '@/lib/public/discovery'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { packagePrice, perHead, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
+import { myInquiriesKey } from '@/lib/public/my-inquiries'
 import { recordContactClick } from '@/lib/public/supplier-activity'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 
 /** `interest`: the offer the customer picked on the profile, as `package:{name}` or `service:{name}`; it wins over a saved draft. */
-type Props = { supplier: PublicSupplier; interest?: string; onClose: () => void }
+type Props = {
+  supplier: PublicSupplier
+  interest?: string
+  /** Gets focus on close when the button that opened the form is gone by then (it sat in another dialog). */
+  returnTo?: HTMLElement | null
+  onClose: () => void
+}
 
 const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const labelClass = 'block text-sm font-medium'
-const currentDate = new Date()
-const minimumEventDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`
 
 /** Messenger drops very long links. */
 const LINK_TEXT_LIMIT = 1500
@@ -40,7 +46,8 @@ function messengerLinkWithText(url: string, build: (notes: string) => string, no
 /** What was typed, per account and supplier, so closing the form by accident loses nothing. In memory only: a reload clears it. */
 const drafts = new Map<string, Record<string, string>>()
 
-export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
+export function SupplierInquiryDialog({ supplier, interest, returnTo, onClose }: Props) {
+  const queryClient = useQueryClient()
   // Signed-in customers start with their account name, email and mobile (WP-2.6); they can edit them.
   const { data: account } = useMe()
   const me = account?.roles.includes('customer') ? account : null
@@ -60,8 +67,8 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
   const [messageToCopy, setMessageToCopy] = useState('')
   const [messengerUrl, setMessengerUrl] = useState('')
   const [spamBlocked, setSpamBlocked] = useState(false)
-  // There is no Radix trigger (callers mount this when needed), so return focus to whatever opened it.
-  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
+  const saved = messengerUrl !== '' && !spamBlocked
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -90,6 +97,7 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
         ...(value('message') ? { message: value('message') } : {}),
         consent: true,
       })
+      void queryClient.invalidateQueries({ queryKey: myInquiriesKey }) // the customer's own list, flagged ones included
 
       if (result.spam_flagged) {
         popup?.close()
@@ -138,6 +146,7 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
   }
 
   async function copyAgain() {
+    setCopied(false) // so a second copy is announced again
     try {
       await navigator.clipboard.writeText(messageToCopy)
       setCopied(true)
@@ -152,8 +161,9 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
       <DialogContent
         showCloseButton={false}
         onCloseAutoFocus={(event) => {
+          if (!returnTo) return
           event.preventDefault()
-          opener?.focus()
+          returnTo.focus()
         }}
         className="inset-0 block h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none bg-background p-5 text-base text-foreground shadow-xl sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[92dvh] sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-7"
       >
@@ -165,8 +175,23 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
           <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
         </div>
 
+        <div className={saved ? 'mt-6 rounded-lg border border-border bg-muted/40 p-4' : undefined}>
+          {/* Always mounted so screen readers announce the text when it appears. */}
+          <div role="status">
+            {saved && <>
+              <h3 className="font-semibold">Your inquiry has been saved</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{opened ? 'Messenger opened in a new tab with your message filled in.' : 'Open Messenger to send it. Your message is filled in there.'} {copied ? 'If the message box is empty, paste it: it is already copied.' : 'If the message box is empty, copy the message below and paste it.'} You still need to tap Send in Messenger.</p>
+            </>}
+          </div>
+          {saved && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild variant={opened ? 'outline' : 'default'} className="h-11"><a href={messengerUrl} target="_blank" rel="noreferrer" onClick={() => { setOpened(true); void recordContactClick(supplier.slug) }}>Open Messenger</a></Button>
+              <Button type="button" variant="outline" className="h-11" onClick={copyAgain}>{copied ? 'Copy again' : 'Copy message'}</Button>
+            </div>
+          )}
+        </div>
         {spamBlocked ? (
-          <div className="mt-6 rounded-lg border border-border bg-muted/40 p-4">
+          <div role="alert" className="mt-6 rounded-lg border border-border bg-muted/40 p-4">
             <h3 className="font-semibold">Message blocked by spam protection</h3>
             <p className="mt-2 text-sm text-muted-foreground">Your inquiry was saved but was not forwarded to the supplier because it triggered automated spam screening. Remove repeated text or links, then send it again.</p>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -174,16 +199,8 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
               <Button type="button" variant="outline" className="h-11 px-5" onClick={onClose}>Close</Button>
             </div>
           </div>
-        ) : messengerUrl ? (
-          <div className="mt-6 space-y-4">
-            <div className="rounded-lg border border-border bg-muted/40 p-4">
-              <h3 className="font-semibold">Your inquiry has been saved</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{opened ? 'Messenger opened in a new tab with your message filled in.' : 'Open Messenger to send it. Your message is filled in there.'} {copied ? 'If the message box is empty, paste it: it is already copied.' : 'If the message box is empty, copy the message below and paste it.'} You still need to tap Send in Messenger.</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button asChild variant={opened ? 'outline' : 'default'} className="h-11"><a href={messengerUrl} target="_blank" rel="noreferrer" onClick={() => { setOpened(true); void recordContactClick(supplier.slug) }}>Open Messenger</a></Button>
-                <Button type="button" variant="outline" className="h-11" onClick={copyAgain}>{copied ? 'Copy again' : 'Copy message'}</Button>
-              </div>
-            </div>
+        ) : saved ? (
+          <div className="mt-4 space-y-4">
             <label className={labelClass}>Prepared message <textarea readOnly value={messageToCopy} className={fieldClass + ' min-h-40'} onFocus={(event) => event.currentTarget.select()} /></label>
             <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
           </div>
@@ -215,7 +232,7 @@ export function SupplierInquiryDialog({ supplier, interest, onClose }: Props) {
                 </select>
               </label>
               <label className={labelClass}>Event date
-                <input name="event_date" type="date" defaultValue={draft.event_date ?? ''} min={minimumEventDate} className={fieldClass} />
+                <input name="event_date" type="date" defaultValue={draft.event_date ?? ''} min={today} className={fieldClass} />
               </label>
               <label className={labelClass}>Event location
                 <select name="location" defaultValue={draft.location ?? ''} className={fieldClass}>

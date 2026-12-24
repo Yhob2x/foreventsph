@@ -8,6 +8,7 @@ import { MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
 import { useContactActions } from '@/components/public/use-contact-actions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { peso } from '@/lib/format/price'
@@ -22,6 +23,7 @@ const formatDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateSty
 export function AccountProposalPage({ id, contactConsent }: { id: string; contactConsent?: string | null }) {
   usePageTitle('Proposal')
   const client = useQueryClient()
+  const { data: me } = useMe()
   const contact = useContactActions(contactConsent)
   const [declining, setDeclining] = useState(false)
   const [reason, setReason] = useState('')
@@ -36,7 +38,7 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
   })
 
   if (proposal.isPending) return <p role="status" className="mx-auto max-w-4xl px-4 py-16 text-muted-foreground">Loading proposal…</p>
-  if (proposal.isError) {
+  if (!proposal.data) {
     return (
       <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
         <h1 className="text-3xl font-semibold tracking-tight">Proposal</h1>
@@ -94,7 +96,7 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
         </div>
       )}
       <p className="mt-6 text-sm text-muted-foreground">
-        {p.contact_shared_at ? `${p.supplier.name} can see your name, email address and mobile number.` : `Your contact details stay hidden from ${p.supplier.name}.`}{' '}
+        {p.contact_shared_at ? `${p.supplier.name} can see your ${me && !me.mobile_number ? 'name and email address' : 'name, email address and mobile number'}.` : `Your contact details stay hidden from ${p.supplier.name}.`}{' '}
         Confirm prices and payment directly with the supplier; foreventsPh does not take payments.
       </p>
       {p.status === 'accepted' && <p className="mt-3 text-sm font-medium">You accepted this proposal. {NOT_A_BOOKING}</p>}

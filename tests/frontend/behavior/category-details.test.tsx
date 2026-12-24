@@ -95,6 +95,7 @@ describe('Details editor (WP-2.12)', () => {
     expect(within(section).getByText('people')).toBeInTheDocument()
     const toggle = within(section).getByRole('switch', { name: 'Travels outside Negros' })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(toggle).toHaveClass('h-11')
 
     await user.click(within(section).getByRole('button', { name: 'Full planning' }))
     await user.type(within(section).getByLabelText('Team size'), '6')

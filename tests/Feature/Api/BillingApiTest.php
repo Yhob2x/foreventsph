@@ -99,9 +99,55 @@ class BillingApiTest extends TestCase
             ->assertJsonPath('data.limits.portfolio_photos.max', 60)->assertJsonPath('data.limits.service_areas.max', null);
         $this->actingAs($this->owner)->getJson($this->url('stats').'?days=365')->assertOk();
         $this->assertSame('payment_confirmed', $this->owner->notifications()->sole()->data['type']);
-        $this->assertTrue(AuditLog::where('action', 'payment.confirmed')->exists());
+        $this->assertSame('Seen in GCash', AuditLog::where('action', 'payment.confirmed')->sole()->reason);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/payments?status=confirmed')->assertJsonPath('data.0.notes', 'Seen in GCash');
+        $this->assertStringNotContainsString('Seen in GCash', $this->actingAs($this->owner)->getJson($this->url('team/activity'))->assertOk()->getContent());
         // Admin notes never reach the supplier.
         $this->actingAs($this->owner)->getJson($this->url('billing'))->assertJsonMissingPath('data.payments.0.notes');
+    }
+
+    public function test_the_admin_list_shows_other_payments_with_the_same_reference_and_the_supplier_never_does(): void
+    {
+        $first = $this->confirmed('pro');
+        $second = $this->checkout('pro', ['payer_reference' => ' ref-123456 '])->assertCreated()->json('data.id');
+        $other = $this->publicSupplier(attributes: ['name' => 'Second Studio']);
+        $pay = fn (array $body) => app(SubscriptionService::class)->checkout($other, $this->owner, $this->body('pro', $body))[0];
+        $bank = $pay(['method' => 'bank_transfer_manual']); // the same number at a bank is another payment
+        app(SubscriptionService::class)->withdraw($other, $bank, $this->owner);
+        $third = $pay([]);
+
+        $rows = collect($this->actingAs($this->admin)->getJson('/api/v1/admin/payments?status=all')->assertOk()->json('data'))->keyBy('id');
+        $this->assertSame([[$this->supplier->name, 'confirmed'], [$this->supplier->name, 'pending']],
+            array_map(fn (array $row) => [$row['supplier'], $row['status']], $rows[$third->ulid]['same_reference']));
+        $this->assertSame([[$this->supplier->name, 'confirmed'], ['Second Studio', 'pending']],
+            array_map(fn (array $row) => [$row['supplier'], $row['status']], $rows[$second]['same_reference']));
+        $this->assertCount(2, $rows[$first]['same_reference']);
+        $this->assertNotEmpty($rows[$first]['same_reference'][0]['created_at']);
+        $this->assertSame([], $rows[$bank->ulid]['same_reference']);
+        // Only a warning: the admin can still confirm.
+        $this->postJson("/api/v1/admin/payments/{$third->ulid}/confirm")->assertOk();
+
+        $this->assertStringNotContainsString('same_reference', $this->actingAs($this->owner)->getJson($this->url('billing'))->assertOk()->getContent());
+    }
+
+    public function test_admin_searches_payments_by_reference_or_business(): void
+    {
+        $payment = $this->checkout('pro', ['payer_reference' => 'GC-777'])->json('data.id');
+        $other = $this->publicSupplier(attributes: ['name' => 'Second Studio']);
+        app(SubscriptionService::class)->checkout($other, $this->owner, $this->body('pro', ['payer_reference' => 'BDO-1']));
+        $ids = fn (string $q) => $this->actingAs($this->admin)->getJson('/api/v1/admin/payments?q='.urlencode($q))->assertOk()->json('data.*.supplier.name');
+
+        $this->assertSame([$this->supplier->name], $ids('gc-777'));
+        $this->assertSame(['Second Studio'], $ids('second'));
+        $this->assertSame([], $ids('%'));
+        $this->getJson('/api/v1/admin/payments?status=confirmed&q=gc-777')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/admin/payments?q=')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.id', $payment);
+    }
+
+    public function test_me_lists_permissions_for_admins_only(): void
+    {
+        $this->assertContains('payments.manage', $this->actingAs($this->admin)->getJson('/api/v1/me')->assertOk()->json('data.permissions'));
+        $this->actingAs($this->owner)->getJson('/api/v1/me')->assertOk()->assertJsonMissingPath('data.permissions');
     }
 
     public function test_rejecting_tells_the_supplier_why_and_keeps_them_on_free(): void
@@ -182,6 +228,24 @@ class BillingApiTest extends TestCase
         $this->assertSame('free', $plan());
     }
 
+    public function test_the_past_due_notice_asks_to_renew_only_a_plan_that_is_still_on_sale(): void
+    {
+        $this->confirmed('pro');
+        $end = SupplierSubscription::sole()->current_period_end;
+        $notice = fn () => $this->owner->notifications()->get()->firstWhere('data.type', 'subscription_past_due')->data;
+
+        $this->travelTo($end->copy()->addMinute());
+        app(SubscriptionService::class)->advance();
+        $this->assertStringContainsString('Renew within', $notice()['body']);
+
+        $this->owner->notifications()->delete();
+        SupplierSubscription::sole()->forceFill(['status' => 'active', 'grace_ends_at' => null])->save();
+        SubscriptionPlan::query()->where('code', 'pro')->update(['is_public' => false]);
+        app(SubscriptionService::class)->advance();
+        $this->assertStringContainsString('no longer on sale', $notice()['body']);
+        $this->assertStringNotContainsString('Renew', $notice()['title'].$notice()['body']);
+    }
+
     public function test_cancelling_ends_at_the_period_end_without_grace(): void
     {
         $this->confirmed('pro');
@@ -192,6 +256,18 @@ class BillingApiTest extends TestCase
         $this->assertSame('cancelled', SupplierSubscription::sole()->status->value);
         $this->actingAs($this->owner)->getJson($this->url('entitlements'))->assertJsonPath('data.plan.code', 'free');
         $this->actingAs($this->owner)->getJson($this->url('stats').'?days=90')->assertUnprocessable();
+    }
+
+    public function test_team_activity_names_who_cancelled_or_kept_the_plan(): void
+    {
+        $this->confirmed('pro');
+        $this->actingAs($this->owner)->postJson($this->url('billing/cancel'))->assertOk();
+        $this->postJson($this->url('billing/resume'))->assertOk();
+
+        $actors = array_column($this->getJson($this->url('team/activity'))->assertOk()->json('data'), 'actor', 'action');
+        $this->assertSame($this->owner->name, $actors['subscription.cancel_requested']);
+        $this->assertSame($this->owner->name, $actors['subscription.resumed']);
+        $this->assertSame('foreventsPh', $actors['payment.confirmed']);
     }
 
     public function test_admin_extends_and_ends_a_subscription(): void
@@ -289,6 +365,11 @@ class BillingApiTest extends TestCase
         $plans = $this->actingAs($this->owner)->getJson($this->url('billing'))->assertOk()->json('data.plans');
         $this->assertSame(['free', 'premium'], array_column($plans, 'code'));
         $this->assertTrue($plans[1]['is_current']);
+        $this->assertFalse($plans[1]['offered']);
+        $this->checkout('premium')->assertUnprocessable();
+
+        SubscriptionPlan::where('code', 'premium')->update(['is_public' => true]);
+        $this->assertSame([false, true], array_column($this->actingAs($this->owner)->getJson($this->url('billing'))->json('data.plans'), 'offered'));
     }
 
     public function test_offer_reads_booleans_like_entitlements_and_leaves_out_missing_limits(): void

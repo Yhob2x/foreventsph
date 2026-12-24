@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, CameraIcon, ChatIcon, CloseIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
+import { BadgeCheckIcon, CameraIcon, ChatIcon, CloseIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
 import { FormAlert } from '@/components/auth/form-alert'
-import { InfoRow, Masonry, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
+import { InfoRow, Masonry, ProfileLayout, ProfileNav } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
 import { ProfileChecklist } from '@/components/profile/profile-checklist'
 import { PublishCard } from '@/components/supplier/publish-card'
+import { AddBusiness } from '@/components/supplier/add-business'
 import { AttributesSection } from '@/components/supplier/attributes-section'
 import { BusinessSwitcher } from '@/components/supplier/business-switcher'
 import { ContactSection } from '@/components/supplier/contact-section'
@@ -25,7 +26,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
 import { businessStatusLabel, EDIT_SECTION, missingItemTab } from '@/lib/supplier/status'
-import { getPortfolio, isPublicPhoto, portfolioKey } from '@/lib/supplier/portfolio-api'
+import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
 import { SupplierLeadsPage } from '@/pages/supplier/leads'
@@ -90,7 +91,12 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   usePageTitle(active?.name ?? 'Business profile')
   const business = useBusiness(active?.id)
   const entitlements = useEntitlements(active?.id)
-  const portfolio = useQuery({ queryKey: portfolioKey(active?.id ?? ''), queryFn: () => getPortfolio(active!.id), enabled: !!active })
+  const portfolio = useQuery({
+    queryKey: portfolioKey(active?.id ?? ''),
+    queryFn: () => getPortfolio(active!.id),
+    enabled: !!active,
+    refetchInterval: (query) => !outlet && pollWhileProcessing(query.state.data),
+  })
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, staleTime: 300_000 })
   const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, staleTime: 300_000 })
   const places = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
@@ -129,10 +135,10 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
     if (wrongSlug) router.visit(`/supplier/${wrongSlug}`, { replace: true })
   }, [wrongSlug])
 
-  if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
+  if (!active) return <AddBusiness />
   if (wrongSlug) return null
 
-  const failed = [business, categories, eventTypes, places].find((q) => q.isError)
+  const failed = [business, categories, eventTypes, places].find((q) => q.isError && !q.data)
   // A tab still works on its own when the profile header cannot load.
   if (failed && outlet) return <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">{outlet}</div>
   if (failed)
@@ -201,9 +207,11 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           <ShieldCheckIcon aria-hidden="true" className="size-8 text-brand" />
           <h2 id="verify-card" className="mt-3 font-semibold">Get the Verified badge</h2>
           <p className="mt-1 text-sm text-muted-foreground">Show customers your business is real. An admin reviews your documents.</p>
-          <Button asChild variant="outline" className="mt-4 w-full">
-            <Link href={`/supplier/${data.slug}/verification`}>{data.verification_status === 'not_submitted' ? 'Start verification' : 'Send more proof'}</Link>
-          </Button>
+          {data.role === 'owner' ? (
+            <Button asChild variant="outline" className="mt-4 w-full">
+              <Link href={`/supplier/${data.slug}/verification`}>{data.verification_status === 'not_submitted' ? 'Start verification' : 'Send more proof'}</Link>
+            </Button>
+          ) : <p className="mt-3 text-sm">Only the owner can send documents.</p>}
         </section>
       )}
       <div className="mt-6"><BusinessSwitcher /></div>
@@ -233,22 +241,25 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         }
         side={outlet ? <div className="hidden lg:block">{side}</div> : side}
       >
-        <ProfileTabs label="Your profile">
+        <ProfileNav label="Your profile">
           {TABS.map((tab) =>
             tab.divider ? (
               <span key={tab.label} aria-hidden="true" className="my-3 hidden w-px shrink-0 bg-border sm:block" />
             ) : (() => {
               const href = `/supplier/${data.slug}${tab.path}`
               const count = badge[tab.label] ?? 0
+              const page = pathname === href
+              // Manage photos belongs to Work.
+              const active = page || (tab.label === 'Work' && pathname.endsWith('/photos'))
               return (
-                <Link key={tab.label} role="tab" href={href} aria-current={pathname === href ? 'page' : undefined} aria-label={count > 0 ? `${tab.label}, ${count} new` : undefined} className={tabClass(pathname === href || (tab.label === 'Work' && pathname.endsWith('/photos')))}>
+                <Link key={tab.label} href={href} aria-current={page ? 'page' : active || undefined} aria-label={count > 0 ? `${tab.label}, ${count} new` : undefined} className={tabClass(active)}>
                   {tab.label}
                   {count > 0 && <span aria-hidden="true" className="ml-1.5 rounded-full bg-primary px-1.5 text-xs font-semibold text-white tabular-nums">{count > 99 ? '99+' : count}</span>}
                 </Link>
               )
             })(),
           )}
-        </ProfileTabs>
+        </ProfileNav>
 
         {outlet ? (
           // Tab pages keep their own layout; drop their page padding inside the profile column.
@@ -260,6 +271,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
             <h2 className="sr-only">Your portfolio</h2>
             {portfolio.isPending ? (
               <p role="status" className="text-muted-foreground">Loading your photos…</p>
+            ) : !portfolio.data ? (
+              <FormAlert error={toApiError(portfolio.error)} onRetry={() => void portfolio.refetch()} />
             ) : items.length === 0 ? (
               <div className="flex flex-col items-center rounded-lg border border-dashed border-border bg-muted/50 px-6 py-20 text-center">
                 <UploadIcon aria-hidden="true" className="size-12 text-brand" />
@@ -285,6 +298,11 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
                           </button>
                         )}
                       </div>
+                    ) : item.type === 'video_link' && item.moderation_status !== 'removed' ? (
+                      <p key={item.id} className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded bg-foreground px-3 text-center text-sm text-white">
+                        <PlayIcon aria-hidden="true" className="size-8" />
+                        <span className="line-clamp-2">{item.caption || <><span className="capitalize">{item.video?.provider}</span> video</>}</span>
+                      </p>
                     ) : (
                       <p key={item.id} className="flex aspect-[4/3] items-center justify-center rounded bg-muted text-sm text-muted-foreground">
                         {item.moderation_status === 'removed' ? 'Removed by foreventsPh' : item.processing_status === 'failed' ? 'Could not process' : 'Processing…'}

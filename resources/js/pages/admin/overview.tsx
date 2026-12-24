@@ -9,10 +9,17 @@ const QUEUES = [
   { to: '/admin/publication-review', title: 'Publication review', text: 'Review profiles and photos before they appear publicly.' },
   { to: '/admin/reports', title: 'Reports', text: 'Photos and profiles visitors reported for review.' },
   { to: '/admin/event-requests', title: 'Event requests', text: 'Follow up with customers, by hand when nothing matched.' },
+  { to: '/admin/payments', title: 'Payments', text: 'Confirm or reject the plan payments suppliers sent.' },
 ]
 const SECTIONS = [
   { to: '/admin/best-of', title: 'Best of foreventsPh', text: 'The photos picked for the Home page.' },
+  { to: '/admin/best-of-month', title: 'Best of the month', text: 'Check and publish the monthly photo ranking.' },
+  { to: '/admin/rankings', title: 'Rankings review', text: 'Unusual activity, and businesses left out of the rankings.' },
   { to: '/admin/messages', title: 'Message suppliers', text: 'Email a notice to all suppliers, a category, an area or one supplier.' },
+  { to: '/admin/promo-templates', title: 'Promo templates', text: 'The designs suppliers start from in Promo Studio.' },
+  { to: '/admin/payments', title: 'Payments and subscriptions', text: 'Past payments, refunds and current plans of businesses.' },
+  { to: '/admin/plans', title: 'Plans', text: 'Prices, limits and payment instructions.' },
+  { to: '/admin/featured', title: 'Featured', text: 'Labeled places above the search results.' },
   { to: '/admin/users', title: 'Users', text: 'Find an account, or suspend and reinstate it.' },
   { to: '/admin/taxonomy/categories', title: 'Categories', text: 'The supplier categories customers browse.' },
   { to: '/admin/taxonomy/event-types', title: 'Event types', text: 'Weddings, birthdays and other occasions suppliers serve.' },
@@ -30,7 +37,7 @@ export function AdminOverviewPage() {
     <AdminPage title="Overview" intro="What is waiting for a decision, and where to manage the rest.">
       <section aria-labelledby="queues-heading" className="grid gap-3">
         <h2 id="queues-heading" className="text-lg font-semibold">Review queues</h2>
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {QUEUES.map((queue) => {
             const count = counts[queue.to]
             return (

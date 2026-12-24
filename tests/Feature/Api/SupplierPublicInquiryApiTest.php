@@ -11,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Tests\TestCase;
 
 class SupplierPublicInquiryApiTest extends TestCase
@@ -171,6 +172,29 @@ class SupplierPublicInquiryApiTest extends TestCase
             ->assertTooManyRequests();
 
         $this->assertDatabaseCount('supplier_inquiries', 5);
+    }
+
+    public function test_the_contact_and_ip_limits_hold_without_the_route_limiter(): void
+    {
+        $url = '/api/v1/suppliers/'.$this->supplier->slug.'/inquiries';
+        // A request sent while another is still running: the route limiter has not counted the first one yet.
+        $this->withoutMiddleware(ThrottleRequests::class);
+        foreach (range(1, 3) as $n) {
+            $this->postJson($url, $this->payload(['contact_email' => 'Same@Example.test']))->assertCreated();
+        }
+        $this->postJson($url, $this->payload(['contact_email' => 'same@example.test']))->assertTooManyRequests()->assertJsonPath('error.code', 'RATE_LIMITED');
+        $this->postJson($url, $this->payload())->assertCreated();
+        $this->postJson($url, $this->payload())->assertCreated();
+        $this->postJson($url, $this->payload())->assertTooManyRequests(); // sixth from this IP
+        $this->assertDatabaseCount('supplier_inquiries', 5);
+        $this->travel(61)->minutes();
+        $this->postJson($url, $this->payload())->assertCreated();
+    }
+
+    public function test_a_wrong_mobile_number_gets_an_example(): void
+    {
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload(['contact_mobile' => '0917/1234567']))
+            ->assertUnprocessable()->assertJsonPath('error.details.contact_mobile.0', 'Enter a mobile number like 0917 123 4567.');
     }
 
     public function test_inactive_or_unpublished_supplier_cannot_receive_public_inquiries(): void

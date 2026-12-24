@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Jobs\ProcessPortfolioImage;
 use App\Models\User;
 use App\Services\Suppliers\SupplierVerificationService;
 use Database\Seeders\RoleSeeder;
@@ -90,5 +91,29 @@ class HiddenPhotoFilesTest extends TestCase
         $reviews->publicationDecision($supplier->fresh(), $admin, 'reinstate', 'Checked again.');
         $files($shown)->each(fn (string $path) => Storage::disk('public')->assertExists($path));
         $files($hidden)->each(fn (string $path) => Storage::disk('public')->assertMissing($path));
+    }
+
+    public function test_a_photo_still_in_the_queue_stays_offline_when_its_business_is_suspended_meanwhile(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $this->seed(RoleSeeder::class);
+        $supplier = $this->publicSupplier();
+        $asset = $this->publicPhoto($supplier)->mediaAsset;
+        $image = imagecreatetruecolor(60, 40);
+        ob_start();
+        imagejpeg($image);
+        Storage::disk('local')->put($asset->path, ob_get_clean());
+        $asset->forceFill(['processing_status' => 'pending', 'visibility' => 'private', 'variants' => null])->save();
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $reviews = app(SupplierVerificationService::class);
+
+        $reviews->publicationDecision($supplier, $admin, 'suspend', 'Stolen photos.');
+        (new ProcessPortfolioImage($asset->id))->handle();
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $reviews->publicationDecision($supplier->fresh(), $admin, 'reinstate', 'Checked again.');
+        $this->assertCount(3, Storage::disk('public')->allFiles());
     }
 }

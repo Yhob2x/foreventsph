@@ -14,8 +14,9 @@ import { TermsCheckbox } from '@/components/auth/terms-checkbox'
 import { WelcomeCard } from '@/components/auth/welcome-card'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError, toApiError } from '@/lib/api'
-import { googleSignIn, meQueryKey, type Me } from '@/lib/auth/api'
+import { googleSignIn } from '@/lib/auth/api'
 import { safeCustomerRedirect } from '@/lib/auth/redirect'
+import { switchUser } from '@/lib/auth/session'
 import { businessSchema, consentSchema, type BusinessValues, type ConsentValues } from '@/lib/auth/schemas'
 
 type Pending = { credential: string; name: string; email: string }
@@ -33,13 +34,11 @@ export function SignInPage() {
   const [step, setStep] = useState<Step>('account')
   const [both, setBoth] = useState(false)
 
-  const signedIn = (me: Me) => queryClient.setQueryData(meQueryKey, me)
-
   // Returning users go straight back; new users start onboarding.
   const signIn = useMutation({
     mutationFn: (credential: string) => googleSignIn({ credential, account_type: 'customer' }),
-    onSuccess: (me) => {
-      signedIn(me)
+    onSuccess: async (me) => {
+      await switchUser(queryClient, me)
       router.visit(safeCustomerRedirect(params.get('redirect')), { replace: true })
     },
     onError: (error, credential) => {
@@ -52,8 +51,8 @@ export function SignInPage() {
 
   const createCustomer = useMutation({
     mutationFn: (credential: string) => googleSignIn({ credential, account_type: 'customer', accept_terms: true }),
-    onSuccess: (me) => {
-      signedIn(me)
+    onSuccess: async (me) => {
+      await switchUser(queryClient, me)
       // Keep where they came from (e.g. a Save tap) so onboarding ends there.
       const redirect = params.get('redirect')
       router.visit(`/topics?welcome=1${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ''}`, { replace: true })
@@ -66,8 +65,8 @@ export function SignInPage() {
       // "Both": the same Google sign-in also adds the customer role (REQ-M15-03).
       return both ? googleSignIn({ credential, account_type: 'customer' }) : me
     },
-    onSuccess: (me) => {
-      signedIn(me)
+    onSuccess: async (me) => {
+      await switchUser(queryClient, me)
       router.visit('/supplier/welcome', { replace: true })
     },
   })

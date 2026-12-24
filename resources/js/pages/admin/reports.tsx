@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from '@inertiajs/react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
@@ -11,6 +12,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/admin/format'
 import { adminReportsKey, decideReport, listReports, readReportedMessage, type AdminReport, type ReportDecision, type ReportStatus } from '@/lib/admin/reports-api'
+import { publicationReviewUrl } from '@/lib/admin/review-api'
 import { REPORT_REASONS } from '@/lib/public/reports'
 
 const STATUSES: { value: ReportStatus; label: string }[] = [
@@ -56,10 +58,15 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
         <p>
           {item ? (item.type === 'video_link' ? 'Video' : 'Photo') : message ? (message.from === 'supplier' ? 'Message from the supplier' : 'Message from a customer to') : 'Profile'}
           {' · '}
-          {supplier ? <a href={`/suppliers/${supplier.slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{supplier.name}</a> : 'Deleted supplier'}
+          {!supplier ? 'Deleted supplier' : supplier.deleted ? <span className="font-medium">{supplier.name}</span> : <>
+            <a href={`/suppliers/${supplier.slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{supplier.name}</a>
+            {' · '}
+            <Link href={publicationReviewUrl(supplier.id)} className="text-brand-strong underline" aria-label={`Review business ${supplier.name}`}>Review business</Link>
+          </>}
         </p>
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {supplier && supplier.status !== 'published' && <StatusPill status={supplier.status} label={`Supplier ${supplier.status.replaceAll('_', ' ')}`} />}
+          {supplier?.deleted && <StatusPill status="removed" label="Business deleted" />}
+          {supplier && !supplier.deleted && supplier.status !== 'published' && <StatusPill status={supplier.status} label={`Supplier ${supplier.status.replaceAll('_', ' ')}`} />}
           {item && item.moderation_status !== 'approved' && <StatusPill status={item.moderation_status} label={`Item ${item.moderation_status.replaceAll('_', ' ')}`} />}
           {message?.removed && <StatusPill status="removed" label="Message removed" />}
         </div>
@@ -74,7 +81,7 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
             <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => onDecide('dismiss')}>Dismiss</Button>
             {item && item.moderation_status !== 'removed' && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('remove_item')}>Remove photo</Button>}
             {message && !message.removed && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('remove_message')}>Remove message</Button>}
-            {supplier && message?.from !== 'customer' && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('suspend_supplier')}>Suspend supplier</Button>}
+            {supplier && !supplier.deleted && supplier.status !== 'suspended' && message?.from !== 'customer' && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('suspend_supplier')}>Suspend supplier</Button>}
           </div>
         )}
       </div>
@@ -82,7 +89,7 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
   )
 }
 
-/** Content reports (WP-2.11): reports on photos, profiles and inquiry messages (WP-2.6), newest first. */
+/** Content reports (WP-2.11): reports on photos, profiles and inquiry messages (WP-2.6). Open ones oldest first. */
 export function AdminReportsPage() {
   usePageTitle('Reports')
   const client = useQueryClient()

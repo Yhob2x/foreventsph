@@ -14,6 +14,7 @@ type FormProps = {
   description: ReactNode
   label: string
   required?: boolean
+  maxLength?: number
   confirmLabel: string
   destructive?: boolean
   pending: boolean
@@ -22,7 +23,7 @@ type FormProps = {
   onClose: () => void
 }
 
-function ReasonForm({ title, description, label, required = true, confirmLabel, destructive, pending, error, onConfirm, onClose }: FormProps) {
+function ReasonForm({ title, description, label, required = true, maxLength = 2000, confirmLabel, destructive, pending, error, onConfirm, onClose }: FormProps) {
   const id = useId()
   const [reason, setReason] = useState('')
   const missing = required && reason.trim().length < MIN_REASON
@@ -40,7 +41,7 @@ function ReasonForm({ title, description, label, required = true, confirmLabel, 
       <div className="grid gap-1.5 text-sm">
         <label htmlFor={id} className="font-medium">{label}</label>
         <textarea id={id} value={reason} onChange={(event) => setReason(event.target.value)} aria-describedby={required ? `${id}-hint` : undefined}
-          required={required} minLength={required ? MIN_REASON : undefined} maxLength={2000} rows={4} className={textareaClass} />
+          required={required} minLength={required ? MIN_REASON : undefined} maxLength={maxLength} rows={4} className={textareaClass} />
         {required && <p id={`${id}-hint`} className="text-muted-foreground">Use at least {MIN_REASON} characters.</p>}
       </div>
       <FormAlert error={error} />

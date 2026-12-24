@@ -1,6 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApiModule from '@/lib/supplier/api'
@@ -153,6 +154,81 @@ describe('supplier Google sign-in', () => {
     await waitFor(() => expect(api.logout).toHaveBeenCalled())
     expect(await screen.findByRole('heading', { name: 'Sign in to your supplier account' })).toBeInTheDocument()
   })
+
+  it('signing out forgets everything loaded for the account, also what arrives late', async () => {
+    const user = userEvent.setup()
+    api.fetchMe.mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
+    api.logout.mockResolvedValue()
+    const { queryClient } = renderRoute('/about')
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }))
+    queryClient.setQueryData(['private'], 'inquiry of the last user')
+    // A refresh of the account itself is still under way.
+    let arrive: (value: ReturnType<typeof createMe>) => void = () => {}
+    api.fetchMe.mockReturnValue(new Promise((resolve) => { arrive = resolve }))
+    void queryClient.refetchQueries({ queryKey: authApi.meQueryKey })
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('link', { name: 'For suppliers' })).toBeInTheDocument()
+    await act(async () => arrive(createMe({ roles: ['customer'], suppliers: [] })))
+    expect(queryClient.getQueryData(['private'])).toBeUndefined()
+    expect(queryClient.getQueryData(authApi.meQueryKey)).toBeNull()
+  })
+
+  it('a failed sign-out says so and stays signed in', async () => {
+    const user = userEvent.setup()
+    api.fetchMe.mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
+    api.logout.mockRejectedValue(new ApiError({ message: 'offline', status: null, code: 'NETWORK_ERROR' }))
+    const { router, queryClient } = renderRoute('/about')
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }))
+    queryClient.setQueryData(['private'], 'still mine')
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are still signed in.')
+    expect(router.state.location.pathname).toBe('/about')
+    expect(screen.getByRole('button', { name: 'Account menu' })).toBeInTheDocument()
+    expect(queryClient.getQueryData(['private'])).toBe('still mine')
+    // The message outlives the menu, so it is not missed on a shared device.
+    await user.click(screen.getByRole('button', { name: 'Account menu' }))
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent('You are still signed in.')
+  })
+
+  it('asks about unsaved work before it signs out', async () => {
+    const user = userEvent.setup()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    api.fetchMe.mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
+    api.logout.mockResolvedValue()
+    renderRoute('/about')
+    const editor = renderHook(() => useLeaveWarning(true))
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }))
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(api.logout).not.toHaveBeenCalled()
+
+    ask.mockReturnValue(true)
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('link', { name: 'For suppliers' })).toBeInTheDocument()
+    expect(ask).toHaveBeenCalledTimes(2) // once per click: the visit that follows does not ask again
+    editor.unmount()
+    ask.mockRestore()
+  })
+
+  it('a page that needs the account offers to sign in once the session is gone', async () => {
+    api.fetchMe.mockResolvedValue(null)
+    renderRoute('/account/saved')
+    expect(await screen.findByText(/You are signed out\./)).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in?redirect=%2Faccount%2Fsaved')
+  })
+
+  it('signing in as someone else forgets the data of the user before', async () => {
+    const user = userEvent.setup()
+    api.fetchMe.mockResolvedValue(null)
+    api.googleSignIn.mockResolvedValue(createMe())
+    const { router, queryClient } = renderRoute('/supplier/login')
+    queryClient.setQueryData(['private'], 'of the last user')
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/supplier/test-supplier'))
+    expect(queryClient.getQueryData(['private'])).toBeUndefined()
+  })
 })
 
 describe('password reset and email verification', () => {
@@ -167,6 +243,22 @@ describe('password reset and email verification', () => {
     await user.click(screen.getByRole('button', { name: 'Send reset link' }))
 
     expect(await screen.findByText(/If an account exists for that email/)).toBeInTheDocument()
+  })
+
+  it('a new password leads to the admin sign-in, which confirms it and links back to the reset form', async () => {
+    const user = userEvent.setup()
+    api.fetchMe.mockResolvedValue(null)
+    api.resetPassword.mockResolvedValue(undefined as never)
+    const { router } = renderRoute('/reset-password?token=abc&email=admin%40example.test')
+    await user.type(screen.getByLabelText('New password'), 'a-new-password-1')
+    await user.type(screen.getByLabelText('Repeat new password'), 'a-new-password-1')
+    await user.click(screen.getByRole('button', { name: 'Save new password' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/login'))
+    expect(screen.getByText('Your password was changed. Sign in with the new one.')).toHaveAttribute('role', 'status')
+    await user.click(screen.getByRole('link', { name: 'Forgot password?' }))
+    expect(await screen.findByLabelText('Email address')).toBeInTheDocument()
+    expect(screen.getAllByRole('link').some((link) => link.getAttribute('href') === '/admin/login')).toBe(true)
   })
 
   it('explains an incomplete reset link', () => {

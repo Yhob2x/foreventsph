@@ -13,6 +13,7 @@ use App\Models\SupplierCategory;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -187,6 +188,65 @@ class PortfolioFeedApiTest extends TestCase
         foreach (range(1, count($seen) - 1) as $i) {
             $this->assertNotSame($seen[$i - 1]['supplier']['slug'], $seen[$i]['supplier']['slug'], "Photos {$i} and the one before are from one supplier");
         }
+    }
+
+    public function test_categories_carry_the_photo_their_feed_shows_first(): void
+    {
+        $thumbnail = fn (string $slug) => collect($this->getJson('/api/v1/categories')->assertOk()->json('data'))->firstWhere('slug', $slug)['thumbnail_url'];
+        $feedFirst = fn (string $slug) => $this->getJson("/api/v1/portfolio?category={$slug}")->assertOk()->json('data.0.image.url');
+
+        $studio = $this->supplier();
+        $this->photo($studio);
+        $this->photo($this->supplier());
+        $this->photo($studio, ['visibility' => 'hidden']);
+        $this->photo($studio, ['moderation_status' => 'flagged']);
+        $this->photo($studio, [], 'processing');
+        $this->photo($this->supplier(published: false));
+        $this->photo($this->supplier('catering'), ['visibility' => 'hidden']);
+
+        $this->assertNotNull($thumbnail('photography'));
+        $this->assertSame($feedFirst('photography'), $thumbnail('photography'));
+        $this->assertNull($thumbnail('catering'));
+
+        // The small version when there is one.
+        $asset = $this->photo($studio)->mediaAsset;
+        $asset->variants = [...$asset->variants, 'thumb' => [...$asset->variants['card'], 'path' => str_replace('card', 'thumb', $asset->variants['card']['path'])]];
+        $asset->save();
+        $this->travel(6)->minutes(); // which photo is remembered for five minutes
+        $this->assertSame(str_replace('card', 'thumb', $feedFirst('photography')), $thumbnail('photography'));
+
+        // The category page does not need it.
+        $this->assertArrayNotHasKey('thumbnail_url', $this->getJson('/api/v1/categories/photography')->assertOk()->json('data'));
+    }
+
+    public function test_category_photos_take_the_same_number_of_queries_for_any_number_of_categories(): void
+    {
+        $count = function (): int {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $this->getJson('/api/v1/categories')->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+        $this->photo($this->supplier('photography'));
+        $count(); // warm caches
+        $one = $count();
+        $this->photo($this->supplier('catering'));
+        $this->photo($this->supplier('venues'));
+        $this->travel(6)->minutes();
+        $count(); // the remembered photos are renewed
+        $this->assertSame($one, $count());
+    }
+
+    public function test_a_remembered_category_photo_is_gone_once_its_supplier_is_suspended(): void
+    {
+        $studio = $this->supplier();
+        $this->photo($studio);
+        $thumbnail = fn () => collect($this->getJson('/api/v1/categories')->assertOk()->json('data'))->firstWhere('slug', 'photography')['thumbnail_url'];
+        $this->assertNotNull($thumbnail());
+
+        $studio->forceFill(['status' => 'suspended'])->save();
+        $this->assertNull($thumbnail());
     }
 
     public function test_feed_excludes_a_supplier(): void

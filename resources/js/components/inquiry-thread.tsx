@@ -64,7 +64,7 @@ function OpenThread({ thread, unread, otherName }: { thread: ThreadRef; unread: 
   }
 
   if (query.isPending) return <p role="status" className="mt-4 text-sm text-muted-foreground">Loading messages…</p>
-  if (query.isError) return <div className="mt-4"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
+  if (!query.data) return <div className="mt-4"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
 
   // The API is newest first; a conversation reads oldest first. A message sent meanwhile can repeat across pages.
   const messages = [...new Map(query.data.pages.flatMap((page) => page.data).map((message) => [message.id, message])).values()].reverse()
@@ -76,6 +76,7 @@ function OpenThread({ thread, unread, otherName }: { thread: ThreadRef; unread: 
           {query.isFetchingNextPage ? 'Loading…' : 'Show earlier messages'}
         </Button>
       )}
+      {query.isFetchNextPageError && <div className="mb-3"><FormAlert error={toApiError(query.error)} onRetry={() => void query.fetchNextPage()} /></div>}
       {messages.length === 0 ? <p className="text-sm text-muted-foreground">No messages yet.</p> : (
         <ol className="grid gap-3">
           {messages.map((message) => {

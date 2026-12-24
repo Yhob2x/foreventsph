@@ -72,7 +72,11 @@ export function AdminBestOfMonthPage() {
   const [month, setMonth] = useState(() => manilaMonth(-1))
   const [note, setNote] = useState('')
   const ranking = useQuery({ queryKey: monthlyRankingKey(month), queryFn: () => getMonthlyRanking(month), enabled: /^\d{4}-\d{2}$/.test(month) })
-  const update = (data: MonthlyRanking) => client.setQueryData(monthlyRankingKey(month), data)
+  const update = (data: MonthlyRanking) => {
+    client.setQueryData(monthlyRankingKey(data.month), data) // the saved month, not the one picked since
+    // The recap kit names the published winners.
+    void client.invalidateQueries({ queryKey: monthlyRecapKey(data.month) })
+  }
   const exclude = useMutation({ mutationFn: ({ id, excluded }: { id: string; excluded: boolean }) => setExcluded(month, id, excluded), onSuccess: update })
   const publish = useMutation({ mutationFn: (on: boolean) => publishRanking(month, on), onSuccess: update })
   const data = ranking.data

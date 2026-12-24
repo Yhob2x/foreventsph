@@ -43,6 +43,7 @@ const businessId = '01jfake0000000000000000001'
 beforeEach(() => {
   vi.clearAllMocks()
   auth.fetchMe.mockResolvedValue(createMe())
+  vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness())
   supplierVerification.getSupplierVerification.mockResolvedValue({ status: 'not_submitted', latest: null })
   supplierVerification.submitSupplierVerification.mockResolvedValue({
     id: '01jverification0000000000001', status: 'pending', supplier_note: null, decision_reason: null,
@@ -80,13 +81,47 @@ describe('supplier business verification', () => {
     renderRoute('/supplier/test-supplier/verification')
 
     expect(await screen.findByRole('heading', { name: 'Review and verification' })).toBeInTheDocument()
-    expect(screen.getByText(/Government ID is not required/)).toBeInTheDocument()
+    expect(await screen.findByText(/Government ID is not required/)).toBeInTheDocument()
     await user.type(screen.getByLabelText('Or evidence link (HTTPS)'), 'https://example.test/business')
     await user.click(screen.getByRole('button', { name: 'Submit for verification' }))
 
     await waitFor(() => expect(supplierVerification.submitSupplierVerification).toHaveBeenCalledWith(
       businessId, '', [{ type: 'business_document', file: null, url: 'https://example.test/business', note: '' }],
     ))
+  })
+
+  it('names a file that is too large or of another type and keeps it out', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    renderRoute('/supplier/test-supplier/verification')
+    const input = await screen.findByLabelText(/Upload file/)
+    const large = new File(['x'], 'permit.pdf', { type: 'application/pdf' })
+    Object.defineProperty(large, 'size', { value: 11 * 1024 * 1024 })
+    await user.upload(input, large)
+    expect(screen.getByRole('alert')).toHaveTextContent('Not added: permit.pdf. Choose a PDF, JPG, PNG or WebP file of 10 MB or smaller.')
+    await user.upload(input, new File(['x'], 'notes.docx', { type: 'application/msword' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Not added: notes.docx.')
+    await user.upload(input, new File(['x'], 'permit-small.pdf', { type: 'application/pdf' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText(/permit-small\.pdf/)).toBeInTheDocument()
+  })
+
+  it('shows an editor the status and dates, but no form or submit button', async () => {
+    const editor = createMe()
+    auth.fetchMe.mockResolvedValue({ ...editor, suppliers: [{ ...editor.suppliers[0], role: 'editor' }] })
+    vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness({ role: 'editor' }))
+    supplierVerification.getSupplierVerification.mockResolvedValue({ status: 'needs_info', latest: {
+      id: '01jverification0000000000001', status: 'needs_info', supplier_note: null, decision_reason: 'Send a clearer photo.',
+      submitted_at: '2026-12-20T17:00:00+00:00', reviewed_at: null, evidence: [],
+    } })
+    renderRoute('/supplier/test-supplier/verification')
+
+    expect(await screen.findByText('Only the owner can submit business evidence.')).toBeInTheDocument()
+    expect(screen.getByText('Needs more information')).toBeInTheDocument()
+    expect(screen.getByText('Admin feedback: Send a clearer photo.')).toBeInTheDocument()
+    // 01:00 on the 21st in Manila.
+    expect(screen.getByText('Submitted December 21, 2026')).toBeInTheDocument()
+    expect(await screen.findByText('Only the owner can submit this business for review.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Submit for/ })).not.toBeInTheDocument()
   })
 
   it('links to what is missing before a profile can be submitted', async () => {

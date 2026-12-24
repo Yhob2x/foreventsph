@@ -116,7 +116,9 @@ export function AdminFeaturedPage() {
                 <RowHeader>
                   <span className="grid gap-1">
                     <a href={`/suppliers/${placement.supplier.slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{placement.supplier.name}</a>
-                    {new Date(placement.starts_at).getTime() <= now ? <StatusPill status="active" label="Live" /> : <StatusPill status="pending" label="Upcoming" />}
+                    {placement.showing === false
+                      ? <><StatusPill status="inactive" label="Not showing" /><span className="text-xs font-normal text-muted-foreground">Plan ended, business not public, or it left this category or place.</span></>
+                      : new Date(placement.starts_at).getTime() <= now ? <StatusPill status="active" label="Live" /> : <StatusPill status="pending" label="Upcoming" />}
                   </span>
                 </RowHeader>
                 <Cell label="Category">{placement.category?.name ?? 'Any'}</Cell>

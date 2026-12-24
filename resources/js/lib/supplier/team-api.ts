@@ -103,6 +103,8 @@ const ACTION_LABEL: Record<string, string> = {
   'payment.refunded': 'Plan payment refunded',
   'subscription.extended': 'Plan extended',
   'subscription.replaced': 'Plan replaced',
+  'subscription.cancel_requested': 'Set the plan to end after this period',
+  'subscription.resumed': 'Kept the plan after all',
 }
 
 /** "Ana Cruz: Invited ben@example.com", in plain words. */

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { AddBusiness } from '@/components/supplier/add-business'
 import { DesignList } from '@/components/supplier/promo/design-list'
 import { LoadingShapes } from '@/components/supplier/promo/loading-shapes'
 import { PromoEditor } from '@/components/supplier/promo/promo-editor'
@@ -46,7 +47,7 @@ export function SupplierPromoPage() {
     heading.current?.focus()
   }, [editing])
 
-  if (!active) return <p className="px-4 py-8 sm:px-6">This account has no business yet.</p>
+  if (!active) return <AddBusiness />
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">

@@ -1,5 +1,4 @@
-import { Link, router } from '@inertiajs/react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@inertiajs/react'
 import { CloseIcon, MenuIcon } from 'dafyn'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useState, type ComponentType, type ReactNode } from 'react'
@@ -8,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 import { usePageUrl } from '@/hooks/use-search-params'
-import { logout, meQueryKey } from '@/lib/auth/api'
+import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
 import { cn } from '@/lib/utils'
 
 export type DashboardNavItem = { to: string; label: string; icon: ComponentType<{ className?: string }>; end?: boolean }
@@ -70,15 +69,8 @@ function NavLinks({ nav, counts = {}, onNavigate }: Pick<Props, 'nav' | 'counts'
 export function DashboardShell({ area, homeTo, signInPath, nav, counts, children }: Props) {
   const { data: me } = useMe()
   const [menuOpen, setMenuOpen] = useState(false)
-  const queryClient = useQueryClient()
   const waiting = Object.values(counts ?? {}).reduce<number>((sum, count) => sum + (count ?? 0), 0)
-  const signOut = useMutation({
-    mutationFn: () => logout(),
-    onSettled: () => {
-      queryClient.setQueryData(meQueryKey, null)
-      router.visit(signInPath, { replace: true })
-    },
-  })
+  const signOut = useSignOut(signInPath)
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -124,6 +116,7 @@ export function DashboardShell({ area, homeTo, signInPath, nav, counts, children
             </Button>
           </div>
         </div>
+        {signOut.isError && <p role="alert" className="border-t border-border px-4 py-2 text-right text-sm text-destructive sm:px-6">{SIGN_OUT_FAILED}</p>}
       </header>
 
       <div className="flex flex-1">

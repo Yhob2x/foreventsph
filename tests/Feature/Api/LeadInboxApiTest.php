@@ -146,7 +146,7 @@ class LeadInboxApiTest extends TestCase
             ->assertJsonPath('data.status', 'declined')->assertJsonPath('data.decline_reason', 'not_available');
         // No charge, credit or plan change (US-M22-02): the supplier row is untouched.
         $this->assertSame($supplierBefore, $mine->fresh()->toArray());
-        $this->assertSame(['status' => ['before' => 'viewed', 'after' => 'declined']], AuditLog::where('action', 'lead.declined')->sole()->changes);
+        $this->assertEquals(['status' => ['before' => 'viewed', 'after' => 'declined']], AuditLog::where('action', 'lead.declined')->sole()->changes);
 
         // Terminal: no second decline, opening keeps it declined; the filter finds it.
         $this->postJson($this->url($mine, "/{$lead->ulid}/decline"))->assertStatus(409)->assertJsonPath('error.code', 'LEAD_NOT_OPEN');

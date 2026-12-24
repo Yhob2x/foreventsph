@@ -52,10 +52,12 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
   if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'An admin checks it before it is published. You can keep editing.' })
   if (business.status === 'unpublished') steps.push({ key: 'publish', title: 'Your profile is offline', text: 'foreventsPh took it offline. Only an admin can publish it again; contact foreventsPh support.' })
 
+  // Only the owner can send evidence (SupplierVerificationService::submit), so an editor gets the news without a link.
+  const owner = business.role === 'owner'
   switch (business.verification_status) {
-    case 'not_submitted': steps.push({ key: 'verify', title: 'Get the Verified badge', text: 'Send proof that your business is real. No government ID needed.', tab: '/verification' }); break
+    case 'not_submitted': steps.push({ key: 'verify', title: 'Get the Verified badge', text: owner ? 'Send proof that your business is real. No government ID needed.' : 'Only the owner can send proof that your business is real.', tab: owner ? '/verification' : undefined }); break
     case 'pending': steps.push({ key: 'verify', title: 'Your verification is being reviewed', text: 'You will see the decision in the Verification tab.' }); break
-    case 'needs_info': case 'rejected': case 'revoked': steps.push({ key: 'verify', title: 'Your verification needs more proof', text: 'Read the feedback and send new evidence.', tab: '/verification' }); break
+    case 'needs_info': case 'rejected': case 'revoked': steps.push({ key: 'verify', title: 'Your verification needs more proof', text: owner ? 'Read the feedback and send new evidence.' : 'Only the owner can send new evidence.', tab: owner ? '/verification' : undefined }); break
   }
   return steps
 }

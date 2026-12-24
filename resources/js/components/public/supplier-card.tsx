@@ -3,8 +3,9 @@ import { LoaderIcon, MapPinIcon } from 'dafyn'
 import { useState } from 'react'
 import { Link } from '@inertiajs/react'
 import { BadgeIcon } from '@/components/public/badge-chip'
-import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
+import { SupplierInquiryDialog } from '@/components/public/on-demand'
 import { FadeImage } from '@/components/public/fade-image'
+import { useMe } from '@/hooks/use-me'
 import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
@@ -14,9 +15,13 @@ const button = 'flex h-11 w-full items-center justify-center rounded-full border
 /**
  * Supplier card, Behance "People" pattern (WP-2.3): four of their photos, a large round logo, name,
  * town, badges, real totals (each hidden at 0; display only, never ranking) and a Message button that
- * opens the inquiry form in place. Without Messenger the button opens the profile instead.
+ * opens the inquiry form in place. Without Messenger, and on your own business, the button opens the profile instead.
+ * `level` is the name's heading level, one below the heading above the cards.
  */
-export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
+export function SupplierCard({ supplier, level = 2 }: { supplier: PublicSupplier; level?: 2 | 3 | 4 }) {
+  const Heading = `h${level}` as const
+  // The API refuses an inquiry to your own business.
+  const own = useMe().data?.suppliers.some((s) => s.slug === supplier.slug) ?? false
   const [messageOpen, setMessageOpen] = useState(false)
   // The list payload has no services or packages; the form gets the full profile when opened.
   const full = useQuery({ queryKey: discoveryKeys.detail(supplier.slug), queryFn: () => getSupplier(supplier.slug), enabled: messageOpen })
@@ -54,9 +59,9 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
           {supplier.logo_url ? <img src={supplier.logo_url} alt="" className="size-full object-cover" /> : supplier.name.charAt(0).toUpperCase()}
         </span>
       </div>
-      <h2 className="mt-3 truncate px-3 text-center text-lg font-semibold">
+      <Heading className="mt-3 truncate px-3 text-center text-lg font-semibold">
         <Link href={profile} className="hover:underline">{supplier.name}</Link>
-      </h2>
+      </Heading>
       {location && (
         <p className="mt-0.5 flex items-center justify-center gap-1 px-3 text-sm text-muted-foreground">
           <MapPinIcon aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{location}</span>
@@ -80,7 +85,7 @@ export function SupplierCard({ supplier }: { supplier: PublicSupplier }) {
         ))}
       </dl>}
       <div className="mt-auto px-3 pt-4">
-        {supplier.contact.messenger_url
+        {supplier.contact.messenger_url && !own
           ? (
             <button type="button" className={button} aria-busy={messageOpen && full.isFetching} onClick={openMessage}>
               {/* Visible busy state while the full profile loads (UX_UI_AUDIT G-10). */}

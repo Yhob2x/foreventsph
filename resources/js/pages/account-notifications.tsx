@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { MeStatus } from '@/components/auth/me-status'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { useMarkRead } from '@/hooks/use-notifications'
@@ -17,7 +18,7 @@ const formatWhen = (value: string | null) =>
 /** The signed-in user's in-app notifications, newest first, 20 a page (WP-2.7). */
 export function AccountNotificationsPage() {
   usePageTitle('Notifications')
-  const { data: me, isPending } = useMe()
+  const { data: me } = useMe()
   const [page, setPage] = useState(1)
   const list = useQuery({
     queryKey: [...notificationsKey, page],
@@ -27,8 +28,7 @@ export function AccountNotificationsPage() {
   })
   const markRead = useMarkRead()
 
-  if (isPending) return <p role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading…</p>
-  if (!me) return null // the server sends guests to sign-in (auth middleware)
+  if (!me) return <MeStatus />
 
   const result = list.data
 
@@ -43,7 +43,7 @@ export function AccountNotificationsPage() {
           <Button variant="outline" className="h-11 px-5" disabled={markRead.isPending} onClick={() => markRead.mutate(null)}>Mark all as read</Button>
         )}
       </div>
-      {list.isError ? (
+      {list.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
       ) : !result ? (
         <div className="mt-8"><LoadingRows label="Loading your notifications…" /></div>

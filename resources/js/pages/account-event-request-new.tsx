@@ -2,6 +2,8 @@ import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { MeStatus } from '@/components/auth/me-status'
+import { CustomerAccessNote } from '@/components/customer-access-note'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -22,7 +24,7 @@ const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0'
  */
 export function AccountEventRequestNewPage({ consent }: { consent?: string | null }) {
   usePageTitle('Plan an event')
-  const { data: me, isPending } = useMe()
+  const { data: me } = useMe()
   const client = useQueryClient()
   const isCustomer = !!me?.roles.includes('customer')
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, enabled: isCustomer })
@@ -34,15 +36,14 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
     onSuccess: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }),
   })
 
-  if (isPending) return <p role="status" className="mx-auto max-w-2xl px-4 py-16 text-muted-foreground">Loading…</p>
-  if (!me) return null // the server sends guests to sign-in (auth middleware)
+  if (!me) return <MeStatus />
 
   const wrap = (content: React.ReactNode) => <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">{content}</section>
 
   if (!isCustomer) {
     return wrap(<>
       <h1 className="text-3xl font-semibold tracking-tight">Plan an event</h1>
-      <p className="mt-4 text-muted-foreground">Event requests are for customer accounts. Sign in with your personal Google account to send one.</p>
+      <CustomerAccessNote me={me} returnTo="/account/event-requests/new" />
     </>)
   }
 

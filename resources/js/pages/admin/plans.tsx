@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { controlClass, textareaClass } from '@/components/admin/control-class'
 import { LoadingRows, Notice } from '@/components/admin/list-states'
 import { StatusPill } from '@/components/admin/status-badge'
@@ -14,6 +15,9 @@ import { withFieldMessage } from '@/lib/auth/form-errors'
 
 const check = 'size-5 accent-[#0057FF]'
 const field = 'grid gap-1.5 text-sm'
+/** Limits that hide photos at once when they fall (App\Jobs\ApplyPlanPhotoCaps). */
+const PHOTO_LIMITS = ['portfolio.max_photos', 'catalog.max_photos']
+const photoCount = (value = '') => (value === 'unlimited' ? Infinity : Number(value))
 
 function LimitField({ feature, value, onChange }: { feature: PlanFeature; value: string; onChange: (value: string) => void }) {
   const fieldId = useId()
@@ -44,7 +48,7 @@ function LimitField({ feature, value, onChange }: { feature: PlanFeature; value:
         <Input id={fieldId} type="number" inputMode="numeric" min={0} max={100000} step={1} required={!unlimited} disabled={unlimited}
           value={unlimited ? '' : value} onChange={(event) => onChange(event.target.value)} className="w-28" />
         <label className="flex min-h-11 items-center gap-2">
-          <input type="checkbox" className={check} checked={unlimited} onChange={(event) => onChange(event.target.checked ? 'unlimited' : '0')} />
+          <input type="checkbox" className={check} checked={unlimited} onChange={(event) => onChange(event.target.checked ? 'unlimited' : '')} />
           Unlimited
         </label>
       </div>
@@ -53,24 +57,32 @@ function LimitField({ feature, value, onChange }: { feature: PlanFeature; value:
 }
 
 function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: PlanFeature[]; onSaved: (data: PlanCatalogue, name: string) => void }) {
-  const [draft, setDraft] = useState({
+  const initial = {
     name: plan.name, description: plan.description ?? '', price_monthly: String(Number(plan.price_monthly)), price_annual: plan.price_annual === null ? '' : String(Number(plan.price_annual)),
     is_public: plan.is_public, is_active: plan.is_active, limits: plan.limits,
-  })
+  }
+  const [draft, setDraft] = useState(initial)
   const set = (changes: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...changes }))
+  const changedLimits = Object.entries(draft.limits).filter(([key, value]) => value !== plan.limits[key])
+  const fewerPhotos = features.filter(({ key }) => PHOTO_LIMITS.includes(key) && photoCount(draft.limits[key]) < photoCount(plan.limits[key]))
+  const [asking, setAsking] = useState(false)
   const save = useMutation({
+    // Only what changed, so a page left open does not put back values saved since.
     mutationFn: () => updatePlan(plan.code, {
-      name: draft.name.trim(), description: draft.description.trim() || null,
-      price_monthly: plan.is_default ? '0' : draft.price_monthly, price_annual: draft.price_annual === '' ? null : draft.price_annual,
-      // The default plan stays active and offered (§10.3): never send a change the API refuses.
-      ...(plan.is_default ? {} : { is_public: draft.is_public, is_active: draft.is_active }),
-      limits: draft.limits,
+      ...(draft.name !== initial.name && { name: draft.name.trim() }),
+      ...(draft.description !== initial.description && { description: draft.description.trim() || null }),
+      ...(draft.price_monthly !== initial.price_monthly && { price_monthly: draft.price_monthly }),
+      ...(draft.price_annual !== initial.price_annual && { price_annual: draft.price_annual || null }),
+      ...(draft.is_public !== initial.is_public && { is_public: draft.is_public }),
+      ...(draft.is_active !== initial.is_active && { is_active: draft.is_active }),
+      ...(changedLimits.length > 0 && { limits: Object.fromEntries(changedLimits) }),
     }),
     onSuccess: (data) => onSaved(data, draft.name.trim()),
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save.mutate()
+    if (fewerPhotos.length > 0) setAsking(true)
+    else save.mutate()
   }
   const headingId = `plan-${plan.code}`
 
@@ -128,6 +140,17 @@ function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: Plan
           <div><Button type="submit" size="lg" className="h-11" disabled={save.isPending}>{save.isPending ? 'Saving…' : `Save ${plan.name}`}</Button></div>
         </form>
       </details>
+      <ConfirmDialog
+        open={asking}
+        title={`Lower the photo limit of ${plan.name}?`}
+        description={<>
+          {fewerPhotos.map(({ key, name }) => <span key={key} className="block font-medium text-foreground">{name}: from {plan.limits[key]} to {draft.limits[key]}</span>)}
+          Every business on this plan is affected. Photos over the new limit are hidden from customers right away. They are not deleted, and come back if you raise the limit.
+        </>}
+        confirmLabel="Lower limit and save"
+        onConfirm={() => { setAsking(false); save.mutate() }}
+        onClose={() => setAsking(false)}
+      />
     </section>
   )
 }

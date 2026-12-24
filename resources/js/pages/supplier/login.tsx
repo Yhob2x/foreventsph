@@ -13,7 +13,8 @@ import { TermsCheckbox } from '@/components/auth/terms-checkbox'
 import { WelcomeCard } from '@/components/auth/welcome-card'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError } from '@/lib/api'
-import { googleSignIn, meQueryKey, type GoogleSignInInput } from '@/lib/auth/api'
+import { googleSignIn, type GoogleSignInInput } from '@/lib/auth/api'
+import { switchUser } from '@/lib/auth/session'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { safeSupplierRedirect } from '@/lib/auth/redirect'
 import { businessSchema, type BusinessValues } from '@/lib/auth/schemas'
@@ -41,8 +42,8 @@ export function SupplierLoginPage() {
 
   const mutation = useMutation({
     mutationFn: (input: GoogleSignInInput) => googleSignIn(input),
-    onSuccess: (me, input) => {
-      queryClient.setQueryData(meQueryKey, me)
+    onSuccess: async (me, input) => {
+      await switchUser(queryClient, me)
       // A new account continues onboarding with the category step.
       const next = input.business_name ? '/supplier/welcome' : safeSupplierRedirect(params.get('redirect'))
       router.visit(next, { replace: true })

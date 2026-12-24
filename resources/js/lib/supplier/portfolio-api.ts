@@ -19,6 +19,11 @@ export type PortfolioItem = z.infer<typeof itemSchema>
 /** Shown to everyone once the business is published, so it can be shared. */
 export const isPublicPhoto = (item: PortfolioItem) =>
   item.type === 'image' && item.visibility === 'visible' && item.moderation_status === 'approved' && item.processing_status === 'ready'
+/** The name shown and read for one work: its caption or description, else its place in the list. */
+export const itemName = (item: PortfolioItem, index: number) => item.caption || item.alt_text || `${item.type === 'video_link' ? 'Video' : 'Photo'} ${index + 1}`
+/** `refetchInterval` while uploaded photos are still being processed. */
+export const pollWhileProcessing = (items: PortfolioItem[] | undefined) =>
+  items?.some((item) => item.processing_status === 'pending' || item.processing_status === 'processing') ? 2500 : false
 export type PortfolioItemChanges = Partial<{ caption: string | null; alt_text: string | null; visibility: 'visible' | 'hidden'; album: string | null }>
 
 const albumSchema = z.object({

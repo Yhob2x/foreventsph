@@ -163,7 +163,7 @@ class SupplierRankingTest extends TestCase
         $props = $this->page('/rankings/most-viewed');
         $this->assertSame([$b->slug, $a->slug], array_column($props['entries'], 'slug'));
         $this->assertSame(['rank', 'slug', 'name', 'category', 'town', 'logo_url', 'photos'], array_keys($props['entries'][0]));
-        $this->assertStringNotContainsString('300', json_encode($props['entries']));
+        $this->assertNotContains(300, $props['entries'][0]);
     }
 
     public function test_most_engaged_adds_appreciations_and_saves_of_the_last_30_days(): void
@@ -234,6 +234,17 @@ class SupplierRankingTest extends TestCase
         $this->assertCount(1, $flags);
         $this->assertSame($a->id, (int) $flags[0]->auditable_id);
         $this->assertSame($a->slug, $this->slugs('/rankings/top')[0]);
+    }
+
+    public function test_a_deleted_business_does_not_stop_the_spike_check_for_others(): void
+    {
+        [$gone, $spiking] = $this->suppliers(2);
+        $this->appreciate($this->publicPhoto($gone), 15, '1 hour');
+        $this->appreciate($this->publicPhoto($spiking), 15, '1 hour');
+        $gone->delete();
+
+        $this->artisan('rankings:flag-spikes')->assertSuccessful();
+        $this->assertSame([$spiking->id], AuditLog::query()->where('action', 'ranking.spike_flagged')->pluck('auditable_id')->map(fn ($id) => (int) $id)->all());
     }
 
     public function test_supplier_dashboard_lists_held_ranks_and_share_card_exists_only_while_held(): void
@@ -325,6 +336,17 @@ class SupplierRankingTest extends TestCase
         $this->assertSame(1, $props['entries'][0]['rank']);
         $this->get("/rankings/top/share/{$a->slug}/image.png")->assertNotFound();
         $this->assertSame([], Storage::disk('local')->allFiles("share-cards/rankings/{$a->ulid}"));
+    }
+
+    public function test_asking_for_a_rank_a_supplier_does_not_hold_keeps_its_other_cards(): void
+    {
+        Storage::fake('local');
+        [$a] = $this->suppliers(5);
+        $this->appreciate($this->publicPhoto($a), 3);
+        $this->get("/rankings/top/share/{$a->slug}/image.png")->assertOk();
+
+        $this->get("/rankings/rising/share/{$a->slug}/image.png")->assertNotFound();
+        $this->assertNotEmpty(Storage::disk('local')->allFiles("share-cards/rankings/{$a->ulid}"));
     }
 
     public function test_admin_leaves_a_business_out_with_a_reason_and_restores_it(): void

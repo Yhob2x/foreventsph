@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
@@ -126,7 +126,7 @@ describe('supplier services and packages', () => {
     // Opens as a tab of the supplier's own profile, under the same header.
     expect(router.state.location.pathname).toBe('/supplier/test-supplier/services')
     expect(screen.getByRole('heading', { level: 1, name: 'Test Supplier' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Services' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Services' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText(/No services added yet/)).toBeInTheDocument()
     expect(screen.getByText(/No packages added yet/)).toBeInTheDocument()
   })
@@ -255,4 +255,18 @@ describe('supplier services and packages', () => {
     await user.click(screen.getByRole('button', { name: "Add what's included" }))
     expect(screen.getByLabelText('Package name')).toHaveValue('Gold')
   })
+})
+
+it('deletes a service only after asking in a dialog', async () => {
+  const user = userEvent.setup()
+  supplier.getServices.mockResolvedValue([{ id: '01jservice0000000000000001', name: 'Drone video', is_active: true, category: null, description: null, price_from: null, price_to: null, price_unit: null, specs: {} } as unknown as supplierApi.SupplierService])
+  supplier.deleteService.mockResolvedValue()
+  renderRoute('/supplier/test-supplier/services')
+  await user.click(await screen.findByRole('button', { name: 'Delete' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Delete “Drone video”?' })
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(supplier.deleteService).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(supplier.deleteService).toHaveBeenCalledWith(businessId, '01jservice0000000000000001'))
 })

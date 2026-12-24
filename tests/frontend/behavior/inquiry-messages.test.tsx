@@ -104,6 +104,19 @@ describe('Inquiry messages, customer side (WP-2.6)', () => {
     expect(screen.queryByLabelText('Write a message')).not.toBeInTheDocument()
   })
 
+  it('says why earlier messages did not load, and offers another try', async () => {
+    listMessages.mockImplementation(async (_thread, n) => {
+      if (n === 1) return page([message('m2', 'supplier', 'Newer')], { last_page: 2 })
+      throw new ApiError({ code: 'SERVER_ERROR', message: 'Server trouble.', status: 500 })
+    })
+    const user = userEvent.setup()
+    renderRoute('/account/inquiries?inquiry=inq1')
+    await user.click(await screen.findByRole('button', { name: 'Show earlier messages' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server trouble.')
+    expect(screen.getByText('Newer')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
   it('keeps the text when sending fails', async () => {
     send.mockRejectedValue(new ApiError({ code: 'TOO_MANY_REQUESTS', message: 'Too many requests. Please try again later.', status: 429 }))
     const user = userEvent.setup()

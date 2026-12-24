@@ -13,6 +13,7 @@ import { submitBusinessForReview } from '@/lib/supplier/verification-api'
  */
 export function PublishSteps({ business, variant }: { business: Business; variant?: 'outline' }) {
   const client = useQueryClient()
+  const owner = business.role === 'owner'
   const publish = useMutation({
     mutationFn: () => submitBusinessForReview(business.id),
     onSuccess: () => {
@@ -31,7 +32,7 @@ export function PublishSteps({ business, variant }: { business: Business; varian
     <>
       {required.length > 0 && (
         <div className="mb-4 text-sm">
-          <p>Before you submit:</p>
+          <p>{owner ? 'Before you submit:' : 'Still needed before it can be submitted:'}</p>
           <ul className="mt-1">
             {required.map((item) => (
               <li key={item.section}><Link href={`/supplier/${business.slug}?edit=${item.section}`} className="inline-flex min-h-11 items-center text-brand-strong underline">{item.label}</Link></li>
@@ -40,7 +41,9 @@ export function PublishSteps({ business, variant }: { business: Business; varian
         </div>
       )}
       {publish.isError && <div className="mb-3"><FormAlert error={withFieldMessage(publish.error)} /></div>}
-      <Button variant={variant} className="h-11" onClick={() => publish.mutate()} disabled={publish.isPending || required.length > 0}>{publish.isPending ? 'Submitting…' : 'Submit for review'}</Button>
+      {owner
+        ? <Button variant={variant} className="h-11" onClick={() => publish.mutate()} disabled={publish.isPending || required.length > 0}>{publish.isPending ? 'Submitting…' : 'Submit for review'}</Button>
+        : <p className="text-sm text-muted-foreground">Only the owner can submit this business for review.</p>}
     </>
   )
 }

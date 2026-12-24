@@ -6,10 +6,12 @@ use App\Enums\LocationType;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Models\AuditLog;
+use App\Models\EventType;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierSlugRedirect;
 use App\Models\User;
+use Database\Seeders\CategoryAttributeSeeder;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -165,6 +167,15 @@ class SupplierProfileApiTest extends TestCase
             ->assertJsonStructure(['error' => ['details' => ['instagram_url']]]);
     }
 
+    public function test_social_links_with_a_login_or_a_port_are_refused(): void
+    {
+        foreach (['https://user:pw@instagram.com/x', 'https://instagram.com:8443/x', 'https://instagram.com@evil.example/x'] as $url) {
+            $this->actingAs($this->owner)->patchJson($this->url(), ['instagram_url' => $url])
+                ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['instagram_url']]]);
+        }
+        $this->patchJson($this->url(), ['instagram_url' => 'https://www.instagram.com/x'])->assertOk();
+    }
+
     public function test_slug_change_creates_a_redirect_and_going_back_removes_it(): void
     {
         $old = $this->supplier->slug;
@@ -208,6 +219,39 @@ class SupplierProfileApiTest extends TestCase
         $this->travel(2)->days();
         $this->actingAs($this->owner)->patchJson($this->url(), ['tagline' => 'Weddings, debuts and reunions'])->assertOk();
         $this->assertTrue($this->supplier->fresh()->last_activity_at->greaterThan($first));
+    }
+
+    public function test_saving_the_same_categories_places_event_types_or_details_is_not_activity(): void
+    {
+        $this->seed(CategoryAttributeSeeder::class);
+        $eventType = EventType::query()->where('is_active', true)->value('slug');
+        $saves = [
+            '/categories' => ['categories' => ['photography', 'catering']],
+            '/service-areas' => ['service_areas' => ['kabankalan-city']],
+            '/event-types' => ['event_types' => [$eventType]],
+            '/attributes' => ['category' => 'catering', 'values' => ['cuisine' => ['filipino', 'chinese']]],
+        ];
+        foreach ($saves as $path => $body) {
+            $this->actingAs($this->owner)->putJson($this->url($path), $body)->assertOk();
+        }
+        $first = $this->supplier->fresh()->last_activity_at;
+        $entries = AuditLog::query()->count();
+
+        $this->travel(2)->days();
+        foreach ($saves as $path => $body) {
+            $this->actingAs($this->owner)->putJson($this->url($path), $body)->assertOk();
+            $this->assertEquals($first, $this->supplier->fresh()->last_activity_at, $path);
+        }
+        $this->assertSame($entries, AuditLog::query()->count());
+
+        // Another order is a change: the first category is the primary one.
+        $this->actingAs($this->owner)->putJson($this->url('/categories'), ['categories' => ['catering', 'photography']])
+            ->assertOk()->assertJsonPath('data.categories.0.slug', 'catering');
+        $this->assertTrue($this->supplier->fresh()->last_activity_at->greaterThan($first));
+        $this->travel(1)->days();
+        $before = $this->supplier->fresh()->last_activity_at;
+        $this->actingAs($this->owner)->putJson($this->url('/attributes'), ['category' => 'catering', 'values' => ['cuisine' => ['chinese']]])->assertOk();
+        $this->assertTrue($this->supplier->fresh()->last_activity_at->greaterThan($before));
     }
 
     // ---------- selections ----------

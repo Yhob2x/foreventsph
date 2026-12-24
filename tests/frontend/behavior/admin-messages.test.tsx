@@ -40,7 +40,7 @@ describe('Admin Message suppliers', () => {
     await fill(user, 'Verified')
 
     await user.click(screen.getByRole('button', { name: 'Send' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('This will email 3 suppliers.')
+    expect(await screen.findByRole('status')).toHaveTextContent('This will email 3 people.')
     expect(screen.getByRole('button', { name: 'Confirm send' })).toHaveFocus()
     expect(api.countRecipients).toHaveBeenCalledWith({ audience: 'verified', supplier: undefined, category: undefined, location: undefined })
     expect(api.sendSupplierMessage).not.toHaveBeenCalled()
@@ -73,8 +73,20 @@ describe('Admin Message suppliers', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
     await user.click(await screen.findByRole('button', { name: 'Cancel' }))
 
-    expect(screen.queryByText('This will email 3 suppliers.')).not.toBeInTheDocument()
+    expect(screen.queryByText('This will email 3 people.')).not.toBeInTheDocument()
     expect(api.sendSupplierMessage).not.toHaveBeenCalled()
+  })
+
+  it('cannot send when nobody matches', async () => {
+    const user = userEvent.setup()
+    api.countRecipients.mockResolvedValue(0)
+    renderRoute('/admin/messages')
+    await fill(user, 'Verified')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(await screen.findByText('Nobody matches, so there is no one to email.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm send' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
   })
 
   it('sends to one picked supplier', async () => {
@@ -89,7 +101,7 @@ describe('Admin Message suppliers', () => {
     await user.type(screen.getByLabelText('Find supplier'), 'Lens')
     await user.click(await screen.findByRole('button', { name: 'Lens Studio' }))
     await user.click(screen.getByRole('button', { name: 'Send' }))
-    expect(await screen.findByText('This will email 1 supplier.')).toBeInTheDocument()
+    expect(await screen.findByText('This will email 1 person.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Confirm send' }))
 
     await waitFor(() => expect(api.sendSupplierMessage).toHaveBeenCalledWith(expect.objectContaining({ audience: 'supplier', supplier: '01jlens0000000000000000001' })))

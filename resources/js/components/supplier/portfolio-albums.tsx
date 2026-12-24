@@ -19,6 +19,8 @@ import {
   type AlbumInput, type PortfolioAlbum, type PortfolioItem,
 } from '@/lib/supplier/portfolio-api'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
+import { confirmDiscard } from '@/lib/unsaved'
 
 export const selectClass = `h-11 ${fieldClass}`
 const control = 'h-11 min-w-11'
@@ -26,11 +28,15 @@ const emptyForm: AlbumInput = { title: '', description: null, event_type: null, 
 const formatMonth = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'short', year: 'numeric' }) : null
 
 /** Event albums (WP-2.10): group photos by event, with its type, place, month and cover. */
+/** An emptied description and tags switched off and on again are no change. */
+const comparable = (form: AlbumInput) => JSON.stringify({ ...form, description: form.description || null, tags: [...form.tags].sort() })
+
 export function PortfolioAlbums({ businessId, items }: { businessId: string; items: PortfolioItem[] }) {
   const queryClient = useQueryClient()
   const albumsQuery = useQuery({ queryKey: albumsKey(businessId), queryFn: () => getAlbums(businessId) })
   const albums = albumsQuery.data ?? []
-  const [editing, setEditing] = useState<{ album: PortfolioAlbum | null; form: AlbumInput } | null>(null)
+  // `start` is the form as it was opened, to notice unsaved changes.
+  const [editing, setEditing] = useState<{ album: PortfolioAlbum | null; form: AlbumInput; start: AlbumInput } | null>(null)
   const [deleting, setDeleting] = useState<PortfolioAlbum | null>(null)
   const [crediting, setCrediting] = useState<PortfolioAlbum | null>(null)
   const refresh = async () => {
@@ -40,8 +46,8 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
     mutationFn: ({ album, form }: { album: PortfolioAlbum | null; form: AlbumInput }) =>
       album ? updateAlbum(businessId, album.id, form) : createAlbum(businessId, form),
     // A new album stays open, now as "Edit album", so its photos can be chosen straight away.
-    onSuccess: (saved, { album, form }) => setEditing(album ? null : { album: saved, form }),
-    onSettled: refresh,
+    onSuccess: (saved, { album, form }) => setEditing(album ? null : { album: saved, form, start: form }),
+    onSettled: () => void refresh(), // not awaited: the save is over, so Cancel must work while the lists reload
   })
   const remove = useMutation({
     mutationFn: (albumId: string) => deleteAlbum(businessId, albumId),
@@ -52,18 +58,25 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
 
   function open(album: PortfolioAlbum | null) {
     save.reset()
-    setEditing({
-      album,
-      form: album
-        ? { title: album.title, description: album.description, event_type: album.event_type, location: album.location, event_month: album.event_month, category: album.category, service: album.service, visibility: album.visibility, cover: album.cover, layout: album.layout, tags: album.tags }
-        : emptyForm,
-    })
+    const form: AlbumInput = album
+      ? { title: album.title, description: album.description, event_type: album.event_type, location: album.location, event_month: album.event_month, category: album.category, service: album.service, visibility: album.visibility, cover: album.cover, layout: album.layout, tags: album.tags }
+      : emptyForm
+    setEditing({ album, form, start: form })
+  }
+
+  const dirty = !!editing && comparable(editing.form) !== comparable(editing.start)
+  useLeaveWarning(dirty)
+
+  // A save in progress keeps the dialog open: closing it here would close the next album when the save ends.
+  function close() {
+    if (!editing || save.isPending) return
+    if (!dirty || confirmDiscard()) setEditing(null)
   }
 
   function move(index: number, direction: -1 | 1) {
     const next = albums.map((album) => album.id)
     const target = index + direction
-    if (target < 0 || target >= next.length) return
+    if (reorder.isPending || target < 0 || target >= next.length) return
     ;[next[index], next[target]] = [next[target], next[index]]
     reorder.mutate(next)
   }
@@ -71,8 +84,10 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editing) return
-    const { form } = editing
-    save.mutate({ album: editing.album, form: { ...form, title: form.title.trim(), description: form.description?.trim() || null } })
+    const { form, album } = editing
+    // The photo picker saves at once, so the chosen cover may have left the album since; the server refuses such a cover.
+    const lostCover = !!form.cover && items.length > 0 && !items.some((item) => item.id === form.cover && item.album === album?.id)
+    save.mutate({ album, form: { ...form, ...(lostCover && { cover: null }), title: form.title.trim(), description: form.description?.trim() || null } })
   }
 
   return (
@@ -80,7 +95,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
       <div className="mb-4">
         <Button type="button" className="h-11" onClick={() => open(null)}>New album</Button>
       </div>
-      {albumsQuery.isError ? <FormAlert error={toApiError(albumsQuery.error)} onRetry={() => void albumsQuery.refetch()} /> : albums.length === 0 ? (
+      {albumsQuery.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading albums…</p> : !albumsQuery.data ? <FormAlert error={toApiError(albumsQuery.error)} onRetry={() => void albumsQuery.refetch()} /> : albums.length === 0 ? (
         <p className="text-sm text-muted-foreground">No albums yet. Photos without an album show under “More work”.</p>
       ) : (
         <ul aria-label="Albums" className="grid gap-3">
@@ -92,8 +107,9 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
                   {[`${album.items_count} ${album.items_count === 1 ? 'item' : 'items'}`, formatMonth(album.event_month), album.visibility === 'hidden' ? 'Hidden' : null].filter(Boolean).join(' · ')}
                 </p>
               </div>
-              <Button type="button" variant="outline" className={control} disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)} aria-label={`Move ${album.title} up`}>↑</Button>
-              <Button type="button" variant="outline" className={control} disabled={index === albums.length - 1 || reorder.isPending} onClick={() => move(index, 1)} aria-label={`Move ${album.title} down`}>↓</Button>
+              {/* aria-disabled, not disabled: that would drop the keyboard focus on every move. */}
+              <Button type="button" variant="outline" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)} aria-label={`Move ${album.title} up`}>↑</Button>
+              <Button type="button" variant="outline" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === albums.length - 1 || reorder.isPending} onClick={() => move(index, 1)} aria-label={`Move ${album.title} down`}>↓</Button>
               <Button type="button" variant="outline" className={control} onClick={() => open(album)}>Edit album</Button>
               <Button type="button" variant="outline" className={control} onClick={() => setCrediting(album)}>Credits</Button>
               <Button type="button" variant="destructive" className={control} onClick={() => { remove.reset(); setDeleting(album) }}>Delete</Button>
@@ -103,7 +119,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
       )}
       {reorder.isError && <div className="mt-4"><FormAlert error={toApiError(reorder.error)} /></div>}
 
-      <Dialog open={!!editing} onOpenChange={(isOpen) => { if (!isOpen) setEditing(null) }}>
+      <Dialog open={!!editing} onOpenChange={(isOpen) => { if (!isOpen) close() }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing?.album ? 'Edit album' : 'New album'}</DialogTitle>
@@ -115,11 +131,12 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
               businessId={businessId}
               form={editing.form}
               onChange={(form) => setEditing({ ...editing, form })}
+              onClean={(fields) => setEditing({ ...editing, form: { ...editing.form, ...fields }, start: { ...editing.start, ...fields } })}
               coverChoices={editing.album ? items.filter((item) => item.album === editing.album?.id && item.type === 'image') : null}
               onSubmit={submit}
               error={save.isError ? withFieldMessage(save.error) : null}
               pending={save.isPending}
-              onCancel={() => setEditing(null)}
+              onCancel={close}
             />
           )}
         </DialogContent>
@@ -145,10 +162,12 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
   )
 }
 
-function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, pending, onCancel }: {
+function AlbumForm({ businessId, form, onChange, onClean, coverChoices, onSubmit, error, pending, onCancel }: {
   businessId: string
   form: AlbumInput
   onChange: (form: AlbumInput) => void
+  /** Drops saved choices that are no longer offered; not a change by the user. */
+  onClean: (fields: Partial<AlbumInput>) => void
   coverChoices: PortfolioItem[] | null
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   error: ReturnType<typeof toApiError> | null
@@ -178,14 +197,13 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
   }
   useEffect(() => {
     if (!closed.event_type && !closed.location && !closed.category && !closed.tags) return
-    onChange({
-      ...form,
-      event_type: closed.event_type ? null : form.event_type,
-      location: closed.location ? null : form.location,
-      category: closed.category ? null : form.category,
-      tags: closed.category ? [] : closed.tags ? form.tags.filter(hasTag) : form.tags,
+    onClean({
+      ...(closed.event_type && { event_type: null }),
+      ...(closed.location && { location: null }),
+      ...(closed.category && { category: null }),
+      ...((closed.category || closed.tags) && { tags: closed.category ? [] : form.tags.filter(hasTag) }),
     })
-  }, [closed.event_type, closed.location, closed.category, closed.tags, form, onChange]) // eslint-disable-line react-hooks/exhaustive-deps -- hasTag follows form and closed.tags
+  }, [closed.event_type, closed.location, closed.category, closed.tags, form, onClean]) // eslint-disable-line react-hooks/exhaustive-deps -- hasTag follows form and closed.tags
   const set = <K extends keyof AlbumInput>(key: K, value: AlbumInput[K]) => onChange({ ...form, [key]: value })
   const toggleTag = (field: (typeof tagFields)[number], option: string) => {
     const tag = `${field.key}:${option}`
@@ -274,7 +292,7 @@ function AlbumForm({ businessId, form, onChange, coverChoices, onSubmit, error, 
       </label>
       {error && <FormAlert error={error} />}
       <DialogFooter>
-        <Button type="button" variant="outline" size="lg" onClick={onCancel}>Cancel</Button>
+        <Button type="button" variant="outline" size="lg" disabled={pending} onClick={onCancel}>Cancel</Button>
         <Button type="submit" size="lg" disabled={pending}>{pending ? 'Saving…' : 'Save album'}</Button>
       </DialogFooter>
     </form>

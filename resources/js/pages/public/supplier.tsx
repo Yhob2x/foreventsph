@@ -1,20 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ChevronRightIcon, ClockIcon, EyeIcon, FlagIcon, GlobeIcon, MapIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon, ThumbsUpIcon, UsersIcon } from 'dafyn'
 import { Link } from '@inertiajs/react'
+import { Tabs } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
-import { InfoRow, ProfileLayout, ProfileTabs } from '@/components/profile/profile-layout'
+import { InfoRow, ProfileLayout } from '@/components/profile/profile-layout'
 import { CollaboratorsPopover } from '@/components/public/collaborators-popover'
 import { BadgeChip } from '@/components/public/badge-chip'
 import { Count } from '@/components/public/feed-card'
 import { FadeImage } from '@/components/public/fade-image'
 import { ProfileSkeleton } from '@/components/public/skeletons'
-import { tabClass } from '@/components/profile/tab-class'
+import { tabBarClass, tabClass } from '@/components/profile/tab-class'
 import { PageLoadError } from '@/components/public/page-load-error'
-import { PhotoViewer, type ViewerPhoto } from '@/components/public/photo-viewer'
+import { PhotoViewer, SupplierInquiryDialog } from '@/components/public/on-demand'
+import type { ViewerPhoto } from '@/components/public/photo-viewer'
 import { ReportDialog } from '@/components/public/report-dialog'
-import { SaveButton } from '@/components/public/save-button'
-import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
+import { SAVE_FAILED, SaveButton } from '@/components/public/save-button'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useFavorites } from '@/hooks/use-favorites'
@@ -87,9 +88,11 @@ function OfferRow({ id, name, price, onInquire, children }: { id?: string; name:
  * Packages and services in a dialog from the side column (owner 2026-12-24): one column, the same row for both,
  * each with Send inquiry, which opens the inquiry form with that offer chosen.
  */
-function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: PublicSupplier; focus: number | null; onClose: () => void; onMessage?: (interest: string) => void }) {
+function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: PublicSupplier; focus: number | null; onClose: () => void; onMessage?: (interest: string, opener: HTMLElement | null) => void }) {
+  // This dialog closes when the form opens, so the form gets the button to return focus to.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
   const presentation = supplier.presentation
-  const inquire = (name: string) => onMessage && (() => onMessage(name))
+  const inquire = (name: string) => onMessage && (() => onMessage(name, opener))
   useEffect(() => {
     if (focus !== null) document.getElementById(`package-${focus}`)?.scrollIntoView({ block: 'start' })
   }, [focus])
@@ -145,7 +148,7 @@ function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: Publi
               <SpecList specs={service.specs} />
               {onMessage && (
                 <div className="mt-auto pt-4">
-                  <Button variant="outline" className="w-full" aria-label={`Send inquiry about ${service.name}`} onClick={() => onMessage(`service:${service.name}`)}>Send inquiry</Button>
+                  <Button variant="outline" className="w-full" aria-label={`Send inquiry about ${service.name}`} onClick={() => onMessage(`service:${service.name}`, opener)}>Send inquiry</Button>
                 </div>
               )}
             </div>
@@ -206,7 +209,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   // ?inquire=1 (a collaborator's Contact link, WP-2.17) opens the inquiry form once the profile loads.
   const [inquiryOpen, setInquiryOpen] = useState(() => params.get('inquire') === '1')
   // The package a "Message about this package" button picked, so the inquiry form starts on it.
-  const [interest, setInterest] = useState<string>()
+  const [offer, setOffer] = useState<{ interest: string; opener: HTMLElement | null }>()
   // Packages and services open in a dialog (owner 2026-12-24); old ?tab=services links still land on them.
   const [offers, setOffers] = useState<{ focus: number | null } | null>(() => params.get('tab') === 'services' ? { focus: null } : null)
   const [reportOpen, setReportOpen] = useState(false)
@@ -230,8 +233,10 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   )
 
   // A feed card links to #photo-{id}: bring that photo (or the album holding it) into view once the profile has loaded.
+  const scrolledTo = useRef('')
   useEffect(() => {
-    if (!query.data || !photoLink) return
+    if (!query.data || !photoLink || scrolledTo.current === hash) return
+    scrolledTo.current = hash // once: a later refetch must not pull the visitor back
     const album = query.data.albums.find((entry) => entry.items.includes(hash.slice(7)))
     document.getElementById(album ? `album-${album.id}` : hash.slice(1))?.scrollIntoView({ block: 'center' })
   }, [query.data, hash, photoLink])
@@ -254,8 +259,8 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   useEffect(() => {
     if (params.get('save') !== '1' || !query.data || me.isLoading || favoritesLoading || autoSaved.current) return
     autoSaved.current = true
-    const own = me.data?.suppliers.some((s) => s.slug === slug)
-    if (me.data && !own && !isSaved(slug)) toggle(slug)
+    const ownProfile = me.data?.suppliers.some((s) => s.slug === slug)
+    if (me.data && !ownProfile && !isSaved(slug)) toggle(slug, () => setShareNote(SAVE_FAILED))
     const next = new URLSearchParams(params)
     next.delete('save')
     setParams(next, { replace: true })
@@ -278,7 +283,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   }, [query.data, me.isLoading, me.data, slug, client])
 
   if (query.isPending) return <ProfileSkeleton />
-  if (query.isError) {
+  if (!query.data) {
     return <PageLoadError error={query.error} title="Supplier not found" text="This profile is unavailable or is no longer published." back="Back to suppliers" onRetry={() => void query.refetch()} />
   }
 
@@ -292,6 +297,9 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     ['TikTok', supplier.contact.tiktok],
     ['Website', supplier.contact.website],
   ] as const
+  const own = me.data?.suppliers.some((s) => s.slug === slug) ?? false
+  // The API refuses an inquiry to your own business, so do not offer the form.
+  const canMessage = !!supplier.contact.messenger_url && !own
   const web = supplier.contact.website ?? supplier.contact.facebook
   // Venue facts from the supplier's own data only: the largest package size and the public address.
   // Skipped when the highlights already state a capacity (from the category details), so it is not said twice.
@@ -300,6 +308,9 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   const mapUrl = presentation === 'venue' && supplier.contact.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(supplier.contact.address)}`
     : null
+  // Without a priced package, the cheapest priced service still beats "Price on request".
+  const servicePrices = supplier.services.map((service) => Number(service.price_from ?? 0)).filter((price) => price > 0)
+  const fromPrice = peso(supplier.min_package_price ?? (servicePrices.length > 0 ? Math.min(...servicePrices) : null))
   const cheapest = supplier.packages.find((pkg) => pkg.price_from != null && Number(pkg.price_from) === Number(supplier.min_package_price))
   const albums = supplier.albums
   const inAlbum = new Set(albums.flatMap((album) => album.items))
@@ -379,21 +390,26 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
           </InfoRow>
         )}
       </ul>
-      {supplier.contact.messenger_url && (
+      {canMessage && (
         <Button size="lg" className="mt-6 w-full" onClick={() => setInquiryOpen(true)}>
           Message supplier
         </Button>
       )}
-      {/* Stacked full-width actions, Behance profile pattern. */}
-      <div className="mt-3 grid gap-3">
-        <SaveButton slug={supplier.slug} variant="block" />
+      {own && (
+        <Button asChild size="lg" className="mt-6 w-full">
+          <Link href={`/supplier/${supplier.slug}`}>Edit your profile</Link>
+        </Button>
+      )}
+      {/* Stacked full-width actions, Behance profile pattern; side by side on phones, so the work starts sooner. */}
+      <div className="mt-3 flex gap-3 lg:flex-col">
+        <SaveButton slug={supplier.slug} variant="block" onNote={setShareNote} className="w-auto flex-1 lg:w-full lg:flex-none" />
         <Button
           type="button"
           variant="outline"
           size="lg"
-          className="w-full"
+          className="flex-1 lg:w-full lg:flex-none"
           // The business itself gets the share card designs; visitors share the link.
-          onClick={async () => me.data?.suppliers.some((s) => s.slug === slug)
+          onClick={async () => own
             ? setCardOpen(true)
             : setShareNote(await shareLink(`${supplier.name} on foreventsPh`, supplierShareUrl(supplier.slug)))}
         >
@@ -403,7 +419,14 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       </div>
       {/* Always mounted so screen readers announce the text when it changes. */}
       <p role="status" className="mt-2 min-h-5 text-sm text-muted-foreground">{shareNote}</p>
-      <div className="mt-3 rounded-lg border border-border px-5 py-4">
+      {/* Phones: one row that opens the same dialog. The full box would push the work off the first screens. */}
+      <button type="button" onClick={() => setOffers({ focus: null })} className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-border px-4 py-2 text-left text-sm lg:hidden">
+        <TagIcon aria-hidden="true" className="size-5 shrink-0 text-brand-strong" />
+        <span className="min-w-0 flex-1 font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages and services'}</span>
+        <span className="shrink-0 text-muted-foreground">{fromPrice === null ? PRICE_ON_REQUEST : `From ${fromPrice}`}</span>
+        <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+      <div className="mt-3 hidden rounded-lg border border-border px-5 py-4 lg:block">
         <h2 className="border-b border-border pb-3 font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages'}</h2>
         <ul aria-label="Pricing" className="mt-1 divide-y divide-border">
           {supplier.packages.slice(0, PRICING_ROWS).map((pkg, index) => (
@@ -425,7 +448,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
                   {supplier.packages.length > 0
                     ? <span className="font-semibold">See all {supplier.packages.length > PRICING_ROWS ? `${supplier.packages.length} packages` : 'packages'}{supplier.services.length > 0 ? ' and services' : ''}</span>
                     : peso(supplier.min_package_price) === null
-                      ? <span className="font-semibold">{PRICE_ON_REQUEST}</span>
+                      ? <span className="font-semibold">{fromPrice === null ? PRICE_ON_REQUEST : `Services from ${fromPrice}`}</span>
                       : <>Packages from <span className="font-semibold">{peso(supplier.min_package_price)}</span>{cheapest && perHead(presentation, cheapest)}</>}
                 </span>
                 <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -436,31 +459,28 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       </div>
       {/* Real totals over public work; each hidden at 0, display only (WP-2.3, no fake numbers). */}
       {stats.length > 0 && (
-        <dl aria-label="Profile stats" className="mt-6 grid gap-2.5">
+        <dl aria-label="Profile stats" className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:mt-6 lg:grid lg:gap-2.5 lg:text-base">
           {stats.map(([label, n]) => (
-            <div key={label} className="flex items-baseline justify-between gap-4">
+            <div key={label} className="flex items-baseline gap-1.5 max-lg:flex-row-reverse lg:justify-between lg:gap-4">
               <dt>{label}</dt>
               <dd className="tabular-nums" title={n.toLocaleString('en-PH')}>{compactCount(n)}</dd>
             </div>
           ))}
         </dl>
       )}
-      {since && <p className="mt-6 text-sm text-muted-foreground">On foreventsPh since {since}</p>}
+      {since && <p className="mt-2 text-sm text-muted-foreground">On foreventsPh since {since}</p>}
       {cardOpen && <ShareCardDialog slug={supplier.slug} onClose={() => setCardOpen(false)} />}
     </>
   )
 
   return (
     <ProfileLayout name={supplier.name} bannerUrl={supplier.cover_url} avatarUrl={supplier.logo_url} side={side}>
-      <ProfileTabs label="Supplier information">
-        {TABS.map((item) => (
-          <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} onClick={() => setTab(item.key)} className={tabClass(tab === item.key)}>
-            {item.label}
-          </button>
-        ))}
-      </ProfileTabs>
+      <Tabs.Root value={tab} onValueChange={(next) => setTab(next as Tab)}>
+      <Tabs.List aria-label="Supplier information" className={tabBarClass}>
+        {TABS.map((item) => <Tabs.Trigger key={item.key} value={item.key} className={tabClass(tab === item.key)}>{item.label}</Tabs.Trigger>)}
+      </Tabs.List>
 
-      {tab === 'work' && (
+      <Tabs.Content value="work">
         <section className="pt-6">
           <h2 className="sr-only">Portfolio</h2>
           {albums.length > 0 && (
@@ -562,9 +582,9 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
             </section>
           )}
         </section>
-      )}
+      </Tabs.Content>
 
-      {tab === 'about' && (
+      <Tabs.Content value="about">
         <section className="grid gap-8 pt-6 md:grid-cols-[1.4fr_1fr]">
           <div>
             <h2 className="text-lg font-semibold">About {supplier.name}</h2>
@@ -610,9 +630,17 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
             {!contacts.some(([, v]) => v) && !supplier.contact.address && <p className="mt-3 text-sm text-muted-foreground">No public contact details provided.</p>}
           </aside>
         </section>
-      )}
+      </Tabs.Content>
+      </Tabs.Root>
 
       {more && more.entries.length > 0 && <MoreFromRankingStrip more={more} />}
+
+      {/* Phones: stays at the bottom while the work is on screen, so the way to ask is never scrolled away. */}
+      {canMessage && (
+        <div data-bottom-bar className="sticky bottom-0 z-20 -mx-4 mt-8 border-t border-border bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:hidden">
+          <Button size="lg" className="w-full" onClick={() => setInquiryOpen(true)}><span className="truncate">Message {supplier.name}</span></Button>
+        </div>
+      )}
 
       {viewer !== null && viewerPhotos[viewer.index] && (
         <PhotoViewer
@@ -632,14 +660,14 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
             setOffers(null)
             if (params.get('tab') === 'services') setParams({}, { replace: true })
           }}
-          onMessage={supplier.contact.messenger_url ? (name) => {
+          onMessage={canMessage ? (interest, opener) => {
             setOffers(null)
-            setInterest(name)
+            setOffer({ interest, opener })
             setInquiryOpen(true)
           } : undefined}
         />
       )}
-      {inquiryOpen && supplier.contact.messenger_url && <SupplierInquiryDialog supplier={supplier} interest={interest} onClose={() => { setInquiryOpen(false); setInterest(undefined) }} />}
+      {inquiryOpen && canMessage && <SupplierInquiryDialog supplier={supplier} interest={offer?.interest} returnTo={offer?.opener} onClose={() => { setInquiryOpen(false); setOffer(undefined) }} />}
       {reportOpen && <ReportDialog target={{ type: 'supplier', slug: supplier.slug }} subject="this profile" onClose={() => setReportOpen(false)} />}
     </ProfileLayout>
   )

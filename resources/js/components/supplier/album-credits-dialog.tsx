@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toApiError } from '@/lib/api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
 import {
   creditsKey, getCredits, inviteCredit, removeCredit, searchCandidates,
   type AlbumCredit, type CreditCandidate,
@@ -72,7 +73,7 @@ export function AlbumCreditsDialog({ businessId, album, publicItems, onClose }: 
 
         {(album.visibility === 'hidden' || publicItems === 0) && (
           // An accepted credit only shows on a public album with public work (UX audit 2026-12-24).
-          <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p role="note" className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning">
             {album.visibility === 'hidden'
               ? 'This album is hidden, so credits will not show anywhere. Turn on “Show this album on my public profile” in Edit album.'
               : 'This album has no public photo yet, so credits will not show anywhere. Add photos to it in Edit album first.'}
@@ -81,11 +82,11 @@ export function AlbumCreditsDialog({ businessId, album, publicItems, onClose }: 
 
         <section aria-labelledby="credits-current">
           <h3 id="credits-current" className="text-sm font-semibold">Credited</h3>
-          {credits.isError ? <FormAlert error={toApiError(credits.error)} onRetry={() => void credits.refetch()} /> : (credits.data ?? []).length === 0 ? (
+          {credits.isPending ? <p role="status" className="mt-1 text-sm text-muted-foreground">Loading credits…</p> : !credits.data ? <FormAlert error={toApiError(credits.error)} onRetry={() => void credits.refetch()} /> : credits.data.length === 0 ? (
             <p className="mt-1 text-sm text-muted-foreground">No one credited yet.</p>
           ) : (
             <ul className="mt-2 grid gap-2">
-              {credits.data?.map((credit) => (
+              {credits.data.map((credit) => (
                 <li key={credit.id} className="flex items-center gap-3 rounded-lg border border-border p-2">
                   <Logo name={credit.supplier.name} url={credit.supplier.logo_url} />
                   <span className="min-w-0 flex-1">
@@ -98,7 +99,7 @@ export function AlbumCreditsDialog({ businessId, album, publicItems, onClose }: 
               ))}
             </ul>
           )}
-          {remove.isError && <div className="mt-2"><FormAlert error={toApiError(remove.error)} /></div>}
+          {remove.isError && <div className="mt-2"><FormAlert error={withFieldMessage(remove.error)} /></div>}
         </section>
 
         <section aria-labelledby="credits-add" className="mt-4">
@@ -116,7 +117,7 @@ export function AlbumCreditsDialog({ businessId, album, publicItems, onClose }: 
               </select>
             </div>
           </div>
-          {invite.isError && <div className="mt-2"><FormAlert error={toApiError(invite.error)} /></div>}
+          {invite.isError && <div className="mt-2"><FormAlert error={withFieldMessage(invite.error)} /></div>}
           {searching && (results.isError ? <div className="mt-2"><FormAlert error={toApiError(results.error)} onRetry={() => void results.refetch()} /></div> : (
             <ul aria-label="Search results" className="mt-2 grid gap-2">
               {results.data?.length === 0 && <li className="text-sm text-muted-foreground">No public supplier matches.</li>}

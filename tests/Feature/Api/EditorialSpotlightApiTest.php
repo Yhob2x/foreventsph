@@ -9,6 +9,8 @@ use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
+use App\Services\Suppliers\EditorialSpotlightService;
+use App\Services\Suppliers\SupplierProfileService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\SupplierCategorySeeder;
@@ -103,6 +105,38 @@ class EditorialSpotlightApiTest extends TestCase
         $other->forceFill(['status' => 'unpublished'])->save();
         $this->getJson('/api/v1/spotlight')->assertOk()->assertJsonCount(0, 'data');
         $this->assertSame(2, EditorialPick::count());
+    }
+
+    public function test_a_deleted_business_ends_its_picks_and_the_admin_list_stays_open(): void
+    {
+        $supplier = $this->publicSupplier();
+        $this->pick($supplier)->assertCreated();
+        $later = ['starts_at' => now()->addDays(10)->toIso8601String(), 'ends_at' => now()->addDays(12)->toIso8601String()];
+        $this->pick($supplier, $later)->assertCreated();
+        $this->pick($this->publicSupplier(), $later)->assertCreated();
+        $this->pick($this->publicSupplier(), $later)->assertCreated();
+        $this->pick($this->publicSupplier(), $later)->assertUnprocessable();
+
+        app(SupplierProfileService::class)->delete($supplier, $this->admin);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/spotlight')->assertOk()->assertJsonCount(2, 'data');
+        $this->assertSame(['The business was deleted.'], AuditLog::where('action', 'spotlight.ended')->pluck('reason')->unique()->all());
+        $this->pick($this->publicSupplier(), $later)->assertCreated(); // the place in 10 days is free again
+    }
+
+    public function test_the_admin_list_tells_which_picks_do_not_show(): void
+    {
+        [$shown, $offline, $gone] = [$this->publicSupplier(), $this->publicSupplier(), $this->publicSupplier()];
+        foreach ([$shown, $offline, $gone] as $supplier) {
+            $this->pick($supplier)->assertCreated();
+        }
+        $offline->forceFill(['status' => 'unpublished'])->save();
+        $gone->delete(); // a pick left open before deleting ended it
+
+        $rows = $this->actingAs($this->admin)->getJson('/api/v1/admin/spotlight')->assertOk()->json('data');
+        $this->assertEquals([$shown->name => true, $offline->name => false, $gone->name => false],
+            collect($rows)->mapWithKeys(fn (array $row) => [$row['supplier']['name'] => $row['showing']])->all());
+        $this->assertCount(1, app(EditorialSpotlightService::class)->live());
+        $this->getJson('/api/v1/spotlight')->assertOk()->assertJsonCount(1, 'data');
     }
 
     public function test_only_admins_manage_the_spotlight(): void

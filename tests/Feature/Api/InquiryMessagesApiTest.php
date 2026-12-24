@@ -17,6 +17,7 @@ use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
@@ -227,6 +228,18 @@ class InquiryMessagesApiTest extends TestCase
         $this->getJson($this->customerUrl())->assertOk();
         $this->assertSame(30, InquiryMessage::count());
         $this->supplierSays('Another person has their own allowance');
+    }
+
+    public function test_the_hourly_limit_holds_without_the_route_limiter_and_counts_removed_messages(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class); // it counts after the response, so parallel sends all pass it
+        $this->as($this->customer);
+        foreach (range(1, 30) as $n) {
+            $this->postJson($this->customerUrl(), ['body' => "Message {$n}"])->assertCreated();
+        }
+        InquiryMessage::query()->firstOrFail()->delete(); // removed by an admin
+        $this->postJson($this->customerUrl(), ['body' => 'One too many'])->assertTooManyRequests();
+        $this->assertSame(30, InquiryMessage::withTrashed()->count());
     }
 
     public function test_opening_the_thread_marks_only_the_other_sides_messages_read(): void

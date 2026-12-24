@@ -7,7 +7,7 @@ import { MoreLikeThis } from '@/components/public/more-like-this'
 import { FadeImage } from '@/components/public/fade-image'
 import { ReportDialog } from '@/components/public/report-dialog'
 import { SaveButton } from '@/components/public/save-button'
-import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
+import { SupplierInquiryDialog } from '@/components/public/on-demand'
 import { useMe } from '@/hooks/use-me'
 import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
@@ -68,6 +68,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
   const [reportOpen, setReportOpen] = useState(false)
   const [copyNote, setCopyNote] = useState('')
   const me = useMe()
+  // The API refuses an inquiry to your own business.
+  const own = me.data?.suppliers.some((s) => s.slug === slug) ?? false
   const queryClient = useQueryClient()
   // Appreciations changed in this viewer, by photo id; the photo's own counts otherwise.
   const [changed, setChanged] = useState<Record<string, Appreciation>>({})
@@ -191,10 +193,12 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
     const before = appreciation
     const next = { on: !before.on, count: Math.max(0, before.count + (before.on ? -1 : 1)) }
     showAppreciation(id, next)
+    setCopyNote('')
     try {
       await setAppreciated(id, next.on)
     } catch {
       showAppreciation(id, before)
+      setCopyNote('Appreciation not saved. Try again.')
     }
   }
   const appreciateLabel = appreciation.on ? `Appreciated, ${appreciation.count}` : appreciation.count > 0 ? `Appreciate, ${appreciation.count}` : 'Appreciate'
@@ -240,7 +244,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
       ref={dialogRef}
       className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-black text-white animate-in fade-in-0 duration-150"
       onKeyDown={(e) => {
-        if (inquiryOpen || reportOpen) return
+        if (!e.currentTarget.contains(e.target as Node)) return // from a dialog opened over the viewer
         if (e.key === 'Tab') trapTab(e)
         if (e.key === 'Escape') close()
         if (e.key === 'ArrowRight' && stops > 1) step(1)
@@ -285,7 +289,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
               </div>
             ) : media(photo, false)}
             {/* Over the photo from `lg`; below it on smaller screens, so the photo is seen whole (UX_UI_AUDIT G-5). */}
-            <div role="toolbar" aria-label="Photo actions" className="mt-3 flex flex-wrap justify-center gap-2 lg:absolute lg:top-3 lg:left-3 lg:mt-0 lg:justify-start">
+            <div role="group" aria-label="Photo actions" className="mt-3 flex flex-wrap justify-center gap-2 lg:absolute lg:top-3 lg:left-3 lg:mt-0 lg:justify-start">
               {category && (
                 <button type="button" className={pill} aria-expanded={moreOpen} aria-controls="more-like-this" onClick={() => setMoreOpen((open) => !open)}>
                   <ImagesIcon aria-hidden="true" className="size-4" /> More Like This
@@ -317,7 +321,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
           )}
         </div>
 
-        <div role="toolbar" aria-label="Supplier actions" className="grid grid-cols-3 justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
+        <div role="group" aria-label="Supplier actions" className="grid grid-cols-3 justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
             <Link replace href={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
               {avatar}
@@ -332,7 +336,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
               <span aria-hidden="true">{appreciation.count > 0 ? compactCount(appreciation.count) : 'Appreciate'}</span>
             </div>
           )}
-          {supplier.data?.contact.messenger_url && (
+          {supplier.data?.contact.messenger_url && !me.isLoading && !own && (
             <div className="flex flex-col items-center gap-1 text-xs font-semibold">
               <button type="button" aria-label="Message" onClick={() => setInquiryOpen(true)} className={railButton}>
                 <ChatIcon aria-hidden="true" />
@@ -340,7 +344,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
               <span aria-hidden="true">Message</span>
             </div>
           )}
-          <SaveButton slug={slug} variant="rail" />
+          <SaveButton slug={slug} variant="rail" onNote={setCopyNote} />
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
             <button type="button" aria-label="Share" onClick={() => void share()} className={railButton}>
               <ShareIcon aria-hidden="true" />

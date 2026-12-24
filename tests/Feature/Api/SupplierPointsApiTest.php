@@ -67,11 +67,16 @@ class SupplierPointsApiTest extends TestCase
         ]);
     }
 
+    private function withoutParentRows(): void
+    {
+        DB::statement(DB::getDriverName() === 'sqlite' ? 'PRAGMA defer_foreign_keys = ON' : 'SET SESSION foreign_key_checks = 0');
+    }
+
     /** @param  array<string, mixed>  $extra */
     private function inquiry(string $created, ?string $responded, bool $spam = false, ?string $reply = null, array $extra = []): int
     {
         // Fixture rows only: parents not needed, and the test transaction is rolled back before the check.
-        DB::statement('PRAGMA defer_foreign_keys = ON');
+        $this->withoutParentRows();
         $id = DB::table('supplier_inquiries')->insertGetId(array_merge([
             'ulid' => (string) Str::ulid(), 'supplier_id' => $this->supplier->id, 'contact_name' => 'Test', 'message' => 'Hello',
             'consent_text_id' => 1, 'consent_given_at' => now(), 'is_spam_flagged' => $spam,
@@ -94,7 +99,7 @@ class SupplierPointsApiTest extends TestCase
     /** A lead from an event request by $customer (a stranger by default), with one proposal per entry of $statuses. */
     private function lead(int $leadId, array $statuses, ?int $customer = null): void
     {
-        DB::statement('PRAGMA defer_foreign_keys = ON');
+        $this->withoutParentRows();
         DB::table('event_requests')->insert(['id' => $leadId, 'ulid' => (string) Str::ulid(), 'customer_user_id' => $customer ?? User::factory()->create()->id,
             'event_type_id' => 1, 'location_id' => 1, 'event_date' => '2027-02-01', 'guest_count' => 50, 'consent_text_id' => 1,
             'consent_given_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
@@ -194,6 +199,31 @@ class SupplierPointsApiTest extends TestCase
         SupplierService::first()->touch();
         $this->award();
         $this->assertSame(6, $this->byKind()['offer_updated']);
+    }
+
+    public function test_visits_and_appreciations_do_not_make_old_work_earn_again(): void
+    {
+        $this->supplier = $this->publicSupplier();
+        $items = [];
+        for ($i = 0; $i < 6; $i++) {
+            $items[] = $this->work('2026-12-22 09:0'.$i);
+        }
+        $this->award();
+        $this->assertSame(20, $this->byKind()['work_published']); // the weekly cap; the other two are not banked
+
+        Carbon::setTestNow(now()->addWeek());
+        $visitor = User::factory()->create();
+        foreach ($items as $item) {
+            $this->postJson("/api/v1/portfolio/{$item->ulid}/views")->assertNoContent();
+        }
+        foreach ($items as $item) {
+            $this->actingAs($visitor)->putJson("/api/v1/me/appreciations/{$item->ulid}")->assertNoContent();
+        }
+        $this->actingAs($visitor)->deleteJson("/api/v1/me/appreciations/{$items[5]->ulid}")->assertNoContent();
+        $this->assertSame([1, 1], [$items[0]->fresh()->views_count, $items[0]->fresh()->appreciations_count]);
+
+        $this->award();
+        $this->assertSame(20, $this->byKind()['work_published']);
     }
 
     public function test_streak_counts_manila_weeks_and_resets_quietly_after_a_missed_week(): void

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SaveButton } from '@/components/public/save-button'
 import * as authApi from '@/lib/auth/api'
@@ -25,7 +26,8 @@ function renderButton(slug = 'bloom-studio') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   startTestPages((url) => ({ component: url.startsWith('/sign-in') ? 'sign-in' : 'supplier', url, props: {} }), `/suppliers/${slug}`)
   function Page() {
-    return usePage().component === 'sign-in' ? <p>Sign-in page</p> : <SaveButton slug={slug} variant="block" />
+    const [note, setNote] = useState('')
+    return usePage().component === 'sign-in' ? <p>Sign-in page</p> : <><SaveButton slug={slug} variant="block" onNote={setNote} /><p role="status">{note}</p></>
   }
   render(
     <QueryClientProvider client={queryClient}>
@@ -65,6 +67,16 @@ describe('SaveButton', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Saved' }))
     await waitFor(() => expect(favs.removeFavorite).toHaveBeenCalledWith('bloom-studio'))
     expect(await screen.findByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('goes back to Save when saving fails before the list ever loaded', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(customer)
+    favs.listFavorites.mockRejectedValue(new Error('offline'))
+    favs.saveFavorite.mockRejectedValue(new Error('offline'))
+    renderButton()
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('does not refetch or flicker while a save and an unsave overlap', async () => {

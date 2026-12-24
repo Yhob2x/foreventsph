@@ -10,6 +10,8 @@ const adminCategorySchema = z.object({
   is_active: z.boolean(),
   sort_order: z.number().int(),
   supplier_count: z.number().int(),
+  // Published suppliers with no other active category: hiding this takes them offline.
+  offline_if_hidden_count: z.number().int().default(0),
   updated_at: z.string().nullable(),
 })
 
@@ -34,6 +36,8 @@ const adminLocationSchema = z.object({
   is_active: z.boolean(),
   sort_order: z.number().int(),
   supplier_count: z.number().int(),
+  // Published suppliers with no other active place: hiding this takes them offline.
+  offline_if_hidden_count: z.number().int().default(0),
   updated_at: z.string().nullable(),
 })
 

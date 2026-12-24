@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { InquiryThread } from '@/components/inquiry-thread'
 import { FormAlert } from '@/components/auth/form-alert'
+import { MeStatus } from '@/components/auth/me-status'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -26,7 +27,7 @@ const formatDate = (value: string | null) =>
 /** Inquiries the signed-in customer sent, newest first (WP-2.6). */
 export function AccountInquiriesPage() {
   usePageTitle('Your inquiries')
-  const { data: me, isPending } = useMe()
+  const { data: me } = useMe()
   const [page, setPage] = useState(1)
   const [params, setParams] = useSearchParams()
   const only = params.get('inquiry') // a message notification links to one inquiry
@@ -37,8 +38,7 @@ export function AccountInquiriesPage() {
     placeholderData: keepPreviousData,
   })
 
-  if (isPending) return <p role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading…</p>
-  if (!me) return null // the server sends guests to sign-in (auth middleware)
+  if (!me) return <MeStatus />
 
   const result = inquiries.data
 
@@ -47,14 +47,16 @@ export function AccountInquiriesPage() {
       <h1 className="text-3xl font-semibold tracking-tight">Inquiries</h1>
       <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list.</p>
       {only && <Button variant="outline" className="mt-4 h-11 px-5" onClick={() => setParams({})}>Show all inquiries</Button>}
-      {inquiries.isError ? (
+      {inquiries.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(inquiries.error)} onRetry={() => void inquiries.refetch()} /></div>
       ) : !result ? (
         <div className="mt-8"><LoadingRows label="Loading your inquiries…" /></div>
       ) : result.data.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
-          <p>You haven't sent any inquiries yet.</p>
-          <Button asChild className="mt-4 h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
+          {only ? <p>This inquiry is no longer available.</p> : <>
+            <p>You haven't sent any inquiries yet.</p>
+            <Button asChild className="mt-4 h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
+          </>}
         </div>
       ) : (
         <>

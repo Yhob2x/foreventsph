@@ -13,6 +13,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -359,5 +360,23 @@ class AuthApiTest extends TestCase
         $this->postJson('/login', ['email' => 'customer@example.test', 'password' => self::PASSWORD])
             ->assertUnprocessable()->assertJsonPath('error.details.email.0', 'This account signs in with Google.');
         $this->assertGuest('web');
+    }
+
+    public function test_google_not_answering_is_a_clear_503_not_an_error_page(): void
+    {
+        $this->fakeGoogle(status: 502);
+        $this->postJson('/api/v1/auth/google', $this->signUp())->assertStatus(503)->assertJsonPath('error.code', 'GOOGLE_UNAVAILABLE');
+
+        Http::swap(new HttpFactory);
+        Http::fake(fn () => throw new ConnectionException('cURL error 28'));
+        $this->postJson('/api/v1/auth/google', $this->signUp())->assertStatus(503)->assertJsonPath('error.code', 'GOOGLE_UNAVAILABLE');
+    }
+
+    public function test_one_address_cannot_send_reset_mail_to_many_accounts(): void
+    {
+        foreach (range(1, 20) as $n) {
+            $this->postJson('/forgot-password', ['email' => "person{$n}@example.test"])->assertAccepted();
+        }
+        $this->postJson('/forgot-password', ['email' => 'person21@example.test'])->assertTooManyRequests();
     }
 }

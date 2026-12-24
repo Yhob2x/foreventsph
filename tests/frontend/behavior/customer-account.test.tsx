@@ -89,6 +89,7 @@ describe('customer accounts (WP-2.1)', () => {
     const show = screen.getByRole('button', { name: 'Show my feed' })
     expect(show).toBeDisabled()
     await user.click(await screen.findByRole('button', { name: /Photography/ }))
+    expect(feedApi.getFeed).not.toHaveBeenCalled() // the tiles' photos come with the categories
     await user.click(show)
     await waitFor(() => expect(api.setInterests).toHaveBeenCalledWith(['photography']))
     expect(await screen.findByRole('link', { name: 'For you' })).toHaveAttribute('aria-current', 'true')

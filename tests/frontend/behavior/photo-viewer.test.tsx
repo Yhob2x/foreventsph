@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as appreciations from '@/lib/public/appreciations'
 import * as discovery from '@/lib/public/discovery'
+import * as favorites from '@/lib/public/favorites'
 import * as feed from '@/lib/public/feed'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -88,7 +89,7 @@ describe('Home feed photo viewer', () => {
 
   it('appreciates a photo and takes it back (WP-2.3)', async () => {
     const { viewer } = await openFirst()
-    const side = within(viewer).getByRole('toolbar', { name: 'Supplier actions' })
+    const side = within(viewer).getByRole('group', { name: 'Supplier actions' })
     const button = within(side).getByRole('button', { name: 'Appreciate' })
     expect(button).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(button)
@@ -115,6 +116,44 @@ describe('Home feed photo viewer', () => {
     const { viewer } = await openFirst()
     await userEvent.click(within(viewer).getByRole('button', { name: 'Appreciate' }))
     await waitFor(() => expect(within(viewer).getByRole('button', { name: 'Appreciate' })).toHaveAttribute('aria-pressed', 'false'))
+    expect(within(viewer).getByText('Appreciation not saved. Try again.')).toHaveAttribute('role', 'status')
+  })
+
+  it('says so when saving the supplier fails', async () => {
+    vi.mocked(favorites.saveFavorite).mockRejectedValueOnce(new Error('down'))
+    const { viewer } = await openFirst()
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Save' }))
+    expect(await within(viewer).findByText('Not saved. Try again.')).toHaveAttribute('role', 'status')
+    expect(within(viewer).getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('offers no Message on your own business', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['supplier'], suppliers: [{ ...createMe().suppliers[0], slug: 'bloom-studio' }] }))
+    const { viewer } = await openFirst()
+    // The supplier is loaded (the button would show by now), and the next one still has it.
+    await waitFor(() => expect(discovery.getSupplier).toHaveBeenCalled())
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Next photo' }))
+    expect(await within(viewer).findByRole('button', { name: /^Message/ })).toBeInTheDocument()
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Previous photo' }))
+    await waitFor(() => expect(within(viewer).queryByRole('button', { name: /^Message/ })).not.toBeInTheDocument())
+  })
+
+  it('says it is opening, and what to do when the viewer cannot be downloaded', async () => {
+    vi.resetModules()
+    vi.doMock('@/components/public/photo-viewer', () => { throw new Error('offline') })
+    try {
+      const { PhotoViewer } = await import('@/components/public/on-demand')
+      const onClose = vi.fn()
+      render(<PhotoViewer photos={[]} index={0} onIndex={() => {}} onClose={onClose} />)
+      expect(screen.getByRole('status')).toHaveTextContent('Opening…')
+      const dialog = await screen.findByRole('dialog', { name: 'This could not be opened' })
+      expect(within(dialog).getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
+      await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0])
+      expect(onClose).toHaveBeenCalled()
+    } finally {
+      vi.doUnmock('@/components/public/photo-viewer')
+      vi.resetModules()
+    }
   })
 
   it('records one view per photo while it is open', async () => {
@@ -146,7 +185,7 @@ describe('Home feed photo viewer', () => {
 
   it('shows the photo tools below the photo on small screens and over it from lg (UX_UI_AUDIT G-5)', async () => {
     const { viewer } = await openFirst()
-    const tools = within(viewer).getByRole('toolbar', { name: 'Photo actions' })
+    const tools = within(viewer).getByRole('group', { name: 'Photo actions' })
     expect(tools).toHaveClass('lg:absolute')
     expect(tools).not.toHaveClass('absolute')
   })
@@ -185,10 +224,10 @@ describe('Home feed photo viewer', () => {
 
   it('has More Like This and Copy link on top, and Message, Save, Share on the side', async () => {
     const { viewer } = await openFirst()
-    const top = within(viewer).getByRole('toolbar', { name: 'Photo actions' })
+    const top = within(viewer).getByRole('group', { name: 'Photo actions' })
     expect(within(top).getByRole('button', { name: 'More Like This' })).toBeInTheDocument()
     expect(within(top).getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
-    const side = within(viewer).getByRole('toolbar', { name: 'Supplier actions' })
+    const side = within(viewer).getByRole('group', { name: 'Supplier actions' })
     expect(await within(side).findByRole('button', { name: 'Message' })).toBeInTheDocument()
     expect(within(side).getByRole('button', { name: 'Save' })).toBeInTheDocument()
     expect(within(side).getByRole('button', { name: 'Share' })).toBeInTheDocument()
@@ -261,7 +300,7 @@ describe('Home feed photo viewer', () => {
   it('photo actions sit on the photo', async () => {
     const { viewer } = await openFirst()
     const stage = within(viewer).getByRole('img', { name: 'Garden wedding' }).parentElement as HTMLElement
-    expect(within(stage).getByRole('toolbar', { name: 'Photo actions' })).toBeInTheDocument()
+    expect(within(stage).getByRole('group', { name: 'Photo actions' })).toBeInTheDocument()
   })
 
   it('Tab stays inside the viewer and wraps around', async () => {

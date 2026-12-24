@@ -88,9 +88,11 @@ export function Field({ id, field, value, error, onChange }: {
         aria-labelledby={`${id}-label`}
         aria-describedby={described}
         onClick={() => onChange(on ? null : true)}
-        className={cn('relative h-7 w-12 rounded-full transition-colors', on ? 'bg-primary' : 'bg-muted-foreground/40')}
+        className="flex h-11 w-12 items-center rounded-lg"
       >
-        <span aria-hidden="true" className={cn('absolute top-1 size-5 rounded-full bg-white transition-all', on ? 'left-6' : 'left-1')} />
+        <span aria-hidden="true" className={cn('relative h-7 w-full rounded-full transition-colors', on ? 'bg-primary' : 'bg-muted-foreground')}>
+          <span className={cn('absolute top-1 size-5 rounded-full bg-white transition-all', on ? 'left-6' : 'left-1')} />
+        </span>
       </button>
     )
   }
@@ -192,7 +194,7 @@ function CategoryDetailsCard({ business, details }: { business: Business; detail
 export function AttributesSection({ business }: { business: Business }) {
   const query = useQuery({ queryKey: attributesKey(business.id), queryFn: () => getAttributes(business.id) })
   if (query.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading category details…</p>
-  if (query.isError) return <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+  if (!query.data) return <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
 
   return (
     <>

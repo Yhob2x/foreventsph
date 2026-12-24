@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -41,8 +41,7 @@ const photo = {
   image: { url: 'https://example.test/1.webp', width: 800, height: 600, large_url: 'https://example.test/1-l.webp' }, appreciations: 0, views: 0, appreciated: false,
   supplier: { slug: 'bloom-studio', name: 'Bloom Studio', logo_url: null, category: { slug: 'photography', name: 'Photography' } },
 }
-// Home's own feed calls carry `filters`; the category chips' photo requests do not.
-const homeFeedCalls = () => vi.mocked(feed.getFeed).mock.calls.filter((call) => call[2]?.filters)
+const homeFeedCalls = () => vi.mocked(feed.getFeed).mock.calls
 const lastFeedFilters = () => homeFeedCalls().at(-1)?.[2]?.filters ?? {}
 const search = (location: string) => new URLSearchParams(location.split('?')[1] ?? '')
 
@@ -237,6 +236,14 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
   })
 
+  it('pages with their own search bar have no second one in the header', async () => {
+    const first = renderRoute('/categories/photography')
+    expect(document.getElementById('header-search')).toBeNull()
+    first.unmount()
+    renderRoute('/about')
+    expect(document.getElementById('header-search')).not.toBeNull()
+  })
+
   it('a budget that is not a number says so and is not applied', async () => {
     const { router } = renderRoute('/')
     await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
@@ -256,13 +263,11 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     const second = { ...photo, id: '01jfeed000000000000000002', alt_text: 'Church baptism' }
     let observed: IntersectionObserverCallback | null = null
     beforeEach(() => {
-      vi.mocked(feed.getFeed).mockImplementation(async (_category, cursor, options) =>
-        options?.perPage === 3
-          ? { data: [], meta: { next_cursor: null, per_page: 3 } }
-          : cursor === 'c2'
-            // A photo published while someone scrolls can push one they already saw onto the next page.
-            ? { data: [photo, second], meta: { next_cursor: null, per_page: 24 } }
-            : { data: [photo], meta: { next_cursor: 'c2', per_page: 24 } },
+      vi.mocked(feed.getFeed).mockImplementation(async (_category, cursor) =>
+        cursor === 'c2'
+          // A photo published while someone scrolls can push one they already saw onto the next page.
+          ? { data: [photo, second], meta: { next_cursor: null, per_page: 24 } }
+          : { data: [photo], meta: { next_cursor: 'c2', per_page: 24 } },
       )
     })
     afterEach(() => {
@@ -307,14 +312,12 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     })
 
     it('keeps loading while the end of the grid stays in view', async () => {
-      vi.mocked(feed.getFeed).mockImplementation(async (_category, cursor, options) =>
-        options?.perPage === 3
-          ? { data: [], meta: { next_cursor: null, per_page: 3 } }
-          : cursor === 'c3'
-            ? { data: [{ ...photo, id: '01jfeed000000000000000003', alt_text: 'Debut lights' }], meta: { next_cursor: null, per_page: 24 } }
-            : cursor === 'c2'
-              ? { data: [second], meta: { next_cursor: 'c3', per_page: 24 } }
-              : { data: [photo], meta: { next_cursor: 'c2', per_page: 24 } },
+      vi.mocked(feed.getFeed).mockImplementation(async (_category, cursor) =>
+        cursor === 'c3'
+          ? { data: [{ ...photo, id: '01jfeed000000000000000003', alt_text: 'Debut lights' }], meta: { next_cursor: null, per_page: 24 } }
+          : cursor === 'c2'
+            ? { data: [second], meta: { next_cursor: 'c3', per_page: 24 } }
+            : { data: [photo], meta: { next_cursor: 'c2', per_page: 24 } },
       )
       vi.stubGlobal('IntersectionObserver', class {
         constructor(callback: IntersectionObserverCallback) { observed = callback }
@@ -338,15 +341,47 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     it('a chip with no photos shows just its name', async () => {
       renderRoute('/')
       const chip = await screen.findByRole('link', { name: 'Photography' })
-      await waitFor(() => expect(vi.mocked(feed.getFeed).mock.calls.some((call) => call[2]?.perPage === 3)).toBe(true))
       expect(chip.querySelector('img')).toBeNull()
     })
 
-    it('a chip shows a real photo of its category', async () => {
-      vi.mocked(feed.getFeed).mockResolvedValue({ data: [photo], meta: { next_cursor: null, per_page: 24 } })
+    it('a chip shows a real photo of its category without a feed request of its own', async () => {
+      vi.mocked(taxonomy.listCategories).mockResolvedValueOnce([{ slug: 'photography', name: 'Photography', published_supplier_count: 1, thumbnail_url: photo.image.url }] as never)
       renderRoute('/')
       const chip = await screen.findByRole('link', { name: 'Photography' })
-      await waitFor(() => expect(chip.querySelector('img')).toHaveAttribute('src', photo.image.url))
+      expect(chip.querySelector('img')).toHaveAttribute('src', photo.image.url)
+      await screen.findByRole('link', { name: /Garden wedding/ })
+      expect(feed.getFeed).toHaveBeenCalledTimes(1)
+    })
+
+    it('loads the feed once for people with topics: it waits for the account', async () => {
+      vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [], interests: ['photography'] }))
+      renderRoute('/', { signedIn: true })
+      await screen.findByRole('link', { name: /Garden wedding/ })
+      expect(feed.getFeed).toHaveBeenCalledTimes(1)
+      expect(homeFeedCalls()[0][2]?.followed).toEqual(['photography'])
+    })
+
+    it('guests get the feed without waiting for the account answer', async () => {
+      vi.mocked(authApi.fetchMe).mockReturnValue(new Promise(() => {}))
+      renderRoute('/', { signedIn: false })
+      expect(await screen.findByRole('link', { name: /Garden wedding/ })).toBeInTheDocument()
+    })
+
+    it('loads the first row of photos at once and the rest when it comes near', async () => {
+      const photos = Array.from({ length: 7 }, (_, i) => ({ ...photo, id: `photo-${i}`, alt_text: `Work ${i}` }))
+      vi.mocked(feed.getFeed).mockResolvedValue({ data: photos, meta: { next_cursor: null, per_page: 24 } })
+      renderRoute('/')
+      expect(await screen.findByAltText('Work 0')).toHaveAttribute('loading', 'eager')
+      expect(screen.getByAltText('Work 6')).toHaveAttribute('loading', 'lazy')
+    })
+
+    it('the Work | Suppliers switch works with the arrow keys', async () => {
+      const { router } = renderRoute('/')
+      const work = await screen.findByRole('radio', { name: 'Work' })
+      act(() => work.focus())
+      await userEvent.keyboard('{ArrowRight>}') // held: Radix moves the choice while the key is down
+      await waitFor(() => expect(router.state.location.search).toBe('?view=suppliers'))
+      expect(await screen.findByRole('radio', { name: 'Suppliers' })).toBeChecked()
     })
 
     it('heading says Latest work for guests, with no Personalize link', async () => {

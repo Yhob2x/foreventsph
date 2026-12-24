@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { router } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -10,11 +10,12 @@ import { FormField } from '@/components/auth/form-field'
 import { SubmitButton } from '@/components/auth/submit-button'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError } from '@/lib/api'
-import { login, logout, meQueryKey } from '@/lib/auth/api'
+import { login, logout } from '@/lib/auth/api'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { safeAdminRedirect } from '@/lib/auth/redirect'
 import { isAdmin } from '@/lib/auth/roles'
 import { loginSchema, type LoginValues } from '@/lib/auth/schemas'
+import { switchUser } from '@/lib/auth/session'
 
 /** Admin accounts are created with `php artisan app:create-admin`; there is no admin sign-up. */
 export function AdminLoginPage() {
@@ -37,16 +38,13 @@ export function AdminLoginPage() {
     mutationFn: async (values: LoginValues) => {
       const me = await login(values)
       if (!isAdmin(me)) {
-        await logout().catch(() => undefined)
+        await switchUser(queryClient, await logout().then(() => null, () => me))
         throw new ApiError({ message: 'This account does not have admin access.', status: 403, code: 'FORBIDDEN' })
       }
-      queryClient.setQueryData(meQueryKey, me)
+      await switchUser(queryClient, me)
       router.visit(safeAdminRedirect(params.get('redirect')), { replace: true })
     },
-    onError: (error) => {
-      queryClient.setQueryData(meQueryKey, null)
-      setFormError(applyServerErrors(error, setError, ['email', 'password']))
-    },
+    onError: (error) => setFormError(applyServerErrors(error, setError, ['email', 'password'])),
   })
 
   return (
@@ -59,6 +57,7 @@ export function AdminLoginPage() {
         })}
         className="grid gap-5"
       >
+        {params.get('reset') === '1' && <p role="status">Your password was changed. Sign in with the new one.</p>}
         <FormAlert error={formError} />
         <FormField
           id="email"
@@ -78,6 +77,9 @@ export function AdminLoginPage() {
           {...register('password')}
         />
         <SubmitButton pending={mutation.isPending} label="Sign in" pendingLabel="Signing in…" />
+        <Link href="/forgot-password" className="text-sm text-brand-strong underline underline-offset-4">
+          Forgot password?
+        </Link>
       </form>
     </AuthPage>
   )

@@ -1,5 +1,7 @@
 import { Link } from '@inertiajs/react'
+import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { MeStatus } from '@/components/auth/me-status'
 import { SupplierCard } from '@/components/public/supplier-card'
 import { Button } from '@/components/ui/button'
 import { useFavorites } from '@/hooks/use-favorites'
@@ -11,19 +13,20 @@ import { LoadingRows } from '@/components/admin/list-states'
 /** The signed-in user's saved suppliers, newest first (M16, WP-2.2). */
 export function AccountSavedPage() {
   usePageTitle('Saved suppliers')
-  const { data: me, isPending } = useMe()
+  const { data: me } = useMe()
   const { favorites, isLoading, error, refetch, toggle } = useFavorites()
+  const [note, setNote] = useState('')
 
-  if (isPending) return <p role="status" className="mx-auto max-w-7xl px-4 py-16 text-muted-foreground">Loading…</p>
-  if (!me) return null // the server sends guests to sign-in (auth middleware)
+  if (!me) return <MeStatus />
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Saved</h1>
       <p className="mt-2 text-muted-foreground">Suppliers you saved. Only you can see this list.</p>
+      <p role="status" className="mt-2 text-sm text-destructive">{note}</p>
       {isLoading ? (
         <div className="mt-8"><LoadingRows label="Loading your saved suppliers…" /></div>
-      ) : error ? (
+      ) : error && favorites.length === 0 ? (
         <div className="mt-8"><FormAlert error={toApiError(error)} onRetry={refetch} /></div>
       ) : favorites.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
@@ -39,7 +42,16 @@ export function AccountSavedPage() {
               <div key={favorite.slug} className="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-lg bg-muted p-4 text-center">
                 <p className="font-semibold">No longer available</p>
                 <p className="text-sm text-muted-foreground">This supplier is not listed on foreventsPh right now.</p>
-                <Button variant="outline" className="h-11 px-6" onClick={() => toggle(favorite.slug)}>Remove</Button>
+                <Button
+                  variant="outline"
+                  className="h-11 px-6"
+                  onClick={() => {
+                    setNote('')
+                    toggle(favorite.slug, () => setNote('Not removed. Try again.'))
+                  }}
+                >
+                  Remove
+                </Button>
               </div>
             ),
           )}

@@ -1,54 +1,74 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { AdminPage } from '@/components/admin/admin-page'
+import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
 import { EmptyState, LoadingRows, Pagination } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { usePageTitle } from '@/hooks/use-page-title'
-import { toApiError } from '@/lib/api'
+import { useSearchParams } from '@/hooks/use-search-params'
+import { AUDIT_ACTION_LABEL } from '@/lib/admin/audit-actions'
 import { formatDateTime, humanize } from '@/lib/admin/format'
-import { adminAuditLogsKey, listAuditLogs } from '@/lib/admin/review-api'
+import { adminAuditLogsKey, listAuditLogs, type AuditLogFilters } from '@/lib/admin/review-api'
+import { withFieldMessage } from '@/lib/auth/form-errors'
 
 const COLUMNS = [{ label: 'Action' }, { label: 'About' }, { label: 'Date' }, { label: 'Actor' }, { label: 'Reason' }, { label: 'Changes' }]
+const FILTERS = ['action', 'actor', 'from', 'to'] as const
 const hasChanges = (changes: unknown) => !!changes && typeof changes === 'object' && Object.keys(changes).length > 0
 
 export function AdminAuditLogsPage() {
   usePageTitle('Audit logs')
-  const [action, setAction] = useState('')
-  const [filter, setFilter] = useState('')
+  const [params, setParams] = useSearchParams()
+  const filters: AuditLogFilters = Object.fromEntries(FILTERS.flatMap((key) => (params.get(key) ? [[key, params.get(key)]] : [])))
+  const filtered = Object.keys(filters).length > 0
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: [...adminAuditLogsKey, filter, page], queryFn: () => listAuditLogs(filter, page) })
-  const apply = (value: string) => {
-    setAction(value)
-    setFilter(value.trim())
+  const query = useQuery({ queryKey: [...adminAuditLogsKey, filters, page], queryFn: () => listAuditLogs(filters, page) })
+  // A new key empties the fields, which keep their own text while typing.
+  const [formKey, setFormKey] = useState(0)
+  const apply = (next: Record<string, string>) => {
+    setParams(next, { replace: true })
     setPage(1)
+  }
+  const search = (form: HTMLFormElement) => {
+    const data = new FormData(form)
+    apply(Object.fromEntries(FILTERS.flatMap((key) => {
+      const value = String(data.get(key) ?? '').trim()
+      return value ? [[key, value]] : []
+    })))
+  }
+  const clear = () => {
+    apply({})
+    setFormKey(formKey + 1)
   }
 
   return (
     <AdminPage title="Audit logs" intro="Append-only history of administrative and system actions. Times are in Manila time.">
-      <form role="search" className="grid max-w-xl gap-1.5" onSubmit={(event) => { event.preventDefault(); apply(action) }}>
-        <Label htmlFor="audit-action">Action</Label>
-        <div className="flex gap-2">
-          <Input id="audit-action" type="search" className="h-11" aria-describedby="audit-action-hint" value={action} onChange={(event) => setAction(event.target.value)} />
+      <form key={formKey} role="search" className="grid gap-1.5" onSubmit={(event) => { event.preventDefault(); search(event.currentTarget) }}>
+        <FilterBar>
+          <FilterField label="Action code"><Input name="action" type="search" className="h-11" maxLength={100} aria-describedby="audit-action-hint" defaultValue={filters.action} /></FilterField>
+          <FilterField label="Actor name or email"><Input name="actor" type="search" className="h-11" maxLength={100} defaultValue={filters.actor} /></FilterField>
+          <FilterField label="From"><Input name="from" type="date" className="h-11" defaultValue={filters.from} /></FilterField>
+          <FilterField label="To"><Input name="to" type="date" className="h-11" defaultValue={filters.to} /></FilterField>
           <Button type="submit" variant="outline" className="h-11">Search</Button>
-        </div>
-        <p id="audit-action-hint" className="text-sm text-muted-foreground">Action name or its start, for example supplier.verification</p>
+        </FilterBar>
+        <p id="audit-action-hint" className="text-sm text-muted-foreground">The action code is the small text under each action, or a part of it, for example supplier.verification</p>
       </form>
       {query.isPending && <LoadingRows label="Loading audit events…" />}
-      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
+      {query.isError && <FormAlert error={withFieldMessage(query.error)} onRetry={() => void query.refetch()} />}
       {query.data?.data.length === 0 && (
-        filter
-          ? <EmptyState action={<Button variant="outline" onClick={() => apply('')}>Clear search</Button>}>No audit events match “{filter}”.</EmptyState>
+        filtered
+          ? <EmptyState action={<Button variant="outline" onClick={clear}>Clear filters</Button>}>No audit events match these filters.</EmptyState>
           : <EmptyState>No audit events yet.</EmptyState>
       )}
       {query.data && query.data.data.length > 0 && (
         <DataTable caption="Audit events" columns={COLUMNS}>
           {query.data.data.map((log) => (
             <Row key={log.row_ref}>
-              <RowHeader><span className="break-all">{log.action}</span></RowHeader>
+              <RowHeader>
+                {AUDIT_ACTION_LABEL[log.action]}
+                <span className={AUDIT_ACTION_LABEL[log.action] ? 'block text-xs font-normal break-all text-muted-foreground' : 'break-all'}>{log.action}</span>
+              </RowHeader>
               <Cell label="About" className="max-w-xs"><span className="break-words max-md:text-right">{log.subject ?? '—'}</span></Cell>
               <Cell label="Date" className="text-muted-foreground md:whitespace-nowrap">{formatDateTime(log.created_at)}</Cell>
               <Cell label="Actor"><span className="max-md:text-right">{log.actor ?? 'System'}{log.actor_role && <span className="block text-xs text-muted-foreground">{humanize(log.actor_role)}</span>}</span></Cell>

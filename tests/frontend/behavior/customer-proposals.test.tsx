@@ -121,6 +121,42 @@ describe('customer proposals (WP-3.3, WP-3.4)', () => {
     expect(proposals.acceptMyProposal).not.toHaveBeenCalled()
   })
 
+  it('says only the name and email are shared when the account has no mobile number', async () => {
+    const user = userEvent.setup()
+    eventRequestPage()
+    vi.mocked(proposals.listMyProposals).mockResolvedValue([proposal])
+    const { unmount } = renderRoute('/account/event-requests')
+    await user.click(await screen.findByRole('button', { name: 'Share my contact' }))
+    let dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/will see your name and email address so they can contact you/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'Add a mobile number' })).toHaveAttribute('href', '/account')
+    unmount()
+
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [], mobile_number: '09171234567' }))
+    renderRoute('/account/event-requests')
+    await user.click(await screen.findByRole('button', { name: 'Share my contact' }))
+    dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/will see your name, email address and mobile number/)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('link', { name: 'Add a mobile number' })).not.toBeInTheDocument()
+  })
+
+  it('says the supplier sees a mobile number only when the account has one', async () => {
+    vi.mocked(proposals.getMyProposal).mockResolvedValue({ ...proposal, contact_shared_at: '2026-12-23T09:00:00+08:00' })
+    const { unmount } = renderRoute(`/account/proposals/${proposal.id}`)
+    expect(await screen.findByText(/Lens Studio can see your name and email address\./)).toBeInTheDocument()
+    unmount()
+
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [], mobile_number: '09171234567' }))
+    const second = renderRoute(`/account/proposals/${proposal.id}`)
+    expect(await screen.findByText(/Lens Studio can see your name, email address and mobile number\./)).toBeInTheDocument()
+    second.unmount()
+
+    // Not known yet: never claim that less is visible than may be.
+    vi.mocked(authApi.fetchMe).mockReturnValue(new Promise(() => {}))
+    renderRoute(`/account/proposals/${proposal.id}`)
+    expect(await screen.findByText(/Lens Studio can see your name, email address and mobile number\./)).toBeInTheDocument()
+  })
+
   it('shows the proposal read-only and declines it through the dialog', async () => {
     const user = userEvent.setup()
     vi.mocked(proposals.getMyProposal).mockResolvedValue({ ...proposal, status: 'viewed' })

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as myInquiries from '@/lib/public/my-inquiries'
 import type { MyInquiry } from '@/lib/public/my-inquiries'
@@ -65,6 +66,34 @@ describe('Customer inquiries page', () => {
     renderRoute('/account/inquiries')
     const empty = (await screen.findByText("You haven't sent any inquiries yet.")).parentElement as HTMLElement
     expect(within(empty).getByRole('link', { name: 'Explore suppliers' })).toHaveAttribute('href', '/?view=suppliers')
+  })
+
+  it('says when a linked inquiry is gone and offers the whole list', async () => {
+    list.mockImplementation(async (_page, only) => (only ? { data: [], meta: meta({ total: 0 }) } : { data: [row()], meta: meta() }))
+    renderRoute('/account/inquiries?inquiry=01jgone0000000000000000001')
+    expect(await screen.findByText('This inquiry is no longer available.')).toBeInTheDocument()
+    expect(screen.queryByText("You haven't sent any inquiries yet.")).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Show all inquiries' }))
+    expect(await screen.findByRole('link', { name: 'Bloom Studio' })).toBeInTheDocument()
+  })
+
+  it('says why the account cannot load, with a retry, instead of an empty page', async () => {
+    list.mockResolvedValue({ data: [row()], meta: meta() })
+    auth.fetchMe.mockRejectedValueOnce(new ApiError({ message: 'Server error.', status: 500, code: 'SERVER_ERROR' }))
+    renderRoute('/account/inquiries')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error.')
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('link', { name: 'Bloom Studio' })).toBeInTheDocument()
+  })
+
+  it('keeps the list when a background refresh fails', async () => {
+    list.mockResolvedValueOnce({ data: [row()], meta: meta() }).mockRejectedValue(new ApiError({ message: 'Server error.', status: 500, code: 'SERVER_ERROR' }))
+    renderRoute('/account/inquiries')
+    await screen.findByRole('link', { name: 'Bloom Studio' })
+    window.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('link', { name: 'Bloom Studio' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('pages through results', async () => {
