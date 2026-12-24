@@ -15,7 +15,8 @@ Transparency, legitimate purpose, proportionality (collect only what is needed),
 | Data | Purpose | Retention (proposed) |
 |---|---|---|
 | Customer name, email, mobile | Account, inquiries, notifications | Account lifetime + 30 days after a deletion request |
-| Event details | Matching, proposals | 12 months after the event date, then anonymized |
+| Event details: inquiries (guests' too), their messages, event requests | Matching, proposals | 12 months after the event date (an inquiry without a date: after it was sent), then anonymized |
+| Deleted business: contact details, texts, services, packages, photo files | Public profile | 30 days after the deletion. The name and payment records stay |
 | Supplier owner contact | Account, verification, billing | Account lifetime; billing records per BIR requirements |
 | Verification evidence (proof of business activity) | Verification | Deleted 90 days after the decision unless disputed |
 | IP addresses (raw) | Security, rate limiting | ≤ 30 days in logs. Analytics store hashed or truncated values only |
@@ -31,6 +32,22 @@ Transparency, legitimate purpose, proportionality (collect only what is needed),
 - Breach notification to the NPC within 72 hours, per `SECURITY_GUIDELINES.md` [R].
 - Data Protection Officer contact: **TBD** (OD-11).
 
-## 4. Implementation status (2026-12-19)
+## 4. Implementation status (2026-12-24)
 
-Nothing personal is collected yet. No real users, no forms, and no retention jobs exist. Retention jobs (scheduled pruning and anonymization) are designed with the Phase 1–2 migrations and need owner and legal approval.
+Jobs run daily once hosting has a scheduler. The periods are constants in the classes below, so a change after the legal review is one line each.
+
+| Job | What it erases |
+|---|---|
+| `retention:purge` (`PurgeOldPersonalData`, O-09) | Inquiries, messages and event requests 12 months after the event: names, contact details, texts, the link to the account and the hashed IP address. Texts and item descriptions of the proposals sent for them. Contact details, texts, services, packages, promo designs, team invites, verification notes and photo files of businesses deleted 30 days ago. Session rows of erased accounts. |
+| `account:purge-deleted` | Accounts 30 days after the deletion request |
+| `verification:evidence-purge` | Verification evidence 90 days after the decision, unless disputed |
+| `model:prune` | View de-duplication rows, search logs, old notifications and daily statistics |
+
+- `php artisan retention:purge --dry-run` only counts. Each run that erased something writes one `retention.purged` audit entry with counts.
+- Erasing cannot be undone. Backups made earlier still hold the data until they are deleted.
+- What stays: event type, date, town, guest count, budget and status (for statistics), proposal quantities and amounts, and the name of a deleted business (for payment, audit and customers' own records).
+- A row that cannot be erased is logged and tried again the next day; the others go on and the command ends with a failure code.
+- Known limit: the event date a customer types has no upper limit, so a typing error such as the year 2206 keeps that inquiry or request until someone erases it.
+- An open or in-review report on a message, photo or business postpones the erasure until it is decided.
+
+**Still without a period (OD-11, owner and lawyer):** content reports (including a guest reporter's email), audit logs (they also name the email address of an invited team member), payment records (BIR rules), moderation decisions, and team invites of businesses that still exist.

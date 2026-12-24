@@ -175,7 +175,7 @@ function DeleteAccount({ me }: { me: Me }) {
       ) : (
         <>
           <p className="text-muted-foreground">
-            You are signed out and cannot sign in again. Your account details are erased after 30 days. Suppliers keep inquiries and messages you already sent them.
+            You are signed out and cannot sign in again. Your account details are erased after 30 days. Suppliers keep inquiries and messages you already sent them until 12 months after the event.
           </p>
           <div>
             <Button type="button" variant="destructive" className="h-11 px-6" onClick={() => setOpen(true)}>
@@ -189,7 +189,7 @@ function DeleteAccount({ me }: { me: Me }) {
           <DialogHeader>
             <DialogTitle>Delete your account?</DialogTitle>
             <DialogDescription>
-              This cannot be undone. Inquiries you already sent stay with the suppliers who received them.
+              This cannot be undone. Inquiries you already sent stay with the suppliers who received them until 12 months after the event.
             </DialogDescription>
           </DialogHeader>
           <FormAlert error={remove.error ? toApiError(remove.error) : null} />

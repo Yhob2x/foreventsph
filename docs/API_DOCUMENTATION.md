@@ -668,6 +668,7 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 - Consent: the current `event_request.share_with_matched_suppliers` wording is stored as `consent_text_id` with `consent_given_at`. Missing wording → `422` on `consent`.
 - `event-requests:expire` (daily) moves `submitted`/`matching`/`open` requests with `event_date` before today to `expired`.
 - Audit: `event_request.submitted`, `.cancelled`, `.closed`, `.rejected_spam`, `.expired` (status before/after), `.contact_viewed`. No event details, notes or contact data.
+- Retention (`retention:purge`, daily, BR-291): 12 months after the event an inquiry returns `contact.name`, `message` and message bodies as "Removed" and no email or mobile number; an event request loses its customer (`customer` is `null` for admins, `shared_contact` is `null` for suppliers), its notes and the texts of its proposals. Both leave the customer's lists and export.
 - `GET /me/export` adds `event_requests`; `account:purge-deleted` deletes them (and their leads, FK cascade).
 
 ### 5.16a Matching and lead distribution — implemented (WP-3.1)

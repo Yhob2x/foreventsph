@@ -4,7 +4,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 
 // DRAFT legal text (OD-11): written from MASTER_BLUEPRINT §14, BUSINESS_RULES and the implemented API.
 // Not legally reviewed. Real users wait for owner and legal sign-off and a named privacy contact.
-const UPDATED = '20 December 2026'
+const UPDATED = '24 December 2026'
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   usePageTitle(title)
@@ -150,7 +150,8 @@ export function PrivacyPage() {
         <h2>6. How long we keep it (proposed)</h2>
         <ul>
           <li>Account and contact details: while the account exists, plus 30 days after a deletion request.</li>
-          <li>Event details: 12 months after the event date, then made anonymous.</li>
+          <li>Inquiries, messages and event requests: 12 months after the event date, then made anonymous. This also applies to inquiries sent without an account, and to those a supplier keeps after you delete your account. An inquiry without an event date: 12 months after it was sent.</li>
+          <li>Deleted businesses: contact details, texts, services, packages and photo files are erased after 30 days. The business name and payment records stay.</li>
           <li>Verification proof: deleted 90 days after the decision, unless the decision is disputed.</li>
           <li>Raw IP addresses in logs: 30 days or less.</li>
         </ul>

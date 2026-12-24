@@ -259,7 +259,7 @@
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
 | BR-290 | Customer contact details and event details are **never public**. (§14.3) | [C] | Service (API Resources), tests (NFR-07) | 1 |
-| BR-291 | Proposed retention (legal review TBD, OD-11): customer name/email/mobile — account lifetime + 30 days after a deletion request; event details — 12 months after the event date, then anonymized; supplier owner contact — account lifetime, billing records per BIR rules; raw IPs — ≤ 30 days; analytics events — 90 days then rollups. (§14.2) | [R] | Job (retention purge), Process | 1 |
+| BR-291 | Retention, enforced daily since O-09 (2026-12-24) with the proposed periods (legal review TBD, OD-11): customer name/email/mobile — account lifetime + 30 days after a deletion request; inquiries (guests' too, and those kept after an account is deleted), their messages and event requests — 12 months after the event date, or after sending when there is no date, then anonymized; an open report on one of the messages postpones it; contact details, texts, services, packages and photo files of a deleted business — 30 days, also postponed by an open report; supplier owner contact — account lifetime, billing records per BIR rules; raw IPs — ≤ 30 days; analytics events — 90 days then rollups. (§14.2) | [R] | Job (retention purge), Process | 1 |
 | BR-292 | Verification evidence is deleted 90 days after the decision unless disputed. (§14.2) | [R] | Job | 1 |
 | BR-293 | Every consent is stored with timestamp and wording version. (§14.3) | [C] | DB | 1 |
 | BR-294 | A privacy notice and terms are published before any real personal data is collected. (§14.3) | [R] | Process | 1 |
