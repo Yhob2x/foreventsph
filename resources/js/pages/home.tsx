@@ -16,7 +16,7 @@ import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonom
 function chipClass(active: boolean) {
   return cn(
     'inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap',
-    active ? 'border-foreground bg-foreground text-white' : 'border-border bg-white hover:border-foreground',
+    active ? 'border-brand bg-brand text-white' : 'border-border bg-white hover:border-foreground',
   )
 }
 

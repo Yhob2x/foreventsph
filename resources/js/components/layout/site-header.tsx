@@ -21,8 +21,8 @@ const MENU = [
 
 const menuItem = 'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm hover:bg-muted'
 // No display class here: callers add `inline-flex` or `hidden sm:inline-flex`, else `hidden` is overridden.
-// The current section keeps a charcoal underline, as the dashboard sidebars mark theirs (UX_UI_AUDIT G-15).
-const navLink = 'min-h-11 items-center px-2 text-base font-bold underline-offset-[10px] transition-colors duration-150 hover:text-brand-strong aria-[current=page]:underline aria-[current=page]:decoration-2'
+// The current section is teal with an underline (UX_UI_AUDIT G-15; teal by owner request 2026-12-25).
+const navLink = 'min-h-11 items-center px-2 text-base font-bold underline-offset-[10px] transition-colors duration-150 hover:text-brand-strong aria-[current=page]:text-brand aria-[current=page]:underline aria-[current=page]:decoration-2'
 const pill = 'h-11 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-brand-hover sm:px-5'
 
 /**
