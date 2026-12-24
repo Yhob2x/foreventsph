@@ -15,8 +15,8 @@ use Illuminate\Auth\Access\Response;
  * Team roles (audit R13), all decided here:
  * - owner: everything, including billing, deleting the business, team management, ownership
  *   transfer, the team activity log and verification evidence (SupplierVerificationService).
- * - editor (legacy `staff`): `view` and `update` only — profile, portfolio, services and
- *   packages, Promo Studio, inquiries, leads and proposals.
+ * - editor (legacy `staff`): `view` and `update` only — profile (not its name, link and contact
+ *   details, BR-030), portfolio, services and packages, Promo Studio, inquiries, leads and proposals.
  */
 class SupplierPolicy
 {
@@ -28,6 +28,12 @@ class SupplierPolicy
     public function update(User $user, Supplier $supplier): Response
     {
         return $this->view($user, $supplier);
+    }
+
+    /** Who the business is and where its customers are sent (BR-030): SupplierProfileService::OWNER_FIELDS. */
+    public function updateIdentity(User $user, Supplier $supplier): Response
+    {
+        return $this->ownerOnly($user, $supplier, 'Only the owner can change the business name, profile link, email, phone, website and social pages.');
     }
 
     public function delete(User $user, Supplier $supplier): Response

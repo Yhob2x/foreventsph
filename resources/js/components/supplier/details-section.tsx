@@ -5,6 +5,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
+import { readOnlyField } from '@/components/supplier/field-class'
 import { SavedNote, SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -44,6 +45,7 @@ const FIELDS = ['name', 'slug', 'tagline', 'description', 'years_in_business'] a
 export function DetailsSection({ business }: { business: Business }) {
   const saved = useBusinessSaved()
   const { select } = useActiveBusiness()
+  const owner = business.role === 'owner'
   const [formError, setFormError] = useState<ApiError | null>(null)
   const [justSaved, setJustSaved] = useState(false)
 
@@ -67,8 +69,8 @@ export function DetailsSection({ business }: { business: Business }) {
   const mutation = useMutation({
     mutationFn: (values: Values) =>
       updateBusiness(business.id, {
-        name: values.name,
-        slug: values.slug,
+        // Owner-only (BR-030): the server refuses a change by an editor.
+        ...(owner && { name: values.name, slug: values.slug }),
         tagline: values.tagline || null,
         description: values.description || null,
         years_in_business: values.years_in_business === '' ? null : Number(values.years_in_business),
@@ -98,7 +100,7 @@ export function DetailsSection({ business }: { business: Business }) {
         })}
       >
         <FormAlert error={formError} />
-        <FormField id="biz-name" label="Business name" hint={recheckHint(business, 'the name')} error={errors.name?.message} {...register('name')} />
+        <FormField id="biz-name" label="Business name" hint={recheckHint(business, 'the name')} {...(!owner && readOnlyField)} error={errors.name?.message} {...register('name')} />
         <FormField
           id="biz-slug"
           label="foreventsPh profile link"
@@ -107,6 +109,7 @@ export function DetailsSection({ business }: { business: Business }) {
               ? 'Links to your old address will keep working and send visitors to the new one.'
               : `Your page on foreventsPh: ${window.location.origin}/suppliers/${business.slug}. Lowercase letters, numbers and hyphens. Your own website goes under Contact and links.`
           }
+          {...(!owner && readOnlyField)}
           error={errors.slug?.message}
           {...register('slug')}
         />

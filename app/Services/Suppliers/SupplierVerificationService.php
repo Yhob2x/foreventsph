@@ -4,6 +4,7 @@ namespace App\Services\Suppliers;
 
 use App\Enums\MediaCollection;
 use App\Enums\MediaVisibility;
+use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Exceptions\ApiException;
@@ -164,6 +165,49 @@ final class SupplierVerificationService
         $this->audit->record('supplier.verification.recheck', $user, $record, changes: ['fields' => $changed]);
         InAppNotice::toSupplier($supplier, 'verification.pending', 'Verification is being checked again',
             "{$user->name} changed the ".implode(' and the ', $changed)." of {$supplier->name}. The Verified badge is hidden until an admin approves the change.", 'verification');
+    }
+
+    /**
+     * Other businesses with the same Facebook Page or public phone (O-01): a hint for the admin, never a block,
+     * because one owner may run several brands.
+     *
+     * @return list<array{id: string, name: string, status: string, same: list<string>, same_owner: bool}>
+     */
+    public function sharedContacts(Supplier $supplier): array
+    {
+        $page = self::pageUsername($supplier->facebook_url);
+        $phone = (string) $supplier->public_phone;
+        if ($page === '' && $phone === '') {
+            return [];
+        }
+        $isOwner = fn ($members) => $members->where('supplier_users.role', SupplierMemberRole::Owner->value);
+        $owners = $isOwner($supplier->members())->pluck('users.id');
+
+        return Supplier::query()->whereKeyNot($supplier->id)
+            ->where(fn ($query) => $query
+                ->when($page !== '', fn ($q) => $q->orWhereRaw("REPLACE(LOWER(facebook_url), '.', '') LIKE ?", ["%/{$page}%"]))
+                ->when($phone !== '', fn ($q) => $q->orWhere('public_phone', $phone)))
+            ->withExists(['members as same_owner' => fn ($members) => $isOwner($members)->whereIn('users.id', $owners)])
+            ->orderBy('name')
+            ->get(['id', 'ulid', 'name', 'status', 'facebook_url', 'public_phone'])
+            ->map(fn (Supplier $other) => [
+                'id' => $other->ulid,
+                'name' => $other->name,
+                'status' => $other->status->value,
+                'same' => array_keys(array_filter([
+                    'Facebook Page' => $page !== '' && self::pageUsername($other->facebook_url) === $page,
+                    'phone' => $phone !== '' && $other->public_phone === $phone,
+                ])),
+                'same_owner' => (bool) $other->same_owner,
+            ])
+            // The LIKE also finds longer Page names.
+            ->filter(fn (array $other) => $other['same'] !== [])->take(10)->values()->all();
+    }
+
+    /** The Page's name without dots and letter case, which Facebook ignores; '' without a usable Page. */
+    private static function pageUsername(?string $url): string
+    {
+        return str_replace('.', '', mb_strtolower(Str::after(FacebookMessengerUrl::fromFacebookUrl($url) ?? '', 'https://m.me/')));
     }
 
     /** Letter case and spaces do not make another name. */

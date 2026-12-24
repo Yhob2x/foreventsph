@@ -81,7 +81,7 @@ function InviteSection({ businessId, team, refresh }: { businessId: string; team
         <h3 id="invite-heading" className="text-lg font-medium">Invite an editor</h3>
         <p className="mt-1 text-sm text-muted-foreground">
           {max === null ? `${used} members, no limit on your plan.` : `${used} of ${max} members on your plan`} (waiting invites count too).
-          {' '}Editors can update your profile, photos, services, Promo Studio, inquiries and leads. They cannot pay, delete the business or manage the team.
+          {' '}Editors can update your profile, photos, services, Promo Studio, inquiries and leads. They cannot change its name and contact details, pay, delete the business or manage the team.
         </p>
       </div>
       {full ? (

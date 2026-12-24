@@ -25,7 +25,7 @@ import { useBusiness, useEntitlements } from '@/hooks/use-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
-import { businessStatusLabel, EDIT_SECTION, missingItemTab } from '@/lib/supplier/status'
+import { businessStatusLabel, EDIT_SECTION, missingItems, missingItemTab } from '@/lib/supplier/status'
 import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
@@ -182,12 +182,12 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         )}
         {data.facebook_url ? (
           <InfoRow icon={<ChatIcon />}>{data.facebook_url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
-        ) : (
+        ) : data.role === 'owner' && ( // BR-030
           <AddRow icon={<ChatIcon />} label="Add Facebook Page (required)" onClick={() => edit('contact')} />
         )}
         {web ? (
           <InfoRow icon={<GlobeIcon />}>{web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
-        ) : (
+        ) : data.role === 'owner' && (
           <AddRow icon={<GlobeIcon />} label="Add website" onClick={() => edit('contact')} />
         )}
       </ul>
@@ -318,7 +318,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
 
       {/* Only on the profile itself: over a work tab it would cover the forms and buttons (the Dashboard lists the next steps). */}
       {!outlet && <div className="px-4 pb-8 empty:hidden sm:px-6 lg:p-0"><ProfileChecklist
-        completeness={data.completeness}
+        completeness={{ ...data.completeness, missing: missingItems(data) }}
         onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : key === 'logo' ? setImagesOpen(true) : EDIT_SECTION[key] ? edit(EDIT_SECTION[key]) : router.visit(`/supplier/${data.slug}${missingItemTab(key)}`)}
       /></div>}
 

@@ -6,10 +6,13 @@ const verificationItemSchema = z.object({
   id: z.string(), status: z.string(), submitted_at: z.string().nullable(), evidence_count: z.number(),
   supplier: z.object({ id: z.string(), name: z.string(), slug: z.string(), publication_status: z.string(), verification_status: z.string() }),
 })
+const sharedContactSchema = z.object({ id: z.string(), name: z.string(), status: z.string(), same: z.array(z.string()), same_owner: z.boolean() })
+export type SharedContact = z.infer<typeof sharedContactSchema>
 const verificationDetailSchema = z.object({
   id: z.string(), status: z.string(), supplier_note: z.string().nullable(), decision_reason: z.string().nullable(),
   submitted_at: z.string().nullable(), reviewed_at: z.string().nullable(),
   previous_id: z.string().nullable().default(null), is_latest: z.boolean().default(true),
+  shared_contacts: z.array(sharedContactSchema).default([]),
   supplier: z.object({ id: z.string().nullable(), name: z.string().nullable(), slug: z.string().nullable(), status: z.string().nullable(), facebook_url: z.string().nullable().default(null) }),
   evidence: z.array(z.object({
     id: z.string(), type: z.string(), url: z.string().nullable(), note: z.string().nullable(),
@@ -28,6 +31,7 @@ const supplierDetailSchema = supplierItemSchema.extend({
   description: z.string().nullable(), tagline: z.string().nullable(), address_line: z.string().nullable(),
   public_email: z.string().nullable(), public_phone: z.string().nullable(), website_url: z.string().nullable(),
   facebook_url: z.string().nullable(), instagram_url: z.string().nullable(), tiktok_url: z.string().nullable(),
+  shared_contacts: z.array(sharedContactSchema).default([]),
   event_types: z.array(z.string()),
   services: z.array(z.object({ name: z.string(), description: z.string().nullable(), is_active: z.boolean() })),
   packages: z.array(z.object({ name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),

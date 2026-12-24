@@ -4,6 +4,7 @@ import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
+import { SharedContacts } from '@/components/admin/shared-contacts'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
@@ -135,6 +136,7 @@ export function AdminVerificationQueuePage() {
                 {record.supplier.facebook_url && (
                   <p className="mt-1 text-sm">Facebook Page: <a href={record.supplier.facebook_url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-brand-strong underline">{record.supplier.facebook_url}</a></p>
                 )}
+                <SharedContacts items={record.shared_contacts} />
                 {record.supplier_note && (
                   <p className="mt-3 max-w-prose text-sm break-words whitespace-pre-line">
                     {/* An automatic new check never carries evidence; a supplier's own submission does. */}

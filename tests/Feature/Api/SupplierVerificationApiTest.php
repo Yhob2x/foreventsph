@@ -214,16 +214,14 @@ class SupplierVerificationApiTest extends TestCase
         $this->assertSame(1, $this->supplier->verifications()->count());
         $save($this->owner, ['name' => 'Bloom Studio', 'facebook_url' => 'https://www.facebook.com/bloom.studio']);
 
-        $editor = User::factory()->create(['name' => 'Eddie Editor']);
-        $editor->assignRole('supplier');
-        $this->supplier->members()->attach($editor->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]);
-        $save($editor, ['name' => 'Famous Events'])->assertJsonPath('data.verification_status', 'pending');
+        $this->owner->forceFill(['name' => 'Olivia Owner'])->save();
+        $save($this->owner, ['name' => 'Famous Events'])->assertJsonPath('data.verification_status', 'pending');
 
         $this->assertNull($this->supplier->fresh()->verified_at);
-        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.recheck', 'actor_user_id' => $editor->id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'supplier.verification.recheck', 'actor_user_id' => $this->owner->id]);
         $notice = $this->owner->notifications()->sole()->data;
         $this->assertSame('verification.pending', $notice['type']);
-        $this->assertStringContainsString('Eddie Editor changed the name', $notice['body']);
+        $this->assertStringContainsString('Olivia Owner changed the name', $notice['body']);
 
         // The admin sees the old and the new identity. A second change keeps the last verified one and adds no second record.
         $save($this->owner, ['name' => 'More Famous Events']);
@@ -237,6 +235,31 @@ class SupplierVerificationApiTest extends TestCase
 
         $save($this->owner, ['facebook_url' => 'https://www.facebook.com/another.page'])->assertJsonPath('data.verification_status', 'pending');
         $this->assertSame(3, $this->supplier->verifications()->count());
+    }
+
+    public function test_admins_see_other_businesses_with_the_same_page_or_phone(): void
+    {
+        $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/bloom.studio', 'public_phone' => '+639171234567'])->save();
+        $make = fn (string $name, ?string $page, ?string $phone, array $more = []) => Supplier::factory()->create(['name' => $name, 'facebook_url' => $page, 'public_phone' => $phone, ...$more]);
+        $brand = $make('A second brand', 'https://m.facebook.com/BloomStudio/about', '+639171234567');
+        $brand->members()->attach($this->owner->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+        // Another owner, or the same person as an editor only, is not "same owner".
+        $make('B copycat', 'https://facebook.com/bloom.studio', null, ['status' => SupplierStatus::Suspended])
+            ->members()->attach(User::factory()->create()->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+        $make('C same phone', null, '+639171234567')
+            ->members()->attach($this->owner->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]);
+        $make('D longer page name', 'https://www.facebook.com/bloom.studio.bacolod', '+639180000000');
+        $make('E nothing filled in', null, null);
+        $make('F deleted', 'https://www.facebook.com/bloom.studio', null)->delete();
+        $record = $this->verification();
+
+        $expected = [['A second brand', ['Facebook Page', 'phone'], true], ['B copycat', ['Facebook Page'], false], ['C same phone', ['phone'], false]];
+        foreach (['/verifications/'.$record->ulid, '/suppliers/'.$this->supplier->ulid] as $path) {
+            $shared = $this->actingAs($this->admin)->getJson($this->adminUrl($path))->assertOk()->json('data.shared_contacts');
+            $this->assertSame($expected, array_map(fn (array $item) => [$item['name'], $item['same'], $item['same_owner']], $shared), $path);
+        }
+        $this->supplier->forceFill(['facebook_url' => null, 'public_phone' => null])->save();
+        $this->getJson($this->adminUrl('/suppliers/'.$this->supplier->ulid))->assertJsonPath('data.shared_contacts', []);
     }
 
     public function test_an_admin_cannot_approve_a_name_or_page_they_did_not_see(): void

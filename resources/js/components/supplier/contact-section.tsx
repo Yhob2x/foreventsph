@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
-import { fieldClass } from '@/components/supplier/field-class'
+import { fieldClass, readOnlyField } from '@/components/supplier/field-class'
 import { SavedNote, SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -54,6 +54,8 @@ const schema = z.object({
 })
 
 type Values = z.infer<typeof schema>
+/** An editor does not send the owner-only fields (BR-030), so an older link in them must not stop the save. */
+const editorSchema = schema.extend({ public_email: z.string(), public_phone: z.string(), facebook_url: z.string(), instagram_url: z.string(), tiktok_url: z.string(), website_url: z.string() })
 const FIELDS = [
   'base_location',
   'address_line',
@@ -70,6 +72,7 @@ const orNull = (value: string) => (value === '' ? null : value)
 
 export function ContactSection({ business, places }: { business: Business; places: PublicLocation[] }) {
   const saved = useBusinessSaved()
+  const owner = business.role === 'owner'
   const [formError, setFormError] = useState<ApiError | null>(null)
   const [justSaved, setJustSaved] = useState(false)
   const towns = places.filter((place) => place.type === 'city' || place.type === 'municipality')
@@ -80,7 +83,7 @@ export function ContactSection({ business, places }: { business: Business; place
     setError,
     formState: { errors, isDirty },
   } = useForm<Values>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(owner ? schema : editorSchema),
     values: {
       base_location: business.base_location?.slug ?? '',
       address_line: business.address_line ?? '',
@@ -100,12 +103,15 @@ export function ContactSection({ business, places }: { business: Business; place
         base_location: orNull(values.base_location),
         address_line: orNull(values.address_line),
         show_address: values.show_address,
-        public_email: orNull(values.public_email),
-        public_phone: orNull(values.public_phone),
-        facebook_url: orNull(values.facebook_url),
-        instagram_url: orNull(values.instagram_url),
-        tiktok_url: orNull(values.tiktok_url),
-        website_url: orNull(values.website_url),
+        // Owner-only (BR-030): the server refuses a change by an editor.
+        ...(owner && {
+          public_email: orNull(values.public_email),
+          public_phone: orNull(values.public_phone),
+          facebook_url: orNull(values.facebook_url),
+          instagram_url: orNull(values.instagram_url),
+          tiktok_url: orNull(values.tiktok_url),
+          website_url: orNull(values.website_url),
+        }),
       }),
     onSuccess: (result) => {
       saved(result)
@@ -172,7 +178,7 @@ export function ContactSection({ business, places }: { business: Business; place
           Show the street address on my public profile
         </label>
         <FormField
-          id="biz-email"
+          id="biz-email" {...(!owner && readOnlyField)}
           label="Public email (optional)"
           type="email"
           inputMode="email"
@@ -185,13 +191,14 @@ export function ContactSection({ business, places }: { business: Business; place
           type="tel"
           inputMode="tel"
           hint="For example 0917 123 4567."
+          {...(!owner && readOnlyField)}
           error={errors.public_phone?.message}
           {...register('public_phone')}
         />
-        <FormField id="biz-facebook" label="Facebook Page (required to publish)" type="url" hint={`Customers message you through Messenger. Enter your Page link, e.g. https://www.facebook.com/yourpage. foreventsPh turns it into a Messenger link; personal profiles and numeric-only links do not work. ${recheckHint(business, 'the Page')}`.trim()} error={errors.facebook_url?.message} {...register('facebook_url')} />
-        <FormField id="biz-instagram" label="Instagram (optional)" type="url" error={errors.instagram_url?.message} {...register('instagram_url')} />
-        <FormField id="biz-tiktok" label="TikTok (optional)" type="url" error={errors.tiktok_url?.message} {...register('tiktok_url')} />
-        <FormField id="biz-website" label="Website (optional)" type="url" error={errors.website_url?.message} {...register('website_url')} />
+        <FormField id="biz-facebook" label="Facebook Page (required to publish)" type="url" hint={`Customers message you through Messenger. Enter your Page link, e.g. https://www.facebook.com/yourpage. foreventsPh turns it into a Messenger link; personal profiles and numeric-only links do not work. ${recheckHint(business, 'the Page')}`.trim()} {...(!owner && readOnlyField)} error={errors.facebook_url?.message} {...register('facebook_url')} />
+        <FormField id="biz-instagram" {...(!owner && readOnlyField)} label="Instagram (optional)" type="url" error={errors.instagram_url?.message} {...register('instagram_url')} />
+        <FormField id="biz-tiktok" {...(!owner && readOnlyField)} label="TikTok (optional)" type="url" error={errors.tiktok_url?.message} {...register('tiktok_url')} />
+        <FormField id="biz-website" {...(!owner && readOnlyField)} label="Website (optional)" type="url" error={errors.website_url?.message} {...register('website_url')} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button type="submit" size="lg" className="h-11" disabled={mutation.isPending || !isDirty}>
             {mutation.isPending ? 'Saving…' : 'Save location and contact'}
