@@ -62,7 +62,7 @@ describe('Plan an event form', () => {
     vi.mocked(eventRequests.createEventRequest).mockResolvedValue(row())
     renderRoute('/account/event-requests/new')
     expect(await screen.findByRole('heading', { level: 1, name: 'Plan an event' })).toBeInTheDocument()
-    expect(screen.getByText('I agree that foreventsPh will share my event details with matching suppliers.')).toBeInTheDocument()
+    expect(await screen.findByText('I agree that foreventsPh will share my event details with matching suppliers.')).toBeInTheDocument()
     // Only towns and cities are offered, not provinces.
     expect(screen.queryByRole('option', { name: 'Negros Occidental' })).toBeNull()
 

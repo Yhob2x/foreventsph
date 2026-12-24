@@ -5,11 +5,13 @@ import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
+import { EmptyState, Notice } from '@/components/admin/list-states'
+import { SkeletonTable } from '@/components/skeletons'
 import { PromoCollectionsDialog } from '@/components/admin/promo-collections-dialog'
 import { PromoTemplateDialog } from '@/components/admin/promo-template-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
+import { FadeImage } from '@/components/public/fade-image'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -112,13 +114,13 @@ export function AdminPromoTemplatesPage() {
         </FilterField>
         <FilterField label="Category">
           <select value={filters.category} onChange={(event) => filter({ category: event.target.value })} className={controlClass}>
-            <option value="">All categories</option>
+            <option value="">{options.isPending ? 'Loading…' : 'All categories'}</option>
             {data?.categories.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
           </select>
         </FilterField>
         <FilterField label="Collection">
           <select value={filters.collection} onChange={(event) => filter({ collection: event.target.value })} className={controlClass}>
-            <option value="">All collections</option>
+            <option value="">{options.isPending ? 'Loading…' : 'All collections'}</option>
             {data?.collections.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </FilterField>
@@ -133,7 +135,7 @@ export function AdminPromoTemplatesPage() {
       <Notice>{done}</Notice>
       {act.isError && <FormAlert error={toApiError(act.error)} />}
       {failed && <FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} />}
-      {templates.isPending && <LoadingRows label="Loading templates…" />}
+      {templates.isPending && <SkeletonTable label="Loading templates…" columns={COLUMNS} rows={4} thumb />}
       {shown?.length === 0 && (
         templates.data?.length
           ? <EmptyState action={<Button variant="outline" onClick={() => filter(NO_FILTERS)}>Clear filters</Button>}>No templates match these filters.</EmptyState>
@@ -145,7 +147,7 @@ export function AdminPromoTemplatesPage() {
             <Row key={item.id}>
               <RowHeader>
                 <div className="flex items-center gap-3">
-                  <img src={item.preview_url} alt="" loading="lazy" decoding="async" className="size-20 shrink-0 rounded border border-border bg-muted object-contain" />
+                  <FadeImage key={item.preview_url} src={item.preview_url} alt="" loading="lazy" decoding="async" className="size-20 shrink-0 rounded border border-border bg-muted object-contain" failedClassName="aspect-auto" />
                   <div className="min-w-0">
                     <span className="break-words">{item.name}</span>
                     {item.collection && <span className="block text-sm font-normal text-muted-foreground">{collectionName.get(item.collection)}</span>}

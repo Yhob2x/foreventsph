@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
-import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { Loading, SkeletonCards, SkeletonPanel, SkeletonText, Updating } from '@/components/skeletons'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { SavedNote } from '@/components/supplier/section-card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { isFirstLoad } from '@/lib/keep-previous'
 import { toApiError } from '@/lib/api'
 import { formatDate } from '@/lib/admin/format'
 import {
@@ -48,7 +50,7 @@ function MatchingSettingsCard() {
     mutationFn: updateMatchingSettings,
     onSuccess: (data) => client.setQueryData(matchingSettingsKey, data),
   })
-  if (!settings.data) return settings.isError ? <FormAlert error={toApiError(settings.error)} /> : null
+  if (!settings.data) return settings.isError ? <FormAlert error={toApiError(settings.error)} onRetry={() => void settings.refetch()} /> : <SkeletonPanel label="Loading matching limits…" lines={2} />
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -89,7 +91,7 @@ export function AdminEventRequestsPage() {
   const { data: me } = useMe()
   const [filters, setFilters] = useState<EventRequestFilters>({ status: 'submitted' })
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: [...adminEventRequestsKey, filters, page], queryFn: () => listAdminEventRequests(filters, page) })
+  const query = useQuery({ queryKey: [...adminEventRequestsKey, filters, page], queryFn: () => listAdminEventRequests(filters, page), placeholderData: keepPreviousData })
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
   const [openId, setOpenId] = useState<string | null>(null)
@@ -160,29 +162,31 @@ export function AdminEventRequestsPage() {
         </div>
       </FilterBar>
       <Notice>{done}</Notice>
-      {query.isPending && <LoadingRows label="Loading requests…" />}
+      {isFirstLoad(query) && <SkeletonCards label="Loading requests…" count={4} className="xl:grid-cols-2" />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data?.data.length === 0 && (
+      {!query.isPlaceholderData && query.data?.data.length === 0 && (
         <EmptyState action={narrowed && <Button variant="outline" onClick={() => { setFilters({ status: 'submitted' }); setPage(1) }}>Clear filters</Button>}>
           {narrowed ? 'No event requests match these filters.' : 'No new event requests are waiting.'}
         </EmptyState>
       )}
       {query.data && query.data.data.length > 0 && (
-        <ul className="grid gap-4 xl:grid-cols-2">
-          {query.data.data.map((item) => (
-            <li key={item.id} className="flex flex-col gap-1.5 rounded-lg border border-border p-4 text-sm sm:p-5">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-base font-semibold">{[item.event_type, item.event_date && formatDate(item.event_date), item.location].filter(Boolean).join(' · ')}</p>
-                <StatusPill status={item.status} label={STATUS_LABEL[item.status]} />
-              </div>
-              <p>{item.categories.join(', ')}</p>
-              <NoMatchYet request={item} />
-              <p className="text-muted-foreground">{item.guest_count.toLocaleString('en-PH')} guests{item.budget_total ? ` · Budget ${peso(item.budget_total)}` : ''} · Sent {formatDate(item.created_at)}</p>
-              {item.notes && <p className="line-clamp-4 break-words whitespace-pre-line">{item.notes}</p>}
-              <div className="mt-auto pt-3"><Button size="sm" variant="outline" className={rowButtonClass} onClick={() => open(item.id)}>Follow up</Button></div>
-            </li>
-          ))}
-        </ul>
+        <Updating busy={query.isPlaceholderData}>
+          <ul className="grid gap-4 xl:grid-cols-2">
+            {query.data.data.map((item) => (
+              <li key={item.id} className="flex flex-col gap-1.5 rounded-lg border border-border p-4 text-sm sm:p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-base font-semibold">{[item.event_type, item.event_date && formatDate(item.event_date), item.location].filter(Boolean).join(' · ')}</p>
+                  <StatusPill status={item.status} label={STATUS_LABEL[item.status]} />
+                </div>
+                <p>{item.categories.join(', ')}</p>
+                <NoMatchYet request={item} />
+                <p className="text-muted-foreground">{item.guest_count.toLocaleString('en-PH')} guests{item.budget_total ? ` · Budget ${peso(item.budget_total)}` : ''} · Sent {formatDate(item.created_at)}</p>
+                {item.notes && <p className="line-clamp-4 break-words whitespace-pre-line">{item.notes}</p>}
+                <div className="mt-auto pt-3"><Button size="sm" variant="outline" className={rowButtonClass} onClick={() => open(item.id)}>Follow up</Button></div>
+              </li>
+            ))}
+          </ul>
+        </Updating>
       )}
       {query.data && <Pagination meta={query.data.meta} page={page} noun={['request', 'requests']} onPage={setPage} />}
       {me?.roles.includes('super_admin') && <MatchingSettingsCard />}
@@ -193,8 +197,8 @@ export function AdminEventRequestsPage() {
               <DialogTitle>Follow up</DialogTitle>
               <DialogDescription>Contact the customer yourself. Never pass these details to a supplier without the customer's say-so.</DialogDescription>
             </DialogHeader>
-            {detail.isPending && <LoadingRows label="Loading the request…" rows={3} />}
-            {detail.isError && <FormAlert error={toApiError(detail.error)} />}
+            {detail.isPending && <Loading label="Loading the request…"><SkeletonText lines={6} className="gap-2" /></Loading>}
+            {detail.isError && <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />}
             {request && (
               <div className="grid gap-1 text-sm">
                 <div className="flex flex-wrap items-center gap-2">

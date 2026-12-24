@@ -22,7 +22,7 @@ Built with what is already installed: Tailwind CSS transitions and `tw-animate-c
 | `base` | 200 ms | Hover on images and cards; image fade-in after load |
 | `slow` | 250 ms | Phone drawers and sheets that slide in (the most any UI element takes) |
 
-Never above 250 ms for interface motion. Skeleton pulses (`animate-pulse`, 2 s loop) are the only repeating animation allowed, and only while something loads.
+Never above 250 ms for interface motion. The skeleton shimmer (the `skeleton` utility in `resources/css/app.css`, 1.6 s loop) is the only repeating animation allowed, and only while something loads. With reduced motion the shapes stand still.
 
 | Easing | CSS | Use |
 |---|---|---|
@@ -49,7 +49,7 @@ No bounce, spring overshoot or elastic easing.
 | **Tabs and segmented switches** | Content swaps instantly. The indicator may slide over 150 ms; optional. | Profile tabs, Work / Suppliers |
 | **Filters and sort** | Results update in place with no animation. Grid reflow is never animated. | Filter panel |
 | **Image loading** | Grey `bg-muted` block in the final size (width and height or aspect ratio set), then the image fades from 0 to 1 over 200 ms. An image already in the cache shows at once. A failed image shows the grey block with a muted image icon. | All public images |
-| **Content loading** | Skeleton in the final layout (same columns, ratios and spacing), `animate-pulse`, text for screen readers in `role="status"`. Text-only loading lines only where the layout is unknown. | Home grid, Suppliers tab, profile |
+| **Content loading** | Skeleton in the final layout (same columns, ratios and spacing) from `components/skeletons.tsx`, text for screen readers in `role="status"`. Text-only loading lines only where the layout is unknown. A new page, sort or filter keeps the earlier results, dimmed (`Updating`), until the next ones arrive; a failed refresh never removes what is already shown. | Home grid, Suppliers tab, profile |
 | **Horizontal rows** | Native scroll with snap. From `lg`, an edge fade where more content exists and previous / next buttons that scroll one view. | Category chips, Best of row |
 | **Scroll** | Script scrolling uses `behavior: 'smooth'` only when reduced motion is off. | Supplier paging |
 

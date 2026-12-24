@@ -69,12 +69,23 @@ class PageRoutesTest extends TestCase
         $this->publicSupplier();
 
         $this->get('/categories/photography')->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('public/category')->where('slug', 'photography'))
+            ->assertInertia(fn (Assert $page) => $page->component('public/category')->where('slug', 'photography')->where('category.name', 'Photography'))
             ->assertSee('<title>Photography event suppliers | foreventsPh</title>', false);
         $this->get('/locations/kabankalan-city')->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('public/location')->where('slug', 'kabankalan-city'));
+            ->assertInertia(fn (Assert $page) => $page->component('public/location')->where('slug', 'kabankalan-city')->where('location.name', 'City of Kabankalan'));
         // A category with no published supplier is not a page (MASTER_BLUEPRINT §19).
         $this->get('/categories/catering')->assertNotFound();
+    }
+
+    public function test_home_holds_a_place_for_picks_only_when_the_public_can_see_one(): void
+    {
+        $home = fn (bool $expected) => $this->get('/')->assertInertia(fn (Assert $page) => $page->where('hasPicks', $expected));
+        $photo = $this->publicPhoto($this->publicSupplier());
+        $home(false);
+        $photo->forceFill(['curated_at' => now()])->save();
+        $home(true);
+        $photo->supplier->forceFill(['status' => SupplierStatus::Suspended])->save();
+        $home(false);
     }
 
     public function test_account_pages_send_guests_to_sign_in(): void

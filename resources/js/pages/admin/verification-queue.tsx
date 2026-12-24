@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
-import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { SkeletonCards, SkeletonPanel, Updating } from '@/components/skeletons'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { SharedContacts } from '@/components/admin/shared-contacts'
 import { StatusPill } from '@/components/admin/status-badge'
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { QueueSearch } from '@/components/admin/queue-search'
 import { useSearchParams } from '@/hooks/use-search-params'
+import { isFirstLoad } from '@/lib/keep-previous'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDateTime, humanize } from '@/lib/admin/format'
@@ -37,7 +39,7 @@ export function AdminVerificationQueuePage() {
   const [removing, setRemoving] = useState<string | null>(null)
   // Without a search the key is the one of useAdminQueues, so the data is shared.
   const filters: Parameters<typeof listVerifications> = q ? [status, page, q] : [status, page]
-  const list = useQuery({ queryKey: [...adminVerificationKey, 'list', ...filters], queryFn: () => listVerifications(...filters) })
+  const list = useQuery({ queryKey: [...adminVerificationKey, 'list', ...filters], queryFn: () => listVerifications(...filters), placeholderData: keepPreviousData })
   const detail = useQuery({ queryKey: [...adminVerificationKey, 'detail', selected], queryFn: () => getVerification(selected!), enabled: !!selected })
   const record = detail.data
   const decide = useMutation({
@@ -99,22 +101,24 @@ export function AdminVerificationQueuePage() {
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
         <section aria-label="Submissions" className={cn('grid gap-3', selected && 'max-lg:hidden')}>
-          {list.isPending && <LoadingRows label="Loading submissions…" />}
+          {isFirstLoad(list) && <SkeletonCards label="Loading submissions…" count={4} className="gap-2" action={false} />}
           {list.isError && <FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} />}
-          {list.data?.data.length === 0 && <EmptyState>{q ? 'No submissions with this status match that name.' : 'No submissions with this status.'}</EmptyState>}
+          {!list.isPlaceholderData && list.data?.data.length === 0 && <EmptyState>{q ? 'No submissions with this status match that name.' : 'No submissions with this status.'}</EmptyState>}
           {list.data && list.data.data.length > 0 && (
-            <ul className="grid gap-2">
-              {list.data.data.map((item) => (
-                <li key={item.id}>
-                  <button type="button" aria-pressed={selected === item.id} onClick={() => { if (selected !== item.id) go({ open: item.id }) }}
-                    className={cn('grid w-full gap-1 rounded-lg border p-4 text-left text-sm transition-colors', selected === item.id ? 'border-primary bg-accent' : 'border-border hover:bg-accent/50')}>
-                    <span className="text-base font-medium">{item.supplier.name}</span>
-                    <span className="text-muted-foreground">{item.evidence_count} {item.evidence_count === 1 ? 'evidence item' : 'evidence items'}</span>
-                    <span className="text-muted-foreground">{item.submitted_at ? `Sent ${formatDateTime(item.submitted_at)}` : 'Date unavailable'}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <Updating busy={list.isPlaceholderData}>
+              <ul className="grid gap-2">
+                {list.data.data.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" aria-pressed={selected === item.id} onClick={() => { if (selected !== item.id) go({ open: item.id }) }}
+                      className={cn('grid w-full gap-1 rounded-lg border p-4 text-left text-sm transition-colors', selected === item.id ? 'border-primary bg-accent' : 'border-border hover:bg-accent/50')}>
+                      <span className="text-base font-medium">{item.supplier.name}</span>
+                      <span className="text-muted-foreground">{item.evidence_count} {item.evidence_count === 1 ? 'evidence item' : 'evidence items'}</span>
+                      <span className="text-muted-foreground">{item.submitted_at ? `Sent ${formatDateTime(item.submitted_at)}` : 'Date unavailable'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Updating>
           )}
           {list.data && <Pagination meta={list.data.meta} page={page} noun={['submission', 'submissions']} onPage={(next) => go({ page: String(next), open: '' })} />}
         </section>
@@ -123,7 +127,7 @@ export function AdminVerificationQueuePage() {
           {selected && <Button variant="outline" className="h-11 w-fit lg:hidden" onClick={() => go({ open: '' })}>Back to submissions</Button>}
           <Notice>{done}</Notice>
           {!selected && !!list.data?.data.length && <EmptyState>Select a submission to inspect its evidence and review it.</EmptyState>}
-          {selected && detail.isPending && <LoadingRows label="Loading evidence…" rows={3} />}
+          {selected && detail.isPending && <SkeletonPanel label="Loading evidence…" lines={6} />}
           {detail.isError && <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />}
           {record && (
             <div className="grid gap-6 rounded-lg border border-border p-4 sm:p-6">

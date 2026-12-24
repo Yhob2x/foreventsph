@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { FormAlert } from '@/components/auth/form-alert'
+import { SkeletonPanel } from '@/components/skeletons'
 import { formatDate } from '@/lib/admin/format'
 import { toApiError } from '@/lib/api'
 import { getPoints, pointsKey } from '@/lib/supplier/points-api'
@@ -14,8 +15,7 @@ export function ActivityCard({ businessId }: { businessId: string }) {
   const query = useQuery({ queryKey: pointsKey(businessId), queryFn: () => getPoints(businessId) })
 
   let body
-  if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
-  else if (!query.data) body = <p role="status" className="text-sm text-muted-foreground">Loading your activity…</p>
+  if (!query.data) body = query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <SkeletonPanel label="Loading your activity…" />
   else {
     const { total, this_week: thisWeek, current_streak: current, best_streak: best, recent } = query.data
     const stats = [

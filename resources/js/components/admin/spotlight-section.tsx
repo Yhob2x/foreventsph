@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
+import { EmptyState, Notice } from '@/components/admin/list-states'
+import { SkeletonTable } from '@/components/skeletons'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -80,7 +81,7 @@ export function SpotlightSection() {
         <div><Button type="submit" size="lg" className="h-11" disabled={create.isPending || !form.supplier || form.reason.trim().length < MIN_REASON}>{create.isPending ? 'Saving…' : 'Schedule'}</Button></div>
       </form>
 
-      {query.isPending && <LoadingRows label="Loading spotlight…" rows={2} />}
+      {query.isPending && <SkeletonTable label="Loading spotlight…" columns={COLUMNS} rows={2} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data?.length === 0 && <EmptyState>No spotlight picks are live or scheduled.</EmptyState>}
       {query.data && query.data.length > 0 && (

@@ -13,7 +13,7 @@ import { toApiError } from '@/lib/api'
 import type { MyEventRequest } from '@/lib/public/event-requests'
 import { cancelEventRequest, listMyEventRequests, myEventRequestsKey } from '@/lib/public/event-requests'
 import { listMyProposals, myProposalsKey } from '@/lib/public/proposals'
-import { LoadingRows } from '@/components/admin/list-states'
+import { SkeletonCards, SkeletonRows, Updating } from '@/components/skeletons'
 
 // "Shared" never claims a supplier read it; counts are real leads only (WP-3.1), declines a count only (WP-3.2).
 const STATUS_LABEL: Record<Exclude<MyEventRequest['status'], 'open'>, string> = {
@@ -37,7 +37,7 @@ const formatDate = (value: string | null) =>
 function RequestProposals({ requestId, consent }: { requestId: string; consent: string | null | undefined }) {
   const proposals = useQuery({ queryKey: myProposalsKey(requestId), queryFn: () => listMyProposals(requestId) })
   if (proposals.isError && !proposals.data) return <div className="mt-2"><FormAlert error={toApiError(proposals.error)} onRetry={() => void proposals.refetch()} /></div>
-  if (!proposals.data) return null
+  if (!proposals.data) return <div className="mt-3"><SkeletonCards label="Loading proposals…" count={1} /></div>
   if (proposals.data.length === 0) return <p className="mt-2 text-sm text-muted-foreground">No proposals yet.</p>
 
   return <ProposalComparison proposals={proposals.data} consent={consent} />
@@ -46,7 +46,7 @@ function RequestProposals({ requestId, consent }: { requestId: string; consent: 
 /** The signed-in customer's event requests, newest first (WP-2.5). `contactConsent` is the current share wording (WP-3.4). */
 export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: string | null }) {
   usePageTitle('Your event requests')
-  const { data: me } = useMe()
+  const { data: me, isPending } = useMe()
   const client = useQueryClient()
   const [page, setPage] = useState(1)
   const [cancelling, setCancelling] = useState<string | null>(null)
@@ -62,7 +62,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
     onSettled: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }),
   })
 
-  if (!me) return <MeStatus />
+  if (!me && !isPending) return <MeStatus />
 
   const result = requests.data
 
@@ -76,18 +76,19 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
         {isCustomer && <Button asChild className="h-11 px-6"><Link href="/account/event-requests/new">Plan an event</Link></Button>}
       </div>
       {cancel.isError && <div className="mt-6"><FormAlert error={toApiError(cancel.error)} /></div>}
-      {!isCustomer ? (
+      {me && !isCustomer ? (
         <CustomerAccessNote me={me} returnTo="/account/event-requests" />
       ) : requests.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(requests.error)} onRetry={() => void requests.refetch()} /></div>
       ) : !result ? (
-        <div className="mt-8"><LoadingRows label="Loading your requests…" /></div>
+        <div className="mt-8"><SkeletonRows label="Loading your requests…" rows={4} action boxed={false} /></div>
       ) : result.data.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
           <p>You haven't sent any event requests yet.</p>
         </div>
       ) : (
         <>
+          <Updating busy={requests.isPlaceholderData}>
           <ul className="mt-8 divide-y divide-border border-y border-border">
             {result.data.map((request) => (
               <li key={request.id} className="flex flex-wrap items-start gap-4 py-4">
@@ -114,6 +115,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
               </li>
             ))}
           </ul>
+          </Updating>
           {result.meta.last_page > 1 && (
             <nav aria-label="Request pages" className="mt-6 flex items-center justify-between gap-4">
               <Button variant="outline" className="h-11 px-5" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>

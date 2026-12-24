@@ -1,13 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader, type Column } from '@/components/admin/data-table'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
-import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
+import { EmptyState, Notice } from '@/components/admin/list-states'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
+import { SkeletonTable, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -53,6 +54,7 @@ export function AdminLocationsPage() {
   const query = useQuery({
     queryKey: [...adminTaxonomyKey('locations'), filters],
     queryFn: () => listAdminLocations(filters),
+    placeholderData: keepPreviousData,
   })
 
   const toggle = useMutation({
@@ -76,6 +78,7 @@ export function AdminLocationsPage() {
   }
   // Active places first; sort() is stable, so the server's order holds within each group.
   const places = [...(query.data ?? [])].sort((a, b) => Number(b.is_active) - Number(a.is_active))
+  const loading = query.isPending || (query.isPlaceholderData && places.length === 0)
   const activeCount = places.filter((location) => location.is_active).length
 
   const setFilter = (key: string, value: string) => {
@@ -121,9 +124,9 @@ export function AdminLocationsPage() {
 
       <Notice>{done}</Notice>
       {toggle.isError && <FormAlert error={toApiError(toggle.error)} />}
-      {query.isPending && <LoadingRows label="Loading locations…" rows={6} />}
+      {loading && <SkeletonTable label="Loading locations…" columns={COLUMNS} rows={6} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.isSuccess && query.data.length === 0 && (
+      {!loading && query.data?.length === 0 && (
         params.toString()
           ? <EmptyState action={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>}>No places match these filters.</EmptyState>
           : <EmptyState>No places are loaded yet. Import the official PSGC list with php artisan locations:import-psgc.</EmptyState>
@@ -135,29 +138,31 @@ export function AdminLocationsPage() {
         </p>
       )}
       {query.isSuccess && query.data.length > 0 && (
-        <DataTable caption="Locations" columns={COLUMNS}>
-          {(showAll ? places : places.slice(0, FIRST_PLACES)).map((location) => (
-            <Row key={location.slug}>
-              <RowHeader>{location.name}</RowHeader>
-              <Cell label="Type">{TYPE_LABEL[location.type]}</Cell>
-              <Cell label="Province" className="text-muted-foreground">{location.parent?.name ?? '—'}</Cell>
-              <Cell label="Suppliers" align="right">{location.supplier_count}</Cell>
-              <Cell label="Status"><StatusBadge active={location.is_active} /></Cell>
-              <ActionsCell>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={rowButtonClass}
-                  aria-label={`${location.is_active ? 'Deactivate' : 'Activate'} ${location.name}`}
-                  disabled={saving(location)}
-                  onClick={() => onToggle(location)}
-                >
-                  {saving(location) ? 'Saving…' : location.is_active ? 'Deactivate' : 'Activate'}
-                </Button>
-              </ActionsCell>
-            </Row>
-          ))}
-        </DataTable>
+        <Updating busy={query.isPlaceholderData}>
+          <DataTable caption="Locations" columns={COLUMNS}>
+            {(showAll ? places : places.slice(0, FIRST_PLACES)).map((location) => (
+              <Row key={location.slug}>
+                <RowHeader>{location.name}</RowHeader>
+                <Cell label="Type">{TYPE_LABEL[location.type]}</Cell>
+                <Cell label="Province" className="text-muted-foreground">{location.parent?.name ?? '—'}</Cell>
+                <Cell label="Suppliers" align="right">{location.supplier_count}</Cell>
+                <Cell label="Status"><StatusBadge active={location.is_active} /></Cell>
+                <ActionsCell>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={rowButtonClass}
+                    aria-label={`${location.is_active ? 'Deactivate' : 'Activate'} ${location.name}`}
+                    disabled={saving(location)}
+                    onClick={() => onToggle(location)}
+                  >
+                    {saving(location) ? 'Saving…' : location.is_active ? 'Deactivate' : 'Activate'}
+                  </Button>
+                </ActionsCell>
+              </Row>
+            ))}
+          </DataTable>
+        </Updating>
       )}
       {query.isSuccess && !showAll && places.length > FIRST_PLACES && (
         <Button variant="outline" className="h-11 justify-self-start" onClick={() => setShowAll(true)}>Show all {places.length.toLocaleString('en-PH')} places</Button>

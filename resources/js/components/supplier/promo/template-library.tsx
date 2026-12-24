@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { SearchIcon } from 'dafyn'
 import { useEffect, useRef } from 'react'
-import { LoadingShapes } from '@/components/supplier/promo/loading-shapes'
+import { SkeletonDesigns } from '@/components/skeletons'
 import { TierBadge } from '@/components/supplier/promo/premium'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FadeImage } from '@/components/public/fade-image'
@@ -76,8 +76,8 @@ export function TemplateLibrary({ businessId, studio, go }: { businessId: string
     if (search.current && search.current !== document.activeElement) search.current.value = q
   }, [q])
 
-  if (templates.isPending) return <LoadingShapes label="Loading templates…" />
-  if (templates.isError) return <FormAlert error={toApiError(templates.error)} onRetry={() => void templates.refetch()} />
+  if (templates.isPending) return <SkeletonDesigns label="Loading templates…" />
+  if (!templates.data) return <FormAlert error={toApiError(templates.error)} onRetry={() => void templates.refetch()} />
 
   const all = templates.data
   const own = studio.categories

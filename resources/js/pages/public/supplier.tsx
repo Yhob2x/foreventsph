@@ -9,7 +9,7 @@ import { CollaboratorsPopover } from '@/components/public/collaborators-popover'
 import { BadgeChip } from '@/components/public/badge-chip'
 import { Count } from '@/components/public/feed-card'
 import { FadeImage } from '@/components/public/fade-image'
-import { ProfileSkeleton } from '@/components/public/skeletons'
+import { SkeletonProfile } from '@/components/skeletons'
 import { tabBarClass, tabClass } from '@/components/profile/tab-class'
 import { PageLoadError } from '@/components/public/page-load-error'
 import { PhotoViewer, SupplierInquiryDialog } from '@/components/public/on-demand'
@@ -282,7 +282,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       .catch(() => setShareNote('The appreciation could not be saved. Open the photo to try again.'))
   }, [query.data, me.isLoading, me.data, slug, client])
 
-  if (query.isPending) return <ProfileSkeleton />
+  if (query.isPending) return <SkeletonProfile />
   if (!query.data) {
     return <PageLoadError error={query.error} title="Supplier not found" text="This profile is unavailable or is no longer published." back="Back to suppliers" onRetry={() => void query.refetch()} />
   }

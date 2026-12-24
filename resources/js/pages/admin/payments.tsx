@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { SkeletonTable, Updating } from '@/components/skeletons'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -13,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { isFirstLoad } from '@/lib/keep-previous'
 import { toApiError, type ApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
 import {
@@ -111,7 +113,7 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
   const [status, setStatus] = useState<PaymentFilter>('pending')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: [...adminPaymentsKey, status, q, page], queryFn: () => listPayments(status, q, page) })
+  const query = useQuery({ queryKey: [...adminPaymentsKey, status, q, page], queryFn: () => listPayments(status, q, page), placeholderData: keepPreviousData })
   const [open, setOpen] = useState<PaymentAction | null>(null)
   const act = useMutation({
     mutationFn: ({ target, text, amount }: { target: PaymentAction; text: string; amount?: string }) =>
@@ -134,7 +136,8 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
   const who = open && <span className="mb-1 block font-medium text-foreground">{open.payment.supplier.name} · {open.payment.plan.name} · {peso(open.payment.amount)}</span>
 
   return (
-    <section aria-labelledby="payments-heading" className="grid gap-4">
+    // The list below waits for the first answer here: its length is unknown, so it would jump.
+    <section aria-labelledby="payments-heading" data-loading={query.isPending || undefined} className="grid gap-4 data-loading:[&+*]:hidden">
       <h2 id="payments-heading" className="sr-only">Payments</h2>
       <div role="group" aria-label="Payment status" className="flex flex-wrap gap-2">
         {FILTERS.map((item) => (
@@ -150,48 +153,50 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
           <Button type="submit" variant="outline" className="h-11">Search</Button>
         </FilterBar>
       </form>
-      {query.isPending && <LoadingRows label="Loading payments…" />}
+      {isFirstLoad(query) && <SkeletonTable label="Loading payments…" columns={PAYMENT_COLUMNS} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data?.data.length === 0 && <EmptyState>{q ? `No payments match “${q}” with this status.` : status === 'pending' ? 'No payments waiting for review.' : 'No payments with this status.'}</EmptyState>}
+      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? `No payments match “${q}” with this status.` : status === 'pending' ? 'No payments waiting for review.' : 'No payments with this status.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
-        <DataTable caption="Plan payments" columns={PAYMENT_COLUMNS}>
-          {query.data.data.map((payment) => (
-            <Row key={payment.id}>
-              <RowHeader>{business(payment.supplier.slug, payment.supplier.name)}</RowHeader>
-              <Cell label="Plan">{payment.plan.name} · {payment.billing_interval === 'annual' ? 'Annual' : 'Monthly'}</Cell>
-              <Cell label="Amount" align="right">{peso(payment.amount)}{payment.refunded_amount && cents(payment.refunded_amount) > 0 && <span className="block text-muted-foreground">Refunded {peso(payment.refunded_amount)}</span>}</Cell>
-              <Cell label="Method">{METHOD_LABEL[payment.method]}</Cell>
-              <Cell label="Reference">
-                <span className="grid min-w-0 gap-1">
-                  <span className="break-all">{payment.payer_reference ?? '—'}</span>
-                  <SameReference payments={payment.same_reference} />
-                </span>
-              </Cell>
-              <Cell label="Submitted">{formatDateTime(payment.created_at)}</Cell>
-              <Cell label="Status" className="max-w-xs">
-                <span className="grid min-w-0 gap-1 break-words">
-                  <StatusPill status={payment.status === 'failed' ? 'rejected' : payment.status} label={PAYMENT_STATUS[payment.status]} />
-                  {payment.reject_reason && <span className="text-muted-foreground">{payment.reject_reason}</span>}
-                  {payment.confirmed_at && <span className="text-muted-foreground">Confirmed {formatDateTime(payment.confirmed_at)}</span>}
-                  {payment.notes && <span className="text-muted-foreground">Note: {payment.notes}</span>}
-                  {payment.refund_reason && <span className="text-muted-foreground">Refund reason: {payment.refund_reason}</span>}
-                </span>
-              </Cell>
-              <ActionsCell>
-                {payment.status === 'pending' && (
-                  <>
-                    <Button size="sm" className={rowButtonClass} onClick={() => start({ payment, action: 'confirm' })} aria-label={`Confirm payment from ${payment.supplier.name}`}>Confirm</Button>
-                    <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start({ payment, action: 'reject' })} aria-label={`Reject payment from ${payment.supplier.name}`}>Reject</Button>
-                  </>
-                )}
-                {canAdjust && (payment.status === 'confirmed' || payment.status === 'partially_refunded') && (
-                  // One key per opened dialog: a retry after a lost response reuses it, so the refund is recorded once.
-                  <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start({ payment, action: 'refund', key: crypto.randomUUID() })} aria-label={`Refund payment from ${payment.supplier.name}`}>Refund</Button>
-                )}
-              </ActionsCell>
-            </Row>
-          ))}
-        </DataTable>
+        <Updating busy={query.isPlaceholderData}>
+          <DataTable caption="Plan payments" columns={PAYMENT_COLUMNS}>
+            {query.data.data.map((payment) => (
+              <Row key={payment.id}>
+                <RowHeader>{business(payment.supplier.slug, payment.supplier.name)}</RowHeader>
+                <Cell label="Plan">{payment.plan.name} · {payment.billing_interval === 'annual' ? 'Annual' : 'Monthly'}</Cell>
+                <Cell label="Amount" align="right">{peso(payment.amount)}{payment.refunded_amount && cents(payment.refunded_amount) > 0 && <span className="block text-muted-foreground">Refunded {peso(payment.refunded_amount)}</span>}</Cell>
+                <Cell label="Method">{METHOD_LABEL[payment.method]}</Cell>
+                <Cell label="Reference">
+                  <span className="grid min-w-0 gap-1">
+                    <span className="break-all">{payment.payer_reference ?? '—'}</span>
+                    <SameReference payments={payment.same_reference} />
+                  </span>
+                </Cell>
+                <Cell label="Submitted">{formatDateTime(payment.created_at)}</Cell>
+                <Cell label="Status" className="max-w-xs">
+                  <span className="grid min-w-0 gap-1 break-words">
+                    <StatusPill status={payment.status === 'failed' ? 'rejected' : payment.status} label={PAYMENT_STATUS[payment.status]} />
+                    {payment.reject_reason && <span className="text-muted-foreground">{payment.reject_reason}</span>}
+                    {payment.confirmed_at && <span className="text-muted-foreground">Confirmed {formatDateTime(payment.confirmed_at)}</span>}
+                    {payment.notes && <span className="text-muted-foreground">Note: {payment.notes}</span>}
+                    {payment.refund_reason && <span className="text-muted-foreground">Refund reason: {payment.refund_reason}</span>}
+                  </span>
+                </Cell>
+                <ActionsCell>
+                  {payment.status === 'pending' && (
+                    <>
+                      <Button size="sm" className={rowButtonClass} onClick={() => start({ payment, action: 'confirm' })} aria-label={`Confirm payment from ${payment.supplier.name}`}>Confirm</Button>
+                      <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start({ payment, action: 'reject' })} aria-label={`Reject payment from ${payment.supplier.name}`}>Reject</Button>
+                    </>
+                  )}
+                  {canAdjust && (payment.status === 'confirmed' || payment.status === 'partially_refunded') && (
+                    // One key per opened dialog: a retry after a lost response reuses it, so the refund is recorded once.
+                    <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start({ payment, action: 'refund', key: crypto.randomUUID() })} aria-label={`Refund payment from ${payment.supplier.name}`}>Refund</Button>
+                  )}
+                </ActionsCell>
+              </Row>
+            ))}
+          </DataTable>
+        </Updating>
       )}
       {query.data && <Pagination meta={query.data.meta} page={page} noun={['payment', 'payments']} onPage={setPage} />}
       <ReasonDialog
@@ -283,7 +288,7 @@ function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
   const client = useQueryClient()
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: [...adminSubscriptionsKey, q, page], queryFn: () => listSubscriptions(q, page) })
+  const query = useQuery({ queryKey: [...adminSubscriptionsKey, q, page], queryFn: () => listSubscriptions(q, page), placeholderData: keepPreviousData })
   const plans = useQuery({ queryKey: adminPlansKey, queryFn: getPlans, enabled: canAdjust })
   const others = (subscription: AdminSubscription) => plans.data?.plans.filter((plan) => !plan.is_default && plan.is_active && plan.code !== subscription.plan.code) ?? []
   const [open, setOpen] = useState<{ subscription: AdminSubscription; action: SubscriptionAction } | null>(null)
@@ -316,34 +321,36 @@ function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
           <Button type="submit" variant="outline" className="h-11">Search</Button>
         </FilterBar>
       </form>
-      {query.isPending && <LoadingRows label="Loading subscriptions…" rows={3} />}
+      {isFirstLoad(query) && <SkeletonTable label="Loading subscriptions…" columns={canAdjust ? SUB_COLUMNS : SUB_COLUMNS.slice(0, -1)} rows={3} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data?.data.length === 0 && <EmptyState>{q ? 'No current subscription for this name.' : 'No business is on a paid plan yet.'}</EmptyState>}
+      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? 'No current subscription for this name.' : 'No business is on a paid plan yet.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
-        <DataTable caption="Current subscriptions" columns={canAdjust ? SUB_COLUMNS : SUB_COLUMNS.slice(0, -1)}>
-          {query.data.data.map((subscription) => {
-            const name = subscription.supplier?.name ?? 'Business'
-            return (
-              <Row key={subscription.id}>
-                <RowHeader>{subscription.supplier ? business(subscription.supplier.slug, name) : name}</RowHeader>
-                <Cell label="Plan">{subscription.plan.name}</Cell>
-                <Cell label="Status">
-                  <span className="grid gap-1">
-                    <StatusPill status={subscription.status === 'past_due' ? 'pending' : subscription.status} label={humanize(subscription.status)} />
-                    {subscription.cancel_at_period_end && <span className="text-muted-foreground">Ends at period end</span>}
-                  </span>
-                </Cell>
-                <Cell label="Period ends">{formatDate(subscription.current_period_end)}{subscription.grace_ends_at && <span className="block text-muted-foreground">Grace to {formatDate(subscription.grace_ends_at)}</span>}</Cell>
-                <Cell label="Given by admin">{subscription.granted ? 'Yes' : 'No'}</Cell>
-                {canAdjust && <ActionsCell>
-                  {others(subscription).length > 0 && <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'change')} aria-label={`Change plan of ${name}`}>Change plan</Button>}
-                  <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'extend')} aria-label={`Extend ${name}`}>Extend</Button>
-                  <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => start(subscription, 'end')} aria-label={`End plan of ${name} now`}>End now</Button>
-                </ActionsCell>}
-              </Row>
-            )
-          })}
-        </DataTable>
+        <Updating busy={query.isPlaceholderData}>
+          <DataTable caption="Current subscriptions" columns={canAdjust ? SUB_COLUMNS : SUB_COLUMNS.slice(0, -1)}>
+            {query.data.data.map((subscription) => {
+              const name = subscription.supplier?.name ?? 'Business'
+              return (
+                <Row key={subscription.id}>
+                  <RowHeader>{subscription.supplier ? business(subscription.supplier.slug, name) : name}</RowHeader>
+                  <Cell label="Plan">{subscription.plan.name}</Cell>
+                  <Cell label="Status">
+                    <span className="grid gap-1">
+                      <StatusPill status={subscription.status === 'past_due' ? 'pending' : subscription.status} label={humanize(subscription.status)} />
+                      {subscription.cancel_at_period_end && <span className="text-muted-foreground">Ends at period end</span>}
+                    </span>
+                  </Cell>
+                  <Cell label="Period ends">{formatDate(subscription.current_period_end)}{subscription.grace_ends_at && <span className="block text-muted-foreground">Grace to {formatDate(subscription.grace_ends_at)}</span>}</Cell>
+                  <Cell label="Given by admin">{subscription.granted ? 'Yes' : 'No'}</Cell>
+                  {canAdjust && <ActionsCell>
+                    {others(subscription).length > 0 && <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'change')} aria-label={`Change plan of ${name}`}>Change plan</Button>}
+                    <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'extend')} aria-label={`Extend ${name}`}>Extend</Button>
+                    <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => start(subscription, 'end')} aria-label={`End plan of ${name} now`}>End now</Button>
+                  </ActionsCell>}
+                </Row>
+              )
+            })}
+          </DataTable>
+        </Updating>
       )}
       {query.data && <Pagination meta={query.data.meta} page={page} noun={['subscription', 'subscriptions']} onPage={setPage} />}
       <FieldsDialog

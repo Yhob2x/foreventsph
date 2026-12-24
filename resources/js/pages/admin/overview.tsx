@@ -1,3 +1,4 @@
+import { useIsFetching } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { ChevronRightIcon } from 'dafyn'
 import { AdminPage } from '@/components/admin/admin-page'
@@ -35,6 +36,7 @@ const SECTIONS = [
 export function AdminOverviewPage() {
   usePageTitle('Admin')
   const counts = useAdminQueues()
+  const loading = useIsFetching() > 0
   const { data: me } = useMe()
 
   return (
@@ -50,7 +52,7 @@ export function AdminOverviewPage() {
                   <span className="font-semibold">{queue.title}</span>
                   {/* The line keeps its height while the count loads, or when it is not available. */}
                   <span className="mt-2 flex min-h-9 items-baseline gap-2">
-                    {count !== undefined && (count > 0
+                    {count === undefined ? loading && <span className="skeleton h-7 w-12 self-center rounded" /> : (count > 0
                       ? <><span className="text-3xl font-semibold tabular-nums">{count.toLocaleString('en-PH')}</span> <span className="text-sm text-muted-foreground">waiting</span></>
                       : <span className="text-sm text-foreground">Nothing waiting</span>)}
                   </span>

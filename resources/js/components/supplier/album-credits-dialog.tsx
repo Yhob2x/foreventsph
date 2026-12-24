@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { fieldClass } from '@/components/supplier/field-class'
+import { SkeletonRows } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -82,7 +83,7 @@ export function AlbumCreditsDialog({ businessId, album, publicItems, onClose }: 
 
         <section aria-labelledby="credits-current">
           <h3 id="credits-current" className="text-sm font-semibold">Credited</h3>
-          {credits.isPending ? <p role="status" className="mt-1 text-sm text-muted-foreground">Loading credits…</p> : !credits.data ? <FormAlert error={toApiError(credits.error)} onRetry={() => void credits.refetch()} /> : credits.data.length === 0 ? (
+          {credits.isPending ? <div className="mt-2"><SkeletonRows label="Loading credits…" rows={1} avatar action /></div> : !credits.data ? <FormAlert error={toApiError(credits.error)} onRetry={() => void credits.refetch()} /> : credits.data.length === 0 ? (
             <p className="mt-1 text-sm text-muted-foreground">No one credited yet.</p>
           ) : (
             <ul className="mt-2 grid gap-2">
@@ -118,7 +119,7 @@ export function AlbumCreditsDialog({ businessId, album, publicItems, onClose }: 
             </div>
           </div>
           {invite.isError && <div className="mt-2"><FormAlert error={withFieldMessage(invite.error)} /></div>}
-          {searching && (results.isError ? <div className="mt-2"><FormAlert error={toApiError(results.error)} onRetry={() => void results.refetch()} /></div> : (
+          {searching && (results.isError && !results.data ? <div className="mt-2"><FormAlert error={toApiError(results.error)} onRetry={() => void results.refetch()} /></div> : results.isPending ? <div className="mt-2"><SkeletonRows label="Searching suppliers…" rows={2} avatar action /></div> : (
             <ul aria-label="Search results" className="mt-2 grid gap-2">
               {results.data?.length === 0 && <li className="text-sm text-muted-foreground">No public supplier matches.</li>}
               {results.data?.map((candidate) => (

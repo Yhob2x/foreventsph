@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { DesignList } from '@/components/supplier/promo/design-list'
-import { LoadingShapes } from '@/components/supplier/promo/loading-shapes'
+import { SkeletonDesigns } from '@/components/skeletons'
 import { PromoEditor } from '@/components/supplier/promo/promo-editor'
 import { TemplateDialog } from '@/components/supplier/promo/template-dialog'
 import { TemplateLibrary } from '@/components/supplier/promo/template-library'
@@ -62,7 +62,7 @@ export function SupplierPromoPage() {
       )}
 
       <div className="mt-6">
-        {studio.isPending ? <LoadingShapes label="Loading Promo Studio…" />
+        {studio.isPending ? <SkeletonDesigns label="Loading Promo Studio…" />
           : !studio.data ? <FormAlert error={toApiError(studio.error)} onRetry={() => void studio.refetch()} />
           : editing ? <PromoEditor businessId={active.id} slug={active.slug} studio={studio.data} designId={design} templateId={template} shape={params.get('shape')} go={go} />
           : showDesigns ? <DesignList businessId={active.id} slug={active.slug} studio={studio.data} go={go} />

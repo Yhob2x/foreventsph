@@ -3,6 +3,7 @@ import { BellIcon, LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, router, usePage } from '@inertiajs/react'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
+import { Loading, SkeletonText } from '@/components/skeletons'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
 import { usePageUrl } from '@/hooks/use-search-params'
@@ -152,10 +153,16 @@ function NotificationPanel() {
           </button>
         )}
       </div>
-      {list.isError ? (
-        <p role="alert" className="px-3 py-2 text-sm text-destructive">We could not load your notifications.</p>
-      ) : list.isPending ? (
-        <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Loading…</p>
+      {list.isPending ? (
+        <Loading label="Loading notifications…">
+          {[0, 1, 2].map((i) => <div key={i} className="px-3 py-2"><SkeletonText className="w-3/5" /><SkeletonText lines={2} /></div>)}
+        </Loading>
+      ) : !list.data ? (
+        <div className="px-3 py-2">
+          <p role="alert" className="text-sm text-destructive">We could not load your notifications.</p>
+          {/* Keeps the menu open: the panel closes on any other click. */}
+          <button type="button" onClick={(event) => { event.stopPropagation(); void list.refetch() }} className="min-h-11 text-sm font-semibold text-brand-strong underline">Try again</button>
+        </div>
       ) : items.length === 0 ? (
         <p className="px-3 py-2 text-sm text-muted-foreground">You have no notifications yet.</p>
       ) : (

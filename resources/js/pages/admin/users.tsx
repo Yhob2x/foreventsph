@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { Link } from '@inertiajs/react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { Loading, SkeletonTable, SkeletonText, Updating } from '@/components/skeletons'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -13,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from '@/hooks/use-search-params'
+import { isFirstLoad } from '@/lib/keep-previous'
 import { toApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
 import { publicationReviewUrl } from '@/lib/admin/review-api'
@@ -95,7 +97,7 @@ export function AdminUsersPage() {
   // Fixed when the dialog opens: a refresh after a conflict must not turn "Suspend" into "Reinstate".
   const [deciding, setDeciding] = useState<'suspend' | 'reinstate' | null>(null)
   const [done, setDone] = useState('')
-  const query = useQuery({ queryKey: [...adminUsersKey, filters], queryFn: () => listUsers(filters) })
+  const query = useQuery({ queryKey: [...adminUsersKey, filters], queryFn: () => listUsers(filters), placeholderData: keepPreviousData })
   // Each opening is recorded in the audit log, so it is not repeated in the background.
   const details = useQuery({
     queryKey: [...adminUsersKey, 'detail', selected?.id], queryFn: () => getUser(selected!.id), enabled: !!selected,
@@ -143,26 +145,28 @@ export function AdminUsersPage() {
         </FilterField>
       </FilterBar>
       <Notice>{done}</Notice>
-      {query.isPending && <LoadingRows label="Loading users…" />}
+      {isFirstLoad(query) && <SkeletonTable label="Loading users…" columns={COLUMNS} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data?.data.length === 0 && (
+      {!query.isPlaceholderData && query.data?.data.length === 0 && (
         filtered
           ? <EmptyState action={<Button variant="outline" onClick={() => { setText(''); filter(NO_FILTERS) }}>Clear filters</Button>}>No users match these filters.</EmptyState>
           : <EmptyState>No users yet.</EmptyState>
       )}
       {query.data && query.data.data.length > 0 && (
-        <DataTable caption="Users" columns={COLUMNS}>
-          {query.data.data.map((item) => (
-            <Row key={item.id}>
-              <RowHeader><span className="break-words">{item.name}</span><span className="block text-sm font-normal break-all text-muted-foreground">{maskEmail(item.email)}</span></RowHeader>
-              <Cell label="Role">{roles(item)}</Cell>
-              <Cell label="Status"><StatusPill status={item.status} label={statusLabel(item.status)} /></Cell>
-              <Cell label="Joined" className="md:whitespace-nowrap">{formatDate(item.created_at)}</Cell>
-              <Cell label="Last sign-in" className="md:whitespace-nowrap">{formatDate(item.last_login_at)}</Cell>
-              <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-label={`View ${item.name}`} onClick={() => { change.reset(); setSelected(item) }}>View</Button></ActionsCell>
-            </Row>
-          ))}
-        </DataTable>
+        <Updating busy={query.isPlaceholderData}>
+          <DataTable caption="Users" columns={COLUMNS}>
+            {query.data.data.map((item) => (
+              <Row key={item.id}>
+                <RowHeader><span className="break-words">{item.name}</span><span className="block text-sm font-normal break-all text-muted-foreground">{maskEmail(item.email)}</span></RowHeader>
+                <Cell label="Role">{roles(item)}</Cell>
+                <Cell label="Status"><StatusPill status={item.status} label={statusLabel(item.status)} /></Cell>
+                <Cell label="Joined" className="md:whitespace-nowrap">{formatDate(item.created_at)}</Cell>
+                <Cell label="Last sign-in" className="md:whitespace-nowrap">{formatDate(item.last_login_at)}</Cell>
+                <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-label={`View ${item.name}`} onClick={() => { change.reset(); setSelected(item) }}>View</Button></ActionsCell>
+              </Row>
+            ))}
+          </DataTable>
+        </Updating>
       )}
       {query.data && <Pagination meta={query.data.meta} page={filters.page} noun={['user', 'users']} onPage={(page) => filter({ page })} />}
 
@@ -173,7 +177,7 @@ export function AdminUsersPage() {
             <DialogDescription className="break-all">{user?.email ?? (selected && maskEmail(selected.email))}</DialogDescription>
           </DialogHeader>
           {details.isError ? <FormAlert error={toApiError(details.error)} onRetry={() => void details.refetch()} />
-            : user ? <UserDetails user={user} onChange={() => { change.reset(); setDeciding(user.status === 'active' ? 'suspend' : 'reinstate') }} /> : <LoadingRows label="Loading account…" rows={2} />}
+            : user ? <UserDetails user={user} onChange={() => { change.reset(); setDeciding(user.status === 'active' ? 'suspend' : 'reinstate') }} /> : <Loading label="Loading account…"><SkeletonText lines={5} className="gap-3" /></Loading>}
         </DialogContent>
       </Dialog>
       <ReasonDialog

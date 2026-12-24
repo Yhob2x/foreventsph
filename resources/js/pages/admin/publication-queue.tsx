@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { SkeletonPanel, SkeletonTable, Updating } from '@/components/skeletons'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { SharedContacts } from '@/components/admin/shared-contacts'
 import { StatusPill } from '@/components/admin/status-badge'
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { QueueSearch } from '@/components/admin/queue-search'
 import { useSearchParams } from '@/hooks/use-search-params'
+import { isFirstLoad } from '@/lib/keep-previous'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDate, humanize } from '@/lib/admin/format'
@@ -232,7 +234,7 @@ export function AdminPublicationQueuePage() {
   const [done, setDone] = useState('')
   // Without a search the key is the one of useAdminQueues, so the data is shared.
   const filters: Parameters<typeof listSuppliers> = q ? [status, page, q] : [status, page]
-  const query = useQuery({ queryKey: [...adminSuppliersKey, 'list', ...filters], queryFn: () => listSuppliers(...filters) })
+  const query = useQuery({ queryKey: [...adminSuppliersKey, 'list', ...filters], queryFn: () => listSuppliers(...filters), placeholderData: keepPreviousData })
   const detail = useQuery({ queryKey: [...adminSuppliersKey, 'detail', selected], queryFn: () => getSupplierReview(selected!), enabled: !!selected })
 
   // The decision opens a dialog; the API requires a reason for everything but publish.
@@ -274,7 +276,7 @@ export function AdminPublicationQueuePage() {
       <Notice>{done}</Notice>
       {selected ? (
         <>
-          {detail.isPending && <LoadingRows label="Loading supplier profile…" />}
+          {detail.isPending && <SkeletonPanel label="Loading supplier profile…" lines={10} />}
           {detail.isError && <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />}
           {detail.data && <SupplierReview data={detail.data} busy={decision.isPending} onAct={act} />}
         </>
@@ -294,25 +296,27 @@ export function AdminPublicationQueuePage() {
               </select>
             </FilterField>
           </FilterBar>
-          {query.isPending && <LoadingRows label="Loading suppliers…" />}
+          {isFirstLoad(query) && <SkeletonTable label="Loading suppliers…" columns={COLUMNS} />}
           {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-          {query.data?.data.length === 0 && <EmptyState>{q ? 'No suppliers with this status match that name.' : status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
+          {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? 'No suppliers with this status match that name.' : status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
           {query.data && query.data.data.length > 0 && (
-            <DataTable caption="Suppliers" columns={COLUMNS}>
-              {query.data.data.map((item) => (
-                <Row key={item.id}>
-                  <RowHeader>{item.name}<span className="block text-xs font-normal text-muted-foreground">{item.slug}</span>
-                    {item.missing_for_visibility.length > 0 && <span className="block text-xs font-normal text-warning">Published, not visible: needs {item.missing_for_visibility.join(', ')}</span>}
-                  </RowHeader>
-                  <Cell label="Category"><span className="max-md:text-right">{item.categories.join(', ') || 'None'}</span></Cell>
-                  <Cell label="Area">{item.base_location ?? 'None'}</Cell>
-                  <Cell label="Profile" align="right">{item.completeness_score}%</Cell>
-                  <Cell label="Verification"><StatusPill status={item.verification_status} /></Cell>
-                  <Cell label="Submitted" className="text-muted-foreground md:whitespace-nowrap">{formatDate(item.submitted_at)}</Cell>
-                  <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-describedby={`supplier-${item.id}`} onClick={() => go({ open: item.id })}>Inspect profile</Button><span id={`supplier-${item.id}`} hidden>{item.name}</span></ActionsCell>
-                </Row>
-              ))}
-            </DataTable>
+            <Updating busy={query.isPlaceholderData}>
+              <DataTable caption="Suppliers" columns={COLUMNS}>
+                {query.data.data.map((item) => (
+                  <Row key={item.id}>
+                    <RowHeader>{item.name}<span className="block text-xs font-normal text-muted-foreground">{item.slug}</span>
+                      {item.missing_for_visibility.length > 0 && <span className="block text-xs font-normal text-warning">Published, not visible: needs {item.missing_for_visibility.join(', ')}</span>}
+                    </RowHeader>
+                    <Cell label="Category"><span className="max-md:text-right">{item.categories.join(', ') || 'None'}</span></Cell>
+                    <Cell label="Area">{item.base_location ?? 'None'}</Cell>
+                    <Cell label="Profile" align="right">{item.completeness_score}%</Cell>
+                    <Cell label="Verification"><StatusPill status={item.verification_status} /></Cell>
+                    <Cell label="Submitted" className="text-muted-foreground md:whitespace-nowrap">{formatDate(item.submitted_at)}</Cell>
+                    <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-describedby={`supplier-${item.id}`} onClick={() => go({ open: item.id })}>Inspect profile</Button><span id={`supplier-${item.id}`} hidden>{item.name}</span></ActionsCell>
+                  </Row>
+                ))}
+              </DataTable>
+            </Updating>
           )}
           {query.data && <Pagination meta={query.data.meta} page={page} noun={['supplier', 'suppliers']} onPage={(next) => go({ page: String(next) })} />}
         </>

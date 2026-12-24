@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownIcon, ArrowUpIcon, PlayIcon, UploadIcon } from 'dafyn'
 import { useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { CollaborationsSection } from '@/components/supplier/collaborations-section'
 import { PortfolioAlbums, selectClass } from '@/components/supplier/portfolio-albums'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SectionCard } from '@/components/supplier/section-card'
 import { VideoLinkDialog } from '@/components/supplier/video-link-dialog'
+import { SkeletonPhotos } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -279,7 +281,7 @@ export function SupplierPortfolioPage() {
       <PortfolioAlbums businessId={active.id} items={items} />
 
       <SectionCard id="portfolio-gallery" title="Your photos" description="Reorder photos, update visibility or remove an item. Pending images appear after processing finishes.">
-        {itemsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading portfolio…</p> : !itemsQuery.data ? <FormAlert error={toApiError(itemsQuery.error)} onRetry={() => void itemsQuery.refetch()} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No portfolio photos yet.</p> : (
+        {itemsQuery.isPending ? <SkeletonPhotos label="Loading portfolio…" className="grid gap-x-4 gap-y-8 sm:grid-cols-2 xl:grid-cols-3" /> : !itemsQuery.data ? <FormAlert error={toApiError(itemsQuery.error)} onRetry={() => void itemsQuery.refetch()} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No portfolio photos yet.</p> : (
           <div className="grid gap-x-4 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((item, index) => (
               <article key={item.id}>
@@ -289,7 +291,7 @@ export function SupplierPortfolioPage() {
                       <PlayIcon aria-hidden="true" className="size-8" />
                       <span className="capitalize">{item.video?.provider ?? 'Video'} video</span>
                     </div>
-                  ) : item.image.card?.url ? <img src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.moderation_status === 'removed' ? 'Removed' : item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
+                  ) : item.image.card?.url ? <FadeImage key={item.image.card.url} src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.moderation_status === 'removed' ? 'Removed' : item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
                 </div>
                 <div className="grid gap-3 pt-3">
                   <div className="flex items-center justify-between gap-2">

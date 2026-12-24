@@ -6,6 +6,7 @@ import { AddBusiness } from '@/components/supplier/add-business'
 import { SpecFields } from '@/components/supplier/attributes-section'
 import { fieldClass as inputClass } from '@/components/supplier/field-class'
 import { SectionCard } from '@/components/supplier/section-card'
+import { SkeletonService } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -256,7 +257,7 @@ export function SupplierServicesPackagesPage() {
   if (!active) return <AddBusiness />
   if (failed) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} /></div>
   if (!business.data || !services.data || !packages.data) {
-    return <p role="status" aria-live="polite" className="px-4 py-8 text-muted-foreground sm:px-6">Loading services and packages…</p>
+    return <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6"><SkeletonService label="Loading services and packages…" /></div>
   }
 
   return (

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SavedNote, SectionCard } from '@/components/supplier/section-card'
+import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
@@ -193,7 +194,7 @@ function CategoryDetailsCard({ business, details }: { business: Business; detail
 /** "Details for {category}" sections in the Edit profile info dialog (WP-2.12), one per category with details. */
 export function AttributesSection({ business }: { business: Business }) {
   const query = useQuery({ queryKey: attributesKey(business.id), queryFn: () => getAttributes(business.id) })
-  if (query.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading category details…</p>
+  if (query.isPending) return <SkeletonPanel label="Loading category details…" />
   if (!query.data) return <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
 
   return (

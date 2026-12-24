@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type FormEvent, type Ref } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { SkeletonCards } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -268,7 +269,7 @@ export function SupplierPlanPage() {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <h2 className="mb-6 text-2xl font-semibold tracking-tight">Plan</h2>
-      {query.isPending ? <p role="status" className="text-muted-foreground">Loading your plan…</p>
+      {query.isPending ? <SkeletonCards label="Loading your plan…" count={3} lines={5} className="sm:grid-cols-2 lg:grid-cols-3" />
         : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
           : <PlanBody businessId={active.id} billing={query.data} />}
     </div>

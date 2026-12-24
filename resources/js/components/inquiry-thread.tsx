@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useId, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { ReportDialog } from '@/components/public/report-dialog'
+import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
 import { listInquiryMessages, MESSAGE_MAX_LENGTH, sendInquiryMessage, threadKey, threadListKey, type InquiryMessage, type ThreadRef } from '@/lib/inquiry-messages'
@@ -63,7 +64,7 @@ function OpenThread({ thread, unread, otherName }: { thread: ThreadRef; unread: 
     if (body.trim() && !send.isPending) send.mutate()
   }
 
-  if (query.isPending) return <p role="status" className="mt-4 text-sm text-muted-foreground">Loading messages…</p>
+  if (query.isPending) return <div className="mt-4"><SkeletonPanel label="Loading messages…" lines={3} /></div>
   if (!query.data) return <div className="mt-4"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
 
   // The API is newest first; a conversation reads oldest first. A message sent meanwhile can repeat across pages.

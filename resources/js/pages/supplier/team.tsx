@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { SkeletonRows, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import { keepPreviousOf } from '@/lib/keep-previous'
 import { meQueryKey } from '@/lib/auth/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { billingKey, fetchBilling, manilaDate, plansOpen } from '@/lib/supplier/billing'
@@ -139,16 +141,17 @@ function InviteSection({ businessId, team, refresh }: { businessId: string; team
 
 function ActivitySection({ businessId }: { businessId: string }) {
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: teamActivityKey(businessId, page), queryFn: () => fetchTeamActivity(businessId, page) })
+  const query = useQuery({ queryKey: teamActivityKey(businessId, page), queryFn: () => fetchTeamActivity(businessId, page), placeholderData: keepPreviousOf([...teamKey(businessId), 'activity']) })
   return (
     <section aria-labelledby="activity-heading">
       <h3 id="activity-heading" className="text-lg font-medium">Activity</h3>
       <p className="mt-1 text-sm text-muted-foreground">Team and plan changes for this business, newest first.</p>
-      {query.isPending ? <p role="status" className="mt-3 text-sm text-muted-foreground">Loading activity…</p>
-        : query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+      {query.isPending ? <div className="mt-3"><SkeletonRows label="Loading activity…" boxed={false} /></div>
+        : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
           : query.data.data.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Nothing yet.</p>
             : (
               <>
+                <Updating busy={query.isPlaceholderData}>
                 <ul className="mt-3 divide-y divide-border border-y border-border">
                   {query.data.data.map((entry) => (
                     <li key={entry.id} className="py-3 text-sm">
@@ -157,6 +160,7 @@ function ActivitySection({ businessId }: { businessId: string }) {
                     </li>
                   ))}
                 </ul>
+                </Updating>
                 {query.data.meta.last_page > 1 && (
                   <div className="mt-3 flex items-center gap-3">
                     <Button type="button" variant="outline" size="lg" disabled={page <= 1} onClick={() => setPage(page - 1)}>Newer</Button>
@@ -247,7 +251,7 @@ export function SupplierTeamPage() {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <h2 className="mb-6 text-2xl font-semibold tracking-tight">Team</h2>
-      {query.isPending ? <p role="status" className="text-muted-foreground">Loading your team…</p>
+      {query.isPending ? <SkeletonRows label="Loading your team…" action boxed={false} />
         : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
           : <TeamBody businessId={active.id} businessName={active.name} team={query.data} />}
     </div>

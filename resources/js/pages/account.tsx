@@ -21,7 +21,7 @@ export function AccountPage() {
   usePageTitle('Account settings')
   const { data: me } = useMe()
 
-  if (!me) return <MeStatus />
+  if (!me) return <MeStatus title="Account settings" />
 
   return (
     <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">

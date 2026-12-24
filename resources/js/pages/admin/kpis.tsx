@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass } from '@/components/admin/control-class'
-import { LoadingRows } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
+import { Loading, SkeletonStats, SkeletonText, Updating } from '@/components/skeletons'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { formatDate } from '@/lib/admin/format'
@@ -116,7 +116,7 @@ function Report({ data }: { data: AdminKpis }) {
 export function AdminKpisPage() {
   usePageTitle('KPI report')
   const [days, setDays] = useState<30 | 90>(30)
-  const query = useQuery({ queryKey: [...adminKpisKey, days], queryFn: () => getKpis(days) })
+  const query = useQuery({ queryKey: [...adminKpisKey, days], queryFn: () => getKpis(days), placeholderData: keepPreviousData })
 
   return (
     <AdminPage title="KPI report" intro={<>Recorded data only: no targets, benchmarks or projections. A figure with nothing to count shows “{NOT_ENOUGH}”.</>}>
@@ -129,9 +129,19 @@ export function AdminKpisPage() {
         </FilterField>
         {query.data && <p className="text-sm text-muted-foreground sm:flex sm:h-11 sm:items-center">{formatDate(query.data.from)} to {formatDate(query.data.to)}</p>}
       </FilterBar>
-      {query.isPending && <LoadingRows label="Loading the report…" rows={6} />}
+      {query.isPending && (
+        <Loading label="Loading the report…" className="grid gap-6">
+          {[4, 8].map((count) => (
+            <div key={count} className="grid gap-4 border-t border-border pt-6">
+              <div className="skeleton h-7 w-48 rounded" />
+              <SkeletonStats count={count} />
+              <SkeletonText lines={4} className="gap-3 rounded-lg border border-border p-4" />
+            </div>
+          ))}
+        </Loading>
+      )}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data && <Report data={query.data} />}
+      {query.data && <Updating busy={query.isPlaceholderData} className="grid gap-6"><Report data={query.data} /></Updating>}
     </AdminPage>
   )
 }

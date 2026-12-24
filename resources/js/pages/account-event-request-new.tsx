@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
+import { SkeletonForm } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -27,7 +28,7 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
   usePageTitle('Plan an event')
   const { data: me } = useMe()
 
-  if (!me) return <MeStatus />
+  if (!me) return <MeStatus title="Plan an event" loading={<SkeletonForm label="Loading…" fields={6} />} />
   return <NewRequest key={me.id} me={me} consent={consent} />
 }
 
@@ -65,7 +66,7 @@ function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
   }
 
   const towns = (locations.data ?? []).filter((item) => item.type === 'city' || item.type === 'municipality')
-  const failed = [categories, eventTypes, locations].find((query) => query.isError)
+  const failed = [categories, eventTypes, locations].find((query) => query.isError && !query.data)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -95,7 +96,9 @@ function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
       <form onSubmit={submit} className="mt-8 grid gap-5">
         <fieldset>
           <legend className={labelClass}>Services you need * <span className="font-normal text-muted-foreground">(up to {MAX_SERVICES})</span></legend>
+          {categories.isPending && <p role="status" className="sr-only">Loading services…</p>}
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {categories.isPending && Array.from({ length: 10 }, (_, i) => <div key={i} aria-hidden="true" className="skeleton h-11 rounded-md" />)}
             {(categories.data ?? []).map((category) => {
               const checked = services.includes(category.slug)
               return (
@@ -116,7 +119,7 @@ function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelClass}>Event type *
             <select name="event_type" required defaultValue="" className={fieldClass}>
-              <option value="" disabled>Select event type</option>
+              <option value="" disabled>{eventTypes.isPending ? 'Loading…' : 'Select event type'}</option>
               {(eventTypes.data ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
             </select>
           </label>
@@ -125,7 +128,7 @@ function NewRequest({ me, consent }: { me: Me; consent?: string | null }) {
           </label>
           <label className={labelClass}>Town or city *
             <select name="location" required defaultValue="" className={fieldClass}>
-              <option value="" disabled>Select town or city</option>
+              <option value="" disabled>{locations.isPending ? 'Loading…' : 'Select town or city'}</option>
               {towns.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
             </select>
           </label>

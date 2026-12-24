@@ -93,21 +93,21 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
       <Section title="Category">
         <label htmlFor="filter-category" className="sr-only">Category</label>
         <select id="filter-category" value={values.category} disabled={locked.includes('category')} onChange={(e) => onChange({ category: e.target.value })} className={field}>
-          <option value="">All categories</option>
+          <option value="">{categories.isPending ? 'Loading…' : 'All categories'}</option>
           {categories.data?.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
       </Section>
       <Section title="Location">
         <label htmlFor="filter-location" className="sr-only">Location</label>
         <select id="filter-location" value={values.location} disabled={locked.includes('location')} onChange={(e) => onChange({ location: e.target.value })} className={field}>
-          <option value="">Anywhere in Negros</option>
+          <option value="">{locations.isPending ? 'Loading…' : 'Anywhere in Negros'}</option>
           {locations.data?.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}
         </select>
       </Section>
       <Section title="Event type">
         <label htmlFor="filter-event" className="sr-only">Event type</label>
         <select id="filter-event" value={values.event} onChange={(e) => onChange({ event: e.target.value })} className={field}>
-          <option value="">Any event</option>
+          <option value="">{events.isPending ? 'Loading…' : 'Any event'}</option>
           {events.data?.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
         </select>
       </Section>

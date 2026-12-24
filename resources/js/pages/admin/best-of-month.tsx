@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
-import { EmptyState, LoadingRows } from '@/components/admin/list-states'
+import { EmptyState } from '@/components/admin/list-states'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
+import { FadeImage } from '@/components/public/fade-image'
+import { SkeletonPanel, SkeletonRows } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -26,8 +28,8 @@ const download = (url: string) => `${url}${url.includes('?') ? '&' : '?'}downloa
 export function MonthlyRecap({ month }: { month: string }) {
   const recap = useQuery({ queryKey: monthlyRecapKey(month), queryFn: () => getMonthlyRecap(month) })
   const [note, setNote] = useState('')
-  if (recap.isError) return <FormAlert error={toApiError(recap.error)} onRetry={() => void recap.refetch()} />
-  if (!recap.data) return null
+  if (recap.isError && !recap.data) return <FormAlert error={toApiError(recap.error)} onRetry={() => void recap.refetch()} />
+  if (!recap.data) return <SkeletonPanel label="Loading the monthly recap…" />
   const { best_of: bestOf, leaders, caption } = recap.data
   return (
     <section aria-labelledby="recap-heading" className="grid gap-4 rounded border p-4">
@@ -69,7 +71,7 @@ function Places({ title, entries, category, onLeaveOut, busy }: { title: string;
       {entries.map((entry) => (
         <li key={entry.id} className="flex items-center gap-4 rounded border p-3 text-sm">
           <span className="w-8 text-center text-lg font-bold" aria-label={`Rank ${entry.rank}`}>{entry.rank}</span>
-          {entry.image.url && <img src={entry.image.url} alt={entry.alt_text ?? entry.caption ?? `Work by ${entry.supplier.name}`} className="size-16 rounded object-cover" />}
+          {entry.image.url && <FadeImage src={entry.image.url} alt={entry.alt_text ?? entry.caption ?? `Work by ${entry.supplier.name}`} className="size-16 rounded object-cover" failedClassName="aspect-auto" />}
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{entry.supplier.name}</p>
             <p className="truncate text-muted-foreground">{entry.caption || 'No caption'}</p>
@@ -124,7 +126,7 @@ export function AdminBestOfMonthPage() {
       </FilterBar>
       {restore.isError && <FormAlert error={toApiError(restore.error)} />}
       {publish.isError && <FormAlert error={toApiError(publish.error)} />}
-      {ranking.isPending && <LoadingRows label="Loading ranking…" />}
+      {ranking.isPending && <SkeletonRows label="Loading ranking…" rows={5} avatar action />}
       {ranking.isError && <FormAlert error={toApiError(ranking.error)} onRetry={() => void ranking.refetch()} />}
       {data && (
         <>

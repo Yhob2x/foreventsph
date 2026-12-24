@@ -5,7 +5,9 @@ import { Link, router } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
+import { FadeImage } from '@/components/public/fade-image'
 import { CategoryIcon } from '@/components/supplier/category-icon'
+import { SkeletonTiles } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -22,19 +24,20 @@ import { safeCustomerRedirect } from '@/lib/auth/redirect'
  */
 export function TopicsPage() {
   usePageTitle('Pick your topics')
-  const { data: me } = useMe()
+  const { data: me, isPending } = useMe()
 
-  if (!me) return <MeStatus />
-  return <TopicPicker key={me.id} me={me} />
+  if (!me && !isPending) return <MeStatus />
+  return <TopicPicker key={me?.id ?? 'loading'} me={me ?? null} />
 }
 
-function TopicPicker({ me }: { me: Me }) {
+/** `me` is null while the account loads: the picker shows its shape, and the topics start to load beside it. */
+function TopicPicker({ me }: { me: Me | null }) {
   const [params] = useSearchParams()
   const welcome = params.get('welcome') === '1'
   const done = safeCustomerRedirect(params.get('redirect'))
   const queryClient = useQueryClient()
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, staleTime: 300_000 })
-  const [selected, setSelected] = useState<string[]>(me.interests)
+  const [selected, setSelected] = useState<string[]>(me?.interests ?? [])
 
   const save = useMutation({
     mutationFn: async () => {
@@ -54,6 +57,8 @@ function TopicPicker({ me }: { me: Me }) {
     },
   })
 
+  const loading = !me || categories.isPending
+
   const toggle = (slug: string) =>
     setSelected((current) => (current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug]))
 
@@ -69,9 +74,9 @@ function TopicPicker({ me }: { me: Me }) {
 
         <div className="px-6 py-8 sm:px-10">
           <FormAlert error={save.isError ? toApiError(save.error) : null} />
-          {categories.isPending && <p role="status" className="text-muted-foreground">Loading topics…</p>}
-          {categories.isError && <p role="alert">We could not load the topics. Refresh the page to try again.</p>}
-          {categories.data && (
+          {loading && <SkeletonTiles label="Loading topics…" className="grid gap-4 sm:grid-cols-2" />}
+          {me && categories.isError && !categories.data && <FormAlert error={toApiError(categories.error)} onRetry={() => void categories.refetch()} />}
+          {me && categories.data && (
             <ul className="grid gap-4 sm:grid-cols-2">
               {categories.data.map((category) => (
                 <li key={category.slug}>
@@ -124,7 +129,7 @@ function TopicTile({ category, on, onToggle }: { category: PublicCategory; on: b
       )}
     >
       {category.thumbnail_url ? (
-        <img src={category.thumbnail_url} alt="" loading="lazy" className="h-28 w-full bg-muted object-cover" />
+        <FadeImage src={category.thumbnail_url} alt="" loading="lazy" className="h-28 w-full bg-muted object-cover" failedClassName="aspect-auto" />
       ) : (
         <span className="flex h-28 items-center justify-center bg-brand-subtle">
           <CategoryIcon iconKey={category.icon_key} className="size-12 text-brand-strong" />
