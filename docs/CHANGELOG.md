@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Suppliers see how Free, Pro and Premium differ
+
+- **Plan page:** each plan has its own look (Free plain, Pro teal outline, Premium charcoal) and a table compares every feature, with the supplier's own plan marked. On phones each card lists what is and is not included. Suppliers also read what their current plan includes.
+- The list now also names top work and inquiries per package, the CSV download and matched leads, which the plans already gave. A featured place is marked "paid separately": Premium only makes it possible.
+- A plan label shows next to the business name on the supplier's own pages. Customers never see it.
+- Prices, limits and ranking are unchanged. `GET .../billing` also returns `limits.leads_matching` per plan. Design: `docs/superpowers/specs/2026-12-25-plan-comparison-design.md`.
+- No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - Faster pages before launch (branch `optimize-production`)
 
 Measured with made-up volume data (600 suppliers, 14,400 photos, 60,000 appreciations) on a throwaway MySQL 8. What pages show is unchanged.

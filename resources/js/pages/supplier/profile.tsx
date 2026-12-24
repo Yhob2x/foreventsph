@@ -7,6 +7,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { InfoRow, Masonry, ProfileLayout, ProfileNav } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
 import { ProfileChecklist } from '@/components/profile/profile-checklist'
+import { PlanBadge } from '@/components/supplier/plan-compare'
 import { PublishCard } from '@/components/supplier/publish-card'
 import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
@@ -156,6 +157,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
     return loading
 
   const data: Business = business.data
+  const plan = entitlements.data?.plan
   const edit = (anchor: string) => setEditAt(anchor)
   const main = data.categories.find((c) => c.is_primary) ?? data.categories[0]
   const web = data.website_url
@@ -250,7 +252,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
             <CameraIcon aria-hidden="true" className="size-5" />
           </button>
         }
-        side={outlet ? <div className="hidden lg:block">{side}</div> : side}
+        side={<>{plan && <PlanBadge plan={plan} />}{outlet ? <div className="hidden lg:block">{side}</div> : side}</>}
       >
         <ProfileNav label="Your profile">
           {TABS.map((tab) =>

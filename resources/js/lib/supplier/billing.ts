@@ -55,6 +55,7 @@ const offerSchema = z.object({
     analytics_level: z.string(),
     featured_eligible: z.boolean(),
     premium_templates: z.boolean().optional(),
+    leads_matching: z.boolean().optional(),
   }),
 })
 
@@ -114,23 +115,35 @@ const DATE = new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'long', y
 /** A Manila calendar date from an ISO timestamp or a plain "YYYY-MM-DD". */
 export const manilaDate = (value: string) => DATE.format(new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00+08:00` : value))
 
-const HISTORY: Record<string, string> = { basic: 'Dashboard: last 30 days', standard: 'Dashboard: up to 90 days', advanced: 'Dashboard: up to 1 year' }
+const HISTORY: Record<string, string> = { basic: '30 days', standard: '90 days', advanced: '1 year' }
+
+/** value: text for an amount, true or false for a feature that is included or not. */
+export type PlanRow = { label: string; value: string | boolean }
 
 /** A missing limit is left out; null means unlimited. */
-const limitLine = (label: string, value: number | null | undefined) => (value === undefined ? [] : [`${label}: ${value ?? 'Unlimited'}`])
+const limitRow = (label: string, value: number | null | undefined): PlanRow[] => (value === undefined ? [] : [{ label, value: String(value ?? 'Unlimited') }])
 
-/** The plan's real, enforced differences only (photos, team, service areas, dashboard history, featured eligibility, promo templates). */
-export function planFeatures(limits: PlanOffer['limits']): string[] {
+/** What a plan gives and does not give: only differences the server enforces (StatsController decides the analytics rows). */
+export function planRows(limits: PlanOffer['limits']): PlanRow[] {
   return [
-    ...limitLine('Portfolio photos', limits.portfolio_photos),
-    ...limitLine('Catalog item photos', limits.catalog_photos),
-    ...limitLine('Team members', limits.team_members),
-    ...limitLine('Service areas', limits.service_areas),
-    HISTORY[limits.analytics_level] ?? HISTORY.basic,
-    ...(limits.featured_eligible ? ['Can be featured on search pages'] : []),
-    ...(limits.premium_templates ? ['All premium templates in Promo Studio'] : []),
+    ...limitRow('Portfolio photos', limits.portfolio_photos),
+    ...limitRow('Catalog item photos', limits.catalog_photos),
+    ...limitRow('Team members', limits.team_members),
+    ...limitRow('Service areas', limits.service_areas),
+    { label: 'Dashboard history', value: HISTORY[limits.analytics_level] ?? HISTORY.basic },
+    { label: 'Top work and inquiries per package', value: limits.analytics_level !== 'basic' },
+    { label: 'Download daily numbers (CSV)', value: limits.analytics_level === 'advanced' },
+    { label: 'All premium templates in Promo Studio', value: limits.premium_templates ?? false },
+    // The plan only makes it possible; the place itself is its own purchase (BR-252, BR-256).
+    { label: 'Can have a featured place (paid separately)', value: limits.featured_eligible },
+    ...(limits.leads_matching === undefined ? [] : [{ label: 'Matched leads', value: limits.leads_matching }]),
   ]
 }
+
+export const planRowText = ({ label, value }: PlanRow) => (typeof value === 'string' ? `${label}: ${value}` : label)
+
+/** Only what the plan includes, one line each. */
+export const planFeatures = (limits: PlanOffer['limits']): string[] => planRows(limits).filter((row) => row.value !== false).map(planRowText)
 
 /** Features of `offer` that differ from `current` (for the dashboard band). */
 export function planDifferences(offer: PlanOffer, current: PlanOffer | undefined): string[] {

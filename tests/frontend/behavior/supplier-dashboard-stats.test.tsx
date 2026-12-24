@@ -171,7 +171,7 @@ describe('supplier dashboard insights per plan (audit R9)', () => {
     expect(screen.getByText('No caption')).toBeInTheDocument()
     expect(screen.getByText('No package chosen')).toBeInTheDocument()
     expect(screen.getByText('Wedding coverage')).toBeInTheDocument()
-    expect(screen.queryByText(/Download daily numbers/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Download daily numbers/ })).not.toBeInTheDocument()
   })
 
   it('says No data yet for empty top work and offers the CSV on advanced', async () => {

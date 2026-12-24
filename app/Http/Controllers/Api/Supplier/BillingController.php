@@ -95,6 +95,7 @@ class BillingController extends Controller
             'analytics_level' => $limits['analytics.level'] ?? 'basic',
             'featured_eligible' => $bool('featured.eligible'),
             'premium_templates' => $bool('promo.premium_templates'),
+            'leads_matching' => $bool('leads.matching'),
         ];
         // A missing integer limit is left out, not shown as unlimited (null).
         $integers = [

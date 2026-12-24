@@ -824,7 +824,7 @@ Admin, `can:promo-templates.manage`, under `/admin/promo`:
 - `POST|DELETE /templates/{template}/preview-image`, `GET|POST|DELETE /templates/{template}/artwork`: field `image`, JPG, PNG or WebP, 8 MB and 6000 px a side at most, stored again as JPEG on the private disk.
 - `GET|POST /collections`, `PATCH|DELETE /collections/{collection}` (`409 COLLECTION_IN_USE` while it has templates).
 
-Notification: `promo_premium_ready`, once a new plan (not a renewal) gives access to a premium template the supplier asked for in the last three months. `GET …/billing` lists `limits.premium_templates` per plan. Tests: `PromoStudioApiTest`, `AdminPromoTemplatesApiTest`, `PromoTemplateSeedTest`.
+Notification: `promo_premium_ready`, once a new plan (not a renewal) gives access to a premium template the supplier asked for in the last three months. `GET …/billing` lists `limits.premium_templates` and `limits.leads_matching` per plan. Tests: `PromoStudioApiTest`, `AdminPromoTemplatesApiTest`, `PromoTemplateSeedTest`.
 
 ### 5.21 Supplier team members — implemented (plan value round 2)
 

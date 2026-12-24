@@ -496,6 +496,7 @@ class BillingApiTest extends TestCase
 
         $offer = collect($this->actingAs($this->owner)->getJson($this->url('billing'))->assertOk()->json('data.plans'))->firstWhere('code', 'premium');
         $this->assertTrue($offer['limits']['featured_eligible']);
+        $this->assertTrue($offer['limits']['leads_matching']);
         $this->assertArrayNotHasKey('service_areas', $offer['limits']);
         $this->assertSame(60, $offer['limits']['portfolio_photos']);
         $this->assertSame('3990.00', $offer['price_annual']);
