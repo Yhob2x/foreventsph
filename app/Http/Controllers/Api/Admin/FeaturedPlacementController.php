@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Schedules labeled featured placements (WP-4.4, `featured.manage`). */
+/** Schedules labeled featured placements (WP-4.4, `featured.manage`). A reason is required and audited (BR-256). */
 class FeaturedPlacementController extends Controller
 {
     public function __construct(private readonly FeaturedPlacementService $featured) {}
@@ -43,7 +43,11 @@ class FeaturedPlacementController extends Controller
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at', 'after:now'],
             'label' => ['sometimes', Rule::enum(FeaturedLabel::class)],
-        ]);
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+            // Either a reference or an explicit "no payment", so a forgotten reference is never saved as a free place.
+            'no_payment' => ['sometimes', 'boolean'],
+            'payment_reference' => [Rule::requiredIf(! $request->boolean('no_payment')), Rule::prohibitedIf($request->boolean('no_payment')), 'nullable', 'string', 'min:4', 'max:100'],
+        ], ['payment_reference.required' => 'Enter the payment reference, or choose "No payment for this place".']);
         $supplier = Supplier::query()->where('slug', $data['supplier'])->firstOr(fn () => throw ValidationException::withMessages(['supplier' => 'No business with that address.']));
         $category = empty($data['category']) ? null : SupplierCategory::query()->where('slug', $data['category'])->where('is_active', true)
             ->firstOr(fn () => throw ValidationException::withMessages(['category' => 'Choose an active category.']));
@@ -52,14 +56,16 @@ class FeaturedPlacementController extends Controller
         $placement = $this->featured->create($supplier, $category, $location,
             // Stored in UTC: Laravel writes a date's wall time as given, so an +08:00 offset must be converted first.
             Carbon::parse($data['starts_at'])->utc(), Carbon::parse($data['ends_at'])->utc(),
-            FeaturedLabel::from($data['label'] ?? 'Featured'), $request->user());
+            FeaturedLabel::from($data['label'] ?? 'Featured'), $request->user(), $data['reason'], $data['payment_reference'] ?? null);
 
         return response()->json(['data' => self::present($placement->load(['supplier', 'category', 'location']))], 201);
     }
 
     public function end(Request $request, FeaturedPlacement $placement): JsonResponse
     {
-        return response()->json(['data' => self::present($this->featured->end($placement, $request->user())->load(['supplier', 'category', 'location']))]);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+
+        return response()->json(['data' => self::present($this->featured->end($placement, $request->user(), $data['reason'])->load(['supplier', 'category', 'location']))]);
     }
 
     /** @return array<string, mixed> */
@@ -73,6 +79,7 @@ class FeaturedPlacementController extends Controller
             'starts_at' => $p->starts_at->toIso8601String(),
             'ends_at' => $p->ends_at->toIso8601String(),
             'label' => $p->label->value,
+            'payment_reference' => $p->payment_reference,
         ];
     }
 }

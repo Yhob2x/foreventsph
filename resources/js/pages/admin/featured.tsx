@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
-import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
-import { controlClass, rowButtonClass } from '@/components/admin/control-class'
+import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
 import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
+import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
@@ -17,8 +17,8 @@ import { adminFeaturedKey, createFeatured, endFeatured, listFeatured, type Featu
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { adminTaxonomyKey, listAdminLocations, listTaxonomy } from '@/lib/taxonomy/api'
 
-const COLUMNS = [{ label: 'Business' }, { label: 'Category' }, { label: 'Place' }, { label: 'Runs' }, { label: 'Label' }, { label: 'Actions', srOnly: true }]
-const EMPTY = { supplier: null as PickedBusiness | null, category: '', location: '', starts_at: '', ends_at: '', label: 'Featured' as FeaturedPlacement['label'] }
+const COLUMNS = [{ label: 'Business' }, { label: 'Category' }, { label: 'Place' }, { label: 'Runs' }, { label: 'Label' }, { label: 'Payment' }, { label: 'Actions', srOnly: true }]
+const EMPTY = { supplier: null as PickedBusiness | null, category: '', location: '', starts_at: '', ends_at: '', label: 'Featured' as FeaturedPlacement['label'], payment_reference: '', no_payment: false, reason: '' }
 /** A datetime-local value is Manila wall time (UI_UX_GUIDELINES §16). */
 const manila = (value: string) => `${value}:00+08:00`
 
@@ -34,6 +34,7 @@ function CreateForm({ onDone }: { onDone: (message: string) => void }) {
       supplier: form.supplier?.slug ?? '',
       category: form.category || null, location: form.location || null,
       starts_at: manila(form.starts_at), ends_at: manila(form.ends_at), label: form.label,
+      reason: form.reason.trim(), no_payment: form.no_payment, payment_reference: form.no_payment ? null : form.payment_reference.trim(),
     }),
     onSuccess: (placement) => {
       setForm(EMPTY)
@@ -76,10 +77,22 @@ function CreateForm({ onDone }: { onDone: (message: string) => void }) {
             <option value="Sponsored">Sponsored</option>
           </select>
         </label>
+        <div className="grid content-start gap-1.5 text-sm">
+          <label htmlFor="featured-payment" className="font-medium">Payment reference</label>
+          <Input id="featured-payment" required={!form.no_payment} disabled={form.no_payment} minLength={4} maxLength={100} value={form.no_payment ? '' : form.payment_reference} onChange={(event) => set({ payment_reference: event.target.value })} />
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={form.no_payment} onChange={(event) => set({ no_payment: event.target.checked })} className="size-4" />
+            No payment for this place
+          </label>
+        </div>
+        <label className="grid gap-1.5 text-sm sm:col-span-2">
+          <span className="font-medium">Why this business (audit log, the supplier does not read it)</span>
+          <textarea required minLength={MIN_REASON} maxLength={500} rows={2} value={form.reason} onChange={(event) => set({ reason: event.target.value })} className={textareaClass} />
+        </label>
       </div>
       {(categories.isError || places.isError) && <FormAlert error={toApiError(categories.error ?? places.error)} onRetry={() => { void categories.refetch(); void places.refetch() }} />}
       <FormAlert error={create.isError ? withFieldMessage(create.error) : null} />
-      <div><Button type="submit" size="lg" className="h-11" disabled={create.isPending || !form.supplier}>{create.isPending ? 'Saving…' : 'Schedule'}</Button></div>
+      <div><Button type="submit" size="lg" className="h-11" disabled={create.isPending || !form.supplier || form.reason.trim().length < MIN_REASON}>{create.isPending ? 'Saving…' : 'Schedule'}</Button></div>
     </form>
   )
 }
@@ -92,20 +105,19 @@ export function AdminFeaturedPage() {
   const [ending, setEnding] = useState<FeaturedPlacement | null>(null)
   const [done, setDone] = useState('')
   const end = useMutation({
-    mutationFn: (placement: FeaturedPlacement) => endFeatured(placement.id),
-    onSuccess: (placement) => setDone(`Ended the featured place of ${placement.supplier.name}.`),
+    mutationFn: ({ placement, reason }: { placement: FeaturedPlacement; reason: string }) => endFeatured(placement.id, reason),
+    onSuccess: (placement) => { setEnding(null); setDone(`Ended the featured place of ${placement.supplier.name}.`) },
     onSettled: () => void client.invalidateQueries({ queryKey: adminFeaturedKey }),
   })
   // Live vs upcoming as of the last load; the list refetches after every change.
   const now = query.dataUpdatedAt
 
   return (
-    <AdminPage title="Featured" intro="Shows a business above the normal results. It needs a plan with featured placement.">
+    <AdminPage title="Featured" intro="Shows a business above the normal results. It needs a plan with featured placement. The business is told when you schedule a place and when you end one early.">
       <Notice>{done}</Notice>
       <CreateForm onDone={setDone} />
       <section aria-labelledby="featured-list" className="grid gap-4">
         <h2 id="featured-list" className="text-lg font-semibold">Live and upcoming</h2>
-        {end.isError && <FormAlert error={toApiError(end.error)} />}
         {query.isPending && <LoadingRows label="Loading featured places…" rows={3} />}
         {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
         {query.data?.length === 0 && <EmptyState>No featured places are live or scheduled.</EmptyState>}
@@ -125,20 +137,26 @@ export function AdminFeaturedPage() {
                 <Cell label="Place">{placement.location?.name ?? 'Any'}</Cell>
                 <Cell label="Runs">{formatDateTime(placement.starts_at)} – {formatDateTime(placement.ends_at)}</Cell>
                 <Cell label="Label">{placement.label}</Cell>
+                <Cell label="Payment">{placement.payment_reference ?? 'None recorded'}</Cell>
                 <ActionsCell>
-                  <Button size="sm" variant="outline" className={rowButtonClass} disabled={end.isPending} onClick={() => { end.reset(); setEnding(placement) }} aria-label={`End featured place of ${placement.supplier.name}`}>End</Button>
+                  <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => { end.reset(); setEnding(placement) }} aria-label={`End featured place of ${placement.supplier.name}`}>End</Button>
                 </ActionsCell>
               </Row>
             ))}
           </DataTable>
         )}
       </section>
-      <ConfirmDialog
+      <ReasonDialog
         open={ending !== null}
         title="End featured place"
-        description={ending ? `${ending.supplier.name} leaves the featured strip now. Their normal results do not change.` : ''}
+        description={ending ? `${ending.supplier.name} leaves the featured strip now. Their normal results do not change. They are told, and they read this reason.` : ''}
+        label="Reason"
+        maxLength={500}
         confirmLabel="End now"
-        onConfirm={() => { if (ending) end.mutate(ending); setEnding(null) }}
+        destructive
+        pending={end.isPending}
+        error={end.isError ? toApiError(end.error) : null}
+        onConfirm={(reason) => ending && end.mutate({ placement: ending, reason })}
         onClose={() => setEnding(null)}
       />
     </AdminPage>

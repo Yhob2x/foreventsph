@@ -797,10 +797,10 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | POST | `/admin/subscriptions/{subscription}/end` | `reason` | `200` (→ `expired`) |
 | POST | `/admin/subscriptions/grant` | `supplier` (slug), `plan_code`, `days`, `reason` | `201` (price 0, no grace); `409 SUBSCRIPTION_EXISTS` |
 | GET | `/admin/featured?status=upcoming\|all` | — | `200 { data: Placement[] }`, businesses deleted since included. `showing` (list only): the business is public, matches the category and place, and its plan allows it; dates are not part of it |
-| POST | `/admin/featured` | `supplier` (slug), `category?`, `location?` (slugs), `starts_at`, `ends_at`, `label` (`Featured`\|`Sponsored`) | `201`; `422` unless the business is public and its plan has `featured.eligible`, or when 3 placements with the same category and place overlap, or the business already has one there |
-| POST | `/admin/featured/{placement}/end` | — | `200`. A window that has not started moves to the past, so its place is free again |
+| POST | `/admin/featured` | `supplier` (slug), `category?`, `location?` (slugs), `starts_at`, `ends_at`, `label` (`Featured`\|`Sponsored`), `reason` (5–500), `payment_reference` (4–100) or `no_payment: true` | `201`; `422` unless the business is public and its plan has `featured.eligible`, or when 3 placements with the same category and place overlap, or the business already has one there |
+| POST | `/admin/featured/{placement}/end` | `reason` (5–500, the business reads it) | `200`. A window that has not started moves to the past, so its place is free again |
 
-Payments are recorded in `subscription_payments` with an append-only `payment_transactions` ledger (charge on confirm, one row per refund). Audit actions: `payment.submitted|withdrawn|confirmed|rejected|refunded`, `subscription.replaced|cancel_requested|resumed|extended|ended|granted|past_due|cancelled|expired`, `billing.settings_updated`, `featured.created|ended`. Notices (in-app): payment confirmed or not, plan needs renewal, plan ended, plan given; they link to `/supplier/plan`.
+Payments are recorded in `subscription_payments` with an append-only `payment_transactions` ledger (charge on confirm, one row per refund). Audit actions: `payment.submitted|withdrawn|confirmed|rejected|refunded`, `subscription.replaced|cancel_requested|resumed|extended|ended|granted|past_due|cancelled|expired`, `billing.settings_updated`, `featured.created|ended`. Notices (in-app): payment confirmed or not, plan needs renewal, plan ended, plan given, featured place scheduled, featured place ended early (with the reason); they link to `/supplier/plan`. `Placement` includes `payment_reference` (`null` = none recorded). The reasons are in the audit log.
 
 **Public.** `GET /featured?category=&location=` → `200 { data: [{ label, supplier: PublicSupplier }] }`, at most 3, live now, scoped to the filters (no category filter = placements without a category). Shown in a labeled strip above organic results; organic order and membership never change (§2.2). Unknown or inactive filter → empty list.
 
@@ -837,7 +837,8 @@ All under `/api/v1/supplier/businesses/{supplier}` (`auth:sanctum`, members only
 
 ### 5.22 Best of the month — implemented (owner request 2026-12-24)
 
-- Admin (`suppliers.moderate`): `GET /api/v1/admin/monthly-rankings/{YYYY-MM}` (live or frozen list with real counts), `POST|DELETE …/items/{item}/exclude`, `POST …/publish` (`409 MONTH_NOT_ENDED`, `409 RANKING_EMPTY`), `POST …/unpublish`. Leaving out or restoring while published: `409 RANKING_PUBLISHED`. All audited.
+- Admin (`suppliers.moderate`): `GET /api/v1/admin/monthly-rankings/{YYYY-MM}` (live or frozen list with real counts), `POST …/items/{item}/exclude` (`reason`, 5–500), `DELETE …/items/{item}/exclude`, `POST …/publish` (`422 MONTH_NOT_ENDED`, `422 RANKING_EMPTY`), `POST …/unpublish` (`reason`, 5–500). Leaving out or restoring while published: `409 RANKING_PUBLISHED`. All audited.
+- Notices to suppliers (BR-316): `ranking.best_of_month` at each publish, `ranking.photo_left_out` (with the reason), `ranking.photo_restored`, `ranking.taken_down` (every supplier on the list, with the reason) and `ranking.place_lost` (a corrected list without them).
 - Public: page `/best-of/{YYYY-MM}` (published months only, else `404`), image `/best-of/{YYYY-MM}/image.png` (no session, 120 per minute, cached).
 - Ranking: appreciations created within the Asia/Manila month, top 10, at most 2 per supplier, ties to the earlier last appreciation then item id. Display only; never used for search or feed order. Tests: `MonthlyRankingApiTest`.
 

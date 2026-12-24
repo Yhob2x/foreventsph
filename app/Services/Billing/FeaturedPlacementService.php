@@ -8,8 +8,10 @@ use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
+use App\Support\LocalDate;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -18,14 +20,16 @@ use Illuminate\Validation\ValidationException;
 /**
  * Featured placements (WP-4.4, P4-7): labeled, shown above organic results, never inside them, and never a
  * change to organic order (§2.2). Only published businesses whose plan has `featured.eligible` appear.
+ * Why a place was given or ended is in audit_logs, and the business is told of both (BR-256).
  */
 class FeaturedPlacementService
 {
     public function __construct(private readonly AuditLogger $audit, private readonly EntitlementService $entitlements) {}
 
-    public function create(Supplier $supplier, ?SupplierCategory $category, ?Location $location, CarbonInterface $starts, CarbonInterface $ends, FeaturedLabel $label, User $admin): FeaturedPlacement
+    /** @param  ?string  $paymentReference  null when the place is given without a payment */
+    public function create(Supplier $supplier, ?SupplierCategory $category, ?Location $location, CarbonInterface $starts, CarbonInterface $ends, FeaturedLabel $label, User $admin, string $reason, ?string $paymentReference): FeaturedPlacement
     {
-        return DB::transaction(function () use ($supplier, $category, $location, $starts, $ends, $label, $admin) {
+        return DB::transaction(function () use ($supplier, $category, $location, $starts, $ends, $label, $admin, $reason, $paymentReference) {
             // One lock row for every scheduling decision, so two admins cannot both take the last place.
             $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
             if (! Supplier::query()->whereKey($locked->id)->publiclyEligible()->exists()) {
@@ -54,31 +58,51 @@ class FeaturedPlacementService
                 'starts_at' => $starts,
                 'ends_at' => $ends,
                 'label' => $label,
+                'payment_reference' => $paymentReference,
                 'created_by_user_id' => $admin->id,
             ]);
-            $this->audit->record('featured.created', $admin, $placement, changes: [
+            $this->audit->record('featured.created', $admin, $placement, $reason, [
                 'supplier' => $locked->slug, 'category' => $category?->slug, 'location' => $location?->slug,
                 'starts_at' => $starts->toIso8601String(), 'ends_at' => $ends->toIso8601String(), 'label' => $label->value,
+                'without_payment' => $paymentReference === null,
             ]);
+            InAppNotice::toSupplier($locked, 'featured.scheduled', 'You have a featured place',
+                "{$locked->name} is shown above the normal results {$this->describe($placement)}, labeled {$label->value}. It needs a public profile and a plan with featured placement for all of that time. Your place in the normal results does not change.", 'plan');
 
             return $placement;
         });
     }
 
-    public function end(FeaturedPlacement $placement, User $admin): FeaturedPlacement
+    /** @param  bool  $tell  false when the business itself is going away */
+    public function end(FeaturedPlacement $placement, User $admin, string $reason, bool $tell = true): FeaturedPlacement
     {
-        return DB::transaction(function () use ($placement, $admin) {
+        return DB::transaction(function () use ($placement, $admin, $reason, $tell) {
             $placement = FeaturedPlacement::query()->whereKey($placement->getKey())->lockForUpdate()->firstOrFail();
             $now = now()->startOfSecond(); // the columns hold whole seconds
             if ($placement->ends_at <= $now) {
                 return $placement;
             }
+            $started = $placement->starts_at < $now;
+            $place = $this->describe($placement); // before the window changes
             // Not started yet: the window moves to the past second, so it shows nothing, frees its place and stays valid.
-            $placement->forceFill(['starts_at' => $placement->starts_at >= $now ? $now->copy()->subSecond() : $placement->starts_at, 'ends_at' => $now])->save();
-            $this->audit->record('featured.ended', $admin, $placement);
+            $placement->forceFill(['starts_at' => $started ? $placement->starts_at : $now->copy()->subSecond(), 'ends_at' => $now])->save();
+            $this->audit->record('featured.ended', $admin, $placement, $reason);
+            if ($tell && ! $placement->supplier->trashed()) {
+                InAppNotice::toSupplier($placement->supplier, 'featured.ended', $started ? 'Your featured place ended early' : 'Your scheduled featured place was cancelled',
+                    "The place {$place} no longer shows. Reason: {$reason}", 'plan');
+            }
 
             return $placement;
         });
+    }
+
+    /** Where and when a place shows, as its business reads it. The same scope as live(). */
+    private function describe(FeaturedPlacement $placement): string
+    {
+        $scope = implode(' in ', array_filter([$placement->category?->name, $placement->location?->name]));
+        [$from, $to] = array_map(fn (CarbonInterface $at) => $at->copy()->setTimezone(LocalDate::TIMEZONE)->format('F j, Y g:i A'), [$placement->starts_at, $placement->ends_at]);
+
+        return 'in searches '.($scope === '' ? 'your business matches' : "for {$scope}").", from {$from} to {$to} (Philippine time)";
     }
 
     /**

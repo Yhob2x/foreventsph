@@ -223,6 +223,7 @@
 | BR-253 | Being featured does not imply verification or endorsement; the Verified badge still follows BR-021. | [R] | UI, Service | 4 |
 | BR-254 | Featured slots exist only for active Negros categories/locations. | [C] (§1.3) | Service | 4 |
 | BR-255 | Slot positions, count and pricing are [TBD] OD-07. | [TBD] | — | 4 |
+| BR-256 | Scheduling a featured place needs a written reason, and either a payment reference or an explicit "no payment for this place". Ending one early needs a reason. The business is told in the app of the category, place, times and label when a place is scheduled, and which place ended and why when it ends early. The reason for scheduling is for admins only. A place that ends because the business was deleted sends no notice. (O-06, 2026-12-24) | [C] | Validation, Service | 4 |
 
 ## 15. Reviews *(Phase 5)*
 
@@ -270,14 +271,14 @@
 
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
-| BR-310 | A written reason is required for: verification `needs_info`/`rejected`/`revoked`, supplier reject/unpublish/suspend, content removal, spam flags, refunds, credit and subscription adjustments. (§4.3, FR-11) | [R] | Validation | 1 |
+| BR-310 | A written reason is required for: verification `needs_info`/`rejected`/`revoked`, supplier reject/unpublish/suspend, content removal, spam flags, refunds, credit and subscription adjustments, scheduling or ending a featured place (BR-256), leaving a photo out of a month's Best of list and unpublishing a month. (§4.3, FR-11; O-06) | [R] | Validation | 1 |
 | BR-311 | Every admin action, verification decision, plan change, payment adjustment and data export writes an `audit_logs` row (actor, action, auditable type/id, redacted changes, IP hash, user agent, request id, timestamp) in the same transaction as the change. (§13, FR-11) | [R] | DB (transaction), Service | 1 |
 | BR-312 | Audit logs are append-only through the application; no admin screen edits or deletes them. Retention period for audit logs is [TBD, new]. | [R]† — audit trails must be tamper-resistant | Policy, Service | 1 |
 | BR-313 | Admin accounts are created only by a super-admin (or CLI seed), never through public signup; password sign-in only, no two-factor (owner decision 2026-12-22, confirmed 2026-12-23); a short idle timeout is required in production. (§3.1, §13) | [C] | Policy, Service | 1 |
 | BR-314 | Admin access to customer data, inquiries, messages and proposals is for moderation and support only, and is audited. (§11.3) | [R] | Policy | 1 |
 | BR-315 | Changes to `platform_settings` (caps, tolerances, grace periods) are audited. | [R] (§13) | Service | 1 |
-| BR-316 | The affected side reads the written reason of a suspension, rejection, unpublishing, photo or message removal, badge removal, ranking exclusion or account suspension, and is told of each one in the app (a suspended account at its next sign-in attempt). The reason never names the admin or who reported it. For a content report the admin writes a separate note that only admins see. Leaving a photo out of one month's Best of list is not covered. (O-05, 2026-12-24) | [C] | Service, API Resource | 2 |
-| BR-317 | The owner of a business, or the holder of a suspended account, can ask once per decision for a review. An admin undoes the decision or keeps it with an answer the person can read. Not for a removed message, nor for a rejected submission: the owner changes that and submits again. Deleting a removed photo ends its review. (O-05, 2026-12-24) | [C] | Policy, Service | 2 |
+| BR-316 | The affected side reads the written reason of a suspension, rejection, unpublishing, photo or message removal, badge removal, ranking exclusion or account suspension, and is told of each one in the app (a suspended account at its next sign-in attempt). The reason never names the admin or who reported it. For a content report the admin writes a separate note that only admins see. For a month's Best of list, the supplier of a photo is told when an admin leaves it out, with the reason, or counts it again. When a published month is taken down, every supplier on the list is told why. When the corrected list is published, every supplier on it is told their place, and one that lost its place is told so. (O-05, O-06, 2026-12-24) | [C] | Service, API Resource | 2 |
+| BR-317 | The owner of a business, or the holder of a suspended account, can ask once per decision for a review. An admin undoes the decision or keeps it with an answer the person can read. Not for a removed message, a featured place or a month's Best of list, nor for a rejected submission: the owner changes that and submits again. Deleting a removed photo ends its review. (O-05, 2026-12-24) | [C] | Policy, Service | 2 |
 
 ## 19. Accounts, roles and content honesty
 

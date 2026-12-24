@@ -105,20 +105,27 @@ class MonthlyRankingApiTest extends TestCase
         $this->appreciate($second, 1);
         $url = "/api/v1/admin/monthly-rankings/2026-12/items/{$first->ulid}/exclude";
 
-        $this->actingAs($this->admin)->postJson($url)->assertOk()->assertJsonPath('data.excluded.0.id', $first->ulid);
-        $this->actingAs($this->admin)->postJson($url)->assertOk();
+        $why = ['reason' => 'Not the supplier\'s own photo'];
+        $member = $this->memberOf($first->supplier);
+        $this->actingAs($this->admin)->postJson($url)->assertUnprocessable();
+        $this->actingAs($this->admin)->postJson($url, $why)->assertOk()->assertJsonPath('data.excluded.0.id', $first->ulid);
+        $this->actingAs($this->admin)->postJson($url, $why)->assertOk();
+        $notice = $member->notifications()->sole(); // told once, with the reason
+        $this->assertSame('ranking.photo_left_out', $notice->data['type']);
+        $this->assertStringContainsString('Reason: Not the supplier\'s own photo', $notice->data['body']);
         $this->assertSame([[1, $second->ulid, 1]], $this->ranks());
-        $this->assertSame(1, AuditLog::where('action', 'ranking.excluded')->count());
+        $this->assertSame($why['reason'], AuditLog::where('action', 'ranking.excluded')->sole()->reason);
 
         $this->actingAs($this->admin)->deleteJson($url)->assertOk()->assertJsonCount(0, 'data.excluded');
         $this->assertSame(1, AuditLog::where('action', 'ranking.restored')->count());
+        $this->assertSame(1, $member->notifications()->where('data->type', 'ranking.photo_restored')->count());
         $this->assertSame($first->ulid, $this->ranks()[0][1]);
 
         $this->actingAs($this->admin)->postJson('/api/v1/admin/monthly-rankings/2026-12/publish')->assertOk();
-        $this->actingAs($this->admin)->postJson($url)->assertStatus(409)->assertJsonPath('error.code', 'RANKING_PUBLISHED');
+        $this->actingAs($this->admin)->postJson($url, $why)->assertStatus(409)->assertJsonPath('error.code', 'RANKING_PUBLISHED');
     }
 
-    public function test_publish_freezes_notifies_once_and_unpublish_hides_the_page(): void
+    public function test_publish_freezes_and_notifies_and_unpublish_needs_a_reason_and_hides_the_page(): void
     {
         $supplier = $this->publicSupplier();
         $member = $this->memberOf($supplier);
@@ -145,13 +152,52 @@ class MonthlyRankingApiTest extends TestCase
             ->where('entries.0.rank', 1)->where('entries.0.appreciations', 2)->where('entries.0.supplier.slug', $supplier->slug));
         $this->get('/best-of/2026-12')->assertSee('Best of December 2026 — foreventsPh', false);
 
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/monthly-rankings/2026-12/unpublish')->assertOk()->assertJsonPath('data.status', 'draft');
-        $this->assertSame(1, AuditLog::where('action', 'ranking.unpublished')->count());
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/monthly-rankings/2026-12/unpublish')->assertUnprocessable();
+        $this->get('/best-of/2026-12')->assertOk();
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/monthly-rankings/2026-12/unpublish', ['reason' => 'Wrong photo on the list'])->assertOk()->assertJsonPath('data.status', 'draft');
+        $this->assertSame('Wrong photo on the list', AuditLog::where('action', 'ranking.unpublished')->sole()->reason);
         $this->get('/best-of/2026-12')->assertNotFound();
         $this->get('/best-of/2026-12/image.png')->assertNotFound();
 
         $this->actingAs($this->admin)->postJson('/api/v1/admin/monthly-rankings/2026-12/publish')->assertOk();
-        $this->assertSame(1, $member->notifications()->count());
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/monthly-rankings/2026-12/publish')->assertOk(); // already published: nobody is told again
+        $this->assertSame(2, $member->notifications()->where('data->type', 'ranking.best_of_month')->count());
+    }
+
+    public function test_a_corrected_list_tells_every_supplier_it_touches(): void
+    {
+        [$first, $second] = [$this->publicPhoto($this->publicSupplier()), $this->publicPhoto($this->publicSupplier())];
+        $this->appreciate($first, 3);
+        $this->appreciate($second, 1);
+        $members = [$this->memberOf($first->supplier), $this->memberOf($second->supplier)];
+        $base = '/api/v1/admin/monthly-rankings/2026-12';
+        $post = fn (string $path, array $data = []) => $this->actingAs($this->admin)->postJson("{$base}/{$path}", $data)->assertOk();
+        $new = function (User $member): array {
+            $titles = $member->unreadNotifications()->get()->pluck('data.title')->all();
+            $member->unreadNotifications()->update(['read_at' => now()]);
+
+            return $titles;
+        };
+
+        $post('publish');
+        $this->assertSame([['Your work is #1 in Best of December 2026'], ['Your work is #2 in Best of December 2026']], array_map($new, $members));
+
+        $post('unpublish', ['reason' => 'Wrong photo on the list']);
+        $this->assertSame('Your work was on this list. You will be told if it is published again. Reason: Wrong photo on the list',
+            $members[1]->unreadNotifications()->sole()->data['body']);
+        $this->assertSame([['Best of December 2026 was taken down'], ['Best of December 2026 was taken down']], array_map($new, $members));
+
+        $post("items/{$first->ulid}/exclude", ['reason' => 'Not their own photo']);
+        $this->assertSame([['A photo was left out of Best of December 2026'], []], array_map($new, $members));
+
+        $post('publish');
+        $this->assertSame([['Your work is no longer in Best of December 2026'], ['Your work is #1 in Best of December 2026']], array_map($new, $members));
+
+        // The one that is off the list hears nothing more about it.
+        $post('unpublish', ['reason' => 'Checked once more']);
+        $post('publish');
+        $this->assertSame([], $new($members[0]));
+        $this->assertCount(2, $new($members[1]));
     }
 
     public function test_month_that_has_not_ended_or_has_no_work_cannot_be_published(): void

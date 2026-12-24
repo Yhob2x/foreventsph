@@ -57,7 +57,7 @@ function ReasonForm({ title, description, label, shownLabel, required = true, ma
       )}
       <FormAlert error={error} />
       <DialogFooter>
-        <Button type="button" variant="outline" size="lg" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="outline" size="lg" disabled={pending} onClick={onClose}>Cancel</Button>
         <Button type="submit" size="lg" variant={destructive ? 'destructive' : 'default'} disabled={pending || missing}>
           {pending ? 'Saving…' : confirmLabel}
         </Button>
@@ -68,8 +68,9 @@ function ReasonForm({ title, description, label, shownLabel, required = true, ma
 
 /** One dialog for every admin decision that is written to the audit log with a reason. */
 export function ReasonDialog({ open, ...form }: FormProps & { open: boolean }) {
+  // It stays open while saving, so a failure is never hidden.
   return (
-    <Dialog open={open} onOpenChange={(value) => { if (!value) form.onClose() }}>
+    <Dialog open={open} onOpenChange={(value) => { if (!value && !form.pending) form.onClose() }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md"><ReasonForm {...form} /></DialogContent>
     </Dialog>
   )

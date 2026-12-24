@@ -46,6 +46,7 @@ const placementSchema = z.object({
   id: z.string(), supplier: z.object({ name: z.string(), slug: z.string() }),
   category: z.object({ name: z.string(), slug: z.string() }).nullable(), location: z.object({ name: z.string(), slug: z.string() }).nullable(),
   starts_at: z.string(), ends_at: z.string(), label: z.enum(['Featured', 'Sponsored']),
+  payment_reference: z.string().nullable(),
   // Only in the list: false when the public list leaves the business out, whatever the dates.
   showing: z.boolean().optional(),
 })
@@ -98,9 +99,9 @@ export const grantSubscription = (input: { supplier: string; plan_code: string; 
   send(api.post('/admin/subscriptions/grant', input), one(subscriptionSchema))
 
 export const listFeatured = () => send(api.get('/admin/featured'), z.object({ data: z.array(placementSchema) })).then((body) => body.data)
-export const createFeatured = (input: { supplier: string; category: string | null; location: string | null; starts_at: string; ends_at: string; label: FeaturedPlacement['label'] }) =>
+export const createFeatured = (input: { supplier: string; category: string | null; location: string | null; starts_at: string; ends_at: string; label: FeaturedPlacement['label']; reason: string; no_payment: boolean; payment_reference: string | null }) =>
   send(api.post('/admin/featured', input), one(placementSchema))
-export const endFeatured = (placementId: string) => send(api.post(`/admin/featured/${id(placementId)}/end`), one(placementSchema))
+export const endFeatured = (placementId: string, reason: string) => send(api.post(`/admin/featured/${id(placementId)}/end`, { reason }), one(placementSchema))
 
 /** "₱1,234" or "₱1,234.50": centavos only when present (lib/format/price). */
 export const peso = (value: string | null) => (value === null ? '—' : formatPeso(value) ?? '—')

@@ -268,7 +268,7 @@ describe('admin subscriptions', () => {
 describe('admin featured', () => {
   const placement: billing.FeaturedPlacement = {
     id: '01jfeat00000000000000000001', supplier: { name: shop.name, slug: shop.slug }, category: { name: 'Photography', slug: 'photography' }, location: null,
-    starts_at: '2026-12-24T02:00:00Z', ends_at: '2026-12-31T02:00:00Z', label: 'Featured',
+    starts_at: '2026-12-24T02:00:00Z', ends_at: '2026-12-31T02:00:00Z', label: 'Featured', payment_reference: 'GC-777',
   }
 
   it('says when a live placement does not show', async () => {
@@ -298,16 +298,34 @@ describe('admin featured', () => {
     await user.type(screen.getByLabelText('Starts (Manila time)'), '2026-12-24T10:00')
     await user.type(screen.getByLabelText('Ends (Manila time)'), '2026-12-31T10:00')
     await user.selectOptions(screen.getByLabelText('Label'), 'Sponsored')
+    expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled()
+    await user.type(screen.getByLabelText(/^Why this business/), 'Paid for one week')
+    await user.type(screen.getByLabelText('Payment reference'), 'GC-777')
     await user.click(screen.getByRole('button', { name: 'Schedule' }))
     expect(api.createFeatured).toHaveBeenCalledWith({
       supplier: 'bloom-studio', category: 'photography', location: null,
       starts_at: '2026-12-24T10:00:00+08:00', ends_at: '2026-12-31T10:00:00+08:00', label: 'Sponsored',
+      reason: 'Paid for one week', no_payment: false, payment_reference: 'GC-777',
     })
 
     await user.click(await screen.findByRole('button', { name: 'End featured place of Bloom Studio' }))
     const dialog = await screen.findByRole('dialog', { name: 'End featured place' })
+    await user.type(within(dialog).getByLabelText('Reason'), 'Payment returned')
     await user.click(within(dialog).getByRole('button', { name: 'End now' }))
-    expect(api.endFeatured).toHaveBeenCalledWith(placement.id)
+    expect(api.endFeatured).toHaveBeenCalledWith(placement.id, 'Payment returned')
     expect(await screen.findByText('Ended the featured place of Bloom Studio.')).toBeInTheDocument()
+  })
+
+  it('needs a payment reference unless the place is marked as given without payment', async () => {
+    const user = userEvent.setup()
+    vi.mocked(taxonomy.listTaxonomy).mockResolvedValue([])
+    vi.mocked(taxonomy.listAdminLocations).mockResolvedValue([])
+    renderRoute('/admin/featured')
+    const reference = await screen.findByLabelText('Payment reference')
+    expect(reference).toBeRequired()
+    await user.type(reference, 'GC-777')
+    await user.click(screen.getByLabelText('No payment for this place'))
+    expect(reference).toBeDisabled()
+    expect(reference).toHaveValue('')
   })
 })
