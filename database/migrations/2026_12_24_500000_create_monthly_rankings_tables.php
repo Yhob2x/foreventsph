@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('title', 120);
             // Portfolio item ids the admin left out before publishing.
             $table->json('excluded_item_ids')->nullable();
-            // Suppliers already told about this month, so publishing again does not notify twice.
+            // Suppliers last told they are on this month's list, so one that loses its place can be told too.
             $table->json('notified_supplier_ids')->nullable();
             $table->timestamp('published_at')->nullable();
             $table->foreignId('published_by_user_id')->nullable()->constrained('users')->nullOnDelete();

@@ -55,8 +55,10 @@ export const monthlyRecapKey = (month: string) => ['admin', 'monthly-recap', mon
 export async function getMonthlyRecap(month: string): Promise<MonthlyRecap> {
   try { return z.object({ data: recapSchema }).parse((await api.get(`${base(month)}/recap`)).data).data } catch (error) { throw toApiError(error) }
 }
-export const setExcluded = (month: string, itemId: string, excluded: boolean) => {
-  const url = `${base(month)}/items/${encodeURIComponent(itemId)}/exclude`
-  return call(excluded ? api.post(url) : api.delete(url))
-}
-export const publishRanking = (month: string, publish: boolean) => call(api.post(`${base(month)}/${publish ? 'publish' : 'unpublish'}`))
+const excludeUrl = (month: string, itemId: string) => `${base(month)}/items/${encodeURIComponent(itemId)}/exclude`
+/** The supplier reads the reason. */
+export const leaveOut = (month: string, itemId: string, reason: string) => call(api.post(excludeUrl(month, itemId), { reason }))
+export const restoreWork = (month: string, itemId: string) => call(api.delete(excludeUrl(month, itemId)))
+export const publishRanking = (month: string) => call(api.post(`${base(month)}/publish`))
+/** Every supplier on the list reads the reason. */
+export const unpublishRanking = (month: string, reason: string) => call(api.post(`${base(month)}/unpublish`, { reason }))

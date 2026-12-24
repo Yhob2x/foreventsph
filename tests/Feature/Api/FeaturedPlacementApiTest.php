@@ -71,7 +71,7 @@ class FeaturedPlacementApiTest extends TestCase
         $this->getJson("/api/v1/featured?category={$photography->slug}")->assertJsonCount(3, 'data');
 
         $placement = $this->actingAs($this->admin)->getJson('/api/v1/admin/featured')->assertOk()->json('data.0.id');
-        $this->actingAs($this->admin)->postJson("/api/v1/admin/featured/{$placement}/end")->assertOk();
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/featured/{$placement}/end", ['reason' => 'Test ended'])->assertOk();
         $this->getJson('/api/v1/featured?category=photography')->assertJsonCount(2, 'data');
     }
 
@@ -102,7 +102,7 @@ class FeaturedPlacementApiTest extends TestCase
         $this->travelTo(now()->startOfSecond());
         $id = $this->place($this->premium($this->publicSupplier()), ['starts_at' => now()->toIso8601String()])->assertCreated()->json('data.id');
         $this->travelTo(now()->addMilliseconds(600));
-        $this->postJson("/api/v1/admin/featured/{$id}/end")->assertOk();
+        $this->postJson("/api/v1/admin/featured/{$id}/end", ['reason' => 'Test ended'])->assertOk();
         $placement = FeaturedPlacement::query()->sole();
         $this->assertTrue($placement->ends_at->greaterThan($placement->starts_at)); // MySQL refuses an empty window
     }
@@ -121,6 +121,7 @@ class FeaturedPlacementApiTest extends TestCase
         app(SupplierProfileService::class)->delete($supplier, $this->admin);
         $this->actingAs($this->admin)->getJson('/api/v1/admin/featured')->assertOk()->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/admin/featured?status=all')->assertOk()->assertJsonCount(3, 'data')->assertJsonFragment(['name' => $supplier->name]);
+        $this->assertSame(['The business was deleted.'], AuditLog::where('action', 'featured.ended')->pluck('reason')->unique()->all());
         $this->assertSame(2, AuditLog::where('action', 'featured.ended')->count());
         // Both places, now and in 10 days, are free again.
         $this->place($waiting, $long)->assertCreated();
@@ -170,6 +171,46 @@ class FeaturedPlacementApiTest extends TestCase
         $this->assertSame($before, $queries());
     }
 
+    public function test_a_place_needs_a_reason_and_a_payment_reference_or_an_explicit_no_payment(): void
+    {
+        $supplier = $this->premium($this->publicSupplier());
+        $this->place($supplier, ['reason' => ''])->assertUnprocessable()->assertJsonValidationErrors('reason', 'error.details');
+        $this->place($supplier, ['no_payment' => false])->assertUnprocessable()->assertJsonValidationErrors('payment_reference', 'error.details');
+        $this->place($supplier, ['payment_reference' => 'GC-12345'])->assertUnprocessable()->assertJsonValidationErrors('payment_reference', 'error.details');
+        $this->assertSame(0, FeaturedPlacement::count());
+
+        $this->place($supplier, ['no_payment' => false, 'payment_reference' => 'GC-12345', 'reason' => 'Paid for one week'])->assertCreated()
+            ->assertJsonPath('data.payment_reference', 'GC-12345');
+        $this->place($supplier, ['category' => 'photography', 'reason' => 'Launch gift'])->assertCreated()->assertJsonPath('data.payment_reference', null);
+        $logs = AuditLog::where('action', 'featured.created')->orderBy('id')->get();
+        $this->assertSame(['Paid for one week', 'Launch gift'], $logs->pluck('reason')->all());
+        $this->assertSame([false, true], $logs->pluck('changes.without_payment')->all());
+    }
+
+    public function test_the_business_is_told_when_it_is_featured_and_why_a_place_ended(): void
+    {
+        $this->travelTo('2026-12-24 04:00:00');
+        $supplier = $this->premium($this->publicSupplier(attributes: ['name' => 'Alpha Studio']));
+        $member = $this->memberOf($supplier);
+        $live = $this->place($supplier, ['category' => 'photography', 'reason' => 'Private admin note'])->assertCreated()->json('data.id');
+        $later = $this->place($supplier, ['starts_at' => now()->addDays(10)->toIso8601String(), 'ends_at' => now()->addDays(12)->toIso8601String()])->assertCreated()->json('data.id');
+
+        $notice = $member->notifications()->where('data->type', 'featured.scheduled')->get()->pluck('data.body')->first(fn ($body) => str_contains($body, 'December 24, 2026'));
+        $photography = SupplierCategory::where('slug', 'photography')->sole()->name;
+        $this->assertStringContainsString("in searches for {$photography}, from December 24, 2026 11:59 AM to December 31, 2026 12:00 PM (Philippine time), labeled Featured", $notice);
+        $this->assertStringNotContainsString('Private admin note', $member->notifications()->get()->toJson());
+
+        $this->postJson("/api/v1/admin/featured/{$live}/end")->assertUnprocessable();
+        $this->postJson("/api/v1/admin/featured/{$live}/end", ['reason' => 'The payment was returned'])->assertOk();
+        $this->postJson("/api/v1/admin/featured/{$live}/end", ['reason' => 'Pressed twice'])->assertOk();
+        $this->postJson("/api/v1/admin/featured/{$later}/end", ['reason' => 'You asked for another week'])->assertOk();
+        $this->assertEqualsCanonicalizing([
+            ['Your featured place ended early', "The place in searches for {$photography}, from December 24, 2026 11:59 AM to December 31, 2026 12:00 PM (Philippine time) no longer shows. Reason: The payment was returned"],
+            ['Your scheduled featured place was cancelled', 'The place in searches your business matches, from January 3, 2027 12:00 PM to January 5, 2027 12:00 PM (Philippine time) no longer shows. Reason: You asked for another week'],
+        ], $member->notifications()->where('data->type', 'featured.ended')->get()->map(fn ($n) => [$n->data['title'], $n->data['body']])->all());
+        $this->assertSame(2, AuditLog::where('action', 'featured.ended')->whereNotNull('reason')->count());
+    }
+
     private function premium(Supplier $supplier): Supplier
     {
         app(SubscriptionService::class)->grant($supplier, SubscriptionPlan::where('code', 'premium')->sole(), $this->admin, 30, 'Test plan');
@@ -180,7 +221,7 @@ class FeaturedPlacementApiTest extends TestCase
     private function place(Supplier $supplier, array $overrides = [])
     {
         return $this->actingAs($this->admin)->postJson('/api/v1/admin/featured', [
-            'supplier' => $supplier->slug, 'starts_at' => now()->subMinute()->toIso8601String(), 'ends_at' => now()->addDays(7)->toIso8601String(), ...$overrides,
+            'supplier' => $supplier->slug, 'starts_at' => now()->subMinute()->toIso8601String(), 'ends_at' => now()->addDays(7)->toIso8601String(), 'reason' => 'Test place', 'no_payment' => true, ...$overrides,
         ]);
     }
 }

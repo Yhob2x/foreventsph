@@ -152,17 +152,22 @@ class MonthlyRankingService
         ];
     }
 
-    public function exclude(string $month, PortfolioItem $item, User $admin, bool $excluded): MonthlyRanking
+    /** Leaves a photo out (with a reason its supplier reads) or counts it again. The supplier is told of both. */
+    public function exclude(string $month, PortfolioItem $item, User $admin, bool $excluded, ?string $reason = null): MonthlyRanking
     {
-        return DB::transaction(function () use ($month, $item, $admin, $excluded) {
+        return DB::transaction(function () use ($month, $item, $admin, $excluded, $reason) {
             $ranking = $this->lockedRanking($month);
             $this->assertDraft($ranking);
             $ids = collect($ranking->excluded_item_ids ?? []);
             if ($ids->contains($item->id) !== $excluded) {
                 $ranking->excluded_item_ids = ($excluded ? $ids->push($item->id) : $ids->reject(fn ($id) => $id === $item->id))->values()->all();
                 $ranking->save();
-                $this->audit->record($excluded ? 'ranking.excluded' : 'ranking.restored', $admin, $ranking,
-                    changes: ['month' => $month, 'portfolio_item_id' => $item->id, 'supplier_id' => $item->supplier_id]);
+                $this->audit->record($excluded ? 'ranking.excluded' : 'ranking.restored', $admin, $ranking, $reason,
+                    ['month' => $month, 'portfolio_item_id' => $item->id, 'supplier_id' => $item->supplier_id]);
+                $photo = $item->caption ? "Your photo “{$item->caption}”" : 'One of your photos';
+                $excluded
+                    ? $this->tell($item->supplier_id, 'ranking.photo_left_out', "A photo was left out of {$ranking->title}", "{$photo} does not count for this list. Reason: {$reason}")
+                    : $this->tell($item->supplier_id, 'ranking.photo_restored', "A photo counts again for {$ranking->title}", "{$photo} can appear in this list again.");
             }
 
             return $ranking;
@@ -200,13 +205,17 @@ class MonthlyRankingService
         });
     }
 
-    public function unpublish(string $month, User $admin): ?MonthlyRanking
+    /** Takes a published month down, and tells every supplier on the list why. */
+    public function unpublish(string $month, User $admin, string $reason): ?MonthlyRanking
     {
-        return DB::transaction(function () use ($month, $admin) {
+        return DB::transaction(function () use ($month, $admin, $reason) {
             $ranking = MonthlyRanking::query()->where('month', $month)->lockForUpdate()->first();
             if ($ranking?->published_at !== null) {
                 $ranking->forceFill(['published_at' => null])->save();
-                $this->audit->record('ranking.unpublished', $admin, $ranking, changes: ['month' => $month]);
+                $this->audit->record('ranking.unpublished', $admin, $ranking, $reason, ['month' => $month]);
+                foreach ($ranking->entries()->distinct()->pluck('supplier_id') as $supplierId) {
+                    $this->tell($supplierId, 'ranking.taken_down', "{$ranking->title} was taken down", "Your work was on this list. You will be told if it is published again. Reason: {$reason}");
+                }
             }
 
             return $ranking;
@@ -243,22 +252,33 @@ class MonthlyRankingService
         return substr(md5(MonthlyRankingCard::VERSION.'|'.$ranking->published_at?->toIso8601String()), 0, 12);
     }
 
-    /** Each ranked supplier's active members, once per month however often it is published (best rank named). */
+    /**
+     * Tells each ranked supplier's active members their best rank. `notified_supplier_ids` holds the suppliers last told
+     * they are on the list, so one that lost its place in a corrected list is told too (O-06).
+     */
     private function notify(MonthlyRanking $ranking, Collection $entries): void
     {
         $notified = collect($ranking->notified_supplier_ids ?? []);
         $link = '/best-of/'.$ranking->month;
         foreach ($entries->groupBy(fn (array $entry) => $entry['item']->supplier_id) as $supplierId => $places) {
-            if ($notified->contains($supplierId)) {
-                continue;
-            }
             $rank = $places->min('rank');
             $members = Supplier::query()->find($supplierId)?->members()->wherePivotNotNull('accepted_at')->where('users.status', UserStatus::Active)->get() ?? collect();
             Notification::send($members, new InAppNotice('ranking.best_of_month', "Your work is #{$rank} in {$ranking->title}",
-                'Ranked by appreciations from foreventsPh members. Share the list with your clients.', $link));
-            $notified->push($supplierId);
+                ($notified->contains($supplierId) ? 'The list is published again. ' : '').'Ranked by appreciations from foreventsPh members. Share the list with your clients.', $link));
         }
-        $ranking->forceFill(['notified_supplier_ids' => $notified->values()->all()])->save();
+        $listed = $entries->map(fn (array $entry) => $entry['item']->supplier_id)->unique();
+        foreach ($notified->diff($listed) as $supplierId) {
+            $this->tell($supplierId, 'ranking.place_lost', "Your work is no longer in {$ranking->title}", 'The corrected list is published without it.');
+        }
+        $ranking->forceFill(['notified_supplier_ids' => $listed->values()->all()])->save();
+    }
+
+    private function tell(int $supplierId, string $type, string $title, string $body): void
+    {
+        $supplier = Supplier::query()->find($supplierId); // null once the business is deleted
+        if ($supplier !== null) {
+            InAppNotice::toSupplier($supplier, $type, $title, $body, 'portfolio');
+        }
     }
 
     private function lockedRanking(string $month): MonthlyRanking

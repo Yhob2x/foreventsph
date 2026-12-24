@@ -8,7 +8,7 @@ import { renderWithQueryClient } from '../support/render-with-providers'
 
 vi.mock('@/lib/admin/monthly-ranking-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/monthly-ranking-api')>()),
-  getMonthlyRanking: vi.fn(), setExcluded: vi.fn(), publishRanking: vi.fn(), getMonthlyRecap: vi.fn(),
+  getMonthlyRanking: vi.fn(), leaveOut: vi.fn(), restoreWork: vi.fn(), publishRanking: vi.fn(), unpublishRanking: vi.fn(), getMonthlyRecap: vi.fn(),
 }))
 
 const api = vi.mocked(rankingApi)
@@ -31,7 +31,9 @@ const published: rankingApi.MonthlyRanking = {
 describe('Admin Best of the month', () => {
   beforeEach(() => {
     api.getMonthlyRanking.mockReset().mockResolvedValue(draft)
-    api.setExcluded.mockReset().mockResolvedValue({ ...draft, entries: [{ ...entries[1], rank: 1 }], excluded: [{ id: entries[0].id, caption: 'Garden wedding', supplier: 'Lens Studio' }] })
+    api.leaveOut.mockReset().mockResolvedValue({ ...draft, entries: [{ ...entries[1], rank: 1 }], excluded: [{ id: entries[0].id, caption: 'Garden wedding', supplier: 'Lens Studio' }] })
+    api.restoreWork.mockReset().mockResolvedValue(draft)
+    api.unpublishRanking.mockReset().mockResolvedValue(draft)
     api.publishRanking.mockReset().mockResolvedValue(published)
     api.getMonthlyRecap.mockReset().mockResolvedValue({ month: '2026-11', best_of: null, leaders: [], caption: '' })
   })
@@ -44,11 +46,14 @@ describe('Admin Best of the month', () => {
     expect(within(list).getByText('1 appreciation this month')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Leave out work by Lens Studio ranked 1' }))
-    expect(api.setExcluded).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), entries[0].id, true)
+    const dialog = await screen.findByRole('dialog', { name: 'Leave this work out' })
+    expect(within(dialog).getByRole('button', { name: 'Leave out' })).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Reason'), 'Not their own photo')
+    await user.click(within(dialog).getByRole('button', { name: 'Leave out' }))
+    expect(api.leaveOut).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), entries[0].id, 'Not their own photo')
     const left = (await screen.findByRole('heading', { name: 'Left out' })).closest('section')!
-    api.setExcluded.mockResolvedValue(draft)
     await user.click(within(left).getByRole('button', { name: 'Restore' }))
-    expect(api.setExcluded).toHaveBeenLastCalledWith(expect.any(String), entries[0].id, false)
+    expect(api.restoreWork).toHaveBeenCalledWith(expect.any(String), entries[0].id)
   })
 
   it('publishes, then offers the share actions and unpublish', async () => {
@@ -56,7 +61,7 @@ describe('Admin Best of the month', () => {
     renderWithQueryClient(<AdminBestOfMonthPage />)
     expect(screen.queryByRole('link', { name: 'Share on Facebook' })).toBeNull()
     await user.click(await screen.findByRole('button', { name: 'Publish' }))
-    expect(api.publishRanking).toHaveBeenCalledWith(expect.any(String), true)
+    expect(api.publishRanking).toHaveBeenCalledWith(expect.any(String))
     // The recap kit is built from the published list, so it loads again.
     await waitFor(() => expect(api.getMonthlyRecap).toHaveBeenCalledTimes(2))
 
@@ -69,9 +74,13 @@ describe('Admin Best of the month', () => {
     expect(writeText).toHaveBeenCalledWith(`${url}?ref=share-bestof`)
     expect(await screen.findByRole('status')).toHaveTextContent('Link copied')
 
-    api.publishRanking.mockResolvedValue(draft)
     await user.click(screen.getByRole('button', { name: 'Unpublish' }))
-    expect(api.publishRanking).toHaveBeenLastCalledWith(expect.any(String), false)
+    const dialog = await screen.findByRole('dialog', { name: 'Unpublish this month' })
+    expect(api.unpublishRanking).not.toHaveBeenCalled()
+    await user.type(within(dialog).getByLabelText('Reason'), 'Wrong photo on the list')
+    await user.click(within(dialog).getByRole('button', { name: 'Unpublish' }))
+    expect(api.unpublishRanking).toHaveBeenCalledWith(expect.any(String), 'Wrong photo on the list')
+    expect(await screen.findByRole('button', { name: 'Publish' })).toBeEnabled()
   })
 
   it('offers the monthly recap kit: pictures and a caption with real names and links to copy', async () => {

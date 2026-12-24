@@ -279,7 +279,7 @@ class SupplierProfileService
             SubscriptionPayment::query()->where('supplier_id', $supplier->id)->where('status', PaymentStatus::Pending)->update(['status' => PaymentStatus::Void]);
             // Its featured places and spotlight picks end too, so they do not block a place for others.
             FeaturedPlacement::query()->where('supplier_id', $supplier->id)->where('ends_at', '>', now())->get()
-                ->each(fn (FeaturedPlacement $placement) => $this->featured->end($placement, $user));
+                ->each(fn (FeaturedPlacement $placement) => $this->featured->end($placement, $user, 'The business was deleted.', tell: false));
             EditorialPick::query()->where('supplier_id', $supplier->id)->where('ends_at', '>', now())->get()
                 ->each(fn (EditorialPick $pick) => $this->spotlight->end($pick, $user, 'The business was deleted.'));
             $supplier->delete();

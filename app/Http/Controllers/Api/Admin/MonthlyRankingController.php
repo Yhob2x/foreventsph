@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 
 /**
  * "Best of the month" for admins: live preview with real counts, exclude or restore a photo, publish and
- * unpublish. Every change is audited by the service.
+ * unpublish. Every change is audited by the service, and the suppliers it affects are told (BR-316).
  */
 class MonthlyRankingController extends Controller
 {
@@ -25,7 +25,7 @@ class MonthlyRankingController extends Controller
 
     public function exclude(Request $request, string $month, PortfolioItem $item): JsonResponse
     {
-        $this->rankings->exclude($this->valid($month), $item, $request->user(), true);
+        $this->rankings->exclude($this->valid($month), $item, $request->user(), true, $this->reason($request));
 
         return $this->state($month);
     }
@@ -46,7 +46,7 @@ class MonthlyRankingController extends Controller
 
     public function unpublish(Request $request, string $month): JsonResponse
     {
-        $this->rankings->unpublish($this->valid($month), $request->user());
+        $this->rankings->unpublish($this->valid($month), $request->user(), $this->reason($request));
 
         return $this->state($month);
     }
@@ -116,6 +116,12 @@ class MonthlyRankingController extends Controller
             'leaders' => $leaders,
             'caption' => trim(implode("\n", $lines)),
         ]]);
+    }
+
+    /** Suppliers read this reason. */
+    private function reason(Request $request): string
+    {
+        return $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']])['reason'];
     }
 
     /** Checked here, not by a route pattern, so a bad month still meets the admin checks first. */

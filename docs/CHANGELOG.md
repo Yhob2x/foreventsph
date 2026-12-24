@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Reasons for featured places and Best of the month (branch `placement-reasons`)
+
+- **O-06 (owner decision, BR-256):** scheduling a featured place needs a written reason, and a payment reference or the choice "No payment for this place". Ending one early needs a reason. The Featured page lists the payment reference. Places scheduled before this change show "None recorded".
+- **O-06 (BR-310, BR-316):** leaving a photo out of a month's Best of list, and unpublishing a month, need a reason. Counting a photo again does not.
+- **Suppliers are told in the app:** when they get a featured place and why one ended early; when a photo is left out or counted again; and when a published month is taken down, published again, or published again without them. Before, a published list could change without a word. Suppliers read the reasons, except the one for scheduling a featured place, which only admins see.
+- **After pulling:** `php artisan migrate` (one new column, `featured_placements.payment_reference`), then `npm run build`.
+
 ## 2026-12-24 - Limits after a downgrade (branch `downgrade-limits`)
 
 - **O-04 (owner decision, BR-062):** when a plan ends or its limit is lowered, service areas over the limit are hidden like photos. Customers do not find the business in those places, and event requests from there are not sent to it. Nothing is deleted; they come back on upgrade, or when the supplier removes another place. The base town stays first, then the places added first.
