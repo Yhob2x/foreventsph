@@ -1,5 +1,23 @@
 # Testing report
 
+2026-12-24, full-system quality audit: branch `full-system-quality`. Windows, PHP 8.4.28.
+
+| Check | Command | Result |
+|---|---|---|
+| PHP on SQLite | `php artisan test` (as PHPUnit in four parts) | 737 passed |
+| PHP on MySQL 8.0.46 | The same with `DB_CONNECTION=mysql` on a throwaway server | 737 passed |
+| Migrations on MySQL 8 | All 74 up, down and up again | Pass |
+| Frontend | `npx vitest run` | 566 passed |
+| Browser (Edge, 1440 and 360 px) | `npm run build`, `npm run test:e2e` in four parts, each with its own server and database | 117 passed, 1 skipped on desktop on purpose |
+| Style, lint, types, build | `vendor/bin/pint --test`, `npm run lint`, `npm run typecheck`, `npm run build` | Pass |
+| Screenshots | 49 pages at 1440, 820 and 390 px, synthetic data | No sideways scroll, no script errors |
+| Parallel requests on MySQL 8 | 14 customer messages with 20 already sent; 12 guest inquiries from one address; 9 supplier messages with status changes | Exactly 10 and 5 accepted, the rest refused with 429; no deadlock |
+| Known vulnerabilities | `composer audit`, `npm audit --omit=dev` | None. `npm audit` with build tools: 4 moderate |
+
+Before the audit: 700 PHP, 466 frontend and 117 browser tests passed. Not tested: see section 5 of `2026-12-24-full-system-quality-audit.md`.
+
+## Release round, 2026-12-23
+
 2026-12-23, release round: the code of `main` after the second fresh-eyes round plus findings 79 to 81. Windows, from a copy on an SSD.
 
 | Check | Command | Result |
