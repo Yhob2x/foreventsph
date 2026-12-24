@@ -17,5 +17,6 @@ enum LeadMatchReason: string
     case Entitlement = 'entitlement';
     case AlreadyHolding = 'already_holding';
     case LeadCap = 'lead_cap';       // the supplier's monthly cap
+    case SameOwner = 'same_owner';   // another business of this owner has the place (BR-160)
     case CapReached = 'cap_reached'; // this category already has N suppliers
 }

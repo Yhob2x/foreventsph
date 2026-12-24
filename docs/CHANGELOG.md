@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - One lead per owner (branch `one-lead-per-owner`)
+
+- **O-08 (owner decision, BR-160):** one person may still own several businesses in the same category, but for each requested service only one of them receives an event request. Before, three businesses of one owner could take three of the five places. The place goes to the owner's highest-ranked business that is under its monthly cap; the places this frees go to other owners.
+- Businesses of one owner with different services each still get their own lead. Sharing an editor does not matter, only the owner does.
+- **Suppliers** who own more than one business read this on the Leads page. **Admins** see "Another business of the same owner has this request" as the reason in the request's list of matched suppliers.
+- Leads already sent stay. No migration; after pulling: `npm run build`.
+
 ## 2026-12-24 - Plans and refunds need a super admin (branch `finance-permissions`)
 
 - **O-07 (owner decision, BR-237):** only a super admin changes plans, prices, limits, the payment instructions and the grace days, records a refund, and gives, changes, extends or ends a plan by hand. Before, every admin could. This is what blueprint §3.1 already said about plans.
