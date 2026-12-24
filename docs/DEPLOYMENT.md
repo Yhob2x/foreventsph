@@ -429,11 +429,11 @@ realpath_cache_ttl = 600
 
   | User | Privileges | Used by |
   |---|---|---|
-  | `foreventsph_app@localhost` | `SELECT, INSERT, UPDATE, DELETE` on `foreventsph.*` | Runtime `.env` |
-  | `foreventsph_migrate@localhost` | above + `CREATE, ALTER, DROP, INDEX, REFERENCES, CREATE TEMPORARY TABLES, LOCK TABLES` on `foreventsph.*` | Deploy step `migrate --force` only (passed via `DB_USERNAME`/`DB_PASSWORD` env for that one command) |
+  | `foreventsph_app@localhost` | `SELECT, INSERT, UPDATE, DELETE` on each table, but only `SELECT, INSERT` on `audit_logs` (BR-312). Nothing on `foreventsph.*`. Written by `database/production/app-user-grants.sql` | Runtime `.env` |
+  | `foreventsph_migrate@localhost` | `SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, CREATE TEMPORARY TABLES, LOCK TABLES` on `foreventsph.*` | Deploy step `migrate --force` only (passed via `DB_USERNAME`/`DB_PASSWORD` env for that one command) |
   | `foreventsph_backup@localhost` | `SELECT, SHOW VIEW, TRIGGER, EVENT, LOCK TABLES` on `foreventsph.*`, plus `PROCESS` globally (or dump with `--no-tablespaces`) | Nightly backup |
 
-  If splitting the runtime and migration users causes friction, a single app user limited to `foreventsph.*` is the acceptable minimum. Never use root, and never grant global privileges.
+  Run `app-user-grants.sql` again after every migration that adds a table; without it the app cannot read the new table. The runtime and migration users must stay separate: one user with rights on `foreventsph.*` could rewrite the audit log. Never use root, and never grant global privileges.
 - Staging uses its own database and users, ideally on its own VPS.
 
 ### 4.8 Queue worker (systemd)
@@ -545,6 +545,8 @@ Run from `/var/www/foreventsph-api` as `deploy`:
    - the release's migrations were reviewed;
    - the backup from step 4 succeeded;
    - the owner approved this deploy.
+
+   If a migration added a table, run `database/production/app-user-grants.sql` right after it (§4.7).
 
    **Destructive** migrations (dropping or renaming columns or tables, data rewrites) need **separate explicit owner approval**. Prefer backward-compatible "expand → deploy → contract" migrations so the old release keeps working until the symlink switches. For a change that is not backward-compatible, wrap it in `php artisan down --retry=60` … `php artisan up`.
 6. **Warm caches** (they are written into the release's own `bootstrap/cache`):

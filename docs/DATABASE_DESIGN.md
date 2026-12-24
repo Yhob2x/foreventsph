@@ -1427,7 +1427,7 @@ Columns: `id CHAR(36) PK` (UUID), `type VARCHAR(255)`, `notifiable_type VARCHAR(
 | created_at | TIMESTAMP | no | CURRENT_TIMESTAMP | Append-only, no `updated_at` |
 
 **Indexes.** `(auditable_type, auditable_id, created_at)`, `(actor_user_id, created_at)`, `(action, created_at)`.
-**Constraints (app).** Insert-only. No update or delete routes, and [R] the production DB user for the app has no `UPDATE`/`DELETE` grants on this table if feasible. **Soft delete: no.** **Retention [TBD]** (legal review, OD-11).
+**Constraints (app).** Insert-only. No update or delete routes, and [R] the production DB user for the app has no `UPDATE`/`DELETE` grants on this table (`database/production/app-user-grants.sql`). **Soft delete: no.** **Retention [TBD]** (legal review, OD-11).
 
 #### `content_reports`: Phase 1 (targets added per phase)
 **Purpose.** Report-and-takedown queue (stolen images, impersonation, abusive messages, reviews).
