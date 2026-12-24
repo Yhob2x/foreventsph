@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Done in code (2026-12-25).** The owner's check with real data is open (`progress/HANDOFF.md` step 0z) |
+| Status | **Done (2026-12-25).** Owner check passed; what the data confirms is in `progress/HANDOFF.md` step 0z |
 | Decision record | `docs/adr/ADR-0008-event-planner.md` |
 | Audits | `docs/audit/2026-12-25-event-planner-security-audit.md`, `docs/audit/2026-12-25-event-planner-ux-audit.md` |
 | API and data | `docs/API_DOCUMENTATION.md` §5.26, `docs/DATABASE_DESIGN.md` §4.8 and §6.12, `docs/BUSINESS_RULES.md` §20 |
@@ -80,7 +80,7 @@ Moodboards (ADR-0005), the name "Plan an event", the recommendation score, worki
 
 ## 8. Not checked
 
-- Real customers and suppliers (working rule 10).
+- With real accounts: an inquiry sent from a plan, an invite, and "Use this plan". The owner check left no trace of an inquiry sent from a plan, an invite or a used plan.
 - The Google sign-in round trip when opening an invite.
 - A real phone, Safari, Firefox, and a real screen reader.
 - The reminder at its scheduled time, and the CSV download through a browser. Both are tested on the server.
