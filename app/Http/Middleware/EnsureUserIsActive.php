@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
  * does not keep it alive.
  *
  * Signing out gives the account a new remember token. Sessions that began with the old one end here, so signing out on
- * one device ends the sign-in on all of them.
+ * one device ends the sign-in on all of them. A new password does the same for an admin.
  */
 class EnsureUserIsActive
 {
@@ -39,7 +39,7 @@ class EnsureUserIsActive
 
     private static function signIn(User $user): string
     {
-        return hash('sha256', (string) $user->getRememberToken());
+        return hash('sha256', $user->getRememberToken().$user->getAuthPassword());
     }
 
     private static function sessionEnded(Request $request, User $user): bool

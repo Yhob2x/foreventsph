@@ -327,7 +327,7 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 | POST | `/login` (Fortify) | `email`, `password` | `200` `{ data: Me }`; session id regenerated. There is no "remember me": the sign-in ends with the session, or after 30 minutes without a request (then `401`). **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
 | POST | `/logout` (Fortify) | — | `204`; session invalidated, CSRF token regenerated. The account's other sessions get `401` at their next request | `401` |
 | POST | `/forgot-password` (Fortify) | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
-| POST | `/reset-password` (Fortify) | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset` | `422` (invalid/expired token on `email`) |
+| POST | `/reset-password` (Fortify) | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset`. The account's open sessions get `401` at their next request | `422` (invalid/expired token on `email`) |
 | POST | `/auth/email/verification-notification` | — | `202` `{ message }` (`200` if already verified) | `401`, `403 ACCOUNT_SUSPENDED`, `429` |
 | GET | `/auth/email/verify/{user}/{hash}` | signed query (`expires`, `signature`) | `200` `{ message, already_verified }`; no session needed | `403` (bad signature or hash), `404` |
 | GET | `/me` | — | `200` `{ data: Me }` | `401`, `403 ACCOUNT_SUSPENDED` |

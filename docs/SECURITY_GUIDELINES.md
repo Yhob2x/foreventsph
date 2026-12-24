@@ -115,7 +115,7 @@ Sanctum stateful requests require the `X-XSRF-TOKEN` header matching the encrypt
 
 ### 3.10 Session protection
 
-`HttpOnly`, `Secure`, `SameSite=Lax` cookies; `SESSION_LIFETIME` 120 minutes (30 minutes for admins, `EnsureUserIsActive`); database or Redis session driver in staging/production (`.env.example` notes this); `SESSION_ENCRYPT=true` recommended in production when sessions hold anything beyond ids [R]; session id regenerated on login; all sessions revoked on suspension. Google sign-ins are remembered for 30 days (`config/auth.php`). Signing out on one device ends the sign-in on all of them (`EnsureUserIsActive`, 2026-12-25). Revoking open sessions on password reset is not implemented; an admin session ends after 30 idle minutes.
+`HttpOnly`, `Secure`, `SameSite=Lax` cookies; `SESSION_LIFETIME` 120 minutes (30 minutes for admins, `EnsureUserIsActive`); database or Redis session driver in staging/production (`.env.example` notes this); `SESSION_ENCRYPT=true` recommended in production when sessions hold anything beyond ids [R]; session id regenerated on login; all sessions revoked on suspension. Google sign-ins are remembered for 30 days (`config/auth.php`). Signing out on one device ends the sign-in on all of them (`EnsureUserIsActive`, 2026-12-25). A password reset also ends every open session of that admin: Sanctum refuses the API calls, `EnsureUserIsActive` the pages.
 
 ### 3.11 Secrets management
 

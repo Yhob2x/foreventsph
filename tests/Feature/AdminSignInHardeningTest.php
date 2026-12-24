@@ -137,6 +137,31 @@ class AdminSignInHardeningTest extends TestCase
         }
     }
 
+    public function test_a_password_reset_ends_every_open_session_of_that_admin(): void
+    {
+        $this->signIn()->assertOk();
+        $this->nextRequest()->getJson('/api/v1/me')->assertOk();
+        $elsewhere = session()->all();
+        session()->flush();
+
+        // Reset from another browser, which is not signed in.
+        $this->nextRequest()->postJson('/reset-password', [
+            'token' => Password::createToken($this->admin), 'email' => 'admin@example.test',
+            'password' => 'a-brand-new-password', 'password_confirmation' => 'a-brand-new-password',
+        ])->assertOk();
+        $this->signIn('a-brand-new-password')->assertOk();
+        $this->nextRequest()->getJson('/api/v1/me')->assertOk();
+
+        // The old session, opening a page first or calling the API first.
+        session()->flush();
+        session()->put($elsewhere);
+        $this->nextRequest()->get('/admin/users')->assertRedirect('/admin/users');
+        $this->nextRequest()->get('/admin/users')->assertRedirect('/admin/login?redirect=%2Fadmin%2Fusers');
+        session()->flush();
+        session()->put($elsewhere);
+        $this->nextRequest()->getJson('/api/v1/admin/audit-logs')->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHENTICATED');
+    }
+
     public function test_a_new_password_needs_12_characters(): void
     {
         $reset = fn (string $password) => $this->postJson('/reset-password', [
