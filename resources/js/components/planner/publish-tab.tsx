@@ -96,7 +96,7 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">Other people can use it as the start of their own plan. They get a copy: nobody can change yours.</p>
       <div className="mt-4 max-w-prose rounded-lg bg-muted p-4 text-sm">
         <p className="font-semibold">Always shared</p>
-        <p>The plan name, theme, description, town, number of guests, checklist and milestones. Dates are shown as "3 months before", not as your event date.</p>
+        <p>The plan name, theme, style, colors, description, town, number of guests, checklist and milestones. Dates are shown as "3 months before", not as your event date.</p>
         <p className="mt-2 font-semibold">Never shared</p>
         <p>Your account, email and event date, the people in the plan, notes, actual costs, payments, quotations, supplier statuses, inquiries and messages.</p>
         <p className="mt-1">If you or someone in this plan has a business on foreventsPh, that business is left out too.</p>

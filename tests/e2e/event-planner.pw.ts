@@ -33,7 +33,12 @@ test('E2E-19 (WP-6.1) event planner: plan, invite, publish, approve, copy, custo
   await page.getByLabel(/guests/i).first().fill('120')
   await fits(page)
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByLabel('Theme').fill('Rustic garden')
+  await page.getByLabel('Theme (optional)').fill('Rustic garden')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await fits(page)
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByRole('heading', { name: 'Check your plan' })).toBeVisible()
+  await fits(page)
   await page.getByRole('button', { name: 'Create plan', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
   const plan = new URL(page.url()).pathname

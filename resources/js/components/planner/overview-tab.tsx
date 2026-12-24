@@ -1,13 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import type { ReactNode } from 'react'
+import { ColorSwatches } from '@/components/event-plans/color-swatches'
+import { SETTING_LABEL } from '@/components/event-plans/plan-labels'
 import { TaskMeta } from '@/components/planner/checklist-tab'
 import { manilaToday } from '@/components/planner/event-form'
 import { activityText, ASK_FIRST, countdown, inquiryLine, planDate, planTime, startingPrice, SUPPLIER_STATUS_LABEL } from '@/components/planner/plan-text'
 import { Progress, type PlanTabProps } from '@/components/planner/tab-header'
+import { FadeImage } from '@/components/public/fade-image'
 import { SkeletonText } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { eventPlanKeys, getPlanRecommendations, type Plan } from '@/lib/event-plans'
+import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { peso } from '@/lib/format/price'
 
 const ROWS = 5
@@ -79,6 +83,10 @@ export function OverviewTab({ plan, canEdit, isFreshCopy }: PlanTabProps & { isF
   const overdue = byDate.filter((task) => task.due_date && task.due_date < today)
   const next = byDate.filter((task) => !overdue.includes(task))
   const { budget } = plan
+  const cover = plan.inspirations.find((entry) => entry.photo?.url)?.photo
+  const about = [
+    ['Venue', plan.venue_name], ['Theme', plan.theme], ['Style', plan.style], ['Setting', plan.setting && SETTING_LABEL[plan.setting]],
+  ].filter((row): row is [string, string] => !!row[1])
   const taskList = (tasks: typeof open) => (
     <ul className="divide-y divide-border">{tasks.slice(0, ROWS).map((task) => <li key={task.id} className="py-2"><p className="break-words">{task.title}</p><TaskMeta task={task} /></li>)}</ul>
   )
@@ -86,6 +94,12 @@ export function OverviewTab({ plan, canEdit, isFreshCopy }: PlanTabProps & { isF
   return (
     <div>
       {isFreshCopy && <CopiedPanel plan={plan} />}
+      {cover && (
+        <figure className="mb-6">
+          <FadeImage src={cover.url ?? undefined} srcSet={cover.srcset ?? undefined} sizes={IMAGE_SIZES.viewer} alt={cover.alt_text || cover.caption || `Work by ${cover.supplier.name}`} decoding="async" className="h-40 w-full rounded-lg object-cover sm:h-56" />
+          <figcaption><Link href={`/suppliers/${cover.supplier.slug}`} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">Photo by {cover.supplier.name}</Link></figcaption>
+        </figure>
+      )}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <Card title="Progress" href={`${base}/checklist`} link="Open checklist"><Progress {...plan.progress} /></Card>
         <Card title="Countdown" href={`${base}/timeline`} link="Open timeline">
@@ -115,6 +129,12 @@ export function OverviewTab({ plan, canEdit, isFreshCopy }: PlanTabProps & { isF
             </ul>
           )}
         </Card>
+        {(about.length > 0 || plan.colors.length > 0) && (
+          <Card title="Your event" href={canEdit ? `${base}/settings` : undefined} link="Change">
+            <dl className="text-sm">{about.map(([label, value]) => <Fact key={label} label={label} value={value} />)}</dl>
+            {plan.colors.length > 0 && <div className="mt-2"><ColorSwatches colors={plan.colors} /></div>}
+          </Card>
+        )}
         <Suggested plan={plan} />
         <Card title="Recent activity">
           {plan.activities.length === 0 ? <p className="text-sm text-muted-foreground">Nothing yet.</p> : (

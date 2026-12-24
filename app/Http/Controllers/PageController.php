@@ -17,7 +17,6 @@ use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
 use App\Services\EventPlans\EventPlanSnapshot;
-use App\Services\EventPlans\EventPlanStarter;
 use App\Services\Rankings\MonthlyRankingService;
 use App\Services\Rankings\SupplierRankingService;
 use App\Services\Suppliers\ShareCardService;
@@ -121,7 +120,7 @@ class PageController extends Controller
     public function newEventPlan(): Response
     {
         return Inertia::render('account-plan-new', [
-            'eventTypes' => EventType::query()->active()->whereIn('slug', EventPlanStarter::types())->get(['slug', 'name'])->map->only(['slug', 'name'])->all(),
+            'eventTypes' => EventType::query()->active()->orderBy('sort_order')->orderBy('name')->get(['slug', 'name'])->map->only(['slug', 'name'])->all(),
         ]);
     }
 

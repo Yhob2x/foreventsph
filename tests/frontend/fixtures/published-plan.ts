@@ -14,7 +14,7 @@ export function createPlanCard(overrides: Partial<PublishedPlanCard> = {}): Publ
 export function createPublishedPlan(overrides: Partial<PublishedPlan> = {}): PublishedPlan {
   return {
     ...createPlanCard(),
-    description: 'Simple and green.',
+    description: 'Simple and green.', style: 'Boho', setting: 'outdoor', colors: ['#aabbcc'],
     tasks: [
       { category: 'Venue', title: 'Book the venue', supplier_category: null, days_before: 270 },
       { category: 'Venue', title: 'Visit the venue', supplier_category: null, days_before: null },

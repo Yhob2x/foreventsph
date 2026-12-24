@@ -8,6 +8,7 @@ use App\Models\EventPlanMember;
 use App\Models\EventType;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
+use App\Models\SupplierCategory;
 use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Services\Billing\SubscriptionService;
@@ -47,6 +48,60 @@ class EventPlanApiTest extends TestCase
         }
     }
 
+    public function test_every_event_type_starts_with_lists_that_fit_it(): void
+    {
+        $this->actingAs($this->customer);
+        $services = SupplierCategory::query()->where('is_active', true)->pluck('slug')->all();
+        foreach (EventType::query()->active()->pluck('slug') as $type) {
+            $starter = EventPlanStarter::for($type);
+            $this->assertSame([], array_values(array_diff(array_filter([...array_column($starter['tasks'], 3), ...array_column($starter['budget'], 1)]), $services)), $type);
+            $this->postJson('/api/v1/me/event-plans', ['request_key' => (string) Str::uuid(), 'title' => $type, 'event_type' => $type])->assertCreated()
+                ->assertJsonPath('data.event_type.slug', $type)->assertJsonCount(count($starter['tasks']), 'data.tasks')->assertJsonCount(count($starter['budget']), 'data.budget.items');
+        }
+        $this->assertSame(EventPlanStarter::for('other'), EventPlanStarter::for('reunion')); // a type an admin adds later
+    }
+
+    public function test_a_plan_starts_with_the_services_and_checklist_the_person_chose(): void
+    {
+        $body = fn (array $more) => $more + ['request_key' => (string) Str::uuid(), 'title' => 'Party', 'event_type' => 'birthday'];
+        $url = '/api/v1/me/event-plans';
+        $made = $this->actingAs($this->customer)->postJson($url, $body(['services' => ['catering', 'videography'], 'checklist' => 'services']))->assertCreated()->json('data');
+        // Videography is not in the birthday lists, so it gets its own task and budget line.
+        $this->assertSame(['catering', 'videography'], array_map(fn ($task) => $task['supplier_category']['slug'], $made['tasks']));
+        $this->assertEqualsCanonicalizing(['catering', 'videography'], array_values(array_filter(array_map(fn ($item) => $item['supplier_category']['slug'] ?? null, $made['budget']['items']))));
+        $this->postJson($url, $body(['checklist' => 'empty', 'services' => ['catering']]))->assertCreated()
+            ->assertJsonCount(0, 'data.tasks')->assertJsonCount(0, 'data.milestones')->assertJsonCount(0, 'data.budget.items');
+        $this->postJson($url, $body(['services' => ['nothing'], 'checklist' => 'some']))->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['services.0', 'checklist']]]);
+    }
+
+    public function test_venue_and_style_are_saved_and_checked(): void
+    {
+        $plan = $this->plan(['venue_name' => 'Lola Ana garden', 'is_budget_flexible' => true]);
+        $style = ['style' => 'Boho', 'setting' => 'outdoor', 'colors' => ['#aabbcc', '#112233']];
+        $this->patchJson($this->on($plan), $style)->assertOk()->assertJsonPath('data.venue_name', 'Lola Ana garden')->assertJsonPath('data.is_budget_flexible', true)
+            ->assertJsonPath('data.colors', $style['colors'])->assertJsonPath('data.setting', 'outdoor');
+        $this->patchJson($this->on($plan), ['setting' => 'space', 'colors' => ['red;background:url(x)']])->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['setting', 'colors.0']]]);
+        $this->patchJson($this->on($plan), ['colors' => ['a' => '#aabbcc']])->assertUnprocessable();
+
+        // A shared plan shows the style, never the venue or that the budget is flexible.
+        $slug = $this->published($plan)->slug;
+        $public = $this->getJson("/api/v1/event-plans/{$slug}")->assertOk()->assertJsonPath('data.colors', $style['colors'])->assertJsonPath('data.style', 'Boho');
+        $this->assertStringNotContainsString('Lola Ana', $public->getContent());
+        $this->assertArrayNotHasKey('is_budget_flexible', $public->json('data'));
+        $copy = $this->copyPlan($this->published($plan), $this->user('customer', 'copier@example.test'))->assertCreated();
+        $copy->assertJsonPath('data.colors', $style['colors'])->assertJsonPath('data.setting', 'outdoor')->assertJsonPath('data.venue_name', null);
+    }
+
+    public function test_a_link_on_the_inspiration_board_is_a_web_address_and_stays_private(): void
+    {
+        $plan = $this->plan();
+        $url = $this->on($plan, '/inspirations');
+        $this->postJson($url, ['title' => 'Bad', 'link_url' => 'javascript:alert(1)'])->assertUnprocessable();
+        $this->postJson($url, ['title' => 'Arch', 'link_url' => 'https://example.com/arch', 'supplier_category' => 'event-styling-florists'])->assertCreated()
+            ->assertJsonPath('data.inspirations.0.link_url', 'https://example.com/arch')->assertJsonPath('data.inspirations.0.supplier_category.slug', 'event-styling-florists');
+        $this->assertStringNotContainsString('example.com/arch', $this->getJson('/api/v1/event-plans/'.$this->published($plan)->slug)->assertOk()->getContent());
+    }
+
     public function test_the_same_request_makes_one_plan(): void
     {
         $body = ['request_key' => (string) Str::uuid(), 'title' => 'Once', 'event_type' => 'wedding'];
@@ -59,7 +114,7 @@ class EventPlanApiTest extends TestCase
     {
         $url = '/api/v1/me/event-plans';
         $this->postJson($url, [])->assertUnauthorized();
-        $this->actingAs($this->customer)->postJson($url, ['title' => 'x', 'event_type' => 'birthday', 'event_date' => '2020-01-01', 'location' => 'negros-occidental', 'budget_total' => '10.999', 'guest_count' => 0])
+        $this->actingAs($this->customer)->postJson($url, ['title' => 'x', 'event_type' => 'no-such-type', 'event_date' => '2020-01-01', 'location' => 'negros-occidental', 'budget_total' => '10.999', 'guest_count' => 0])
             ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['request_key', 'title', 'event_type', 'event_date', 'location', 'budget_total', 'guest_count']]]);
         $supplier = $this->member($this->supplier('Studio'), 'studio@example.test');
         $this->actingAs($supplier)->postJson($url, ['request_key' => (string) Str::uuid(), 'title' => 'Mine', 'event_type' => 'wedding'])->assertForbidden();

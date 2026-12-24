@@ -3,6 +3,7 @@ import { PlusIcon } from 'dafyn'
 import { useState } from 'react'
 import { ItemDialog } from '@/components/planner/item-dialog'
 import { Empty, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
+import { useServiceOptions } from '@/components/planner/use-service-options'
 import { FadeImage } from '@/components/public/fade-image'
 import { Button } from '@/components/ui/button'
 import { addPlanItem, removePlanItem, updatePlanItem, type PlanInspiration } from '@/lib/event-plans'
@@ -13,6 +14,7 @@ const NO_GROUP = 'Everything else'
 export function InspirationTab({ plan, canEdit, change }: PlanTabProps) {
   const [open, setOpen] = useState<PlanInspiration | 'new' | null>(null)
   const item = open === 'new' ? null : open
+  const services = useServiceOptions(item?.supplier_category)
   const names = [...new Set(plan.inspirations.map((entry) => entry.group).filter((name) => name !== null))]
   const groups = [...names, null].map((name) => ({ name: name ?? NO_GROUP, entries: plan.inspirations.filter((entry) => entry.group === name) })).filter((group) => group.entries.length > 0)
 
@@ -44,6 +46,8 @@ export function InspirationTab({ plan, canEdit, change }: PlanTabProps) {
                     {entry.photo && <Link href={`/suppliers/${entry.photo.supplier.slug}`} className="mt-1 flex min-h-11 w-fit items-center text-sm text-muted-foreground underline-offset-4 hover:underline"><span className="break-words">Photo by {entry.photo.supplier.name}</span></Link>}
                     {entry.is_photo && entry.title && <p className="text-sm font-medium break-words">{entry.title}</p>}
                     {entry.notes && <p className="mt-1 text-sm break-words whitespace-pre-line text-muted-foreground">{entry.notes}</p>}
+                    {entry.link_url && <a href={entry.link_url} target="_blank" rel="noopener noreferrer nofollow" className="flex min-h-11 w-fit max-w-full items-center text-sm font-semibold underline"><span className="truncate">{new URL(entry.link_url).hostname}</span><span className="sr-only"> (opens in a new tab)</span></a>}
+                    {entry.supplier_category && <p><Link href={`/categories/${entry.supplier_category.slug}`} className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">Find {entry.supplier_category.name}</Link></p>}
                     {canEdit && <Button type="button" variant="ghost" className="-ml-3 h-11 px-3" aria-label={`Edit ${entry.title ?? (entry.photo ? `photo by ${entry.photo.supplier.name}` : 'photo')}`} onClick={() => setOpen(entry)}>Edit</Button>}
                   </li>
                 ))}
@@ -60,6 +64,8 @@ export function InspirationTab({ plan, canEdit, change }: PlanTabProps) {
           fields={[
             { name: 'title', label: item?.is_photo ? 'Title (optional)' : 'Your idea', value: item?.title, required: !item?.is_photo, maxLength: 150 },
             { name: 'group', label: 'Group (optional)', value: item?.group, maxLength: 60, suggestions: [...new Set([...names, 'Colors', 'Flowers', 'Venue', 'Attire', 'Cake'])] },
+            { name: 'link_url', label: 'Link (optional)', value: item?.link_url, maxLength: 500, hint: 'A page or photo you found elsewhere. Only people in this plan see it.' },
+            { name: 'supplier_category', label: 'Service it is about', type: 'select', value: item?.supplier_category?.slug, options: services },
             { name: 'notes', label: 'Notes (optional)', type: 'textarea', value: item?.notes, maxLength: 2000 },
           ]}
           onSubmit={(values) => item

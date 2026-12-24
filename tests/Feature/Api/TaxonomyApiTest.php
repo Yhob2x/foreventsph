@@ -107,7 +107,7 @@ class TaxonomyApiTest extends TestCase
 
         $slugs = collect($this->getJson('/api/v1/event-types')->assertOk()->json('data'))->pluck('slug');
 
-        $this->assertCount(6, $slugs);
+        $this->assertCount(7, $slugs);
         $this->assertNotContains('wedding', $slugs);
     }
 

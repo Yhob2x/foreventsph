@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { useId, type ReactNode } from 'react'
-import { daysBeforeLabel } from '@/components/event-plans/plan-labels'
+import { ColorSwatches } from '@/components/event-plans/color-swatches'
+import { daysBeforeLabel, SETTING_LABEL } from '@/components/event-plans/plan-labels'
 import { FadeImage } from '@/components/public/fade-image'
 import { SupplierCard } from '@/components/public/supplier-card'
 import type { PlanContent, PlanPhoto } from '@/lib/event-plans'
@@ -55,9 +56,12 @@ export function PlanContentView({ content, level = 2 }: { content: PlanContent; 
         </figure>
       )}
       {content.description && <p className="max-w-prose break-words whitespace-pre-line">{content.description}</p>}
-      {(content.theme || content.guest_count !== null || budget) && (
+      {(content.theme || content.style || content.setting || content.colors.length > 0 || content.guest_count !== null || budget) && (
         <dl className="grid gap-4 sm:grid-cols-3">
           {content.theme && <Fact label="Theme">{content.theme}</Fact>}
+          {content.style && <Fact label="Style">{content.style}</Fact>}
+          {content.setting && <Fact label="Setting">{SETTING_LABEL[content.setting]}</Fact>}
+          {content.colors.length > 0 && <Fact label="Colors"><ColorSwatches colors={content.colors} /></Fact>}
           {content.guest_count !== null && <Fact label="Guests">{content.guest_count.toLocaleString('en-PH')}</Fact>}
           {budget && <Fact label="Planned budget">{budget}</Fact>}
         </dl>

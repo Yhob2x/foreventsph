@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { activityText, countdown, moveInGroup } from '@/components/planner/plan-text'
 import * as authApi from '@/lib/auth/api'
 import { ApiError } from '@/lib/api'
 import * as plans from '@/lib/event-plans'
+import * as taxonomy from '@/lib/taxonomy/public'
 import { createPlan, createPlanSummary, PLAN_ID } from '../fixtures/event-plan'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -97,7 +98,7 @@ describe('New plan', () => {
   it('stays on the first step without a name', async () => {
     renderRoute('/account/plans/new')
     await userEvent.click(await screen.findByRole('button', { name: 'Next' }))
-    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 5')).toBeInTheDocument()
   })
 
   it('keeps what was typed between steps and after an error, and retries with the same key', async () => {
@@ -113,16 +114,46 @@ describe('New plan', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.clear(screen.getByLabelText(/guests/i))
     await user.type(screen.getByLabelText(/guests/i), '500')
-    await user.click(screen.getByRole('button', { name: 'Next' }))
+    for (let i = 0; i < 3; i++) await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.click(screen.getByRole('button', { name: 'Create plan' }))
     // Back on the step that holds the wrong value, with the value still there.
     expect(await screen.findByText('Too many guests.')).toBeVisible()
-    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument()
-    expect(screen.getByLabelText(/guests/i)).toHaveValue(500)
+    expect(screen.getByText('Step 2 of 5')).toBeInTheDocument()
+    expect(screen.getByLabelText('Guests')).toHaveValue(500)
     await user.click(screen.getByRole('button', { name: 'Create plan now' }))
     await waitFor(() => expect(plans.createPlan).toHaveBeenCalledTimes(2))
     const [first, second] = vi.mocked(plans.createPlan).mock.calls.map(([input]) => input.request_key)
     expect(second).toBe(first)
+  })
+
+  it('takes the style, services and checklist, and shows everything before making the plan', async () => {
+    vi.mocked(taxonomy.listCategories).mockResolvedValue([{ slug: 'catering', name: 'Catering', description: null, icon_key: null, published_supplier_count: 0 }])
+    vi.mocked(plans.createPlan).mockResolvedValue(createPlan())
+    const { user } = await open()
+    const next = () => user.click(screen.getByRole('button', { name: 'Next' }))
+    await next()
+    await user.type(screen.getByLabelText('Venue (optional)'), 'Lola’s garden')
+    await user.click(screen.getByRole('checkbox', { name: 'The budget is flexible' }))
+    await next()
+    await user.type(screen.getByLabelText('Theme (optional)'), 'Sunset')
+    await user.selectOptions(screen.getByLabelText('Indoor or outdoor'), 'outdoor')
+    await user.click(screen.getByRole('button', { name: 'Add color' }))
+    await user.click(screen.getByRole('button', { name: 'Add color' }))
+    fireEvent.input(screen.getByLabelText('Color 2'), { target: { value: '#aabbcc' } })
+    await user.click(screen.getByRole('button', { name: 'Remove color 1' }))
+    await next()
+    await user.click(screen.getByRole('checkbox', { name: 'Catering' }))
+    await user.click(screen.getByRole('radio', { name: /Only the tasks for finding suppliers/ }))
+    await next()
+    expect(screen.getByRole('heading', { name: 'Check your plan' })).toHaveFocus()
+    expect(screen.getByText('Sunset, Outdoor, 1 color')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Change venue' }))
+    expect(screen.getByLabelText('Venue (optional)')).toHaveValue('Lola’s garden')
+    await user.click(screen.getByRole('button', { name: 'Create plan now' }))
+    await waitFor(() => expect(plans.createPlan).toHaveBeenCalled())
+    expect(vi.mocked(plans.createPlan).mock.calls[0][0]).toMatchObject({
+      venue_name: 'Lola’s garden', is_budget_flexible: true, theme: 'Sunset', style: null, setting: 'outdoor', colors: ['#aabbcc'], services: ['catering'], checklist: 'services',
+    })
   })
 
   it('adds the supplier the person came from, and says so when that fails', async () => {

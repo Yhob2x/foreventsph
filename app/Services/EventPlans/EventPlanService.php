@@ -2,6 +2,7 @@
 
 namespace App\Services\EventPlans;
 
+use App\Enums\EventPlanMilestoneKind;
 use App\Enums\EventPlanSupplierStatus;
 use App\Enums\PortfolioItemType;
 use App\Exceptions\ApiException;
@@ -51,7 +52,7 @@ class EventPlanService
             $plan = new EventPlan;
             $plan->forceFill(['owner_user_id' => $owner->id, 'request_key' => $data['request_key']] + $this->columns($data))->save();
 
-            $starter = EventPlanStarter::for($data['event_type']);
+            $starter = $this->starter($data);
             $categories = SupplierCategory::query()->pluck('id', 'slug');
             $today = LocalDate::now();
             foreach ($starter['tasks'] as $i => [$group, $title, $days, $category]) {
@@ -74,6 +75,29 @@ class EventPlanService
 
             return $plan;
         });
+    }
+
+    /**
+     * The starter lists as chosen, plus a task and a budget line for each picked service the lists do not mention.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{tasks: list<array{string, string, int, ?string}>, milestones: list<array{EventPlanMilestoneKind, string, int}>, budget: list<array{string, ?string}>}
+     */
+    private function starter(array $data): array
+    {
+        $checklist = $data['checklist'] ?? 'full';
+        $starter = EventPlanStarter::chosen($data['event_type'], $checklist, $data['services'] ?? null);
+        if ($checklist !== 'empty') {
+            $missing = array_diff($data['services'] ?? [], array_column($starter['tasks'], 3));
+            foreach (SupplierCategory::query()->whereIn('slug', $missing)->orderBy('sort_order')->get() as $category) {
+                $starter['tasks'][] = ['Other services', "Look for a supplier: {$category->name}", 60, $category->slug];
+                if (! in_array($category->slug, array_column($starter['budget'], 1), true)) {
+                    $starter['budget'][] = [$category->name, $category->slug];
+                }
+            }
+        }
+
+        return $starter;
     }
 
     /**
@@ -310,7 +334,7 @@ class EventPlanService
      */
     private function columns(array $data): array
     {
-        $columns = Arr::only($data, ['title', 'theme', 'description', 'event_date', 'is_date_confirmed', 'guest_count', 'budget_total']);
+        $columns = Arr::only($data, ['title', 'theme', 'style', 'setting', 'colors', 'description', 'event_date', 'is_date_confirmed', 'venue_name', 'guest_count', 'budget_total', 'is_budget_flexible']);
         if (array_key_exists('event_date', $data) && $data['event_date'] === null) {
             $columns['is_date_confirmed'] = false;
         }

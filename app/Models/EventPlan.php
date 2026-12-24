@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EventPlanRole;
+use App\Enums\EventPlanSetting;
 use App\Models\Concerns\HasPublicUlid;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,6 +28,9 @@ class EventPlan extends Model
             'is_date_confirmed' => 'boolean',
             'guest_count' => 'integer',
             'budget_total' => 'decimal:2',
+            'is_budget_flexible' => 'boolean',
+            'setting' => EventPlanSetting::class,
+            'colors' => 'array',
         ];
     }
 

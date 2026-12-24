@@ -3,8 +3,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
-import { EventFields, Field } from '@/components/planner/event-fields'
-import { fieldErrors, readEventFields, useFocusError } from '@/components/planner/event-form'
+import { EventFields, Field, PrivateFields } from '@/components/planner/event-fields'
+import { fieldErrors, readEventFields, readPrivateFields, readStyleFields, useFocusError } from '@/components/planner/event-form'
+import { StyleFields } from '@/components/planner/style-fields'
 import { TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { Button } from '@/components/ui/button'
 import { leaveFreely, useLeaveWarning } from '@/hooks/use-leave-warning'
@@ -15,8 +16,9 @@ export function SettingsTab({ plan, change }: PlanTabProps) {
   const client = useQueryClient()
   const [asking, setAsking] = useState(false)
   const current: Omit<PlanDetails, 'event_type'> = {
-    title: plan.title, theme: plan.theme, description: plan.description, event_date: plan.event_date, is_date_confirmed: plan.is_date_confirmed,
+    title: plan.title, theme: plan.theme, style: plan.style, setting: plan.setting, colors: plan.colors, description: plan.description, event_date: plan.event_date, is_date_confirmed: plan.is_date_confirmed,
     location: plan.location?.slug ?? null, guest_count: plan.guest_count, budget_total: plan.budget_total?.replace(/\.00$/, '') ?? null,
+    venue_name: plan.venue_name, is_budget_flexible: plan.is_budget_flexible,
   }
   const save = useMutation({ mutationFn: (input: Partial<PlanDetails>) => change.save(() => updatePlan(plan.id, input), 'Plan saved.') })
   const remove = useMutation({
@@ -39,9 +41,9 @@ export function SettingsTab({ plan, change }: PlanTabProps) {
     if (save.isPending) return
     const form = new FormData(event.currentTarget)
     const text = (key: string) => String(form.get(key) ?? '').trim() || null
-    const next = { title: text('title') ?? '', theme: text('theme'), description: text('description'), ...readEventFields(form), is_date_confirmed: form.has('is_date_confirmed') }
+    const next = { title: text('title') ?? '', description: text('description'), ...readEventFields(form), ...readPrivateFields(form), ...readStyleFields(form) }
     // Only what changed, so someone else's edit of another box is kept.
-    const input = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== current[key as keyof typeof current]))
+    const input = Object.fromEntries(Object.entries(next).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(current[key as keyof typeof current])))
     save.mutate(input, { onSuccess: () => setDirty(false) })
   }
 
@@ -51,8 +53,8 @@ export function SettingsTab({ plan, change }: PlanTabProps) {
       <form ref={formRef} onSubmit={submit} onChange={() => setDirty(true)} className="mt-6 grid gap-5">
         <Field id="plan-title" label="Plan name" error={errors.title}>{(props) => <input {...props} name="title" required minLength={2} maxLength={150} defaultValue={plan.title} />}</Field>
         <EventFields idPrefix="plan" defaults={current} errors={errors} />
-        <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="is_date_confirmed" defaultChecked={plan.is_date_confirmed} className="size-5 accent-primary" /> The event date is confirmed</label>
-        <Field id="plan-theme" label="Theme (optional)" error={errors.theme}>{(props) => <input {...props} name="theme" maxLength={100} defaultValue={plan.theme ?? ''} />}</Field>
+        <PrivateFields idPrefix="plan" defaults={current} errors={errors} />
+        <StyleFields idPrefix="plan" defaults={current} errors={errors} onEdit={() => setDirty(true)} />
         <Field id="plan-description" label="Description (optional)" error={errors.description}>{(props) => <textarea {...props} name="description" rows={4} maxLength={2000} defaultValue={plan.description ?? ''} />}</Field>
         {error && Object.keys(errors).length === 0 && <FormAlert error={error} />}
         <div><Button type="submit" size="lg" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save changes'}</Button></div>

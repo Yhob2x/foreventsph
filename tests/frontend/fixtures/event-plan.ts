@@ -27,7 +27,7 @@ export const createPlanSupplier = (overrides: Partial<PlanSupplier> = {}): PlanS
 export function createPlan(overrides: Partial<Plan> = {}): Plan {
   return {
     ...createPlanSummary(),
-    description: null,
+    description: null, style: null, setting: null, colors: [], venue_name: null, is_budget_flexible: false,
     tasks: [
       createTask('t1', 'Book the venue', { due_date: '2020-01-05' }),
       createTask('t2', 'Visit the venue', { completed_at: '2026-12-20T08:00:00+08:00' }),
@@ -39,7 +39,7 @@ export function createPlan(overrides: Partial<Plan> = {}): Plan {
       planned: '90000.00', unplanned: '110000.00', is_overplanned: false, actual: '95000.00', remaining: '105000.00', is_overspent: false,
     },
     suppliers: [createPlanSupplier()],
-    inspirations: [{ id: 'i1', title: 'Long table', group: 'Reception', notes: null, is_photo: false, photo: null }],
+    inspirations: [{ id: 'i1', title: 'Long table', group: 'Reception', notes: null, link_url: null, supplier_category: null, is_photo: false, photo: null }],
     people: [
       { id: null, user: 'u1', name: 'Bea Santos', role: 'owner', pending: false },
       { id: 'p2', user: 'u2', name: 'Ana Reyes', role: 'editor', pending: false },

@@ -33,7 +33,7 @@ class EventPlanResource extends JsonResource
 {
     public const WITH = [
         'eventType', 'location', 'owner', 'members.user', 'tasks.supplierCategory', 'tasks.assignee', 'budgetItems.supplierCategory',
-        'milestones', 'planSuppliers.supplierCategory', 'inspirations', 'template', 'sourceTemplate',
+        'milestones', 'planSuppliers.supplierCategory', 'inspirations.supplierCategory', 'template', 'sourceTemplate',
     ];
 
     /** @return array<string, mixed> */
@@ -46,6 +46,11 @@ class EventPlanResource extends JsonResource
 
         return self::summary($plan, $role) + [
             'description' => $plan->description,
+            'style' => $plan->style,
+            'setting' => $plan->setting?->value,
+            'colors' => $plan->colors ?? [],
+            'venue_name' => $plan->venue_name,
+            'is_budget_flexible' => $plan->is_budget_flexible,
             'tasks' => $plan->tasks->map(fn (EventPlanTask $task) => [
                 'id' => $task->ulid,
                 'category' => $task->category,
@@ -228,6 +233,8 @@ class EventPlanResource extends JsonResource
             'title' => $entry->title,
             'group' => $entry->group_name,
             'notes' => $entry->notes,
+            'link_url' => $entry->link_url,
+            'supplier_category' => self::category($entry->supplierCategory),
             'is_photo' => $entry->portfolio_item_id !== null,
             'photo' => $photos->get($entry->portfolio_item_id), // null when the photo is no longer public
         ])->all();

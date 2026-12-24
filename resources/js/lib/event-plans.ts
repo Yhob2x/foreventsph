@@ -17,6 +17,7 @@ const photoSchema = z.object({
 /** Mirror the enums of the same name in App\Enums. */
 export const planSupplierStatuses = ['suggested', 'shortlisted', 'contacted', 'quoted', 'selected', 'rejected', 'unavailable'] as const
 export const milestoneKinds = ['milestone', 'supplier_deadline', 'payment', 'follow_up'] as const
+export const planSettings = ['indoor', 'outdoor', 'both'] as const
 export const paymentStatuses = ['unpaid', 'partial', 'paid'] as const
 const publicationState = z.enum(['private', 'unlisted', 'public', 'hidden'])
 
@@ -92,6 +93,8 @@ const inspirationSchema = z.object({
   title: z.string().nullable(),
   group: z.string().nullable(),
   notes: z.string().nullable(),
+  link_url: z.string().nullable(),
+  supplier_category: named.nullable(),
   is_photo: z.boolean(),
   /** null for an idea in words, and for a photo that is no longer public. */
   photo: photoSchema.nullable(),
@@ -108,8 +111,14 @@ const personSchema = z.object({
   expires_at: z.string().nullable().optional(),
 })
 
+/** How the event looks; also part of a published plan. */
+const styleShape = { style: z.string().nullable(), setting: z.enum(planSettings).nullable(), colors: z.array(z.string()) }
+
 const planSchema = planSummarySchema.extend({
   description: z.string().nullable(),
+  ...styleShape,
+  venue_name: z.string().nullable(),
+  is_budget_flexible: z.boolean(),
   tasks: z.array(taskSchema),
   milestones: z.array(milestoneSchema),
   budget: z.object({
@@ -147,6 +156,7 @@ export const planContentSchema = z.object({
   title: z.string(),
   creator_name: z.string(),
   theme: z.string().nullable(),
+  ...styleShape,
   description: z.string().nullable(),
   guest_count: z.number().nullable(),
   budget_total: z.string().nullable(),
@@ -213,18 +223,25 @@ export type PlanDetails = {
   title: string
   event_type: string
   theme: string | null
+  style: string | null
+  setting: (typeof planSettings)[number] | null
+  colors: string[]
   description: string | null
   event_date: string | null
   is_date_confirmed: boolean
   location: string | null
   guest_count: number | null
   budget_total: string | null
+  venue_name: string | null
+  is_budget_flexible: boolean
 }
+/** What a new plan starts with. `services` left out means all of them. */
+export type PlanStart = { checklist: 'full' | 'services' | 'empty'; services: string[] }
 export type PlanItemInput = {
   tasks: Partial<{ title: string; category: string; supplier_category: string | null; notes: string | null; due_date: string | null; assignee: string | null; completed: boolean }>
   'budget-items': Partial<{ name: string; supplier_category: string | null; planned_amount: string | null; actual_amount: string | null; payment_status: (typeof paymentStatuses)[number]; quote_notes: string | null }>
   milestones: Partial<{ title: string; kind: (typeof milestoneKinds)[number]; notes: string | null; due_date: string | null; is_confirmed: boolean; completed: boolean }>
-  inspirations: Partial<{ photo: string; title: string | null; group: string | null; notes: string | null }>
+  inspirations: Partial<{ photo: string; title: string | null; group: string | null; notes: string | null; link_url: string | null; supplier_category: string | null }>
 }
 export type PublishChoices = { creator_name: string; include_budget: boolean; include_suppliers: boolean; include_inspiration: boolean; cover?: string | null }
 export type CopyPlanInput = { request_key: string; title: string } & Partial<Pick<PlanDetails, 'event_date' | 'location' | 'guest_count' | 'budget_total'>>
@@ -259,7 +276,7 @@ const at = (...parts: string[]) => parts.map(part => `/${encodeURIComponent(part
 export const listMyPlans = (page = 1) => call(planIndexSchema, 'get', '/me/event-plans', undefined, { page })
 export const getPlan = (id: string) => plan('get', at(id))
 /** The same request_key always answers with the same plan, so a retry never makes a second one. */
-export const createPlan = (input: { request_key: string; title: string; event_type: string } & Partial<PlanDetails>) => plan('post', '', input)
+export const createPlan = (input: { request_key: string; title: string; event_type: string } & Partial<PlanDetails & PlanStart>) => plan('post', '', input)
 export const updatePlan = (id: string, input: Partial<PlanDetails>) => plan('patch', at(id), input)
 export const deletePlan = async (id: string): Promise<void> => { await call(nothing, 'delete', `/me/event-plans${at(id)}`) }
 

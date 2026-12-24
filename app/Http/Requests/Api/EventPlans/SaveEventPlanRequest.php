@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Api\EventPlans;
 
+use App\Enums\EventPlanSetting;
 use App\Enums\LocationType;
 use App\Models\EventPlan;
-use App\Services\EventPlans\EventPlanStarter;
 use App\Support\LocalDate;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
@@ -25,10 +25,22 @@ class SaveEventPlanRequest extends FormRequest
     {
         $creating = $this->isMethod('POST');
 
-        return ($creating ? ['request_key' => ['required', 'uuid']] : []) + [
+        return ($creating ? [
+            'request_key' => ['required', 'uuid'],
+            // What the starter lists should hold: all of it, the services only, or nothing.
+            'checklist' => ['sometimes', Rule::in(['full', 'services', 'empty'])],
+            'services' => ['sometimes', 'array', 'max:30'],
+            'services.*' => ['required', 'string', 'distinct', Rule::exists('supplier_categories', 'slug')->where('is_active', true)],
+        ] : []) + [
             'title' => [$creating ? 'required' : 'sometimes', 'string', 'min:2', 'max:150'],
-            'event_type' => [$creating ? 'required' : 'sometimes', 'string', Rule::in(EventPlanStarter::types()), Rule::exists('event_types', 'slug')->where('is_active', true)],
+            'event_type' => [$creating ? 'required' : 'sometimes', 'string', Rule::exists('event_types', 'slug')->where('is_active', true)],
             'theme' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'style' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'setting' => ['sometimes', 'nullable', Rule::enum(EventPlanSetting::class)],
+            'colors' => ['sometimes', 'nullable', 'array', 'list', 'max:6'],
+            'colors.*' => ['required', 'string', 'distinct', 'regex:/\A#[0-9a-f]{6}\z/'],
+            'venue_name' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'is_budget_flexible' => ['sometimes', 'boolean'],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ] + self::eventRules($this->route('plan'));
     }
@@ -71,7 +83,10 @@ class SaveEventPlanRequest extends FormRequest
             'title.string' => 'Give your plan a name.',
             'title.min' => 'Give your plan a name of at least 2 letters.',
             'budget_total.max' => 'Enter a smaller amount.',
-            'event_type.in' => 'Planning is open for weddings first. Other event types follow.',
+            'event_type.exists' => 'Choose an event type from the list.',
+            'colors.max' => 'Choose up to 6 colors.',
+            'colors.*.distinct' => 'You chose the same color twice.',
+            'colors.*.regex' => 'Choose a color from the color box.',
             'location.exists' => 'Choose a town or city in Negros.',
             'budget_total.decimal' => 'Enter an amount in pesos with at most 2 decimals.',
         ];

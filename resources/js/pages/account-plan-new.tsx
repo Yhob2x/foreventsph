@@ -5,8 +5,11 @@ import { flushSync } from 'react-dom'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
-import { EventFields, Field } from '@/components/planner/event-fields'
-import { fieldErrors, readEventFields, useFocusError } from '@/components/planner/event-form'
+import { SETTING_LABEL } from '@/components/event-plans/plan-labels'
+import { EventFields, Field, PrivateFields } from '@/components/planner/event-fields'
+import { fieldErrors, readEventFields, readPrivateFields, readStyleFields, useFocusError } from '@/components/planner/event-form'
+import { planDate } from '@/components/planner/plan-text'
+import { StyleFields } from '@/components/planner/style-fields'
 import { SkeletonForm } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { leaveFreely, useLeaveWarning } from '@/hooks/use-leave-warning'
@@ -15,16 +18,25 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { addPlanItem, addPlanSupplier, createPlan, eventPlanKeys, type Plan } from '@/lib/event-plans'
+import { addPlanItem, addPlanSupplier, createPlan, eventPlanKeys, type Plan, type PlanStart } from '@/lib/event-plans'
+import { peso } from '@/lib/format/price'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
+import { listCategories, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 const STEPS = [
-  { title: 'Your event', fields: ['title', 'event_type'] },
-  { title: 'Date, place and budget', fields: ['event_date', 'location', 'guest_count', 'budget_total', 'is_date_confirmed'] },
-  { title: 'Style', fields: ['theme', 'description'] },
+  { title: 'Your event', fields: ['title', 'event_type', 'description'] },
+  { title: 'Date, place and budget', fields: ['event_date', 'location', 'guest_count', 'budget_total', 'venue_name'] },
+  { title: 'Style', fields: ['theme', 'style', 'setting', 'colors'] },
+  { title: 'Suppliers and checklist', fields: ['services', 'checklist'] },
+  { title: 'Check your plan', fields: [] },
+]
+const CHECKLISTS: [PlanStart['checklist'], string, string][] = [
+  ['full', 'Common tasks for this event', 'With dates and budget lines. You can change everything.'],
+  ['services', 'Only the tasks for finding suppliers', 'A short list, with dates and budget lines.'],
+  ['empty', 'Start empty', 'You write every task yourself.'],
 ]
 
-/** A new plan in three short steps (WP-6.1). Only a name and an event type are needed; it can be made from any step. */
+/** A new plan in short steps (WP-6.1, WP-6.2). Only a name and an event type are needed; it can be made from any step. */
 export function AccountPlanNewPage({ eventTypes }: { eventTypes: { slug: string; name: string }[] }) {
   usePageTitle('New plan')
   const { data: me } = useMe()
@@ -47,6 +59,8 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
   const form = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const [step, setStep] = useState(0)
+  const services = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
+  const [review, setReview] = useState<[label: string, value: string, step: number][]>([])
   // One key for this form: a second try after a lost answer opens the plan that was already made.
   const [requestKey] = useState(() => crypto.randomUUID())
   const [made, setMade] = useState<Plan | null>(null)
@@ -86,20 +100,43 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
     box.reportValidity()
   }
   const go = (to: number) => {
+    if (to === STEPS.length - 1) setReview(summary())
     flushSync(() => setStep(to))
     heading.current?.focus()
   }
 
+  function read() {
+    const data = new FormData(form.current!)
+    const text = (key: string) => String(data.get(key) ?? '').trim()
+    const picks = data.getAll('services').map(String)
+    return {
+      title: text('title'), event_type: text('event_type'), description: text('description') || null,
+      ...readEventFields(data), ...readPrivateFields(data), ...readStyleFields(data),
+      checklist: text('checklist') as PlanStart['checklist'], ...(picks.length > 0 && { services: picks }),
+    }
+  }
+  /** What the person filled in, in words, with the step to change it. */
+  function summary(): [string, string, number][] {
+    const input = read()
+    const town = form.current!.querySelector<HTMLSelectElement>('select[name="location"]')!
+    const rows: [string, string | null | undefined | false, number][] = [
+      ['Name', input.title, 0],
+      ['Event type', eventTypes.find((type) => type.slug === input.event_type)?.name, 0],
+      ['Date', input.event_date && `${planDate(input.event_date, 'long')}, ${input.is_date_confirmed ? 'confirmed' : 'estimated'}`, 1],
+      ['Town or city', input.location && town.selectedOptions[0]?.text, 1],
+      ['Venue', input.venue_name, 1],
+      ['Guests', input.guest_count?.toLocaleString('en-PH'), 1],
+      ['Budget', input.budget_total && `${peso(input.budget_total)}${input.is_budget_flexible ? ', flexible' : ''}`, 1],
+      ['Style', [input.theme, input.style, input.setting && SETTING_LABEL[input.setting], input.colors.length > 0 && `${input.colors.length} ${input.colors.length === 1 ? 'color' : 'colors'}`].filter(Boolean).join(', '), 2],
+      ['Suppliers you need', input.services ? services.data?.filter((item) => input.services!.includes(item.slug)).map((item) => item.name).join(', ') : 'The usual ones for this event', 3],
+      ['Checklist', CHECKLISTS.find(([value]) => value === input.checklist)?.[1], 3],
+    ]
+    return rows.map(([label, value, at]) => [label, value || 'Not set yet', at])
+  }
   function finish() {
     const box = wrong(null)
     if (box) return show(box)
-    if (busy) return
-    const data = new FormData(form.current!)
-    const text = (key: string) => String(data.get(key) ?? '').trim()
-    create.mutate({
-      request_key: requestKey, title: text('title'), event_type: text('event_type'), ...readEventFields(data),
-      is_date_confirmed: text('event_date') !== '' && data.has('is_date_confirmed'), theme: text('theme') || null, description: text('description') || null,
-    })
+    if (!busy) create.mutate({ request_key: requestKey, ...read() })
   }
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -123,29 +160,56 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
   return (
     <form ref={form} noValidate onSubmit={submit} onChange={() => setDirty(true)} className="mt-6">
       <p className="text-sm text-muted-foreground">Step {step + 1} of {STEPS.length}</p>
-      <div aria-hidden="true" className="mt-2 grid grid-cols-3 gap-1">{STEPS.map((entry, i) => <span key={entry.title} className={`h-1.5 rounded-full ${i <= step ? 'bg-brand' : 'bg-muted'}`} />)}</div>
+      <div aria-hidden="true" className="mt-2 grid grid-cols-5 gap-1">{STEPS.map((entry, i) => <span key={entry.title} className={`h-1.5 rounded-full ${i <= step ? 'bg-brand' : 'bg-muted'}`} />)}</div>
       <h2 ref={heading} tabIndex={-1} className="mt-5 text-xl font-semibold outline-none">{STEPS[step].title}</h2>
       {(supplier || photo) && <p className="mt-2 rounded-md bg-brand-subtle p-3 text-sm">We also add {supplier ? picked.data?.name ?? 'the supplier you chose' : 'the photo you chose'} to this plan. Nobody is contacted.</p>}
-      {step > 0 && <p className="mt-1 text-sm text-muted-foreground">Everything here is optional. You can fill it in later.</p>}
+      {step > 0 && <p className="mt-1 text-sm text-muted-foreground">{step < STEPS.length - 1 ? 'Everything here is optional. You can fill it in later.' : 'You can change all of this later. After this you can invite people to plan with you.'}</p>}
 
       <div data-step="0" hidden={step !== 0} className="mt-5">
         <div className="grid gap-5">
           <Field id="new-title" label="Name your plan" hint="Only you and people you invite see it." error={errors.title}>{(props) => <input {...props} name="title" required minLength={2} maxLength={150} placeholder="For example Ana and Ben's wedding" />}</Field>
-          <Field id="new-event_type" label="Event type" hint="Planning is open for weddings first. Other event types follow." error={errors.event_type}>
+          <Field id="new-event_type" label="Event type" error={errors.event_type}>
             {(props) => <select {...props} name="event_type" required defaultValue={eventTypes[0]?.slug}>{eventTypes.map((type) => <option key={type.slug} value={type.slug}>{type.name}</option>)}</select>}
           </Field>
+          <Field id="new-description" label="Description (optional)" error={errors.description}>{(props) => <textarea {...props} name="description" rows={4} maxLength={2000} placeholder="What do you have in mind?" />}</Field>
         </div>
       </div>
       <div data-step="1" hidden={step !== 1} className="mt-5">
         <EventFields idPrefix="new" errors={errors} />
-        <label className="mt-4 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="is_date_confirmed" className="size-5 accent-primary" /> The event date is confirmed</label>
+        <div className="mt-4"><PrivateFields idPrefix="new" errors={errors} /></div>
       </div>
       <div data-step="2" hidden={step !== 2} className="mt-5">
-        <div className="grid gap-5">
-          <Field id="new-theme" label="Theme" error={errors.theme}>{(props) => <input {...props} name="theme" maxLength={100} placeholder="For example rustic garden" />}</Field>
-          <Field id="new-description" label="Description" error={errors.description}>{(props) => <textarea {...props} name="description" rows={4} maxLength={2000} placeholder="What do you have in mind?" />}</Field>
-        </div>
+        <StyleFields idPrefix="new" errors={errors} onEdit={() => setDirty(true)} />
       </div>
+      <div data-step="3" hidden={step !== 3} className="mt-5">
+        <fieldset>
+          <legend className="text-sm font-medium">Which suppliers do you need?</legend>
+          <p className="text-xs text-muted-foreground">Not sure? Leave all of them empty and you start with the usual ones.</p>
+          <div className="mt-2 grid gap-x-4 sm:grid-cols-2">
+            {services.data?.map((item) => <label key={item.slug} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="services" value={item.slug} className="size-5 shrink-0 accent-primary" /> {item.name}</label>)}
+          </div>
+          {services.isError && <p className="mt-2 text-sm text-destructive">The services could not be loaded. You can still make the plan.</p>}
+        </fieldset>
+        <fieldset className="mt-6">
+          <legend className="text-sm font-medium">Your checklist</legend>
+          <div className="mt-2 grid gap-2">
+            {CHECKLISTS.map(([value, label, text]) => (
+              <label key={value} className="flex min-h-11 items-start gap-3 rounded-lg border border-border p-3 text-sm has-checked:border-primary has-checked:bg-brand-subtle">
+                <input type="radio" name="checklist" value={value} defaultChecked={value === 'full'} className="mt-0.5 size-5 shrink-0 accent-primary" />
+                <span><span className="block font-semibold">{label}</span><span className="text-muted-foreground">{text}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      <dl data-step="4" hidden={step !== 4} className="mt-5 divide-y divide-border border-y border-border text-sm">
+        {review.map(([label, value, at]) => (
+          <div key={label} className="flex items-center gap-3 py-1">
+            <div className="min-w-0 flex-1 py-1"><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold break-words">{value}</dd></div>
+            <dd><Button type="button" variant="ghost" className="h-11 px-3" disabled={busy} aria-label={`Change ${label.toLowerCase()}`} onClick={() => go(at)}>Change</Button></dd>
+          </div>
+        ))}
+      </dl>
 
       {error && !shownInField && <div className="mt-5"><FormAlert error={withFieldMessage(error)} /></div>}
       <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-border pt-5">

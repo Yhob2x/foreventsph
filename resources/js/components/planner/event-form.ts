@@ -7,6 +7,7 @@ export const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input b
 export const labelClass = 'block text-sm font-medium'
 
 export type EventFieldValues = Pick<PlanDetails, 'event_date' | 'location' | 'guest_count' | 'budget_total'>
+export type StyleFieldValues = Pick<PlanDetails, 'theme' | 'style' | 'setting' | 'colors'>
 export type FieldErrors = Record<string, string | undefined>
 
 /** The first message per field of a 422 answer; empty for any other error. */
@@ -17,6 +18,19 @@ export function fieldErrors(error: ApiError | null): FieldErrors {
 
 /** Today in Manila as YYYY-MM-DD, whatever the device's time zone. */
 export const manilaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date())
+
+/** The values of PrivateFields in a submitted form. */
+export const readPrivateFields = (form: FormData): Pick<PlanDetails, 'venue_name' | 'is_date_confirmed' | 'is_budget_flexible'> => ({
+  venue_name: String(form.get('venue_name') ?? '').trim() || null,
+  is_date_confirmed: !!form.get('event_date') && form.has('is_date_confirmed'),
+  is_budget_flexible: form.has('is_budget_flexible'),
+})
+
+/** The values of StyleFields in a submitted form. */
+export function readStyleFields(form: FormData): StyleFieldValues {
+  const value = (key: string) => String(form.get(key) ?? '').trim() || null
+  return { theme: value('theme'), style: value('style'), setting: value('setting') as StyleFieldValues['setting'], colors: [...new Set(form.getAll('colors').map(String))] }
+}
 
 /** The values of EventFields in a submitted form; an empty box is null. */
 export function readEventFields(form: FormData): EventFieldValues {

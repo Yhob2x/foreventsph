@@ -17,6 +17,12 @@ class EventPlanInspiration extends Model
         return $this->belongsTo(EventPlan::class, 'event_plan_id');
     }
 
+    /** @return BelongsTo<SupplierCategory, $this> */
+    public function supplierCategory(): BelongsTo
+    {
+        return $this->belongsTo(SupplierCategory::class);
+    }
+
     /** @return BelongsTo<PortfolioItem, $this> */
     public function portfolioItem(): BelongsTo
     {

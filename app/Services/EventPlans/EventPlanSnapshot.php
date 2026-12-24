@@ -56,6 +56,9 @@ class EventPlanSnapshot
             'creator_name' => $options['creator_name'],
             'title' => $plan->title,
             'theme' => $plan->theme,
+            'style' => $plan->style,
+            'setting' => $plan->setting?->value,
+            'colors' => $plan->colors ?? [],
             'description' => $plan->description,
             'event_type_id' => $plan->event_type_id,
             'location_id' => $plan->location_id,
@@ -101,6 +104,7 @@ class EventPlanSnapshot
             'creator_name' => [$snapshot['creator_name']],
             'title' => [$snapshot['title']],
             'theme' => [$snapshot['theme']],
+            'style' => [$snapshot['style'] ?? null],
             'description' => [$snapshot['description']],
             'tasks' => [...array_column($snapshot['tasks'], 'category'), ...array_column($snapshot['tasks'], 'title')],
             'milestones' => array_column($snapshot['milestones'], 'title'),
@@ -122,6 +126,10 @@ class EventPlanSnapshot
 
         return [
             'theme' => $snapshot['theme'],
+            // Versions published before WP-6.2 do not have these.
+            'style' => $snapshot['style'] ?? null,
+            'setting' => $snapshot['setting'] ?? null,
+            'colors' => $snapshot['colors'] ?? [],
             'description' => $snapshot['description'],
             'guest_count' => $snapshot['guest_count'],
             'budget_total' => $snapshot['budget_total'],

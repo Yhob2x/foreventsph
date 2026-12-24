@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { fieldClass, labelClass, manilaToday, type EventFieldValues, type FieldErrors } from '@/components/planner/event-form'
+import type { PlanDetails } from '@/lib/event-plans'
 import { AMOUNT_HINT, AMOUNT_PATTERN } from '@/lib/format/price'
 import { listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
@@ -13,6 +14,17 @@ export function Field({ id, label, error, hint, children }: { id: string; label:
       {children({ id, className: fieldClass, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy })}
       {hint && <p id={`${id}-hint`} className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       {error && <p id={`${id}-error`} className="mt-1 text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+/** What a new plan and the plan settings ask besides EventFields. None of it is ever published. */
+export function PrivateFields({ idPrefix, defaults, errors = {} }: { idPrefix: string; defaults?: Pick<PlanDetails, 'venue_name' | 'is_date_confirmed' | 'is_budget_flexible'>; errors?: FieldErrors }) {
+  return (
+    <div className="grid gap-2">
+      <Field id={`${idPrefix}-venue_name`} label="Venue (optional)" hint="Only people in this plan see it, also when you share the plan." error={errors.venue_name}>{(props) => <input {...props} name="venue_name" maxLength={150} defaultValue={defaults?.venue_name ?? ''} />}</Field>
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="is_date_confirmed" defaultChecked={defaults?.is_date_confirmed} className="size-5 accent-primary" /> The event date is confirmed</label>
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="is_budget_flexible" defaultChecked={defaults?.is_budget_flexible} className="size-5 accent-primary" /> The budget is flexible</label>
     </div>
   )
 }

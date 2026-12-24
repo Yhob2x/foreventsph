@@ -57,6 +57,8 @@ class SaveEventPlanItemRequest extends FormRequest
                 'title' => [$new ? 'required_without:photo' : 'sometimes', 'nullable', 'string', 'max:150'],
                 'group' => ['sometimes', 'nullable', 'string', 'max:60'],
                 'notes' => $notes,
+                'supplier_category' => $category,
+                'link_url' => ['sometimes', 'nullable', 'string', 'max:500', 'url:http,https'],
             ],
         };
     }
@@ -70,6 +72,7 @@ class SaveEventPlanItemRequest extends FormRequest
             'category.string' => 'Choose a group.',
             'name.string' => 'Write what this amount is for.',
             '*_amount.max' => 'Enter a smaller amount.',
+            'link_url.url' => 'Enter a full web address, for example https://example.com/photo.',
             'title.required_without' => 'Write your idea.',
             'category.required' => 'Choose a group.',
             'name.required' => 'Write what this amount is for.',
