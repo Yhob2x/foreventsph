@@ -73,6 +73,11 @@ const TAB_PAGES: Record<string, ComponentType> = {
   team: SupplierTeamPage,
 }
 
+/** The business's own Facebook Page or website, opened in a new tab like on the public profile. */
+function OutLink({ url }: { url: string }) {
+  return <a href={url} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">{url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>
+}
+
 function AddRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
     <InfoRow icon={icon}>
@@ -194,12 +199,12 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           <AddRow icon={<NavigationArrowIcon />} label="Add service areas" onClick={() => edit('service-areas')} />
         )}
         {data.facebook_url ? (
-          <InfoRow icon={<ChatIcon />}>{data.facebook_url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
+          <InfoRow icon={<ChatIcon />}><OutLink url={data.facebook_url} /></InfoRow>
         ) : data.role === 'owner' && ( // BR-030
           <AddRow icon={<ChatIcon />} label="Add Facebook Page (required)" onClick={() => edit('contact')} />
         )}
         {web ? (
-          <InfoRow icon={<GlobeIcon />}>{web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</InfoRow>
+          <InfoRow icon={<GlobeIcon />}><OutLink url={web} /></InfoRow>
         ) : data.role === 'owner' && (
           <AddRow icon={<GlobeIcon />} label="Add website" onClick={() => edit('contact')} />
         )}

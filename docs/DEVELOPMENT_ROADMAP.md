@@ -38,7 +38,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | **Code complete** (WP-3.1–WP-3.6 done in code 2026-12-23; owner started Phase 3 before the Phase 2 owner check, owner override). Exit gate: code complete; owner real-data check + lead-quality review pending | Matching correctness and fairness tests; lead-quality metrics reviewed |
 | **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | **Mostly built** (validation gate waived by the owner 2026-12-23): WP-4.1, WP-4.2 and WP-4.4 done in code; WP-4.3 payment gateway not started; WP-4.5 deferred; WP-4.6 partly done. Owner check, final prices (OD-04, OD-05) and terms (OD-11) pending | §20.4 validation gate waived; pricing and terms approved; payment idempotency tests |
 | **5 Growth** | SEO landing pages, planning guides, reviews, PWA, expansion **within Negros only** | Not started, except the installable app (WP-5.3, moved forward by the owner) | Per-feature approval; per-area validation gate |
-| **6 Event planner** (owner request 2026-12-25, ahead of phase 5) | Private event plans, published plans with admin review, "Use this plan"; weddings first | **Code complete on branch `event-planner`** (ADR-0008) | No open critical or high audit findings; owner real-data check |
+| **6 Event planner** (owner request 2026-12-25, ahead of phase 5) | Private event plans, published plans with admin review, "Use this plan"; weddings first | **Code complete**; owner check pending (ADR-0008) | No open critical or high audit findings; owner real-data check |
 
 ---
 

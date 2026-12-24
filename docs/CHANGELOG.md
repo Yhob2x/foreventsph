@@ -14,6 +14,10 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - **After pulling:** `php artisan migrate` (additive), `php artisan db:seed --class=PlatformSettingSeeder`, `npm run build`. The scheduler sends plan reminders at 08:00.
 - Two security reviews and a UX audit are done; no critical or high finding is open. Results, tests and limits: `docs/qa/EVENT_PLANNER_COMPLETION.md`.
 
+## 2026-12-25 - Facebook Page and website open from the supplier's own profile
+
+- Both rows on the supplier's own profile are links that open in a new tab; they were plain text. No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - Suppliers see how Free, Pro and Premium differ
 
 - **Plan page:** each plan has its own look (Free plain, Pro teal outline, Premium charcoal) and a table compares every feature, with the supplier's own plan marked. On phones each card lists what is and is not included. Suppliers also read what their current plan includes.

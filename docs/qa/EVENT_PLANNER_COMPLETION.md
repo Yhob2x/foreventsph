@@ -25,7 +25,7 @@
 | L Moderation | Review, reject, hide, restore, stop a person from publishing, reports | `/admin/event-plans` |
 | M Analytics | Report and CSV export, recommendation weights | `/admin/event-plan-analytics` |
 
-**Files:** the full list is `git diff --stat 857aaa4 event-planner`. New code is in `app/Services/EventPlans/`, `app/Http/Controllers/Api/EventPlans/`, `app/Models/EventPlan*.php`, `resources/js/components/planner/`, `resources/js/components/event-plans/` and `resources/js/pages/`.
+**Files:** the commits are named `WP-6.1` (`git log --grep=WP-6.1 --stat`). New code is in `app/Services/EventPlans/`, `app/Http/Controllers/Api/EventPlans/`, `app/Models/EventPlan*.php`, `resources/js/components/planner/`, `resources/js/components/event-plans/` and `resources/js/pages/`.
 
 **Migration:** `2026_12_25_200000_create_event_planner_tables.php` adds 12 `event_plan*` tables and three nullable columns. It changes and deletes no existing data. `PlatformSettingSeeder` adds the recommendation weights and never overwrites them.
 
@@ -37,7 +37,7 @@ Run on 2026-12-25 on the finished code.
 |---|---|---|
 | All PHP tests, SQLite | PHPUnit in four parts at the same time (197 + 265 + 272 + 227) | 961 passed, 0 failed |
 | Planner tests, MariaDB | `php artisan test --filter=EventPlan` with a scratch MySQL database | 145 passed, 0 failed |
-| Frontend | `npm test` | 670 passed, 0 failed |
+| Frontend | `npm test` | 671 passed, 0 failed |
 | Browser, desktop and phone | `CI=1 npm run test:e2e` | 175 passed, 1 skipped (touch only, skipped on desktop), 0 failed |
 | Types, lint, style, build | `npm run typecheck`, `npm run lint`, `vendor/bin/pint --test`, `npm run build` | clean |
 

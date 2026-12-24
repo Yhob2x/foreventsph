@@ -405,6 +405,15 @@ describe('supplier business profile', () => {
     expect(Object.keys(supplier.updateBusiness.mock.calls[0][1]).sort()).toEqual(['address_line', 'base_location', 'show_address'])
   })
 
+  it('opens the business\'s Facebook Page and website in a new tab', async () => {
+    supplier.getBusiness.mockResolvedValue(createBusiness({ facebook_url: 'https://www.facebook.com/testpage', website_url: 'https://test.example/' }))
+    renderRoute('/supplier/test-supplier')
+    const page = await screen.findByRole('link', { name: 'facebook.com/testpage' })
+    expect(page).toHaveAttribute('href', 'https://www.facebook.com/testpage')
+    expect(page).toHaveAttribute('target', '_blank')
+    expect(screen.getByRole('link', { name: 'test.example' })).toHaveAttribute('href', 'https://test.example/')
+  })
+
   it('says why a logo was refused, before and after the upload', async () => {
     const user = userEvent.setup({ applyAccept: false })
     supplier.uploadBusinessImage.mockRejectedValue(new ApiError({ message: 'The submitted data is invalid.', status: 422, code: 'VALIDATION_FAILED', details: { image: ['The logo must be at least 200 pixels wide.'] } }))
