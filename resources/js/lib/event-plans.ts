@@ -131,6 +131,8 @@ const planIndexSchema = z.object({ data: z.array(planSummarySchema), meta: meta.
 
 const publicationSchema = z.object({
   state: publicationState,
+  /** Why an admin took it down; null while it is not. */
+  hidden_reason: z.string().nullable(),
   slug: z.string().nullable(),
   live_version: z.number().nullable(),
   published_at: z.string().nullable(),

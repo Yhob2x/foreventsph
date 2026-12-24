@@ -46,7 +46,13 @@ trait PlannerFixtures
     {
         $options += ['visibility' => 'unlisted', 'creator_name' => 'Bea', 'include_budget' => true, 'include_suppliers' => true, 'include_inspiration' => true, 'consent' => true];
         $this->actingAs($owner ?? $this->customer);
-        $options += ['preview_key' => (string) $this->postJson($this->on($plan, '/publication/preview'), $options)->json('data.preview_key')];
+        if (! isset($options['preview_key'])) {
+            $preview = $this->postJson($this->on($plan, '/publication/preview'), $options);
+            if ($preview->status() === 422) {
+                return $preview; // the preview already refuses contact details
+            }
+            $options['preview_key'] = (string) $preview->json('data.preview_key');
+        }
 
         return $this->postJson($this->on($plan, '/publication'), $options);
     }

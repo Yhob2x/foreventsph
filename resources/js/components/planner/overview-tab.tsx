@@ -55,7 +55,7 @@ function CopiedPanel({ plan }: { plan: Plan }) {
     [plan.event_date === null, 'settings', 'Choose a date', 'Your checklist and timeline get their dates from it.'],
     [plan.location === null, 'settings', 'Choose your town', 'We then suggest suppliers that serve it.'],
     [plan.suppliers.length > 0, 'suppliers', 'Check the suppliers', 'See who still fits your date and town, and find others where needed.'],
-    [true, 'budget', 'Set your own budget', 'The amounts come from the plan you copied. Change them to yours.'],
+    [true, 'budget', 'Set your own budget', plan.budget_total || plan.budget.items.some((item) => item.planned_amount) ? 'Some amounts come from the plan you copied. Change them to yours.' : 'The plan you copied has no amounts. Write down what you want to spend.'],
   ] as const
   return (
     <section aria-labelledby="copied-heading" className="mb-6 rounded-lg bg-brand-subtle p-4 sm:p-6">

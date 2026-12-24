@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toApiError, type ApiError } from '@/lib/api'
+import { ApiError, toApiError } from '@/lib/api'
 import { eventPlanKeys, type Plan } from '@/lib/event-plans'
 
 type Change = { run: () => Promise<Plan>; done: string }
@@ -13,7 +13,7 @@ export type PlanChange = {
   /** For dialogs: throws, so the dialog can show the error beside its fields. */
   save: (run: Change['run'], done: string) => Promise<Plan>
   /** For buttons and checkboxes: a failure shows in ChangeStatus. */
-  apply: (run: Change['run'], done: string) => void
+  apply: (run: Change['run'], done: string) => Promise<void>
 }
 
 /** Every change answers with the whole plan. One at a time, so an earlier answer never replaces a later one. */
@@ -23,7 +23,14 @@ export function usePlanChange(id: string): PlanChange {
   const [error, setError] = useState<ApiError | null>(null)
   const { mutateAsync, isPending } = useMutation({
     scope: { id: `event-plan-${id}` },
-    mutationFn: ({ run }: Change) => run(),
+    mutationFn: async ({ run }: Change) => {
+      try {
+        return await run()
+      } catch (cause) {
+        const failed = toApiError(cause)
+        throw failed.status === 404 ? new ApiError({ message: 'Someone deleted this, or you can no longer open the plan. The latest list is loading.', status: 404, code: failed.code }) : cause
+      }
+    },
     onMutate: () => {
       setNote('')
       setError(null)
@@ -36,17 +43,15 @@ export function usePlanChange(id: string): PlanChange {
       void client.invalidateQueries({ queryKey: [...eventPlanKeys.mine, 'list'] })
       setNote(done)
     },
+    onError: (cause) => {
+      // Someone else may have changed the plan: show what it looks like now. Typed values that were refused need no reload.
+      if (toApiError(cause).status !== 422) void client.invalidateQueries({ queryKey: eventPlanKeys.plan(id), exact: true })
+    },
   })
   const save: PlanChange['save'] = (run, done) => mutateAsync({ run, done })
   return {
     busy: isPending, note, error, save,
     clear: () => { setNote(''); setError(null) },
-    apply: (run, done) => {
-      save(run, done).catch((cause: unknown) => {
-        setError(toApiError(cause))
-        // Someone else changed the plan: show what it looks like now.
-        void client.invalidateQueries({ queryKey: eventPlanKeys.plan(id), exact: true })
-      })
-    },
+    apply: (run, done) => save(run, done).then(() => undefined, (cause: unknown) => setError(toApiError(cause))),
   }
 }

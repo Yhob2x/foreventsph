@@ -1,7 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Field } from '@/components/planner/event-fields'
-import { fieldErrors } from '@/components/planner/event-form'
+import { fieldErrors, useFocusError } from '@/components/planner/event-form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiError, type ApiError } from '@/lib/api'
@@ -44,6 +44,8 @@ export function ItemDialog({ title, description, fields, isNew, submitLabel = 'S
   const [error, setError] = useState<ApiError | null>(null)
   const [asking, setAsking] = useState(false)
   const errors = fieldErrors(error)
+  const formRef = useRef<HTMLFormElement>(null)
+  useFocusError(formRef, error)
   const shownInField = fields.some((field) => errors[field.name])
 
   async function run(action: () => Promise<unknown>) {
@@ -82,7 +84,7 @@ export function ItemDialog({ title, description, fields, isNew, submitLabel = 'S
           <DialogTitle className="text-lg">{title}</DialogTitle>
           <DialogDescription className={description ? undefined : 'sr-only'}>{description ?? title}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
+        <form ref={formRef} onSubmit={submit} className="grid gap-4">
           {children}
           {fields.map((field) => field.type === 'checkbox' ? (
             <label key={field.name} className="flex min-h-11 items-center gap-3 text-sm">

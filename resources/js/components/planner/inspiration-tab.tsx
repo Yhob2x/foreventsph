@@ -39,9 +39,9 @@ export function InspirationTab({ plan, canEdit, change }: PlanTabProps) {
                     ) : entry.is_photo ? (
                       <p className="flex aspect-[4/3] items-center justify-center rounded-lg bg-muted p-3 text-center text-sm text-muted-foreground">This photo is no longer public</p>
                     ) : (
-                      <p className="flex aspect-[4/3] items-center justify-center overflow-y-auto rounded-lg bg-brand-subtle p-4 text-center font-semibold break-words">{entry.title}</p>
+                      <p className="flex aspect-[4/3] items-center justify-center rounded-lg bg-brand-subtle p-4 text-center font-semibold break-words">{entry.title}</p>
                     )}
-                    {entry.photo && <Link href={`/suppliers/${entry.photo.supplier.slug}`} className="mt-1 inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline"><span className="break-words">Photo by {entry.photo.supplier.name}</span></Link>}
+                    {entry.photo && <Link href={`/suppliers/${entry.photo.supplier.slug}`} className="mt-1 flex min-h-11 w-fit items-center text-sm text-muted-foreground underline-offset-4 hover:underline"><span className="break-words">Photo by {entry.photo.supplier.name}</span></Link>}
                     {entry.is_photo && entry.title && <p className="text-sm font-medium break-words">{entry.title}</p>}
                     {entry.notes && <p className="mt-1 text-sm break-words whitespace-pre-line text-muted-foreground">{entry.notes}</p>}
                     {canEdit && <Button type="button" variant="ghost" className="-ml-3 h-11 px-3" aria-label={`Edit ${entry.title ?? (entry.photo ? `photo by ${entry.photo.supplier.name}` : 'photo')}`} onClick={() => setOpen(entry)}>Edit</Button>}

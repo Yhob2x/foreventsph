@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { PlanContentView } from '@/components/event-plans/plan-content-view'
@@ -29,6 +29,7 @@ function State({ state }: { state: PlanPublication }) {
         {state.state === 'public' && 'Listed in Discover Event Plans. Anyone can see and copy the version you shared.'}
         {state.state === 'hidden' && 'Nobody else can see or copy it. Fix the plan and publish it as public, so an admin can check it again.'}
       </p>
+      {state.hidden_reason && <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"><span className="font-semibold text-destructive">Why it was taken down.</span> {state.hidden_reason}</p>}
       {state.live_version !== null && state.state !== 'hidden' && state.published_at && <p className="mt-1 text-sm text-muted-foreground">People see the version you shared on {planTime(state.published_at)}. Later changes to your plan are not shared until you publish again.</p>}
       {review?.status === 'pending' && <p className="mt-3 rounded-md bg-muted p-3 text-sm"><span className="font-semibold">Waiting for review.</span> An admin checks public plans first. Sent on {planTime(review.submitted_at)}.</p>}
       {review?.status === 'rejected' && <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"><span className="font-semibold text-destructive">Your last version was not approved.</span> {review.reason}</p>}
@@ -59,7 +60,9 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
       setConsent(false)
     },
   })
+  const sending = useRef(false) // a double click comes before the button is disabled
   const publish = useMutation({
+    onSettled: () => { sending.current = false },
     mutationFn: (key: string) => publishPlan(plan.id, { ...choices, visibility, consent: true, preview_key: key }),
     onSuccess: (state) => onPublished(state, visibility),
     onError: (cause) => {
@@ -75,6 +78,10 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
     preview.reset()
     publish.reset()
   }
+  // The preview opens below the button; after a refused publish the message there comes first.
+  const heading = useRef<HTMLHeadingElement>(null)
+  const { isError: wasRefused } = publish
+  useEffect(() => { if (shown && !wasRefused) heading.current?.focus() }, [shown, wasRefused])
   const refused = publish.error ? toApiError(publish.error) : null
   const error = preview.error ? toApiError(preview.error) : null
   const errors = fieldErrors(refused ?? error)
@@ -130,13 +137,13 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
 
       {content && (
         <section aria-label="Preview" className="mt-8">
-          <h4 className="text-lg font-semibold">Preview</h4>
+          <h3 ref={heading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold outline-none">Preview</h3>
           <div className="mt-3 rounded-xl border border-border p-4 sm:p-6">
             <p className="text-2xl font-semibold break-words">{content.title}</p>
             <p className="mt-1 mb-6 text-sm text-muted-foreground">{[content.event_type.name, content.location?.name, `Shared by ${content.creator_name}`].filter(Boolean).join(' · ')}</p>
             <PlanContentView content={content} level={3} />
           </div>
-          <form className="mt-6 grid max-w-2xl gap-5" onSubmit={(event) => { event.preventDefault(); if (!publish.isPending && !preview.isPending) publish.mutate(content.preview_key) }}>
+          <form className="mt-6 grid max-w-2xl gap-5" onSubmit={(event) => { event.preventDefault(); if (sending.current || preview.isPending) return; sending.current = true; publish.mutate(content.preview_key) }}>
             <fieldset>
               <legend className={labelClass}>Who can find it?</legend>
               {([['public', 'Everyone', 'Listed in Discover Event Plans after an admin checks it.'], ['unlisted', 'People with the link', 'Works right away. Anyone who gets the link can open and copy it.']] as const).map(([value, label, hint]) => (
@@ -164,6 +171,7 @@ export function PublishTab({ plan }: PlanTabProps) {
   const client = useQueryClient()
   const key = eventPlanKeys.publication(plan.id)
   const query = useQuery({ queryKey: key, queryFn: () => getPlanPublication(plan.id) })
+  const state = query.data
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState('')
   const show = (state: PlanPublication, text: string) => {
@@ -175,8 +183,7 @@ export function PublishTab({ plan }: PlanTabProps) {
     setNote(text)
     window.scrollTo(0, 0)
   }
-  const unpublish = useMutation({ mutationFn: () => unpublishPlan(plan.id), onSuccess: (state) => show(state, 'Your plan is no longer shared.') })
-  const state = query.data
+  const unpublish = useMutation({ mutationFn: () => unpublishPlan(plan.id), onSuccess: (next) => show(next, state?.state === 'private' ? 'Withdrawn from review. Your plan is still private.' : 'Your plan is no longer shared.') })
   const shared = !!state && (state.state !== 'private' || state.review?.status === 'pending')
 
   return (
@@ -196,7 +203,9 @@ export function PublishTab({ plan }: PlanTabProps) {
             ? <p className="mt-6 rounded-lg bg-muted p-4">An admin stopped you from publishing plans. <Link href="/contact" className="inline-flex min-h-11 items-center font-semibold underline">Contact us</Link> if you think this is a mistake.</p>
             : <PublishForm key={`${state.live_version}-${state.review?.version}`} plan={plan} onPublished={(next, visibility) => show(next, visibility === 'public' ? 'Sent. We tell you when an admin has checked it.' : 'Shared. Copy the link below to send it to people.')} />}
         </>}
-      <ConfirmDialog open={asking} title="Stop sharing this plan?" description="The link stops working and nobody can make new copies. Copies people already made stay with them." confirmLabel="Stop sharing" dismissLabel="Keep sharing" onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); unpublish.mutate() }} />
+      <ConfirmDialog open={asking} {...(state?.state === 'private'
+        ? { title: 'Withdraw from review?', description: 'No admin checks this version, and it is not shared. You can send your plan again later.', confirmLabel: 'Withdraw', dismissLabel: 'Keep in review' }
+        : { title: 'Stop sharing this plan?', description: 'The link stops working and nobody can make new copies. Copies people already made stay with them.', confirmLabel: 'Stop sharing', dismissLabel: 'Keep sharing' })} onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); unpublish.mutate() }} />
     </div>
   )
 }

@@ -312,9 +312,9 @@ export function SiteHeader() {
         <nav aria-label="Main navigation" className="hidden items-center gap-4 sm:flex">
           {/* Explore is Home since WP-2.2b; phones use the search icon, which keeps the bar inside 360 px. */}
           <Link href="/" onClick={startOver} aria-current={home ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
-          {/* From lg: below that the bar has no room for it; the account menu and the footer lead there too. */}
-          <Link href="/event-planner" aria-current={['/event-planner', '/event-plans'].some((path) => pathname.startsWith(path)) ? 'page' : undefined} className={`hidden lg:inline-flex ${navLink}`}>Event planner</Link>
-          <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>About</Link>
+          <Link href="/event-planner" aria-current={['/event-planner', '/event-plans'].some((path) => pathname.startsWith(path)) ? 'page' : undefined} className={`hidden whitespace-nowrap sm:inline-flex ${navLink}`}>Event planner</Link>
+          {/* From lg: the bar has no room for both below that; the footer has it too. */}
+          <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`hidden lg:inline-flex ${navLink}`}>About</Link>
         </nav>
         {/* Discovery pages have their own search bar with filters; a second one beside it only raises the question which to use. */}
         {!['home', 'public/category', 'public/location'].includes(component) && <HeaderSearch />}
@@ -345,6 +345,7 @@ export function SiteHeader() {
               <HeaderMenu label="Menu" className="sm:hidden" buttonClass="flex size-11 items-center justify-center rounded-full hover:bg-muted" panelClass="w-56" trigger={<MenuIcon aria-hidden="true" className="size-5" />}>
                 <Link href="/sign-in" className={menuItem}>Sign in</Link>
                 <Link href="/supplier/register" className={`${menuItem} min-[360px]:hidden`}>For suppliers</Link>
+                <Link href="/event-planner" className={menuItem}>Event planner</Link>
                 <Link href="/about" className={menuItem}>About foreventsPh</Link>
                 <Link href="/contact" className={menuItem}>Contact</Link>
               </HeaderMenu>

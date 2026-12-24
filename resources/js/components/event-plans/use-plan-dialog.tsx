@@ -29,7 +29,7 @@ export function UsePlanDialog({ plan, me, requestKey, onNewKey, onClose }: { pla
     mutationFn: (input: CopyPlanInput) => copyPublishedPlan(plan.slug, input),
     onSuccess: (created) => {
       void client.invalidateQueries({ queryKey: eventPlanKeys.mine })
-      router.visit(`/account/plans/${created.id}?copied=1`)
+      router.visit(`/account/plans/${created.id}?copied=1`, { replace: true }) // Back must not offer the same copy again
     },
     onError: (error) => {
       if (['REQUEST_KEY_USED', 'PLAN_DELETED'].includes(toApiError(error).code)) onNewKey()

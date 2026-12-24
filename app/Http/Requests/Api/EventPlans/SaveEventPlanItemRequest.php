@@ -66,6 +66,10 @@ class SaveEventPlanItemRequest extends FormRequest
     {
         return [
             'title.required' => 'Write a title.',
+            'title.string' => 'Write a title.',
+            'category.string' => 'Choose a group.',
+            'name.string' => 'Write what this amount is for.',
+            '*_amount.max' => 'Enter a smaller amount.',
             'title.required_without' => 'Write your idea.',
             'category.required' => 'Choose a group.',
             'name.required' => 'Write what this amount is for.',

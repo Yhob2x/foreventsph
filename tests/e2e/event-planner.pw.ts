@@ -75,7 +75,7 @@ test('E2E-19 (WP-6.1) event planner: plan, invite, publish, approve, copy, custo
   // A helper joins with the link, can look, and does not see what was paid.
   await page.goto(`${plan}/people`)
   await page.getByLabel('Their Google email').fill(`helper-${project}@example.test`)
-  await page.getByLabel('They', { exact: true }).selectOption('viewer')
+  await page.getByLabel('What they can do').selectOption('viewer')
   await page.getByRole('button', { name: 'Make link' }).click()
   const invite = await page.getByLabel(/^Link for/).inputValue()
   await signIn(page, 'helper')

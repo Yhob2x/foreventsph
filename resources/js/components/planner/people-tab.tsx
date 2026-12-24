@@ -7,6 +7,7 @@ import { Field } from '@/components/planner/event-fields'
 import { fieldClass, fieldErrors } from '@/components/planner/event-form'
 import { personName, planTime, ROLE_LABEL } from '@/components/planner/plan-text'
 import { TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
+import { useShown } from '@/components/planner/use-shown'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
 import { eventPlanKeys, invitePlanMember, leavePlan, removePlanMember, updatePlanMember, type PlanPerson } from '@/lib/event-plans'
@@ -49,7 +50,7 @@ function InviteForm({ plan, change }: PlanTabProps) {
       <p className="mt-1 text-sm text-muted-foreground">We make a link for one Google account. We do not send an email: you share the link yourself.</p>
       <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-start">
         <Field id="invite-email" label="Their Google email" error={errors.email}>{(props) => <input {...props} name="email" type="email" required maxLength={254} autoComplete="off" />}</Field>
-        <Field id="invite-role" label="They" error={errors.role}>{(props) => <select {...props} name="role" defaultValue="editor">{roleOptions}</select>}</Field>
+        <Field id="invite-role" label="What they can do" error={errors.role}>{(props) => <select {...props} name="role" defaultValue="editor">{roleOptions}</select>}</Field>
         <Button type="submit" size="lg" className="sm:mt-6" disabled={invite.isPending}>{invite.isPending ? 'Making the link…' : 'Make link'}</Button>
       </form>
       <p className="mt-3 text-xs text-muted-foreground">People who can edit see everything in the plan, private notes too. People who can view do not see actual costs, payment dates, quotation notes, notes on suppliers or inquiries.</p>
@@ -74,6 +75,7 @@ export function PeopleTab({ plan, canEdit, change }: PlanTabProps) {
   const client = useQueryClient()
   const isOwner = plan.role === 'owner'
   const [removing, setRemoving] = useState<PlanPerson | null>(null)
+  const roles = useShown<Role>(change)
   const [leaving, setLeaving] = useState(false)
   const leave = useMutation({
     mutationFn: () => leavePlan(plan.id),
@@ -97,7 +99,7 @@ export function PeopleTab({ plan, canEdit, change }: PlanTabProps) {
             </div>
             {isOwner && person.id && <>
               {!person.expired && (
-                <select aria-label={`What ${personName(person)} may do`} value={person.role} disabled={change.busy} onChange={(event) => { const role = event.target.value as Role; change.apply(() => updatePlanMember(plan.id, person.id!, role), `${personName(person)}: ${ROLE_LABEL[role].toLowerCase()}.`) }} className={`${fieldClass} mt-0 w-auto`}>{roleOptions}</select>
+                <select aria-label={`What ${personName(person)} may do`} value={roles.of(person.id, person.role as Role)} onChange={(event) => { const role = event.target.value as Role; roles.set(person.id!, role, () => updatePlanMember(plan.id, person.id!, role), `${personName(person)}: ${ROLE_LABEL[role].toLowerCase()}.`) }} className={`${fieldClass} mt-0 w-auto`}>{roleOptions}</select>
               )}
               <Button type="button" variant="ghost" className="h-11 px-4 text-destructive" onClick={() => setRemoving(person)}>{person.pending ? 'Cancel invite' : 'Remove'}{' '}<span className="sr-only">{personName(person)}</span></Button>
             </>}

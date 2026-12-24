@@ -1,3 +1,4 @@
+import { useEffect, type RefObject } from 'react'
 import type { ApiError } from '@/lib/api'
 import type { PlanDetails } from '@/lib/event-plans'
 import { cleanAmount } from '@/lib/format/price'
@@ -26,4 +27,11 @@ export function readEventFields(form: FormData): EventFieldValues {
     guest_count: value('guest_count') ? Number(value('guest_count')) : null,
     budget_total: cleanAmount(value('budget_total')),
   }
+}
+
+/** After a refused save the submit button was disabled and lost the focus: go to the first wrong box, or back to the button. */
+export function useFocusError(form: RefObject<HTMLFormElement | null>, error: unknown) {
+  useEffect(() => {
+    if (error) (form.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? form.current?.querySelector<HTMLElement>('[type="submit"]'))?.focus()
+  }, [form, error])
 }

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe('Signing out', () => {
   it('is not undone by the late answer to a change', async () => {
-    let answer = (_: plans.Plan) => {}
+    let answer: (value: plans.Plan) => void = () => {}
     vi.mocked(plans.updatePlanItem).mockReturnValue(new Promise((resolve) => { answer = resolve }))
     const { queryClient, unmount } = renderRoute(`${base}/checklist`)
     await userEvent.click((await screen.findAllByRole('checkbox'))[0])
@@ -110,6 +110,39 @@ describe('Changing a plan', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('up to 60 budget items')
     expect(within(dialog).getAllByRole('textbox')[0]).toHaveValue('Flowers')
   })
+  it('ticks tasks at once, keeps the keyboard on them and saves every one', async () => {
+    const answers: (() => void)[] = []
+    vi.mocked(plans.updatePlanItem).mockImplementation(() => new Promise((resolve) => { answers.push(() => resolve(createPlan())) }))
+    renderRoute(`${base}/checklist`)
+    const [first, second] = await screen.findAllByRole('checkbox', { checked: false })
+    first.focus()
+    await userEvent.keyboard(' ')
+    expect(first).toBeChecked()
+    expect(first).toHaveFocus()
+    await userEvent.click(second)
+    expect(second).toBeChecked()
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]()
+    await waitFor(() => expect(answers).toHaveLength(2)) // one after the other
+    answers[1]()
+    await waitFor(() => expect(second).not.toBeChecked()) // the plan the server answered with
+  })
+  it('goes to the wrong box after a refused save, and says when an entry is gone', async () => {
+    vi.mocked(plans.addPlanItem)
+      .mockRejectedValueOnce(new ApiError({ message: 'Invalid', status: 422, code: 'VALIDATION_FAILED', details: { name: ['Write what this amount is for.'] } }))
+      .mockRejectedValueOnce(new ApiError({ message: 'The requested resource was not found.', status: 404, code: 'NOT_FOUND' }))
+    renderRoute(`${base}/budget`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+    const dialog = await screen.findByRole('dialog')
+    const name = within(dialog).getAllByRole('textbox')[0]
+    await userEvent.type(name, 'Flowers')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add item' }))
+    await waitFor(() => expect(name).toHaveFocus())
+    const loads = vi.mocked(plans.getPlan).mock.calls.length
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add item' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Someone deleted this')
+    await waitFor(() => expect(vi.mocked(plans.getPlan).mock.calls.length).toBeGreaterThan(loads))
+  })
   it('shows a refused status change and keeps the saved one', async () => {
     vi.mocked(plans.updatePlanSupplier).mockRejectedValue(new ApiError({ message: 'Try again later.', status: 500, code: 'SERVER_ERROR' }))
     renderRoute(`${base}/suppliers`)
@@ -169,7 +202,7 @@ describe('Roles', () => {
 })
 
 describe('Sharing a plan', () => {
-  const state: plans.PlanPublication = { state: 'private', slug: null, live_version: null, published_at: null, review: null, copies: 0, views: 0, suspended: false }
+  const state: plans.PlanPublication = { state: 'private', hidden_reason: null, slug: null, live_version: null, published_at: null, review: null, copies: 0, views: 0, suspended: false }
   const preview = (key: string, overrides = {}) => ({ ...createPublishedPlan(overrides), location: null, preview_key: key })
   const open = async () => {
     renderRoute(`${base}/publish`)
@@ -190,6 +223,23 @@ describe('Sharing a plan', () => {
     await userEvent.click(within(shown).getByRole('button', { name: 'Send for review' }))
     expect(await screen.findByText('Waiting for review.')).toBeInTheDocument()
     expect(plans.publishPlan).toHaveBeenCalledWith(PLAN_ID, { creator_name: 'Bea', include_budget: false, include_suppliers: true, include_inspiration: true, cover: null, visibility: 'public', consent: true, preview_key: 'key-1' })
+  })
+  it('sends a double click once', async () => {
+    vi.mocked(plans.publishPlan).mockResolvedValue({ ...state, review: { version: 1, status: 'pending', submitted_at: '2026-12-25T08:00:00+08:00', reason: null } })
+    const shown = await open()
+    expect(within(shown).getByRole('heading', { name: 'Preview' })).toHaveFocus()
+    await userEvent.click(within(shown).getByRole('checkbox', { name: /I agree to share/ }))
+    const form = within(shown).getByRole('button', { name: 'Send for review' }).closest('form')!
+    act(() => { form.requestSubmit(); form.requestSubmit() })
+    expect(await screen.findByText('Waiting for review.')).toBeInTheDocument()
+    expect(plans.publishPlan).toHaveBeenCalledTimes(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Withdraw from review' }))
+    expect(await screen.findByRole('dialog', { name: 'Withdraw from review?' })).toBeInTheDocument()
+  })
+  it('says why an admin took the plan down', async () => {
+    vi.mocked(plans.getPlanPublication).mockResolvedValue({ ...state, state: 'hidden', hidden_reason: 'Copied photos' })
+    renderRoute(`${base}/publish`)
+    expect(await screen.findByText('Copied photos')).toBeInTheDocument()
   })
   it('asks for a new preview after any other choice', async () => {
     await open()

@@ -6,6 +6,7 @@ import { ItemDialog } from '@/components/planner/item-dialog'
 import { manilaToday } from '@/components/planner/event-form'
 import { certainty, countdown, KIND_LABEL, planDate } from '@/components/planner/plan-text'
 import { TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
+import { useShown } from '@/components/planner/use-shown'
 import { Button } from '@/components/ui/button'
 import { addPlanItem, removePlanItem, updatePlanItem, type PlanMilestone, type PlanTask } from '@/lib/event-plans'
 
@@ -28,8 +29,9 @@ export function TimelineTab({ plan, canEdit, change }: PlanTabProps) {
   const undated = entries.filter((entry) => entry.date === null)
   const milestone = open === 'new' ? null : open
 
-  const complete = (list: 'tasks' | 'milestones', item: PlanTask | PlanMilestone) =>
-    change.apply(() => updatePlanItem(plan.id, list, item.id, { completed: !item.completed_at }), item.completed_at ? 'Reopened.' : 'Marked as done.')
+  const ticks = useShown<boolean>(change)
+  const complete = (list: 'tasks' | 'milestones', id: string, completed: boolean) =>
+    ticks.set(id, completed, () => updatePlanItem(plan.id, list, id, { completed }), completed ? 'Marked as done.' : 'Reopened.')
 
   const row = (entry: Entry) => {
     if ('event' in entry) {
@@ -45,7 +47,7 @@ export function TimelineTab({ plan, canEdit, change }: PlanTabProps) {
     return (
       <li key={entry.key} className="flex items-start gap-2 border-b border-border py-2 last:border-b-0">
         <label className="flex min-h-11 min-w-0 flex-1 items-start gap-3 py-1.5">
-          <input type="checkbox" checked={item.completed_at !== null} disabled={!canEdit || change.busy} onChange={() => complete('task' in entry ? 'tasks' : 'milestones', item)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+          <input type="checkbox" checked={ticks.of(item.id, item.completed_at !== null)} disabled={!canEdit} onChange={(event) => complete('task' in entry ? 'tasks' : 'milestones', item.id, event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
           <span className="min-w-0">
             <span className={`block break-words ${item.completed_at ? 'text-muted-foreground line-through' : ''} ${'milestone' in entry ? 'font-semibold' : ''}`}>{item.title}</span>
             {'milestone' in entry ? (

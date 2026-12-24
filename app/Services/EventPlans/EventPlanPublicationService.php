@@ -53,6 +53,10 @@ class EventPlanPublicationService
             }
             $this->refuseContactDetails($snapshot);
 
+            $latest = $template?->versions()->first();
+            if ($visibility === EventPlanVisibility::Public && $latest?->status === EventPlanVersionStatus::Pending && $latest->snapshot == $snapshot) {
+                return $template; // sent twice: this version is already waiting
+            }
             if ($template === null) {
                 $template = new EventPlanTemplate;
                 $template->forceFill([
@@ -120,7 +124,7 @@ class EventPlanPublicationService
                 'reviewed_by_user_id' => $admin->id, 'reviewed_at' => now(), 'review_reason' => $reason,
             ])->save();
             if ($approved) {
-                $template->forceFill(['hidden_at' => null]);
+                $template->forceFill(['hidden_at' => null, 'hidden_reason' => null]);
                 $this->goLive($template, $version);
             }
             $this->audit->record('event_plan.'.($approved ? 'approved' : 'rejected'), $admin, $template, $reason, [
@@ -141,7 +145,7 @@ class EventPlanPublicationService
                 return;
             }
             $before = $this->state($template);
-            $template->forceFill(['hidden_at' => now()])->save();
+            $template->forceFill(['hidden_at' => now(), 'hidden_reason' => $reason])->save();
             $this->audit->record('event_plan.hidden', $admin, $template, $note ?? $reason, ['status' => ['before' => $before, 'after' => 'hidden']]);
             $this->tell($template, 'event_plan.hidden', 'Your published plan was taken down', "\"{$template->title}\" can no longer be seen or copied. Your own plan is unchanged. Reason: {$reason}");
         });
@@ -154,7 +158,7 @@ class EventPlanPublicationService
             if ($template->hidden_at === null) {
                 return;
             }
-            $template->forceFill(['hidden_at' => null])->save();
+            $template->forceFill(['hidden_at' => null, 'hidden_reason' => null])->save();
             $this->audit->record('event_plan.restored', $admin, $template, $reason, ['status' => ['before' => 'hidden', 'after' => $this->state($template)]]);
             $this->tell($template, 'event_plan.restored', 'Your published plan is back', "\"{$template->title}\" can be seen again.");
         });
@@ -206,7 +210,7 @@ class EventPlanPublicationService
     }
 
     /** @param  array<string, mixed>  $snapshot */
-    private function refuseContactDetails(array $snapshot): void
+    public function refuseContactDetails(array $snapshot): void
     {
         $errors = [];
         foreach (EventPlanSnapshot::texts($snapshot) as $field => $texts) {

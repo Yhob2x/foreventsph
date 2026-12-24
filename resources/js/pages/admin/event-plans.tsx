@@ -189,7 +189,7 @@ export function AdminEventPlansPage() {
                   <Row key={plan.id}>
                     <RowHeader><span className="break-words">{plan.title}</span><span className="block text-xs font-normal text-muted-foreground">{[plan.event_type.name, plan.location?.name].filter(Boolean).join(' · ')}</span></RowHeader>
                     <Cell label="Creator"><span className="min-w-0 break-words max-md:text-right">{plan.creator_name}<span className="block text-xs text-muted-foreground">{plan.creator.account_name}{plan.creator.publishing_suspended && ' · Publishing suspended'}</span></span></Cell>
-                    <Cell label="Status"><StatusPill status={STATE_TONE[plan.state]} label={STATE_LABEL[plan.state]} /></Cell>
+                    <Cell label="Status"><span className="flex flex-wrap gap-1 max-md:justify-end"><StatusPill status={STATE_TONE[plan.state]} label={STATE_LABEL[plan.state]} />{status === 'pending' && <StatusPill status="pending" label="Waiting for review" />}</span></Cell>
                     <Cell label="Views" align="right">{plan.views.toLocaleString('en-PH')}</Cell>
                     <Cell label="Copies" align="right">{plan.copies.toLocaleString('en-PH')}</Cell>
                     <Cell label="Open reports" align="right">{plan.open_reports}</Cell>

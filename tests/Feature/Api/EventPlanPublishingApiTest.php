@@ -123,7 +123,7 @@ class EventPlanPublishingApiTest extends TestCase
         $this->assertSame(0, $copy->tasks()->where(fn ($q) => $q->whereNotNull('completed_at')->orWhereNotNull('assigned_user_id')->orWhereNotNull('notes'))->count());
         $dated = $copy->tasks()->where('days_before', '<', 200)->first();
         $this->assertSame($date->copy()->subDays($dated->days_before)->toDateString(), $dated->due_date->toDateString());
-        $this->assertSame(now('Asia/Manila')->toDateString(), $copy->tasks()->where('days_before', '>', 200)->first()->due_date->toDateString());
+        $this->assertSame(now('Asia/Manila')->addDays(7)->toDateString(), $copy->tasks()->where('days_before', '>', 200)->first()->due_date->toDateString());
 
         // The creator learns nothing about who copied it, and cannot open the copy.
         $this->actingAs($this->customer)->getJson($this->on($copy))->assertNotFound();
@@ -226,7 +226,7 @@ class EventPlanPublishingApiTest extends TestCase
         $this->getJson("/api/v1/event-plans/{$template->slug}")->assertNotFound();
         $this->copyPlan($template, $this->copier)->assertNotFound();
         $this->publish($plan)->assertConflict()->assertJsonPath('error.code', 'PLAN_HIDDEN');
-        $this->actingAs($this->customer)->deleteJson($this->on($plan, '/publication'))->assertOk()->assertJsonPath('data.state', 'hidden');
+        $this->actingAs($this->customer)->deleteJson($this->on($plan, '/publication'))->assertOk()->assertJsonPath('data.state', 'hidden')->assertJsonPath('data.hidden_reason', 'Copied photos');
         $this->publish($plan)->assertConflict();
         $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.review.status', 'pending');
         $this->getJson("/api/v1/event-plans/{$template->slug}")->assertNotFound();
@@ -382,5 +382,15 @@ class EventPlanPublishingApiTest extends TestCase
         }
 
         $this->assertSame([$other->id], array_column($this->published($plan)->liveVersion->snapshot['suppliers'], 'supplier_id'));
+    }
+
+    public function test_the_same_version_sent_twice_waits_once(): void
+    {
+        $plan = $this->plan();
+        $this->publish($plan, ['visibility' => 'public'])->assertOk();
+        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.review.status', 'pending');
+        $this->assertDatabaseCount('event_plan_template_versions', 1);
+        $this->patchJson($this->on($plan), ['title' => 'Another name'])->assertOk();
+        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.review.version', 2);
     }
 }

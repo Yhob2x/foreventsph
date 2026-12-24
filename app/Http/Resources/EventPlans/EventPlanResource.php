@@ -127,6 +127,7 @@ class EventPlanResource extends JsonResource
 
         return [
             'state' => $template === null ? 'private' : ($template->hidden_at !== null ? 'hidden' : $template->visibility->value),
+            'hidden_reason' => $template?->hidden_reason,
             'slug' => $template?->live_version_id === null ? null : $template->slug,
             'live_version' => $template?->liveVersion?->version,
             'published_at' => $template?->liveVersion?->consented_at->toIso8601String(),

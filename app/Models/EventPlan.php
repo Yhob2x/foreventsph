@@ -48,14 +48,17 @@ class EventPlan extends Model
             : $this->members()->where('user_id', $user->id)->first()?->role;
     }
 
-    /** The calendar date N days before the event, never earlier than today; null without an event date. */
+    /**
+     * The calendar date N days before the event; null without an event date. Something that should have started already
+     * is due in a week, or on the event if that is sooner, so a new plan does not begin with a list of overdue tasks.
+     */
     public function dateBefore(?int $days, CarbonInterface $today): ?string
     {
         if ($days === null || $this->event_date === null) {
             return null;
         }
 
-        return max($this->event_date->copy()->subDays($days)->toDateString(), min($today->toDateString(), $this->event_date->toDateString()));
+        return max($this->event_date->copy()->subDays($days)->toDateString(), min($today->copy()->addDays(7)->toDateString(), $this->event_date->toDateString()));
     }
 
     /** @return BelongsTo<User, $this> */

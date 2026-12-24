@@ -28,6 +28,7 @@ class EventPlanPublicationController extends Controller
     public function preview(PublishEventPlanRequest $request, EventPlan $plan, EventPlanSnapshot $snapshots): JsonResponse
     {
         $snapshot = $snapshots->make($plan, $request->validated());
+        $this->publications->refuseContactDetails($snapshot); // said before the owner reads and agrees
 
         return response()->json(['data' => [
             'preview_key' => EventPlanSnapshot::key($snapshot),

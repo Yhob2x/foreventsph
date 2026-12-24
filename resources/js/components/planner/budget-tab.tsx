@@ -64,7 +64,7 @@ export function BudgetTab({ plan, canEdit, change }: PlanTabProps) {
       <TabHeader title="Budget" text="Your own amounts in Philippine pesos. Suppliers do not see them.">
         {canEdit && <Button type="button" size="lg" onClick={() => setOpen('new')}><PlusIcon aria-hidden="true" /> Add item</Button>}
       </TabHeader>
-      <dl className={`mt-6 grid grid-cols-2 gap-3 ${canEdit ? 'lg:grid-cols-4' : ''}`}>
+      <dl className={`mt-6 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 ${canEdit ? 'lg:grid-cols-4' : ''}`}>
         <Total label="Total budget" value={plan.budget_total} />
         <Total label="Planned" value={budget.planned} note={budget.unplanned !== null && !budget.is_overplanned ? `${peso(budget.unplanned)} not planned yet` : undefined} />
         {canEdit && <Total label="Actual cost" value={budget.actual} />}

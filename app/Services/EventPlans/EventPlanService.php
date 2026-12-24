@@ -6,7 +6,6 @@ use App\Enums\EventPlanSupplierStatus;
 use App\Enums\PortfolioItemType;
 use App\Exceptions\ApiException;
 use App\Models\EventPlan;
-use App\Models\EventPlanInspiration;
 use App\Models\EventPlanSupplier;
 use App\Models\EventType;
 use App\Models\Location;
@@ -187,7 +186,7 @@ class EventPlanService
             $relation = self::LISTS[$list]['relation'];
             $current = $plan->{$relation}()->pluck('ulid');
             if ($current->count() !== count($ulids) || $current->diff($ulids)->isNotEmpty()) {
-                throw new ApiException(409, 'PLAN_LIST_CHANGED', 'This list changed in the meantime. Refresh and try again.');
+                throw new ApiException(409, 'PLAN_LIST_CHANGED', 'This list changed in the meantime. Check the new order and try again.');
             }
             foreach ($ulids as $i => $ulid) {
                 $plan->{$relation}()->reorder()->where('ulid', $ulid)->update(['sort_order' => $i]);
@@ -374,6 +373,6 @@ class EventPlanService
 
     private function nameOf(string $list, Model $item): ?string
     {
-        return $item->{self::LISTS[$list]['name']} ?? ($item instanceof EventPlanInspiration ? 'a photo' : null);
+        return $item->{self::LISTS[$list]['name']}; // null for a photo without a title
     }
 }

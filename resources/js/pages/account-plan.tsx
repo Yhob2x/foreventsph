@@ -81,8 +81,10 @@ function PlanView({ plan, tab }: { plan: Plan; tab: string }) {
   // A deleted item takes its Edit button along: keep the keyboard inside the tab instead of at the top of the page.
   useEffect(() => {
     if (plan === first) return
-    const timer = setTimeout(() => { if (document.activeElement === document.body) content.current?.focus({ preventScroll: true }) }, 0)
-    return () => clearTimeout(timer)
+    const rescue = () => { if (document.activeElement === document.body) content.current?.focus({ preventScroll: true }) }
+    // Again after a closing dialog has given the focus back to a button that is gone.
+    const timers = [setTimeout(rescue, 0), setTimeout(rescue, 300)]
+    return () => timers.forEach(clearTimeout)
   }, [plan, first])
 
   return (

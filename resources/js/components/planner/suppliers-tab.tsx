@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { ItemDialog } from '@/components/planner/item-dialog'
 import { inquiryLine, NOT_A_BOOKING, startingPrice, SUPPLIER_STATUS_LABEL } from '@/components/planner/plan-text'
@@ -8,6 +8,7 @@ import { ReplaceDialog } from '@/components/planner/suggestions'
 import { SupplierLine } from '@/components/planner/supplier-line'
 import { Empty, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { fieldClass } from '@/components/planner/event-form'
+import { useShown } from '@/components/planner/use-shown'
 import { SupplierInquiryDialog } from '@/components/public/on-demand'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
@@ -36,7 +37,7 @@ function MessageButton({ plan, supplier }: { plan: Plan; supplier: PublicSupplie
   )
 }
 
-function Comparison({ rows, plan }: { rows: PlanSupplier[]; plan: Plan }) {
+function Comparison({ rows, plan, ref }: { rows: PlanSupplier[]; plan: Plan; ref: Ref<HTMLElement> }) {
   const lines: [string, (row: PlanSupplier, supplier: PublicSupplier) => ReactNode][] = [
     ['Service', (row) => row.category?.name ?? 'Not set'],
     ['Price', (_, supplier) => startingPrice(supplier)],
@@ -51,7 +52,7 @@ function Comparison({ rows, plan }: { rows: PlanSupplier[]; plan: Plan }) {
   ]
   const known = rows.flatMap((row) => (row.supplier ? [{ row, supplier: row.supplier }] : []))
   return (
-    <section aria-label="Compare suppliers" className="mt-6">
+    <section ref={ref} tabIndex={-1} aria-label="Compare suppliers" className="mt-6 scroll-mt-20 outline-none">
       <h3 className="text-lg font-semibold">Side by side</h3>
       <div className="mt-2 overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label="Supplier comparison, scrolls sideways">
         <table className="w-full min-w-max table-fixed text-left text-sm">
@@ -78,6 +79,8 @@ function Comparison({ rows, plan }: { rows: PlanSupplier[]; plan: Plan }) {
 
 export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
   const [picked, setPicked] = useState<string[]>([])
+  const statuses = useShown<PlanSupplierStatus>(change)
+  const comparison = useRef<HTMLElement>(null)
   const [notesOf, setNotesOf] = useState<PlanSupplier | null>(null)
   const [replacing, setReplacing] = useState<PlanSupplier | null>(null)
   const [removing, setRemoving] = useState<PlanSupplier | null>(null)
@@ -97,7 +100,7 @@ export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
           <Button asChild variant="outline" size="lg"><Link href={`/?view=suppliers${plan.location ? `&location=${plan.location.slug}` : ''}`}>Browse suppliers</Link></Button>
         </>}
       </TabHeader>
-      {comparing.length >= 2 && <Comparison rows={comparing} plan={plan} />}
+      {comparing.length >= 2 && <Comparison ref={comparison} rows={comparing} plan={plan} />}
       {plan.suppliers.length === 0 ? (
         <Empty><p>No suppliers in this plan yet.</p>{canEdit && <p className="mt-1 text-sm text-muted-foreground">Add them from the suggestions, or with "Add to plan" on any supplier's profile.</p>}</Empty>
       ) : (
@@ -115,10 +118,9 @@ export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
                     {canEdit ? <>
                       <div className="mt-4 flex flex-wrap items-end gap-3">
                         <label className="min-w-40 flex-1 text-sm font-medium">Status
-                          {/* Controlled by the plan: a change that fails goes back by itself. */}
-                          <select aria-label={`Status of ${nameOf(row)}`} value={row.status} disabled={change.busy} className={fieldClass} onChange={(event) => {
+                          <select aria-label={`Status of ${nameOf(row)}`} value={statuses.of(row.id, row.status)} className={fieldClass} onChange={(event) => {
                             const status = event.target.value as PlanSupplierStatus
-                            change.apply(() => updatePlanSupplier(plan.id, row.id, { status }), `${nameOf(row)}: ${SUPPLIER_STATUS_LABEL[status]}.`)
+                            statuses.set(row.id, status, () => updatePlanSupplier(plan.id, row.id, { status }), `${nameOf(row)}: ${SUPPLIER_STATUS_LABEL[status]}.`)
                           }}>
                             {planSupplierStatuses.map((status) => <option key={status} value={status}>{SUPPLIER_STATUS_LABEL[status]}</option>)}
                           </select>
@@ -144,6 +146,8 @@ export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
               </ul>
             </section>
           ))}
+          {/* The table is above a long list: on a phone a tick far below would seem to do nothing. */}
+          {comparing.length >= 2 && <Button type="button" size="lg" className="sticky bottom-4 z-10 justify-self-center shadow-md" onClick={() => { comparison.current?.focus({ preventScroll: true }); comparison.current?.scrollIntoView() }}>See {comparing.length} side by side</Button>}
         </div>
       )}
       {notesOf && (

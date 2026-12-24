@@ -1,12 +1,13 @@
 import { router } from '@inertiajs/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { EventFields, Field } from '@/components/planner/event-fields'
-import { fieldErrors, readEventFields } from '@/components/planner/event-form'
+import { fieldErrors, readEventFields, useFocusError } from '@/components/planner/event-form'
 import { TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { Button } from '@/components/ui/button'
+import { leaveFreely, useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toApiError } from '@/lib/api'
 import { deletePlan, eventPlanKeys, updatePlan, type PlanDetails } from '@/lib/event-plans'
 
@@ -21,12 +22,17 @@ export function SettingsTab({ plan, change }: PlanTabProps) {
   const remove = useMutation({
     mutationFn: () => deletePlan(plan.id),
     onSuccess: () => {
+      leaveFreely()
       void client.invalidateQueries({ queryKey: [...eventPlanKeys.mine, 'list'] })
       router.visit('/account/plans', { replace: true })
     },
   })
   const error = save.isError ? toApiError(save.error) : null
   const errors = fieldErrors(error)
+  const formRef = useRef<HTMLFormElement>(null)
+  useFocusError(formRef, save.error)
+  const [dirty, setDirty] = useState(false)
+  useLeaveWarning(dirty && !save.isPending)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -36,13 +42,13 @@ export function SettingsTab({ plan, change }: PlanTabProps) {
     const next = { title: text('title') ?? '', theme: text('theme'), description: text('description'), ...readEventFields(form), is_date_confirmed: form.has('is_date_confirmed') }
     // Only what changed, so someone else's edit of another box is kept.
     const input = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== current[key as keyof typeof current]))
-    save.mutate(input)
+    save.mutate(input, { onSuccess: () => setDirty(false) })
   }
 
   return (
     <div className="max-w-2xl">
       <TabHeader title="Plan settings" text={`${plan.event_type.name}. Changing the event date also moves the estimated dates in your checklist and timeline.`} />
-      <form onSubmit={submit} className="mt-6 grid gap-5">
+      <form ref={formRef} onSubmit={submit} onChange={() => setDirty(true)} className="mt-6 grid gap-5">
         <Field id="plan-title" label="Plan name" error={errors.title}>{(props) => <input {...props} name="title" required minLength={2} maxLength={150} defaultValue={plan.title} />}</Field>
         <EventFields idPrefix="plan" defaults={current} errors={errors} />
         <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="is_date_confirmed" defaultChecked={plan.is_date_confirmed} className="size-5 accent-primary" /> The event date is confirmed</label>

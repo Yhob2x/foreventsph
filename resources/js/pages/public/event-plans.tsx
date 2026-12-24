@@ -100,7 +100,7 @@ export function EventPlansPage() {
         </label>
         <label className={labelClass}>Town
           <select name="location" value={filters.location ?? ''} onChange={(event) => choose('location', event.target.value)} className={fieldClass}>
-            <option value="">{locations.isPending ? 'Loading…' : 'Anywhere in Negros'}</option>
+            <option value="">{locations.isPending ? 'Loading…' : 'All of Negros'}</option>
             {locations.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select>
         </label>
@@ -144,7 +144,8 @@ export function EventPlansPage() {
               <Button type="button" variant="outline" className="mt-4 h-11 px-6" onClick={() => goTo(1)}>Go to the first page</Button>
             </> : filtered ? <>
               <p className="text-lg font-semibold">No plans match your search</p>
-              <p className="mt-2 text-sm text-muted-foreground">Remove a filter or try another word.</p>
+              <p className="mt-2 text-sm text-muted-foreground">{Number(params.get('min_guests')) > Number(params.get('max_guests') || Infinity) ? '"Guests from" is higher than "Guests to".' : 'Remove a filter or try another word.'}</p>
+              <Button type="button" variant="outline" className="mt-4 h-11 px-6" onClick={() => setParams({})}>Show all plans</Button>
             </> : <>
               <p className="text-lg font-semibold">No plans have been shared yet</p>
               <p className="mt-2 text-sm text-muted-foreground">Start your own, and share it when it is ready.</p>

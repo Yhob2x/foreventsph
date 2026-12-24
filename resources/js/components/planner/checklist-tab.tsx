@@ -4,6 +4,7 @@ import { ItemDialog, type ItemField } from '@/components/planner/item-dialog'
 import { manilaToday } from '@/components/planner/event-form'
 import { moveInGroup, personName, planDate } from '@/components/planner/plan-text'
 import { Empty, Progress, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
+import { useShown } from '@/components/planner/use-shown'
 import { useServiceOptions } from '@/components/planner/use-service-options'
 import { Button } from '@/components/ui/button'
 import { addPlanItem, removePlanItem, reorderPlanItems, updatePlanItem, type Plan, type PlanTask } from '@/lib/event-plans'
@@ -52,14 +53,14 @@ export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('all')
   const [open, setOpen] = useState<PlanTask | 'new' | null>(null)
   const [ordering, setOrdering] = useState(false)
-  // The box answers at once on a slow connection; a change that fails goes back by itself.
-  const [ticking, setTicking] = useState('')
+  const ticks = useShown<boolean>(change)
   const groups = new Map<string, PlanTask[]>()
   for (const task of plan.tasks) groups.set(task.category, [...(groups.get(task.category) ?? []), task])
   const shown = (task: PlanTask) => filter === 'all' || (filter === 'done') === (task.completed_at !== null)
   const visible = [...groups].map(([name, tasks]) => ({ name, tasks: tasks.filter(shown), all: tasks })).filter((group) => group.tasks.length > 0)
 
-  const move = (task: PlanTask, delta: -1 | 1) => {
+  const move = (task: PlanTask, delta: -1 | 1, atEnd: boolean) => {
+    if (atEnd || change.busy) return // aria-disabled instead of disabled, so the button keeps the keyboard focus
     const group = groups.get(task.category)!.filter(shown).map((entry) => entry.id)
     const ids = moveInGroup(plan.tasks.map((entry) => entry.id), group, task.id, delta)
     change.apply(() => reorderPlanItems(plan.id, 'tasks', ids), `"${task.title}" moved ${delta < 0 ? 'up' : 'down'}.`)
@@ -95,11 +96,11 @@ export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
                     <label className="flex min-h-11 min-w-0 flex-1 items-start gap-3 py-1.5">
                       <input
                         type="checkbox"
-                        checked={(task.completed_at !== null) !== (change.busy && ticking === task.id)}
-                        disabled={!canEdit || change.busy}
-                        onChange={() => {
-                          setTicking(task.id)
-                          change.apply(() => updatePlanItem(plan.id, 'tasks', task.id, { completed: !task.completed_at }), task.completed_at ? 'Task reopened.' : 'Task done.')
+                        checked={ticks.of(task.id, task.completed_at !== null)}
+                        disabled={!canEdit}
+                        onChange={(event) => {
+                          const completed = event.target.checked
+                          ticks.set(task.id, completed, () => updatePlanItem(plan.id, 'tasks', task.id, { completed }), completed ? 'Task done.' : 'Task reopened.')
                         }}
                         className="mt-0.5 size-5 shrink-0 accent-primary"
                       />
@@ -110,8 +111,8 @@ export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
                       </span>
                     </label>
                     {canEdit && (ordering ? <>
-                      <Button type="button" variant="ghost" className="size-11 px-0" disabled={i === 0 || change.busy} aria-label={`Move "${task.title}" up`} onClick={() => move(task, -1)}><ArrowUpIcon aria-hidden="true" /></Button>
-                      <Button type="button" variant="ghost" className="size-11 px-0" disabled={i === group.tasks.length - 1 || change.busy} aria-label={`Move "${task.title}" down`} onClick={() => move(task, 1)}><ArrowDownIcon aria-hidden="true" /></Button>
+                      <Button type="button" variant="ghost" className="size-11 px-0 aria-disabled:opacity-50" aria-disabled={i === 0 || change.busy} aria-label={`Move "${task.title}" up`} onClick={() => move(task, -1, i === 0)}><ArrowUpIcon aria-hidden="true" /></Button>
+                      <Button type="button" variant="ghost" className="size-11 px-0 aria-disabled:opacity-50" aria-disabled={i === group.tasks.length - 1 || change.busy} aria-label={`Move "${task.title}" down`} onClick={() => move(task, 1, i === group.tasks.length - 1)}><ArrowDownIcon aria-hidden="true" /></Button>
                     </> : <Button type="button" variant="ghost" className="h-11 px-3" aria-label={`Edit "${task.title}"`} onClick={() => setOpen(task)}>Edit</Button>)}
                   </li>
                 ))}

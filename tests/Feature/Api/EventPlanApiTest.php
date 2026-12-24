@@ -172,10 +172,14 @@ class EventPlanApiTest extends TestCase
         $this->assertSame($done->due_date->toDateString(), $done->fresh()->due_date->toDateString());
         $this->assertSame($before, $confirmed->fresh()->due_date->toDateString());
 
-        // Too close for the usual lead time: due today, never in the past.
+        // Too close for the usual lead time: due in a week, or on the event if that is sooner.
         $soon = now('Asia/Manila')->addDays(10)->toDateString();
         $this->patchJson($this->on($plan), ['event_date' => $soon])->assertOk()->assertJsonPath('data.days_left', 10);
-        $this->assertSame(now('Asia/Manila')->toDateString(), $follows->fresh()->due_date->toDateString());
+        $this->assertSame(now('Asia/Manila')->addDays(7)->toDateString(), $follows->fresh()->due_date->toDateString());
+        $tomorrow = now('Asia/Manila')->addDay()->toDateString();
+        $this->patchJson($this->on($plan), ['event_date' => $tomorrow])->assertOk();
+        $this->assertSame($tomorrow, $follows->fresh()->due_date->toDateString());
+        $this->patchJson($this->on($plan), ['title' => ''])->assertUnprocessable()->assertJsonPath('error.details.title.0', 'Give your plan a name.');
         $this->patchJson($this->on($plan), ['event_date' => null])->assertOk();
         $this->assertNull($follows->fresh()->due_date);
     }

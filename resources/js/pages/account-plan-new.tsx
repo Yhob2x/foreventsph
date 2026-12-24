@@ -6,9 +6,10 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
 import { EventFields, Field } from '@/components/planner/event-fields'
-import { fieldErrors, readEventFields } from '@/components/planner/event-form'
+import { fieldErrors, readEventFields, useFocusError } from '@/components/planner/event-form'
 import { SkeletonForm } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
+import { leaveFreely, useLeaveWarning } from '@/hooks/use-leave-warning'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { usePageUrl } from '@/hooks/use-search-params'
@@ -52,6 +53,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
   const create = useMutation({
     mutationFn: createPlan,
     onSuccess: async (plan) => {
+      leaveFreely() // everything typed is saved
       void client.invalidateQueries({ queryKey: [...eventPlanKeys.mine, 'list'] })
       if (!supplier && !photo) return router.visit(`/account/plans/${plan.id}`, { replace: true })
       try {
@@ -71,6 +73,9 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
   const errors = fieldErrors(error)
   const shownInField = STEPS.some((entry) => entry.fields.some((field) => errors[field]))
   const busy = create.isPending || create.isSuccess
+  useFocusError(form, create.error)
+  const [dirty, setDirty] = useState(false)
+  useLeaveWarning(dirty && !busy)
 
   // Every step stays in the page, so typed values are kept; the browser cannot point at a wrong box in a hidden one.
   const wrong = (within: number | null) => [...(form.current?.querySelectorAll<HTMLInputElement>('input, select, textarea') ?? [])]
@@ -116,7 +121,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
   }
 
   return (
-    <form ref={form} noValidate onSubmit={submit} className="mt-6">
+    <form ref={form} noValidate onSubmit={submit} onChange={() => setDirty(true)} className="mt-6">
       <p className="text-sm text-muted-foreground">Step {step + 1} of {STEPS.length}</p>
       <div aria-hidden="true" className="mt-2 grid grid-cols-3 gap-1">{STEPS.map((entry, i) => <span key={entry.title} className={`h-1.5 rounded-full ${i <= step ? 'bg-brand' : 'bg-muted'}`} />)}</div>
       <h2 ref={heading} tabIndex={-1} className="mt-5 text-xl font-semibold outline-none">{STEPS[step].title}</h2>

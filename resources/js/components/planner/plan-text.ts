@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from '@/lib/admin/format'
 import type { Plan, PlanMilestone, PlanPerson, PlanSummary, PlanSupplier, PlanSupplierStatus, milestoneKinds, paymentStatuses } from '@/lib/event-plans'
 import { peso } from '@/lib/format/price'
 import type { PublicSupplier } from '@/lib/public/discovery'
@@ -19,8 +20,8 @@ export const PUBLICATION_LABEL: Record<PlanSummary['publication']['state'], stri
 export const inquiryLabel = (status: string) => ({ new: 'Sent', viewed: 'Seen by supplier', responded: 'Supplier marked as replied', closed: 'Closed' })[status] ?? 'Sent'
 
 /** A plain date (YYYY-MM-DD) without a time zone shift. */
-export const planDate = (date: string, style: 'long' | 'medium' = 'medium') => new Intl.DateTimeFormat('en-PH', { dateStyle: style }).format(new Date(`${date}T00:00:00`))
-export const planTime = (at: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(new Date(at))
+export const planDate = (date: string, style: 'long' | 'medium' = 'medium') => style === 'medium' ? formatDate(date) : new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date(`${date}T00:00:00`))
+export const planTime = formatDateTime
 
 /** What the plan knows about the inquiry to a supplier. */
 export const inquiryLine = (row: PlanSupplier) => row.inquiry ? `Inquiry: ${inquiryLabel(row.inquiry.status)}, ${planDate(new Date(row.inquiry.sent_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))}` : 'No inquiry sent yet'
@@ -59,7 +60,7 @@ export function activityText({ action, subject, by }: Plan['activities'][number]
   const who = by ?? 'Someone'
   const [group, verb] = action.split('.')
   const what = ACTIVITY[action]
-    ?? (LIST_NOUN[group] && VERB[verb] ? `${VERB[verb]} ${LIST_NOUN[group]}` : undefined)
+    ?? (LIST_NOUN[group] && VERB[verb] ? `${VERB[verb]} ${group === 'inspirations' && !subject ? 'a photo' : LIST_NOUN[group]}` : undefined)
     ?? (group === 'suppliers' && verb in SUPPLIER_STATUS_LABEL ? `marked as ${SUPPLIER_STATUS_LABEL[verb as PlanSupplierStatus].toLowerCase()}:` : 'changed the plan')
   return subject ? `${who} ${what} "${subject}"` : `${who} ${what}`
 }

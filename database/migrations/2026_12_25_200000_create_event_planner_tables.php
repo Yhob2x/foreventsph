@@ -190,6 +190,7 @@ return new class extends Migration
             $table->unsignedInteger('views_count')->default(0);
             $table->timestamp('published_at')->nullable();
             $table->timestamp('hidden_at')->nullable();
+            $table->string('hidden_reason', 500)->nullable();
             $table->timestamps();
 
             $table->index(['visibility', 'hidden_at', 'published_at'], 'event_plan_templates_listing_index');

@@ -68,6 +68,9 @@ class SaveEventPlanRequest extends FormRequest
     {
         return [
             'title.required' => 'Give your plan a name.',
+            'title.string' => 'Give your plan a name.',
+            'title.min' => 'Give your plan a name of at least 2 letters.',
+            'budget_total.max' => 'Enter a smaller amount.',
             'event_type.in' => 'Planning is open for weddings first. Other event types follow.',
             'location.exists' => 'Choose a town or city in Negros.',
             'budget_total.decimal' => 'Enter an amount in pesos with at most 2 decimals.',
