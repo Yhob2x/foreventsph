@@ -53,11 +53,11 @@
 
 - **Sanctum SPA cookies** (blueprint §12–§13). Session cookie `HttpOnly`, `Secure` in staging/production, `SameSite=Lax`; SPA and API on the same registrable domain; `SESSION_DOMAIN` = shared parent domain in production [TBD OD-01].
 - **Session regeneration** on login and privilege changes (`$request->session()->regenerate()`); invalidate and regenerate CSRF token on logout. Logout other sessions on password change (`Auth::logoutOtherDevices` or session table purge) [R].
-- **Password hashing:** bcrypt (Laravel default, cost 12) or Argon2id [R]. Passwords: minimum 8 characters with `Password::defaults()` and an uncompromised-password check (`->uncompromised()`, HIBP k-anonymity) [R] — the HIBP call is an external service and needs owner approval before enabling. **Implemented (WP-1.2):** 8–72 characters; `->uncompromised()` is wired to `AUTH_CHECK_BREACHED_PASSWORDS`, default `false` (KI-009).
+- **Password hashing:** bcrypt (Laravel default, cost 12) or Argon2id [R]. Passwords: minimum 8 characters with `Password::defaults()` and an uncompromised-password check (`->uncompromised()`, HIBP k-anonymity) [R] — the HIBP call is an external service and needs owner approval before enabling. **Implemented:** 12–72 characters (2026-12-25; only admins have a password); `->uncompromised()` is wired to `AUTH_CHECK_BREACHED_PASSWORDS`, default `false` (KI-009).
 - **Password reset** with single-use, expiring tokens; identical response whether or not an email exists [C].
 - **Email verification** required before a supplier can create a business or a customer can submit event requests [C].
-- **Login throttling:** 5 attempts per minute per email + IP [C]; plus a looser per-IP limiter to slow credential stuffing [R].
-- **Admin sign-in:** password only, no two-factor (owner decision 2026-12-22, confirmed 2026-12-23). Use a long, unique password per admin. Short idle timeout (e.g. 30 minutes) [R]. Admins created only by a super-admin.
+- **Login throttling:** 5 attempts per minute per email + IP [C]; plus a looser per-IP limiter to slow credential stuffing [R]. **Implemented (2026-12-25):** also 10 wrong passwords per 15 minutes for one account from all addresses together. Someone who knows an admin's email can use this to keep that admin out for a while [R, owner to confirm]; without the limit, the password can be guessed from many addresses.
+- **Admin sign-in:** password only, no two-factor (owner decision 2026-12-22, confirmed 2026-12-23). Use a long, unique password per admin. **Implemented (2026-12-25):** the session ends after 30 minutes without a request (`EnsureUserIsActive`), and there is no "remember me" for admins. Admins created only by a super-admin.
 - **Suspension:** suspended accounts fail every authenticated request.
 
 ### 3.2 CORS — implemented, with an observed behaviour
@@ -98,7 +98,7 @@ Sanctum stateful requests require the `X-XSRF-TOKEN` header matching the encrypt
 
 ### 3.8 Rate limiting [R]
 
-Implemented: `api` (60/min per user or IP), `login` (5/min per email+IP), `register` (5/hour per IP), `password-reset` (3/15 min per email+IP and 20/15 min per IP), `verification-resend` (6/hour per user) and `uploads` (10/min per authenticated user, IP fallback). Keys are SHA-256 hashed. Other named limiters in `API_DOCUMENTATION.md` §3.2 remain planned. Use the Redis/database cache store in production so limits survive restarts and apply across PHP-FPM workers. The limits on inquiries and customer messages are also counted from the stored rows inside a locked transaction, so parallel requests cannot pass them (2026-12-24). Known limit: the inquiry lock is per supplier, so parallel inquiries from one IP to different suppliers can still pass the hourly limit together. Inquiries additionally pass a spam heuristic (honeypot field, minimum fill time, link count, duplicate detection) [R].
+"IP" below means the whole IPv4 address, or the /64 block of an IPv6 address (`VisitorAddress`, 2026-12-25). Implemented: `api` (60/min per user or IP), `login` (5/min per email+IP, 20/min per IP, 10 wrong passwords per 15 min per email), `register` (5/hour per IP), `password-reset` (3/15 min per email+IP and 20/15 min per IP), `verification-resend` (6/hour per user) and `uploads` (10/min per authenticated user, IP fallback). Keys are SHA-256 hashed. Other named limiters in `API_DOCUMENTATION.md` §3.2 remain planned. Use the Redis/database cache store in production so limits survive restarts and apply across PHP-FPM workers. The limits on inquiries and customer messages are also counted from the stored rows inside a locked transaction, so parallel requests cannot pass them (2026-12-24). Known limit: the inquiry lock is per supplier, so parallel inquiries from one IP to different suppliers can still pass the hourly limit together. Inquiries additionally pass a spam heuristic (honeypot field, minimum fill time, link count, duplicate detection) [R].
 
 ### 3.9 Secure uploads (blueprint §15) [C]/[R] — Phase 1
 
@@ -115,7 +115,7 @@ Implemented: `api` (60/min per user or IP), `login` (5/min per email+IP), `regis
 
 ### 3.10 Session protection
 
-`HttpOnly`, `Secure`, `SameSite=Lax` cookies; `SESSION_LIFETIME` 120 minutes (shorter idle timeout for admins [R]); database or Redis session driver in staging/production (`.env.example` notes this); `SESSION_ENCRYPT=true` recommended in production when sessions hold anything beyond ids [R]; session id regenerated on login; all sessions revoked on password reset and suspension.
+`HttpOnly`, `Secure`, `SameSite=Lax` cookies; `SESSION_LIFETIME` 120 minutes (30 minutes for admins, `EnsureUserIsActive`); database or Redis session driver in staging/production (`.env.example` notes this); `SESSION_ENCRYPT=true` recommended in production when sessions hold anything beyond ids [R]; session id regenerated on login; all sessions revoked on password reset and suspension.
 
 ### 3.11 Secrets management
 

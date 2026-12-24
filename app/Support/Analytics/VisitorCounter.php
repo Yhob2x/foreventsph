@@ -3,6 +3,7 @@
 namespace App\Support\Analytics;
 
 use App\Models\User;
+use App\Support\VisitorAddress;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -17,9 +18,9 @@ final class VisitorCounter
 
     public static function hash(Request $request, ?User $user, string $day): string
     {
-        // Guests by IP only: the user agent is chosen by the client, so keying on it let one IP count as many
+        // Guests by address only: the user agent is chosen by the client, so keying on it let one IP count as many
         // visitors. shortcut: guests behind one shared IP (mobile carrier NAT) count once a day; fine for sorts.
-        $visitor = $user ? 'u'.$user->id : 'ip|'.$request->ip();
+        $visitor = $user ? 'u'.$user->id : 'ip|'.VisitorAddress::of($request);
 
         return hash('sha256', config('app.key').'|'.$day.'|'.$visitor);
     }

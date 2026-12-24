@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Resources\MeResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -35,6 +36,7 @@ class FortifyServiceProvider extends ServiceProvider
             public function toResponse($request): JsonResponse
             {
                 $user = $request->user();
+                EnsureUserIsActive::markAdminActive($request);
                 $user->forceFill(['last_login_at' => now()])->save();
 
                 return MeResource::make($user->load(['roles', 'suppliers']))->response();
@@ -90,6 +92,9 @@ class FortifyServiceProvider extends ServiceProvider
             if ($user->status !== UserStatus::Active) {
                 throw ApiException::accountSuspended('Ask a super admin.');
             }
+
+            // Fortify reads `remember` after this: an admin sign-in ends with its session.
+            $request->merge(['remember' => false]);
 
             return $user;
         });
