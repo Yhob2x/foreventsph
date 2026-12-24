@@ -118,7 +118,7 @@ class RankingController extends Controller
         $label = e("{$line1} · {$line2}");
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'.$width.'" height="52" viewBox="0 0 '.$width.' 52" role="img" aria-label="'.$label.'">'
             .'<title>'.$label.'</title>'
-            .'<rect x="0.5" y="0.5" width="'.($width - 1).'" height="51" rx="8" fill="#FFFFFF" stroke="#0057FF"/>'
+            .'<rect x="0.5" y="0.5" width="'.($width - 1).'" height="51" rx="8" fill="#FFFFFF" stroke="#0F766E"/>'
             .'<text x="14" y="22" font-family="\'Source Sans 3\',Arial,sans-serif" font-size="14" font-weight="700" fill="#20231D">'.e($line1).'</text>'
             .'<text x="14" y="40" font-family="\'Source Sans 3\',Arial,sans-serif" font-size="12" fill="#5B5F57">'.e($line2).'</text>'
             .'</svg>';

@@ -6,7 +6,7 @@
 | [ADR-0002](ADR-0002-adopt-laravel-react-mysql-master-prompt.md) | Adopt the Laravel + React/Vite + MySQL master prompt; supersede MASTER_BLUEPRINT.mb | Accepted; §2 (two applications) superseded by ADR-0007 | 2026-12-19 |
 | [ADR-0003](ADR-0003-single-repository.md) | One GitHub repository for the whole workspace (apps stay separate) | Accepted | 2026-12-19 |
 | [ADR-0004](ADR-0004-google-only-supplier-sign-in.md) | Suppliers sign in with Google only; admins keep password sign-in | Accepted | 2026-12-20 |
-| [ADR-0005](ADR-0005-behance-style-ux.md) | Behance-style look (blue accent, Source Sans 3), masonry feed and supplier profile | Accepted | 2026-12-20 |
+| [ADR-0005](ADR-0005-behance-style-ux.md) | Behance-style look (teal accent since 2026-12-25, Source Sans 3), masonry feed and supplier profile | Accepted | 2026-12-20 |
 | [ADR-0006](ADR-0006-google-only-customer-sign-in.md) | Customers sign in with Google only (amends REQ-M15-01) | Accepted | 2026-12-20 |
 | [ADR-0007](ADR-0007-laravel-inertia-monolith.md) | One Laravel application with React through Inertia and Fortify (supersedes ADR-0002 §2) | Accepted | 2026-12-22 |
 

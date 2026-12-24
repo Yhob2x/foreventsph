@@ -14,7 +14,7 @@ import { toApiError } from '@/lib/api'
 import { adminPlansKey, getPlans, peso, updateBillingSettings, updatePlan, type AdminPlan, type PlanCatalogue, type PlanFeature } from '@/lib/admin/billing'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 
-const check = 'size-5 accent-[#0057FF]'
+const check = 'size-5 accent-[#0F766E]'
 const field = 'grid gap-1.5 text-sm'
 /** Lowering one of these takes something away from businesses on the plan at once (BR-032, BR-062). */
 const CUTTING_LIMITS = ['portfolio.max_photos', 'catalog.max_photos', 'service_areas.max', 'team.max_members']

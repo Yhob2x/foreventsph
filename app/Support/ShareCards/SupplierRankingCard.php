@@ -11,13 +11,13 @@ use GdImage;
 final class SupplierRankingCard
 {
     /** Raise when the design changes, so cached pictures are drawn again. */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     private const INK = '#20231D';
 
     private const MUTED = '#5B6057';
 
-    private const BLUE = '#0057FF';
+    private const TEAL = '#0F766E';
 
     private CardCanvas $canvas;
 
@@ -30,7 +30,7 @@ final class SupplierRankingCard
         $inner = $w - 2 * $m;
 
         $this->wordmark($m, $m - 8, $square ? 34 : 30);
-        $this->canvas->rect(0, 0, $w, 12, self::BLUE);
+        $this->canvas->rect(0, 0, $w, 12, self::TEAL);
 
         // Logo (or initial) and the business name.
         $logoSize = $square ? 128 : 96;
@@ -48,7 +48,7 @@ final class SupplierRankingCard
         // The rank and the list it is in.
         $y += $logoSize + ($square ? 80 : 36);
         $rankSize = $square ? 200 : 112;
-        $this->canvas->text("#{$rank}", $m - 4, $y, $rankSize, CardFont::Serif, self::BLUE);
+        $this->canvas->text("#{$rank}", $m - 4, $y, $rankSize, CardFont::Serif, self::TEAL);
         $y += $rankSize * 1.02;
         $titleFit = $this->canvas->fit($title, $inner, 2, $square ? 52 : 40, 24, CardFont::Serif);
         foreach ($titleFit['lines'] as $i => $line) {
@@ -58,7 +58,7 @@ final class SupplierRankingCard
         // Footer: period, the never-paid note and the profile address.
         $foot = $h - $m - ($square ? 96 : 70);
         if ($square) {
-            $this->canvas->rect($m, $foot - 20, 64, 4, self::BLUE);
+            $this->canvas->rect($m, $foot - 20, 64, 4, self::TEAL);
         }
         $this->canvas->text($period.' · Never paid for', $m, $foot, $square ? 28 : 24, CardFont::Sans, self::MUTED);
         $address = $this->canvas->fit($url, $inner, 1, $square ? 28 : 24, 14, CardFont::SansSemibold);
@@ -70,6 +70,6 @@ final class SupplierRankingCard
     private function wordmark(float $x, float $y, float $size): void
     {
         $this->canvas->text('forevents', $x, $y, $size, CardFont::SansSemibold, self::INK);
-        $this->canvas->text('Ph', $x + $this->canvas->measure('forevents', $size, CardFont::SansSemibold) + 1, $y, $size, CardFont::SansSemibold, '#0047D1');
+        $this->canvas->text('Ph', $x + $this->canvas->measure('forevents', $size, CardFont::SansSemibold) + 1, $y, $size, CardFont::SansSemibold, '#115E59');
     }
 }

@@ -11,13 +11,13 @@ use GdImage;
 final class MonthlyRankingCard
 {
     /** Raise when the design changes, so cached pictures are drawn again. */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     private const INK = '#20231D';
 
     private const MUTED = '#5B6057';
 
-    private const BLUE = '#0057FF';
+    private const TEAL = '#0F766E';
 
     private CardCanvas $canvas;
 
@@ -39,8 +39,8 @@ final class MonthlyRankingCard
             $this->canvas->text('Best of', 56, 140, 64, CardFont::Serif, self::INK);
             $month = trim(substr($title, strlen('Best of')));
             $fit = $this->canvas->fit($month, 330, 1, 56, 30, CardFont::Serif);
-            $this->canvas->text($fit['lines'][0], 56, 214, $fit['size'], CardFont::Serif, self::BLUE);
-            $this->canvas->rect(56, 300, 64, 4, self::BLUE);
+            $this->canvas->text($fit['lines'][0], 56, 214, $fit['size'], CardFont::Serif, self::TEAL);
+            $this->canvas->rect(56, 300, 64, 4, self::TEAL);
             foreach ($note as $i => $line) {
                 $this->canvas->text($line, 56, 330 + $i * 30, 21, CardFont::Sans, self::MUTED);
             }
@@ -69,7 +69,7 @@ final class MonthlyRankingCard
             $this->canvas->gradient($cx, $cy + $ch - 96, $cw, 96, '#0B0C0E', '#0B0C0E', fromOpacity: 0, toOpacity: 0.72);
             $name = $this->canvas->fit(CardCanvas::clean($place['name']) ?? 'Event supplier', $cw - 40, 1, 26, 16, CardFont::SansSemibold);
             $this->canvas->text($name['lines'][0], $cx + 20, $cy + $ch - 20 - $name['size'], $name['size'], CardFont::SansSemibold, '#FFFFFF');
-            $this->canvas->circle($cx + 40, $cy + 40, 26, self::BLUE);
+            $this->canvas->circle($cx + 40, $cy + 40, 26, self::TEAL);
             $this->canvas->text((string) $place['rank'], $cx + 40, $cy + 25, 28, CardFont::SansBold, '#FFFFFF', align: 'center');
         }
     }
@@ -77,6 +77,6 @@ final class MonthlyRankingCard
     private function wordmark(float $x, float $y, float $size): void
     {
         $this->canvas->text('forevents', $x, $y, $size, CardFont::SansSemibold, self::INK);
-        $this->canvas->text('Ph', $x + $this->canvas->measure('forevents', $size, CardFont::SansSemibold) + 1, $y, $size, CardFont::SansSemibold, '#0047D1');
+        $this->canvas->text('Ph', $x + $this->canvas->measure('forevents', $size, CardFont::SansSemibold) + 1, $y, $size, CardFont::SansSemibold, '#115E59');
     }
 }

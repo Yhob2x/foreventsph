@@ -18,9 +18,9 @@ Decision tags: **[C]** confirmed by owner · **[R]** recommended · **[TBD]** op
 - **Personality:** trustworthy, warm, local, professional. A curated showcase of real event work, not a crowded classifieds directory and not a generic SaaS landing page [C].
 - **Portfolio-first [C]:** supplier photography is the hero. The interface recedes: white space, quiet lines, few colors.
 - **Behance-style [C] (ADR-0005, 2026-12-20):** copy Behance's UX patterns and visual style: masonry image feed, top navigation, pill buttons, profile page with banner, overlapping avatar, left info column and tabs, edit-in-place on the supplier's own profile, onboarding modal, profile checklist. **Never copy** the Behance/Adobe name, logo, icons, illustrations, images, marketing text, Adobe fonts or code, and no Pro/Adobe upsells.
-- **Brand name [C]:** `foreventsPh`. The wordmark renders `forevents` in charcoal and `Ph` in brand blue (`--brand-strong`). Final logo artwork [TBD OD-13]; until then use the text wordmark (`<BrandWordmark />`) and the provisional favicon.
+- **Brand name [C]:** `foreventsPh`. The wordmark renders `forevents` in charcoal and `Ph` in brand teal (`--brand-strong`). Final logo artwork [TBD OD-13]; until then use the text wordmark (`<BrandWordmark />`) and the provisional favicon.
 - **Avoid [C]:** gradients, glassmorphism, heavy shadows, decorative blobs, oversized rounded cards, saturated competing colors, stock-photo heroes, fake statistics or testimonials, decorative elements without a function.
-- **Composition guideline:** about 80% white, 15% neutrals, 5% blue. Photos carry the color.
+- **Composition guideline:** about 80% white, 15% neutrals, 5% teal. Photos carry the color.
 
 ## 2. Color palette and semantic tokens
 
@@ -33,12 +33,12 @@ Decision tags: **[C]** confirmed by owner · **[R]** recommended · **[TBD]** op
 | `--muted-foreground` → `text-muted-foreground` | `#646961` | Secondary text, helper text, metadata | 5.62:1 on white · ≥ 4.5:1 on muted |
 | `--border` → `border-border` | `#E8EBE4` | Dividers, card outlines | decorative |
 | `--input` → `border-input` | `#D9DDD3` | Form control borders | paired with label + focus ring |
-| `--brand` → `bg-brand` / `text-brand` | `#0057FF` | Brand blue: primary buttons, selected tiles, links, focus ring | 5.52:1 on white; white text on it 5.52:1 |
-| `--brand-hover` → `bg-brand-hover` | `#0046CC` | Hover/pressed blue fills | 7.64:1 white text on it |
-| `--brand-strong` → `text-brand-strong` | `#0046CC` | Blue text and links where extra contrast helps, wordmark "Ph" | 7.64:1 on white |
-| `--brand-subtle` / `--accent` → `bg-brand-subtle` / `bg-accent` | `#EBF1FF` | Selected rows, hover washes, active nav background | — |
+| `--brand` → `bg-brand` / `text-brand` | `#0F766E` | Brand teal: primary buttons, selected tiles, links, focus ring | 5.47:1 on white; white text on it 5.47:1 |
+| `--brand-hover` → `bg-brand-hover` | `#115E59` | Hover/pressed teal fills | 7.58:1 white text on it |
+| `--brand-strong` → `text-brand-strong` | `#115E59` | Teal text and links where extra contrast helps, wordmark "Ph" | 7.58:1 on white |
+| `--brand-subtle` / `--accent` → `bg-brand-subtle` / `bg-accent` | `#E7F3F1` | Selected rows, hover washes, active nav background | — |
 
-Retired 2026-12-20: Bright Olive `#829B27` / `#657A1E` / `#56691A` / `#F1F4E8` (v1.0.0).
+Retired 2026-12-20: Bright Olive `#829B27` / `#657A1E` / `#56691A` / `#F1F4E8` (v1.0.0). Retired 2026-12-25: blue `#0057FF` / `#0046CC` / `#EBF1FF` (v1.1.0).
 
 ### 2.2 Status colors
 | Token | HEX | Use | Contrast on white |
@@ -49,7 +49,7 @@ Retired 2026-12-20: Bright Olive `#829B27` / `#657A1E` / `#56691A` / `#F1F4E8` (
 | `--info` | `#2B5C8A` | Neutral information | ≥ 4.5:1 |
 
 ### 2.3 Semantic mapping rules
-- **Primary action** (`variant="default"`) = blue pill: `bg-brand text-white hover:bg-brand-hover rounded-full`. One per view (e.g. "Edit profile info", "Send inquiry").
+- **Primary action** (`variant="default"`) = teal pill: `bg-brand text-white hover:bg-brand-hover rounded-full`. One per view (e.g. "Edit profile info", "Send inquiry").
 - **Secondary action** = white pill with border (`border-border bg-white text-foreground rounded-full`), e.g. "Share work", "Create a project".
 - **Top navigation** = white bar, charcoal links, bold; on the supplier's own profile the bar may sit over the banner (dark scrim behind white text, contrast ≥ 4.5:1).
 - Color is never the only signal: pair every status with an icon or text label.
@@ -333,7 +333,7 @@ Rules: maximum three clicks from home to any supplier. Every page has a single c
 - [ ] Tests updated (role-based queries).
 
 ### 20.2 Anti-patterns that fail review
-Generic SaaS gradients · stacked oversized rounded cards · decorative metric cards on public pages · multiple badges per card · blue-heavy backgrounds · Behance/Adobe names, logos or assets · placeholder-only form labels · hover-only actions · infinite spinners without text · claims of bookings or replies the system can't know.
+Generic SaaS gradients · stacked oversized rounded cards · decorative metric cards on public pages · multiple badges per card · teal-heavy backgrounds · Behance/Adobe names, logos or assets · placeholder-only form labels · hover-only actions · infinite spinners without text · claims of bookings or replies the system can't know.
 
 ### 20.3 Exceptions
 Document any justified deviation here: component, reason, approver, date.
@@ -348,3 +348,4 @@ Document any justified deviation here: component, reason, approver, date.
 | 1.0.0 | 2026-12-19 | Initial design system for the Laravel + React/Vite architecture; tokens implemented in `src/index.css` |
 | 1.1.0 | 2026-12-20 | ADR-0005: Behance-style look (blue `#0057FF`, Source Sans 3, pill buttons), masonry feed (§9), Behance-style supplier profile and editor (§11.1), onboarding (§11.2). Olive retired |
 | 1.2.0 | 2026-12-23 | §14 points to the motion standard (`docs/audit/MOTION_DESIGN_GUIDELINES.md`), built with the UX/UI motion round (owner request) |
+| 1.3.0 | 2026-12-25 | Accent changed from blue `#0057FF` to teal `#0F766E` (owner). Colors only; layout, type and components unchanged |

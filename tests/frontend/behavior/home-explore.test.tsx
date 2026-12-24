@@ -133,7 +133,7 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     expect(work).toMatch(/\bw-48\b/)
   })
 
-  it('the search pill turns blue only while typing, not when the Work | Suppliers switch is clicked', async () => {
+  it('the search pill turns teal only while typing, not when the Work | Suppliers switch is clicked', async () => {
     renderRoute('/')
     // The pill wraps the search form and the switch (from `sm`; on phones it is `display: contents`).
     const pill = (await screen.findByLabelText('Search work and suppliers')).closest('form')!.parentElement as HTMLElement

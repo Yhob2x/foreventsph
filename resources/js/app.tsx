@@ -20,7 +20,7 @@ void createInertiaApp({
   layout: layoutFor,
   strictMode: true,
   withApp: (app) => <QueryProvider>{app}</QueryProvider>,
-  progress: { color: '#0057FF' },
+  progress: { color: '#0F766E' },
 })
 
 // Installable app (PWA): the worker caches built assets only.
