@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Owner-only contact details and duplicate warning (branch `owner-only-contact`)
+
+- **O-01 (owner decision, BR-030):** only an owner can change the business name, profile link, public email, phone, website and social pages. Editors see these fields as read-only and keep editing the rest, the address included.
+- **O-01 (owner decision, BR-031):** Verification review and Publication review warn an admin when another business has the same Facebook Page or public phone, and say when both have the same owner. The warning blocks nothing.
+- This closes O-01. No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-24 - Verified badge is checked again after a rename (branch `verified-recheck`)
 
 - **O-01 (owner decision, BR-029):** when a verified business changes its name or Facebook Page, it goes back to admin review and the Verified badge is hidden until an admin approves. Letter case, spaces and another address of the same Page do not count.

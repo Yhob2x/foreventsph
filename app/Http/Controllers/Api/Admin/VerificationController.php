@@ -190,6 +190,7 @@ class VerificationController extends Controller
                 'status' => $record->supplier?->status?->value,
                 'facebook_url' => $record->supplier?->facebook_url,
             ],
+            'shared_contacts' => $record->supplier ? $this->verifications->sharedContacts($record->supplier) : [],
             'evidence' => $record->evidence->map(fn ($item) => [
                 'id' => $item->ulid,
                 'type' => $item->evidence_type,

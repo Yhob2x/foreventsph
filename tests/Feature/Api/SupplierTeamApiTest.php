@@ -149,6 +149,32 @@ class SupplierTeamApiTest extends TestCase
         $this->actingAs($stranger)->getJson($this->url('team'))->assertNotFound();
     }
 
+    public function test_only_the_owner_changes_the_name_link_and_contact_details(): void
+    {
+        $this->supplier->forceFill(['name' => 'Bloom Studio', 'public_phone' => '+639171234567', 'facebook_url' => 'https://www.facebook.com/bloom.studio', 'instagram_url' => null])->save();
+        $slug = $this->supplier->slug;
+        $url = '/api/v1/supplier/businesses/'.$this->supplier->ulid;
+        $editor = $this->editor();
+
+        foreach ([
+            ['name' => 'Famous Events'], ['slug' => 'famous-events'], ['public_email' => 'me@example.com'], ['public_phone' => '0918 765 4321'], ['public_phone' => null],
+            ['facebook_url' => 'https://www.facebook.com/another.page'], ['instagram_url' => 'https://www.instagram.com/another'],
+            ['tiktok_url' => 'https://www.tiktok.com/@another'], ['website_url' => 'https://example.com'],
+        ] as $change) {
+            // Nothing of a refused request is saved, the allowed fields included.
+            $this->actingAs($editor)->patchJson($url, ['tagline' => 'Not saved', ...$change])->assertForbidden()->assertJsonPath('error.code', 'OWNER_ONLY');
+        }
+        $fresh = $this->supplier->fresh();
+        $this->assertSame(['Bloom Studio', $slug, null, '+639171234567'], [$fresh->name, $fresh->slug, $fresh->public_email, $fresh->public_phone]);
+        $this->assertNotSame('Not saved', $fresh->tagline);
+        $this->assertDatabaseCount('supplier_slug_redirects', 0);
+
+        // The rest of the profile is open to editors, also when the form sends the same contact details back.
+        $this->patchJson($url, ['tagline' => 'Flowers for every event', 'address_line' => 'Rizal Street', 'name' => 'Bloom Studio', 'slug' => $slug, 'public_phone' => '0917 123 4567'])
+            ->assertOk()->assertJsonPath('data.tagline', 'Flowers for every event');
+        $this->actingAs($this->owner)->patchJson($url, ['name' => 'Bloom Events', 'public_phone' => '0918 765 4321'])->assertOk()->assertJsonPath('data.name', 'Bloom Events');
+    }
+
     public function test_remove_and_leave_never_drop_the_last_owner(): void
     {
         $editor = $this->editor();

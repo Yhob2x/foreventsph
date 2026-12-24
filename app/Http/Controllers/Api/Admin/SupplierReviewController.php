@@ -77,6 +77,7 @@ class SupplierReviewController extends Controller
             'facebook_url' => $record->facebook_url,
             'instagram_url' => $record->instagram_url,
             'tiktok_url' => $record->tiktok_url,
+            'shared_contacts' => $this->reviews->sharedContacts($record),
             'event_types' => $record->eventTypes->pluck('name'),
             'services' => $record->services->map(fn ($item) => ['name' => $item->name, 'description' => $item->description, 'is_active' => $item->is_active]),
             'packages' => $record->packages->map(fn ($item) => ['name' => $item->name, 'description' => $item->description, 'price_type' => $item->price_type->value, 'price_from' => $item->price_from, 'price_to' => $item->price_to]),

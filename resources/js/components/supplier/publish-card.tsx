@@ -25,7 +25,7 @@ export function PublishSteps({ business, variant }: { business: Business; varian
   const required = [
     !business.categories.some((category) => category.is_active) && { section: 'categories', label: 'Choose a category' },
     !business.service_areas.some((area) => area.is_active) && { section: 'service-areas', label: 'Choose a service area' },
-    !business.facebook_url && { section: 'contact', label: 'Add your Facebook Page, so customers can message you' },
+    !business.facebook_url && { section: 'contact', label: owner ? 'Add your Facebook Page, so customers can message you' : 'A Facebook Page. Only the owner can add it.', ownerOnly: true },
   ].filter((item) => item !== false)
 
   return (
@@ -35,7 +35,11 @@ export function PublishSteps({ business, variant }: { business: Business; varian
           <p>{owner ? 'Before you submit:' : 'Still needed before it can be submitted:'}</p>
           <ul className="mt-1">
             {required.map((item) => (
-              <li key={item.section}><Link href={`/supplier/${business.slug}?edit=${item.section}`} className="inline-flex min-h-11 items-center text-brand-strong underline">{item.label}</Link></li>
+              <li key={item.section}>
+                {!owner && 'ownerOnly' in item
+                  ? <span className="inline-flex min-h-11 items-center">{item.label}</span>
+                  : <Link href={`/supplier/${business.slug}?edit=${item.section}`} className="inline-flex min-h-11 items-center text-brand-strong underline">{item.label}</Link>}
+              </li>
             ))}
           </ul>
         </div>

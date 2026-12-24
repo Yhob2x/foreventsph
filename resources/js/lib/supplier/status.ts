@@ -41,6 +41,9 @@ export type NextStep = { key: string; title: string; text: string; /** Tab of th
 
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString('en-PH')} ${count === 1 ? one : many}`
 
+/** What is missing and this member can add: the Facebook Page is the owner's (BR-030). */
+export const missingItems = ({ role, completeness }: Business) => completeness.missing.filter((item) => role === 'owner' || item.key !== 'contact')
+
 /** What the supplier can do now, most urgent first. Built from recorded data only. Submitting a draft is the dashboard's Go live card. */
 export function nextSteps(business: Business, counts: { inquiries: number; leads: number; photos: number }): NextStep[] {
   const steps: NextStep[] = []
@@ -49,7 +52,8 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
   // A suspended business cannot be edited (BR-049), so no other step would work.
   if (business.status === 'suspended') return [{ key: 'suspended', title: 'Your business is suspended', text: 'Customers cannot see it and it cannot be edited. Contact foreventsPh support.' }, ...steps]
 
-  const { missing, score } = business.completeness
+  const { score } = business.completeness
+  const missing = missingItems(business)
   if (counts.photos === 0) steps.push({ key: 'photos', title: 'Add photos of your work', text: 'Customers choose suppliers by their photos.', tab: '/photos' })
   if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: missingItemTab(missing[0].key) })
 

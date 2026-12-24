@@ -75,7 +75,7 @@ export function SupplierInvitePage({ token }: { token: string }) {
   return (
     <AuthPage
       title={`Join ${business}`}
-      intro={<p>You are invited as an editor: you can update the profile, photos, services, Promo Studio, inquiries and leads. Only the owner handles billing and the team.</p>}
+      intro={<p>You are invited as an editor: you can update the profile, photos, services, Promo Studio, inquiries and leads. Only the owner changes the name and contact details and handles billing and the team.</p>}
     >
       <div className="grid gap-5">
         <p className="text-sm">This invite is for the Google account <span className="font-medium">{email_hint}</span>.</p>

@@ -5,6 +5,7 @@ import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
 import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
+import { SharedContacts } from '@/components/admin/shared-contacts'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
@@ -88,6 +89,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{data.slug} · {data.base_location ?? 'No base location'} · Profile {data.completeness_score}% complete</p>
         {hidden && <p className="mt-3 text-sm font-medium text-warning">Customers cannot see this profile. It still needs {data.missing_for_visibility.join(', ')}.</p>}
+        <SharedContacts items={data.shared_contacts} />
         {data.tagline && <p className="mt-3 font-medium">{data.tagline}</p>}
         <p className="mt-3 max-w-prose text-sm break-words whitespace-pre-line">{data.description || 'No business description provided.'}</p>
         {data.status_reason && <p className="mt-3 text-sm break-words"><span className="font-medium">Previous decision:</span> {data.status_reason}</p>}

@@ -56,13 +56,13 @@ beforeEach(() => {
   }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
   admin.getVerification.mockResolvedValue({
     id: '01jverification0000000000001', status: 'pending', supplier_note: 'We operate locally.',
-    decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true,
+    decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true, shared_contacts: [],
     supplier: { id: businessId, name: 'Test Supplier', slug: 'test-supplier', status: 'draft', facebook_url: 'https://www.facebook.com/new.page' },
     evidence: [{ id: '01jevidence00000000000000001', type: 'business_page', url: 'https://example.test/business', note: 'Our page', file_name: null, mime_type: null, size_bytes: null, download_url: null }],
   })
   admin.decideVerification.mockResolvedValue({
     id: '01jverification0000000000001', status: 'verified', supplier_note: null, decision_reason: null,
-    submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true, supplier: { id: businessId, name: 'Test Supplier', slug: 'test-supplier', status: 'draft', facebook_url: null }, evidence: [],
+    submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true, shared_contacts: [], supplier: { id: businessId, name: 'Test Supplier', slug: 'test-supplier', status: 'draft', facebook_url: null }, evidence: [],
   })
 })
 
@@ -170,6 +170,20 @@ describe('admin verification review', () => {
     await user.click(screen.getByRole('button', { name: 'Approve verification' }))
 
     await waitFor(() => expect(admin.decideVerification).toHaveBeenCalledWith('01jverification0000000000001', 'approve', undefined, { name: 'Test Supplier', facebook_url: 'https://www.facebook.com/new.page' }))
+  })
+
+  it('warns about another business with the same contact details', async () => {
+    const user = userEvent.setup()
+    auth.fetchMe.mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
+    const record = await adminApi.getVerification('x')
+    admin.getVerification.mockResolvedValue({ ...record, shared_contacts: [{ id: '01jother0000000000000000001', name: 'Copy Events', status: 'published', same: ['Facebook Page', 'phone'], same_owner: true }] })
+    renderRoute('/admin/verifications')
+
+    await user.click(await screen.findByRole('button', { name: /Test Supplier/ }))
+    expect(await screen.findByText(/Possible duplicate/)).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Copy Events' })
+    expect(link).toHaveAttribute('href', '/admin/publication-review?open=01jother0000000000000000001')
+    expect(link.closest('li')).toHaveTextContent('Copy Events (published): same Facebook Page and phone, same owner')
   })
 
   it('opens the earlier submission of an automatic new check, which cannot be decided', async () => {

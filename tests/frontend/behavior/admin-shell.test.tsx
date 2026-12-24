@@ -22,7 +22,7 @@ vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
 const review = vi.mocked(reviewApi)
 const detail = {
   description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-  facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [],
+  facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [],
 }
 const page = (total: number, last_page = 1) => ({ data: [], meta: { current_page: 1, last_page, per_page: 20, total } })
 const supplier = {
@@ -160,7 +160,7 @@ describe('admin queues in the URL', () => {
     const item = { id: '01jverification0000000000001', status: 'pending', submitted_at: null, evidence_count: 1, supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', publication_status: 'draft', verification_status: 'pending' } }
     review.listVerifications.mockResolvedValue({ ...page(1), data: [item] })
     review.getVerification.mockResolvedValue({
-      id: item.id, status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true,
+      id: item.id, status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true, shared_contacts: [],
       supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', status: 'draft', facebook_url: null }, evidence: [],
     })
     const { router } = renderRoute('/admin/verifications')
@@ -197,7 +197,7 @@ describe('admin decisions', () => {
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [supplier] })
     review.getSupplierReview.mockResolvedValue({
       ...supplier, description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [],
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [],
     })
     review.decideSupplier.mockResolvedValue({ ...supplier, status: 'rejected' })
     renderRoute('/admin/publication-review')
@@ -221,7 +221,7 @@ describe('admin decisions', () => {
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [{ ...supplier, status: 'unpublished' }] })
     review.getSupplierReview.mockResolvedValue({
       ...supplier, status: 'unpublished', description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [],
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [],
     })
     review.decideSupplier.mockResolvedValue({ ...supplier, status: 'published' })
     renderRoute('/admin/publication-review')
@@ -237,7 +237,7 @@ describe('admin decisions', () => {
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [{ ...supplier, status: 'published' }] })
     review.getSupplierReview.mockResolvedValue({
       ...supplier, status: 'published', description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [],
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], shared_contacts: [],
       badges: [
         { key: 'verified', label: 'Verified', description: 'Checked.', earned: true, revoked: false, revocable: false },
         { key: 'complete_profile', label: 'Complete profile', description: 'Filled in.', earned: true, revoked: false, revocable: true },
@@ -265,7 +265,7 @@ describe('admin decisions', () => {
       supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', publication_status: 'draft', verification_status: 'pending' },
     }] })
     review.getVerification.mockResolvedValue({
-      id: '01jverification0000000000001', status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true,
+      id: '01jverification0000000000001', status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true, shared_contacts: [],
       supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', status: 'draft', facebook_url: null },
       evidence: [{ id: '01jevidence00000000000000001', type: 'business_page', url: 'https://example.test/b', note: null, file_name: null, mime_type: null, size_bytes: null, download_url: null }],
     })

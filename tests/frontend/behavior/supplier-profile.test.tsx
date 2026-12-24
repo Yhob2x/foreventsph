@@ -362,6 +362,38 @@ describe('supplier business profile', () => {
     expect(screen.queryByRole('link', { name: 'Start verification' })).not.toBeInTheDocument()
   })
 
+  it('lets an editor change the profile, but not the name, link and contact details', async () => {
+    const user = userEvent.setup()
+    supplier.getBusiness.mockResolvedValue(createBusiness({ role: 'editor' }))
+    supplier.updateBusiness.mockResolvedValue(createBusiness({ role: 'editor', tagline: 'New tagline' }))
+    renderRoute('/supplier/test-supplier?edit=details')
+    expect(await screen.findByLabelText('Business name')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Business name')).toHaveAccessibleDescription('Only the owner can change this.')
+    for (const label of ['foreventsPh profile link', 'Public email (optional)', 'Public phone (optional)', 'Facebook Page (required to publish)', 'Instagram (optional)', 'TikTok (optional)', 'Website (optional)']) {
+      expect(screen.getByLabelText(label), label).toHaveAttribute('readonly')
+    }
+    expect(screen.getByLabelText('Street address (optional)')).not.toHaveAttribute('readonly')
+
+    await user.type(screen.getByLabelText('Tagline (optional)'), 'New tagline')
+    await user.click(screen.getByRole('button', { name: 'Save details' }))
+    await waitFor(() => expect(supplier.updateBusiness).toHaveBeenCalled())
+    expect(supplier.updateBusiness.mock.calls[0][1]).not.toHaveProperty('name')
+    expect(supplier.updateBusiness.mock.calls[0][1]).not.toHaveProperty('slug')
+  })
+
+  it('saves an address for an editor when an older Facebook link would be refused today', async () => {
+    const user = userEvent.setup()
+    const business = createBusiness({ role: 'editor', facebook_url: 'https://www.facebook.com/61550001112223' })
+    supplier.getBusiness.mockResolvedValue(business)
+    supplier.updateBusiness.mockResolvedValue(business)
+    renderRoute('/supplier/test-supplier?edit=contact')
+    expect(await screen.findByLabelText('Public phone (optional)')).toHaveAccessibleDescription('Only the owner can change this.')
+    await user.type(screen.getByLabelText('Street address (optional)'), ' 12')
+    await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
+    await waitFor(() => expect(supplier.updateBusiness).toHaveBeenCalled())
+    expect(Object.keys(supplier.updateBusiness.mock.calls[0][1]).sort()).toEqual(['address_line', 'base_location', 'show_address'])
+  })
+
   it('says why a logo was refused, before and after the upload', async () => {
     const user = userEvent.setup({ applyAccept: false })
     supplier.uploadBusinessImage.mockRejectedValue(new ApiError({ message: 'The submitted data is invalid.', status: 422, code: 'VALIDATION_FAILED', details: { image: ['The logo must be at least 200 pixels wide.'] } }))

@@ -24,6 +24,7 @@ use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\SupplierSlug;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -37,6 +38,9 @@ class SupplierProfileService
 
     /** [R] Proposal: categories per business, so a profile stays focused and ranking fair. */
     public const MAX_CATEGORIES = 5;
+
+    /** BR-030: only the owner changes these. */
+    public const OWNER_FIELDS = ['name', 'public_email', 'public_phone', 'facebook_url', 'instagram_url', 'tiktok_url', 'website_url'];
 
     public const MAX_EVENT_TYPES = 20;
 
@@ -105,6 +109,14 @@ class SupplierProfileService
             unset($data['slug']);
 
             $supplier->fill($data);
+
+            // Only a real change counts: an editor's form may send these fields back as they are.
+            if ($newSlug !== $oldSlug || $supplier->isDirty(self::OWNER_FIELDS)) {
+                $allowed = Gate::forUser($user)->inspect('updateIdentity', $supplier);
+                if ($allowed->denied()) {
+                    throw ApiException::ownerOnly((string) $allowed->message());
+                }
+            }
 
             if ($newSlug !== $oldSlug) {
                 // Returning to an earlier slug removes its redirect; the slug being left gets one (BR-007).

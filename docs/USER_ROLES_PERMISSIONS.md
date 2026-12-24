@@ -110,7 +110,7 @@ Legend: ✓ allowed · **own** = only records they own or belong to · **party**
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Create a business profile (draft) | — | — | ✓ (supplier role) | — | — | — | 1 |
 | Edit profile, categories, service areas, logo/cover (M09) | — | — | own | own | oversight: moderation actions only, audited | audited | 1 |
-| Change slug (creates redirect) | — | — | own | — | audited | audited | 1 |
+| Change name, slug (creates redirect), public email, phone, website and social pages (BR-030) | — | — | own | — | audited | audited | 1 |
 | Manage services and packages (M10) | — | — | own | own | — | — | 1 |
 | Upload/edit/reorder/delete portfolio items, within plan limit (M11) | — | — | own | own | hide/restore (moderation), audited | audited | 1 |
 | Manage external video links (M11) | — | — | own | own | hide, audited | audited | 1 |
@@ -240,7 +240,7 @@ All checks live in Laravel Policies (model-level) and Gates (admin capabilities)
 
 | Policy | Model | Ownership rule enforced | Phase |
 |---|---|---|---|
-| `SupplierPolicy` | `Supplier` | `view`: published and not deleted/suspended, or member, or admin. `update`, `manageCategories`, `manageServiceAreas`, `manageMedia`: member (owner/staff). `changeSlug`, `submitForReview`, `submitVerification`, `publish`/`unpublish` (self, only after approval), `delete`, `manageMembers`: **owner** only. `viewAnalytics`: member. Admin lifecycle actions use Gates (§4.2) | 1 |
+| `SupplierPolicy` | `Supplier` | `view`: published and not deleted/suspended, or member, or admin. `update`, `manageCategories`, `manageServiceAreas`, `manageMedia`: member (owner/staff). `updateIdentity` (name, slug, contact details; BR-030), `submitForReview`, `submitVerification`, `publish`/`unpublish` (self, only after approval), `delete`, `manageMembers`: **owner** only. `viewAnalytics`: member. Admin lifecycle actions use Gates (§4.2) | 1 |
 | `SupplierServicePolicy` | `SupplierService` | Member of `service.supplier`; public view only when the supplier is published | 1 |
 | `SupplierPackagePolicy` | `SupplierPackage` | Member of `package.supplier`; public view only when the supplier is published | 1 |
 | `PortfolioItemPolicy` | `PortfolioItem` | Member of `item.supplier` for create/update/reorder/delete; `create` also checks the plan limit (`EntitlementService`) inside a transaction with a row lock; public view only if item visible, not `hidden_by_plan`/moderated, and supplier published. No cross-supplier access [C] | 1 |

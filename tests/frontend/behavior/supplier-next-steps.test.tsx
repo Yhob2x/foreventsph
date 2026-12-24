@@ -88,6 +88,14 @@ describe('supplier next steps', () => {
     expect(businessStatusLabel(status)).not.toMatch(/Draft|_/)
   })
 
+  it('does not send an editor to add the Facebook Page', () => {
+    const missing = [{ key: 'contact', label: 'Add your Facebook Page link' }, { key: 'logo', label: 'Add your logo' }]
+    const next = (role: 'owner' | 'editor', items = missing) => nextSteps(createBusiness({ role, completeness: { score: 90, missing: items } }), none).find((step) => step.key === 'profile')?.text
+    expect(next('owner')).toBe('Next: Add your Facebook Page link.')
+    expect(next('editor')).toBe('Next: Add your logo.')
+    expect(next('editor', missing.slice(0, 1))).toBeUndefined()
+  })
+
   it('points a missing photos or offering item to its tab, and leaves submitting to the Go live card', () => {
     const steps = nextSteps(createBusiness({ completeness: { score: 60, missing: [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }] } }), none)
     expect(steps.find((step) => step.key === 'profile')?.tab).toBe('/photos')

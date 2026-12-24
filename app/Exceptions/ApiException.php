@@ -65,6 +65,12 @@ class ApiException extends RuntimeException
         return new self(403, 'PREMIUM_REQUIRED', 'This is a premium template. You can preview it, but saving and downloading need premium access.');
     }
 
+    /** An editor changed something only the owner may change; the message says what. */
+    public static function ownerOnly(string $message): self
+    {
+        return new self(403, 'OWNER_ONLY', $message);
+    }
+
     public static function businessLimitReached(int $max): self
     {
         return new self(409, 'BUSINESS_LIMIT_REACHED', "You can manage up to {$max} businesses from one account.", ['max' => $max]);
