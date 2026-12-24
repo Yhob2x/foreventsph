@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Leads take turns among good profiles (branch `lead-rotation`)
+
+- **O-02 (owner decision, BR-155):** when more suppliers match an event request than can receive it, a completeness of 80 and above now counts as equal, and activity means "active in the last 30 days" instead of the exact date. Among equal suppliers the one with the fewest leads in the last 7 days goes first. Before, one more point or one newer day sent every lead to the same few suppliers.
+- Unchanged: who is eligible, guest fit and price before profile, 5 suppliers per category, 20 leads a month, and paid plans never change the order. Supplier search order is unchanged. Leads already sent stay.
+- No migration and no build needed. A long-running `queue:work` worker needs a restart; `composer dev` does not.
+
 ## 2026-12-24 - Penalty reasons and review requests (branch `penalty-reasons`)
 
 - **O-05 (owner decision, BR-316):** a supplier reads why on the dashboard when a business is rejected, unpublished or suspended, a photo or badge is removed, or it is left out of rankings. A suspended person reads why when they try to sign in with Google.

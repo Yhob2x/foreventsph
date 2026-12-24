@@ -15,6 +15,7 @@ use App\Models\SupplierCategory;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Services\Entitlements\EntitlementService;
+use App\Services\Suppliers\SupplierRecognition;
 use App\Support\Audit\AuditLogger;
 use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,10 +40,13 @@ class LeadMatchingService
 
     public const MONTHLY_CAP_KEY = 'lead_monthly_cap_per_supplier';
 
+    /** From this completeness score on, profiles count as equally good (O-02, BR-155). */
+    public const GOOD_PROFILE = 80;
+
     /** OD-15 (owner, 2026-12-23); used only when the seeder has not run. */
     public const DEFAULTS = [self::PER_CATEGORY_KEY => 5, self::MONTHLY_CAP_KEY => 20];
 
-    public function __construct(private readonly AuditLogger $audit, private readonly EntitlementService $entitlements) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly EntitlementService $entitlements, private readonly SupplierRecognition $recognition) {}
 
     /** Runs matching for one request; returns how many new leads were sent. Safe to run again at any time. */
     public function match(EventRequest $request, ?User $actor = null): int
@@ -232,7 +236,7 @@ class LeadMatchingService
         return [$allowed->values(), $excluded];
     }
 
-    /** §7.4 rank inputs, most important first; also the `lead_matches.criteria` snapshot. @return array<string, int|string> */
+    /** §7.4 rank inputs as they were at matching time, the `lead_matches.criteria` snapshot; rank() groups them. @return array<string, int|string> */
     private function criteria(Supplier $s, EventRequest $request): array
     {
         return [
@@ -245,8 +249,9 @@ class LeadMatchingService
     }
 
     /**
-     * §7.4 relevance (no keyword): guests fit, then priced within budget before unpriced (§7.3), completeness,
-     * verified, most recent activity (by day). Exact town vs province-wide coverage is not ranked: listing towns
+     * §7.4 relevance (no keyword): guests fit, then priced within budget before unpriced (§7.3), completeness
+     * (GOOD_PROFILE and up are equal), verified, active in the last 30 days (O-02: a point or a day more must not
+     * send every lead to the same few). Exact town vs province-wide coverage is not ranked: listing towns
      * one by one needs a paid service-area limit, and paid plans never change order (blueprint §7.4 [R]). Ties: fewest
      * leads in the last 7 days (§8.4), then a stable per-request hash so the same input gives the same order.
      *
@@ -256,13 +261,20 @@ class LeadMatchingService
      */
     private function rank(Collection $candidates, array $lastWeek, EventRequest $request): array
     {
-        $key = fn (Supplier $s) => array_values($this->criteria($s, $request));
-        $list = $candidates->all();
-        usort($list, fn (Supplier $a, Supplier $b) => ($key($b) <=> $key($a))
-            ?: (($lastWeek[$a->id] ?? 0) <=> ($lastWeek[$b->id] ?? 0))
-            ?: (crc32($request->ulid.$a->ulid) <=> crc32($request->ulid.$b->ulid)));
+        // Ascending, so what should come first is negated.
+        return $candidates->sortBy(function (Supplier $s) use ($request, $lastWeek): array {
+            $criteria = $this->criteria($s, $request);
 
-        return $list;
+            return [
+                -$criteria['fits_guests'],
+                -$criteria['priced_within_budget'],
+                -min($criteria['completeness'], self::GOOD_PROFILE),
+                -$criteria['verified'],
+                $this->recognition->isActive($s) ? 0 : 1,
+                $lastWeek[$s->id] ?? 0,
+                crc32($request->ulid.$s->ulid),
+            ];
+        })->values()->all();
     }
 
     /** @return array<int, int> leads per supplier id since the given time */

@@ -144,7 +144,7 @@
 | BR-152 | Matching never sends a lead to an ineligible supplier. (FR-07) | [R] | Service, tests | 3 |
 | BR-153 | Each supplier has a monthly lead cap (20 per Manila calendar month, admin-editable, OD-15). No daily cap. | [C] owner approved 2026-12-23 | Service | 3 |
 | BR-154 | At most N suppliers receive a lead per requested category (default 5, `platform_settings.lead_max_suppliers_per_category`). (§8.4) | [R] / [TBD] OD-15 | Service | 3 |
-| BR-155 | Recipients are ordered by the §7.4 relevance score; ties go to the supplier with the fewest leads in the last 7 days. The subscription plan does not affect this order. (§8.4, BR-092) | [R] | Service | 3 |
+| BR-155 | Recipients are ordered by the §7.4 criteria: fits the guest count, priced within budget, profile completeness (80 and above count as equal), verified, active in the last 30 days (yes or no). Ties go to the supplier with the fewest leads in the last 7 days, so leads take turns among good, active profiles. The subscription plan does not affect this order. (§8.4, BR-092, O-02, 2026-12-24) | [C] | Service | 3 |
 | BR-156 | One `lead_matches` row is stored per candidate considered (with score and reason) and one `lead_distributions` row per actual recipient. (§8.4) | [R] | Service, DB | 3 |
 | BR-157 | Matching runs as a queued job in a transaction and is idempotent per (request, supplier). | [R] (§8.4) | Job, DB (unique index on request + supplier) | 3 |
 | BR-158 | If no supplier matches a category, the customer is told honestly and the request stays visible to admins for manual follow-up. (§8.4) | [R] | Service, UI | 3 |

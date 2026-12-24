@@ -101,10 +101,21 @@ class LeadMatchingApiTest extends TestCase
     {
         $this->setting(LeadMatchingService::PER_CATEGORY_KEY, 3);
         $this->supplier('Low', ['completeness_score' => 10, 'last_activity_at' => now()]);
-        $this->supplier('High Old', ['completeness_score' => 80, 'last_activity_at' => now()->subMonth()]);
-        $this->supplier('High Recent', ['completeness_score' => 80, 'last_activity_at' => now()]);
+        $this->supplier('High Old', ['completeness_score' => 100, 'last_activity_at' => now()->subDays(31)]);
+        $this->supplier('High Recent', ['completeness_score' => 80, 'last_activity_at' => now()->subDays(29)]);
+        $this->supplier('Almost', ['completeness_score' => 79, 'last_activity_at' => now()]);
 
-        $this->assertSame(['High Recent', 'High Old', 'Low'], $this->recipients($this->submit()));
+        $this->assertSame(['High Recent', 'High Old', 'Almost'], $this->recipients($this->submit()));
+    }
+
+    public function test_a_better_profile_or_a_later_update_does_not_beat_fewer_recent_leads(): void
+    {
+        $this->setting(LeadMatchingService::PER_CATEGORY_KEY, 1);
+        $this->supplier('Perfect Today', ['completeness_score' => 100, 'last_activity_at' => now()]);
+        $this->supplier('Good Last Week', ['completeness_score' => 82, 'last_activity_at' => now()->subWeek()]);
+
+        $winners = [...$this->recipients($this->submit()), ...$this->recipients($this->submit())];
+        $this->assertEqualsCanonicalizing(['Perfect Today', 'Good Last Week'], $winners);
     }
 
     public function test_entitlement_off_excludes_and_the_customer_is_told_honestly(): void
@@ -230,11 +241,11 @@ class LeadMatchingApiTest extends TestCase
         $this->assertSame([$winner], $this->recipients($third));
     }
 
-    /** WP-3.6 fairness: 20 requests, 8 equal suppliers, 5 per category → 100 leads spread within ±1 (12 or 13 each). */
+    /** WP-3.6 and O-02 fairness: 20 requests, 8 suppliers with good but different profiles, 5 per category → 100 leads spread within ±1 (12 or 13 each). */
     public function test_ties_spread_leads_evenly_over_many_requests(): void
     {
         $this->withoutMiddleware(ThrottleRequests::class); // 20 submissions in one test
-        $suppliers = collect(range(1, 8))->map(fn (int $n) => $this->supplier("Equal {$n}", ['last_activity_at' => now()]));
+        $suppliers = collect(range(1, 8))->map(fn (int $n) => $this->supplier("Good {$n}", ['completeness_score' => 80 + 2 * $n, 'last_activity_at' => now()->subDays($n)]));
 
         foreach (range(1, 20) as $i) {
             if ($i % 5 === 1) { // a customer can send 5 a day
