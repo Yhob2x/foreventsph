@@ -2,6 +2,10 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Status documents match the code again
+
+- Documents only. The roadmap overview shows Phase 4 as mostly built, and old Phase 0 and 1 rows show their real result. `HANDOFF.md` no longer calls merged branches unmerged, and its lost launch section (§6) is back with today's open decisions. `IMPLEMENTATION_STATUS.md` is marked as a Phase 0 and 1 record.
+
 ## 2026-12-25 - Teal replaces blue as the brand color
 
 - The accent is teal `#0F766E` instead of blue `#0057FF` (owner decision, ADR-0005 amended): buttons, links, selected items, focus ring, charts, the "Ph" in the wordmark, the browser and app icons. Darker teal `#115E59` for hover and text links. Layout, spacing, type and features are unchanged.
