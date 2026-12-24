@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - System integrity and fairness audit (branch `integrity-audit`)
+
+Report: `docs/audit/2026-12-24-system-integrity-fairness-audit.md` (six read-only audits; no CRITICAL finding). No migration, no API shape change, no frontend change.
+
+- **Lead order:** exact-town coverage no longer ranks above province-wide coverage. Listing towns one by one needs a paid service-area limit, and paid plans never change order (blueprint §7.4 [R]). Requester's own businesses never get their request. Leads from requests marked `rejected_spam` no longer use up the monthly cap or count in the response rate.
+- **Activity:** saving the profile with no change no longer refreshes `last_activity_at`.
+- **Views:** guests are counted once per IP per day (the user agent no longer makes a new visitor). Photo views skip crawlers and admins. Profile views, share visits and photo views all follow this.
+- **Plans:** a paid plan stops granting its limits once its period end (plus grace) has passed, even if `subscriptions:advance` did not run.
+- **Rankings:** Best of the month and `/rankings` count only appreciations and saves from active accounts with no pending deletion.
+- **Featured strip:** shows only businesses that match the searched category and place.
+- **Smaller:** a member cannot send an inquiry to their own business (422). Editors no longer see verification evidence or the owner's note. Evidence upload checks ownership before validation (404). Ownership transfer only to an active member. Republishing keeps the first `published_at`. A suspended business cannot change inquiry status (409).
+- **Waiting for the owner:** O-01 to O-14 in the report, first O-01 (Verified badge survives a rename or Facebook-link change) and O-05 (penalty reasons and appeals).
+
 ## 2026-12-24 - Recognition tab and engagement perks (owner approved 2026-12-24, branch `perks`)
 
 - **Recognition tab** `/supplier/{slug}/recognition` (tab after Dashboard): Your level, Your rankings, Badges, Activity, Your shares, one column. The Dashboard keeps one summary card (level, best rank now or "Not in a top 10 yet", points this week, "See all").
