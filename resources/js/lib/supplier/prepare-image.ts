@@ -11,7 +11,8 @@ export function isHeicFile(file: File): boolean {
  */
 export async function prepareImage(file: File): Promise<File> {
   if (!isHeicFile(file)) return file
-  const { heicTo } = await import('heic-to')
+  // The build without eval, which the Content-Security-Policy blocks (SecurityHeaders).
+  const { heicTo } = await import('heic-to/csp')
   const jpeg = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.9 })
   return new File([jpeg], file.name.replace(HEIC_NAME, '') + '.jpg', { type: 'image/jpeg' })
 }

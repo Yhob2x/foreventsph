@@ -15,6 +15,7 @@ use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
@@ -133,6 +134,66 @@ class AuthApiTest extends TestCase
         $this->assertSame(1, Supplier::count());
     }
 
+    public function test_google_sign_in_never_opens_an_account_whose_email_only_looks_the_same(): void
+    {
+        $this->fakeGoogle();
+        $this->supplierUser(['email' => 'ana@example.test', 'google_id' => null]);
+        // MySQL ignores accents, so it answers "ána@" when asked for "ana@". SQLite does not; this stands in for it.
+        User::retrieved(fn (User $user) => $user->setRawAttributes(['email' => 'ána@example.test'] + $user->getAttributes(), true));
+
+        $this->postJson('/api/v1/auth/google', $this->signUp())->assertUnprocessable()
+            ->assertJsonPath('error.details.credential.0', 'Another account has an email address that is almost the same. Contact foreventsPh support.');
+        $this->assertGuest('web');
+        $this->assertNull(User::toBase()->value('google_id'));
+    }
+
+    public function test_a_google_sign_in_is_remembered_for_30_days(): void
+    {
+        $this->fakeGoogle();
+        $cookie = $this->postJson('/api/v1/auth/google', $this->signUp())->assertCreated()->getCookie(Auth::guard('web')->getRecallerName());
+
+        $this->assertEqualsWithDelta(now()->addDays(30)->getTimestamp(), $cookie->getExpiresTime(), 60);
+    }
+
+    public function test_signing_out_ends_the_sign_in_on_every_device(): void
+    {
+        $this->fakeGoogle();
+        $signIn = fn () => $this->postJson('/api/v1/auth/google', $this->signUp())->assertSuccessful();
+        // Another device is the same account with another session.
+        $onDevice = function (array $session) {
+            app('auth')->forgetGuards();
+            session()->flush();
+            session()->put($session);
+
+            return $this->getJson('/api/v1/me');
+        };
+
+        $signIn();
+        $laptop = session()->all();
+        $onDevice($laptop)->assertOk();
+
+        $this->postJson('/logout')->assertNoContent();
+        app('auth')->forgetGuards();
+        $signIn();
+        $phone = session()->all();
+
+        $onDevice($laptop)->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHENTICATED');
+        $onDevice($phone)->assertOk(); // ending the old session leaves the new sign-in alone
+    }
+
+    public function test_signing_in_again_over_an_ended_session_works_at_once(): void
+    {
+        $this->fakeGoogle();
+        $signIn = fn () => $this->postJson('/api/v1/auth/google', $this->signUp())->assertSuccessful();
+        $signIn();
+        User::sole()->forceFill(['remember_token' => str_repeat('b', 60)])->save(); // signed out on another device
+        app('auth')->forgetGuards();
+
+        $signIn();
+        app('auth')->forgetGuards();
+        $this->getJson('/api/v1/me')->assertOk();
+    }
+
     public function test_sign_up_never_grants_admin_roles_and_needs_consent(): void
     {
         $this->fakeGoogle();
@@ -227,6 +288,12 @@ class AuthApiTest extends TestCase
     public function test_suspended_accounts_cannot_sign_in_or_use_an_existing_session(): void
     {
         $user = $this->adminUser(['email' => 'owner@example.test']);
+        $supplier = $this->supplierUser();
+        $this->actingAs($supplier, 'web')->getJson('/api/v1/me')->assertOk();
+        // As the admin's suspend action does: the new remember token ends "stay signed in" cookies.
+        $supplier->forceFill(['status' => UserStatus::Suspended, 'remember_token' => str_repeat('b', 60)])->save();
+        $this->getJson('/api/v1/me')->assertForbidden()->assertJsonPath('error.code', 'ACCOUNT_SUSPENDED');
+
         $user->forceFill(['status' => UserStatus::Suspended])->save();
 
         $this->postJson('/login', ['email' => 'owner@example.test', 'password' => self::PASSWORD])

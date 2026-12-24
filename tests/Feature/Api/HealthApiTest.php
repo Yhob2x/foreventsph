@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class HealthApiTest extends TestCase
@@ -16,8 +17,18 @@ class HealthApiTest extends TestCase
             ->assertJsonPath('version', 'v1')
             ->assertJsonPath('checks.database', 'ok')
             ->assertJsonPath('checks.storage', 'ok')
-            ->assertJsonStructure(['status', 'service', 'version', 'environment', 'time', 'checks' => ['database', 'storage', 'queue']])
+            ->assertJsonMissingPath('environment')
+            ->assertJsonStructure(['status', 'service', 'version', 'time', 'checks' => ['database', 'storage', 'queue']])
             ->assertHeader('X-Request-Id');
+    }
+
+    public function test_the_storage_check_writes_a_file_at_most_once_a_minute(): void
+    {
+        $disk = Storage::fake('local');
+        Storage::shouldReceive('disk')->with('local')->twice()->andReturn($disk); // one write and one delete
+
+        $this->getJson('/api/v1/health')->assertJsonPath('checks.storage', 'ok');
+        $this->getJson('/api/v1/health')->assertJsonPath('checks.storage', 'ok');
     }
 
     public function test_health_reports_degraded_without_leaking_details_when_database_is_down(): void

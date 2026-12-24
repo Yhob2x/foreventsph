@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ThrottleVisitors;
 use App\Models\Supplier;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\EventRequestService;
 use App\Services\Inquiries\InquiryMessageService;
 use App\Support\VisitorAddress;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -18,6 +20,7 @@ use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -55,6 +58,12 @@ class AppServiceProvider extends ServiceProvider
         if ($proxies !== '') {
             TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
         }
+
+        Event::listen(function (Login $event): void {
+            if (request()->hasSession() && $event->user instanceof User) {
+                EnsureUserIsActive::markActive(request(), $event->user);
+            }
+        });
 
         // Default API budget: per signed-in user, otherwise per IP address.
         RateLimiter::for('api', function (Request $request) {

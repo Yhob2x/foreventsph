@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
+use App\Models\User;
 use App\Services\Moderation\ModerationActionService;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
@@ -18,6 +19,9 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * An admin's session also ends after 30 minutes without a request (BR-313). Admin pages do not poll, so an open tab
  * does not keep it alive.
+ *
+ * Signing out gives the account a new remember token. Sessions that began with the old one end here, so signing out on
+ * one device ends the sign-in on all of them.
  */
 class EnsureUserIsActive
 {
@@ -25,20 +29,36 @@ class EnsureUserIsActive
 
     private const ADMIN_ACTIVE_AT = 'admin_active_at';
 
-    /** Also called at sign-in: the session keeps its data then, so an old time would end the new sign-in at once. */
-    public static function markAdminActive(Request $request): void
+    private const SIGN_IN = 'sign_in_';
+
+    /** Also called at sign-in (AppServiceProvider): the session keeps its data then, and old values would end the new sign-in at once. */
+    public static function markActive(Request $request, User $user): void
     {
-        $request->session()->put(self::ADMIN_ACTIVE_AT, now()->getTimestamp());
+        $request->session()->put([self::ADMIN_ACTIVE_AT => now()->getTimestamp(), self::SIGN_IN.$user->id => self::signIn($user)]);
+    }
+
+    private static function signIn(User $user): string
+    {
+        return hash('sha256', (string) $user->getRememberToken());
+    }
+
+    private static function sessionEnded(Request $request, User $user): bool
+    {
+        $now = now()->getTimestamp();
+        $session = $request->session();
+
+        return $session->get(self::SIGN_IN.$user->id, self::signIn($user)) !== self::signIn($user)
+            || ($user->isAdmin() && $now - $session->get(self::ADMIN_ACTIVE_AT, $now) >= self::ADMIN_IDLE_MINUTES * 60);
     }
 
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        $idle = $user !== null && $request->hasSession() && $user->isAdmin()
-            && now()->getTimestamp() - $request->session()->get(self::ADMIN_ACTIVE_AT, now()->getTimestamp()) >= self::ADMIN_IDLE_MINUTES * 60;
+        $ended = $user !== null && $request->hasSession() && self::sessionEnded($request, $user);
 
-        if ($user !== null && ($idle || $user->status !== UserStatus::Active)) {
-            Auth::guard('web')->logout();
+        if ($user !== null && ($ended || $user->status !== UserStatus::Active)) {
+            // This session only: logout() would change the remember token again and end a newer sign-in elsewhere.
+            Auth::guard('web')->logoutCurrentDevice();
             if ($request->hasSession()) {
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -48,7 +68,7 @@ class EnsureUserIsActive
                 return redirect()->to($request->fullUrl());
             }
 
-            if ($idle) {
+            if ($user->status === UserStatus::Active) {
                 throw new AuthenticationException;
             }
 
@@ -58,8 +78,8 @@ class EnsureUserIsActive
                 : ApiException::accountSuspended();
         }
 
-        if ($request->hasSession() && $user?->isAdmin()) {
-            self::markAdminActive($request);
+        if ($user !== null && $request->hasSession()) {
+            self::markActive($request, $user);
         }
 
         return $next($request);

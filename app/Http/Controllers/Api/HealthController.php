@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -28,7 +29,6 @@ class HealthController extends Controller
             'status' => $healthy ? 'ok' : 'degraded',
             'service' => 'foreventsPh API',
             'version' => 'v1',
-            'environment' => app()->environment(),
             'time' => now()->toIso8601String(),
             'checks' => [
                 'database' => $database,
@@ -39,12 +39,12 @@ class HealthController extends Controller
         ], $healthy ? 200 : 503);
     }
 
-    /** Uploads and share cards need a writable disk. */
+    /** Uploads and share cards need a writable disk. Anyone can call this, so it writes at most once a minute. */
     private function storageStatus(): string
     {
         $probe = 'health/'.Str::random(12);
         try {
-            $ok = Storage::disk('local')->put($probe, 'ok') && Storage::disk('local')->delete($probe);
+            $ok = Cache::remember('health:storage', 60, fn () => Storage::disk('local')->put($probe, 'ok') && Storage::disk('local')->delete($probe));
 
             return $ok ? 'ok' : 'unavailable';
         } catch (Throwable $e) {

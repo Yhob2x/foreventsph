@@ -39,6 +39,10 @@ class GoogleSignInController extends Controller
         $created = false;
 
         if ($user !== null) {
+            // The database ignores accents when it compares; only the exact address proves who owns the account.
+            if ($user->google_id !== $google['sub'] && mb_strtolower($user->email) !== $google['email']) {
+                throw ValidationException::withMessages(['credential' => 'Another account has an email address that is almost the same. Contact foreventsPh support.']);
+            }
             if ($user->hasAnyRole(['admin', 'super_admin'])) {
                 // Admin accounts never sign in through Google.
                 throw ValidationException::withMessages(['credential' => 'Use the admin sign-in page for this account.']);

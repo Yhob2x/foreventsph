@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
-import { signIn, stubExternal, type Role } from './support/browser'
+import { expect, type Page } from '@playwright/test'
+import { signIn, stubExternal, type Role, test } from './support/browser'
 
 // Phase 1 browser checks E2E-01…E2E-05 (DEVELOPMENT_ROADMAP §6) against the real app and synthetic fixtures
 // (support/fixtures.php). Google sign-in and uploads are proven server-side by `php artisan test`.

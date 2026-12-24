@@ -60,6 +60,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: php artisan test
 
+      # Fails when a package gets a published vulnerability, so this can turn red without a change here.
+      - name: Known vulnerabilities in PHP packages
+        if: ${{ !cancelled() }}
+        run: composer audit
+
   frontend:
     name: Lint, typecheck, Vitest and build
     runs-on: ubuntu-24.04
@@ -79,6 +84,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+      # Same as above. High and critical only: most reports are about build tools that never reach a visitor.
+      - name: Known vulnerabilities in npm packages
+        if: ${{ !cancelled() }}
+        run: npm audit --audit-level=high
 
   e2e:
     name: Playwright

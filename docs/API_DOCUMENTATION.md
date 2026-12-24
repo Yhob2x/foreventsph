@@ -239,7 +239,6 @@ X-RateLimit-Remaining: 59
   "status": "ok",
   "service": "foreventsPh API",
   "version": "v1",
-  "environment": "local",
   "time": "2026-12-19T08:30:00+00:00",
   "checks": { "database": "ok", "storage": "ok", "queue": "ok" }
 }
@@ -252,7 +251,6 @@ X-RateLimit-Remaining: 59
   "status": "degraded",
   "service": "foreventsPh API",
   "version": "v1",
-  "environment": "local",
   "time": "2026-12-19T08:30:00+00:00",
   "checks": { "database": "unavailable" }
 }
@@ -263,7 +261,6 @@ X-RateLimit-Remaining: 59
 | `status` | string | `ok` \| `degraded` |
 | `service` | string | always `foreventsPh API` |
 | `version` | string | `v1` |
-| `environment` | string | `APP_ENV` value (`local`, `testing`, `staging`, `production`) |
 | `time` | string | ISO-8601 server time (UTC) |
 | `checks.database` | string | `ok` \| `unavailable` |
 | `checks.storage` | string | `ok` \| `unavailable`: a test file can be written to and deleted from the private disk (2026-12-23). `unavailable` makes the status `degraded` (503) |
@@ -326,9 +323,9 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
-| POST | `/auth/google` | `credential` (Google ID token); `account_type?: "supplier" (default) \| "customer"` (ADR-0006). Supplier sign-up also needs `business_name`, `accept_terms: true`; customer sign-up needs `accept_terms: true` | `200` `{ data: Me }` for an existing account; `201` when a new account is created (supplier: plus a draft supplier and the `owner` membership; customer: the `customer` role only). Email verified, no password. An existing supplier signing in as customer gets the `customer` role; an existing customer signing in as supplier is asked for a business and gets the `supplier` role (REQ-M15-03). Session id regenerated | `401 GOOGLE_TOKEN_INVALID`; `422 REGISTRATION_REQUIRED` with `details: { name, email }` when the sign-up fields are missing; `422` on `details.credential` for an admin email or an email linked to another Google account; `403 ACCOUNT_DELETED` (deactivated); `403 ACCOUNT_SUSPENDED`; `429` |
+| POST | `/auth/google` | `credential` (Google ID token); `account_type?: "supplier" (default) \| "customer"` (ADR-0006). Supplier sign-up also needs `business_name`, `accept_terms: true`; customer sign-up needs `accept_terms: true` | `200` `{ data: Me }` for an existing account; `201` when a new account is created (supplier: plus a draft supplier and the `owner` membership; customer: the `customer` role only). Email verified, no password. An existing supplier signing in as customer gets the `customer` role; an existing customer signing in as supplier is asked for a business and gets the `supplier` role (REQ-M15-03). Session id regenerated | `401 GOOGLE_TOKEN_INVALID`; `422 REGISTRATION_REQUIRED` with `details: { name, email }` when the sign-up fields are missing; `422` on `details.credential` for an admin email, an email linked to another Google account, or an email that differs from an existing account's only by accents; `403 ACCOUNT_DELETED` (deactivated); `403 ACCOUNT_SUSPENDED`; `429` |
 | POST | `/login` (Fortify) | `email`, `password` | `200` `{ data: Me }`; session id regenerated. There is no "remember me": the sign-in ends with the session, or after 30 minutes without a request (then `401`). **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
-| POST | `/logout` (Fortify) | — | `204`; session invalidated, CSRF token regenerated | `401` |
+| POST | `/logout` (Fortify) | — | `204`; session invalidated, CSRF token regenerated. The account's other sessions get `401` at their next request | `401` |
 | POST | `/forgot-password` (Fortify) | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
 | POST | `/reset-password` (Fortify) | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset` | `422` (invalid/expired token on `email`) |
 | POST | `/auth/email/verification-notification` | — | `202` `{ message }` (`200` if already verified) | `401`, `403 ACCOUNT_SUSPENDED`, `429` |
@@ -1136,4 +1133,3 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | Lead caps | Distribution limits | OD-15 |
 | `400 BAD_REQUEST` | Blueprint §12 lists 400; renderer maps it to generic `HTTP_ERROR` | Add a `BAD_REQUEST` mapping or update the blueprint |
 | `HttpResponseException` | Fixed: `ApiErrorRenderer` returns `$e->getResponse()` unchanged (tested in `ErrorRendererApiTest`) | — |
-| Health `environment` field | Publicly reveals `APP_ENV` | Low risk; decide whether to keep it in production (frontend `healthSchema` requires it today) |

@@ -1,11 +1,11 @@
 # foreventsPh — Local Development and Deployment
 
-> **Local setup changed with ADR-0007 (2026-12-22):** one app at the repository root, started with `composer dev` and opened at http://localhost:8000. Follow the quick start in `README.md`; the local steps below that mention `foreventsph-frontend/`, `foreventsph-api/`, port 5173 or CORS are historical.
+> **One app (ADR-0007).** Laravel serves the pages and the API from the repository root, on one address. For local setup follow the quick start in `README.md`. Rewritten for one app on 2026-12-25; the server parts are still an untested draft.
 
 | | |
 |---|---|
 | Date | 2026-12-19 |
-| Status | **Local setup: verified in part (see §2.8). Staging/production: PLANNED, not provisioned** |
+| Status | **Local setup: in use. Staging/production: PLANNED, not provisioned** |
 | Governed by | [`MASTER_BLUEPRINT.md`](../MASTER_BLUEPRINT.md) §16, §17, §21 · [`architecture.md`](./architecture.md) |
 
 > **Draft, not maintained (2026-12-19).** Only the local setup (§2) is kept current. §3 onwards stays a draft until OD-01 (domain) and OD-09 (hosting) are approved; rewrite it then against the chosen host instead of updating it now.
@@ -48,7 +48,7 @@ Verified on the owner's machine on 2026-12-19:
 
 ### 2.2 Enable the `gd` and `intl` PHP extensions
 
-`gd` is required for Phase 1 portfolio image decoding and WebP variants; `intl` is used by Laravel for number, currency and locale formatting. Both extensions are enabled and verified in the current local PHP 8.4 environment. Confirm both are enabled in the target PHP-FPM runtime before deployment. WP-1.6 also requires `upload_max_filesize` of at least 12M, `post_max_size` of at least 16M and `memory_limit` of at least 256M; the local CLI PHP configuration now meets these values.
+`gd` is required for Phase 1 portfolio image decoding and WebP variants; `intl` is used by Laravel for number, currency and locale formatting. Both extensions are enabled and verified in the current local PHP 8.4 environment. Confirm both are enabled in the target PHP-FPM runtime before deployment. Photo uploads also need `upload_max_filesize` of at least 50M, `post_max_size` of at least 55M and `memory_limit` of at least 256M; the local CLI PHP configuration now meets these values.
 
 **Windows**
 
@@ -66,8 +66,8 @@ Verified on the owner's machine on 2026-12-19:
    ```ini
    extension=gd
    extension=intl
-   upload_max_filesize = 12M
-   post_max_size = 16M
+   upload_max_filesize = 50M
+   post_max_size = 55M
    memory_limit = 256M
    ```
 5. `intl` loads ICU DLLs (`icu*.dll`) that ship in the PHP folder itself. The PHP folder must be on `PATH`. It already is if `php` runs from any directory.
@@ -93,7 +93,7 @@ Homebrew's `php` formula already includes `gd` and `intl`. Check with `php -m | 
 
 ### 2.3 Create the local MySQL database and user (owner action, once)
 
-The script `foreventsph-api/database/local/create-local-mysql.sql` creates:
+The script `database/local/create-local-mysql.sql` creates:
 - the `foreventsph` and `foreventsph_testing` databases (`utf8mb4_unicode_ci`);
 - the user `foreventsph` for `localhost` and for `127.0.0.1`, with privileges only on those two databases.
 
@@ -102,7 +102,7 @@ The password is the owner's choice. **Do not commit it**, and do not save the ed
 **Windows (PowerShell).** PowerShell does not support `<` input redirection, so use `source`:
 
 ```powershell
-cd d:\project\foreventsph\foreventsph-api
+# in the repository root
 
 # 1. Copy the script outside the repository and set your password in the copy
 Copy-Item .\database\local\create-local-mysql.sql "$env:TEMP\create-local-mysql.sql"
@@ -127,86 +127,33 @@ mysql -u root -p < /tmp/create-local-mysql.sql    # Ubuntu default: sudo mysql <
 rm /tmp/create-local-mysql.sql
 ```
 
-Then put the same password in `foreventsph-api/.env` as `DB_PASSWORD=`.
+Then put the same password in `.env` as `DB_PASSWORD=`.
 
-### 2.4 API setup (`foreventsph-api/`)
+### 2.4 App setup
+
+Follow the quick start in `README.md`, then once:
 
 ```powershell
-cd foreventsph-api
-composer install
-Copy-Item .env.example .env          # Linux/macOS: cp .env.example .env   (skip if .env already exists)
-php artisan key:generate             # only on a fresh .env
-# edit .env: DB_PASSWORD=<the password from §2.3>
-php artisan migrate --seed           # Phase 1 tables + reference data (no users or suppliers)
-# Negros locations (once, from the official PSA PSGC datafile saved as CSV; see KNOWN_ISSUES KI-008):
+# Negros locations, from the official PSA PSGC datafile saved as CSV; see KNOWN_ISSUES KI-008:
 php artisan locations:import-psgc C:\path\to\psgc.csv --release=2025-Q1
 php artisan db:seed --class=LocationSeeder
 # edit .env: IDENTIFIER_HASH_KEY=<random 32+ characters> (hashes IPs in audit logs; never commit it)
 php artisan app:create-admin you@example.com --super   # first super admin; prompts for name and password
-php artisan serve --port=8000        # or: composer dev
 ```
 
+- `composer dev` starts the server on port 8000, the queue worker and Vite. Open http://localhost:8000. Use `localhost`, not `127.0.0.1`: Google sign-in only accepts its authorized origins.
 - `php artisan migrate` is only for the **local** database. Staging and production follow §5.
-- Required for portfolio image processing (WP-1.6): create the public storage symlink once with `php artisan storage:link` (verify `public/storage` points to `storage/app/public`).
-- Required for queued media processing: run `php artisan queue:listen` in a second terminal during development. It reloads code on each job; production must use the supervised database queue worker in §4.8.
-- Optional during local development: run `php artisan schedule:work` in a third terminal.
+- Optional: run `php artisan schedule:work` in a second terminal.
 - Mail is written to `storage/logs/laravel.log` (`MAIL_MAILER=log`).
-
-### 2.5 Frontend setup (`foreventsph-frontend/`)
-
-```powershell
-cd foreventsph-frontend
-npm ci
-Copy-Item .env.example .env.local    # Linux/macOS: cp .env.example .env.local   (optional; defaults match local)
-npm run dev                          # http://localhost:5173 (fails if the port is busy: strictPort)
-```
-
-### 2.6 Check that both apps talk to each other
-
-1. Open `http://localhost:5173`. The "API connection" card should say **Connected.** If MySQL is not set up yet, it says **API reachable, database unavailable.**
-2. From a terminal (use `curl.exe` in PowerShell, not the `curl` alias):
-   ```powershell
-   curl.exe -i -H "Origin: http://localhost:5173" http://localhost:8000/api/v1/health
-   ```
-   Expect `200` with `"status":"ok"` once MySQL is set up (`503` / `degraded` before that), `Access-Control-Allow-Origin: http://localhost:5173`, `Access-Control-Allow-Credentials: true` and an `X-Request-Id` header.
-3. Always use `localhost`, not `127.0.0.1`. The CORS allowlist and the cookies are bound to `localhost`.
-
-### 2.7 Run the checks
-
-| What | Command | Folder |
-|---|---|---|
-| API tests (SQLite in memory) | `php artisan test` (or `composer test`) | `foreventsph-api` |
-| API code style | `vendor/bin/pint --test` (or `composer lint`) | `foreventsph-api` |
-| Frontend lint | `npm run lint` | `foreventsph-frontend` |
-| Frontend typecheck | `npm run typecheck` | `foreventsph-frontend` |
-| Frontend tests | `npm test` | `foreventsph-frontend` |
-| Frontend production build | `npm run build` | `foreventsph-frontend` |
-
-On Windows, `vendor/bin/pint` works in PowerShell as `vendor\bin\pint --test`. Details and expected results are in [`TESTING_STRATEGY.md`](./TESTING_STRATEGY.md).
-
-### 2.8 Local status on 2026-12-19
-
-| Check | Result |
-|---|---|
-| `php artisan test` | **110 passed, 710 assertions** (SQLite in memory) |
-| `vendor/bin/pint --test` | **passed** (191 files) |
-| `npm run typecheck` | **passed** |
-| `npm run lint` | **clean; 0 warnings, 0 errors** |
-| `npm test` | **63 passed (10 files)** |
-| `npm run build` | **passed**; portfolio chunk 8.31 kB, services/packages chunk 16.16 kB, main JS 687.50 kB (KI-004 warning remains) |
-| PHP upload limits (local CLI) | `upload_max_filesize=12M`, `post_max_size=16M`, `memory_limit=256M`; restart `php artisan serve` after changing php.ini. |
-| Both dev servers, live | Earlier CORS, preflight, CSRF cookie and error-envelope smoke tests passed. The prior `503 degraded` result was before XAMPP MariaDB was configured; WP-1.6 was not re-smoke-tested through the live SPA/API. |
-| `gd`, `intl` | **Enabled** in local PHP 8.4; WebP support verified. |
+- The commands for tests and checks are in `CLAUDE.md`; details are in [`TESTING_STRATEGY.md`](./TESTING_STRATEGY.md).
 
 ### 2.9 Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
-| SPA shows "API unreachable" | API not running on :8000, or `VITE_API_BASE_URL` points elsewhere |
-| Browser console shows a CORS error | SPA opened on `127.0.0.1:5173` or another port; `CORS_ALLOWED_ORIGINS` doesn't list it; or `php artisan config:cache` was run locally and is stale (`php artisan config:clear`) |
-| `419 CSRF_TOKEN_MISMATCH` | `/sanctum/csrf-cookie` not called first, or host mismatch between SPA and `SANCTUM_STATEFUL_DOMAINS` |
+| Pages are blank | `public/hot` was left by a Vite server that no longer runs. Start `composer dev`, or delete the file and run `npm run build` |
+| `419 CSRF_TOKEN_MISMATCH` | The page is opened on another host than `APP_URL`, or the session expired. Reload the page |
 | Health `503 degraded` | MySQL service stopped (`Get-Service MySQL80`), database/user missing (§2.3), or wrong `DB_PASSWORD` |
-| `Port 5173 is already in use` | Another Vite instance is running. Stop it; do not change the port without also updating CORS/Sanctum |
 
 ---
 
@@ -215,8 +162,8 @@ On Windows, `vendor/bin/pint` works in PowerShell as `vendor\bin\pint --test`. D
 | Item | Plan | Decision |
 |---|---|---|
 | Host | One Linux VPS, current **Ubuntu LTS**, sized after pilot load tests | Provider [TBD] OD-09 |
-| Domain | `app.{domain}` (SPA) and `api.{domain}` (API), same registrable domain for Sanctum cookies | [TBD] OD-01 |
-| Web server | Nginx with two server blocks | [C] |
+| Domain | One address for pages and API: `{domain}` | [TBD] OD-01 |
+| Web server | Nginx with one site | [C] |
 | PHP | PHP-FPM, same minor version as development (8.4). Use distro packages if the LTS ships 8.4, otherwise the `ondrej/php` PPA. Check this when provisioning | [R] |
 | Database | MySQL 8 on the same VPS, bound to `127.0.0.1` | [C]/[R] |
 | Media | S3-compatible bucket per environment | Provider [TBD] OD-09 |
@@ -255,40 +202,26 @@ Market scope is Kabankalan, then Negros-wide only [C]. A single VPS is the inten
 ### 4.2 Directory layout and permissions
 
 ```
-/var/www/foreventsph-frontend/
-├── releases/<UTC timestamp>/        built dist/ contents
-└── current -> releases/<…>
-
-/var/www/foreventsph-api/
-├── releases/<UTC timestamp>/        code + vendor/ (bootstrap/cache inside each release)
+/var/www/foreventsph/
+├── releases/<UTC timestamp>/        code + vendor/ + public/build/ (bootstrap/cache inside each release)
 ├── shared/.env                      chmod 640, owner deploy, group www-data
-├── shared/storage/                  logs, framework cache/sessions, private files
+├── shared/storage/                  logs, framework cache/sessions, private and public files
 └── current -> releases/<…>
 ```
 
-Each API release symlinks `.env` → `shared/.env` and `storage/` → `shared/storage/`. The `deploy` user owns the code. PHP-FPM runs as `www-data`, which may write only to `shared/storage` and the release's `bootstrap/cache`.
+Each release symlinks `.env` → `shared/.env` and `storage/` → `shared/storage/`, and needs `php artisan storage:link`. The `deploy` user owns the code. PHP-FPM runs as `www-data`, which may write only to `shared/storage` and the release's `bootstrap/cache`.
 
-### 4.3 Nginx: shared security headers
+### 4.3 Security headers
 
-Put this in `/etc/nginx/snippets/foreventsph-security-headers.conf`:
+The app sends them on every page and API answer (`app/Http/Middleware/SecurityHeaders.php`), including the Content-Security-Policy. Do **not** repeat them in Nginx: a browser applies two policies together, so an older copy here would block Google sign-in, videos or photos. Nginx only adds `nosniff` to the files it serves itself (§4.4).
 
-```nginx
-add_header Strict-Transport-Security "max-age=31536000" always;   # add includeSubDomains/preload only after every subdomain is HTTPS and the owner approves
-add_header X-Content-Type-Options "nosniff" always;
-add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-add_header X-Frame-Options "DENY" always;
-add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
-```
-
-Nginx `add_header` gotcha: a `location` block that has its own `add_header` **drops** all server-level headers. Every such location must `include` this snippet again.
-
-### 4.4 Nginx: `app.{domain}` (static SPA)
+### 4.4 Nginx
 
 ```nginx
 server {
     listen 80;
     listen [::]:80;
-    server_name app.{domain};
+    server_name {domain};
     return 301 https://$host$request_uri;
 }
 
@@ -296,76 +229,39 @@ server {
     listen 443 ssl;
     listen [::]:443 ssl;
     http2 on;
-    server_name app.{domain};
+    server_name {domain};
 
-    ssl_certificate     /etc/letsencrypt/live/app.{domain}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/app.{domain}/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/{domain}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{domain}/privkey.pem;
 
-    root  /var/www/foreventsph-frontend/current;
-    index index.html;
+    root  /var/www/foreventsph/current/public;
+    index index.php;
 
-    include snippets/foreventsph-security-headers.conf;
-    # Start in report-only mode, tighten, then enforce [R]:
-    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://{media-host}; font-src 'self'; connect-src 'self' https://api.{domain}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    client_max_body_size 55m;          # photos up to 50 MB + form overhead
+    server_tokens off;
 
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
 
     # Vite output: content-hashed file names → cache for a year
-    location /assets/ {
-        include snippets/foreventsph-security-headers.conf;
+    location /build/assets/ {
+        add_header X-Content-Type-Options "nosniff" always;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
         try_files $uri =404;
     }
 
-    # The HTML shell must never be cached, so new releases load immediately
-    location = /index.html {
-        include snippets/foreventsph-security-headers.conf;
-        add_header Cache-Control "no-cache" always;
+    # Uploaded photos: static files, never run as PHP. Signed links to private photos have no file here; Laravel answers them
+    location ^~ /storage/ {
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri /index.php?$query_string;
     }
-
-    # Prerendered route directories resolve through index.html before SPA fallback.
-    # History-API fallback for routes without a generated static page.
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-}
-```
-
-- The history fallback answers `200` for unknown paths (soft 404). How public pages return real 404s depends on OD-08 (`architecture.md` §8).
-- `index.html` contains `noindex, nofollow` in Phase 0. Removing it is a launch task that needs owner approval.
-
-### 4.5 Nginx: `api.{domain}` (Laravel via PHP-FPM)
-
-```nginx
-server {
-    listen 80;
-    listen [::]:80;
-    server_name api.{domain};
-    return 301 https://$host$request_uri;
-}
-
-server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
-    http2 on;
-    server_name api.{domain};
-
-    ssl_certificate     /etc/letsencrypt/live/api.{domain}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/api.{domain}/privkey.pem;
-
-    root  /var/www/foreventsph-api/current/public;
-    index index.php;
-
-    include snippets/foreventsph-security-headers.conf;
-    client_max_body_size 12m;          # portfolio uploads ≤ 10 MB (blueprint §15) + form overhead
-    server_tokens off;
 
     location / {
         try_files $uri $uri/ /index.php?$query_string;
     }
 
-    location ~ \.php$ {
+    # Only the front controller runs
+    location = /index.php {
         include snippets/fastcgi-php.conf;
         fastcgi_pass unix:/run/php/php8.4-fpm-foreventsph.sock;
         # $realpath_root resolves the "current" symlink, so a new release is picked up atomically
@@ -374,13 +270,21 @@ server {
         fastcgi_hide_header X-Powered-By;
     }
 
+    location ~ \.php$ {
+        return 404;
+    }
+
     location ~ /\.(?!well-known).* {
         deny all;
     }
 }
 ```
 
-CORS is handled by Laravel (`config/cors.php`). Do **not** add CORS headers in Nginx as well, because duplicate headers break browsers. Nginx talks to PHP-FPM over FastCGI, so `REMOTE_ADDR` is the real client IP. If a CDN or load balancer is ever placed in front, configure Laravel's trusted proxies, or the per-IP rate limits break.
+### 4.5 Visitor addresses
+
+Nginx talks to PHP-FPM over FastCGI, so `REMOTE_ADDR` is the real client IP. If a CDN or load balancer is ever placed in front, set `TRUSTED_PROXIES` to its addresses, or everyone behind it shares one rate limit. Never set it to `*` while the server can also be reached directly: a visitor could then invent an address for every request.
+
+The pages carry `noindex, nofollow`. Removing it is a launch task that needs owner approval.
 
 ### 4.6 PHP-FPM and php.ini
 
@@ -411,8 +315,8 @@ expose_php = Off
 display_errors = Off
 log_errors = On
 memory_limit = 256M
-upload_max_filesize = 12M
-post_max_size = 16M
+upload_max_filesize = 50M
+post_max_size = 55M
 max_execution_time = 60
 opcache.enable = 1
 opcache.memory_consumption = 128
@@ -448,7 +352,7 @@ After=network.target mysql.service
 [Service]
 User=www-data
 Group=www-data
-WorkingDirectory=/var/www/foreventsph-api/current
+WorkingDirectory=/var/www/foreventsph/current
 ExecStart=/usr/bin/php artisan queue:work database --sleep=3 --tries=3 --max-time=3600 --max-jobs=500
 Restart=always
 RestartSec=5
@@ -469,7 +373,7 @@ sudo systemctl enable --now foreventsph-queue
 `/etc/cron.d/foreventsph`:
 
 ```
-* * * * * www-data cd /var/www/foreventsph-api/current && php artisan schedule:run >> /dev/null 2>&1
+* * * * * www-data cd /var/www/foreventsph/current && php artisan schedule:run >> /dev/null 2>&1
 ```
 
 The Laravel scheduler runs `verification:evidence-purge` daily. This task deletes private verification evidence 90 days after a decision unless the record is marked disputed. Configure the cron entry above in each deployed environment; verify it with `php artisan schedule:list`.
@@ -478,13 +382,13 @@ The Laravel scheduler runs `verification:evidence-purge` daily. This task delete
 
 ```bash
 sudo apt install certbot python3-certbot-nginx
-sudo certbot --nginx -d app.{domain} -d api.{domain}
+sudo certbot --nginx -d {domain}
 sudo certbot renew --dry-run          # verify the automatic renewal timer
 ```
 
 Certificate expiry is added to monitoring (§8).
 
-### 4.11 Production `.env` rules (API)
+### 4.11 Production `.env` rules
 
 Create the file on the server (`shared/.env`, mode 640). Never commit it, and never copy it from a developer machine.
 
@@ -493,12 +397,13 @@ Create the file on the server (`shared/.env`, mode 640). Never commit it, and ne
 | `APP_ENV` | `production` |
 | `APP_DEBUG` | `false` (no exception messages leak; `ApiErrorRenderer` returns generic text) |
 | `APP_KEY` | generated once on the server: `php artisan key:generate --show`. Keep a copy in the owner's password manager. Losing it invalidates sessions and encrypted data |
-| `APP_URL` | `https://api.{domain}` |
-| `FRONTEND_URL` | `https://app.{domain}` |
-| `CORS_ALLOWED_ORIGINS` | `https://app.{domain}` (exact origin, no wildcard) |
-| `SANCTUM_STATEFUL_DOMAINS` | `app.{domain}` |
+| `APP_URL` | `https://{domain}`. Links in emails and the hosts the app answers to come from it |
+| `IDENTIFIER_HASH_KEY` | random 32+ characters, not the `APP_KEY`. Without it the audit log stores no IP hash (KI-010) |
+| `GOOGLE_CLIENT_ID` | the client whose authorized origins include `https://{domain}` |
+| `TRUSTED_PROXIES` | empty, unless a proxy is in front (§4.5) |
+| `CORS_ALLOWED_ORIGINS`, `SANCTUM_STATEFUL_DOMAINS` | leave unset: pages and API share one origin |
 | `SESSION_DRIVER` | `database` (the `sessions` table already has a migration) |
-| `SESSION_DOMAIN` | `.{domain}` |
+| `SESSION_DOMAIN` | `null`. Any other value sends the sign-in cookie to every subdomain too |
 | `SESSION_SECURE_COOKIE` | `true` |
 | `SESSION_SAME_SITE` | `lax` |
 | `SESSION_ENCRYPT` | `true` [R] |
@@ -511,35 +416,22 @@ Create the file on the server (`shared/.env`, mode 640). Never commit it, and ne
 
 After any `.env` change, run `php artisan config:cache` and reload PHP-FPM.
 
-The SPA has no server `.env`. Its `VITE_*` values are set at build time in CI (`VITE_API_BASE_URL=https://api.{domain}/api/v1`, `VITE_API_ORIGIN=https://api.{domain}`, `VITE_APP_NAME=foreventsPh`) and are public.
+`VITE_*` values (`VITE_GOOGLE_CLIENT_ID`, `VITE_APP_NAME`) are read when `npm run build` runs, and are public.
 
 ---
 
 ## 5. Deploying a release — PLANNED
 
-### 5.1 Frontend (static)
+### 5.1 Release steps
 
-1. CI builds once per tagged commit with npm ci && npm run build and production VITE_* values (§4.11). The build runs scripts/prerender.mjs after Vite and generates route-specific HTML for the homepage, /explore, and only currently eligible published supplier, non-empty category and non-empty location routes returned by the public API.
-2. The build runner must reach the public API. Set PRERENDER_API_BASE_URL if prerender needs a different API URL from VITE_API_BASE_URL. Set VITE_PUBLIC_SITE_URL to the approved public SPA origin to emit canonical and Open Graph URL tags; leave it unset until OD-01 is decided. If the API is unavailable, the script logs a warning and emits only generic homepage and directory shells; do not treat that as a complete SEO release.
-3. Prerendered pages are route directories containing index.html (for example, dist/suppliers/example/index.html). Nginx's $uri/ check and index index.html serve these before SPA fallback. Keep noindex, nofollow until launch approval.
-4. Upload `dist/` to `/var/www/foreventsph-frontend/releases/<timestamp>/` (rsync/scp over SSH as `deploy`).
-5. Switch atomically:
-   ```bash
-   ln -sfn releases/<timestamp> current.tmp && mv -T current.tmp current
-   ```
-6. Smoke test: `https://app.{domain}/` loads, the network tab shows API calls to `api.{domain}` succeeding, and a deep link (e.g. `/no-such-page`) returns the SPA 404 page.
-7. Keep the last 5 releases.
-
-### 5.2 API
-
-Run from `/var/www/foreventsph-api` as `deploy`:
+Run from `/var/www/foreventsph` as `deploy`:
 
 1. **Get the code** into `releases/<timestamp>/` (git archive of the approved tag, or a CI artifact).
 2. **Install dependencies:**
    ```bash
    composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
    ```
-3. **Link shared files:** `.env` → `../../shared/.env`, `storage` → `../../shared/storage`.
+3. **Link shared files:** `.env` → `../../shared/.env`, `storage` → `../../shared/storage`; run `php artisan storage:link`. Then build the pages with `npm ci && npm run build` (or copy `public/build` from a build made with the same `VITE_*` values), and make sure `public/hot` does not exist.
 4. **Back up the database** (§7.1, an on-demand run of the nightly script). Confirm the dump file exists and is not empty.
 5. **Migrate, only with approval.** Run `php artisan migrate --force` only when:
    - the release's migrations were reviewed;
@@ -561,124 +453,29 @@ Run from `/var/www/foreventsph-api` as `deploy`:
 9. **Restart the workers:** `php artisan queue:restart`.
 10. **Smoke test:**
     ```bash
-    curl -fsS https://api.{domain}/api/v1/health
+    curl -fsS https://{domain}/api/v1/health
     ```
-    Expect HTTP 200 and `"status":"ok"`. Check that `X-Request-Id` is present and the CORS headers are correct for `https://app.{domain}`.
+    Expect HTTP 200 and `"status":"ok"`. Check that `X-Request-Id` and `Content-Security-Policy` are present, then open the home page and sign in with Google once.
 11. Keep the last 5 releases; delete older ones.
 
 The release directories and symlink give a **zero-downtime** deploy. Nginx uses `$realpath_root`, so requests already in flight finish on the old release. A simpler in-place deploy (`git pull` + steps 2, 5, 6, 8, 9) is acceptable for staging only.
 
-### 5.3 Rollback
+### 5.2 Rollback
 
 | Layer | How |
 |---|---|
-| Frontend | Point `current` back to the previous release (same `ln -sfn … && mv -T` command). Instant |
-| API code | Point `current` back to the previous release (its caches are inside its own `bootstrap/cache`), then `sudo systemctl reload php8.4-fpm` and `php artisan queue:restart`. Re-run the health check |
+| Code | Point `current` back to the previous release (same `ln -sfn … && mv -T` command; its caches are inside its own `bootstrap/cache`), then `sudo systemctl reload php8.4-fpm` and `php artisan queue:restart`. Re-run the health check |
 | Database | Prefer a **forward fix**. Use `php artisan migrate:rollback --step=<n>` only if the `down()` methods are known to keep data, and only with owner approval. **Last resort:** restore the step-4 backup (§7.3). Anything written after the backup is lost, so this needs owner approval and a note in `CHANGELOG.md` |
 
 Record every production deploy and rollback in `CHANGELOG.md`: version, time, who approved it and the result.
 
 ---
 
-## 6. CI with GitHub Actions — PLANNED
+## 6. CI with GitHub Actions
 
-**Status:** no workflow files exist yet. The code is in one public repository, `github.com/Yhob2x/foreventsph` (ADR-0003). GitHub only reads workflows from the root `.github/workflows/`, so each app gets its own workflow with `paths:` filters and `working-directory` set to its folder. **Deploy workflows** also need the host and domain (OD-01, OD-09) and explicit owner approval. Until then, deployment is manual per §5.
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request: Pint, PHP tests, lint, typecheck, Vitest, build, Playwright, `composer audit` and `npm audit --audit-level=high`. It uses no secrets and deploys nothing. The PHP tests run on SQLite; run them against MySQL by hand before staging (`TESTING_STRATEGY.md` §7).
 
-Every pull request must pass all checks before merge (blueprint §17). The sketches below are illustrative. Pin each action to its current major version when the files are created.
-
-### 6.1 `.github/workflows/frontend-ci.yml`
-
-```yaml
-name: Frontend CI
-on:
-  push:
-    branches: [main]
-    paths: ['foreventsph-frontend/**']
-  pull_request:
-    paths: ['foreventsph-frontend/**']
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: foreventsph-frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: foreventsph-frontend/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-```
-
-### 6.2 `.github/workflows/api-ci.yml` (add the same `paths: ['foreventsph-api/**']` filters and `working-directory: foreventsph-api`)
-
-```yaml
-name: CI
-on:
-  push:
-    branches: [main]
-  pull_request:
-jobs:
-  test-sqlite:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mbstring, pdo_sqlite, pdo_mysql, gd, intl, zip
-          coverage: none
-      - run: composer install --no-interaction --prefer-dist
-      - run: cp .env.example .env && php artisan key:generate
-      - run: vendor/bin/pint --test
-      - run: php artisan test
-
-  test-mysql:            # optional job for MySQL-only behavior (FULLTEXT, locking); see TESTING_STRATEGY.md §7
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: root          # throwaway CI container, not a real secret
-          MYSQL_DATABASE: foreventsph_testing
-        ports: ['3306:3306']
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=10s --health-timeout=5s --health-retries=5
-    env:
-      DB_CONNECTION: mysql
-      DB_HOST: 127.0.0.1
-      DB_PORT: 3306
-      DB_DATABASE: foreventsph_testing
-      DB_USERNAME: root
-      DB_PASSWORD: root
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mbstring, pdo_mysql, gd, intl, zip
-          coverage: none
-      - run: composer install --no-interaction --prefer-dist
-      - run: cp .env.example .env && php artisan key:generate
-      - run: php artisan test
-```
-
-The MySQL job relies on PHPUnit's rule that `<env>` entries in `phpunit.xml` do not overwrite variables already set in the environment (no `force="true"`). The job's `DB_*` variables therefore replace the SQLite defaults. Verify this on the first run.
-
-### 6.3 Maintenance jobs [R]
-
-Scheduled monthly, or via Dependabot:
-- run `composer audit` and `npm audit --omit=dev`;
-- open update pull requests for dependencies.
-
-No secrets are needed for CI. Deploy secrets (SSH key, host) are added as GitHub environment secrets only after approval, with required reviewers on the `production` environment.
+**Deploy workflows** need the host and domain (OD-01, OD-09) and explicit owner approval. Until then, deployment is manual per §5. Deploy secrets (SSH key, host) are added as GitHub environment secrets only after approval, with required reviewers on the `production` environment.
 
 ---
 
@@ -688,7 +485,7 @@ Targets (NFR-06): **RPO ≤ 24 h, RTO ≤ 8 h.**
 
 ### 7.1 Nightly database backup
 
-- **When:** daily at 02:00 Asia/Manila (18:00 UTC), plus on demand before every migration (§5.2 step 4).
+- **When:** daily at 02:00 Asia/Manila (18:00 UTC), plus on demand before every migration (§5.1 step 4).
 - **How:**
   ```bash
   mysqldump --defaults-extra-file=/etc/foreventsph/backup.cnf \
@@ -708,13 +505,13 @@ Run one before launch, then every quarter (blueprint §17):
 
 1. Download a recent dump from off-site storage to a non-production machine (or the staging VPS).
 2. Decrypt it and load it into a scratch database (e.g. `foreventsph_restore_test`).
-3. Point a copy of the API at it and run `php artisan migrate:status`. All migrations must show "Ran". Spot-check row counts of key tables against production.
+3. Point a copy of the app at it and run `php artisan migrate:status`. All migrations must show "Ran". Spot-check row counts of key tables against production.
 4. Time the whole process. It must fit inside the 8 h RTO.
 5. Record the date, the dump used, the duration and any problems in `CHANGELOG.md`. Then drop the scratch database, because it contains personal data.
 
 ### 7.3 Full rebuild after server loss
 
-Provision a new VPS with §4 → restore the latest dump → restore `.env` from the password manager → deploy the last good API and SPA releases (§5) → re-point DNS → check health and run a manual smoke test → inform the owner. Optional [R]: enable MySQL binary logs for point-in-time recovery, if a 24 h RPO turns out to be too loose.
+Provision a new VPS with §4 → restore the latest dump → restore `.env` from the password manager → deploy the last good release (§5) → re-point DNS → check health and run a manual smoke test → inform the owner. Optional [R]: enable MySQL binary logs for point-in-time recovery, if a 24 h RPO turns out to be too loose.
 
 ---
 
@@ -722,13 +519,13 @@ Provision a new VPS with §4 → restore the latest dump → restore `.env` from
 
 | What | How | Tool |
 |---|---|---|
-| Uptime | External check every 1–5 min on `https://api.{domain}/api/v1/health` (expects 200 `ok`) and `https://app.{domain}/` | [TBD] OD-12 (a free tier is acceptable pending approval) |
+| Uptime | External check every 1–5 min on `https://{domain}/api/v1/health` (expects 200 `ok`) and `https://{domain}/` | [TBD] OD-12 (a free tier is acceptable pending approval) |
 | Application errors | Laravel logs (`daily`, rotated) with `request_id` in every entry; error tracking service optional | [TBD] OD-12 |
 | Queue health | `failed_jobs` count, oldest pending job age | Scheduled check + alert |
 | Server | Disk space, memory, CPU, MySQL slow query log | [TBD] |
 | TLS | Certificate expiry ≥ 14 days | Uptime tool or certbot timer check |
 | Backups | Alert if no new off-site dump in 26 h | Backup script exit status |
-| Dependencies | Monthly `composer audit`, `npm audit`, OS updates | §6.3 |
+| Dependencies | `composer audit` and `npm audit` on every push (§6); monthly package and OS updates | §6 |
 
 No external analytics or monitoring service is enabled without owner approval.
 
@@ -738,7 +535,7 @@ No external analytics or monitoring service is enabled without owner approval.
 
 - [ ] OD-01 domain, OD-09 providers, OD-11 privacy contact and legal review, OD-16 mail approved
 - [ ] Privacy notice and terms published before collecting real personal data (blueprint §14.3)
-- [ ] `APP_DEBUG=false`, secure cookies, `SESSION_DOMAIN`, CORS and Sanctum domains set; `config:cache` done
+- [ ] `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, `SESSION_DOMAIN=null`, `IDENTIFIER_HASH_KEY` set (§4.11); `config:cache` done
 - [ ] Backups running off-site; **restore drill passed**
 - [ ] Uptime and error monitoring active (OD-12)
 - [ ] Phase 1 E2E exit gate green (`TESTING_STRATEGY.md` §8)

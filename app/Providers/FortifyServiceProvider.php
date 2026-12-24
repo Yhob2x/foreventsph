@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
-use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Resources\MeResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -36,7 +35,6 @@ class FortifyServiceProvider extends ServiceProvider
             public function toResponse($request): JsonResponse
             {
                 $user = $request->user();
-                EnsureUserIsActive::markAdminActive($request);
                 $user->forceFill(['last_login_at' => now()])->save();
 
                 return MeResource::make($user->load(['roles', 'suppliers']))->response();
