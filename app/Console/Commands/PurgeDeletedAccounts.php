@@ -56,8 +56,10 @@ class PurgeDeletedAccounts extends Command
                         // Requests of live accounts: `retention:purge`, 12 months after the event.
                         EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
                         // Event plans go with the account, published versions included (WP-6.1). Copies other people made are
-                        // theirs and stay, without this person's name.
-                        EventPlan::withTrashed()->where('source_creator_id', $user->id)->toBase()->update(['source_creator_name' => null, 'source_creator_id' => null]);
+                        // theirs and stay, without this person's name or the title they gave the original.
+                        $copies = EventPlan::withTrashed()->where('source_creator_id', $user->id);
+                        EventPlanActivity::query()->where('action', 'plan.copied')->whereIn('event_plan_id', $copies->clone()->select('id'))->update(['subject' => null]);
+                        $copies->toBase()->update(['source_creator_name' => null, 'source_title' => null, 'source_creator_id' => null]);
                         EventPlan::withTrashed()->where('owner_user_id', $user->id)->get()->each->forceDelete();
                         EventPlanMember::query()->where('user_id', $user->id)->orWhere('email', mb_strtolower($user->email))->delete();
                         EventPlanTask::query()->where('assigned_user_id', $user->id)->update(['assigned_user_id' => null]);

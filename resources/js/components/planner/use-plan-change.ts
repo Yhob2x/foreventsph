@@ -30,7 +30,8 @@ export function usePlanChange(id: string): PlanChange {
       return client.cancelQueries({ queryKey: eventPlanKeys.plan(id), exact: true })
     },
     onSuccess: (plan, { done }) => {
-      client.setQueryData(eventPlanKeys.plan(id), plan)
+      // Only while this person still has the plan open: an answer after signing out must not bring it back.
+      client.setQueryData(eventPlanKeys.plan(id), (old: Plan | undefined) => old && plan)
       void client.invalidateQueries({ queryKey: [...eventPlanKeys.plan(id), 'recommendations'] })
       void client.invalidateQueries({ queryKey: [...eventPlanKeys.mine, 'list'] })
       setNote(done)

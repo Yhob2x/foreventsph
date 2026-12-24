@@ -904,7 +904,7 @@ Private plans need a signed-in, active account. A plan somebody is not in answer
 | POST | `/me/event-plans/{plan}/leave` | member | — | `204` |
 | GET, POST, DELETE | `/me/event-plans/{plan}/publication` | owner | POST: `visibility` (`unlisted`, `public`), `creator_name`, `include_budget`, `include_suppliers`, `include_inspiration`, `cover`? (photo id), `consent`, `preview_key` (from the preview) | publication state |
 | POST | `/me/event-plans/{plan}/publication/preview` | owner | the same without `visibility` and `consent` | exactly what would be shared, and its `preview_key`; nothing is saved |
-| GET | `/event-plan-invites/{token}` | anyone with the link | — | plan title, owner name, role, masked email, `usable` |
+| GET | `/event-plan-invites/{token}` | anyone with the link | — | plan title, owner name, role, masked email; 404 once the link is used, expired or cancelled |
 | POST | `/event-plan-invites/{token}/accept` | the invited, verified email | — | `{ data: { plan } }` |
 
 **Items.** Tasks: `title`, `category`, `supplier_category`, `notes`, `due_date`, `assignee` (user id of a person in the plan), `completed`. Budget items: `name`, `supplier_category`, `planned_amount`, `actual_amount`, `payment_status` (`unpaid`, `partial`, `paid`), `quote_notes`. Milestones: `title`, `kind` (`milestone`, `supplier_deadline`, `payment`, `follow_up`), `notes`, `due_date`, `is_confirmed`, `completed`. Inspirations: `photo` (id of a public photo, on create only), `title`, `group`, `notes`. Amounts have at most 2 decimals and come back as strings.

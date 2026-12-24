@@ -57,7 +57,7 @@ class EventPlanMemberController extends Controller
     public function showInvite(string $token): JsonResponse
     {
         $invite = $this->members->findByToken($token);
-        abort_if($invite === null, 404);
+        abort_if($invite === null || ! $invite->isPending(), 404); // an old link tells nothing about the plan
         [$local, $domain] = explode('@', $invite->email, 2) + [1 => ''];
 
         return response()->json(['data' => [
@@ -65,7 +65,6 @@ class EventPlanMemberController extends Controller
             'owner_name' => $invite->plan->owner?->name,
             'role' => $invite->role->value,
             'email_hint' => mb_substr($local, 0, 1).str_repeat('•', max(2, mb_strlen($local) - 1)).'@'.$domain,
-            'usable' => $invite->isPending(),
         ]]);
     }
 

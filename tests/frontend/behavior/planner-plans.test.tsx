@@ -129,6 +129,7 @@ describe('New plan', () => {
     vi.mocked(plans.createPlan).mockResolvedValue(createPlan())
     vi.mocked(plans.addPlanSupplier).mockRejectedValue(new ApiError({ message: 'Gone', status: 404, code: 'NOT_FOUND' }))
     const { user } = await open('/account/plans/new?supplier=bloom-studio')
+    expect(screen.getByText(/^We also add .* to this plan\. Nobody is contacted\.$/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Create plan now' }))
     expect(await screen.findByRole('heading', { name: 'Your plan is ready' })).toHaveFocus()
     expect(plans.addPlanSupplier).toHaveBeenCalledWith(PLAN_ID, { supplier: 'bloom-studio' })
@@ -139,7 +140,7 @@ describe('New plan', () => {
 describe('Plan invite', () => {
   const token = 'a'.repeat(48)
   const path = `/event-plans/invite/${token}`
-  const invite = { plan: 'Garden wedding', owner_name: 'Bea', role: 'editor' as const, email_hint: 'a***@example.test', usable: true }
+  const invite = { plan: 'Garden wedding', owner_name: 'Bea', role: 'editor' as const, email_hint: 'a***@example.test' }
 
   it('sends a guest to sign in and back', async () => {
     vi.mocked(authApi.fetchMe).mockResolvedValue(null)
@@ -160,11 +161,8 @@ describe('Plan invite', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Join plan' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(`/account/plans/${PLAN_ID}`))
   })
-  it.each([
-    ['used', () => vi.mocked(plans.getPlanInvite).mockResolvedValue({ ...invite, usable: false })],
-    ['unknown', () => vi.mocked(plans.getPlanInvite).mockRejectedValue(new ApiError({ message: 'Not found', status: 404, code: 'NOT_FOUND' }))],
-  ])('explains a link that is %s', async (_, arrange) => {
-    arrange()
+  it('explains a link that is used, expired or unknown', async () => {
+    vi.mocked(plans.getPlanInvite).mockRejectedValue(new ApiError({ message: 'Not found', status: 404, code: 'NOT_FOUND' }))
     renderRoute(path)
     const heading = await screen.findByRole('heading', { name: 'This invite link no longer works' })
     expect(within(heading.closest('main') ?? document.body).queryByRole('button', { name: 'Join plan' })).not.toBeInTheDocument()

@@ -52,7 +52,7 @@ function InviteForm({ plan, change }: PlanTabProps) {
         <Field id="invite-role" label="They" error={errors.role}>{(props) => <select {...props} name="role" defaultValue="editor">{roleOptions}</select>}</Field>
         <Button type="submit" size="lg" className="sm:mt-6" disabled={invite.isPending}>{invite.isPending ? 'Making the link…' : 'Make link'}</Button>
       </form>
-      <p className="mt-3 text-xs text-muted-foreground">People who can view do not see actual costs, quotation notes, notes on suppliers or inquiries.</p>
+      <p className="mt-3 text-xs text-muted-foreground">People who can edit see everything in the plan, private notes too. People who can view do not see actual costs, payment dates, quotation notes, notes on suppliers or inquiries.</p>
       {error && !errors.email && <div className="mt-4"><FormAlert error={error} /></div>}
       {link && (
         <div className="mt-4 rounded-lg bg-brand-subtle p-4">

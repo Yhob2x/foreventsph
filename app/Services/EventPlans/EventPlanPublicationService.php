@@ -222,13 +222,24 @@ class EventPlanPublicationService
         }
     }
 
-    /** Stricter than ContactMask alone, because nobody reads an unlisted plan first: other spaces, dashes and slashes between digits, and links. */
+    /**
+     * Stricter than ContactMask alone, because nobody reads an unlisted plan first: digits in other forms or with other
+     * signs between them, and links. Dates, years and round amounts are taken out first, so they are never refused.
+     * shortcut: best effort. Numbers in words, "(at)", names of social accounts and rare link endings pass; reports catch those.
+     */
     private static function hasContactDetails(string $text): bool
     {
-        $plain = preg_replace(['/[\p{Z}\p{Cf}]+/u', '/\p{Pd}/u', '#(?<=\d)[/_](?=\d)#'], [' ', '-', '-'], $text);
+        $plain = preg_replace([
+            '/[\p{Cf}\p{M}]+/u', '/[\p{Z}\t]+/u', '/\p{Pd}/u',
+            '#\b(?:20\d\d-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/20\d\d|20\d\d ?- ?20\d\d|\d{1,2} ?- ?\d{1,2},? 20\d\d|[1-9]\d{0,3}000 ?- ?[1-9]\d{0,3}000)\b(?!-)#',
+        ], ['', ' ', '-', ' x '], \Normalizer::normalize($text, \Normalizer::FORM_KC) ?: $text);
 
-        return ContactMask::mask($text) !== $text || ContactMask::mask($plain) !== $plain
-            || preg_match('#https?://|\bwww\.|\b[a-z0-9-]+\.(?:com|net|org|ph|me|io|co|app|shop|site|link|info|biz)\b#i', $plain) === 1;
+        return ContactMask::mask($plain) !== $plain
+            // A mobile number with up to three other signs between its digits. Not ':', so a list of times is no number.
+            || preg_match('/(?:\+?63|0)[^\p{L}\d:]{0,3}9(?:[^\p{L}\d:]{0,3}\d){9}(?!\d)/u', $plain) === 1
+            || preg_match('#https?://|\bwww\.|\b[a-z0-9-]+(?: ?\. ?(?:com|net|org|ph)\b|\.[a-z]{2,}/\w)#i', $plain) === 1
+            // Lower case only: "J.CO donuts" and "the venue.Site visit" are no links.
+            || preg_match('#\b[A-Za-z0-9-]+\.(?:me|io|co|app|shop|site|link|info|biz|xyz|online|store|ly|gg|ee)\b#', $plain) === 1;
     }
 
     private function lock(EventPlanTemplate $template): EventPlanTemplate

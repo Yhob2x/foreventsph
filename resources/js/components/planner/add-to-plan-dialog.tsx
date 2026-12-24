@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { addPlanItem, addPlanSupplier, eventPlanKeys, listMyPlans, type PlanSummary } from '@/lib/event-plans'
+import { addPlanItem, addPlanSupplier, eventPlanKeys, listMyPlans, type Plan, type PlanSummary } from '@/lib/event-plans'
 
 export type AddToPlanTarget = { supplier: { slug: string; name: string }; /** The portfolio item: it goes to the plan's inspiration instead. */ photo?: string }
 
@@ -23,7 +23,7 @@ export function AddToPlanDialog({ target, replace, onClose }: { target: AddToPla
     mutationFn: (plan: PlanSummary) => photo ? addPlanItem(plan.id, 'inspirations', { photo }) : addPlanSupplier(plan.id, { supplier: supplier.slug }),
     onMutate: () => setAdded(null),
     onSuccess: (plan, summary) => {
-      client.setQueryData(eventPlanKeys.plan(plan.id), plan)
+      client.setQueryData(eventPlanKeys.plan(plan.id), (old: Plan | undefined) => old && plan)
       void client.invalidateQueries({ queryKey: [...eventPlanKeys.plan(plan.id), 'recommendations'] })
       setAdded(summary)
     },

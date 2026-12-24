@@ -37,6 +37,8 @@ class EventPlanService
         'inspirations' => ['relation' => 'inspirations', 'max' => 100, 'name' => 'title', 'noun' => 'inspiration'],
     ];
 
+    public const MAX_ACTIVITIES = 200;
+
     public const MAX_SUPPLIERS = 60;
 
     /**
@@ -286,6 +288,11 @@ class EventPlanService
         $plan->activities()->make()->forceFill([
             'user_id' => $actor?->id, 'action' => $action, 'subject' => $subject === null ? null : mb_substr($subject, 0, 150),
         ])->save();
+        // Only the newest are ever shown; ticking a task on and off must not fill the table.
+        $oldest = $plan->activities()->skip(self::MAX_ACTIVITIES)->value('id');
+        if ($oldest !== null) {
+            $plan->activities()->reorder()->where('id', '<=', $oldest)->delete();
+        }
     }
 
     /** Open entries that still count back from the event move with it; confirmed and hand-picked dates stay. */

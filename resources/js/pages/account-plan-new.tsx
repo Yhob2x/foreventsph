@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -15,6 +15,7 @@ import { usePageUrl } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { addPlanItem, addPlanSupplier, createPlan, eventPlanKeys, type Plan } from '@/lib/event-plans'
+import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
 
 const STEPS = [
   { title: 'Your event', fields: ['title', 'event_type'] },
@@ -41,6 +42,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
   // From "Add to plan" without a plan yet: what the person wanted to keep goes into the new one.
   const supplier = searchParams.get('supplier')
   const photo = searchParams.get('photo')
+  const picked = useQuery({ queryKey: discoveryKeys.detail(supplier ?? ''), queryFn: () => getSupplier(supplier!), enabled: !!supplier })
   const form = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const [step, setStep] = useState(0)
@@ -50,11 +52,10 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
   const create = useMutation({
     mutationFn: createPlan,
     onSuccess: async (plan) => {
-      client.setQueryData(eventPlanKeys.plan(plan.id), plan)
       void client.invalidateQueries({ queryKey: [...eventPlanKeys.mine, 'list'] })
       if (!supplier && !photo) return router.visit(`/account/plans/${plan.id}`, { replace: true })
       try {
-        client.setQueryData(eventPlanKeys.plan(plan.id), supplier ? await addPlanSupplier(plan.id, { supplier }) : await addPlanItem(plan.id, 'inspirations', { photo: photo! }))
+        await (supplier ? addPlanSupplier(plan.id, { supplier }) : addPlanItem(plan.id, 'inspirations', { photo: photo! }))
         router.visit(`/account/plans/${plan.id}/${supplier ? 'suppliers' : 'inspiration'}`, { replace: true })
       } catch {
         setMade(plan)
@@ -119,6 +120,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
       <p className="text-sm text-muted-foreground">Step {step + 1} of {STEPS.length}</p>
       <div aria-hidden="true" className="mt-2 grid grid-cols-3 gap-1">{STEPS.map((entry, i) => <span key={entry.title} className={`h-1.5 rounded-full ${i <= step ? 'bg-brand' : 'bg-muted'}`} />)}</div>
       <h2 ref={heading} tabIndex={-1} className="mt-5 text-xl font-semibold outline-none">{STEPS[step].title}</h2>
+      {(supplier || photo) && <p className="mt-2 rounded-md bg-brand-subtle p-3 text-sm">We also add {supplier ? picked.data?.name ?? 'the supplier you chose' : 'the photo you chose'} to this plan. Nobody is contacted.</p>}
       {step > 0 && <p className="mt-1 text-sm text-muted-foreground">Everything here is optional. You can fill it in later.</p>}
 
       <div data-step="0" hidden={step !== 0} className="mt-5">

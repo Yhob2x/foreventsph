@@ -3,7 +3,7 @@
 **Date:** 2026-12-25 · **Branch:** `event-planner`.
 **Method:** an independent reviewer who wrote none of the feature read the backend and wrote `tests/Feature/Api/EventPlanSecurityTest.php` against it, without changing application code. The author of the feature then fixed the findings. Tests ran on in-memory SQLite and on a scratch MariaDB database with synthetic data only. No server, production data or external service was used.
 
-**Result: no critical and no high findings.** 4 medium and 9 low findings and 4 design points. All medium findings and 8 low findings are fixed; one low finding is accepted.
+**Result: no critical and no high findings.** The first audit had 4 medium and 9 low findings and 4 design points. A second reviewer then checked the fixes and the frontend and found 3 medium and 8 low ones, three of them first fixes that were incomplete (section 4). All medium findings are fixed. Three low points are accepted: L5, RV-5 and the growth of published versions (RV-6).
 
 ## 1. Covered
 
@@ -36,14 +36,35 @@ Authorization per role and per endpoint (stranger, other supplier, admin, viewer
 | D3 | Editors can read and change everything except people, publishing and deletion. | Kept; the invite form says so. |
 | D4 | A supplier could publish plans that suggest their own business. | **Changed.** Businesses run by the owner or members of a plan are left out of its published version. |
 
-## 4. Evidence
+## 4. Second review of the fixes and the frontend
+
+A second reviewer, who wrote neither the feature nor the fixes, tried to get around each fix (`EventPlanReverifyTest`) and read the frontend.
+
+| ID | Sev. | Issue | Status |
+|---|---|---|---|
+| RV-1 | Medium | M3 could be bypassed: full-width digits, line breaks, commas or dots between digits, short links. | **Fixed.** Text is normalized first, and mobile numbers are found with up to three other signs between the digits. |
+| RV-2 | Medium | The M3 fix refused normal texts: dates with slashes, years, guest options, price ranges, "J.CO". | **Fixed.** Dates, years and round amounts are taken out first; short endings count as links in lower case only. |
+| RV-3 | Medium | D4 could be bypassed: photos of the owner's own business still named and linked it. | **Fixed.** Those photos are left out as inspiration and as cover. |
+| RV-4 | Low | M1 was incomplete: a name in the original's title stayed in copies. | **Fixed.** The purge clears the title in the copy's source and in its activity. The title a person gave their own copy stays. |
+| RV-5 | Low | The owner can notice from the preview that a member runs a business. | **Accepted.** The rule needs it; the invite page tells people before they join. |
+| RV-6 | Low | Activity rows of one plan grew without end. | **Fixed.** The newest 200 are kept. Published versions (at most 10 an hour) are kept as evidence for moderation: accepted. |
+| RV-7 | Low | An expired invite link still gave the plan's title and the owner's name through the API. | **Fixed.** 404. |
+| RV-8 | Low | The invite page did not tell search engines to stay away. | **Fixed.** |
+| RV-9 | Low | The answer to a change could put a private plan back in the browser's memory after signing out. | **Fixed.** |
+| RV-10 | Low | A link to "New plan" could add a supplier without saying so. | **Fixed.** The form says what it adds. |
+| RV-11 | Low | Texts on what editors and viewers see were wrong. | **Fixed.** |
+
+Nothing found: script injection, open redirects, invite tokens in titles or caches, private data in page props or the offline cache, formula injection in the CSV, secrets in `VITE_` variables, and checks made only in the browser. A stranger gets the same answer for a real plan as for an unknown one on 23 routes.
+
+## 5. Evidence
 
 - `EventPlanSecurityTest` before the fixes: 50 tests, 30 passed, 20 failed (each failure is a finding above). After the fixes: 50 of 50 passed.
 - The L5 test changed its expectation, because that finding is accepted.
 - `EventPlanApiTest`, `EventPlanPublishingApiTest` and `EventPlanSecurityTest` on MariaDB: 108 of 108 passed.
+- `EventPlanReverifyTest`: 22 of 31 tests failed before the second fixes; 34 of 34 pass after them (3 normal texts added; the RV-5 test now states the accepted behaviour).
 - Simultaneous requests on MariaDB (copy, publish, unpublish, edit): no deadlock, no lost change, one plan for six identical copies.
 
-## 5. Not covered
+## 6. Not covered
 
 - No penetration test of a deployed server; hosting is not approved yet.
-- Contact details written as words ("zero nine one seven") are not detected. An admin reads every public plan; plans shared by link rely on reports.
+- The contact check is best effort: numbers in words, "(at)", names of social accounts and rare link endings pass. An admin reads every public plan; plans shared by link rely on reports.

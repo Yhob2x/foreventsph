@@ -308,7 +308,7 @@ class EventPlanApiTest extends TestCase
         $this->assertStringNotContainsString($token, (string) json_encode(DB::table('event_plan_members')->get()).json_encode(AuditLog::query()->get()));
         $this->assertStringNotContainsString('friend@example.test', mb_strtolower((string) json_encode(AuditLog::query()->pluck('changes'))));
 
-        $this->getJson("/api/v1/event-plan-invites/{$token}")->assertOk()->assertJsonPath('data.usable', true)->assertDontSee('friend@example.test');
+        $this->getJson("/api/v1/event-plan-invites/{$token}")->assertOk()->assertDontSee('friend@example.test');
         $this->actingAs($this->user('customer', 'other@example.test'))->postJson("/api/v1/event-plan-invites/{$token}/accept")->assertForbidden();
         $unverified = User::factory()->unverified()->create(['email' => 'friend@example.test']);
         $this->actingAs($unverified)->postJson("/api/v1/event-plan-invites/{$token}/accept")->assertForbidden();

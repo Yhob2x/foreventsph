@@ -40,14 +40,15 @@ class EventPlanSnapshot
             return $entry->due_date === null || $plan->event_date === null ? null
                 : max(0, (int) $entry->due_date->diffInDays($plan->event_date));
         };
+        // Businesses run by people in the plan are left out with their photos, so a published plan is no hidden advertisement.
+        $people = $plan->loadMissing('members')->members->pluck('user_id')->filter()->push($plan->owner_user_id);
         $photos = $options['include_inspiration']
-            ? PortfolioItem::query()->publiclyVisible()->where('item_type', PortfolioItemType::Image)->whereKey($plan->inspirations->pluck('portfolio_item_id')->filter())->pluck('id', 'ulid')
+            ? PortfolioItem::query()->publiclyVisible()->where('item_type', PortfolioItemType::Image)->whereKey($plan->inspirations->pluck('portfolio_item_id')->filter())
+                ->whereDoesntHave('supplier.members', fn ($q) => $q->whereIn('users.id', $people))->pluck('id', 'ulid')
             : collect();
         $suppliers = $options['include_suppliers']
             ? $plan->planSuppliers->reject(fn ($row) => in_array($row->status, EventPlanSupplierStatus::CLOSED, true))
             : collect();
-        // Businesses run by people in the plan are left out, so a published plan is no hidden advertisement.
-        $people = $plan->loadMissing('members')->members->pluck('user_id')->filter()->push($plan->owner_user_id);
         $public = Supplier::query()->publiclyEligible()->whereKey($suppliers->pluck('supplier_id'))
             ->whereDoesntHave('members', fn ($q) => $q->whereIn('users.id', $people))->pluck('id')->flip();
 

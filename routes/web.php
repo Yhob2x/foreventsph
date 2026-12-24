@@ -38,7 +38,7 @@ Route::get('/event-planner', [PageController::class, 'eventPlanner'])->name('eve
 Route::get('/event-plans', [PageController::class, 'eventPlans'])->name('event-plans.index');
 Route::get('/event-plans/{slug}', [PageController::class, 'eventPlan'])->name('event-plans.show');
 // Invite links: open to guests; accepting needs the invited account.
-Route::get('/event-plans/invite/{token}', fn (string $token) => inertia('event-plan-invite', ['token' => $token]))
+Route::get('/event-plans/invite/{token}', fn (Request $request, string $token) => inertia('event-plan-invite', ['token' => $token])->toResponse($request)->withHeaders(['X-Robots-Tag' => 'noindex']))
     ->where('token', '[A-Za-z0-9]{48}')->name('event-plans.invite');
 Route::inertia('/contact', 'contact')->name('contact');
 Route::inertia('/terms', 'terms')->name('terms');

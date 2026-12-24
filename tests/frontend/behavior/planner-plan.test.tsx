@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import { ApiError } from '@/lib/api'
+import { switchUser } from '@/lib/auth/session'
 import * as plans from '@/lib/event-plans'
 import * as discovery from '@/lib/public/discovery'
 import { createPlan, createPlanSupplier, createTask, createViewerPlan, PLAN_ID, planSupplier } from '../fixtures/event-plan'
@@ -33,6 +34,21 @@ beforeEach(() => {
   vi.mocked(authApi.fetchMe).mockResolvedValue(customer)
   vi.mocked(plans.getPlan).mockResolvedValue(createPlan())
   vi.mocked(plans.getPlanRecommendations).mockResolvedValue({ data: [{ category: { slug: 'photography', name: 'Photography' }, suggestions: [suggestion], more: false, sponsored: [] }], open_categories: [] })
+})
+
+describe('Signing out', () => {
+  it('is not undone by the late answer to a change', async () => {
+    let answer = (_: plans.Plan) => {}
+    vi.mocked(plans.updatePlanItem).mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const { queryClient, unmount } = renderRoute(`${base}/checklist`)
+    await userEvent.click((await screen.findAllByRole('checkbox'))[0])
+    await waitFor(() => expect(plans.updatePlanItem).toHaveBeenCalled())
+    unmount()
+    await switchUser(queryClient, null)
+    answer(createPlan())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(queryClient.getQueryData(plans.eventPlanKeys.plan(PLAN_ID))).toBeUndefined()
+  })
 })
 
 describe('Plan overview', () => {

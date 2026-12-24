@@ -30,7 +30,7 @@ export function EventPlanInvitePage({ token }: { token: string }) {
   if (invite.isPending || me.isPending) return <AuthPage title="Plan invite"><SkeletonForm label="Loading your invite…" fields={1} /></AuthPage>
   const failed = invite.isError ? toApiError(invite.error) : null
   if (failed && failed.status !== 404) return <AuthPage title="Plan invite"><FormAlert error={failed} onRetry={() => void invite.refetch()} /></AuthPage>
-  if (!invite.data?.usable) {
+  if (!invite.data) {
     return (
       <AuthPage title="This invite link no longer works">
         <p className="text-muted-foreground">It may have expired, been used already or been cancelled. Ask the plan's owner for a new link.</p>
@@ -45,10 +45,12 @@ export function EventPlanInvitePage({ token }: { token: string }) {
   return (
     <AuthPage
       title={`Join "${plan}"`}
-      intro={<p>{owner_name ?? 'Someone'} invited you to their event plan. {role === 'editor' ? 'You can change the checklist, budget, suppliers and dates.' : 'You can see the plan, without what was paid or private notes.'}</p>}
+      intro={<p>{owner_name ?? 'Someone'} invited you to their event plan. {role === 'editor' ? 'You can see everything in the plan and change the checklist, budget, suppliers and dates.' : 'You can see the plan, without what was paid, quotations or notes on suppliers.'}</p>}
     >
       <div className="grid gap-5">
         <p className="text-sm">This invite is for the Google account <span className="font-medium">{email_hint}</span>.</p>
+        {/* The owner sees what is missing from a shared version, so say it before the person joins. */}
+        <p className="text-sm text-muted-foreground">If you run a business on foreventsPh, it is left out when this plan is shared, and the owner can notice that.</p>
         {me.data ? <>
           <p className="text-sm break-words text-muted-foreground">Signed in as {me.data.email}.</p>
           <FormAlert error={error} />

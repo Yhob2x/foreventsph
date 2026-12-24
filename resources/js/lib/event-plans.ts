@@ -185,7 +185,7 @@ const recommendationsSchema = z.object({
   })),
   open_categories: z.array(named),
 })
-const inviteSchema = z.object({ plan: z.string(), owner_name: z.string().nullable(), role: z.enum(['editor', 'viewer']), email_hint: z.string(), usable: z.boolean() })
+const inviteSchema = z.object({ plan: z.string(), owner_name: z.string().nullable(), role: z.enum(['editor', 'viewer']), email_hint: z.string() })
 
 export type PlanSummary = z.infer<typeof planSummarySchema>
 export type Plan = z.infer<typeof planSchema>
