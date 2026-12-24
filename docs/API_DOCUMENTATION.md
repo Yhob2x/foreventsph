@@ -679,7 +679,7 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 | GET | `/admin/matching-settings` | `settings.manage` (super admin) | — | `200` `{ data: { suppliers_per_category, monthly_lead_cap } }` |
 | PUT | `/admin/matching-settings` | `settings.manage` | `suppliers_per_category` (integer 1–50), `monthly_lead_cap` (integer 1–500) | `200` same shape; audited `platform_setting.matching_updated` (before/after numbers) |
 
-- Trigger: `POST /me/event-requests` dispatches the queued `MatchEventRequest` job (unique per request). `php artisan event-requests:match {ulid?}` runs it now for one request or every live one (idempotent).
+- Trigger: `POST /me/event-requests` dispatches the queued `MatchEventRequest` job (unique per request). `php artisan event-requests:match {ulid?}` runs it now for one request or every live one (idempotent). With `--stuck` (hourly, BR-161) it takes only requests whose matching did not finish 15 minutes after the last change: `matching`, or `submitted` and never run. A request that ran and found nobody is left alone. One failing request does not stop the others; the command then exits with 1.
 - States: `submitted` → `matching` → `open` (≥1 lead). No match → back to `submitted` with `matched_at` set, so it stays in the admins' Submitted list (BR-158).
 - Settings (`platform_settings`, OD-15): `lead_max_suppliers_per_category` (5), `lead_monthly_cap_per_supplier` (20, calendar month in Asia/Manila); also read: `matching_require_verified` (true), `lead_budget_tolerance` (1.2).
 - One `lead_distributions` row per (request, supplier), unique; a supplier offering two requested services gets the request once.

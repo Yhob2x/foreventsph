@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Requests stuck in matching finish by themselves (branch `stuck-matching`)
+
+- **O-12 (BR-161):** an event request whose matching job failed or was lost is now matched again every hour, until it succeeds or the event date passes. Before, it stayed in "matching" until an admin opened it and ran matching again.
+- Requests that were matched and found nobody get no late leads from this. An admin can still run matching again for them.
+- One request that keeps failing does not hold up the others; the error is in the log each time.
+- This needs the Laravel scheduler to run (`php artisan schedule:run` every minute on the server, `php artisan schedule:work` locally). By hand: `php artisan event-requests:match --stuck`. No migration and no build.
+
 ## 2026-12-25 - A pause after a declined album credit (branch `credit-cooldown`)
 
 - **O-11 (BR-070):** a supplier that declined or left a credit on an album cannot be asked again for that album for 30 days. Before, the album owner could send the request again at once, with a notice each time.

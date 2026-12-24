@@ -154,6 +154,7 @@
 | BR-158 | If no supplier matches a category, the customer is told honestly and the request stays visible to admins for manual follow-up. (§8.4) | [R] | Service, UI | 3 |
 | BR-159 | Matching never runs for a request without consent, or one that is `cancelled`, `expired`, `closed` or `rejected_spam`. | [C] consent / [R] states | Service | 3 |
 | BR-160 | One person may own several businesses in the same category (BR-048), but they share one place: for each requested service, only one business of the same owner receives the request, the highest in the order of BR-155 that is under its monthly cap (BR-153). A business that already has the request also takes the owner's place in every other requested service it offers. Businesses with different services each get their own lead. Editors do not count, only the owner. Leads already sent stay. (O-08, 2026-12-24) | [C] | Service | 3 |
+| BR-161 | A request whose matching did not finish (still `matching`, or never run) is matched again every hour until it succeeds or its event date passes. A request that was matched and found nobody is not matched again by itself; an admin decides that. (O-12, 2026-12-25) | [R] | Scheduler, tests | 3 |
 
 ## 10. Lead visibility
 
