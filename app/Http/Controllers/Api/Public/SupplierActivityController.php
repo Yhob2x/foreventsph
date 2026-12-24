@@ -15,7 +15,8 @@ use Illuminate\Validation\Rule;
  * Count a public profile view or a Messenger open for the supplier dashboard (WP-2.8, BR-270,
  * BR-272): at most one per visitor, per supplier, per kind, per day, using the same keyed daily
  * visitor hash as photo views. Members of the supplier, platform admins and detectable bots are
- * not counted. Display only, never ranking. Share visits (`?ref=share-…`) are counted the same way, as kind `share`.
+ * not counted. Profile views feed views_30d: the "Most viewed" search sort and rankings list.
+ * Share visits (`?ref=share-…`) are counted the same way, as kind `share`.
  */
 class SupplierActivityController extends Controller
 {

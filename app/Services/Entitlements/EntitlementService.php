@@ -28,8 +28,13 @@ class EntitlementService
 
     public function planFor(Supplier $supplier): SubscriptionPlan
     {
-        return $this->planBySupplier[$supplier->id] ??= SupplierSubscription::query()
-            ->where('supplier_id', $supplier->id)->current()->with('plan')->first()?->plan ?? $this->defaultPlan();
+        if (! isset($this->planBySupplier[$supplier->id])) {
+            $subscription = SupplierSubscription::query()->where('supplier_id', $supplier->id)->current()->with('plan')->first();
+            // A plan past its end (and grace) stops applying now, not when the hourly job next runs.
+            $this->planBySupplier[$supplier->id] = $subscription?->grantsPlanNow() ? $subscription->plan : $this->defaultPlan();
+        }
+
+        return $this->planBySupplier[$supplier->id];
     }
 
     public function defaultPlan(): SubscriptionPlan

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\MonthlyRanking;
 use App\Models\PortfolioItem;
@@ -73,6 +74,17 @@ class MonthlyRankingApiTest extends TestCase
         $this->appreciate($none, 1, '2026-11-10 04:00:00'); // only appreciated in another month
 
         $this->assertSame([[1, $a->ulid, 5], [2, $b->ulid, 4], [3, $early->ulid, 2], [4, $late->ulid, 2]], $this->ranks());
+    }
+
+    public function test_appreciations_by_suspended_or_deleting_accounts_are_not_counted(): void
+    {
+        $photo = $this->publicPhoto($this->publicSupplier());
+        $this->appreciate($photo, 3);
+        [$suspended, $deleting] = DB::table('portfolio_appreciations')->orderBy('id')->limit(2)->pluck('user_id')->all();
+        User::whereKey($suspended)->update(['status' => UserStatus::Suspended]);
+        User::whereKey($deleting)->update(['deletion_requested_at' => now()]);
+
+        $this->assertSame([[1, $photo->ulid, 1]], $this->ranks());
     }
 
     public function test_endpoints_are_admin_only(): void

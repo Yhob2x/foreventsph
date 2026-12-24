@@ -13,6 +13,7 @@ use App\Models\Supplier;
 use App\Models\SupplierSubscription;
 use App\Models\User;
 use App\Services\Billing\SubscriptionService;
+use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -161,6 +162,24 @@ class BillingApiTest extends TestCase
         $this->actingAs($this->admin)->postJson('/api/v1/admin/subscriptions/grant', ['supplier' => $this->supplier->slug, 'plan_code' => 'premium', 'days' => 30, 'reason' => 'Launch partner'])->assertCreated()
             ->assertJsonPath('data.granted', true)->assertJsonPath('data.cancel_at_period_end', false);
         $this->assertSame(15, $this->visible());
+    }
+
+    public function test_a_paid_plan_lapses_after_grace_by_date_even_when_the_scheduler_did_not_run(): void
+    {
+        $this->confirmed('pro');
+        $subscription = SupplierSubscription::sole();
+        $plan = fn () => (new EntitlementService)->planFor($this->supplier)->code;
+
+        $this->travelTo($subscription->current_period_end->copy()->addDays(SubscriptionService::graceDays())->subMinute());
+        $this->assertSame('pro', $plan(), 'within grace the paid plan still applies');
+        $this->travelTo($subscription->current_period_end->copy()->addDays(SubscriptionService::graceDays())->addMinute());
+        $this->assertSame('free', $plan());
+        $this->assertSame('active', SupplierSubscription::sole()->status->value, 'advance() did not run');
+
+        $subscription->forceFill(['status' => 'past_due', 'grace_ends_at' => now()->addMinute()])->save();
+        $this->assertSame('pro', $plan());
+        $subscription->forceFill(['grace_ends_at' => now()->subMinute()])->save();
+        $this->assertSame('free', $plan());
     }
 
     public function test_cancelling_ends_at_the_period_end_without_grace(): void

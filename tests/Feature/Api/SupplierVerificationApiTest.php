@@ -119,6 +119,51 @@ class SupplierVerificationApiTest extends TestCase
         $this->assertDatabaseCount('supplier_verifications', 0);
     }
 
+    public function test_editors_see_the_verification_status_but_not_the_owners_evidence_or_note(): void
+    {
+        $editor = User::factory()->create();
+        $editor->assignRole('supplier');
+        $this->supplier->members()->attach($editor->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]);
+        $this->actingAs($this->owner)->postJson($this->supplierUrl('/verification'), [
+            'supplier_note' => 'Owner-only note.',
+            'evidence' => [['type' => 'business_page', 'url' => 'https://example.com/business-page']],
+        ])->assertCreated();
+
+        $this->actingAs($editor)->getJson($this->supplierUrl('/verification'))->assertOk()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.latest.status', 'pending')
+            ->assertJsonPath('data.latest.evidence', [])
+            ->assertJsonPath('data.latest.supplier_note', null);
+        $this->actingAs($this->owner)->getJson($this->supplierUrl('/verification'))->assertOk()
+            ->assertJsonCount(1, 'data.latest.evidence')
+            ->assertJsonPath('data.latest.supplier_note', 'Owner-only note.');
+    }
+
+    public function test_a_non_owner_gets_404_before_validation_on_submit(): void
+    {
+        $editor = User::factory()->create();
+        $editor->assignRole('supplier');
+        $this->supplier->members()->attach($editor->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]);
+
+        $this->actingAs($editor)->postJson($this->supplierUrl('/verification'), ['evidence' => []])->assertNotFound();
+    }
+
+    public function test_publishing_again_keeps_the_first_publication_date(): void
+    {
+        $location = new Location;
+        $location->forceFill(['name' => 'Kabankalan City', 'slug' => 'kabankalan-city', 'type' => LocationType::City, 'is_active' => true, 'psgc_code' => '9900000001'])->save();
+        $this->supplier->categories()->attach(SupplierCategory::where('is_active', true)->firstOrFail()->id, ['is_primary' => true, 'sort_order' => 0]);
+        $this->supplier->serviceAreas()->attach($location->id);
+        $this->supplier->forceFill([
+            'facebook_url' => 'https://www.facebook.com/test.event.page',
+            'status' => SupplierStatus::Unpublished, 'published_at' => '2026-01-05 00:00:00',
+        ])->save();
+
+        $this->actingAs($this->admin)->postJson($this->adminUrl('/suppliers/'.$this->supplier->ulid.'/publish'))
+            ->assertOk()->assertJsonPath('data.status', 'published');
+        $this->assertSame('2026-01-05', $this->supplier->fresh()->published_at->toDateString());
+    }
+
     public function test_admin_can_review_approve_and_revoke_verification_with_audit_trail(): void
     {
         $record = $this->verification();

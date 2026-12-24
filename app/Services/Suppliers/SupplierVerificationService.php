@@ -299,7 +299,8 @@ final class SupplierVerificationService
             $locked->forceFill([
                 'status' => $status,
                 'status_reason' => $reason,
-                'published_at' => $status === SupplierStatus::Published ? now() : $locked->published_at,
+                // First publication only: a reinstated business must not jump to the top of "Newest" or pass as new.
+                'published_at' => $status === SupplierStatus::Published ? ($locked->published_at ?? now()) : $locked->published_at,
                 'suspended_at' => $status === SupplierStatus::Suspended ? now() : null,
             ])->save();
             // A suspended business's files leave the public disk, so photo links already shared stop working too.

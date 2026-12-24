@@ -7,6 +7,7 @@ use App\Models\ConsentText;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Models\User;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,6 +64,16 @@ class SupplierPublicInquiryApiTest extends TestCase
             'status' => 'new',
             'is_spam_flagged' => false,
         ]);
+    }
+
+    public function test_a_member_cannot_send_an_inquiry_to_their_own_business(): void
+    {
+        $member = User::factory()->create();
+        $this->supplier->members()->attach($member->id, ['role' => 'editor', 'accepted_at' => now()]);
+
+        $this->actingAs($member)->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('supplier_inquiries', 0);
     }
 
     public function test_message_is_optional_and_a_listed_service_is_recorded(): void

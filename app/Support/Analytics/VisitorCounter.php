@@ -17,7 +17,9 @@ final class VisitorCounter
 
     public static function hash(Request $request, ?User $user, string $day): string
     {
-        $visitor = $user ? 'u'.$user->id : $request->ip().'|'.$request->userAgent();
+        // Guests by IP only: the user agent is chosen by the client, so keying on it let one IP count as many
+        // visitors. shortcut: guests behind one shared IP (mobile carrier NAT) count once a day; fine for sorts.
+        $visitor = $user ? 'u'.$user->id : 'ip|'.$request->ip();
 
         return hash('sha256', config('app.key').'|'.$day.'|'.$visitor);
     }

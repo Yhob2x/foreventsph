@@ -3,6 +3,7 @@
 namespace App\Services\Rankings;
 
 use App\Enums\LocationType;
+use App\Enums\UserStatus;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\AuditLog;
 use App\Models\Location;
@@ -325,7 +326,7 @@ class SupplierRankingService
     }
 
     /**
-     * Only accounts with a verified email that were at least 7 days old at the time; never the business's own team
+     * Only active accounts (not suspended, no pending deletion) with a verified email that were at least 7 days old at the time; never the business's own team
      * (any role, invited or accepted) or an account using the business's public email; at most one per account,
      * supplier and Manila week; and per account and week only its first MAX_SUPPLIERS_PER_WEEK suppliers, so one
      * account cannot lift a whole category.
@@ -338,6 +339,8 @@ class SupplierRankingService
         return $rows->join('users as u', 'u.id', '=', 'act.user_id')
             ->join('suppliers as s', 's.id', '=', $supplierColumn)
             ->whereNotNull('u.email_verified_at')
+            // Suspended accounts and accounts waiting for deletion do not decide a public ranking.
+            ->where('u.status', UserStatus::Active->value)->whereNull('u.deletion_requested_at')
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('supplier_users as su')
                 ->whereColumn('su.supplier_id', $supplierColumn)->whereColumn('su.user_id', 'act.user_id'))
             ->where(fn ($q) => $q->whereNull('s.public_email')->orWhereRaw('LOWER(s.public_email) <> LOWER(u.email)'))

@@ -76,7 +76,8 @@ class EngagementPerksTest extends TestCase
         $supplier = $this->publicSupplier();
         $this->share($supplier)->assertNoContent();
         $this->share($supplier, 'share-badge')->assertNoContent(); // same visitor, same day: once
-        $this->share($supplier, 'share-profile', 'Mozilla/5.0 Browser B')->assertNoContent();
+        $this->share($supplier, 'share-profile', 'Mozilla/5.0 Browser B')->assertNoContent(); // same IP, new agent: still once
+        $this->share($supplier, 'share-profile', ip: '198.51.100.7')->assertNoContent();
         $this->share($supplier, 'share-rank', 'Googlebot/2.1')->assertNoContent();
         $this->share($supplier, 'share-anything')->assertUnprocessable();
         $this->assertSame(2, $this->shareVisits($supplier));

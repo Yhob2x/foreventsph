@@ -19,10 +19,12 @@ class SupplierVerificationController extends Controller
     {
         Gate::authorize('view', $supplier);
         $latest = $supplier->verifications()->with('evidence.mediaAsset')->latest('id')->first();
+        // Evidence and the owner's note are owner-only (SupplierPolicy); editors see the status and admin feedback.
+        $owner = Gate::allows('manageTeam', $supplier);
 
         return response()->json(['data' => [
             'status' => $supplier->verification_status?->value ?? 'not_submitted',
-            'latest' => $latest ? $this->resource($latest, false) : null,
+            'latest' => $latest ? $this->resource($latest, false, $owner) : null,
         ]]);
     }
 
@@ -39,6 +41,8 @@ class SupplierVerificationController extends Controller
 
     public function store(Request $request, Supplier $supplier): JsonResponse
     {
+        // Ownership before validation: anyone but the owner gets 404 (as submit() answers), not validation detail.
+        abort_unless(Gate::allows('manageTeam', $supplier), 404);
         $data = $request->validate([
             'supplier_note' => ['nullable', 'string', 'max:2000'],
             'evidence' => ['required', 'array', 'min:1', 'max:10'],
@@ -65,16 +69,16 @@ class SupplierVerificationController extends Controller
         return response()->json(['data' => $this->resource($record, true)], 201);
     }
 
-    private function resource(SupplierVerification $verification, bool $includePrivatePaths): array
+    private function resource(SupplierVerification $verification, bool $includePrivatePaths, bool $withEvidence = true): array
     {
         return [
             'id' => $verification->ulid,
             'status' => $verification->status->value,
-            'supplier_note' => $verification->supplier_note,
+            'supplier_note' => $withEvidence ? $verification->supplier_note : null,
             'decision_reason' => $verification->decision_reason,
             'submitted_at' => $verification->submitted_at?->toIso8601String(),
             'reviewed_at' => $verification->reviewed_at?->toIso8601String(),
-            'evidence' => $verification->evidence->map(fn ($item) => [
+            'evidence' => collect($withEvidence ? $verification->evidence : [])->map(fn ($item) => [
                 'id' => $item->ulid,
                 'type' => $item->evidence_type,
                 'url' => $item->url,

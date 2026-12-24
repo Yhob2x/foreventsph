@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\LocationType;
+use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\FeaturedPlacement;
 use App\Models\Location;
@@ -205,6 +206,18 @@ class SupplierRankingTest extends TestCase
         $counted = app(SupplierRankingService::class)->counted(now()->subDays(90))->countBy('supplier_id');
         $this->assertSame(2, $counted[$a->id]);
         $this->assertSame([$b->slug, $a->slug], $this->slugs('/rankings/top'));
+    }
+
+    public function test_suspended_and_deleting_accounts_are_not_counted(): void
+    {
+        [$a] = $this->suppliers(5);
+        $photo = $this->publicPhoto($a);
+        $this->appreciate($photo, 2);
+        $this->appreciate($photo, 3, '1 day', ['status' => UserStatus::Suspended]);
+        $this->appreciate($photo, 3, '1 day', ['deletion_requested_at' => now()]);
+
+        $counted = app(SupplierRankingService::class)->counted(now()->subDays(90))->countBy('supplier_id');
+        $this->assertSame(2, $counted[$a->id]);
     }
 
     public function test_spike_is_flagged_once_for_review_and_nothing_is_removed(): void

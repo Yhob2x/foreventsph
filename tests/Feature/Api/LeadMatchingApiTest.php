@@ -86,14 +86,15 @@ class LeadMatchingApiTest extends TestCase
         $this->assertSame(['Fits Guests', 'No Price', 'Priced'], $this->recipients($this->submit(['budget_total' => null])));
     }
 
-    public function test_province_wide_coverage_matches_and_ranks_after_exact_town_coverage(): void
+    public function test_province_wide_coverage_matches_and_ranks_level_with_exact_town_coverage(): void
     {
+        // Listing towns one by one needs a paid service-area limit, so it must not rank ahead (paid plans never change order).
         $this->setting(LeadMatchingService::PER_CATEGORY_KEY, 3);
         $this->supplier('Whole Province', ['completeness_score' => 90], areas: [$this->province->id]);
         $this->supplier('Exact Town', ['completeness_score' => 10]);
         $this->supplier('Neighbour Only', areas: [$this->otherTown->id]);
 
-        $this->assertSame(['Exact Town', 'Whole Province'], $this->recipients($this->submit()));
+        $this->assertSame(['Whole Province', 'Exact Town'], $this->recipients($this->submit()));
     }
 
     public function test_relevance_order_follows_completeness_then_recent_activity(): void
@@ -185,6 +186,27 @@ class LeadMatchingApiTest extends TestCase
         $this->artisan('event-requests:match', ['ulid' => $third->ulid])->assertSuccessful();
         $this->assertSame(['Both'], $this->recipients($third));
         $this->assertSame(EventRequestStatus::Open, $third->fresh()->status);
+    }
+
+    public function test_leads_from_requests_marked_spam_do_not_use_up_the_monthly_cap(): void
+    {
+        $this->setting(LeadMatchingService::MONTHLY_CAP_KEY, 1);
+        $this->supplier('Capped');
+        $spam = $this->submit();
+        $this->assertSame(['Capped'], $this->recipients($spam));
+        $spam->forceFill(['status' => EventRequestStatus::RejectedSpam])->save();
+
+        $this->assertSame(['Capped'], $this->recipients($this->submit()));
+    }
+
+    public function test_a_customer_never_gets_their_own_request_as_a_lead(): void
+    {
+        $this->setting(LeadMatchingService::PER_CATEGORY_KEY, 3);
+        $own = $this->supplier('Own Studio');
+        $own->members()->attach($this->customer->id, ['role' => 'owner', 'accepted_at' => now()]);
+        $this->supplier('Other Studio');
+
+        $this->assertSame(['Other Studio'], $this->recipients($this->submit()));
     }
 
     public function test_ties_go_to_the_fewest_leads_in_the_last_7_days_then_a_stable_hash(): void

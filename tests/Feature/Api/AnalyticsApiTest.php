@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\EventRequestStatus;
 use App\Enums\InquiryOutcome;
 use App\Enums\InquiryStatus;
 use App\Models\ConsentText;
@@ -11,6 +12,7 @@ use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Services\Analytics\ResponseRate;
 use App\Support\LocalDate;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,6 +135,18 @@ class AnalyticsApiTest extends TestCase
         $fresh = $supplier->fresh();
         $this->assertSame(5, (int) $fresh->response_sample);
         $this->assertEqualsWithDelta(0.6, (float) $fresh->response_rate, 0.0001);
+    }
+
+    public function test_leads_from_requests_marked_spam_are_left_out_of_the_response_rate(): void
+    {
+        $supplier = $this->supplier('Rate Studio');
+        $spam = $this->submit();
+        $this->submit(['event_date' => now()->addMonths(3)->toDateString()]);
+        $this->assertSame(2, LeadDistribution::where('supplier_id', $supplier->id)->count());
+        $spam->forceFill(['status' => EventRequestStatus::RejectedSpam])->save();
+
+        $rates = ResponseRate::bySupplier(now()->subDays(ResponseRate::WINDOW_DAYS));
+        $this->assertSame(['sample' => 1, 'responded' => 0], $rates[$supplier->id]);
     }
 
     public function test_relevance_uses_response_rate_only_once_the_sample_is_met(): void

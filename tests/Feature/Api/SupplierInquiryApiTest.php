@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Enums\InquiryStatus;
 use App\Enums\SupplierMemberRole;
+use App\Enums\SupplierStatus;
 use App\Models\AuditLog;
 use App\Models\ConsentText;
 use App\Models\Supplier;
@@ -117,6 +118,17 @@ class SupplierInquiryApiTest extends TestCase
 
         $this->assertDatabaseCount('audit_logs', 3);
         $this->assertSame(3, AuditLog::where('action', 'supplier_inquiry.status_changed')->count());
+    }
+
+    public function test_a_suspended_business_cannot_change_an_inquiry_status(): void
+    {
+        $inquiry = $this->createInquiry();
+        $this->supplier->forceFill(['status' => SupplierStatus::Suspended, 'suspended_at' => now()])->save();
+
+        $this->actingAs($this->owner)->patchJson($this->url('/'.$inquiry->ulid), ['status' => 'viewed'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'SUPPLIER_SUSPENDED');
+        $this->assertSame(InquiryStatus::New, $inquiry->fresh()->status);
+        $this->assertDatabaseCount('audit_logs', 0);
     }
 
     public function test_invalid_status_transition_and_outcome_before_closing_are_rejected(): void

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\SupplierMemberRole;
+use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\SubscriptionFeature;
 use App\Models\SubscriptionLimit;
@@ -163,6 +164,17 @@ class SupplierTeamApiTest extends TestCase
 
         // The previous owner is now an editor and lost billing.
         $this->actingAs($this->owner)->postJson($this->url('billing/cancel'))->assertForbidden();
+    }
+
+    public function test_ownership_cannot_go_to_a_suspended_member(): void
+    {
+        $editor = $this->editor();
+        $editor->forceFill(['status' => UserStatus::Suspended])->save();
+
+        $this->actingAs($this->owner)->postJson($this->url('team/transfer'), ['user' => $editor->ulid, 'confirm_name' => $this->supplier->name])
+            ->assertUnprocessable();
+        $this->assertSame(SupplierMemberRole::Editor, $this->supplier->members()->whereKey($editor->id)->first()->pivot->role);
+        $this->assertSame(SupplierMemberRole::Owner, $this->supplier->members()->whereKey($this->owner->id)->first()->pivot->role);
     }
 
     public function test_activity_log_is_scoped_to_the_business(): void

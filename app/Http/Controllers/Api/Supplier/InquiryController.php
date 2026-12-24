@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Supplier;
 use App\Enums\InquiryMessageSender;
 use App\Enums\InquiryOutcome;
 use App\Enums\InquiryStatus;
+use App\Enums\SupplierStatus;
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreInquiryMessageRequest;
 use App\Http\Resources\Supplier\SupplierInquiryResource;
@@ -69,6 +71,9 @@ class InquiryController extends Controller
     public function update(Request $request, Supplier $supplier, string $inquiry, AuditLogger $audit): JsonResponse
     {
         Gate::authorize('update', $supplier);
+        if ($supplier->status === SupplierStatus::Suspended) {
+            throw ApiException::supplierSuspended();
+        }
 
         $data = $request->validate([
             'status' => ['required', Rule::enum(InquiryStatus::class)],

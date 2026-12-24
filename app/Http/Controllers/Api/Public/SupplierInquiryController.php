@@ -77,6 +77,10 @@ class SupplierInquiryController extends Controller
 
         // Inquiry history (WP-2.6): link only an active customer account; guests, suppliers and admins stay unlinked.
         $user = $request->user('sanctum');
+        // A business cannot inquire with itself: self-inquiries would inflate its response rate and points.
+        if ($user instanceof User && $supplier->members()->whereKey($user->id)->exists()) {
+            throw ValidationException::withMessages(['supplier' => 'You cannot send an inquiry to your own business.']);
+        }
         $customerId = $user instanceof User && $user->status === UserStatus::Active && $user->hasRole('customer') ? $user->id : null;
 
         $spamScore = $this->spamScore($message);

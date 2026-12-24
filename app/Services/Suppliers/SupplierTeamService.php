@@ -3,6 +3,7 @@
 namespace App\Services\Suppliers;
 
 use App\Enums\SupplierMemberRole;
+use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
 use App\Models\Supplier;
 use App\Models\SupplierInvite;
@@ -181,6 +182,10 @@ class SupplierTeamService
             $supplier = $this->lock($supplier);
             if ($target->is($owner) || $this->roleOf($supplier, $target) === null) {
                 throw ValidationException::withMessages(['user' => 'Choose a member of your team.']);
+            }
+            // A suspended or deleted account cannot run the business; the business would be left with no owner.
+            if ($target->status !== UserStatus::Active || $target->deletion_requested_at !== null) {
+                throw ValidationException::withMessages(['user' => 'Choose an active member of your team.']);
             }
             if ($this->roleOf($supplier, $owner) !== SupplierMemberRole::Owner) {
                 throw new ApiException(403, 'FORBIDDEN', 'Only the owner of this business can manage its team.');

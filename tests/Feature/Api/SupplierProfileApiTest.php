@@ -195,6 +195,21 @@ class SupplierProfileApiTest extends TestCase
         $this->actingAs($this->owner)->putJson($this->url('/categories'), ['categories' => ['catering']])->assertStatus(409);
     }
 
+    public function test_saving_an_unchanged_profile_does_not_count_as_activity(): void
+    {
+        $this->actingAs($this->owner)->patchJson($this->url(), ['tagline' => 'Weddings and debuts'])->assertOk();
+        $first = $this->supplier->fresh()->last_activity_at;
+        $this->assertNotNull($first);
+
+        $this->travel(2)->days();
+        $this->actingAs($this->owner)->patchJson($this->url(), ['tagline' => 'Weddings and debuts'])->assertOk();
+        $this->assertEquals($first, $this->supplier->fresh()->last_activity_at);
+
+        $this->travel(2)->days();
+        $this->actingAs($this->owner)->patchJson($this->url(), ['tagline' => 'Weddings, debuts and reunions'])->assertOk();
+        $this->assertTrue($this->supplier->fresh()->last_activity_at->greaterThan($first));
+    }
+
     // ---------- selections ----------
 
     public function test_categories_are_replaced_and_the_first_is_primary(): void

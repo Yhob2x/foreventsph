@@ -115,9 +115,9 @@ class SupplierProfileService
                     'fields' => $changed,
                     'slug' => $newSlug !== $oldSlug ? ['before' => $oldSlug, 'after' => $newSlug] : null,
                 ]);
+                // Only a real change counts as activity: an empty save must not refresh last_activity_at.
+                $this->completeness->refresh($supplier);
             }
-
-            $this->completeness->refresh($supplier);
 
             return $supplier;
         });
