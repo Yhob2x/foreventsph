@@ -338,6 +338,7 @@ class SupplierRankingService
         // shortcut: de-duplicates weeks in PHP so MySQL and SQLite agree; fine at Negros scale, move to SQL if activity reaches millions of rows.
         return $rows->join('users as u', 'u.id', '=', 'act.user_id')
             ->join('suppliers as s', 's.id', '=', $supplierColumn)
+            ->whereNull('s.deleted_at')
             ->whereNotNull('u.email_verified_at')
             // Suspended accounts and accounts waiting for deletion do not decide a public ranking.
             ->where('u.status', UserStatus::Active->value)->whereNull('u.deletion_requested_at')

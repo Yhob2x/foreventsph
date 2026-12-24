@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Public;
 
 use App\Enums\InquiryStatus;
 use App\Enums\UserStatus;
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\ConsentText;
 use App\Models\EventType;
@@ -21,6 +22,11 @@ use Illuminate\Validation\ValidationException;
 
 class SupplierInquiryController extends Controller
 {
+    /** BR-112. The route limiter (AppServiceProvider) uses the same numbers. */
+    public const HOURLY_IP_LIMIT = 5;
+
+    public const DAILY_CONTACT_LIMIT = 3;
+
     public function store(Request $request, Supplier $supplier): JsonResponse
     {
         abort_unless(Supplier::query()->whereKey($supplier->getKey())->publiclyEligible()->exists(), 404);
@@ -39,7 +45,7 @@ class SupplierInquiryController extends Controller
             'interest' => ['nullable', 'string', 'max:160'],
             'message' => ['nullable', 'string', 'max:5000'],
             'consent' => ['accepted'],
-        ]);
+        ], ['contact_mobile' => 'Enter a mobile number like 0917 123 4567.']);
 
         $consent = ConsentText::current('inquiry.share_with_supplier')->first();
         if ($consent === null) {
@@ -85,8 +91,10 @@ class SupplierInquiryController extends Controller
 
         $spamScore = $this->spamScore($message);
         $isSpam = $spamScore >= 60;
+        $ipHash = hash_hmac('sha256', (string) $request->ip(), (string) config('app.key'));
 
-        $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $request, $spamScore, $isSpam, $customerId) {
+        $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $ipHash, $spamScore, $isSpam, $customerId) {
+            $this->assertUnderLimits($supplier, $data, $ipHash);
             $inquiry = new SupplierInquiry;
             $inquiry->forceFill([
                 'supplier_id' => $supplier->id,
@@ -104,7 +112,7 @@ class SupplierInquiryController extends Controller
                 'status' => InquiryStatus::New,
                 'consent_text_id' => $consent->id,
                 'consent_given_at' => now(),
-                'ip_hash' => hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')),
+                'ip_hash' => $ipHash,
                 'spam_score' => $spamScore,
                 'is_spam_flagged' => $isSpam,
             ])->save();
@@ -126,6 +134,27 @@ class SupplierInquiryController extends Controller
                 'messenger_url' => FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url),
             ],
         ], 201);
+    }
+
+    /**
+     * The route limiter counts after the response, so parallel sends could all pass it. Count again here, one inquiry
+     * per supplier at a time.
+     * shortcut: parallel sends from one IP to different suppliers can still pass the hourly limit together; add a lock per IP if that is abused.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assertUnderLimits(Supplier $supplier, array $data, string $ipHash): void
+    {
+        Supplier::query()->whereKey($supplier->id)->lockForUpdate()->first();
+        $over = SupplierInquiry::query()->where('ip_hash', $ipHash)->where('created_at', '>', now()->subHour())->count() >= self::HOURLY_IP_LIMIT;
+        foreach (['contact_email', 'contact_mobile'] as $field) {
+            $contact = mb_strtolower(trim((string) ($data[$field] ?? '')));
+            $over = $over || ($contact !== '' && SupplierInquiry::query()->where('supplier_id', $supplier->id)->where($field, $contact)
+                ->where('created_at', '>', now()->subDay())->count() >= self::DAILY_CONTACT_LIMIT);
+        }
+        if ($over) {
+            throw new ApiException(429, 'RATE_LIMITED', 'You have sent several inquiries already. Please try again later.');
+        }
     }
 
     private function spamScore(string $message): int

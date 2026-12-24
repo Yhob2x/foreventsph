@@ -5,10 +5,12 @@ namespace App\Services\Suppliers;
 use App\Enums\SupplierMemberRole;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
+use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierInvite;
 use App\Models\User;
 use App\Notifications\InAppNotice;
+use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Collection;
@@ -100,14 +102,16 @@ class SupplierTeamService
 
     public function accept(string $token, User $user): Supplier
     {
-        return DB::transaction(function () use ($token, $user) {
-            $invite = SupplierInvite::query()->where('token_hash', SupplierInvite::hashToken($token))->first();
-            if ($invite === null || $invite->supplier === null) {
-                throw $this->unavailable();
-            }
+        // Read before the transaction: under MySQL a read before the lock would freeze an old view of the seats.
+        $found = SupplierInvite::query()->where('token_hash', SupplierInvite::hashToken($token))->with('supplier')->first();
+        if ($found === null || $found->supplier === null) {
+            throw $this->unavailable();
+        }
+
+        return DB::transaction(function () use ($found, $user) {
             // Lock order: supplier, then invite (same as invite/revoke), so concurrent accepts serialize.
-            $supplier = $this->lock($invite->supplier);
-            $invite = SupplierInvite::query()->whereKey($invite->id)->lockForUpdate()->firstOrFail();
+            $supplier = $this->lock($found->supplier);
+            $invite = SupplierInvite::query()->whereKey($found->id)->lockForUpdate()->firstOrFail();
             if (! $invite->isPending()) {
                 throw $this->unavailable();
             }
@@ -119,7 +123,7 @@ class SupplierTeamService
             if ($supplier->members()->whereKey($user->id)->exists()) {
                 throw new ApiException(409, 'ALREADY_MEMBER', 'You are already on this team.');
             }
-            $this->assertSeat($supplier, $supplier->members()->wherePivotNotNull('accepted_at')->count());
+            $this->assertSeat($supplier, $supplier->members()->wherePivotNotNull('accepted_at')->count(), joining: true);
 
             $supplier->members()->attach($user->id, [
                 'role' => $invite->role->value,
@@ -212,11 +216,22 @@ class SupplierTeamService
         return Supplier::query()->whereKey($supplier->id)->lockForUpdate()->firstOrFail();
     }
 
-    private function assertSeat(Supplier $supplier, int $used): void
+    /** `joining`: the reader is the invited person, who cannot change the plan or the team. */
+    private function assertSeat(Supplier $supplier, int $used, bool $joining = false): void
     {
         $max = $this->entitlements->limit($supplier, 'team.max_members');
         if ($max !== null && $used >= $max) {
-            throw new ApiException(409, 'TEAM_FULL', "Your plan allows {$max} team ".($max === 1 ? 'member' : 'members').'. Upgrade your plan or remove someone first.', ['max' => $max]);
+            if ($joining) {
+                throw new ApiException(409, 'TEAM_FULL', "This team has no free place on the business's plan. Ask the owner to make room, then open this link again.", ['max' => $max]);
+            }
+            // Same rule as `plansOpen` in resources/js/lib/supplier/billing.ts.
+            $canUpgrade = SubscriptionService::paymentInstructions() !== '' && SubscriptionPlan::query()
+                ->where('is_active', true)->where('is_public', true)->where('is_default', false)
+                ->whereKeyNot($this->entitlements->planFor($supplier)->id)->exists();
+
+            throw new ApiException(409, 'TEAM_FULL', $max === 1
+                ? 'Your plan has room for the owner only.'.($canUpgrade ? ' Upgrade your plan to add people.' : '')
+                : "Your plan allows {$max} team members. ".($canUpgrade ? 'Upgrade your plan or remove someone first.' : 'Remove someone first.'), ['max' => $max]);
         }
     }
 

@@ -394,7 +394,7 @@ final class PortfolioService
         $this->takeOffline($supplier->cover);
     }
 
-    private function takeOffline(?MediaAsset $asset): void
+    public function takeOffline(?MediaAsset $asset): void
     {
         $variants = $asset?->variants ?? [];
         $public = [];

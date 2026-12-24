@@ -26,21 +26,28 @@ class VerificationController extends Controller
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(array_column(VerificationStatus::cases(), 'value'))],
+            'q' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         // A deleted business has nothing left to decide.
         $query = SupplierVerification::query()
-            ->whereHas('supplier')
+            ->whereHas('supplier', fn ($supplier) => $supplier->when($filters['q'] ?? null,
+                fn ($query, string $q) => $query->where('name', 'like', '%'.addcslashes($q, '%_\\').'%')))
             ->whereNotExists(fn ($subquery) => $subquery->selectRaw('1')
                 ->from('supplier_verifications as newer')
                 ->whereColumn('newer.supplier_id', 'supplier_verifications.supplier_id')
                 ->whereColumn('newer.id', '>', 'supplier_verifications.id'))
             ->with('supplier:id,ulid,name,slug,status,verification_status')
-            ->withCount('evidence')
-            ->latest('submitted_at');
+            ->withCount('evidence');
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
+        }
+        // Whoever waits longest comes first.
+        if (($filters['status'] ?? null) === VerificationStatus::Pending->value) {
+            $query->oldest('submitted_at')->orderBy('id');
+        } else {
+            $query->latest('submitted_at');
         }
 
         $page = $query->paginate(20)->through(fn (SupplierVerification $record) => [

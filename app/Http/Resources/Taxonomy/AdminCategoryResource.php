@@ -21,6 +21,8 @@ class AdminCategoryResource extends JsonResource
             'is_active' => $this->is_active,
             'sort_order' => $this->sort_order,
             'supplier_count' => (int) ($this->suppliers_count ?? 0),
+            // Published suppliers that go offline when this is hidden; hiding an inactive one changes nothing.
+            'offline_if_hidden_count' => $this->is_active ? (int) ($this->suppliers_only_here_count ?? 0) : 0,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

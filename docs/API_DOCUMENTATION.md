@@ -134,7 +134,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 |---|---|---|---|
 | `login` | email + IP | 5/min | `POST /login` |
 | `google-sign-in` | IP | 10/min | `POST /auth/google` |
-| `password-reset` | email + IP | 3/15 min | `POST /forgot-password`, `POST /reset-password` |
+| `password-reset` | email + IP; also IP alone | 3/15 min; 20/15 min per IP | `POST /forgot-password`, `POST /reset-password` |
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
 | `uploads` | authenticated user id (IP fallback) | 10/min | `POST /supplier/businesses/{supplier}/portfolio` |
 | `contact-clicks` | user id (IP for guests) | 60/min | `POST /suppliers/{slug}/contact-clicks` (WP-2.8) |
@@ -147,11 +147,11 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `google-sign-in` | IP | 10/min (ADR-0004) | 1 |
 | `password-reset` | email + IP | 3/15 min | 1 |
 | `verification-resend` | user | 6/hour | 1 |
-| `inquiries` | IP **and** contact (email/mobile) [R] | 5/hour per IP, 3/day per contact per supplier [implemented]; only saved inquiries (`201`) count | 1 |
+| `inquiries` | IP **and** contact (email/mobile) [R] | 5/hour per IP, 3/day per contact per supplier [implemented]; only saved inquiries (`201`) count. Counted again in the database under a lock, so parallel requests cannot pass it | 1 |
 | `uploads` | authenticated user id (IP fallback) | 10/min [implemented WP-1.6] | 1 |
 | `reports` | IP **and** signed-in user | 5/hour each [implemented WP-2.11] | 2 |
 | `contact` (site contact form) | IP | 5/hour | 1 |
-| `inquiry-messages` | user | 30/hour; only saved messages count [implemented WP-2.6; provisional default, owner to confirm] | 2 |
+| `inquiry-messages` | user | 30/hour; only saved messages count, removed ones too, again in the database under a lock [implemented WP-2.6; provisional default, owner to confirm] | 2 |
 | `event-requests` | user | 5/day | 2 |
 | `proposals` | supplier | 60/day | 3 |
 | `payments` / `credits` | supplier | 10/min | 4 |
@@ -204,6 +204,7 @@ Every error for a path under `api/*`, or for any request that expects JSON, is r
 | 409 | `SUPPLIER_SUSPENDED` | This business is suspended, so it cannot be changed. … | Profile edits to a suspended business (BR-049); saving or sending a proposal while suspended |
 | 409 | `SUPPLIER_UNAVAILABLE` | This supplier is not available right now, … | Customer accepts a proposal from, or shares contact with, a suspended supplier. The wording does not say it was suspended |
 | 409 | `BUSINESS_LIMIT_REACHED` | You can manage up to 5 businesses from one account. | Sixth business (BR-048); `details.max` |
+| 503 | `GOOGLE_UNAVAILABLE` | Google sign-in is not answering right now. … | Google could not be reached or answered with a 5xx during `POST /auth/google` |
 | 503 | `SERVICE_UNAVAILABLE` | The service is temporarily unavailable. | HTTP 503, e.g. maintenance mode |
 | 500 / other 5xx | `SERVER_ERROR` | Something went wrong on our side. (exception message if `APP_DEBUG=true` for non-HTTP exceptions) | Any unhandled exception or other 5xx HTTP exception |
 | other 4xx (incl. **400**) | `HTTP_ERROR` | The request could not be completed. | e.g. Symfony `BadRequestHttpException` (malformed request/host) |
@@ -336,7 +337,7 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 | PUT | `/me/interests` | `categories: string[]` (active category slugs, max 20; `[]` clears) | `200` `{ data: Me }`; replaces the set. Targets only the user's own "For you" feed (WP-2.1) | `401`, `422` |
 | DELETE | `/me` | `confirm: true` | `204`; status `deactivated`, `deletion_requested_at` set, signed out; audit `account.deletion_requested`. Live event requests are cancelled at once, so their leads and pending proposals expire (WP-3.6). `account:purge-deleted` (daily) anonymizes and soft-deletes the account 30 days later; audit `account.purged` (WP-2.1) | `401`, `409 SUPPLIER_ACCOUNT` (member of a supplier business), `409 ADMIN_ACCOUNT`, `422` |
 
-`Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (active category slugs), roles: string[], suppliers: [{ id (supplier ULID), name, slug, status, role }] }`.
+`Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (active category slugs), roles: string[], suppliers: [{ id (supplier ULID), name, slug, status, role }] }`. Admins also get `permissions: string[]`; the key is absent for everyone else.
 
 Admin two-factor sign-in was removed on 2026-12-22 (owner decision, MASTER_BLUEPRINT §13): admins sign in with email and password only.
 
@@ -354,7 +355,7 @@ Taxonomy rows are addressed by **slug**, in admin routes too (they have no ULID 
 
 | Method | Path | Response |
 |---|---|---|
-| GET | `/categories` | `{ data: [{ slug, name, description, icon_key, published_supplier_count }] }`, active only, by name. The count is a real count of publicly eligible suppliers (published, active category, at least one service area) |
+| GET | `/categories` | `{ data: [{ slug, name, description, icon_key, published_supplier_count, thumbnail_url }] }`, active only, by name. `thumbnail_url`: a small public photo of the category (its newest; `null` without one; the choice is kept for 5 minutes, visibility is checked every time). The count is a real count of publicly eligible suppliers (published, active category, at least one service area) |
 | GET | `/categories/{slug}` | One category, same shape. **404** when the category is inactive **or has no publicly eligible supplier**, so no empty category page exists (blueprint §19) |
 | GET | `/event-types` | `{ data: [{ slug, name }] }`, active only |
 | GET | `/locations?type=&parent=` | `{ data: [{ slug, name, type, psgc_code, parent: { slug, name } \| null }] }`, active only. `type` ∈ region, province, city, municipality, barangay (422 otherwise); `parent` = parent slug |
@@ -364,12 +365,12 @@ Taxonomy rows are addressed by **slug**, in admin routes too (they have no ULID 
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
-| GET | `/admin/categories` | — | `200` all categories incl. inactive: `slug, name, description, icon_key, is_active, sort_order, supplier_count, updated_at` | 401, 403 |
+| GET | `/admin/categories` | — | `200` all categories incl. inactive: `slug, name, description, icon_key, is_active, sort_order, supplier_count, offline_if_hidden_count, updated_at`. `offline_if_hidden_count`: public businesses with no other active category, so deactivating it takes them offline | 401, 403 |
 | POST | `/admin/categories` | `name` (2–100), `slug?` (lowercase-hyphen, unique; generated from the name when empty), `description?` (≤1000), `icon_key?` (Lucide name), `is_active?`, `sort_order?` | `201` | 422 |
 | PATCH | `/admin/categories/{slug}` | `name?`, `description?`, `icon_key?`, `is_active?`, `sort_order?` (`slug` is ignored) | `200` | 404, 422 |
 | DELETE | `/admin/categories/{slug}` | — | `204` | `409 TAXONOMY_IN_USE` when suppliers use it: deactivate instead |
 | GET / POST / PATCH / DELETE | `/admin/event-types[/{slug}]` | as categories, fields `name`, `slug?` (create), `is_active?`, `sort_order?` | as categories | as categories |
-| GET | `/admin/locations?type=&active=&q=` | — | `200` all locations with `psgc_code, psgc_release, parent, is_active, sort_order, supplier_count` | 401, 403, 422 |
+| GET | `/admin/locations?type=&active=&q=` | — | `200` all locations with `psgc_code, psgc_release, parent, is_active, sort_order, supplier_count, offline_if_hidden_count` | 401, 403, 422 |
 | PATCH | `/admin/locations/{slug}` | `is_active?`, `sort_order?` only | `200` | 404, 422 |
 
 **Deviation from §6.6 [R]:** admins cannot create, rename or delete locations. Places come only from the official PSGC import (`locations:import-psgc`), which keeps the list to Negros (§1.3) and avoids hand-typed codes. Admins activate places as the service expands.
@@ -504,7 +505,7 @@ Test coverage: `tests/Feature/Api/PublicSupplierDiscoveryApiTest.php` covers pub
 
 **Supplier points — implemented (owner decision 2026-12-24, BR-343).** `GET /supplier/businesses/{supplier}/points` (supplier role, members only; others `404`, guests `401`). Awards any points earned since the last run (idempotent), then `200 { data: { total, this_week, current_streak, best_streak, recent: [{ kind, description, points, occurred_at }] } }`. Streaks count consecutive Asia/Manila weeks with points; `recent` is the last 5 awards. `kind` is one of `work_published`, `profile_complete`, `verified`, `inquiry_answered_fast`, `inquiry_answered`, `proposal_sent`, `offer_updated` (points and weekly caps in `SupplierPoints::KINDS`). Never in a public payload and never read by search, rankings, badges, levels or plans.
 
-**Editorial spotlight — implemented (recognition audit R-3, 2026-12-24).** `GET /spotlight` (public) `200 { data: [{ kind, label, supplier }] }`: live picks of publicly eligible businesses, at most 3, oldest start first; `kind` is `supplier_of_the_week` or `new_supplier` (label "Supplier of the week", "New supplier spotlight"). Shown as "Editor's picks" above the unfiltered supplier list only; never plan-gated or sold and never part of organic order. Admin (permission `suppliers.moderate`): `GET /admin/spotlight` (live and upcoming), `POST /admin/spotlight` `{ supplier (slug), kind, starts_at, ends_at, reason (5–2000) }` → `201` (`422` when the business is not public, is already picked in that window, all 3 places are taken, or a new-supplier pick is for a business published over 90 days before the start), `POST /admin/spotlight/{pick}/end` `{ reason }`. Table `editorial_picks` (migration `2026_12_24_220000`); audit actions `spotlight.created` / `spotlight.ended` with the reason. Work of the month is the existing Best of curation.
+**Editorial spotlight — implemented (recognition audit R-3, 2026-12-24).** `GET /spotlight` (public) `200 { data: [{ kind, label, supplier }] }`: live picks of publicly eligible businesses, at most 3, oldest start first; `kind` is `supplier_of_the_week` or `new_supplier` (label "Supplier of the week", "New supplier spotlight"). Shown as "Editor's picks" above the unfiltered supplier list only; never plan-gated or sold and never part of organic order. Admin (permission `suppliers.moderate`): `GET /admin/spotlight` (live and upcoming; `showing` is `false` when the business is not public now), `POST /admin/spotlight` `{ supplier (slug), kind, starts_at, ends_at, reason (5–2000) }` → `201` (`422` when the business is not public, is already picked in that window, all 3 places are taken, or a new-supplier pick is for a business published over 90 days before the start), `POST /admin/spotlight/{pick}/end` `{ reason }`. Table `editorial_picks` (migration `2026_12_24_220000`); audit actions `spotlight.created` / `spotlight.ended` with the reason. Work of the month is the existing Best of curation.
 
 **Portfolio feed — implemented (WP-1.15).** `GET /portfolio` (public, route `portfolio.feed`). Query: `category` (active category slug, optional), `exclude_supplier` (supplier slug to leave out, optional; More Like This, WP-2.2), `q`, `location`, `event`, `max_price`, `verified` (WP-2.2b: same rules as `GET /suppliers`; a photo matches when its supplier matches; an unknown location returns no photos; the SPA's `/explore` now redirects to `/?view=suppliers`), `per_page` (1–48, default 24), `cursor`. Returns approved, visible portfolio images with ready public variants from publicly eligible suppliers, with suppliers taking turns: first the newest photo of every matching supplier, then everyone's second newest, and so on, also across pages; every turn starts with the supplier whose newest photo is the most recent (default order only; a chosen `sort` and `curated` are untouched). A photo published while someone scrolls moves that supplier's photos one turn later, so clients drop repeated ids; one that is hidden or deleted moves them one turn earlier, so a photo can be missed until the next visit. A `cursor` from another order gives `422`:
 `200 { data: [{ id (ULID), caption, alt_text, image: { url (card WebP), width, height, large_url, srcset }, appreciations, views, appreciated, supplier: { slug, name, logo_url, category } }], meta: { next_cursor, per_page } }`. WP-2.3: `appreciations` and `views` are real counts (display only, never ordering); `appreciated` is true only for the signed-in visitor who appreciated the photo. Public supplier payloads (list, by category/location, detail) add `appreciations` and `views` (sums over public photos), `saves` (total favorites, aggregate only) and `preview_photos: [{ url, srcset }]` (newest four); detail `portfolio[]` items add `appreciations`, `views`, `appreciated`, and `srcset` (WP-2.3a). `srcset` is an HTML srcset string built from the processed `thumb`/`card`/`large` WebP variants with their real widths (e.g. `…/thumb.webp 400w, …/card.webp 800w, …/large.webp 1600w`), or `null`; no disk, path or original leaves the server (`tests/Feature/Api/ResponsiveImageFieldsApiTest.php`). Same allowlist rules as above: no sequential ids, private paths or moderation fields. Tests: `tests/Feature/Api/PortfolioFeedApiTest.php`.
@@ -564,7 +565,7 @@ A short text exchange inside one inquiry (MASTER_BLUEPRINT §9.3), not a general
 | Method | Path | Access | Body / query | Success |
 |---|---|---|---|---|
 | POST | `/reports` | public (optional session user), `throttle:reports` | `target_type` (`portfolio_item` \| `supplier` \| `inquiry_message`), `target` (item or message ULID, or supplier slug), `reason` (`copyright`, `impersonation`, `inappropriate`, `spam`, `fraud`, `other`), `details` (max 1000; required when `reason=other`), `reporter_email` (optional) | `202` `{ data: { message: "Thanks — an admin will review this." } }` |
-| GET | `/admin/reports?status=open\|in_review\|actioned\|dismissed&page=` | `suppliers.moderate` | default `open`; 20 per page, newest first | `200` list + `meta` |
+| GET | `/admin/reports?status=open\|in_review\|actioned\|dismissed&page=` | `suppliers.moderate` | default `open`; 20 per page, open reports oldest first, the others newest first | `200` list + `meta`; `target.supplier.deleted` is `true` for a deleted business |
 | GET | `/admin/reports/{report:ulid}/message` | `suppliers.moderate` | — | `200` `{ data: { body } }`: the reported message only; every read is audited (WP-2.6); `404` for other targets |
 | POST | `/admin/reports/{report:ulid}/dismiss` | `suppliers.moderate` | `note` (5–2000) | `200` `{ data: { resolved_count } }` |
 | POST | `/admin/reports/{report:ulid}/action` | `suppliers.moderate` | `action` (`remove_item` \| `remove_message` \| `suspend_supplier`), `note` (5–2000) | `200` `{ data: { resolved_count } }` |
@@ -656,7 +657,7 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 | POST | `/admin/event-requests/{ulid}/reject-spam` | `event-requests.moderate` | `note` (5–2000, admin only) | `200` list row; not live → `409` |
 
 - `EventRequest` (customer): `id` (ULID), `status` (`submitted`, `matching`, `open`, `closed`, `expired`, `cancelled`; `rejected_spam` reads as `closed`), `can_cancel`, `event_type { slug, name }`, `event_date`, `location { slug, name }`, `guest_count`, `budget_total` (string or null), `categories [{ slug, name }]`, `notes`, `suppliers_found` (real leads, WP-3.1), `suppliers_declined` (a count, WP-3.2), `unmatched_categories` (names; empty until matching ran), `created_at`. Never the admin note, consent ids, sequential ids or which suppliers got it.
-- Admin list row: `id`, `status` (all states), `event_type`, `event_date`, `location`, `guest_count`, `budget_total`, `categories` (names), `notes`, `created_at`.
+- Admin list row: `id`, `status` (all states), `event_type`, `event_date`, `location`, `guest_count`, `budget_total`, `categories` (names), `unmatched_categories` (names of services no supplier was found for; empty until matching has run), `notes`, `created_at`. `status=submitted` is oldest first.
 - Consent: the current `event_request.share_with_matched_suppliers` wording is stored as `consent_text_id` with `consent_given_at`. Missing wording → `422` on `consent`.
 - `event-requests:expire` (daily) moves `submitted`/`matching`/`open` requests with `event_date` before today to `expired`.
 - Audit: `event_request.submitted`, `.cancelled`, `.closed`, `.rejected_spam`, `.expired` (status before/after), `.contact_viewed`. No event details, notes or contact data.
@@ -750,7 +751,7 @@ Database channel on the existing `notifications` table; **no email** (OD-16 open
 ### 5.18 Admin user accounts — implemented (M33)
 
 - `GET /admin/users`: `q` (name or email, plain text), `role`, `status` (`active`, `suspended`, `deactivated`), `page`; 20 per page. Rows: `id` (ULID), `name`, `email`, `roles`, `status`, `created_at`, `last_login_at`, `can_change_status`.
-- `GET /admin/users/{user}`: adds `businesses`, `inquiries_count`, `event_requests_count` and the suspension `history`. Every read is audited (`user.viewed`).
+- `GET /admin/users/{user}`: adds `businesses` (with `id`, a ULID), `inquiries_count`, `event_requests_count` and the suspension `history`. Every read is audited (`user.viewed`).
 - `POST /admin/users/{user}/suspend` and `/reinstate`: `{ "reason": "5 to 2000 characters" }`, returns the detail. Audited (`user.suspended`, `user.reinstated`).
 - `403` for your own account, or for an admin account without `admins.manage`. `409 USER_STATUS_CHANGED` when the account is not in the expected state, including accounts deleted by their owner.
 - Suspension ends the person's sessions at their next request. It does not hide their business; suspend that separately.
@@ -768,7 +769,7 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | POST | `/billing/payments/{payment}/withdraw` | — | `200 { data: Payment }` (pending → `void`); `409 PAYMENT_NOT_PENDING` |
 | POST | `/billing/cancel`, `/billing/resume` | — | `200 { data: Subscription }`; `409 NO_PAID_SUBSCRIPTION` |
 
-`Subscription { id, plan {code,name}, status (pending_payment|active|past_due|cancelled|expired), billing_interval, price_amount, current_period_start, current_period_end, grace_ends_at, cancel_at_period_end, granted }`. `Payment { id, plan, billing_interval, amount, status (pending|confirmed|failed|refunded|partially_refunded|void), method, payer_reference, period_start, period_end, reject_reason, refunded_amount, refund_reason, created_at, confirmed_at }`; admins also get `supplier {name, slug, id}` and `notes`. `PlanOffer { code, name, description, price_monthly, price_annual, is_default, is_current, limits { portfolio_photos, service_areas (null = unlimited), analytics_level, featured_eligible } }`.
+`Subscription { id, plan {code,name}, status (pending_payment|active|past_due|cancelled|expired), billing_interval, price_amount, current_period_start, current_period_end, grace_ends_at, cancel_at_period_end, granted }`. `Payment { id, plan, billing_interval, amount, status (pending|confirmed|failed|refunded|partially_refunded|void), method, payer_reference, period_start, period_end, reject_reason, refunded_amount, refund_reason, created_at, confirmed_at }`; admins also get `supplier {name, slug, id}` and `notes`. `PlanOffer { code, name, description, price_monthly, price_annual, is_default, is_current, offered (can be paid for now), limits { portfolio_photos, service_areas (null = unlimited), analytics_level, featured_eligible } }`.
 
 **Rules.** Entitlements come from the `active` or `past_due` subscription, else the default plan (§10.3). A new plan starts on confirmation and runs one month (or a year); the old one is cancelled, with no credit (P4-4). Paying for the same plan again extends from the period end (P4-5). `subscriptions:advance` (hourly): period end → `cancelled` (cancel requested), `expired` (granted, or 0 grace days) or `past_due` with `grace_ends_at` (`subscription_grace_days`, default 7); grace end → `expired`. Every plan change re-applies the photo limit: in sort order the first N photos stay visible, the rest become `hidden_by_plan`, nothing is deleted (§10.4). Analytics periods: basic 30, standard 30/90, advanced 30/90/365 days (`GET /stats?days=`). Deleting a business expires its plan and voids a waiting payment; payment history stays.
 
@@ -779,8 +780,8 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | GET | `/admin/plans` | — | `200 { data: { plans[] (with limits by feature key, current_subscribers), features[], settings { payment_instructions, subscription_grace_days } } }` |
 | PATCH | `/admin/plans/{code}` | any of `name`, `description`, `price_monthly`, `price_annual`, `is_active`, `is_public`, `sort_order`, `limits { feature_key: value }` | `200` same as GET; `422` for a bad value or when the default plan would be hidden, deactivated or priced. A changed photo limit is re-applied to that plan's businesses (queued). Audited `plan.updated` |
 | PATCH | `/admin/billing-settings` | `payment_instructions` (≤2000), `subscription_grace_days` (0–60) | `200` same as GET. Audited |
-| GET | `/admin/payments?status=pending\|confirmed\|failed\|refunded\|all` | — | `200` paginated `Payment[]` (pending oldest first) |
-| POST | `/admin/payments/{payment}/confirm` | `note?` | `200 { data: Payment }`; confirming twice changes nothing; `409` if not pending |
+| GET | `/admin/payments?status=pending\|confirmed\|failed\|refunded\|all&q=` | — | `200` paginated `Payment[]` (pending oldest first). `q` (≤100): reference or business name. Each row adds `same_reference [{ supplier, status, created_at }]`: other payments with the same method and reference (list only; never sent to suppliers) |
+| POST | `/admin/payments/{payment}/confirm` | `note?` (≤1000; also the audit reason) | `200 { data: Payment }`; confirming twice changes nothing; `409` if not pending |
 | POST | `/admin/payments/{payment}/reject` | `reason` (5–255) | `200`; the supplier sees the reason |
 | POST | `/admin/payments/{payment}/refund` | `amount`, `reason`, `idempotency_key` | `200`; same key recorded once; `422` above the remaining amount. Does not end the plan |
 | GET | `/admin/subscriptions?q=&status=current\|all` | — | `200` paginated `Subscription[]` with `supplier` |
@@ -788,9 +789,9 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | POST | `/admin/subscriptions/{subscription}/change` | `plan_code` (another active paid plan), `reason` | `201`: the new plan, at once, same end date, price 0; the old row becomes `cancelled`. `409 SUBSCRIPTION_NOT_CURRENT`, `SUBSCRIPTION_PAST_DUE` or `PAYMENT_PENDING` |
 | POST | `/admin/subscriptions/{subscription}/end` | `reason` | `200` (→ `expired`) |
 | POST | `/admin/subscriptions/grant` | `supplier` (slug), `plan_code`, `days`, `reason` | `201` (price 0, no grace); `409 SUBSCRIPTION_EXISTS` |
-| GET | `/admin/featured?status=upcoming\|all` | — | `200 { data: Placement[] }` |
+| GET | `/admin/featured?status=upcoming\|all` | — | `200 { data: Placement[] }`, businesses deleted since included. `showing` (list only): the business is public, matches the category and place, and its plan allows it; dates are not part of it |
 | POST | `/admin/featured` | `supplier` (slug), `category?`, `location?` (slugs), `starts_at`, `ends_at`, `label` (`Featured`\|`Sponsored`) | `201`; `422` unless the business is public and its plan has `featured.eligible`, or when 3 placements with the same category and place overlap, or the business already has one there |
-| POST | `/admin/featured/{placement}/end` | — | `200` |
+| POST | `/admin/featured/{placement}/end` | — | `200`. A window that has not started moves to the past, so its place is free again |
 
 Payments are recorded in `subscription_payments` with an append-only `payment_transactions` ledger (charge on confirm, one row per refund). Audit actions: `payment.submitted|withdrawn|confirmed|rejected|refunded`, `subscription.replaced|cancel_requested|resumed|extended|ended|granted|past_due|cancelled|expired`, `billing.settings_updated`, `featured.created|ended`. Notices (in-app): payment confirmed or not, plan needs renewal, plan ended, plan given; they link to `/supplier/plan`.
 
@@ -823,9 +824,9 @@ Notification: `promo_premium_ready`, once a new plan (not a renewal) gives acces
 ### 5.21 Supplier team members — implemented (plan value round 2)
 
 All under `/api/v1/supplier/businesses/{supplier}` (`auth:sanctum`, members only, others `404`). Owner-only unless noted.
-- `GET /team` (owners and editors; editors do not see emails), `POST /team/invites` `{ email, role?: "editor" }` (10 per hour; `201` with the link once, never shown again), `DELETE /team/invites/{invite}`, `DELETE /team/members/{member}` (never an owner), `POST /team/leave` (any member but the last owner), `POST /team/transfer` `{ user, confirm_name }` (10 per hour, audited), `GET /team/activity` (20 per page).
+- `GET /team` (owners and editors; editors do not see emails), `POST /team/invites` `{ email, role?: "editor" }` (10 per hour; `201` with the link once, never shown again), `DELETE /team/invites/{invite}`, `DELETE /team/members/{member}` (never an owner), `POST /team/leave` (any member but the last owner), `POST /team/transfer` `{ user, confirm_name }` (10 per hour, audited), `GET /team/activity` (20 per page; names the member who cancelled or kept the plan).
 - `GET /api/v1/supplier-invites/{token}` (public, 30 per minute): business name and masked email. `POST /api/v1/supplier-invites/{token}/accept` (signed in, Google account, verified email equal to the invite's): seat check under a row lock.
-- Seats: `team.max_members`. Page `/supplier/invite/{token}`. Tests: `SupplierTeamApiTest`.
+- Seats: `team.max_members`. `409 TEAM_FULL` mentions an upgrade only when payments are open and another plan is offered. Page `/supplier/invite/{token}`. Tests: `SupplierTeamApiTest`.
 
 ### 5.22 Best of the month — implemented (owner request 2026-12-24)
 
@@ -995,14 +996,14 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 
 | Method | Path | Purpose | Auth | Module | Phase |
 |---|---|---|---|---|---|
-| GET | `/admin/suppliers` | Publication queue and supplier status filter — **implemented** | `suppliers.moderate` | M12 | 1 |
+| GET | `/admin/suppliers` | Publication queue and supplier status filter; `q` (≤100) searches the name; `pending_review` is oldest first. Each supplier has `missing_for_visibility` (`an active category`, `an active service area`, `a Facebook Page link`): what a published business lacks to be shown — **implemented** | `suppliers.moderate` | M12 | 1 |
 | GET | `/admin/suppliers/{supplier}` | Supplier profile detail; access audited. `portfolio[]` items carry `id` (ULID) and `thumb_url` (thumb, else card variant) for every photo, hidden ones included (WP-2.3a), plus `publicly_visible` and `curated` (WP-2.4) — **implemented** | `suppliers.moderate` | M12 | 1 |
 | POST | `/admin/suppliers/{supplier}/publish`, `/unpublish`, `/suspend`, `/reinstate`, `/reject` | Publication lifecycle decisions; reasons required for reject/unpublish/suspend/reinstate — **implemented** | `suppliers.moderate` | M12 | 1 |
 | POST / DELETE | `/admin/portfolio/{item}/curate` | Pick / unpick a photo (ULID) for "Best of foreventsPh". Idempotent, `200 { data: { id, curated, curated_at } }`; a change is audited as `portfolio.curated` / `portfolio.uncurated` (ids only). POST returns `422 PHOTO_NOT_PUBLIC` unless the photo is publicly visible. Never sold, never ranking (WP-2.4) — **implemented** | `suppliers.moderate` | — | 2 |
 | GET | `/admin/supplier-messages/suppliers?q=` | Find a business by name (messages, Give a plan, Featured): `q` 2–100 chars, name contains `q`; `200 { data: [{ id (ULID), slug, name }] }`, max 10, by name (WP-2.7a) — **implemented** | `suppliers.moderate` | M19 | 2 |
 | GET | `/admin/supplier-messages/count?audience=&supplier=` | Recipient count before sending: `200 { data: { recipients } }`. `audience` one of `all`, `verification_pending`, `verified`, `draft`, `supplier`; `supplier` (ULID) required with `supplier`; optional `category` (active category slug) and `location` (active location slug; matches service areas, a province includes its towns) narrow a group (WP-2.7a) — **implemented** | `suppliers.moderate` | M19 | 2 |
 | POST | `/admin/supplier-messages` | Email a notice: `{ audience, supplier?, category?, location?, subject (≤150), body (≤5000, plain text) }` → `202 { data: { recipients } }`; one queued mail per active member user, deduplicated; `422` on `audience` when nobody matches. Audited as `suppliers.messaged` (audience, subject, count only). Mail driver is `log` until OD-16 (WP-2.7a) — **implemented** | `suppliers.moderate` | M19 | 2 |
-| GET | `/admin/verifications` | Verification queue (`?status=`) — **implemented** | `suppliers.verify` | M12 | 1 |
+| GET | `/admin/verifications` | Verification queue (`?status=&q=`; `q` ≤100 searches the name; `pending` is oldest first) — **implemented** | `suppliers.verify` | M12 | 1 |
 | GET | `/admin/verifications/{verification}` | Evidence metadata and decision history; access audited — **implemented** | `suppliers.verify` | M12 | 1 |
 | GET | `/admin/verifications/{verification}/evidence/{evidence}/download` | Protected private evidence download; access audited — **implemented** | `suppliers.verify` | M12 | 1 |
 | DELETE | `/admin/verifications/{verification}/evidence/{evidence}` | Remove inappropriate evidence with a reason; deletes private file; `{evidence}` is a public ULID — **implemented** | `suppliers.verify` | M12 | 1 |
@@ -1020,7 +1021,7 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | POST | `/admin/users/{user}/suspend`, `/reinstate` | Account suspension with reason — **implemented, §5.18** | `users.manage` | M33 | 1 |
 | GET / POST | `/admin/privacy-requests` | Data-subject requests (access, correction, deletion) log [R] | admin | M33 | 1 |
 | POST | `/admin/privacy-requests/{privacyRequest}/complete` | Close request with evidence | admin | M33 | 1 |
-| GET | `/admin/audit-logs` | Filterable audit log viewer (`action`, `from`, `to`; page-paginated; `subject` is the name of the supplier, item or account, `null` for customer inquiries and requests) — **implemented** | `audit-logs.view` | M33 | 1 |
+| GET | `/admin/audit-logs` | Filterable audit log viewer (`action`, `actor` (≤100), `from`, `to` (`YYYY-MM-DD`, Manila days, both included); page-paginated; `subject` is the name of the record or its business, `null` for customer inquiries, requests and removed evidence) — **implemented** | `audit-logs.view` | M33 | 1 |
 | GET / POST / PATCH / DELETE | `/admin/admins[/{user}]` | Create / disable admin accounts (never through public signup) | super_admin | M33 | 1 |
 | GET / PATCH | `/admin/settings` | Platform settings (e.g. `lead_max_suppliers_per_category`) | super_admin | M33 | 1–4 |
 | GET | `/admin/event-requests` | Monitor requests, incl. unmatched ones | admin | M17 | 2 |

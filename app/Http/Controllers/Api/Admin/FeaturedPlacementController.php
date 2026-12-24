@@ -28,7 +28,10 @@ class FeaturedPlacementController extends Controller
             $query->where('ends_at', '>', now());
         }
 
-        return response()->json(['data' => $query->orderBy('starts_at')->limit(200)->get()->map(fn ($p) => self::present($p))]);
+        $placements = $query->orderBy('starts_at')->limit(200)->get();
+        $showable = $this->featured->showable($placements);
+
+        return response()->json(['data' => $placements->map(fn ($p) => [...self::present($p), 'showing' => in_array($p->id, $showable, true)])]);
     }
 
     public function store(Request $request): JsonResponse

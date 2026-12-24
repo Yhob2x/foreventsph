@@ -26,7 +26,10 @@ return new class extends Migration
             $table->dropConstrainedForeignId('supplier_service_id');
             $table->dropConstrainedForeignId('supplier_category_id');
             $table->dropColumn('layout');
+            // MySQL uses this index for the foreign key, so the key is dropped with it and made again.
+            $table->dropForeign(['event_type_id']);
             $table->dropIndex(['event_type_id']);
+            $table->foreign('event_type_id')->references('id')->on('event_types')->nullOnDelete();
         });
     }
 };

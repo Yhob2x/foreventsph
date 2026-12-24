@@ -198,7 +198,7 @@ class SubscriptionService
                 'idempotency_key' => "confirm:{$payment->ulid}",
             ]);
             $this->planChanged($locked);
-            $this->audit->record('payment.confirmed', $admin, $payment, changes: ['period_end' => $subscription->current_period_end->toIso8601String()]);
+            $this->audit->record('payment.confirmed', $admin, $payment, reason: $note, changes: ['period_end' => $subscription->current_period_end->toIso8601String()]);
             $plan = $subscription->plan()->value('name');
             InAppNotice::toSupplier($locked, 'payment_confirmed', 'Payment confirmed', "Your {$plan} plan is active until {$subscription->current_period_end->timezone('Asia/Manila')->format('F j, Y')}.", 'plan');
             if ($start === $now) {
@@ -422,7 +422,17 @@ class SubscriptionService
                     } else {
                         $subscription->forceFill(['status' => SubscriptionStatus::PastDue, 'grace_ends_at' => $subscription->current_period_end->copy()->addDays($grace)])->save();
                         $this->audit->record('subscription.past_due', null, $subscription);
-                        InAppNotice::toSupplier($locked, 'subscription_past_due', 'Your plan needs renewal', "Renew within {$grace} days to keep your plan. After that your business moves to the Free plan.", 'plan');
+                        // A plan that is off sale cannot be renewed (checkout), so do not ask for it.
+                        $offered = $subscription->plan->is_active && $subscription->plan->is_public;
+                        InAppNotice::toSupplier(
+                            $locked,
+                            'subscription_past_due',
+                            $offered ? 'Your plan needs renewal' : 'Your plan is ending',
+                            $offered
+                                ? "Renew within {$grace} days to keep your plan. After that your business moves to the Free plan."
+                                : "This plan is no longer on sale. In {$grace} days your business moves to the Free plan, or choose another plan before then.",
+                            'plan',
+                        );
 
                         return 1;
                     }

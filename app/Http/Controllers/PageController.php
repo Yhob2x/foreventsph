@@ -42,7 +42,7 @@ class PageController extends Controller
         // Last month's "Best of the month" link, only once it is published.
         $ranking = MonthlyRanking::query()->where('month', MonthlyRankingService::previousMonth())->whereNotNull('published_at')->first(['month', 'title']);
 
-        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title'])])->withViewData('meta', [
+        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check()])->withViewData('meta', [
             'title' => 'foreventsPh | Event suppliers in City of Kabankalan',
             'description' => 'Discover event suppliers, portfolios, services and packages in City of Kabankalan, Negros Occidental.',
             'url' => url('/'),
@@ -95,8 +95,10 @@ class PageController extends Controller
             $more = $rankings->moreLike($supplier, $list, $category, $town);
         }
 
+        $town = $supplier->baseLocation?->name;
+
         return Inertia::render('public/supplier', ['slug' => $data['slug'], 'more' => $more])->withViewData('meta', [
-            'title' => "{$data['name']} | Event supplier in City of Kabankalan | foreventsPh",
+            'title' => "{$data['name']} | Event supplier".($town === null ? '' : " in {$town}").' | foreventsPh',
             'description' => Str::limit(trim((string) ($data['tagline'] ?: $data['description'] ?: "View {$data['name']}'s public services, packages and portfolio.")), 200),
             'url' => url('/suppliers/'.rawurlencode($data['slug'])),
             'image' => $cards->imageUrl($supplier, $cards->card($supplier)),

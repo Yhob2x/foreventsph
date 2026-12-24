@@ -35,7 +35,7 @@ class FeaturedPlacement extends Model
     /** @return BelongsTo<Supplier, $this> */
     public function supplier(): BelongsTo
     {
-        return $this->belongsTo(Supplier::class);
+        return $this->belongsTo(Supplier::class)->withTrashed(); // The admin list still names a deleted business.
     }
 
     /** @return BelongsTo<SupplierCategory, $this> */

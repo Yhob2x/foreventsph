@@ -102,10 +102,26 @@ class Supplier extends Model
      */
     public function scopePubliclyEligible(Builder $query): void
     {
-        $query->where('status', SupplierStatus::Published)
+        // Not left to the global scope: some relations to a supplier include deleted ones.
+        $query->whereNull('suppliers.deleted_at')
+            ->where('status', SupplierStatus::Published)
             ->whereNotNull('facebook_url') // Messenger inquiry channel (owner decision 2026-12-20)
             ->whereHas('categories', fn (Builder $q) => $q->where('supplier_categories.is_active', true))
             ->whereHas('serviceAreas', fn (Builder $q) => $q->where('locations.is_active', true));
+    }
+
+    /** What a published business lacks to be visible: the conditions of scopePubliclyEligible. @return list<string> */
+    public function missingForVisibility(): array
+    {
+        if ($this->status !== SupplierStatus::Published) {
+            return [];
+        }
+
+        return array_keys(array_filter([
+            'an active category' => ! $this->categories->contains('is_active', true),
+            'an active service area' => ! $this->serviceAreas->contains('is_active', true),
+            'a Facebook Page link' => $this->facebook_url === null,
+        ]));
     }
 
     /** Relations and counts a public supplier card needs (discovery lists, saved suppliers). */

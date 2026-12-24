@@ -27,6 +27,8 @@ class MeResource extends JsonResource
             'mobile_number' => $this->resource->loadMissing('profile')->profile?->mobile_number,
             'interests' => $this->resource->loadMissing('interests')->interests->where('is_active', true)->pluck('slug')->values()->all(),
             'roles' => $this->getRoleNames()->values()->all(),
+            // Admin area only: which lists the menu may ask for. The API enforces them.
+            'permissions' => $this->when($this->hasAnyRole(['admin', 'super_admin']), fn () => $this->getAllPermissions()->pluck('name')->values()->all()),
             'suppliers' => $this->suppliers->map(fn (Supplier $supplier) => [
                 'id' => $supplier->ulid,
                 'name' => $supplier->name,

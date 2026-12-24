@@ -53,8 +53,22 @@ class PortfolioFeedController extends Controller
         $curated = $request->boolean('curated');
         $sort = $curated ? 'newest' : ($filters['sort'] ?? 'newest');
 
+        // The matching suppliers are found first, once: as a condition on each photo, MySQL repeated the category and
+        // place checks for every photo in the feed (about 0.5 s with 14,400 photos).
+        // shortcut: the ids go into the query as a list; fine for thousands of suppliers, use a temporary table beyond that.
+        $slugs = ! empty($filters['category'])
+            ? [$filters['category']]
+            : array_slice(array_filter(explode(',', $filters['categories'] ?? '')), 0, 20);
+        $supplierIds = Supplier::query()->publiclyEligible()
+            ->matchingDiscovery(Arr::only($filters, ['q', 'category', 'location', 'max_price', 'verified', 'guests', 'attributes']))
+            ->when(! empty($filters['exclude_supplier']), fn (Builder $q) => $q->where('slug', '!=', $filters['exclude_supplier']))
+            ->when($slugs !== [], fn (Builder $q) => $q->whereHas('categories', fn (Builder $c) => $c
+                ->whereIn('supplier_categories.slug', $slugs)->where('supplier_categories.is_active', true)))
+            ->pluck('suppliers.id');
+
         $feed = PortfolioItem::query()
-            ->publiclyVisible()
+            ->publicWork()
+            ->whereIntegerInRaw('portfolio_items.supplier_id', $supplierIds)
             // The feed is photos only; video links show on the supplier's Work tab (WP-2.10).
             ->where('item_type', PortfolioItemType::Image)
             // Event filter is per photo (WP-2.10): a photo in a visible album with an event type matches on
@@ -74,19 +88,6 @@ class PortfolioFeedController extends Controller
                     $a->whereHas('tagOptions', fn (Builder $o) => $o->whereIn('category_attribute_options.id', $optionIds));
                 }
             }))
-            ->whereHas('supplier', function (Builder $q) use ($filters) {
-                $q->matchingDiscovery(Arr::only($filters, ['q', 'category', 'location', 'max_price', 'verified', 'guests', 'attributes']));
-                if (! empty($filters['exclude_supplier'])) {
-                    $q->where('slug', '!=', $filters['exclude_supplier']);
-                }
-                $slugs = ! empty($filters['category'])
-                    ? [$filters['category']]
-                    : array_slice(array_filter(explode(',', $filters['categories'] ?? '')), 0, 20);
-                if ($slugs !== []) {
-                    $q->whereHas('categories', fn (Builder $c) => $c
-                        ->whereIn('supplier_categories.slug', $slugs)->where('supplier_categories.is_active', true));
-                }
-            })
             ->with([
                 'mediaAsset',
                 'album' => fn ($q) => $q->where('visibility', 'visible')->with('publicCollaborators'), // credits, WP-2.17
@@ -174,12 +175,13 @@ class PortfolioFeedController extends Controller
     private function takeTurns(Builder $feed): Builder
     {
         $numbered = (clone $feed)->setEagerLoads([])->reorder()
-            ->select('portfolio_items.*')
+            ->select('portfolio_items.id') // only what the order needs: every visible photo passes through here
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY portfolio_items.supplier_id ORDER BY portfolio_items.id DESC) AS turn')
             ->selectRaw('MAX(portfolio_items.id) OVER (PARTITION BY portfolio_items.supplier_id) AS supplier_newest_id');
 
         return PortfolioItem::query()->withoutGlobalScopes()
-            ->fromSub($numbered, 'portfolio_items')
+            ->joinSub($numbered, 'turns', 'turns.id', '=', 'portfolio_items.id')
+            ->select('portfolio_items.*', 'turns.turn', 'turns.supplier_newest_id')
             ->setEagerLoads($feed->getEagerLoads())
             ->orderBy('turn')->orderByDesc('supplier_newest_id');
     }

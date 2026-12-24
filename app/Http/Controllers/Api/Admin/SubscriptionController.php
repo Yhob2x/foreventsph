@@ -32,7 +32,7 @@ class SubscriptionController extends Controller
             $query->whereHas('supplier', fn ($s) => $s->where('name', 'like', '%'.addcslashes($q, '%_\\').'%'));
         }
 
-        return SubscriptionResource::collection($query->orderBy('current_period_end')->paginate(50));
+        return SubscriptionResource::collection($query->orderBy('current_period_end')->orderBy('id')->paginate(50));
     }
 
     public function extend(Request $request, SupplierSubscription $subscription): SubscriptionResource

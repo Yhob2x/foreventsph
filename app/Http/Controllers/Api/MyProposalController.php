@@ -8,6 +8,7 @@ use App\Http\Requests\Api\AcceptProposalRequest;
 use App\Http\Requests\Api\DeclineProposalRequest;
 use App\Http\Requests\Api\ShareContactRequest;
 use App\Http\Resources\MyProposalResource;
+use App\Models\Supplier;
 use App\Models\SupplierProposal;
 use App\Services\Proposals\ContactShareService;
 use App\Services\Proposals\ProposalService;
@@ -34,7 +35,10 @@ class MyProposalController extends Controller
         $accepted = SupplierProposal::query()->where('supplier_proposals.event_request_id', $eventRequest->id)->where('supplier_proposals.status', ProposalStatus::Accepted)
             ->join('lead_distributions', 'lead_distributions.id', '=', 'supplier_proposals.lead_distribution_id')
             ->pluck('lead_distributions.supplier_category_id')->all();
-        $proposals->each(fn (SupplierProposal $proposal) => $proposal->setAttribute('accepted_in_category', in_array($proposal->lead?->supplier_category_id, $accepted)));
+        $listed = Supplier::query()->publiclyEligible()->whereKey($proposals->pluck('supplier_id')->unique())->pluck('id')->all();
+        $proposals->each(fn (SupplierProposal $proposal) => $proposal
+            ->setAttribute('accepted_in_category', in_array($proposal->lead?->supplier_category_id, $accepted))
+            ->setAttribute('supplier_listed', in_array($proposal->supplier_id, $listed)));
 
         return MyProposalResource::collection($proposals);
     }

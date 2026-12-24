@@ -7,6 +7,7 @@ use App\Models\SubscriptionLimit;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierSubscription;
+use App\Services\Billing\SubscriptionService;
 
 /**
  * Resolves what a supplier's plan allows (MASTER_BLUEPRINT §10.3). Values come from the
@@ -35,6 +36,21 @@ class EntitlementService
         }
 
         return $this->planBySupplier[$supplier->id];
+    }
+
+    /**
+     * Looks up the plans of many suppliers at once, so a list can ask about each without a query per row.
+     *
+     * @param  array<int, int>  $supplierIds
+     */
+    public function preload(array $supplierIds): void
+    {
+        $graceDays = SubscriptionService::graceDays();
+        $current = SupplierSubscription::query()->whereIn('supplier_id', $supplierIds)->current()->with('plan')->get()->keyBy('supplier_id');
+        foreach ($supplierIds as $id) {
+            $subscription = $current->get($id);
+            $this->planBySupplier[$id] = $subscription?->grantsPlanNow($graceDays) ? $subscription->plan : $this->defaultPlan();
+        }
     }
 
     public function defaultPlan(): SubscriptionPlan

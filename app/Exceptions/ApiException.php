@@ -38,6 +38,11 @@ class ApiException extends RuntimeException
         );
     }
 
+    public static function googleUnavailable(): self
+    {
+        return new self(503, 'GOOGLE_UNAVAILABLE', 'Google sign-in is not answering right now. Please try again in a minute.');
+    }
+
     public static function supplierSuspended(): self
     {
         return new self(409, 'SUPPLIER_SUSPENDED', 'This business is suspended, so it cannot be changed. Contact foreventsPh support.');

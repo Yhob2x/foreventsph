@@ -118,9 +118,9 @@ trait SupplierProfileRules
     private function hostRule(string $field): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($field) {
-            $host = strtolower((string) parse_url((string) $value, PHP_URL_HOST));
-            $host = preg_replace('/^www\./', '', $host);
-            if (! in_array($host, self::$socialHosts[$field], true)) {
+            $url = parse_url((string) $value) ?: [];
+            $host = preg_replace('/^www\./', '', strtolower($url['host'] ?? ''));
+            if (! in_array($host, self::$socialHosts[$field], true) || isset($url['user']) || isset($url['port'])) {
                 $fail('Enter the full link to your page on '.match ($field) {
                     'facebook_url' => 'Facebook',
                     'instagram_url' => 'Instagram',

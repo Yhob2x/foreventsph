@@ -32,6 +32,13 @@ class SupplierCategory extends Model
         return $this->belongsToMany(Supplier::class, 'supplier_category_assignments');
     }
 
+    /** Public suppliers with one active category: hiding this one takes them offline (Supplier::scopePubliclyEligible). @return BelongsToMany<Supplier, $this> */
+    public function suppliersOnlyHere(): BelongsToMany
+    {
+        return $this->suppliers()->publiclyEligible()
+            ->whereHas('categories', fn (Builder $q) => $q->where('supplier_categories.is_active', true), '=', 1);
+    }
+
     /** @return HasMany<CategoryAttribute, $this> */
     public function categoryAttributes(): HasMany
     {

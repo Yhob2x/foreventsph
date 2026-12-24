@@ -38,4 +38,15 @@ class SaveProposalRequest extends FormRequest
             'items.*.unit_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'items.*.description.required' => 'Item :position: enter a description.',
+            'items.*.description.max' => 'Item :position: keep the description under 500 characters.',
+            'items.*.quantity' => 'Item :position: enter the quantity as a number only, for example 100. The most is 10,000.',
+            'items.*.unit_price' => 'Item :position: enter the unit price as an amount, for example 25,000. The most is ₱999,999.99.',
+        ];
+    }
 }

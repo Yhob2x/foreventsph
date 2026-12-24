@@ -60,14 +60,14 @@ class SupplierSubscription extends Model
      * Whether the plan still applies at this moment, by date: the same end `SubscriptionService::advance()`
      * applies, so a plan lapses on time even when the hourly scheduler did not run.
      */
-    public function grantsPlanNow(): bool
+    public function grantsPlanNow(?int $graceDays = null): bool
     {
         if (! $this->isCurrent()) {
             return false;
         }
         $end = $this->status === SubscriptionStatus::PastDue ? $this->grace_ends_at : $this->current_period_end;
         if ($end !== null && $this->status === SubscriptionStatus::Active && ! $this->cancel_at_period_end && ! $this->isGranted()) {
-            $end = $end->copy()->addDays(SubscriptionService::graceDays());
+            $end = $end->copy()->addDays($graceDays ?? SubscriptionService::graceDays());
         }
 
         return $end === null || $end->isFuture();

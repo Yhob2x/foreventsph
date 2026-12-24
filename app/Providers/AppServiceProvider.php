@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\Api\Public\SupplierInquiryController;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\EventRequestService;
+use App\Services\Inquiries\InquiryMessageService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -66,8 +68,11 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('google-sign-in', fn (Request $request) => Limit::perMinute(10)
             ->by('google-sign-in:'.self::limiterKey((string) $request->ip())));
-        RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinutes(15, 3)
-            ->by('password-reset:'.self::limiterKey(self::emailKey($request).'|'.$request->ip())));
+        // The per-IP limit stops one address from sending reset mail to many accounts.
+        RateLimiter::for('password-reset', fn (Request $request) => [
+            Limit::perMinutes(15, 3)->by('password-reset:'.self::limiterKey(self::emailKey($request).'|'.$request->ip())),
+            Limit::perMinutes(15, 20)->by('password-reset-ip:'.self::limiterKey((string) $request->ip())),
+        ]);
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)
             ->by('uploads:'.self::limiterKey((string) ($request->user()?->id ?: $request->ip()))));
 
@@ -111,13 +116,13 @@ class AppServiceProvider extends ServiceProvider
             // Only saved inquiries count; a mistyped form must not use up someone's messages.
             $saved = fn ($response) => $response->getStatusCode() === 201;
             $limits = [
-                Limit::perHour(5)->by('inquiries:ip:'.self::limiterKey((string) $request->ip()))->after($saved),
+                Limit::perHour(SupplierInquiryController::HOURLY_IP_LIMIT)->by('inquiries:ip:'.self::limiterKey((string) $request->ip()))->after($saved),
             ];
 
             foreach (['contact_email', 'contact_mobile'] as $field) {
                 $contact = mb_strtolower(self::text($request, $field));
                 if ($contact !== '') {
-                    $limits[] = Limit::perDay(3)->by('inquiries:contact:'.self::limiterKey($supplierKey.'|'.$field.'|'.$contact))->after($saved);
+                    $limits[] = Limit::perDay(SupplierInquiryController::DAILY_CONTACT_LIMIT)->by('inquiries:contact:'.self::limiterKey($supplierKey.'|'.$field.'|'.$contact))->after($saved);
                 }
             }
 
@@ -135,7 +140,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Inquiry messages (WP-2.6): provisional default, owner to confirm. Only saved messages count.
-        RateLimiter::for('inquiry-messages', fn (Request $request) => Limit::perHour(30)
+        RateLimiter::for('inquiry-messages', fn (Request $request) => Limit::perHour(InquiryMessageService::HOURLY_LIMIT)
             ->by('inquiry-messages:'.self::limiterKey((string) $request->user()?->id))
             ->after(fn ($response) => $response->getStatusCode() === 201));
 

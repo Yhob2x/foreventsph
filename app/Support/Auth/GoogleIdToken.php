@@ -2,6 +2,8 @@
 
 namespace App\Support\Auth;
 
+use App\Exceptions\ApiException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -24,7 +26,14 @@ class GoogleIdToken
             return null;
         }
 
-        $response = Http::timeout(5)->get('https://oauth2.googleapis.com/tokeninfo', ['id_token' => $credential]);
+        try {
+            $response = Http::timeout(5)->get('https://oauth2.googleapis.com/tokeninfo', ['id_token' => $credential]);
+        } catch (ConnectionException) {
+            throw ApiException::googleUnavailable();
+        }
+        if ($response->serverError()) {
+            throw ApiException::googleUnavailable();
+        }
         if (! $response->ok()) {
             return null;
         }
