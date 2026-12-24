@@ -81,7 +81,7 @@ class RetentionPurgeTest extends TestCase
         $undated = $this->inquire(null, null);
 
         $this->travelTo($event->copy()->addMonths(12)->subDays(2)); // the undated one was sent 12 months and more ago
-        $this->purge('Erased: 1 inquiries, 0 event requests, 0 deleted businesses, 0 sessions.');
+        $this->purge('Erased: 1 inquiries, 0 event requests, 0 deleted businesses, 0 deleted event plans, 0 unused plan invites, 0 sessions.');
         $this->assertNotNull($undated->fresh()->anonymized_at);
         $this->assertSame('bea-secret@example.test', $guest->fresh()->contact_email);
 

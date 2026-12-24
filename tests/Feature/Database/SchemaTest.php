@@ -32,6 +32,12 @@ class SchemaTest extends TestCase
     /** Phase 4 monetization (WP-4.2, WP-4.4; gate waived by the owner 2026-12-23). */
     private const PHASE_4_TABLES = ['supplier_subscriptions', 'subscription_payments', 'payment_transactions', 'featured_placements'];
 
+    /** Event planner (WP-6.1; owner request 2026-12-25). */
+    private const PLANNER_TABLES = [
+        'event_plans', 'event_plan_members', 'event_plan_tasks', 'event_plan_budget_items', 'event_plan_milestones', 'event_plan_suppliers',
+        'event_plan_inspirations', 'event_plan_activities', 'event_plan_templates', 'event_plan_template_versions', 'event_plan_template_views', 'event_plan_template_daily_views',
+    ];
+
     /** Foreign keys given an explicit short name in their migration (WP-2.13). */
     private const NAMED_FOREIGN_KEYS = ['portfolio_album_attribute_values.category_attribute_option_id'];
 
@@ -70,7 +76,7 @@ class SchemaTest extends TestCase
             $this->assertTrue(Schema::hasTable($table), "Missing table {$table}");
         }
 
-        foreach (self::PHASE_4_TABLES as $table) {
+        foreach ([...self::PHASE_4_TABLES, ...self::PLANNER_TABLES] as $table) {
             $this->assertTrue(Schema::hasTable($table), "Missing table {$table}");
         }
 

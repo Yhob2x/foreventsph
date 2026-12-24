@@ -9,11 +9,13 @@ use App\Enums\ModerationStatus;
 use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
 use App\Models\ContentReport;
+use App\Models\EventPlanTemplate;
 use App\Models\InquiryMessage;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Services\EventPlans\EventPlanPublicationService;
 use App\Services\Inquiries\InquiryMessageService;
 use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Content reports (WP-2.11). Anyone may report a public photo or profile, and a party to an inquiry a
+ * Content reports (WP-2.11). Anyone may report a public photo, profile or event plan, and a party to an inquiry a
  * message they received (WP-2.6); an admin dismisses the report or acts on it. Resolving one report
  * resolves every unresolved report on the same target.
  * Audit entries carry ids only, never the reporter's email.
@@ -36,6 +38,7 @@ class ContentReportService
         private readonly AuditLogger $audit,
         private readonly PortfolioModerationService $moderation,
         private readonly InquiryMessageService $messages,
+        private readonly EventPlanPublicationService $plans,
     ) {}
 
     /**
@@ -83,7 +86,7 @@ class ContentReportService
     }
 
     /**
-     * @param  'remove_item'|'remove_message'|'suspend_supplier'  $action
+     * @param  'remove_item'|'remove_message'|'hide_plan'|'suspend_supplier'  $action
      * @param  string  $note  for admins only; it may say who reported it
      * @param  string  $shownReason  what the affected side reads
      */
@@ -91,6 +94,14 @@ class ContentReportService
     {
         return DB::transaction(function () use ($report, $admin, $action, $note, $shownReason) {
             $locked = $this->lockUnresolved($report);
+            if (($action === 'hide_plan') !== ($locked->target_type === ContentReportTarget::EventPlan)) {
+                throw new ApiException(422, 'WRONG_ACTION', 'This action does not fit what was reported.');
+            }
+            if ($action === 'hide_plan') {
+                $this->plans->hide(EventPlanTemplate::query()->findOrFail($locked->event_plan_template_id), $admin, $shownReason, $note);
+
+                return $this->resolve($locked, $admin, ContentReportStatus::Actioned, $note, $action);
+            }
             if ($action !== 'remove_message') {
                 // Before the item, in the order PortfolioService locks them.
                 Supplier::withTrashed()->whereKey($locked->supplier_id)->lockForUpdate()->firstOrFail();
@@ -145,7 +156,7 @@ class ContentReportService
     /**
      * The report's target columns. 404 unless the target is public or, for a message, the reporter received it.
      *
-     * @return array{supplier_id: int, portfolio_item_id: ?int, inquiry_message_id: ?int}
+     * @return array{supplier_id: ?int, portfolio_item_id: ?int, inquiry_message_id: ?int, event_plan_template_id: ?int}
      */
     private function target(ContentReportTarget $type, string $target, ?User $user): array
     {
@@ -154,21 +165,27 @@ class ContentReportService
             $message = InquiryMessage::query()->where('ulid', $target)->with('inquiry.supplier')->firstOrFail();
             Gate::forUser($user)->authorize('report', $message);
 
-            return ['supplier_id' => $message->inquiry->supplier_id, 'portfolio_item_id' => null, 'inquiry_message_id' => $message->id];
+            return ['supplier_id' => $message->inquiry->supplier_id, 'portfolio_item_id' => null, 'inquiry_message_id' => $message->id, 'event_plan_template_id' => null];
         }
         if ($type === ContentReportTarget::PortfolioItem) {
             $item = PortfolioItem::query()->publiclyVisible()->where('ulid', $target)->first(['id', 'supplier_id']);
             abort_if($item === null, 404);
 
-            return ['supplier_id' => $item->supplier_id, 'portfolio_item_id' => $item->id, 'inquiry_message_id' => null];
+            return ['supplier_id' => $item->supplier_id, 'portfolio_item_id' => $item->id, 'inquiry_message_id' => null, 'event_plan_template_id' => null];
+        }
+        if ($type === ContentReportTarget::EventPlan) {
+            $planId = EventPlanTemplate::query()->viewable()->where('slug', $target)->value('id');
+            abort_if($planId === null, 404);
+
+            return ['supplier_id' => null, 'portfolio_item_id' => null, 'inquiry_message_id' => null, 'event_plan_template_id' => $planId];
         }
         $supplierId = Supplier::query()->publiclyEligible()->where('slug', $target)->value('id');
         abort_if($supplierId === null, 404);
 
-        return ['supplier_id' => $supplierId, 'portfolio_item_id' => null, 'inquiry_message_id' => null];
+        return ['supplier_id' => $supplierId, 'portfolio_item_id' => null, 'inquiry_message_id' => null, 'event_plan_template_id' => null];
     }
 
-    /** @param  array{supplier_id: int, portfolio_item_id: ?int, inquiry_message_id: ?int}  $target */
+    /** @param  array{supplier_id: ?int, portfolio_item_id: ?int, inquiry_message_id: ?int, event_plan_template_id: ?int}  $target */
     private function sameTarget(ContentReportTarget $type, array $target): \Closure
     {
         // where() with null compiles to "is null".
@@ -187,7 +204,7 @@ class ContentReportService
 
     private function resolve(ContentReport $report, User $admin, ContentReportStatus $status, string $note, string $action): int
     {
-        $ids = ContentReport::query()->where($this->sameTarget($report->target_type, $report->only(['supplier_id', 'portfolio_item_id', 'inquiry_message_id'])))
+        $ids = ContentReport::query()->where($this->sameTarget($report->target_type, $report->only(['supplier_id', 'portfolio_item_id', 'inquiry_message_id', 'event_plan_template_id'])))
             ->whereIn('status', self::UNRESOLVED)->lockForUpdate()->pluck('id');
         ContentReport::query()->whereKey($ids)->update([
             'status' => $status->value,
@@ -202,6 +219,7 @@ class ContentReportService
             'supplier_id' => $report->supplier_id,
             'portfolio_item_id' => $report->portfolio_item_id,
             ...($report->inquiry_message_id === null ? [] : ['inquiry_message_id' => $report->inquiry_message_id]),
+            ...($report->event_plan_template_id === null ? [] : ['event_plan_template_id' => $report->event_plan_template_id]),
             'resolved_report_ids' => $ids->all(),
         ]);
 

@@ -2,16 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EventPlanVisibility;
 use App\Enums\PortfolioItemType;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\LocationController;
+use App\Models\EventPlanTemplate;
+use App\Models\EventType;
 use App\Models\Location;
 use App\Models\MonthlyRanking;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
+use App\Services\EventPlans\EventPlanSnapshot;
+use App\Services\EventPlans\EventPlanStarter;
 use App\Services\Rankings\MonthlyRankingService;
 use App\Services\Rankings\SupplierRankingService;
 use App\Services\Suppliers\ShareCardService;
@@ -60,6 +65,50 @@ class PageController extends Controller
             'title' => 'About | foreventsPh',
             'description' => 'foreventsPh helps people planning events find local event suppliers in City of Kabankalan, see their work and contact them directly.',
             'url' => url('/about'),
+        ]);
+    }
+
+    public function eventPlanner(): Response
+    {
+        return Inertia::render('public/event-planner')->withViewData('meta', [
+            'title' => 'Event planner | foreventsPh',
+            'description' => 'Plan your event in one place: a checklist, a budget, a timeline and suppliers that serve your town in Negros.',
+            'url' => url('/event-planner'),
+        ]);
+    }
+
+    public function eventPlans(): Response
+    {
+        return Inertia::render('public/event-plans')->withViewData('meta', [
+            'title' => 'Discover event plans | foreventsPh',
+            'description' => 'Browse event plans other people shared, and use one as the start of your own.',
+            'url' => url('/event-plans'),
+        ]);
+    }
+
+    /** 404s exactly when the API does. An unlisted plan is for people with the link, so search engines are told to skip it. */
+    public function eventPlan(string $slug): \Symfony\Component\HttpFoundation\Response
+    {
+        $plan = EventPlanTemplate::query()->viewable()->where('slug', $slug)->with(['eventType', 'location'])->firstOrFail();
+        $cover = $plan->cover_portfolio_item_id === null ? null : EventPlanSnapshot::photos([$plan->cover_portfolio_item_id])->first();
+        $where = $plan->location === null ? '' : " in {$plan->location->name}";
+
+        $response = Inertia::render('public/event-plan', ['slug' => $plan->slug])->withViewData('meta', [
+            'title' => "{$plan->title} | Event plan | foreventsPh",
+            'description' => "{$plan->eventType->name} plan{$where}, shared by {$plan->creator_name}. Use it as the start of your own plan.",
+            'url' => url('/event-plans/'.rawurlencode($plan->slug)),
+        ] + ($cover === null ? [] : ['image' => url($cover['url']), 'image_alt' => $cover['alt_text'] ?: "Cover photo of {$plan->title}"]))->toResponse(request());
+        if ($plan->visibility === EventPlanVisibility::Unlisted) {
+            $response->headers->set('X-Robots-Tag', 'noindex');
+        }
+
+        return $response;
+    }
+
+    public function newEventPlan(): Response
+    {
+        return Inertia::render('account-plan-new', [
+            'eventTypes' => EventType::query()->active()->whereIn('slug', EventPlanStarter::types())->get(['slug', 'name'])->map->only(['slug', 'name'])->all(),
         ]);
     }
 

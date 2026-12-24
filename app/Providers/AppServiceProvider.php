@@ -109,6 +109,13 @@ class AppServiceProvider extends ServiceProvider
             ->by('event-requests:'.self::limiterKey((string) $request->user()?->id))
             ->after(fn ($response) => $response->getStatusCode() === 201));
 
+        // Event planner (WP-6.1): copying, inviting and publishing, per account. A refused form does not count.
+        foreach (['event-plan-copies' => 10, 'event-plan-invites' => 20, 'event-plan-publish' => 10] as $name => $perHour) {
+            RateLimiter::for($name, fn (Request $request) => Limit::perHour($perHour)
+                ->by($name.':'.self::limiterKey((string) $request->user()?->id))
+                ->after(fn ($response) => $response->isSuccessful()));
+        }
+
         RateLimiter::for('favorites', fn (Request $request) => Limit::perMinute(60)
             ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: VisitorAddress::of($request)))));
 

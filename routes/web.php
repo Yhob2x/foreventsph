@@ -33,6 +33,13 @@ Route::get('/categories/{category:slug}', [PageController::class, 'category'])->
 Route::get('/locations/{location:slug}', [PageController::class, 'location'])->name('locations.show');
 Route::get('/suppliers/{supplier:slug}', [PageController::class, 'supplier'])->name('suppliers.show')->missing(PageController::movedSupplier(...));
 Route::get('/about', [PageController::class, 'about'])->name('about');
+// Event planner (WP-6.1): what it does, and the plans other people published.
+Route::get('/event-planner', [PageController::class, 'eventPlanner'])->name('event-planner');
+Route::get('/event-plans', [PageController::class, 'eventPlans'])->name('event-plans.index');
+Route::get('/event-plans/{slug}', [PageController::class, 'eventPlan'])->name('event-plans.show');
+// Invite links: open to guests; accepting needs the invited account.
+Route::get('/event-plans/invite/{token}', fn (string $token) => inertia('event-plan-invite', ['token' => $token]))
+    ->where('token', '[A-Za-z0-9]{48}')->name('event-plans.invite');
 Route::inertia('/contact', 'contact')->name('contact');
 Route::inertia('/terms', 'terms')->name('terms');
 Route::inertia('/privacy', 'privacy')->name('privacy');
@@ -83,6 +90,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/account/event-requests/new', fn () => inertia('account-event-request-new', [
         'consent' => ConsentText::current(EventRequestService::CONSENT_KEY)->value('body'),
     ]))->name('account.event-requests.new');
+    // Event planner (WP-6.1). The API decides who may open a plan.
+    Route::inertia('/account/plans', 'account-plans')->name('account.plans');
+    Route::get('/account/plans/new', [PageController::class, 'newEventPlan'])->name('account.plans.new');
+    Route::get('/account/plans/{ulid}/{tab?}', fn (string $ulid, string $tab = 'overview') => inertia('account-plan', ['id' => $ulid, 'tab' => $tab]))
+        ->where('ulid', '[0-9A-Za-z]{26}')
+        ->whereIn('tab', ['checklist', 'budget', 'suppliers', 'recommendations', 'inspiration', 'timeline', 'people', 'publish', 'settings'])->name('account.plan');
     Route::inertia('/topics', 'topics')->name('topics');
     // Promo Studio library pictures (WP-2.15).
     Route::get('/promo/templates/{template}/sample', PromoSampleController::class)->middleware('throttle:promo-images')->name('promo.sample');
@@ -125,6 +138,8 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/reports', 'admin/reports')->name('admin.reports');
     Route::inertia('/review-requests', 'admin/review-requests')->name('admin.review-requests');
     Route::inertia('/event-requests', 'admin/event-requests')->name('admin.event-requests');
+    Route::inertia('/event-plans', 'admin/event-plans')->name('admin.event-plans');
+    Route::inertia('/event-plan-analytics', 'admin/event-plan-analytics')->name('admin.event-plan-analytics');
     Route::inertia('/users', 'admin/users')->name('admin.users');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
     Route::inertia('/kpis', 'admin/kpis')->name('admin.kpis');

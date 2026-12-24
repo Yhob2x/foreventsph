@@ -6,6 +6,9 @@ use App\Enums\ContentReportStatus;
 use App\Enums\EventRequestStatus;
 use App\Enums\MediaCollection;
 use App\Models\ContentReport;
+use App\Models\EventPlan;
+use App\Models\EventPlanMember;
+use App\Models\EventPlanTemplate;
 use App\Models\EventRequest;
 use App\Models\InquiryMessage;
 use App\Models\MediaAsset;
@@ -42,6 +45,9 @@ class PurgeOldPersonalData extends Command
     /** Contact details, texts and photo files of a deleted business: days after the deletion. */
     public const DELETED_BUSINESS_DAYS = 30;
 
+    /** Event plans their owner deleted, and invites nobody used: days until they are erased (WP-6.1). */
+    public const DELETED_PLAN_DAYS = 30;
+
     /** What a supplier reads in place of an erased name or message. */
     public const REMOVED = 'Removed';
 
@@ -57,6 +63,8 @@ class PurgeOldPersonalData extends Command
             'inquiries' => [$this->dueInquiries(), $this->eraseInquiry(...)],
             'event_requests' => [$this->dueEventRequests(), $this->eraseEventRequest(...)],
             'deleted_businesses' => [$this->dueSuppliers(), $this->eraseSupplier(...)],
+            'deleted_event_plans' => [$this->dueEventPlans(), fn (EventPlan $plan): bool => (bool) $plan->forceDelete()],
+            'unused_plan_invites' => [EventPlanMember::query()->whereNull('user_id')->where('expires_at', '<=', now()->subDays(self::DELETED_PLAN_DAYS)), fn (EventPlanMember $invite): bool => (bool) $invite->delete()],
         ];
         $sessions = DB::table('sessions')->whereIn('user_id', User::onlyTrashed()->select('id'));
 
@@ -143,6 +151,14 @@ class PurgeOldPersonalData extends Command
         $proposals->update(['title' => 'Proposal', 'summary' => null, 'terms_note' => null, 'decline_reason' => null]);
 
         return true;
+    }
+
+    /** @return Builder<EventPlan> */
+    private function dueEventPlans(): Builder
+    {
+        return EventPlan::onlyTrashed()->where('deleted_at', '<=', now()->subDays(self::DELETED_PLAN_DAYS))
+            ->whereNotIn('id', EventPlanTemplate::query()->select('event_plan_id')
+                ->whereIn('id', ContentReport::query()->select('event_plan_template_id')->whereNotNull('event_plan_template_id')->whereIn('status', self::OPEN_REPORT)));
     }
 
     /** @return Builder<Supplier> */

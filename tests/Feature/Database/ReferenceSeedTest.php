@@ -37,7 +37,7 @@ class ReferenceSeedTest extends TestCase
         $this->assertSame(13, SupplierCategory::count());
         $this->assertSame(7, EventType::count());
         $this->assertSame(4, ConsentText::count());
-        $this->assertSame(7, PlatformSetting::count());
+        $this->assertSame(8, PlatformSetting::count());
         $this->assertSame(8, SubscriptionFeature::count());
 
         // No fabricated content: no users, no suppliers.

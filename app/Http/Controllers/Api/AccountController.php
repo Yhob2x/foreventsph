@@ -11,6 +11,7 @@ use App\Http\Requests\Api\Account\DeleteAccountRequest;
 use App\Http\Requests\Api\Account\UpdateAccountRequest;
 use App\Http\Resources\MeResource;
 use App\Models\ContentReport;
+use App\Models\EventPlan;
 use App\Models\EventRequest;
 use App\Models\InquiryMessage;
 use App\Models\LeadDistribution;
@@ -136,6 +137,28 @@ class AccountController extends Controller
                     'consent_given_at' => $eventRequest->consent_given_at?->toIso8601String(),
                     'submitted_at' => $eventRequest->created_at?->toIso8601String(),
                 ])->values()->all(),
+            // Event plans the user owns (WP-6.1), with everything written in them; other people by name only.
+            'event_plans' => $user->eventPlans()->with(['eventType', 'location', 'members.user', 'tasks', 'budgetItems', 'milestones', 'planSuppliers.supplier', 'inspirations.portfolioItem' => fn ($q) => $q->withTrashed(), 'template'])
+                ->orderByDesc('id')->get()->map(fn (EventPlan $plan) => [
+                    'id' => $plan->ulid,
+                    'title' => $plan->title,
+                    'event_type' => $plan->eventType->name,
+                    'theme' => $plan->theme,
+                    'description' => $plan->description,
+                    'event_date' => $plan->event_date?->toDateString(),
+                    'location' => $plan->location?->name,
+                    'guest_count' => $plan->guest_count,
+                    'budget_total' => $plan->budget_total,
+                    'copied_from' => $plan->source_title,
+                    'published_as' => $plan->template?->live_version_id === null ? null : $plan->template->visibility->value,
+                    'people' => $plan->members->map(fn ($m) => ['name' => $m->user?->name, 'invited_email' => $m->user_id === null ? $m->email : null, 'role' => $m->role->value])->all(),
+                    'tasks' => $plan->tasks->map(fn ($t) => ['category' => $t->category, 'title' => $t->title, 'notes' => $t->notes, 'due_date' => $t->due_date?->toDateString(), 'completed_at' => $t->completed_at?->toIso8601String()])->all(),
+                    'budget' => $plan->budgetItems->map(fn ($b) => ['name' => $b->name, 'planned_amount' => $b->planned_amount, 'actual_amount' => $b->actual_amount, 'payment_status' => $b->payment_status->value, 'quote_notes' => $b->quote_notes])->all(),
+                    'timeline' => $plan->milestones->map(fn ($m) => ['kind' => $m->kind->value, 'title' => $m->title, 'notes' => $m->notes, 'due_date' => $m->due_date?->toDateString(), 'is_confirmed' => $m->is_confirmed])->all(),
+                    'suppliers' => $plan->planSuppliers->map(fn ($s) => ['name' => $s->supplier?->name, 'status' => $s->status->value, 'notes' => $s->notes])->all(),
+                    'inspirations' => $plan->inspirations->map(fn ($i) => ['title' => $i->title, 'group' => $i->group_name, 'notes' => $i->notes, 'photo_id' => $i->portfolioItem?->ulid])->all(),
+                    'created_at' => $plan->created_at?->toIso8601String(),
+                ])->values()->all(),
             // Contact shares (WP-3.4): which supplier can see the account contact, since when, why, and the consent wording version.
             'contact_shares' => LeadDistribution::query()->whereNotNull('contact_shared_at')
                 ->whereHas('eventRequest', fn ($q) => $q->where('customer_user_id', $user->id))
@@ -158,7 +181,7 @@ class AccountController extends Controller
             ])->values()->all(),
             // Content reports the user filed while signed in (WP-2.11): what they entered and the status; never the admin's note.
             'content_reports' => ContentReport::query()->where('reporter_user_id', $user->id)
-                ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed(), 'inquiryMessage' => fn ($q) => $q->withTrashed()])
+                ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed(), 'inquiryMessage' => fn ($q) => $q->withTrashed(), 'eventPlanTemplate'])
                 ->orderByDesc('created_at')->orderByDesc('id')->get()
                 ->map(fn (ContentReport $report) => [
                     'id' => $report->ulid,
@@ -166,6 +189,7 @@ class AccountController extends Controller
                     'supplier' => $report->supplier?->name,
                     'photo_id' => $report->portfolioItem?->ulid,
                     'message_id' => $report->inquiryMessage?->ulid,
+                    'event_plan' => $report->eventPlanTemplate?->title,
                     'reason' => $report->reason->value,
                     'details' => $report->details,
                     'reporter_email' => $report->reporter_email,

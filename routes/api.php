@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\Admin\CategoryAttributeController as AdminCategoryA
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
 use App\Http\Controllers\Api\Admin\EditorialPickController as AdminEditorialPickController;
+use App\Http\Controllers\Api\Admin\EventPlanAnalyticsController as AdminEventPlanAnalyticsController;
+use App\Http\Controllers\Api\Admin\EventPlanTemplateController as AdminEventPlanTemplateController;
 use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\FeaturedPlacementController as AdminFeaturedPlacementController;
@@ -29,6 +31,9 @@ use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationCo
 use App\Http\Controllers\Api\Auth\AccountReviewController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\GoogleSignInController;
+use App\Http\Controllers\Api\EventPlans\EventPlanController;
+use App\Http\Controllers\Api\EventPlans\EventPlanMemberController;
+use App\Http\Controllers\Api\EventPlans\EventPlanPublicationController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InterestController;
@@ -39,6 +44,7 @@ use App\Http\Controllers\Api\MyNotificationController;
 use App\Http\Controllers\Api\MyProposalController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\ContentReportController;
+use App\Http\Controllers\Api\Public\EventPlanTemplateController;
 use App\Http\Controllers\Api\Public\FeaturedController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
@@ -73,6 +79,7 @@ use App\Http\Controllers\Api\SupplierInviteController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\EventTypeController;
 use App\Http\Controllers\Api\Taxonomy\LocationController;
+use App\Services\EventPlans\EventPlanService;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -168,6 +175,48 @@ Route::prefix('v1')
                 Route::get('/{ulid}/proposals', [MyProposalController::class, 'index'])->name('proposals');
                 // "Share my contact" with one supplier without accepting (WP-3.4, REQ-M24-03).
                 Route::post('/{ulid}/share-contact', [MyProposalController::class, 'shareContact'])->name('share-contact');
+            });
+
+        // Published event plans (WP-6.1): approved snapshots, and unlisted ones by link.
+        Route::prefix('event-plans')->name('event-plans.')->group(function () {
+            Route::get('/', [EventPlanTemplateController::class, 'index'])->name('index');
+            Route::get('/{slug}', [EventPlanTemplateController::class, 'show'])->name('show');
+            Route::post('/{slug}/views', [EventPlanTemplateController::class, 'view'])->middleware('throttle:views')->name('views.store');
+            Route::post('/{slug}/copy', [EventPlanTemplateController::class, 'copy'])
+                ->middleware(['auth:sanctum', 'active', 'role:customer', 'throttle:event-plan-copies'])->name('copy');
+        });
+        Route::get('/event-plan-invites/{token}', [EventPlanMemberController::class, 'showInvite'])->middleware('throttle:30,1')->name('event-plan-invites.show');
+        Route::post('/event-plan-invites/{token}/accept', [EventPlanMemberController::class, 'accept'])
+            ->middleware(['auth:sanctum', 'active', 'throttle:10,1'])->name('event-plan-invites.accept');
+
+        // Private event plans (WP-6.1). Customers make them; anyone invited may open one. EventPlanPolicy decides.
+        Route::prefix('me/event-plans')->name('me.event-plans.')
+            ->middleware(['auth:sanctum', 'active'])
+            ->group(function () {
+                Route::get('/', [EventPlanController::class, 'index'])->name('index');
+                Route::post('/', [EventPlanController::class, 'store'])->middleware('role:customer')->name('store');
+                Route::get('/{plan:ulid}', [EventPlanController::class, 'show'])->name('show');
+                Route::patch('/{plan:ulid}', [EventPlanController::class, 'update'])->name('update');
+                Route::delete('/{plan:ulid}', [EventPlanController::class, 'destroy'])->name('destroy');
+                Route::get('/{plan:ulid}/recommendations', [EventPlanController::class, 'recommendations'])->name('recommendations');
+                Route::post('/{plan:ulid}/suppliers', [EventPlanController::class, 'storeSupplier'])->name('suppliers.store');
+                Route::patch('/{plan:ulid}/suppliers/{supplier}', [EventPlanController::class, 'updateSupplier'])->name('suppliers.update');
+                Route::delete('/{plan:ulid}/suppliers/{supplier}', [EventPlanController::class, 'destroySupplier'])->name('suppliers.destroy');
+                Route::post('/{plan:ulid}/invites', [EventPlanMemberController::class, 'invite'])->middleware('throttle:event-plan-invites')->name('invites.store');
+                Route::patch('/{plan:ulid}/members/{member}', [EventPlanMemberController::class, 'update'])->name('members.update');
+                Route::delete('/{plan:ulid}/members/{member}', [EventPlanMemberController::class, 'destroy'])->name('members.destroy');
+                Route::post('/{plan:ulid}/leave', [EventPlanMemberController::class, 'leave'])->name('leave');
+                Route::get('/{plan:ulid}/publication', [EventPlanPublicationController::class, 'show'])->name('publication.show');
+                Route::post('/{plan:ulid}/publication/preview', [EventPlanPublicationController::class, 'preview'])->name('publication.preview');
+                Route::post('/{plan:ulid}/publication', [EventPlanPublicationController::class, 'store'])->middleware('throttle:event-plan-publish')->name('publication.store');
+                Route::delete('/{plan:ulid}/publication', [EventPlanPublicationController::class, 'destroy'])->name('publication.destroy');
+                // The checklist, budget, timeline and inspiration board.
+                Route::whereIn('list', array_keys(EventPlanService::LISTS))->group(function () {
+                    Route::put('/{plan:ulid}/{list}/order', [EventPlanController::class, 'reorder'])->name('items.reorder');
+                    Route::post('/{plan:ulid}/{list}', [EventPlanController::class, 'storeItem'])->name('items.store');
+                    Route::patch('/{plan:ulid}/{list}/{item}', [EventPlanController::class, 'updateItem'])->name('items.update');
+                    Route::delete('/{plan:ulid}/{list}/{item}', [EventPlanController::class, 'destroyItem'])->name('items.destroy');
+                });
             });
 
         // A proposal on the customer's own request (WP-3.3); accepting it shares the contact (WP-3.4).
@@ -412,6 +461,23 @@ Route::prefix('v1')
                 Route::get('/matching-settings', [AdminMatchingSettingsController::class, 'show'])->name('matching-settings.show');
                 Route::put('/matching-settings', [AdminMatchingSettingsController::class, 'update'])->name('matching-settings.update');
             });
+
+        // Published event plans (WP-6.1): moderation, numbers and the recommendation points.
+        Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:reports.manage'])->group(function () {
+            Route::get('/event-plans', [AdminEventPlanTemplateController::class, 'index'])->name('event-plans.index');
+            Route::get('/event-plans/{template:ulid}', [AdminEventPlanTemplateController::class, 'show'])->name('event-plans.show');
+            foreach (['approve', 'reject', 'hide', 'restore', 'suspend-publishing', 'allow-publishing'] as $action) {
+                Route::post("/event-plans/{template:ulid}/{$action}", [AdminEventPlanTemplateController::class, 'decide'])->defaults('action', $action)->name("event-plans.{$action}");
+            }
+        });
+        Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:analytics.platform'])->group(function () {
+            Route::get('/event-plan-analytics', [AdminEventPlanAnalyticsController::class, 'show'])->name('event-plan-analytics.show');
+            Route::get('/event-plan-analytics.csv', [AdminEventPlanAnalyticsController::class, 'csv'])->middleware('can:data.export')->name('event-plan-analytics.csv');
+        });
+        Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:settings.manage'])->group(function () {
+            Route::get('/event-plan-weights', [AdminEventPlanAnalyticsController::class, 'weights'])->name('event-plan-weights.show');
+            Route::put('/event-plan-weights', [AdminEventPlanAnalyticsController::class, 'updateWeights'])->name('event-plan-weights.update');
+        });
 
         // Promo Studio template manager (WP-2.15). Files are on the private disk and never get a public address.
         Route::prefix('admin/promo')->name('admin.promo.')

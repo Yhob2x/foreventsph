@@ -4,6 +4,11 @@ namespace App\Console\Commands;
 
 use App\Enums\UserStatus;
 use App\Models\ContentReport;
+use App\Models\EventPlan;
+use App\Models\EventPlanActivity;
+use App\Models\EventPlanMember;
+use App\Models\EventPlanTask;
+use App\Models\EventPlanTemplate;
 use App\Models\EventRequest;
 use App\Models\InquiryMessage;
 use App\Models\ModerationAction;
@@ -51,6 +56,15 @@ class PurgeDeletedAccounts extends Command
                         // contact share (WP-3.4), so no supplier can see this customer's contact afterwards.
                         // Requests of live accounts: `retention:purge`, 12 months after the event.
                         EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
+                        // Event plans go with the account, published versions included (WP-6.1). Copies other people made are
+                        // theirs and stay, without this person's name.
+                        EventPlan::withTrashed()->whereIn('source_template_id', EventPlanTemplate::query()->where('owner_user_id', $user->id)->select('id'))
+                            ->toBase()->update(['source_creator_name' => null]);
+                        EventPlan::withTrashed()->where('owner_user_id', $user->id)->get()->each->forceDelete();
+                        EventPlanMember::query()->where('user_id', $user->id)->orWhere('email', mb_strtolower($user->email))->delete();
+                        EventPlanTask::query()->where('assigned_user_id', $user->id)->update(['assigned_user_id' => null]);
+                        EventPlanTask::query()->where('completed_by_user_id', $user->id)->update(['completed_by_user_id' => null]);
+                        EventPlanActivity::query()->where('user_id', $user->id)->update(['user_id' => null]);
                         // Reports the user filed stay for moderation history, without who filed them (WP-2.9).
                         ContentReport::query()->where('reporter_user_id', $user->id)->update(['reporter_user_id' => null, 'reporter_email' => null]);
                         // Decisions about the account go with it; a review the user asked for a business stays, without who asked.

@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Content report (WP-2.11). `target` is a portfolio item or inquiry message ulid, or a supplier slug, per
+ * Content report (WP-2.11). `target` is a portfolio item or inquiry message ulid, or a supplier or event plan slug, per
  * `target_type`. Whether the reporter may see the target is checked by the service (404 otherwise).
  */
 class StoreContentReportRequest extends FormRequest

@@ -7,12 +7,14 @@ use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\ConsentText;
+use App\Models\EventPlan;
 use App\Models\EventType;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Notifications\InAppNotice;
+use App\Services\EventPlans\EventPlanService;
 use App\Support\LocalDate;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use App\Support\VisitorAddress;
@@ -28,7 +30,7 @@ class SupplierInquiryController extends Controller
 
     public const DAILY_CONTACT_LIMIT = 3;
 
-    public function store(Request $request, Supplier $supplier): JsonResponse
+    public function store(Request $request, Supplier $supplier, EventPlanService $plans): JsonResponse
     {
         abort_unless(Supplier::query()->whereKey($supplier->getKey())->publiclyEligible()->exists(), 404);
         abort_if(blank(FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url)), 422, 'This supplier has not provided a Facebook Page link that can be opened in Messenger.');
@@ -44,6 +46,7 @@ class SupplierInquiryController extends Controller
             'guest_count' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'budget' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'interest' => ['nullable', 'string', 'max:160'],
+            'event_plan' => ['nullable', 'string', 'max:26'],
             'message' => ['nullable', 'string', 'max:5000'],
             'consent' => ['accepted'],
         ], ['contact_mobile' => 'Enter a mobile number like 0917 123 4567.']);
@@ -90,16 +93,26 @@ class SupplierInquiryController extends Controller
         }
         $customerId = $user instanceof User && $user->status === UserStatus::Active && $user->hasRole('customer') ? $user->id : null;
 
+        // Sent from an event plan (WP-6.1): only by someone who may edit it. The supplier is not told about the plan.
+        $plan = null;
+        if (! empty($data['event_plan'])) {
+            $plan = $customerId === null ? null : EventPlan::query()->where('ulid', $data['event_plan'])->first();
+            if ($plan?->roleOf($user)?->canEdit() !== true) {
+                throw ValidationException::withMessages(['event_plan' => 'This plan is not available. Open it again and retry.']);
+            }
+        }
+
         $spamScore = $this->spamScore($message);
         $isSpam = $spamScore >= 60;
         $ipHash = hash_hmac('sha256', VisitorAddress::of($request), (string) config('app.key'));
 
-        $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $ipHash, $spamScore, $isSpam, $customerId) {
+        $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $ipHash, $spamScore, $isSpam, $customerId, $plan, $plans, $user) {
             $this->assertUnderLimits($supplier, $data, $ipHash);
             $inquiry = new SupplierInquiry;
             $inquiry->forceFill([
                 'supplier_id' => $supplier->id,
                 'customer_user_id' => $customerId,
+                'event_plan_id' => $plan?->id,
                 'contact_name' => trim($data['contact_name']),
                 'contact_email' => isset($data['contact_email']) ? mb_strtolower(trim($data['contact_email'])) : null,
                 'contact_mobile' => isset($data['contact_mobile']) ? trim($data['contact_mobile']) : null,
@@ -121,6 +134,10 @@ class SupplierInquiryController extends Controller
             // Spam-flagged inquiries are hidden from the supplier, so they get no notice either.
             if (! $isSpam) {
                 InAppNotice::toSupplier($supplier, 'inquiry.received', 'New inquiry', "A customer sent {$supplier->name} an inquiry. Open your inquiries to see the details.", 'inquiries');
+            }
+
+            if ($plan !== null) {
+                $plans->supplierContacted($plan, $user, $supplier);
             }
 
             return $inquiry;

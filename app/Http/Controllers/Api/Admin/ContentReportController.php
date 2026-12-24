@@ -29,14 +29,15 @@ class ContentReportController extends Controller
         $direction = $status === ContentReportStatus::Open->value ? 'asc' : 'desc';
         $page = ContentReport::query()
             ->where('status', $status)
-            ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed()->with('mediaAsset'), 'inquiryMessage' => fn ($q) => $q->withTrashed()])
+            ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed()->with('mediaAsset'), 'inquiryMessage' => fn ($q) => $q->withTrashed(), 'eventPlanTemplate'])
             ->orderBy('created_at', $direction)->orderBy('id', $direction)->paginate(20);
 
         // Unresolved reports per target, for the "N open reports" hint on each card.
         $open = ContentReport::query()->whereIn('status', ContentReportService::UNRESOLVED)
-            ->whereIn('supplier_id', $page->getCollection()->pluck('supplier_id')->unique())
-            ->selectRaw('target_type, supplier_id, portfolio_item_id, inquiry_message_id, count(*) as total')
-            ->groupBy('target_type', 'supplier_id', 'portfolio_item_id', 'inquiry_message_id')->get()
+            ->where(fn ($q) => $q->whereIn('supplier_id', $page->getCollection()->pluck('supplier_id')->filter()->unique())
+                ->orWhereIn('event_plan_template_id', $page->getCollection()->pluck('event_plan_template_id')->filter()->unique()))
+            ->selectRaw('target_type, supplier_id, portfolio_item_id, inquiry_message_id, event_plan_template_id, count(*) as total')
+            ->groupBy('target_type', 'supplier_id', 'portfolio_item_id', 'inquiry_message_id', 'event_plan_template_id')->get()
             ->mapWithKeys(fn ($row) => [$this->targetKey($row) => (int) $row->total]);
 
         return response()->json([
@@ -70,7 +71,7 @@ class ContentReportController extends Controller
     public function action(Request $request, ContentReport $report): JsonResponse
     {
         $data = $request->validate([
-            'action' => ['required', Rule::in(['remove_item', 'remove_message', 'suspend_supplier'])],
+            'action' => ['required', Rule::in(['remove_item', 'remove_message', 'hide_plan', 'suspend_supplier'])],
             'note' => ['required', 'string', 'min:5', 'max:2000'],
             'shown_reason' => ['required', 'string', 'min:5', 'max:500'],
         ]);
@@ -85,7 +86,7 @@ class ContentReportController extends Controller
 
     private function targetKey(ContentReport $report): string
     {
-        return implode('|', [$report->target_type->value, $report->supplier_id, $report->portfolio_item_id, $report->inquiry_message_id]);
+        return implode('|', [$report->target_type->value, $report->supplier_id, $report->portfolio_item_id, $report->inquiry_message_id, $report->event_plan_template_id]);
     }
 
     private function summary(ContentReport $report, Collection $open): array
@@ -124,6 +125,13 @@ class ContentReportController extends Controller
                     'from' => $message->sender_role->value,
                     'sent_at' => $message->created_at?->toIso8601String(),
                     'removed' => $message->trashed(),
+                ],
+                'event_plan' => $report->eventPlanTemplate === null ? null : [
+                    'id' => $report->eventPlanTemplate->ulid,
+                    'title' => $report->eventPlanTemplate->title,
+                    'slug' => $report->eventPlanTemplate->slug,
+                    'creator_name' => $report->eventPlanTemplate->creator_name,
+                    'hidden' => $report->eventPlanTemplate->hidden_at !== null,
                 ],
             ],
         ];

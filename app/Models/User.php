@@ -40,6 +40,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_login_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
             'deletion_requested_at' => 'datetime',
+            'plan_publishing_suspended_at' => 'datetime',
         ];
     }
 
@@ -73,6 +74,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function eventRequests(): HasMany
     {
         return $this->hasMany(EventRequest::class, 'customer_user_id');
+    }
+
+    /** Event plans this user owns (WP-6.1); private to them and the people they invite. @return HasMany<EventPlan, $this> */
+    public function eventPlans(): HasMany
+    {
+        return $this->hasMany(EventPlan::class, 'owner_user_id');
     }
 
     /** @return BelongsToMany<Supplier, $this> */

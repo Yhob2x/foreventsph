@@ -1,0 +1,247 @@
+<?php
+
+namespace App\Http\Resources\EventPlans;
+
+use App\Enums\EventPlanRole;
+use App\Enums\EventPlanVersionStatus;
+use App\Enums\InquiryStatus;
+use App\Models\EventPlan;
+use App\Models\EventPlanActivity;
+use App\Models\EventPlanBudgetItem;
+use App\Models\EventPlanInspiration;
+use App\Models\EventPlanMember;
+use App\Models\EventPlanMilestone;
+use App\Models\EventPlanSupplier;
+use App\Models\EventPlanTask;
+use App\Models\Supplier;
+use App\Models\SupplierCategory;
+use App\Models\SupplierInquiry;
+use App\Services\EventPlans\EventPlanSnapshot;
+use App\Support\LocalDate;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Collection;
+
+/**
+ * A whole plan as one of its people sees it. Viewers get the plan without what the planners spent, their quote
+ * notes, their notes on suppliers and the state of inquiries. Email addresses are for the owner only.
+ *
+ * @mixin EventPlan
+ */
+class EventPlanResource extends JsonResource
+{
+    public const WITH = [
+        'eventType', 'location', 'owner', 'members.user', 'tasks.supplierCategory', 'tasks.assignee', 'budgetItems.supplierCategory',
+        'milestones', 'planSuppliers.supplierCategory', 'inspirations', 'template', 'sourceTemplate',
+    ];
+
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        /** @var EventPlan $plan */
+        $plan = $this->resource;
+        $role = $plan->roleOf($request->user());
+        $canEdit = $role->canEdit();
+
+        return self::summary($plan, $role) + [
+            'description' => $plan->description,
+            'tasks' => $plan->tasks->map(fn (EventPlanTask $task) => [
+                'id' => $task->ulid,
+                'category' => $task->category,
+                'supplier_category' => self::category($task->supplierCategory),
+                'title' => $task->title,
+                'notes' => $task->notes,
+                'due_date' => $task->due_date?->toDateString(),
+                'follows_event_date' => $task->days_before !== null,
+                'assignee' => $task->assignee === null ? null : ['id' => $task->assignee->ulid, 'name' => $task->assignee->name],
+                'completed_at' => $task->completed_at?->toIso8601String(),
+            ])->all(),
+            'milestones' => $plan->milestones->map(fn (EventPlanMilestone $date) => [
+                'id' => $date->ulid,
+                'kind' => $date->kind->value,
+                'title' => $date->title,
+                'notes' => $date->notes,
+                'due_date' => $date->due_date?->toDateString(),
+                'follows_event_date' => $date->days_before !== null && ! $date->is_confirmed,
+                'is_confirmed' => $date->is_confirmed,
+                'completed_at' => $date->completed_at?->toIso8601String(),
+            ])->all(),
+            'budget' => self::budget($plan, $canEdit),
+            'suppliers' => self::suppliers($plan, $canEdit, $request),
+            'inspirations' => self::inspirations($plan),
+            'people' => self::people($plan, $role),
+            'activities' => $plan->activities()->with('user')->limit(20)->get()->map(fn (EventPlanActivity $entry) => [
+                'action' => $entry->action,
+                'subject' => $entry->subject,
+                'by' => $entry->user?->name,
+                'at' => $entry->created_at->toIso8601String(),
+            ])->all(),
+            'source' => $plan->source_version === null ? null : [
+                'title' => $plan->source_title,
+                'creator_name' => $plan->source_creator_name,
+                // A link only while the original can still be opened.
+                'slug' => $plan->sourceTemplate !== null && $plan->sourceTemplate->newQuery()->viewable()->whereKey($plan->source_template_id)->exists() ? $plan->sourceTemplate->slug : null,
+            ],
+        ];
+    }
+
+    /**
+     * What a plan card shows. Needs eventType, location, owner, members, tasks and template.
+     *
+     * @return array<string, mixed>
+     */
+    public static function summary(EventPlan $plan, EventPlanRole $role): array
+    {
+        $done = $plan->tasks->whereNotNull('completed_at')->count();
+        $total = $plan->tasks->count();
+
+        return [
+            'id' => $plan->ulid,
+            'title' => $plan->title,
+            'role' => $role->value,
+            'owner_name' => $plan->owner?->name,
+            'event_type' => ['slug' => $plan->eventType->slug, 'name' => $plan->eventType->name],
+            'theme' => $plan->theme,
+            'event_date' => $plan->event_date?->toDateString(),
+            'is_date_confirmed' => $plan->is_date_confirmed,
+            'days_left' => $plan->event_date === null ? null : (int) LocalDate::now()->startOfDay()->diffInDays($plan->event_date->copy()->shiftTimezone(LocalDate::TIMEZONE)),
+            'location' => $plan->location === null ? null : ['slug' => $plan->location->slug, 'name' => $plan->location->name],
+            'guest_count' => $plan->guest_count,
+            'budget_total' => $plan->budget_total,
+            'currency' => $plan->currency,
+            'progress' => ['done' => $done, 'total' => $total, 'percent' => $total === 0 ? 0 : intdiv($done * 100, $total)],
+            'publication' => ['state' => $plan->template === null ? 'private' : ($plan->template->hidden_at !== null ? 'hidden' : $plan->template->visibility->value)],
+            'updated_at' => $plan->updated_at->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed> the owner's view of what is published, waiting or refused */
+    public static function publication(EventPlan $plan): array
+    {
+        $template = $plan->template()->with('liveVersion')->first();
+        $latest = $template?->versions()->first();
+
+        return [
+            'state' => $template === null ? 'private' : ($template->hidden_at !== null ? 'hidden' : $template->visibility->value),
+            'slug' => $template?->live_version_id === null ? null : $template->slug,
+            'live_version' => $template?->liveVersion?->version,
+            'published_at' => $template?->liveVersion?->consented_at->toIso8601String(),
+            'review' => $latest === null || $latest->status === EventPlanVersionStatus::Unreviewed ? null : [
+                'version' => $latest->version,
+                'status' => $latest->status->value,
+                'submitted_at' => $latest->consented_at->toIso8601String(),
+                'reason' => $latest->status === EventPlanVersionStatus::Rejected ? $latest->review_reason : null,
+            ],
+            'copies' => $template?->copies_count ?? 0,
+            'views' => $template?->views_count ?? 0,
+            'suspended' => $plan->owner->plan_publishing_suspended_at !== null,
+        ];
+    }
+
+    /** @return array{slug: string, name: string}|null */
+    public static function category(?SupplierCategory $category): ?array
+    {
+        return $category === null ? null : ['slug' => $category->slug, 'name' => $category->name];
+    }
+
+    /** @return array<string, mixed> totals are exact decimals, added without floats */
+    private static function budget(EventPlan $plan, bool $canEdit): array
+    {
+        $sum = fn (string $column): string => $plan->budgetItems->reduce(fn (string $sum, EventPlanBudgetItem $item) => bcadd($sum, $item->{$column} ?? '0', 2), '0.00');
+        $planned = $sum('planned_amount');
+        $total = $plan->budget_total;
+        $budget = [
+            'items' => $plan->budgetItems->map(fn (EventPlanBudgetItem $item) => [
+                'id' => $item->ulid,
+                'name' => $item->name,
+                'supplier_category' => self::category($item->supplierCategory),
+                'planned_amount' => $item->planned_amount,
+            ] + ($canEdit ? [
+                'actual_amount' => $item->actual_amount,
+                'payment_status' => $item->payment_status->value,
+                'quote_notes' => $item->quote_notes,
+                'is_over' => $item->actual_amount !== null && $item->planned_amount !== null && bccomp($item->actual_amount, $item->planned_amount, 2) > 0,
+            ] : []))->all(),
+            'planned' => $planned,
+            'unplanned' => $total === null ? null : bcsub($total, $planned, 2),
+            'is_overplanned' => $total !== null && bccomp($planned, $total, 2) > 0,
+        ];
+        if ($canEdit) {
+            $actual = $sum('actual_amount');
+            $budget += [
+                'actual' => $actual,
+                'remaining' => $total === null ? null : bcsub($total, $actual, 2),
+                'is_overspent' => $total !== null && bccomp($actual, $total, 2) > 0,
+            ];
+        }
+
+        return $budget;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function suppliers(EventPlan $plan, bool $canEdit, Request $request): array
+    {
+        $ids = $plan->planSuppliers->pluck('supplier_id');
+        $cards = EventPlanSnapshot::supplierCards($ids->all(), $request);
+        $covering = $plan->location === null ? null : Supplier::query()->whereKey($ids)->matchingDiscovery(['location' => $plan->location->slug])->pluck('id');
+        // The latest inquiry sent from this plan, per supplier.
+        $inquiries = $canEdit ? $plan->inquiries()->whereIn('supplier_id', $ids)->orderBy('id')->get(['id', 'supplier_id', 'status', 'is_spam_flagged', 'created_at'])->keyBy('supplier_id') : collect();
+
+        return $plan->planSuppliers->map(function (EventPlanSupplier $row) use ($cards, $covering, $inquiries, $canEdit): array {
+            $inquiry = $inquiries->get($row->supplier_id);
+
+            return [
+                'id' => $row->ulid,
+                'category' => self::category($row->supplierCategory),
+                'status' => $row->status->value,
+                'is_from_copy' => $row->is_from_copy,
+                'available' => $cards->has($row->supplier_id),
+                'supplier' => $cards->get($row->supplier_id),
+                'serves_location' => $covering?->contains($row->supplier_id),
+            ] + ($canEdit ? ['notes' => $row->notes, 'inquiry' => $inquiry === null ? null : self::inquiry($inquiry)] : []);
+        })->all();
+    }
+
+    /** @return array{sent_at: string, status: string} */
+    private static function inquiry(SupplierInquiry $inquiry): array
+    {
+        return [
+            'sent_at' => $inquiry->created_at->toIso8601String(),
+            // Same rule as the customer's inquiry list: a flagged inquiry reads as just sent.
+            'status' => ($inquiry->is_spam_flagged ? InquiryStatus::New : $inquiry->status)->value,
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function inspirations(EventPlan $plan): array
+    {
+        /** @var Collection<int, array<string, mixed>> $photos */
+        $photos = EventPlanSnapshot::photos($plan->inspirations->pluck('portfolio_item_id')->filter()->all());
+
+        return $plan->inspirations->map(fn (EventPlanInspiration $entry) => [
+            'id' => $entry->ulid,
+            'title' => $entry->title,
+            'group' => $entry->group_name,
+            'notes' => $entry->notes,
+            'is_photo' => $entry->portfolio_item_id !== null,
+            'photo' => $photos->get($entry->portfolio_item_id), // null when the photo is no longer public
+        ])->all();
+    }
+
+    /** @return list<array<string, mixed>> the owner first, then members; open invites for the owner only */
+    private static function people(EventPlan $plan, EventPlanRole $role): array
+    {
+        $isOwner = $role === EventPlanRole::Owner;
+
+        return [
+            ['id' => null, 'user' => $plan->owner?->ulid, 'name' => $plan->owner?->name, 'role' => EventPlanRole::Owner->value, 'pending' => false],
+            ...$plan->members->filter(fn (EventPlanMember $m) => $m->user_id !== null || $isOwner)->map(fn (EventPlanMember $m) => [
+                'id' => $m->ulid,
+                'user' => $m->user?->ulid,
+                'name' => $m->user?->name,
+                'role' => $m->role->value,
+                'pending' => $m->user_id === null,
+            ] + ($isOwner && $m->user_id === null ? ['email' => $m->email, 'expired' => ! $m->isPending(), 'expires_at' => $m->expires_at?->toIso8601String()] : []))->values(),
+        ];
+    }
+}

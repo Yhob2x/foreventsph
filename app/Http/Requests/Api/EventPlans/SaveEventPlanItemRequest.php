@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Http\Requests\Api\EventPlans;
+
+use App\Enums\EventPlanMilestoneKind;
+use App\Enums\EventPlanPaymentStatus;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/** One row of a plan's checklist, budget, timeline or inspiration board, by the `{list}` in the address. */
+class SaveEventPlanItemRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true; // the controller checks EventPlanPolicy
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        $new = $this->isMethod('POST');
+        $required = $new ? 'required' : 'sometimes';
+        $notes = ['sometimes', 'nullable', 'string', 'max:2000'];
+        $date = ['sometimes', 'nullable', 'date_format:Y-m-d', 'after:2000-01-01', 'before:2100-01-01'];
+        $amount = ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'];
+        $category = ['sometimes', 'nullable', 'string', Rule::exists('supplier_categories', 'slug')->where('is_active', true)];
+        $completed = $new ? [] : ['completed' => ['sometimes', 'boolean']];
+
+        return match ($this->route('list')) {
+            'tasks' => [
+                'title' => [$required, 'string', 'max:150'],
+                'category' => [$required, 'string', 'max:60'],
+                'supplier_category' => $category,
+                'notes' => $notes,
+                'due_date' => $date,
+                'assignee' => ['sometimes', 'nullable', 'string', 'max:26'],
+            ] + $completed,
+            'budget-items' => [
+                'name' => [$required, 'string', 'max:100'],
+                'supplier_category' => $category,
+                'planned_amount' => $amount,
+                'actual_amount' => $amount,
+                'payment_status' => ['sometimes', Rule::enum(EventPlanPaymentStatus::class)],
+                'quote_notes' => $notes,
+            ],
+            'milestones' => [
+                'title' => [$required, 'string', 'max:150'],
+                'kind' => ['sometimes', Rule::enum(EventPlanMilestoneKind::class)],
+                'notes' => $notes,
+                'due_date' => $date,
+                'is_confirmed' => ['sometimes', 'boolean'],
+            ] + $completed,
+            'inspirations' => ($new ? ['photo' => ['nullable', 'string', 'max:26']] : []) + [
+                'title' => [$new ? 'required_without:photo' : 'sometimes', 'nullable', 'string', 'max:150'],
+                'group' => ['sometimes', 'nullable', 'string', 'max:60'],
+                'notes' => $notes,
+            ],
+        };
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'title.required' => 'Write a title.',
+            'title.required_without' => 'Write your idea.',
+            'category.required' => 'Choose a group.',
+            'name.required' => 'Write what this amount is for.',
+            '*.decimal' => 'Enter an amount in pesos with at most 2 decimals.',
+        ];
+    }
+}

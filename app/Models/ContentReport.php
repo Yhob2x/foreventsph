@@ -42,4 +42,10 @@ class ContentReport extends Model
     {
         return $this->belongsTo(InquiryMessage::class);
     }
+
+    /** @return BelongsTo<EventPlanTemplate, $this> */
+    public function eventPlanTemplate(): BelongsTo
+    {
+        return $this->belongsTo(EventPlanTemplate::class);
+    }
 }
