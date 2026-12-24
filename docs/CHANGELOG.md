@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - A password reset also closes open admin pages (branch `admin-reset-ends-sessions`)
+
+- After an admin's password reset, their other sessions could no longer load data or change anything, but could still open admin pages without data. Now those pages go to the sign-in page too.
+- Admins who are signed in when this is installed must sign in once more. Suppliers and customers stay signed in.
+- No migration and no build.
+
 ## 2026-12-25 - Remaining security audit findings (branch `audit-findings`)
 
 - **Pages only load code from this site and Google's sign-in script** (Content-Security-Policy). Photos, videos, HEIC conversion and Google sign-in work as before. A new outside source must be added in `SecurityHeaders`; every browser test fails when a page breaks the policy. Pages also give up the camera, microphone, location, payment and USB.
