@@ -27,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('account:purge-deleted')->daily()->withoutOverlapping();
         // Inquiries, event requests and deleted businesses whose retention period is over (O-09, BR-291).
         $schedule->command('retention:purge')->daily()->withoutOverlapping();
+        // Requests whose matching job failed or was lost (O-12, BR-161).
+        $schedule->command('event-requests:match --stuck')->hourly()->withoutOverlapping();
         $schedule->command('event-requests:expire')->daily()->withoutOverlapping();
         $schedule->command('proposals:expire')->daily()->withoutOverlapping();
         $schedule->command('subscriptions:advance')->hourly()->withoutOverlapping();
