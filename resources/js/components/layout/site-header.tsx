@@ -240,6 +240,7 @@ function SupplierAccount() {
         <Link href={photos} className={menuItem}>Manage photos</Link>
         <hr className="my-2 border-border" />
         <Link href="/account/saved" className={menuItem}>Saved</Link>
+        <Link href="/account/plans" className={menuItem}>My plans</Link>
         <Link href="/account/inquiries" className={menuItem}>My inquiries</Link>
         {me?.roles.includes('customer') && <Link href="/account/event-requests" className={menuItem}>Event requests</Link>}
         <Link href="/account/notifications" className={menuItem}>Notifications</Link>
@@ -259,6 +260,7 @@ function CustomerAccount({ name }: { name: string }) {
       <p className="truncate px-3 py-2 font-semibold">{name}</p>
       <hr className="my-2 border-border" />
       <Link href="/account/saved" className={menuItem}>Saved</Link>
+      <Link href="/account/plans" className={menuItem}>My plans</Link>
       <Link href="/account/inquiries" className={menuItem}>Inquiries</Link>
       <Link href="/account/event-requests" className={menuItem}>Event requests</Link>
       <Link href="/account/notifications" className={menuItem}>Notifications</Link>
@@ -310,6 +312,8 @@ export function SiteHeader() {
         <nav aria-label="Main navigation" className="hidden items-center gap-4 sm:flex">
           {/* Explore is Home since WP-2.2b; phones use the search icon, which keeps the bar inside 360 px. */}
           <Link href="/" onClick={startOver} aria-current={home ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
+          {/* From lg: below that the bar has no room for it; the account menu and the footer lead there too. */}
+          <Link href="/event-planner" aria-current={['/event-planner', '/event-plans'].some((path) => pathname.startsWith(path)) ? 'page' : undefined} className={`hidden lg:inline-flex ${navLink}`}>Event planner</Link>
           <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>About</Link>
         </nav>
         {/* Discovery pages have their own search bar with filters; a second one beside it only raises the question which to use. */}

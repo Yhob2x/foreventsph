@@ -52,6 +52,13 @@ export function AccountPage() {
           <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/inquiries">View inquiries</Link></Button>
         </div>
       </div>
+      <div className="mt-10 grid gap-3 border-t border-border pt-8">
+        <h2 className="text-xl font-semibold">My plans</h2>
+        <p className="text-muted-foreground">Your event plans, and plans other people invited you to.</p>
+        <div>
+          <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/plans">View plans</Link></Button>
+        </div>
+      </div>
       {me.roles.includes('customer') && (
         <div className="mt-10 grid gap-3 border-t border-border pt-8">
           <h2 className="text-xl font-semibold">Event requests</h2>

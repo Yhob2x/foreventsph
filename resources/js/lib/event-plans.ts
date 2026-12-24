@@ -1,0 +1,296 @@
+import { z } from 'zod'
+import { api, ensureCsrfCookie, toApiError } from '@/lib/api'
+import { supplierSchema } from '@/lib/public/discovery'
+
+/** Event planner (WP-6.1, API_DOCUMENTATION §5.26). Private plans, publishing, invites and published plans. */
+const named = z.object({ slug: z.string(), name: z.string() })
+const meta = z.object({ current_page: z.number(), last_page: z.number(), total: z.number() })
+const photoSchema = z.object({
+  id: z.string(),
+  url: z.string().nullable(),
+  srcset: z.string().nullable(),
+  alt_text: z.string().nullable(),
+  caption: z.string().nullable(),
+  supplier: named,
+})
+
+/** Mirror the enums of the same name in App\Enums. */
+export const planSupplierStatuses = ['suggested', 'shortlisted', 'contacted', 'quoted', 'selected', 'rejected', 'unavailable'] as const
+export const milestoneKinds = ['milestone', 'supplier_deadline', 'payment', 'follow_up'] as const
+export const paymentStatuses = ['unpaid', 'partial', 'paid'] as const
+const publicationState = z.enum(['private', 'unlisted', 'public', 'hidden'])
+
+const planSummarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  role: z.enum(['owner', 'editor', 'viewer']),
+  owner_name: z.string().nullable(),
+  event_type: named,
+  theme: z.string().nullable(),
+  event_date: z.string().nullable(),
+  is_date_confirmed: z.boolean(),
+  /** Negative once the event has passed. */
+  days_left: z.number().nullable(),
+  location: named.nullable(),
+  guest_count: z.number().nullable(),
+  budget_total: z.string().nullable(),
+  currency: z.string(),
+  progress: z.object({ done: z.number(), total: z.number(), percent: z.number() }),
+  publication: z.object({ state: publicationState }),
+  updated_at: z.string(),
+})
+
+const taskSchema = z.object({
+  id: z.string(),
+  category: z.string(),
+  supplier_category: named.nullable(),
+  title: z.string(),
+  notes: z.string().nullable(),
+  due_date: z.string().nullable(),
+  /** The date moves with the event date until someone sets it by hand. */
+  follows_event_date: z.boolean(),
+  assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
+  completed_at: z.string().nullable(),
+})
+const milestoneSchema = z.object({
+  id: z.string(),
+  kind: z.enum(milestoneKinds),
+  title: z.string(),
+  notes: z.string().nullable(),
+  due_date: z.string().nullable(),
+  follows_event_date: z.boolean(),
+  /** false: an estimated date. */
+  is_confirmed: z.boolean(),
+  completed_at: z.string().nullable(),
+})
+/** The optional fields are for the owner and editors; the server leaves them out for viewers. */
+const budgetItemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  supplier_category: named.nullable(),
+  planned_amount: z.string().nullable(),
+  actual_amount: z.string().nullable().optional(),
+  payment_status: z.enum(paymentStatuses).optional(),
+  quote_notes: z.string().nullable().optional(),
+  is_over: z.boolean().optional(),
+})
+const planSupplierSchema = z.object({
+  id: z.string(),
+  category: named.nullable(),
+  status: z.enum(planSupplierStatuses),
+  is_from_copy: z.boolean(),
+  /** false: no longer public on foreventsPh; `supplier` is null then. */
+  available: z.boolean(),
+  supplier: supplierSchema.nullable(),
+  /** null while the plan has no town. */
+  serves_location: z.boolean().nullable(),
+  notes: z.string().nullable().optional(),
+  inquiry: z.object({ sent_at: z.string(), status: z.string() }).nullable().optional(),
+})
+const inspirationSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  group: z.string().nullable(),
+  notes: z.string().nullable(),
+  is_photo: z.boolean(),
+  /** null for an idea in words, and for a photo that is no longer public. */
+  photo: photoSchema.nullable(),
+})
+const personSchema = z.object({
+  /** null for the owner. */
+  id: z.string().nullable(),
+  user: z.string().nullable(),
+  name: z.string().nullable(),
+  role: z.enum(['owner', 'editor', 'viewer']),
+  pending: z.boolean(),
+  email: z.string().optional(),
+  expired: z.boolean().optional(),
+  expires_at: z.string().nullable().optional(),
+})
+
+const planSchema = planSummarySchema.extend({
+  description: z.string().nullable(),
+  tasks: z.array(taskSchema),
+  milestones: z.array(milestoneSchema),
+  budget: z.object({
+    items: z.array(budgetItemSchema),
+    planned: z.string(),
+    unplanned: z.string().nullable(),
+    is_overplanned: z.boolean(),
+    actual: z.string().optional(),
+    remaining: z.string().nullable().optional(),
+    is_overspent: z.boolean().optional(),
+  }),
+  suppliers: z.array(planSupplierSchema),
+  inspirations: z.array(inspirationSchema),
+  people: z.array(personSchema),
+  activities: z.array(z.object({ action: z.string(), subject: z.string().nullable(), by: z.string().nullable(), at: z.string() })),
+  source: z.object({ title: z.string().nullable(), creator_name: z.string().nullable(), slug: z.string().nullable() }).nullable(),
+})
+const planIndexSchema = z.object({ data: z.array(planSummarySchema), meta: meta.extend({ max: z.number() }) })
+
+const publicationSchema = z.object({
+  state: publicationState,
+  slug: z.string().nullable(),
+  live_version: z.number().nullable(),
+  published_at: z.string().nullable(),
+  review: z.object({ version: z.number(), status: z.enum(['pending', 'approved', 'rejected', 'withdrawn']), submitted_at: z.string(), reason: z.string().nullable() }).nullable(),
+  copies: z.number(),
+  views: z.number(),
+  suspended: z.boolean(),
+})
+
+/** What a published version shows: the public page, the owner's preview and the admin's review use the same shape. */
+export const planContentSchema = z.object({
+  title: z.string(),
+  creator_name: z.string(),
+  theme: z.string().nullable(),
+  description: z.string().nullable(),
+  guest_count: z.number().nullable(),
+  budget_total: z.string().nullable(),
+  currency: z.string(),
+  cover: photoSchema.nullable(),
+  tasks: z.array(z.object({ category: z.string(), title: z.string(), supplier_category: named.nullable(), days_before: z.number().nullable() })),
+  milestones: z.array(z.object({ kind: z.string(), title: z.string(), days_before: z.number().nullable() })),
+  budget_items: z.array(z.object({ name: z.string(), supplier_category: named.nullable(), planned_amount: z.string().nullable() })),
+  suppliers: z.array(z.object({ category: named.nullable(), available: z.boolean(), supplier: supplierSchema.nullable() })),
+  inspirations: z.array(z.object({ title: z.string().nullable(), group: z.string().nullable(), photo: photoSchema.nullable() })),
+})
+export const publishedPlanCardSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  theme: z.string().nullable(),
+  creator_name: z.string(),
+  event_type: named,
+  location: named.nullable(),
+  guest_count: z.number().nullable(),
+  budget_total: z.string().nullable(),
+  currency: z.string(),
+  supplier_category_count: z.number(),
+  copies: z.number(),
+  is_listed: z.boolean(),
+  published_at: z.string().nullable(),
+  cover: photoSchema.nullable(),
+})
+const publishedPlanSchema = publishedPlanCardSchema.extend(planContentSchema.shape)
+const previewSchema = planContentSchema.extend({ event_type: named, location: named.nullable() })
+
+const recommendationsSchema = z.object({
+  data: z.array(z.object({
+    category: named,
+    suggestions: z.array(z.object({ score: z.number(), reasons: z.array(z.string()), supplier: supplierSchema })),
+    more: z.boolean(),
+    sponsored: z.array(z.object({ label: z.string(), supplier: supplierSchema })),
+  })),
+  open_categories: z.array(named),
+})
+const inviteSchema = z.object({ plan: z.string(), owner_name: z.string().nullable(), role: z.enum(['editor', 'viewer']), email_hint: z.string(), usable: z.boolean() })
+
+export type PlanSummary = z.infer<typeof planSummarySchema>
+export type Plan = z.infer<typeof planSchema>
+export type PlanTask = z.infer<typeof taskSchema>
+export type PlanMilestone = z.infer<typeof milestoneSchema>
+export type PlanBudgetItem = z.infer<typeof budgetItemSchema>
+export type PlanSupplier = z.infer<typeof planSupplierSchema>
+export type PlanInspiration = z.infer<typeof inspirationSchema>
+export type PlanPerson = z.infer<typeof personSchema>
+export type PlanPublication = z.infer<typeof publicationSchema>
+export type PlanPhoto = z.infer<typeof photoSchema>
+export type PlanContent = z.infer<typeof planContentSchema>
+export type PlanPreview = z.infer<typeof previewSchema>
+export type PublishedPlan = z.infer<typeof publishedPlanSchema>
+export type PublishedPlanCard = z.infer<typeof publishedPlanCardSchema>
+export type PlanRecommendations = z.infer<typeof recommendationsSchema>
+export type PlanInvite = z.infer<typeof inviteSchema>
+export type PlanSupplierStatus = (typeof planSupplierStatuses)[number]
+export type PlanList = 'tasks' | 'budget-items' | 'milestones' | 'inspirations'
+
+/** Amounts are strings with at most 2 decimals, so nothing is rounded on the way. */
+export type PlanDetails = {
+  title: string
+  event_type: string
+  theme: string | null
+  description: string | null
+  event_date: string | null
+  is_date_confirmed: boolean
+  location: string | null
+  guest_count: number | null
+  budget_total: string | null
+}
+export type PlanItemInput = {
+  tasks: Partial<{ title: string; category: string; supplier_category: string | null; notes: string | null; due_date: string | null; assignee: string | null; completed: boolean }>
+  'budget-items': Partial<{ name: string; supplier_category: string | null; planned_amount: string | null; actual_amount: string | null; payment_status: (typeof paymentStatuses)[number]; quote_notes: string | null }>
+  milestones: Partial<{ title: string; kind: (typeof milestoneKinds)[number]; notes: string | null; due_date: string | null; is_confirmed: boolean; completed: boolean }>
+  inspirations: Partial<{ photo: string; title: string | null; group: string | null; notes: string | null }>
+}
+export type PublishChoices = { creator_name: string; include_budget: boolean; include_suppliers: boolean; include_inspiration: boolean; cover?: string | null }
+export type CopyPlanInput = { request_key: string; title: string } & Partial<Pick<PlanDetails, 'event_date' | 'location' | 'guest_count' | 'budget_total'>>
+export type PublishedPlanFilters = { q?: string; event_type?: string; location?: string; max_budget?: string; min_guests?: string; max_guests?: string; sort?: 'newest' | 'most_copied'; page?: number }
+
+export const eventPlanKeys = {
+  mine: ['me', 'event-plans'] as const,
+  list: (page: number) => ['me', 'event-plans', 'list', page] as const,
+  plan: (id: string) => ['me', 'event-plans', 'plan', id] as const,
+  publication: (id: string) => ['me', 'event-plans', 'plan', id, 'publication'] as const,
+  /** Under the plan's key, so a changed plan also gets fresh suggestions. */
+  recommendations: (id: string, category?: string, page = 1) => ['me', 'event-plans', 'plan', id, 'recommendations', category ?? '', page] as const,
+  published: (filters: PublishedPlanFilters) => ['event-plans', filters] as const,
+  publishedPlan: (slug: string) => ['event-plans', 'one', slug] as const,
+  invite: (token: string) => ['event-plan-invite', token] as const,
+}
+
+const wrapped = <T extends z.ZodType>(schema: T) => z.object({ data: schema })
+const nothing = z.unknown()
+
+async function call<T extends z.ZodType>(schema: T, method: 'get' | 'post' | 'patch' | 'put' | 'delete', url: string, data?: unknown, params?: unknown): Promise<z.output<T>> {
+  try {
+    if (method !== 'get') await ensureCsrfCookie()
+    return schema.parse((await api.request({ method, url, data, params })).data)
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+const plan = async (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, data?: unknown): Promise<Plan> => (await call(wrapped(planSchema), method, `/me/event-plans${path}`, data)).data
+const at = (...parts: string[]) => parts.map(part => `/${encodeURIComponent(part)}`).join('')
+
+export const listMyPlans = (page = 1) => call(planIndexSchema, 'get', '/me/event-plans', undefined, { page })
+export const getPlan = (id: string) => plan('get', at(id))
+/** The same request_key always answers with the same plan, so a retry never makes a second one. */
+export const createPlan = (input: { request_key: string; title: string; event_type: string } & Partial<PlanDetails>) => plan('post', '', input)
+export const updatePlan = (id: string, input: Partial<PlanDetails>) => plan('patch', at(id), input)
+export const deletePlan = async (id: string): Promise<void> => { await call(nothing, 'delete', `/me/event-plans${at(id)}`) }
+
+export const addPlanItem = <L extends PlanList>(id: string, list: L, input: PlanItemInput[L]) => plan('post', at(id, list), input)
+export const updatePlanItem = <L extends PlanList>(id: string, list: L, item: string, input: PlanItemInput[L]) => plan('patch', at(id, list, item), input)
+export const removePlanItem = (id: string, list: PlanList, item: string) => plan('delete', at(id, list, item))
+/** `ids`: every item of the list, in the new order. */
+export const reorderPlanItems = (id: string, list: PlanList, ids: string[]) => plan('put', at(id, list, 'order'), { ids })
+
+export const addPlanSupplier = (id: string, input: { supplier: string; category?: string; replaces?: string }) => plan('post', at(id, 'suppliers'), input)
+export const updatePlanSupplier = (id: string, row: string, input: { status?: PlanSupplierStatus; notes?: string | null }) => plan('patch', at(id, 'suppliers', row), input)
+export const removePlanSupplier = (id: string, row: string) => plan('delete', at(id, 'suppliers', row))
+export const getPlanRecommendations = (id: string, category?: string, page = 1) =>
+  call(recommendationsSchema, 'get', `/me/event-plans${at(id)}/recommendations`, undefined, category ? { category, page } : {})
+
+/** The link is in this answer only; it cannot be shown again. */
+export const invitePlanMember = (id: string, input: { email: string; role: 'editor' | 'viewer' }) =>
+  call(z.object({ data: planSchema, invite_url: z.string() }), 'post', `/me/event-plans${at(id)}/invites`, input)
+export const updatePlanMember = (id: string, member: string, role: 'editor' | 'viewer') => plan('patch', at(id, 'members', member), { role })
+export const removePlanMember = (id: string, member: string) => plan('delete', at(id, 'members', member))
+export const leavePlan = async (id: string): Promise<void> => { await call(nothing, 'post', `/me/event-plans${at(id)}/leave`) }
+
+const publication = async (method: 'get' | 'post' | 'delete', id: string, data?: unknown): Promise<PlanPublication> => (await call(wrapped(publicationSchema), method, `/me/event-plans${at(id)}/publication`, data)).data
+export const getPlanPublication = (id: string) => publication('get', id)
+export const previewPlan = async (id: string, choices: PublishChoices): Promise<PlanPreview> => (await call(wrapped(previewSchema), 'post', `/me/event-plans${at(id)}/publication/preview`, choices)).data
+export const publishPlan = (id: string, input: PublishChoices & { visibility: 'unlisted' | 'public'; consent: true }) => publication('post', id, input)
+export const unpublishPlan = (id: string) => publication('delete', id)
+
+export const getPlanInvite = async (token: string): Promise<PlanInvite> => (await call(wrapped(inviteSchema), 'get', `/event-plan-invites${at(token)}`)).data
+/** @returns the id of the plan that was joined */
+export const acceptPlanInvite = async (token: string): Promise<string> => (await call(wrapped(z.object({ plan: z.string() })), 'post', `/event-plan-invites${at(token)}/accept`)).data.plan
+
+export const listPublishedPlans = (filters: PublishedPlanFilters) =>
+  call(z.object({ data: z.array(publishedPlanCardSchema), meta: meta.extend({ per_page: z.number() }) }), 'get', '/event-plans', undefined, Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== '')))
+export const getPublishedPlan = async (slug: string): Promise<PublishedPlan> => (await call(wrapped(publishedPlanSchema), 'get', `/event-plans${at(slug)}`)).data
+export const recordPlanView = async (slug: string): Promise<void> => { await call(nothing, 'post', `/event-plans${at(slug)}/views`) }
+export const copyPublishedPlan = async (slug: string, input: CopyPlanInput): Promise<Plan> => (await call(wrapped(planSchema), 'post', `/event-plans${at(slug)}/copy`, input)).data
