@@ -6,6 +6,7 @@ use App\Enums\LocationType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateLocationRequest;
 use App\Http\Resources\Taxonomy\AdminLocationResource;
+use App\Jobs\ApplyServiceAreaCaps;
 use App\Models\Location;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Http\Request;
@@ -58,6 +59,9 @@ class LocationController extends Controller
                 ]);
             }
         });
+        if ($location->wasChanged('is_active')) {
+            ApplyServiceAreaCaps::dispatch($location->id);
+        }
 
         return new AdminLocationResource($location->load('parent')->loadCount(['suppliers', 'suppliersOnlyHere']));
     }

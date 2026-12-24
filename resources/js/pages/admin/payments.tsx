@@ -363,7 +363,7 @@ function SubscriptionsSection({ onDone }: { onDone: (message: string) => void })
         key={open?.action === 'change' ? `change-${open.subscription.id}` : 'no-change'}
         open={open?.action === 'change'}
         title="Change plan"
-        description={<>{who}Starts now and keeps the same end date. The supplier is told and not charged, and no money is refunded.</>}
+        description={<>{who}Starts now and keeps the same end date. The supplier is told and not charged, and no money is refunded. On a smaller plan, photos and service areas over its limits are hidden, and extra editors can only view.</>}
         fieldLabel="New plan"
         options={open ? others(open.subscription).map((plan) => ({ value: plan.code, label: plan.name })) : []}
         initial={(open && others(open.subscription)[0]?.code) ?? ''}
@@ -376,7 +376,7 @@ function SubscriptionsSection({ onDone }: { onDone: (message: string) => void })
       <ReasonDialog
         open={open?.action === 'end'}
         title="End plan now"
-        description={<>{who}The business goes back to the free plan at once and the supplier is told. Photos over the free limit are hidden. No money is refunded.</>}
+        description={<>{who}The business goes back to the free plan at once and the supplier is told. Photos and service areas over the free limits are hidden, and extra editors can only view. No money is refunded.</>}
         label="Reason"
         confirmLabel="End plan now"
         destructive

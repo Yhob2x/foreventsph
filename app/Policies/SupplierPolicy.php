@@ -5,6 +5,8 @@ namespace App\Policies;
 use App\Enums\SupplierMemberRole;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
+use App\Services\Suppliers\SupplierTeamService;
 use Illuminate\Auth\Access\Response;
 
 /**
@@ -17,9 +19,12 @@ use Illuminate\Auth\Access\Response;
  *   transfer, the team activity log and verification evidence (SupplierVerificationService).
  * - editor (legacy `staff`): `view` and `update` only — profile (not its name, link and contact
  *   details, BR-030), portfolio, services and packages, Promo Studio, inquiries, leads and proposals.
+ *   An editor over the plan's team size has `view` only (BR-032).
  */
 class SupplierPolicy
 {
+    public function __construct(private readonly SupplierTeamService $team, private readonly EntitlementService $entitlements) {}
+
     public function view(User $user, Supplier $supplier): Response
     {
         return $this->role($user, $supplier) !== null ? Response::allow() : Response::denyAsNotFound();
@@ -27,7 +32,22 @@ class SupplierPolicy
 
     public function update(User $user, Supplier $supplier): Response
     {
-        return $this->view($user, $supplier);
+        $readOnly = $this->readOnly($user, $supplier);
+        // This read came before the supplier row lock: the write that follows must look the plan up again under it.
+        $this->entitlements->flush();
+
+        return match (true) {
+            $this->role($user, $supplier) === null => Response::denyAsNotFound(),
+            $readOnly => Response::deny('You can only view this business: its plan has no room for more editors. Ask the owner to make room.'),
+            default => Response::allow(),
+        };
+    }
+
+    public function readOnly(User $user, Supplier $supplier): bool
+    {
+        $role = $this->role($user, $supplier);
+
+        return $role !== null && $role !== SupplierMemberRole::Owner && in_array($user->id, $this->team->readOnlyIds($supplier), true);
     }
 
     /** Who the business is and where its customers are sent (BR-030): SupplierProfileService::OWNER_FIELDS. */

@@ -43,6 +43,25 @@ class SupplierTeamService
     }
 
     /**
+     * Editors over the plan's team size (BR-032): they keep their place and can look, but not change anything. Owners
+     * and the editors who joined first keep working; the rest return when the plan or the team makes room.
+     *
+     * @return list<int> user ids
+     */
+    public function readOnlyIds(Supplier $supplier): array
+    {
+        $max = $this->entitlements->limit($supplier, 'team.max_members');
+        if ($max === null) {
+            return [];
+        }
+        [$owners, $editors] = $supplier->members()->wherePivotNotNull('accepted_at')
+            ->orderBy('supplier_users.accepted_at')->orderBy('supplier_users.id')->get()
+            ->partition(fn (User $member) => $member->pivot->role === SupplierMemberRole::Owner);
+
+        return $editors->slice(max(0, $max - $owners->count()))->pluck('id')->values()->all();
+    }
+
+    /**
      * Creates an invite, or gives a pending invite for the same email a new link (only the hash
      * is stored, so a lost link cannot be shown again). Returns the invite and its plain token.
      *

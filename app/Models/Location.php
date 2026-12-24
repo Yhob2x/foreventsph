@@ -48,16 +48,18 @@ class Location extends Model
         $query->where('is_active', true);
     }
 
-    /** Suppliers that list this place as a service area. @return BelongsToMany<Supplier, $this> */
+    /** Suppliers that serve this place within their plan's limit (BR-062). @return BelongsToMany<Supplier, $this> */
     public function suppliers(): BelongsToMany
     {
-        return $this->belongsToMany(Supplier::class, 'supplier_service_areas');
+        return $this->belongsToMany(Supplier::class, 'supplier_service_areas')->wherePivot('hidden_by_plan', false);
     }
 
     /** Public suppliers with one active place: hiding this one takes them offline (Supplier::scopePubliclyEligible). @return BelongsToMany<Supplier, $this> */
     public function suppliersOnlyHere(): BelongsToMany
     {
         return $this->suppliers()->publiclyEligible()
-            ->whereHas('serviceAreas', fn (Builder $q) => $q->where('locations.is_active', true), '=', 1);
+            ->whereHas('serviceAreas', fn (Builder $q) => $q->where('locations.is_active', true), '=', 1)
+            // An open place hidden by the plan takes the free spot (App\Jobs\ApplyServiceAreaCaps).
+            ->whereDoesntHave('allServiceAreas', fn (Builder $q) => $q->where('locations.is_active', true)->where('supplier_service_areas.hidden_by_plan', true));
     }
 }

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\LocationType;
+use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
@@ -141,6 +143,75 @@ class LeadRulesTest extends TestCase
         $this->actingAs($owner)->getJson($url)->assertOk()->assertJsonPath('meta.needs_verification', true);
         $this->setting('matching_require_verified', false);
         $this->getJson($url)->assertOk()->assertJsonPath('meta.needs_verification', false);
+    }
+
+    /** BR-062, integrity audit O-04: closed places give up their spot, the base town comes first, and a hidden town gets no leads. */
+    public function test_a_place_over_the_plans_limit_gets_no_requests_and_an_admin_closing_a_place_chooses_again(): void
+    {
+        [$ilog, $cauayan] = array_map(fn (string $name) => Location::create(['name' => $name, 'slug' => strtolower($name), 'type' => LocationType::City, 'is_active' => true,
+            'psgc_code' => $name === 'Ilog' ? '9910000004' : '9910000005', 'parent_id' => $this->province->id, 'province_id' => $this->province->id]), ['Ilog', 'Cauayan']);
+        $supplier = $this->supplier('Lens', [], ['photography'], [$ilog->id, $cauayan->id, $this->otherTown->id, $this->town->id]);
+        $owner = $this->member($supplier, 'lens@example.test');
+        $supplier->applyServiceAreaCap(3); // the Free plan
+        $shown = fn (): array => $supplier->serviceAreas()->orderBy('slug')->pluck('slug')->all();
+
+        $this->assertSame(['cauayan', 'himamaylan', 'ilog'], $shown());
+        $this->assertSame([], $this->recipients($this->submit())); // from Kabankalan
+
+        $admin = $this->user('admin', 'admin@example.test');
+        $as = function (User $user): self {
+            $this->app['auth']->forgetGuards();
+            $this->flushSession();
+
+            return $this->actingAs($user);
+        };
+        $as($admin)->patchJson('/api/v1/admin/locations/ilog', ['is_active' => false])->assertOk();
+        $this->assertSame(['cauayan', 'himamaylan', 'kabankalan-city'], $shown());
+        $as($this->customer);
+        $this->assertSame(['Lens'], $this->recipients($this->submit(['event_date' => now()->addMonths(3)->toDateString()])));
+
+        // Open again, Ilog was added first; the base town still goes before it.
+        $as($owner)->patchJson("/api/v1/supplier/businesses/{$supplier->ulid}", ['base_location' => 'kabankalan-city'])->assertOk();
+        $as($admin)->patchJson('/api/v1/admin/locations/ilog', ['is_active' => true])->assertOk();
+        $this->assertSame(['cauayan', 'ilog', 'kabankalan-city'], $shown());
+
+        // A new base town takes its place at once.
+        $as($owner)->patchJson("/api/v1/supplier/businesses/{$supplier->ulid}", ['base_location' => 'himamaylan'])->assertOk();
+        $this->assertSame(['cauayan', 'himamaylan', 'ilog'], $shown());
+    }
+
+    /** BR-032: looking changes nothing for the people who can answer, and no write goes through. */
+    public function test_a_view_only_editor_leaves_leads_and_messages_unread_and_cannot_write(): void
+    {
+        $supplier = $this->supplier('Lens');
+        $owner = $this->member($supplier, 'lens@example.test');
+        $editor = $this->user('supplier', 'editor@example.test');
+        $supplier->members()->attach($editor->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]); // the Free plan has room for the owner only
+        $this->submit();
+        $lead = LeadDistribution::sole();
+        $id = $this->actingAs($this->customer)->postJson("/api/v1/suppliers/{$supplier->slug}/inquiries", ['contact_name' => 'Bea', 'message' => 'Hello', 'consent' => true])->assertCreated()->json('data.id');
+        $this->postJson("/api/v1/me/inquiries/{$id}/messages", ['body' => 'Are you free?'])->assertCreated();
+        $unread = fn (): int => DB::table('inquiry_messages')->whereNull('read_at')->count();
+        $base = "/api/v1/supplier/businesses/{$supplier->ulid}";
+
+        $this->actingAs($editor)->getJson("{$base}/leads/{$lead->ulid}")->assertOk()->assertJsonPath('data.status', 'delivered');
+        $this->getJson("{$base}/inquiries/{$id}/messages")->assertOk()->assertJsonCount(1, 'data');
+        $this->assertSame(1, $unread());
+        foreach ([
+            ['PATCH', "/inquiries/{$id}"], ['POST', "/inquiries/{$id}/messages"], ['POST', "/leads/{$lead->ulid}/decline"], ['PUT', "/leads/{$lead->ulid}/proposal"],
+            ['POST', "/leads/{$lead->ulid}/proposal/send"], ['PATCH', ''], ['PUT', '/categories'], ['PUT', '/event-types'], ['PUT', '/attributes'], ['POST', '/services'],
+            ['POST', '/packages'], ['PATCH', '/portfolio/reorder'], ['POST', '/albums'], ['POST', '/promo/designs'],
+        ] as [$method, $path]) {
+            $status = $this->json($method, $base.$path, [
+                'status' => 'viewed', 'body' => 'Yes', 'tagline' => 'X', 'name' => 'X', 'categories' => ['photography'], 'event_types' => [], 'attributes' => [], 'items' => [], 'price_type' => 'contact',
+            ])->status();
+            $this->assertContains($status, [403, 422], "{$method} {$path}"); // 422: the form check comes before the policy
+        }
+        $this->assertSame(0, DB::table('supplier_services')->count() + DB::table('portfolio_albums')->count() + DB::table('supplier_proposals')->count());
+
+        $this->actingAs($owner)->getJson("{$base}/inquiries/{$id}/messages")->assertOk();
+        $this->assertSame(0, $unread());
+        $this->getJson("{$base}/leads/{$lead->ulid}")->assertOk()->assertJsonPath('data.status', 'viewed');
     }
 
     public function test_an_answer_in_messages_counts_as_a_response_and_spam_can_be_closed_quietly(): void

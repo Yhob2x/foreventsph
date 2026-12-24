@@ -30,7 +30,7 @@ class SupplierBusinessResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        $this->resource->loadMissing(['logo', 'cover', 'baseLocation', 'categories', 'serviceAreas.parent', 'eventTypes']);
+        $this->resource->loadMissing(['logo', 'cover', 'baseLocation', 'categories', 'allServiceAreas.parent', 'eventTypes']);
 
         return [
             'id' => $this->ulid,
@@ -66,12 +66,13 @@ class SupplierBusinessResource extends JsonResource
                     'is_active' => $category->is_active,
                     'presentation' => $category->presentation?->value ?? 'gallery',
                 ]),
-            'service_areas' => $this->serviceAreas->sortBy('name')->values()->map(fn ($location) => [
+            'service_areas' => $this->allServiceAreas->sortBy('name')->values()->map(fn ($location) => [
                 'slug' => $location->slug,
                 'name' => $location->name,
                 'type' => $location->type->value,
                 'province' => $location->parent?->name,
                 'is_active' => $location->is_active,
+                'hidden_by_plan' => (bool) $location->pivot->hidden_by_plan,
             ]),
             'event_types' => $this->eventTypes->sortBy('sort_order')->values()->map(fn ($eventType) => [
                 'slug' => $eventType->slug,

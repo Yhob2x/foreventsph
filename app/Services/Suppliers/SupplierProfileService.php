@@ -136,6 +136,9 @@ class SupplierProfileService
                     'slug' => $newSlug !== $oldSlug ? ['before' => $oldSlug, 'after' => $newSlug] : null,
                 ]);
                 // Only a real change counts as activity: an empty save must not refresh last_activity_at.
+                if (in_array('base_location_id', $changed, true)) {
+                    $supplier->applyServiceAreaCap($this->entitlements->limit($supplier, 'service_areas.max')); // the base town stays first
+                }
                 $this->completeness->refresh($supplier);
                 $this->verifications->recheckAfterEdit($supplier, $user, $verifiedAs);
             }
@@ -228,13 +231,18 @@ class SupplierProfileService
             // Row lock: the limit check and the write happen as one step.
             Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->first();
 
-            // After a downgrade the saved areas over the limit stay; only adding new ones is refused.
+            // After a downgrade the saved areas over the limit stay, hidden (BR-062); only adding new ones is refused.
             $max = $this->entitlements->limit($supplier, 'service_areas.max');
-            if ($max !== null && count($slugs) > $max && $ids->diff($supplier->serviceAreas()->pluck('locations.id'))->isNotEmpty()) {
+            if ($max !== null && count($slugs) > $max && $ids->diff($supplier->allServiceAreas()->pluck('locations.id'))->isNotEmpty()) {
                 $this->fail('service_areas', "Your current plan allows up to {$max} service areas.");
             }
 
-            return $this->replace($supplier, $user, 'service_areas', fn () => array_filter($supplier->serviceAreas()->sync($ids->all())) !== [], $slugs);
+            return $this->replace($supplier, $user, 'service_areas', function () use ($supplier, $ids, $max) {
+                $changed = array_filter($supplier->allServiceAreas()->sync($ids->all())) !== [];
+                $supplier->applyServiceAreaCap($max); // removing one can bring a hidden one back
+
+                return $changed;
+            }, $slugs);
         });
     }
 

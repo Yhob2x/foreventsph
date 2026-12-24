@@ -8,6 +8,7 @@ const memberSchema = z.object({
   role: z.enum(['owner', 'editor']),
   joined_at: z.string().nullable(),
   is_you: z.boolean(),
+  read_only: z.boolean().optional(),
 })
 
 const inviteSchema = z.object({

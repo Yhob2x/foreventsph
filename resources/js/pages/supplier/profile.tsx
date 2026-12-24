@@ -177,7 +177,12 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           <AddRow icon={<MapPinIcon />} label="Add base location" onClick={() => edit('contact')} />
         )}
         {data.service_areas.length ? (
-          <InfoRow icon={<NavigationArrowIcon />}>Serves {data.service_areas.map((a) => a.name).join(', ')}</InfoRow>
+          <InfoRow icon={<NavigationArrowIcon />}>
+            Serves {data.service_areas.filter((a) => !a.hidden_by_plan).map((a) => a.name).join(', ')}
+            {data.service_areas.some((a) => a.hidden_by_plan) && (
+              <span className="block text-muted-foreground">Hidden by your plan: {data.service_areas.filter((a) => a.hidden_by_plan).map((a) => a.name).join(', ')}</span>
+            )}
+          </InfoRow>
         ) : (
           <AddRow icon={<NavigationArrowIcon />} label="Add service areas" onClick={() => edit('service-areas')} />
         )}
@@ -368,10 +373,14 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               businessId={data.id}
               kind="service-areas"
               title="Service areas"
-              description="Where you take bookings. Choosing a province covers every town in it."
+              description={`Where you take bookings. Choosing a province covers every town in it.${data.service_areas.some((a) => a.hidden_by_plan)
+                ? ' You have more places than your plan allows. Customers do not find you in the hidden ones. Untick the places you do not need, and the others take their spot.' : ''}`}
               options={places.data
                 .filter((p) => p.type === 'province' || p.type === 'city' || p.type === 'municipality')
-                .map((p) => ({ slug: p.slug, label: p.name, hint: p.type === 'province' ? 'whole province' : p.parent?.name }))}
+                .map((p) => ({
+                  slug: p.slug, label: p.name,
+                  hint: [p.type === 'province' ? 'whole province' : p.parent?.name, data.service_areas.some((a) => a.slug === p.slug && a.hidden_by_plan) && 'hidden by your plan'].filter(Boolean).join(' · '),
+                }))}
               initial={data.service_areas.map((a) => a.slug)}
               max={entitlements.data?.limits.service_areas.max ?? null}
               maxReason={entitlements.data?.plan.name ? `${entitlements.data.plan.name} plan limit` : undefined}

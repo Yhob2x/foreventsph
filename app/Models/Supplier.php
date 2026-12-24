@@ -274,10 +274,31 @@ class Supplier extends Model
         return $this->belongsToMany(EventType::class, 'supplier_event_types')->withTimestamps();
     }
 
-    /** @return BelongsToMany<Location, $this> */
+    /** The places that count: search, matching, rankings and the public profile. @return BelongsToMany<Location, $this> */
     public function serviceAreas(): BelongsToMany
     {
-        return $this->belongsToMany(Location::class, 'supplier_service_areas')->withTimestamps();
+        return $this->allServiceAreas()->wherePivot('hidden_by_plan', false);
+    }
+
+    /** Also the saved places over the plan's limit (BR-062), for the supplier's own editor. @return BelongsToMany<Location, $this> */
+    public function allServiceAreas(): BelongsToMany
+    {
+        return $this->belongsToMany(Location::class, 'supplier_service_areas')->withPivot('id', 'hidden_by_plan')->withTimestamps();
+    }
+
+    /**
+     * After the plan or the list changes (BR-062): the first $max places count and the rest are hidden, not deleted.
+     * Open places come first, then the base town, then the order they were added. Call under the supplier row lock.
+     */
+    public function applyServiceAreaCap(?int $max): void
+    {
+        $ids = $this->allServiceAreas()->orderByPivot('id')->get()
+            ->sortBy(fn (Location $place) => [! $place->is_active, $place->id !== $this->base_location_id])->pluck('id');
+        $keep = $ids->take($max ?? $ids->count());
+        foreach ([[$keep, false], [$ids->diff($keep), true]] as [$places, $hidden]) {
+            $this->allServiceAreas()->newPivotQuery()->whereIn('location_id', $places)->where('hidden_by_plan', ! $hidden)->update(['hidden_by_plan' => $hidden]);
+        }
+        $this->unsetRelation('serviceAreas')->unsetRelation('allServiceAreas');
     }
 
     /** @return HasMany<SupplierService, $this> */

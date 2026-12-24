@@ -15,9 +15,9 @@ import { withFieldMessage } from '@/lib/auth/form-errors'
 
 const check = 'size-5 accent-[#0057FF]'
 const field = 'grid gap-1.5 text-sm'
-/** Limits that hide photos at once when they fall (App\Jobs\ApplyPlanPhotoCaps). */
-const PHOTO_LIMITS = ['portfolio.max_photos', 'catalog.max_photos']
-const photoCount = (value = '') => (value === 'unlimited' ? Infinity : Number(value))
+/** Lowering one of these takes something away from businesses on the plan at once (BR-032, BR-062). */
+const CUTTING_LIMITS = ['portfolio.max_photos', 'catalog.max_photos', 'service_areas.max', 'team.max_members']
+const limitCount = (value = '') => (value === 'unlimited' ? Infinity : Number(value))
 
 function LimitField({ feature, value, onChange }: { feature: PlanFeature; value: string; onChange: (value: string) => void }) {
   const fieldId = useId()
@@ -64,7 +64,7 @@ function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: Plan
   const [draft, setDraft] = useState(initial)
   const set = (changes: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...changes }))
   const changedLimits = Object.entries(draft.limits).filter(([key, value]) => value !== plan.limits[key])
-  const fewerPhotos = features.filter(({ key }) => PHOTO_LIMITS.includes(key) && photoCount(draft.limits[key]) < photoCount(plan.limits[key]))
+  const lowered = features.filter(({ key }) => CUTTING_LIMITS.includes(key) && limitCount(draft.limits[key]) < limitCount(plan.limits[key]))
   const [asking, setAsking] = useState(false)
   const save = useMutation({
     // Only what changed, so a page left open does not put back values saved since.
@@ -81,7 +81,7 @@ function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: Plan
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (fewerPhotos.length > 0) setAsking(true)
+    if (lowered.length > 0) setAsking(true)
     else save.mutate()
   }
   const headingId = `plan-${plan.code}`
@@ -142,12 +142,12 @@ function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: Plan
       </details>
       <ConfirmDialog
         open={asking}
-        title={`Lower the photo limit of ${plan.name}?`}
+        title={`Lower the limits of ${plan.name}?`}
         description={<>
-          {fewerPhotos.map(({ key, name }) => <span key={key} className="block font-medium text-foreground">{name}: from {plan.limits[key]} to {draft.limits[key]}</span>)}
-          Every business on this plan is affected. Photos over the new limit are hidden from customers right away. They are not deleted, and come back if you raise the limit.
+          {lowered.map(({ key, name }) => <span key={key} className="block font-medium text-foreground">{name}: from {plan.limits[key]} to {draft.limits[key]}</span>)}
+          Every business on this plan is affected. Photos and service areas over the new limits are hidden from customers right away, and editors over the new team size can only view. Nothing is deleted, and all of it comes back if you raise the limit.
         </>}
-        confirmLabel="Lower limit and save"
+        confirmLabel="Lower and save"
         onConfirm={() => { setAsking(false); save.mutate() }}
         onClose={() => setAsking(false)}
       />

@@ -24,7 +24,7 @@ export function PublishSteps({ business, variant }: { business: Business; varian
   })
   const required = [
     !business.categories.some((category) => category.is_active) && { section: 'categories', label: 'Choose a category' },
-    !business.service_areas.some((area) => area.is_active) && { section: 'service-areas', label: 'Choose a service area' },
+    !business.service_areas.some((area) => area.is_active && !area.hidden_by_plan) && { section: 'service-areas', label: 'Choose a service area' },
     !business.facebook_url && { section: 'contact', label: owner ? 'Add your Facebook Page, so customers can message you' : 'A Facebook Page. Only the owner can add it.', ownerOnly: true },
   ].filter((item) => item !== false)
 

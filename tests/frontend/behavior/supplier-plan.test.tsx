@@ -198,7 +198,7 @@ describe('Plan tab (WP-4.2)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Cancel plan' }))
     expect(billing.cancelPlan).not.toHaveBeenCalled()
-    expect(screen.getByText('Your plan stays active until January 20, 2027. After that, photos over 12 are hidden, not deleted, and come back if you upgrade again. Cancel?')).toBeInTheDocument()
+    expect(screen.getByText('Your plan stays active until January 20, 2027. After that, photos over 12 and extra service areas are hidden, and extra editors can only view. Nothing is deleted, and all of it comes back if you upgrade again. Cancel?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Yes, cancel at period end' }))
     expect(billing.cancelPlan).toHaveBeenCalledWith(ID)
   })

@@ -27,13 +27,15 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Subscriptions with manual payment confirmation (WP-4.2, MASTER_BLUEPRINT §10.4, plan 2026-12-23-phase-4).
- * Every change runs in one transaction under the supplier row lock, is audited, and re-applies the photo cap.
+ * Every change runs in one transaction under the supplier row lock, is audited, and re-applies the plan's limits.
  */
 class SubscriptionService
 {
     public const INSTRUCTIONS_KEY = 'payment_instructions';
 
     public const GRACE_KEY = 'subscription_grace_days';
+
+    private const BACK_ON_FREE = 'Your business is back on the Free plan. Nothing is deleted: photos and service areas over its limits are hidden, and editors over its team size can only view.';
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -316,7 +318,7 @@ class SubscriptionService
             $subscription->forceFill(['status' => SubscriptionStatus::Expired, 'expired_at' => now()])->save();
             $this->audit->record('subscription.ended', $admin, $subscription, reason: $reason);
             $this->planChanged($locked);
-            InAppNotice::toSupplier($locked, 'subscription_ended', 'Your plan ended', 'Your business is back on the Free plan. Photos over its limit are hidden, not deleted.', 'plan');
+            InAppNotice::toSupplier($locked, 'subscription_ended', 'Your plan ended', self::BACK_ON_FREE, 'plan');
 
             return $subscription;
         });
@@ -368,7 +370,7 @@ class SubscriptionService
             $new = $this->give($locked, $plan, $admin, $old->current_period_end);
             $this->audit->record('subscription.replaced', $admin, $old, reason: $reason, changes: ['by' => $new->ulid, 'plan' => $plan->code]);
             $this->planChanged($locked);
-            InAppNotice::toSupplier($locked, 'subscription_granted', "Your plan is now {$plan->name}", "foreventsPh changed your plan to {$plan->name} until {$new->current_period_end->timezone('Asia/Manila')->format('F j, Y')}.", 'plan');
+            InAppNotice::toSupplier($locked, 'subscription_granted', "Your plan is now {$plan->name}", "foreventsPh changed your plan to {$plan->name} until {$new->current_period_end->timezone('Asia/Manila')->format('F j, Y')}. Photos and service areas over its limits are hidden, not deleted, and editors over its team size can only view.", 'plan');
             $this->promo->leadBack($locked);
 
             return $new;
@@ -447,7 +449,7 @@ class SubscriptionService
                 }
                 $this->audit->record("subscription.{$subscription->status->value}", null, $subscription);
                 $this->planChanged($locked);
-                InAppNotice::toSupplier($locked, 'subscription_ended', 'Your plan ended', 'Your business is back on the Free plan. Photos over its limit are hidden, not deleted.', 'plan');
+                InAppNotice::toSupplier($locked, 'subscription_ended', 'Your plan ended', self::BACK_ON_FREE, 'plan');
 
                 return 1;
             });
@@ -467,6 +469,7 @@ class SubscriptionService
     {
         $this->entitlements->flush();
         $this->portfolio->applyPhotoCap($locked);
+        $locked->applyServiceAreaCap($this->entitlements->limit($locked, 'service_areas.max'));
     }
 
     private function periodEnd(CarbonInterface $start, BillingInterval $interval): CarbonInterface

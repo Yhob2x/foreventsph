@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Supplier;
 use App\Models\User;
+use App\Policies\SupplierPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -35,6 +36,7 @@ class MeResource extends JsonResource
                 'slug' => $supplier->slug,
                 'status' => $supplier->status->value,
                 'role' => $supplier->pivot->role->value,
+                'read_only' => app(SupplierPolicy::class)->readOnly($this->resource, $supplier),
             ])->values()->all(),
         ];
     }

@@ -28,7 +28,7 @@ const businessSchema = z.object({
   role: z.string().nullable(),
   categories: z.array(z.object({ slug: z.string(), name: z.string(), is_primary: z.boolean(), is_active: z.boolean(), presentation: z.string().default('gallery') })),
   service_areas: z.array(
-    z.object({ slug: z.string(), name: z.string(), type: z.string(), province: z.string().nullable(), is_active: z.boolean() }),
+    z.object({ slug: z.string(), name: z.string(), type: z.string(), province: z.string().nullable(), is_active: z.boolean(), hidden_by_plan: z.boolean().optional() }),
   ),
   event_types: z.array(z.object({ slug: z.string(), name: z.string() })),
   /** Decisions by foreventsPh that apply now, with the reason (BR-316). */
