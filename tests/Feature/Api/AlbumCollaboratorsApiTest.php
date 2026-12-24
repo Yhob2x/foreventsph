@@ -68,16 +68,64 @@ class AlbumCollaboratorsApiTest extends TestCase
         $this->assertSame('collaboration.invited', $floristUser->notifications()->first()->data['type']);
     }
 
-    public function test_duplicate_invite_is_rejected_and_reinvite_after_decline_reuses_the_row(): void
+    public function test_duplicate_invite_is_rejected_and_a_refusal_holds_for_thirty_days(): void
     {
+        $this->travelTo('2027-01-10 04:00:00');
         $guest = $this->publicSupplier();
         $guestUser = $this->supplierUser($guest);
         $id = $this->invite($guest)->assertCreated()->json('data.id');
         $this->invite($guest)->assertUnprocessable()->assertJsonValidationErrors('supplier', 'error.details');
 
         $this->actingAs($guestUser)->postJson($this->base($guest)."/collaborations/{$id}/decline")->assertOk()->assertJsonPath('data.status', 'declined');
+        $refused = fn (string $day) => $this->invite($guest)->assertUnprocessable()
+            ->assertJsonPath('error.details.supplier.0', "This supplier declined or left this credit. You can ask again from {$day}.");
+        $refused('9 February 2027');
+        // Taking the declined credit off the album does not get around it.
+        $this->actingAs($this->ownerUser)->deleteJson($this->base($this->owner)."/albums/{$this->album->ulid}/collaborators/{$id}")->assertNoContent();
+        $this->travelTo('2027-02-08 15:59:00'); // 23:59 on 8 February in Manila
+        $refused('9 February 2027');
+        $this->assertSame(1, $this->invitations($guestUser));
+
+        // Another album is another event.
+        $first = $this->album;
+        $this->album = PortfolioAlbum::forceCreate(['ulid' => (string) Str::ulid(), 'supplier_id' => $this->owner->id, 'title' => 'Reyes debut', 'visibility' => 'visible']);
+        $this->invite($guest)->assertCreated();
+        $this->album = $first;
+
+        $this->travelTo('2027-02-08 16:00:00');
         $this->invite($guest)->assertCreated()->assertJsonPath('data.id', $id)->assertJsonPath('data.status', 'pending');
-        $this->assertSame(1, PortfolioAlbumCollaborator::count());
+        $this->assertSame(3, $this->invitations($guestUser));
+        $this->assertSame(2, PortfolioAlbumCollaborator::count());
+
+        // Leaving an accepted credit is a refusal too.
+        $this->actingAs($guestUser)->postJson($this->base($guest)."/collaborations/{$id}/accept")->assertOk();
+        $this->actingAs($guestUser)->postJson($this->base($guest)."/collaborations/{$id}/leave")->assertOk();
+        $refused('11 March 2027');
+    }
+
+    public function test_an_invitation_the_owner_takes_back_can_be_sent_again_without_a_second_notice(): void
+    {
+        $guest = $this->publicSupplier();
+        $guestUser = $this->supplierUser($guest);
+        $remove = fn (string $id) => $this->actingAs($this->ownerUser)->deleteJson($this->base($this->owner)."/albums/{$this->album->ulid}/collaborators/{$id}")->assertNoContent();
+
+        // The owner corrects the role: the supplier still has the first notice, and the request is in its list.
+        $id = $this->invite($guest, ['role' => 'Flowrs'])->assertCreated()->json('data.id');
+        $remove($id);
+        $this->invite($guest, ['role' => 'Flowers'])->assertCreated();
+        $this->assertSame(1, $this->invitations($guestUser));
+        $this->actingAs($guestUser)->getJson($this->base($guest).'/collaborations')->assertJsonPath('data.0.status', 'pending')->assertJsonPath('data.0.role', 'Flowers');
+
+        // After an accepted credit was taken off, a new request is news again.
+        $this->actingAs($guestUser)->postJson($this->base($guest)."/collaborations/{$id}/accept")->assertOk();
+        $remove($id);
+        $this->invite($guest)->assertCreated();
+        $this->assertSame(2, $this->invitations($guestUser));
+    }
+
+    private function invitations(User $user): int
+    {
+        return $user->notifications()->where('data->type', 'collaboration.invited')->count();
     }
 
     public function test_self_hidden_and_over_cap_invites_are_rejected(): void

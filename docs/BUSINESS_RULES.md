@@ -80,6 +80,7 @@
 | BR-067 | Each upload requires the supplier's attestation that they own or have permission to use the image, including attendee consent where relevant. The API and supplier UI both require the attestation. (§3.3, §19; WP-1.6) | [R] | Validation, UI | 1 |
 | BR-068 | No video uploads. Videos are external links only, accepted from an allowlist (YouTube, Vimeo, Facebook). (§15) | [C] no uploads / [R] allowlist | Validation | 1 |
 | BR-069 | Admins may hide or remove a reported portfolio item with a written reason; the action is audited and the supplier is told why. (§4.3, §19) | [R] | Policy, Service | 1 |
+| BR-070 | A supplier that declined or left a credit on an album can be asked again for that album only after 30 days, also when the owner removed the declined credit. An unanswered request that the owner takes back and sends again gives no second notice within 30 days. Other albums are not affected. (O-11, 2026-12-25) | [R] | Service, tests | 2 |
 
 ## 5. Packages and pricing display
 

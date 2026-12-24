@@ -15,6 +15,9 @@ class PortfolioAlbumCollaborator extends Model
     /** Non-removed credits per album; a spam guard, not a plan entitlement. */
     public const MAX_PER_ALBUM = 10;
 
+    /** Days before a supplier that declined or left a credit can be asked again for the same album (BR-070). */
+    public const COOLDOWN_DAYS = 30;
+
     protected $guarded = ['*'];
 
     protected function casts(): array
