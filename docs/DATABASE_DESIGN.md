@@ -628,6 +628,65 @@ erDiagram
 
 ---
 
+### 4.8 Event planner (WP-6.1, implemented)
+
+Private side on the left of `event_plan_templates`, public side on the right. Only the snapshot crosses over.
+
+```mermaid
+erDiagram
+    users ||--o{ event_plans : "owns"
+    users ||--o{ event_plan_members : "joined as"
+    event_types ||--o{ event_plans : "type of"
+    locations ||--o{ event_plans : "held in"
+    event_plans ||--o{ event_plan_members : "shared with"
+    event_plans ||--o{ event_plan_tasks : "checklist"
+    event_plans ||--o{ event_plan_budget_items : "budget"
+    event_plans ||--o{ event_plan_milestones : "timeline"
+    event_plans ||--o{ event_plan_suppliers : "considers"
+    suppliers ||--o{ event_plan_suppliers : "considered in"
+    event_plans ||--o{ event_plan_inspirations : "board"
+    portfolio_items ||--o{ event_plan_inspirations : "referenced by"
+    event_plans ||--o{ event_plan_activities : "history"
+    event_plans ||--o{ supplier_inquiries : "sent from"
+    event_plans ||--o| event_plan_templates : "published as"
+    event_plan_templates ||--|{ event_plan_template_versions : "snapshots"
+    event_plan_templates ||--o{ event_plans : "copied into"
+    event_plan_templates ||--o{ event_plan_template_views : "seen today"
+    event_plan_templates ||--o{ event_plan_template_daily_views : "daily totals"
+    event_plan_templates ||--o{ content_reports : "reported in"
+    event_plans {
+        bigint id PK
+        char ulid UK
+        bigint owner_user_id FK
+        bigint source_template_id FK
+        char request_key "UK with owner"
+    }
+    event_plan_members {
+        bigint id PK
+        bigint event_plan_id FK
+        bigint user_id FK "null while invited"
+        varchar role "editor, viewer"
+        char token_hash UK
+    }
+    event_plan_templates {
+        bigint id PK
+        varchar slug UK
+        bigint event_plan_id FK "unique"
+        bigint live_version_id
+        varchar visibility "private, unlisted, public"
+        timestamp hidden_at
+    }
+    event_plan_template_versions {
+        bigint id PK
+        bigint event_plan_template_id FK
+        int version "UK with template"
+        varchar status "unreviewed, pending, approved, rejected, withdrawn"
+        json snapshot
+    }
+```
+
+---
+
 ## 5. Table catalogue
 
 | # | Table | Domain | Phase | Soft delete | State |
@@ -691,6 +750,7 @@ erDiagram
 | 57 | `supplier_reviews` | Trust | 5 (OD-14) | yes | Proposed |
 | 58 | `review_responses` | Trust | 5 | yes | Proposed |
 | — | `review_reports` | Trust | — | — | **Folded into `content_reports`** [R] |
+| 59–70 | `event_plans` and 11 `event_plan_*` tables (§4.8, §6.12) | Event planner | 6 (WP-6.1) | `event_plans` only | **Exists** |
 
 In total, **9 tables exist today** (rows 1–6: `users`, `password_reset_tokens`, `sessions`, `personal_access_tokens`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`). **52 new tables are proposed** (rows 7–58), plus the Phase 1 extension of `users`. One prompt table (`review_reports`) is folded into `content_reports`.
 
@@ -1453,6 +1513,29 @@ Columns: `id CHAR(36) PK` (UUID), `type VARCHAR(255)`, `notifiable_type VARCHAR(
 
 **Indexes.** UK `ulid`, `(status, created_at)`, `(supplier_id, status)`, `(portfolio_item_id)`.
 **Constraints (app).** The FK column that matches `target_type` must be set and the other target FKs NULL. This is not a MySQL CHECK because of the CASCADE actions on those columns. Rate-limited per reporter. Explicit nullable FKs are used instead of a polymorphic morph so every target keeps a declared FK (§2). **Soft delete: no.** Resolved reports are retained for [TBD] (OD-11).
+
+---
+
+### 6.12 Event planner (WP-6.1, ADR-0008, implemented)
+
+Migration `2026_12_25_200000_create_event_planner_tables`. The columns are in the migration; this table gives purpose, rules and what happens on delete.
+
+| Table | Purpose | Unique | Notes |
+|---|---|---|---|
+| `event_plans` | One private plan | `ulid`; `(owner_user_id, request_key)` | Soft delete, erased after 30 days (`retention:purge`). `request_key` makes create and copy idempotent. `source_*` keeps where a copy came from. Budget `DECIMAL(12,2)`, currency `PHP` |
+| `event_plan_members` | Editors, viewers and open invites; the owner is not a row | `ulid`; `token_hash`; `(plan, user)`; `(plan, email)` | Only the SHA-256 of an invite link is stored. Unused invites are erased 30 days after they end |
+| `event_plan_tasks` | Checklist | `ulid` | `days_before` is set while the date follows the event date; choosing a date clears it |
+| `event_plan_budget_items` | Budget lines | `ulid` | Planned and actual amounts, payment status, quote notes; CHECK: not negative |
+| `event_plan_milestones` | Timeline | `ulid` | `kind`: `milestone`, `supplier_deadline`, `payment`, `follow_up`. `is_confirmed = 0` is an estimated date |
+| `event_plan_suppliers` | Suppliers a plan considers | `ulid`; `(plan, supplier)` | A reference, never a copy of the supplier. `status` is the planners' note; `selected` is not a booking |
+| `event_plan_inspirations` | Photos and ideas | `ulid`; `(plan, photo)` | References `portfolio_items`; the picture is not copied. Cascades when the photo is deleted |
+| `event_plan_activities` | What changed, for the people in the plan | — | No amounts or notes. The user is cleared when the account is purged |
+| `event_plan_templates` | The public side of one plan | `ulid`; `slug`; `event_plan_id` | Listing columns are copied from the live version. `live_version_id` has no foreign key (it would be circular) |
+| `event_plan_template_versions` | Fixed snapshots and their review | `(template, version)` | `consented_at` records the owner's agreement; `reviewed_by_user_id`, `review_reason` the decision |
+| `event_plan_template_views` | One view per visitor, plan and day | `(template, visitor_hash)` | Keyed daily hash, pruned after 2 days |
+| `event_plan_template_daily_views` | Views per day for the report | `(template, day)` | — |
+
+New columns: `content_reports.event_plan_template_id` (a fourth report target), `supplier_inquiries.event_plan_id` (which plan an inquiry was sent from; suppliers never see it), `users.plan_publishing_suspended_at`.
 
 ---
 

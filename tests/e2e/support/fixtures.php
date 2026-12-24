@@ -137,6 +137,10 @@ foreach (['desktop', 'phone'] as $project) {
     // WP-2.17: a published business that credits Rival Studio on an event album; one per project.
     $users["crediter-{$project}"] = $user("crediter-{$project}@example.test", "Test Crediter {$project}", 'supplier');
     $crediters[$project]->members()->attach($users["crediter-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+    // E2E-19: one person plans and publishes, one helps, one copies the published plan.
+    foreach (['planner' => 'Test Planner', 'helper' => 'Test Helper', 'copier' => 'Test Copier'] as $role => $name) {
+        $users["{$role}-{$project}"] = $user("{$role}-{$project}@example.test", $name, 'customer');
+    }
     // The admin suspends this account, so no other test signs in with it.
     $users["suspended-{$project}"] = $user("suspended-{$project}@example.test", "Test Suspended {$project}", 'customer');
 }

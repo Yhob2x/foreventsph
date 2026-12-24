@@ -228,6 +228,9 @@ A supplier appears publicly only when `status = published` and the record is not
 | M31 | SEO landing pages & event planning guides | Public | 5 |
 | M32 | PWA improvements | All | 5 |
 | M33 | Audit logs, reports, platform settings | Admin | 1–4 (incremental) |
+| M34 | Event planner: private plans with checklist, budget, suppliers, inspiration, timeline and collaborators (ADR-0008) | Customer | 6 |
+| M35 | Discover Event Plans, publishing with review, "Use this plan" | Public/Customer/Admin | 6 |
+| M36 | Event planner report and CSV export | Admin | 6 |
 
 ---
 
@@ -533,6 +536,7 @@ Browser ──HTTPS──► Nginx ├─ app.<domain>  → static React build (
 | **3 Lead generation** | Matching, lead inbox, proposals, comparison, lead tracking and analytics | Matching correctness and fairness tests; lead-quality metrics |
 | **4 Monetization** | Plans, entitlements, payments (manual → gateway), featured placements, lead credits *only if validated* | Pricing and terms approved; payment idempotency tests |
 | **5 Growth** | SEO landing pages, planning guides, reviews, analytics, expansion across Negros (only), PWA | Per-feature approval |
+| **6 Event planner** (owner request 2026-12-25, moved ahead of phase 5) | Private event plans, published plans with admin review, "Use this plan", supplier recommendations inside the planner; weddings first (ADR-0008) | Security and UX audits without open critical or high findings; owner real-data check |
 
 Do not build phases at the same time. Each phase is completed, tested and documented before the next one starts [C].
 
@@ -614,6 +618,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 ### Version history
 | Version | Date | Change |
 |---|---|---|
+| 2.1.0 | 2026-12-25 | Owner request: event planner, published event plans and "Use this plan" (M34–M36, phase 6, ADR-0008). A supplier marked "selected" in a plan is a private note, not a booking. The planner's recommendation score is used nowhere else |
 | 2.0.2 | 2026-12-19 | Schema review: M26 split Phase 1/4; Most viewed sort moved to Phase 3; matching criteria merged (8 → 7); Phase 1 inquiry notification is email + inbox. Review fixes: Free-plan limits seeded in Phase 1; customer contact revealed only after a customer action (§8.5); rate-limit status corrected; ULID scope clarified; policy names aligned |
 | 2.0.1 | 2026-12-19 | Owner decision: market limited to Kabankalan first, then Negros-wide; no expansion beyond Negros (§1.3, OD-19) |
 | 2.0.0 | 2026-12-19 | New blueprint from the owner's master development prompt (Laravel + React/Vite + MySQL); supersedes `MASTER_BLUEPRINT.mb` v1.0.3 per ADR-0002 |

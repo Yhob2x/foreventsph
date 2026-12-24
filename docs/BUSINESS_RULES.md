@@ -299,9 +299,25 @@
 | BR-342 | No production domain is invented, and no deploy, git push, credential change or paid/external service is introduced without owner approval. | [C] (ADR-0002) | Process | All |
 | BR-343 | Supplier points and weekly streaks are private to the supplier's own members, earned only from recorded actions: public work 5 (max 20 a week; the same photo or video once), profile at 100% 20 (once), verification 30 (once), an inquiry answered with a Messages reply within 24 hours 10, a later Messages reply 5 ("mark responded" alone earns nothing; once per inquiry, settled after 24 hours, no spam, max 50 a week), a proposal sent 5 (once per lead), a service or package edited 1 (max 5 a week, once per item per week). Nothing from the business's own members or businesses sharing a member. After the first run, awards from a past week land in the current week, and capped kinds earn only for this week's actions. Suspended businesses earn nothing. Never lost when content is removed, except work an admin removes. Never read by search, rankings, badges, levels or plans. No leaderboard and no pressure copy. | Owner decision 2026-12-24 (updated same day) | `SupplierPoints`, `supplier_point_events` | Supplier |
 
+## 20. Event planner (WP-6.1, ADR-0008)
+
+| ID | Rule | Source | Enforcement | Phase |
+|---|---|---|---|---|
+| BR-350 | A plan is private to its owner and the people who accepted an invite. Admins cannot open private plans. | [C] owner 2026-12-25 | Policy | 6 |
+| BR-351 | Viewers do not see actual spending, payment status, quote notes, notes on suppliers or the state of inquiries. | [C] | Resource | 6 |
+| BR-352 | Publishing shares a fixed snapshot of allowed fields after the owner agrees. The event date, people, notes, spending, payments, quotes and inquiries are never in it, and texts with contact details are refused. | [C] | Service | 6 |
+| BR-353 | A public plan is listed only after an admin approves that version. An unlisted plan is live at once, only for people with the link. A plan taken down by an admin returns only through a review. | [C] | Service | 6 |
+| BR-354 | "Use this plan" makes an independent plan, once per request. Later changes to the original never reach it. The source and its creator's display name are kept. | [C] | Service, DB | 6 |
+| BR-355 | Suppliers in a plan are references. A status, "selected" included, is the planners' note: no booking, no payment, and the supplier is not told. | [C] | Service, UI | 6 |
+| BR-356 | Recommendations use recorded facts and weights set by admins. Paid plans, views, likes and copies do not count. Paid places are shown apart with their label. | [C] | Service, UI | 6 |
+| BR-357 | A person counts once in a plan's copies, and once a day in its views. The creator's own do not count. | [C] | Service, DB | 6 |
+| BR-358 | Discover shows two plans of a creator before anybody's third. | [C] | Service | 6 |
+| BR-359 | Every decision on a published plan needs a written reason and is audited with the status before and after. | [C] | Service | 6 |
+
 ---
 
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.2.0 | 2026-12-25 | §20 event planner (owner request, ADR-0008) |
 | 0.1.0 | 2026-12-19 | First draft from MASTER_BLUEPRINT v2.0.2: Negros-only market boundary (BR-046); contact revealed only after a customer action (BR-171); Free plan seeded in Phase 1 (BR-224); named rate limiters planned (BR-112, BR-333). |

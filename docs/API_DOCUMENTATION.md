@@ -138,6 +138,9 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
 | `uploads` | authenticated user id (IP fallback) | 10/min | `POST /supplier/businesses/{supplier}/portfolio` |
 | `contact-clicks` | user id (IP for guests) | 60/min | `POST /suppliers/{slug}/contact-clicks` (WP-2.8) |
+| `event-plan-copies` | user id | 10/hour, successful copies only | `POST /event-plans/{slug}/copy` (WP-6.1) |
+| `event-plan-invites` | user id | 20/hour, successful invites only | `POST /me/event-plans/{plan}/invites` (WP-6.1) |
+| `event-plan-publish` | user id | 10/hour, successful submissions only | `POST /me/event-plans/{plan}/publication` (WP-6.1) |
 
 **Named limiter status [R].** `login`, `google-sign-in`, `password-reset`, `verification-resend` and `uploads` are active on their routes. The `inquiries` limiter is now configured with the proposed IP/contact buckets, but is not attached until the public inquiry submission route is implemented. `reports` remains planned:
 
@@ -878,6 +881,73 @@ Also: `GET /supplier/businesses/{supplier}/stats.csv` (members; plans with advan
 - Decisions made before this feature have no row: their reasons were written for admins only and stay hidden. An admin can decide again to give a reason.
 - Audit: `moderation.review_requested` (type only), `moderation.review_refused` (with the answer).
 - Table `moderation_actions` (migration `2026_12_24_700000`). `account:purge-deleted` deletes the rows about the account and clears the user's name from requests they sent. Tests: `ModerationReviewApiTest`, `moderation-reviews.test.tsx`.
+
+### 5.26 Event planner — implemented (WP-6.1, ADR-0008)
+
+Private plans need a signed-in, active account. A plan somebody is not in answers `404`, also to admins. Every change answers with the whole `Plan`, so totals and dates on screen match what was saved. Shapes: `app/Http/Resources/EventPlans/EventPlanResource.php` and `resources/js/lib/event-plans.ts`.
+
+**Roles.** Owner: everything. Editor: everything except people, publishing and deleting. Viewer: reads the plan without `budget.actual`, `budget.remaining`, `budget.is_overspent`, `actual_amount`, `payment_status`, `quote_notes`, and the `notes` and `inquiry` of suppliers.
+
+| Method | Path | Who | Body or query | Success |
+|---|---|---|---|---|
+| GET | `/me/event-plans?page=` | signed in | — | summaries, 20 per page; `meta.max` is the most plans one person may own |
+| POST | `/me/event-plans` | customer | `request_key` (UUID), `title`, `event_type`; optional `theme`, `description`, `event_date`, `is_date_confirmed`, `location` (town slug), `guest_count`, `budget_total` | `201`; the same key again `200` with the same plan |
+| GET, PATCH, DELETE | `/me/event-plans/{plan}` | member; editor; owner | PATCH: the fields above, each optional | `200`; DELETE `204`, also takes the published version down |
+| POST, PATCH, DELETE | `/me/event-plans/{plan}/{list}[/{item}]` | editor | `list` = `tasks`, `budget-items`, `milestones`, `inspirations`; see below | `201`, `200` |
+| PUT | `/me/event-plans/{plan}/{list}/order` | editor | `ids`: every item, in the new order | `200` |
+| POST | `/me/event-plans/{plan}/suppliers` | editor | `supplier` (slug), `category`?, `replaces`? (a row of this plan) | `201` |
+| PATCH, DELETE | `/me/event-plans/{plan}/suppliers/{row}` | editor | `status`, `notes` | `200` |
+| GET | `/me/event-plans/{plan}/recommendations?category=&page=` | member | without a category: up to 3 for each of the first 4 open services | `data: [{ category, suggestions: [{ score, reasons, supplier }], more, sponsored: [{ label, supplier }] }]`, `open_categories` |
+| POST | `/me/event-plans/{plan}/invites` | owner | `email`, `role` (`editor`, `viewer`) | `201` plan and `invite_url`, shown once |
+| PATCH, DELETE | `/me/event-plans/{plan}/members/{member}` | owner | `role` | `200` |
+| POST | `/me/event-plans/{plan}/leave` | member | — | `204` |
+| GET, POST, DELETE | `/me/event-plans/{plan}/publication` | owner | POST: `visibility` (`unlisted`, `public`), `creator_name`, `include_budget`, `include_suppliers`, `include_inspiration`, `cover`? (photo id), `consent` | publication state |
+| POST | `/me/event-plans/{plan}/publication/preview` | owner | the same without `visibility` and `consent` | exactly what would be shared; nothing is saved |
+| GET | `/event-plan-invites/{token}` | anyone with the link | — | plan title, owner name, role, masked email, `usable` |
+| POST | `/event-plan-invites/{token}/accept` | the invited, verified email | — | `{ data: { plan } }` |
+
+**Items.** Tasks: `title`, `category`, `supplier_category`, `notes`, `due_date`, `assignee` (user id of a person in the plan), `completed`. Budget items: `name`, `supplier_category`, `planned_amount`, `actual_amount`, `payment_status` (`unpaid`, `partial`, `paid`), `quote_notes`. Milestones: `title`, `kind` (`milestone`, `supplier_deadline`, `payment`, `follow_up`), `notes`, `due_date`, `is_confirmed`, `completed`. Inspirations: `photo` (id of a public photo, on create only), `title`, `group`, `notes`. Amounts have at most 2 decimals and come back as strings.
+
+**Supplier status** is the planners' own note: `suggested`, `shortlisted`, `contacted`, `quoted`, `selected`, `rejected`, `unavailable`. `selected` is not a booking and nobody is told. An inquiry sent with `event_plan` (`POST /suppliers/{slug}/inquiries`) links it to the plan and moves the supplier to `contacted`; the supplier never sees which plan it came from.
+
+**Published plans**
+
+| Method | Path | Who | Body or query | Success |
+|---|---|---|---|---|
+| GET | `/event-plans` | public | `q`, `event_type`, `location`, `max_budget`, `min_guests`, `max_guests`, `sort` (`newest`, `most_copied`), `page` | approved public plans, 12 per page; two plans per creator come before the rest |
+| GET | `/event-plans/{slug}` | public, unlisted with the link | — | the live snapshot |
+| POST | `/event-plans/{slug}/views` | public | — | `204`; one view per visitor and day; not the creator, admins or crawlers |
+| POST | `/event-plans/{slug}/copy` | customer | `request_key`, `title`, optional `event_date`, `location`, `guest_count`, `budget_total` | `201` the new plan; the same key again `200` |
+| POST | `/reports` | public | `target_type: event_plan`, `target`: slug | `202` (§5.13) |
+
+**Admin** (`reports.manage`, except where noted)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/event-plans?status=&page=` | `pending` (longest waiting first), `published`, `unlisted`, `hidden`, `reported`, `rejected`; `counts` of pending and reported |
+| GET | `/admin/event-plans/{template}` | the version to decide on, all versions, history from the audit log |
+| POST | `/admin/event-plans/{template}/{approve, reject, hide, restore, suspend-publishing, allow-publishing}` | `reason` (5–500); `version` for approve and reject, so an admin can only decide on what they read |
+| GET | `/admin/event-plan-analytics`, `/admin/event-plan-analytics.csv` | `analytics.platform`; the CSV also `data.export`. `from`, `to`, `event_type`, `location`, `category`, `publication`. A rate with nothing to divide by is `null`. The CSV has one row per plan without titles, names, notes or amounts |
+| GET, PUT | `/admin/event-plan-weights` | `settings.manage`; six whole numbers that add up to 100 |
+
+A report on a plan can be resolved with `hide_plan`. Admin endpoints never open the private plan behind a published one.
+
+**Error codes**
+
+| Status | Code | When |
+|---|---|---|
+| 403 | `INVITE_EMAIL_MISMATCH` | Signed in with another email than the invited one |
+| 403 | `PUBLISHING_SUSPENDED` | An admin stopped this person from publishing |
+| 409 | `ALREADY_MEMBER`, `OWNER_CANNOT_LEAVE`, `PLAN_MEMBERS_FULL` (10) | People |
+| 409 | `PLAN_LIMIT_REACHED` (20 plans), `PLAN_LIST_FULL`, `PLAN_LIST_CHANGED` | Limits; an order sent for a list that changed meanwhile |
+| 409 | `PLAN_DELETED`, `REQUEST_KEY_USED` | A `request_key` whose plan was deleted, or that copied another plan |
+| 409 | `PLAN_HIDDEN` | An admin took the plan down; it can come back only as public, after a review |
+| 409 | `PLAN_VERSION_CHANGED` | The version an admin decided on is no longer waiting |
+| 410 | `INVITE_UNAVAILABLE` | The invite was used, cancelled or has expired |
+
+- Audit: `event_plan.published`, `.unpublished`, `.copied`, `.approved`, `.rejected`, `.hidden`, `.restored`, `.publishing_suspended`, `.publishing_allowed`, `.member_invited`, `.member_joined`, `.member_role_changed`, `.member_removed`, `.member_left`, `.analytics_exported`, `platform_setting.planner_weights_updated`. Admin decisions keep the reason and the status before and after.
+- Schedule: `event-plans:remind` every day at 08:00 Manila sends one in-app notice per person and plan for what is due within 3 days.
+- Tests: `EventPlanApiTest`, `EventPlanPublishingApiTest`, `EventPlanSecurityTest`.
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 

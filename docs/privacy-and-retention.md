@@ -15,6 +15,7 @@ Transparency, legitimate purpose, proportionality (collect only what is needed),
 | Data | Purpose | Retention (proposed) |
 |---|---|---|
 | Customer name, email, mobile | Account, inquiries, notifications | Account lifetime + 30 days after a deletion request |
+| Event plans (WP-6.1): titles, dates, budgets, notes, email addresses of invited people | Planning an event, alone or together | While the account exists. A deleted plan and an invite nobody used: 30 days, then erased. With the account: erased 30 days after the deletion request, published versions included; copies other people made stay without the creator's name |
 | Event details: inquiries (guests' too), their messages, event requests | Matching, proposals | 12 months after the event date (an inquiry without a date: after it was sent), then anonymized |
 | Deleted business: contact details, texts, services, packages, photo files | Public profile | 30 days after the deletion. The name and payment records stay |
 | Supplier owner contact | Account, verification, billing | Account lifetime; billing records per BIR requirements |
