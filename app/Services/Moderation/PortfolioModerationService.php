@@ -3,6 +3,7 @@
 namespace App\Services\Moderation;
 
 use App\Enums\MediaProcessingStatus;
+use App\Enums\ModerationActionType;
 use App\Enums\ModerationStatus;
 use App\Enums\PortfolioItemVisibility;
 use App\Exceptions\ApiException;
@@ -16,15 +17,18 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The one place that removes or restores a portfolio item, for a report (WP-2.11) or an admin's own check.
- * The supplier is told what happened, never who reported it or the admin's note.
+ * The supplier is told what happened and why (BR-069), never who reported it or the note on a report.
  */
 class PortfolioModerationService
 {
-    public function __construct(private readonly PortfolioService $portfolio, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly PortfolioService $portfolio, private readonly AuditLogger $audit, private readonly ModerationActionService $decisions) {}
 
-    public function remove(PortfolioItem $item, User $admin, string $reason): PortfolioItem
+    /** @param  ?string  $shownReason  what the supplier reads, when $reason is a note for admins only (content reports) */
+    public function remove(PortfolioItem $item, User $admin, string $reason, ?string $shownReason = null): PortfolioItem
     {
-        return DB::transaction(function () use ($item, $admin, $reason): PortfolioItem {
+        return DB::transaction(function () use ($item, $admin, $reason, $shownReason): PortfolioItem {
+            // The business first, as PortfolioService does: the decision row below locks it too (foreign key).
+            $supplier = Supplier::withTrashed()->whereKey($item->supplier_id)->lockForUpdate()->firstOrFail();
             $locked = PortfolioItem::withTrashed()->whereKey($item->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->moderation_status === ModerationStatus::Removed) {
                 throw new ApiException(409, 'ALREADY_REMOVED', 'This item is already removed. Reload the page.');
@@ -35,7 +39,12 @@ class PortfolioModerationService
             }
             $this->change($locked, $admin, ModerationStatus::Removed, $reason);
             $this->portfolio->makeFilesPrivate($locked);
-            $this->notify($locked, 'portfolio.removed', 'A portfolio item was removed', 'An admin removed a photo or video from %s after a content review.');
+            // An item its owner already deleted cannot come back, so there is nothing to explain or review.
+            $shown = ! $locked->trashed() && ! $supplier->trashed();
+            if ($shown) {
+                $this->decisions->record(ModerationActionType::PhotoRemoved, ['supplier_id' => $supplier->id, 'portfolio_item_id' => $locked->id], $admin, $shownReason ?? $reason);
+            }
+            $this->notify($locked, 'portfolio.removed', 'A portfolio item was removed', 'An admin removed a photo or video from %s after a content review.'.($shown ? ' The reason is on your dashboard.' : ''), '');
 
             return $locked;
         });
@@ -53,6 +62,7 @@ class PortfolioModerationService
                 throw new ApiException(409, 'SUPPLIER_DELETED', 'This business was deleted, so its photos stay offline.');
             }
             $this->change($locked, $admin, ModerationStatus::Approved, $reason);
+            $this->decisions->lift([ModerationActionType::PhotoRemoved], ['portfolio_item_id' => $locked->id]);
             // A photo the supplier hid keeps its files private until the supplier shows it again.
             if ($locked->visibility !== PortfolioItemVisibility::Hidden) {
                 $this->portfolio->makeFilesPublic($locked);
@@ -73,9 +83,9 @@ class PortfolioModerationService
         ]);
     }
 
-    private function notify(PortfolioItem $item, string $type, string $title, string $text): void
+    private function notify(PortfolioItem $item, string $type, string $title, string $text, string $tab = 'portfolio'): void
     {
         $supplier = Supplier::withTrashed()->findOrFail($item->supplier_id);
-        InAppNotice::toSupplier($supplier, $type, $title, sprintf($text, $supplier->name), 'portfolio');
+        InAppNotice::toSupplier($supplier, $type, $title, sprintf($text, $supplier->name), $tab);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Enums\ModerationActionType;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
@@ -9,6 +10,8 @@ use App\Models\AuditLog;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Notifications\InAppNotice;
+use App\Services\Moderation\ModerationActionService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -25,7 +28,7 @@ class UserController extends Controller
 {
     private const HISTORY = ['user.suspended', 'user.reinstated'];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly ModerationActionService $decisions) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -40,7 +43,8 @@ class UserController extends Controller
             ->when(trim($filters['q'] ?? ''), function (Builder $query, string $text): void {
                 // "!" is the escape character, so % and _ in a search are plain text on MySQL and SQLite alike.
                 $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text).'%';
-                $query->where(fn (Builder $q) => $q->whereRaw("name like ? escape '!'", [$like])->orWhereRaw("email like ? escape '!'", [$like]));
+                $query->where(fn (Builder $q) => $q->whereRaw("name like ? escape '!'", [$like])->orWhereRaw("email like ? escape '!'", [$like])
+                    ->orWhere('ulid', $text)); // a link from another admin page
             })
             ->when($filters['role'] ?? null, fn (Builder $q, string $role) => $q->whereHas('roles', fn (Builder $r) => $r->where('name', $role)))
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
@@ -89,6 +93,13 @@ class UserController extends Controller
             // A new remember token ends "stay signed in" cookies; open sessions end at their next request (`active`).
             $locked->forceFill(['status' => $to, 'remember_token' => Str::random(60)])->save();
             $this->audit->record($action, $actor, $locked, $reason, ['from' => $from->value, 'to' => $to->value]);
+            // A suspended person reads the reason when they try to sign in (GoogleSignInController).
+            if ($to === UserStatus::Suspended) {
+                $this->decisions->record(ModerationActionType::AccountSuspended, ['user_id' => $locked->id], $actor, $reason);
+            } else {
+                $this->decisions->lift([ModerationActionType::AccountSuspended], ['user_id' => $locked->id]);
+                InAppNotice::toUser($locked, 'account.reinstated', 'Your account is active again', 'An admin lifted the suspension of your account.', '/account');
+            }
 
             return $locked;
         });

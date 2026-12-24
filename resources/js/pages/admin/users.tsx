@@ -12,9 +12,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
 import { publicationReviewUrl } from '@/lib/admin/review-api'
+import { reviewRequestsKey } from '@/lib/admin/review-requests-api'
 import { adminUsersKey, changeUserStatus, getUser, listUsers, USER_ROLE_LABEL, type AdminUser, type AdminUserDetail } from '@/lib/admin/users-api'
 
 const COLUMNS = [{ label: 'Name' }, { label: 'Role' }, { label: 'Status' }, { label: 'Joined' }, { label: 'Last sign-in' }, { label: 'Actions', srOnly: true }]
@@ -85,8 +87,10 @@ function UserDetails({ user, onChange }: { user: AdminUserDetail; onChange: () =
 export function AdminUsersPage() {
   usePageTitle('Users')
   const client = useQueryClient()
-  const [text, setText] = useState('')
-  const [filters, setFilters] = useState(NO_FILTERS)
+  // "?q=" comes from a review request (O-05).
+  const [params] = useSearchParams()
+  const [text, setText] = useState(params.get('q') ?? '')
+  const [filters, setFilters] = useState({ ...NO_FILTERS, q: params.get('q') ?? '' })
   const [selected, setSelected] = useState<AdminUser | null>(null)
   // Fixed when the dialog opens: a refresh after a conflict must not turn "Suspend" into "Reinstate".
   const [deciding, setDeciding] = useState<'suspend' | 'reinstate' | null>(null)
@@ -109,7 +113,10 @@ export function AdminUsersPage() {
       setSelected(null)
     },
     // After a refusal another admin may have acted first, so the open account reloads too (one more audited view).
-    onSettled: (_, error) => void client.invalidateQueries({ queryKey: adminUsersKey, predicate: ({ queryKey }) => !!error || queryKey[2] !== 'detail' }),
+    onSettled: (_, error) => {
+      void client.invalidateQueries({ queryKey: adminUsersKey, predicate: ({ queryKey }) => !!error || queryKey[2] !== 'detail' })
+      void client.invalidateQueries({ queryKey: reviewRequestsKey })
+    },
   })
 
   return (
@@ -175,7 +182,7 @@ export function AdminUsersPage() {
         description={<>
           <span className="mb-1 block font-medium text-foreground">{user?.name} ({user?.email})</span>
           {suspending
-            ? <>They are signed out and cannot sign in until you reinstate the account.{!!user?.businesses.length && <> Their business profile stays online; suspend it separately in Publication review:{' '}
+            ? <>They are signed out and cannot sign in until you reinstate the account. {user?.roles.some((role) => role.includes('admin')) ? 'Tell them why yourself: an admin account does not show the reason.' : 'They read this reason when they try to sign in and can ask for a review, so do not name who reported them.'}{!!user?.businesses.length && <> Their business profile stays online; suspend it separately in Publication review:{' '}
               {user.businesses.map((business, index) => (
                 <Fragment key={business.id}>{index > 0 && ', '}<a href={publicationReviewUrl(business.id)} target="_blank" rel="noreferrer" className="text-brand-strong underline">{business.name}</a></Fragment>
               ))}.</>}</>

@@ -6,6 +6,7 @@ import { router } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
+import { SignInAlert } from '@/components/moderation/sign-in-alert'
 import { FormField } from '@/components/auth/form-field'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { SubmitButton } from '@/components/auth/submit-button'
@@ -97,7 +98,7 @@ export function SupplierLoginPage() {
       intro={<p>New or returning, continue with Google. A free supplier account is created the first time.</p>}
     >
       <div className="grid gap-5">
-        <FormAlert error={formError} />
+        <SignInAlert error={formError} />
         <GoogleSignInButton onCredential={onCredential} />
         {mutation.isPending && (
           <p role="status" className="text-sm text-muted-foreground">

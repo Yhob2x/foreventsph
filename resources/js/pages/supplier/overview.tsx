@@ -5,15 +5,17 @@ import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { useNewCounts } from '@/components/supplier/new-counts'
 import { PublishCard } from '@/components/supplier/publish-card'
+import { DecisionCard } from '@/components/moderation/decision-card'
 import { DailyTrend } from '@/components/supplier/stats/daily-trend'
 import { InquiriesByPackage, TopWork } from '@/components/supplier/stats/plan-insights'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
-import { useBusiness, useEntitlements } from '@/hooks/use-business'
+import { useBusiness, useBusinessSaved, useEntitlements } from '@/hooks/use-business'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { resendVerificationEmail } from '@/lib/auth/api'
+import { askBusinessReview } from '@/lib/supplier/api'
 import { getSupplierStats, statsCsvUrl, type SupplierStats } from '@/lib/supplier/stats-api'
 import { getPoints, pointsKey } from '@/lib/supplier/points-api'
 import { getSupplierRankings, supplierRankingsKey } from '@/lib/supplier/rankings-api'
@@ -201,6 +203,24 @@ function GoLive({ businessId }: { businessId: string }) {
   return data ? <div className="mt-8 empty:hidden"><PublishCard business={data} level={3} /></div> : null
 }
 
+/** Decisions against the business with their reason, first on the dashboard (O-05). */
+function Decisions({ businessId }: { businessId: string }) {
+  const { data } = useBusiness(businessId)
+  const saved = useBusinessSaved()
+  if (!data || data.decisions.length === 0) return null
+  return (
+    <section aria-labelledby="decisions-heading" className="mt-8">
+      <h3 id="decisions-heading" className="mb-3 text-lg font-medium">Decisions by foreventsPh</h3>
+      <div className="grid gap-3">
+        {data.decisions.map((decision) => (
+          <DecisionCard key={decision.id} decision={decision}
+            onAsk={data.role === 'owner' ? async (message) => saved(await askBusinessReview(businessId, decision.id, message)) : undefined} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 /** The current plan and how much of each limit is used (M26). */
 function PlanSection({ businessId }: { businessId: string }) {
   const { data } = useEntitlements(businessId)
@@ -347,6 +367,7 @@ export function SupplierOverviewPage() {
 
       {business && (
         <>
+          <Decisions businessId={business.id} />
           <GoLive businessId={business.id} />
           <NextStepsSection businessId={business.id} slug={business.slug} />
           <RecognitionSummary businessId={business.id} slug={business.slug} />

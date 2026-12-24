@@ -49,10 +49,10 @@ export async function readReportedMessage(id: string): Promise<string> {
 }
 
 /** Resolves the report and every other unresolved report on the same target; returns how many. */
-export async function decideReport(id: string, decision: ReportDecision, note: string): Promise<number> {
+export async function decideReport(id: string, decision: ReportDecision, note: string, shownReason: string): Promise<number> {
   const url = `/admin/reports/${encodeURIComponent(id)}/${decision === 'dismiss' ? 'dismiss' : 'action'}`
   try {
-    const response = await api.post(url, decision === 'dismiss' ? { note } : { action: decision, note })
+    const response = await api.post(url, decision === 'dismiss' ? { note } : { action: decision, note, shown_reason: shownReason })
     return z.object({ data: z.object({ resolved_count: z.number() }) }).parse(response.data).data.resolved_count
   } catch (error) {
     throw toApiError(error)

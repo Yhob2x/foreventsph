@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
+use App\Services\Moderation\ModerationActionService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,7 +32,10 @@ class EnsureUserIsActive
                 return redirect()->to($request->fullUrl());
             }
 
-            throw ApiException::accountSuspended();
+            // Google sign-in shows the reason; admins sign in with a password, and older suspensions have no reason to show.
+            throw ! $user->isAdmin() && app(ModerationActionService::class)->forAccount($user) !== null
+                ? ApiException::accountSuspended('Sign in again to read why.')
+                : ApiException::accountSuspended();
         }
 
         return $next($request);

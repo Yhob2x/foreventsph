@@ -366,9 +366,9 @@ class InquiryMessagesApiTest extends TestCase
         $this->owner->notifications()->delete();
 
         $url = "/api/v1/admin/reports/{$report->ulid}/action";
-        $this->as($this->owner)->postJson($url, ['action' => 'remove_message', 'note' => 'Abusive words'])->assertForbidden();
+        $this->as($this->owner)->postJson($url, ['action' => 'remove_message', 'note' => 'Abusive words', 'shown_reason' => 'Keep messages polite.'])->assertForbidden();
         $this->as($admin)->postJson($url, ['action' => 'remove_item', 'note' => 'Wrong action'])->assertUnprocessable();
-        $this->postJson($url, ['action' => 'remove_message', 'note' => 'Abusive words'])->assertOk()->assertJsonPath('data.resolved_count', 1);
+        $this->postJson($url, ['action' => 'remove_message', 'note' => 'Abusive words', 'shown_reason' => 'Keep messages polite.'])->assertOk()->assertJsonPath('data.resolved_count', 1);
 
         $this->assertSoftDeleted($message);
         $this->assertSame('open', ContentReport::where('inquiry_message_id', $kept->id)->sole()->status->value);
@@ -394,14 +394,14 @@ class InquiryMessagesApiTest extends TestCase
     {
         $admin = $this->person('admin');
         $this->report($this->owner, $this->customerSays('From the customer'))->assertStatus(202);
-        $this->as($admin)->postJson('/api/v1/admin/reports/'.ContentReport::sole()->ulid.'/action', ['action' => 'suspend_supplier', 'note' => 'Wrong side'])
+        $this->as($admin)->postJson('/api/v1/admin/reports/'.ContentReport::sole()->ulid.'/action', ['action' => 'suspend_supplier', 'note' => 'Wrong side', 'shown_reason' => 'Keep messages polite.'])
             ->assertUnprocessable()->assertJsonPath('error.code', 'NOT_SENT_BY_SUPPLIER');
         $this->assertSame(SupplierStatus::Published, $this->supplier->fresh()->status);
 
         $this->report($this->customer, $this->supplierSays('From the supplier'))->assertStatus(202);
-        $this->as($admin)->postJson('/api/v1/admin/reports/'.ContentReport::latest('id')->first()->ulid.'/action', ['action' => 'suspend_supplier', 'note' => 'Scam attempt'])->assertOk();
+        $this->as($admin)->postJson('/api/v1/admin/reports/'.ContentReport::latest('id')->first()->ulid.'/action', ['action' => 'suspend_supplier', 'note' => 'Scam attempt', 'shown_reason' => 'Keep messages polite.'])->assertOk();
         $this->assertSame(SupplierStatus::Suspended, $this->supplier->fresh()->status);
-        $this->as($admin)->postJson('/api/v1/admin/reports/'.ContentReport::first()->ulid.'/action', ['action' => 'remove_message', 'note' => 'Abusive words'])->assertOk();
+        $this->as($admin)->postJson('/api/v1/admin/reports/'.ContentReport::first()->ulid.'/action', ['action' => 'remove_message', 'note' => 'Abusive words', 'shown_reason' => 'Keep messages polite.'])->assertOk();
         $this->assertSame(1, $this->customer->notifications()->where('data->type', 'inquiry.message_removed')->count());
     }
 

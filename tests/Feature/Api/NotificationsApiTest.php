@@ -198,7 +198,7 @@ class NotificationsApiTest extends TestCase
             'reporter_email' => 'reporter-secret@example.test', 'reason' => 'copyright', 'status' => ContentReportStatus::Open, 'reporter_ip_hash' => 'x',
         ]);
 
-        app(ContentReportService::class)->act($report, $this->admin, 'remove_item', 'Copyright claim');
+        app(ContentReportService::class)->act($report, $this->admin, 'remove_item', 'Copyright claim', 'Not your own photo');
 
         $notices = $this->notices($this->owner);
         $this->assertSame(['portfolio.removed'], array_column($notices, 'type'));

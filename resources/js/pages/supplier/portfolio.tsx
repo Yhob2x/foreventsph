@@ -14,9 +14,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
+import { useBusiness } from '@/hooks/use-business'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { getEntitlements, entitlementsKey } from '@/lib/supplier/api'
+import { businessKey, entitlementsKey, getEntitlements } from '@/lib/supplier/api'
 import { billingKey, fetchBilling, plansOpen } from '@/lib/supplier/billing'
 import {
   albumsKey, deletePortfolioItem, getAlbums, getPortfolio, isPublicPhoto, itemName, pollWhileProcessing, portfolioKey, reorderPortfolio, updatePortfolioItem,
@@ -38,6 +39,7 @@ const STATUS_TEXT: Record<Upload['status'], string> = { waiting: 'Waiting', uplo
 export function SupplierPortfolioPage() {
   usePageTitle('Portfolio')
   const { active } = useActiveBusiness()
+  const decisions = useBusiness(active?.id).data?.decisions ?? []
   const queryClient = useQueryClient()
   // Several files upload one after another; the server still takes one request per file.
   const [uploads, setUploads] = useState<Upload[]>([])
@@ -82,7 +84,8 @@ export function SupplierPortfolioPage() {
   // the photo may be gone in another window.
   const refresh = async () => {
     if (!active?.id) return
-    await Promise.all([portfolioKey(active.id), entitlementsKey(active.id), albumsKey(active.id)].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+    // The business too: deleting a removed photo ends the decision about it. Its key covers the plan limits.
+    await Promise.all([portfolioKey(active.id), businessKey(active.id), albumsKey(active.id)].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   }
   const update = useMutation({
     mutationFn: ({ item, changes }: { item: PortfolioItem; changes: PortfolioItemChanges }) =>
@@ -295,7 +298,13 @@ export function SupplierPortfolioPage() {
                   </div>
                   {/* An admin removed it (WP-2.11, M33). It stays private and still uses a slot until deleted. */}
                   {item.moderation_status === 'removed' && (
-                    <p className="rounded-md bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">Removed by foreventsPh. It is not shown publicly; delete it to free the slot.</p>
+                    <div className="rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive">
+                      <p className="font-semibold">Removed by foreventsPh and not shown publicly.</p>
+                      {decisions.filter((decision) => decision.photo_id === item.id).map((decision) => (
+                        <p key={decision.id} className="break-words">Reason: {decision.reason} <Link href={`/supplier/${active.slug}/dashboard`} className="font-semibold underline">Open the decision</Link></p>
+                      ))}
+                      <p>Deleting it frees the slot and ends any review.</p>
+                    </div>
                   )}
                   {editing?.id === item.id ? (
                     <form className="grid gap-2" onSubmit={(event) => saveDetails(event, item)}>
@@ -356,7 +365,7 @@ export function SupplierPortfolioPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Delete this photo?</DialogTitle>
-            <DialogDescription>{deleting?.caption || deleting?.alt_text || 'This photo'} is removed from your portfolio. This cannot be undone.</DialogDescription>
+            <DialogDescription>{deleting?.caption || deleting?.alt_text || 'This photo'} is removed from your portfolio. This cannot be undone.{deleting?.moderation_status === 'removed' && ' foreventsPh can no longer review or restore it.'}</DialogDescription>
           </DialogHeader>
           {remove.isError && <FormAlert error={toApiError(remove.error)} />}
           <DialogFooter>

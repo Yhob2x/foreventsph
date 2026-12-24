@@ -82,11 +82,19 @@ class ContentReportService
         });
     }
 
-    /** @param  'remove_item'|'remove_message'|'suspend_supplier'  $action */
-    public function act(ContentReport $report, User $admin, string $action, string $note): int
+    /**
+     * @param  'remove_item'|'remove_message'|'suspend_supplier'  $action
+     * @param  string  $note  for admins only; it may say who reported it
+     * @param  string  $shownReason  what the affected side reads
+     */
+    public function act(ContentReport $report, User $admin, string $action, string $note, string $shownReason): int
     {
-        return DB::transaction(function () use ($report, $admin, $action, $note) {
+        return DB::transaction(function () use ($report, $admin, $action, $note, $shownReason) {
             $locked = $this->lockUnresolved($report);
+            if ($action !== 'remove_message') {
+                // Before the item, in the order PortfolioService locks them.
+                Supplier::withTrashed()->whereKey($locked->supplier_id)->lockForUpdate()->firstOrFail();
+            }
 
             if ($action === 'remove_item') {
                 if ($locked->target_type !== ContentReportTarget::PortfolioItem) {
@@ -94,13 +102,13 @@ class ContentReportService
                 }
                 $item = PortfolioItem::withTrashed()->whereKey($locked->portfolio_item_id)->lockForUpdate()->firstOrFail();
                 if ($item->moderation_status !== ModerationStatus::Removed) {
-                    $this->moderation->remove($item, $admin, $note);
+                    $this->moderation->remove($item, $admin, $note, $shownReason);
                 }
             } elseif ($action === 'remove_message') {
                 if ($locked->target_type !== ContentReportTarget::InquiryMessage) {
                     throw new ApiException(422, 'NOT_A_MESSAGE', 'Only a reported message can be removed.');
                 }
-                $this->removeMessage(InquiryMessage::withTrashed()->whereKey($locked->inquiry_message_id)->lockForUpdate()->firstOrFail(), $admin, $note);
+                $this->removeMessage(InquiryMessage::withTrashed()->whereKey($locked->inquiry_message_id)->lockForUpdate()->firstOrFail(), $admin, $note, $shownReason);
             } else {
                 // A supplier can report a customer's message; that must never suspend the supplier.
                 if ($locked->target_type === ContentReportTarget::InquiryMessage
@@ -110,7 +118,7 @@ class ContentReportService
                 $supplier = Supplier::withTrashed()->whereKey($locked->supplier_id)->firstOrFail();
                 // Another report may already have suspended it; the report is still resolved.
                 if ($supplier->status !== SupplierStatus::Suspended) {
-                    $this->reviews->publicationDecision($supplier, $admin, 'suspend', $note);
+                    $this->reviews->publicationDecision($supplier, $admin, 'suspend', $note, $shownReason);
                 }
             }
 
@@ -118,8 +126,8 @@ class ContentReportService
         });
     }
 
-    /** Hides the text from both sides and tells the sender's side, without the note or who reported it. */
-    private function removeMessage(InquiryMessage $message, User $admin, string $note): void
+    /** Hides the text from both sides and tells the sender's side why, without the note or who reported it. */
+    private function removeMessage(InquiryMessage $message, User $admin, string $note, string $shownReason): void
     {
         if ($message->trashed()) {
             return;
@@ -131,7 +139,7 @@ class ContentReportService
             'supplier_id' => $inquiry->supplier_id,
             'sender_role' => $message->sender_role->value,
         ]);
-        $this->messages->notify($inquiry, $message->sender_role, 'inquiry.message_removed', 'A message was removed', 'An admin removed a message sent from your side of an inquiry after a content review.');
+        $this->messages->notify($inquiry, $message->sender_role, 'inquiry.message_removed', 'A message was removed', "An admin removed a message sent from your side of an inquiry after a content review. Reason: {$shownReason}");
     }
 
     /**

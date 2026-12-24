@@ -123,6 +123,7 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/rankings', 'admin/rankings')->name('admin.rankings');
     Route::inertia('/messages', 'admin/messages')->name('admin.messages');
     Route::inertia('/reports', 'admin/reports')->name('admin.reports');
+    Route::inertia('/review-requests', 'admin/review-requests')->name('admin.review-requests');
     Route::inertia('/event-requests', 'admin/event-requests')->name('admin.event-requests');
     Route::inertia('/users', 'admin/users')->name('admin.users');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');

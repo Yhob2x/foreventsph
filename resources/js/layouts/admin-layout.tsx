@@ -11,6 +11,7 @@ const NAV: DashboardNavGroup[] = [
       { to: '/admin/verifications', label: 'Verification review', icon: ShieldCheckIcon },
       { to: '/admin/publication-review', label: 'Publication review', icon: StoreFrontIcon },
       { to: '/admin/reports', label: 'Reports', icon: FlagIcon },
+      { to: '/admin/review-requests', label: 'Review requests', icon: HistoryIcon },
       { to: '/admin/event-requests', label: 'Event requests', icon: CalendarHeartIcon },
     ],
   },

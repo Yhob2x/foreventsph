@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\SupplierStatus;
 use App\Models\AuditLog;
 use App\Models\ContentReport;
+use App\Models\ModerationAction;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -127,7 +128,7 @@ class ContentReportsApiTest extends TestCase
         $this->getJson('/api/v1/admin/reports')->assertUnauthorized();
         $this->actingAs(User::factory()->create())->getJson('/api/v1/admin/reports')->assertForbidden();
         $this->actingAs(User::factory()->create())->postJson("/api/v1/admin/reports/{$ulid}/dismiss", ['note' => 'Nothing wrong'])->assertForbidden();
-        $this->postJson("/api/v1/admin/reports/{$ulid}/action", ['action' => 'suspend_supplier', 'note' => 'Nothing wrong'])->assertForbidden();
+        $this->postJson("/api/v1/admin/reports/{$ulid}/action", ['action' => 'suspend_supplier', 'note' => 'Nothing wrong', 'shown_reason' => 'What the supplier reads.'])->assertForbidden();
         $this->assertSame('open', ContentReport::sole()->status->value);
     }
 
@@ -211,7 +212,7 @@ class ContentReportsApiTest extends TestCase
         $this->assertSame([$photo->ulid], collect($this->getJson('/api/v1/portfolio')->json('data'))->pluck('id')->all());
         $report = ContentReport::firstOrFail();
 
-        $this->actingAs($this->admin)->postJson("/api/v1/admin/reports/{$report->ulid}/action", ['action' => 'remove_item', 'note' => 'Copyright confirmed'])
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/reports/{$report->ulid}/action", ['action' => 'remove_item', 'note' => 'Copyright confirmed', 'shown_reason' => 'What the supplier reads.'])
             ->assertOk()->assertJsonPath('data.resolved_count', 2);
 
         $this->assertSame('removed', $photo->fresh()->moderation_status->value);
@@ -232,7 +233,7 @@ class ContentReportsApiTest extends TestCase
         $supplier = $this->publicSupplier();
         $this->report(['target_type' => 'supplier', 'target' => $supplier->slug, 'reason' => 'spam'])->assertStatus(202);
 
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/reports/'.ContentReport::sole()->ulid.'/action', ['action' => 'remove_item', 'note' => 'Wrong action'])
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/reports/'.ContentReport::sole()->ulid.'/action', ['action' => 'remove_item', 'note' => 'Wrong action', 'shown_reason' => 'What the supplier reads.'])
             ->assertUnprocessable()->assertJsonPath('error.code', 'NOT_A_PORTFOLIO_ITEM');
         $this->assertSame('open', ContentReport::sole()->status->value);
     }
@@ -242,12 +243,14 @@ class ContentReportsApiTest extends TestCase
         $supplier = $this->publicSupplier();
         $this->report(['target_type' => 'supplier', 'target' => $supplier->slug, 'reason' => 'fraud'])->assertStatus(202);
 
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/reports/'.ContentReport::sole()->ulid.'/action', ['action' => 'suspend_supplier', 'note' => 'Fake business'])
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/reports/'.ContentReport::sole()->ulid.'/action', ['action' => 'suspend_supplier', 'note' => 'Fake business', 'shown_reason' => 'What the supplier reads.'])
             ->assertOk()->assertJsonPath('data.resolved_count', 1);
 
         $supplier->refresh();
         $this->assertSame(SupplierStatus::Suspended, $supplier->status);
         $this->assertSame('Fake business', $supplier->status_reason);
+        // The supplier reads its own text, not the note.
+        $this->assertSame('What the supplier reads.', ModerationAction::sole()->reason);
         $this->assertNotNull($supplier->suspended_at);
         $this->assertSame(1, AuditLog::where('action', 'supplier.suspended')->count());
         $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertNotFound();
@@ -259,7 +262,7 @@ class ContentReportsApiTest extends TestCase
         $this->reportPhoto($photo->ulid, extra: ['reporter_email' => 'secret@example.test'])->assertStatus(202);
         $report = ContentReport::sole();
 
-        $this->actingAs($this->admin)->postJson("/api/v1/admin/reports/{$report->ulid}/action", ['action' => 'remove_item', 'note' => 'Copyright confirmed'])->assertOk();
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/reports/{$report->ulid}/action", ['action' => 'remove_item', 'note' => 'Copyright confirmed', 'shown_reason' => 'What the supplier reads.'])->assertOk();
 
         $log = AuditLog::where('action', 'content_report.actioned')->sole();
         $this->assertSame($report->id, $log->auditable_id);
@@ -284,7 +287,7 @@ class ContentReportsApiTest extends TestCase
         $this->assertSame(Storage::disk('public')->url($photo->mediaAsset->variants['card']['path']), $this->actingAs($owner)->getJson($list)->json('data.0.image.card.url'));
         $this->reportPhoto($photo->ulid)->assertStatus(202);
 
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/reports/'.ContentReport::firstOrFail()->ulid.'/action', ['action' => 'remove_item', 'note' => 'No consent'])->assertOk();
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/reports/'.ContentReport::firstOrFail()->ulid.'/action', ['action' => 'remove_item', 'note' => 'No consent', 'shown_reason' => 'What the supplier reads.'])->assertOk();
 
         $paths->each(function (string $path): void {
             Storage::disk('public')->assertMissing($path);

@@ -26,6 +26,7 @@ export function createBusiness(overrides: Partial<Business> = {}): Business {
     categories: [],
     service_areas: [],
     event_types: [],
+    decisions: [],
     completeness: {
       score: 0,
       missing: [

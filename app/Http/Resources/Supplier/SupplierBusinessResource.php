@@ -4,13 +4,14 @@ namespace App\Http\Resources\Supplier;
 
 use App\Models\MediaAsset;
 use App\Models\Supplier;
+use App\Services\Moderation\ModerationActionService;
 use App\Services\Suppliers\ProfileCompleteness;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * The full business profile for its own members. Internal fields (status_reason, internal
+ * The full business profile for its own members. Internal fields (status_reason: a report's note may be in it, internal
  * scores other than completeness, created_by) are never included.
  *
  * @mixin Supplier
@@ -77,6 +78,8 @@ class SupplierBusinessResource extends JsonResource
                 'name' => $eventType->name,
             ]),
             'completeness' => app(ProfileCompleteness::class)->evaluate($this->resource),
+            // Decisions against the business that apply now, with the reason (BR-316).
+            'decisions' => app(ModerationActionService::class)->forSupplier($this->resource),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

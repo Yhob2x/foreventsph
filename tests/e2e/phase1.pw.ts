@@ -601,6 +601,44 @@ test('E2E-16 the admin duplicates, publishes and unpublishes a promo template', 
   await expect(page.getByRole('button', { name: `Publish ${copy}`, exact: true })).toBeVisible()
 })
 
+test('E2E-18 a suspended supplier reads why, asks for a review and reads the answer', async ({ page }) => {
+  test.slow() // four sign-ins
+  const project = test.info().project.name
+  const name = project === 'desktop' ? 'Sample Florals Desktop' : 'Sample Florals Phone'
+  const dashboard = `/supplier/reviewed-${project}/dashboard`
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  await open(page, 'admin', `/admin/publication-review?status=published&q=${encodeURIComponent(name)}`)
+  await page.getByRole('button', { name: /Inspect/ }).click()
+  await page.getByRole('button', { name: 'Suspend', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Reason').fill('The photos show the work of another florist.')
+  await page.getByRole('dialog').getByRole('button', { name: 'Suspend', exact: true }).click()
+  await expect(page.getByText('Supplier suspended.')).toBeVisible()
+
+  await signIn(page, 'reviewed')
+  await page.goto(dashboard)
+  const card = page.getByRole('article', { name: 'Your business is suspended' })
+  await expect(card).toContainText('The photos show the work of another florist.')
+  await card.getByRole('button', { name: 'Ask for a review' }).click()
+  await card.getByLabel('Why should we look again?').fill('We made these ourselves and can show the invoices.')
+  await fits()
+  await card.getByRole('button', { name: 'Send request' }).click()
+  await expect(card).toContainText('An admin will look at it again.')
+
+  await signIn(page, 'admin')
+  await page.goto('/admin/review-requests')
+  await expect(page.getByRole('link', { name: `Open business: ${name}` })).toBeVisible()
+  await fits()
+  await page.getByRole('button', { name: `Keep decision: ${name}` }).click()
+  await page.getByRole('dialog').getByLabel('Answer').fill('Please send the invoices with your next verification.')
+  await page.getByRole('dialog').getByRole('button', { name: 'Send answer' }).click()
+  await expect(page.getByText('Answer sent. The decision stays.')).toBeVisible()
+
+  await signIn(page, 'reviewed')
+  await page.goto(dashboard)
+  await expect(card).toContainText('Please send the invoices with your next verification.')
+  await expect(card.getByRole('button', { name: 'Ask for a review' })).toHaveCount(0)
+})
+
 const pages: [Role, string][] = [
   ['guest', '/'], ['guest', '/?view=suppliers'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
@@ -610,7 +648,7 @@ const pages: [Role, string][] = [
   ['admin', '/admin/event-requests'], ['customer', '/account/notifications'], ['supplier', '/supplier/sample-studio-0/leads'], ['guest', '/categories/photography'],
   ['guest', '/locations/kabankalan-city'], ['supplier', '/supplier/sample-studio/dashboard'], ['admin', '/admin/messages'],
   ['admin', '/admin/taxonomy/categories'], ['admin', '/admin/users'], ['supplier', '/supplier/sample-studio/leads'], ['admin', '/admin/kpis'],
-  ['supplier', '/supplier/sample-studio/promo'], ['admin', '/admin/promo-templates'],
+  ['supplier', '/supplier/sample-studio/promo'], ['admin', '/admin/promo-templates'], ['admin', '/admin/review-requests'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {

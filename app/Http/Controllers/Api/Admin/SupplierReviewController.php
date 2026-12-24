@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Enums\ModerationActionType;
 use App\Enums\SupplierStatus;
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
+use App\Notifications\InAppNotice;
+use App\Services\Moderation\ModerationActionService;
 use App\Services\Suppliers\SupplierRecognition;
 use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
@@ -19,6 +23,7 @@ class SupplierReviewController extends Controller
     public function __construct(
         private readonly SupplierVerificationService $reviews,
         private readonly AuditLogger $audit,
+        private readonly ModerationActionService $decisions,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -101,7 +106,7 @@ class SupplierReviewController extends Controller
         ]]);
     }
 
-    /** Removes a badge from a supplier, or gives it back (D-7). Always with a written reason in the audit log. */
+    /** Removes a badge from a supplier, or gives it back (D-7). Always with a written reason; the supplier reads the reason of a removal. */
     public function badge(Request $request, string $supplier, string $badge, SupplierRecognition $recognition): JsonResponse
     {
         abort_unless(in_array($badge, SupplierRecognition::REVOCABLE, true), 404);
@@ -112,13 +117,23 @@ class SupplierReviewController extends Controller
 
         $record = DB::transaction(function () use ($request, $supplier, $badge, $data) {
             $record = Supplier::where('ulid', $supplier)->lockForUpdate()->firstOrFail();
-            $revoked = collect($record->revoked_badges ?? [])->reject(fn ($key) => $key === $badge);
-            if ($data['revoked']) {
-                $revoked->push($badge);
+            $revoked = collect($record->revoked_badges ?? []);
+            if ($revoked->contains($badge) === $data['revoked']) {
+                throw new ApiException(409, 'BADGE_UNCHANGED', 'Another admin already did this. Reload the page.');
             }
+            $revoked = $data['revoked'] ? $revoked->push($badge) : $revoked->reject(fn ($key) => $key === $badge);
             $record->forceFill(['revoked_badges' => $revoked->isEmpty() ? null : $revoked->values()->all()])->saveQuietly();
             $this->audit->record($data['revoked'] ? 'supplier.badge_revoked' : 'supplier.badge_restored', $request->user(), $record,
                 reason: $data['reason'], changes: ['badge' => $badge]);
+            $about = ['supplier_id' => $record->id, 'badge' => $badge];
+            $label = SupplierRecognition::BADGES[$badge]['label'];
+            if ($data['revoked']) {
+                $this->decisions->record(ModerationActionType::BadgeRemoved, $about, $request->user(), $data['reason']);
+                InAppNotice::toSupplier($record, 'supplier.badge_revoked', 'A badge was removed', "{$record->name} no longer shows the badge “{$label}”. The reason is on your dashboard.", '');
+            } else {
+                $this->decisions->lift([ModerationActionType::BadgeRemoved], $about);
+                InAppNotice::toSupplier($record, 'supplier.badge_restored', 'A badge was restored', "{$record->name} can show the badge “{$label}” again.", '');
+            }
 
             return $record;
         });

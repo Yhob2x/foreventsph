@@ -13,23 +13,26 @@ type FormProps = {
   /** Who and what the decision affects, and its consequence. */
   description: ReactNode
   label: string
+  /** Adds a second required text the affected side reads, so `label` stays a note for admins. */
+  shownLabel?: string
   required?: boolean
   maxLength?: number
   confirmLabel: string
   destructive?: boolean
   pending: boolean
   error: ApiError | null
-  onConfirm: (reason: string) => void
+  onConfirm: (reason: string, shownReason: string) => void
   onClose: () => void
 }
 
-function ReasonForm({ title, description, label, required = true, maxLength = 2000, confirmLabel, destructive, pending, error, onConfirm, onClose }: FormProps) {
+function ReasonForm({ title, description, label, shownLabel, required = true, maxLength = 2000, confirmLabel, destructive, pending, error, onConfirm, onClose }: FormProps) {
   const id = useId()
   const [reason, setReason] = useState('')
-  const missing = required && reason.trim().length < MIN_REASON
+  const [shown, setShown] = useState('')
+  const missing = (required && reason.trim().length < MIN_REASON) || (!!shownLabel && shown.trim().length < MIN_REASON)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!missing) onConfirm(reason.trim())
+    if (!missing) onConfirm(reason.trim(), shown.trim())
   }
 
   return (
@@ -44,6 +47,14 @@ function ReasonForm({ title, description, label, required = true, maxLength = 20
           required={required} minLength={required ? MIN_REASON : undefined} maxLength={maxLength} rows={4} className={textareaClass} />
         {required && <p id={`${id}-hint`} className="text-muted-foreground">Use at least {MIN_REASON} characters.</p>}
       </div>
+      {shownLabel && (
+        <div className="grid gap-1.5 text-sm">
+          <label htmlFor={`${id}-shown`} className="font-medium">{shownLabel}</label>
+          <textarea id={`${id}-shown`} value={shown} onChange={(event) => setShown(event.target.value)} aria-describedby={`${id}-shown-hint`}
+            required minLength={MIN_REASON} maxLength={500} rows={3} className={textareaClass} />
+          <p id={`${id}-shown-hint`} className="text-muted-foreground">They read this text. Do not name who reported it.</p>
+        </div>
+      )}
       <FormAlert error={error} />
       <DialogFooter>
         <Button type="button" variant="outline" size="lg" onClick={onClose}>Cancel</Button>

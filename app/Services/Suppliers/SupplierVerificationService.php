@@ -4,6 +4,7 @@ namespace App\Services\Suppliers;
 
 use App\Enums\MediaCollection;
 use App\Enums\MediaVisibility;
+use App\Enums\ModerationActionType;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
@@ -15,6 +16,7 @@ use App\Models\SupplierVerificationEvidence;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Policies\SupplierPolicy;
+use App\Services\Moderation\ModerationActionService;
 use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use Illuminate\Http\UploadedFile;
@@ -32,6 +34,7 @@ final class SupplierVerificationService
         private readonly AuditLogger $audit,
         private readonly SupplierPolicy $policy,
         private readonly PortfolioService $portfolio,
+        private readonly ModerationActionService $decisions,
     ) {}
 
     public function submit(Supplier $supplier, User $user, array $data): SupplierVerification
@@ -346,6 +349,7 @@ final class SupplierVerificationService
                 'submitted_at' => now(),
                 'status_reason' => null,
             ])->save();
+            $this->decisions->lift(ModerationActionType::BUSINESS_STATUS, ['supplier_id' => $locked->id]);
 
             $this->audit->record('supplier.publication.submitted', $user, $locked, changes: [
                 'status' => ['before' => $before, 'after' => SupplierStatus::PendingReview->value],
@@ -355,9 +359,10 @@ final class SupplierVerificationService
         });
     }
 
-    public function publicationDecision(Supplier $supplier, User $admin, string $action, ?string $reason = null): Supplier
+    /** @param  ?string  $shownReason  what the supplier reads, when $reason is a note for admins only (content reports) */
+    public function publicationDecision(Supplier $supplier, User $admin, string $action, ?string $reason = null, ?string $shownReason = null): Supplier
     {
-        return DB::transaction(function () use ($supplier, $admin, $action, $reason) {
+        return DB::transaction(function () use ($supplier, $admin, $action, $reason, $shownReason) {
             $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
             $before = $locked->status->value;
 
@@ -411,12 +416,23 @@ final class SupplierVerificationService
             $this->audit->record($auditAction, $admin, $locked, reason: $reason, changes: [
                 'status' => ['before' => $before, 'after' => $status->value],
             ]);
-            // The reason stays admin-only: the supplier area does not show status_reason.
+            // The members read the reason on their dashboard (BR-316), never in the notice (REQ-M19-02).
+            $this->decisions->lift(ModerationActionType::BUSINESS_STATUS, ['supplier_id' => $locked->id]);
+            $type = match ($action) {
+                'reject' => ModerationActionType::BusinessRejected,
+                'suspend' => ModerationActionType::BusinessSuspended,
+                // A reinstated business stays offline, so it also has a reason and a way to ask for a review.
+                'unpublish', 'reinstate' => ModerationActionType::BusinessUnpublished,
+                default => null,
+            };
+            if ($type !== null) {
+                $this->decisions->record($type, ['supplier_id' => $locked->id], $admin, $shownReason ?? (string) $reason);
+            }
             [$title, $body] = match ($action) {
                 'publish' => ['Your business is published', "{$locked->name} is now listed on foreventsPh."],
-                'unpublish' => ['Your business was unpublished', "{$locked->name} is no longer listed on foreventsPh."],
-                'reject' => ['Publication not approved', "{$locked->name} was not approved for publication. Review your profile and submit it again."],
-                'suspend' => ['Your business is suspended', "{$locked->name} is suspended and hidden from foreventsPh."],
+                'unpublish' => ['Your business was unpublished', "{$locked->name} is no longer listed on foreventsPh. The reason is on your dashboard."],
+                'reject' => ['Publication not approved', "{$locked->name} was not approved for publication. The reason is on your dashboard. Update your profile and submit it again."],
+                'suspend' => ['Your business is suspended', "{$locked->name} is suspended and hidden from foreventsPh. The reason is on your dashboard."],
                 'reinstate' => ['Your business is reinstated', "{$locked->name} is no longer suspended. It stays unpublished until an admin publishes it again."],
             };
             InAppNotice::toSupplier($locked, $auditAction, $title, $body, '');

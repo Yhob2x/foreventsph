@@ -184,7 +184,7 @@ describe('admin decisions', () => {
     renderRoute(reviewApi.publicationReviewUrl(supplier.id))
     await user.click(await screen.findByRole('button', { name: 'Remove badge Complete profile' }))
     const dialog = await screen.findByRole('dialog', { name: 'Remove badge' })
-    expect(within(dialog).getByText(/Only admins see this reason\./)).toBeInTheDocument()
+    expect(within(dialog).getByText(/The supplier reads this reason and can ask for a review/)).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText('Reason'), 'Stock images')
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
     expect(await within(dialog).findByText('Already removed.')).toBeInTheDocument()

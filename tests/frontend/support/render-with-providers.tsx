@@ -38,7 +38,7 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/admin\/taxonomy\/(categories|event-types|locations)$/, 'admin/', () => ({})],
   [/^\/admin\/verifications$/, 'admin/verification-queue', () => ({})],
   [/^\/admin\/publication-review$/, 'admin/publication-queue', () => ({})],
-  [/^\/admin\/(audit-logs|users|best-of|messages|reports|event-requests|kpis|plans|payments|featured|promo-templates)$/, 'admin/', () => ({})],
+  [/^\/admin\/(audit-logs|users|best-of|messages|reports|review-requests|event-requests|kpis|plans|payments|featured|promo-templates)$/, 'admin/', () => ({})],
 ]
 
 function resolveUrl(url: string): TestPage {
