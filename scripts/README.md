@@ -6,3 +6,4 @@ Helper scripts (local setup, QA checks, verification):
 
 Elsewhere:
 - `database/local/create-local-mysql.sql`: creates the local MySQL database and user (run once, after editing the password).
+- `database/production/app-user-grants.sql`: writes the rights of the production app user, without the right to change or delete audit log rows. Not used until hosting is approved.

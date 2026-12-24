@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Database rights that protect the audit log, ready for hosting (branch `audit-log-grants`)
+
+- **O-14 (BR-312):** `database/production/app-user-grants.sql` writes the rights of the database user that the live app will use. That user can add to and read the audit log, but not change, delete or empty it. Until now only the app's own code prevented that.
+- **Not in force yet.** There is no server. The script is run there once hosting is approved, and again after every migration that adds a table. The steps are at the top of the file.
+- The live app needs two database users: one for the running app and one for migrations. The deployment draft no longer allows a single user for both.
+- Nothing changes locally: no migration, no build, and the local database user keeps its rights.
+
 ## 2026-12-25 - "Direct inquiries" is no longer a plan setting (branch `direct-inquiry-entitlement`)
 
 - **O-13:** the plan editor had a "Direct inquiries" switch that did nothing. It is gone. Direct inquiries stay open on every plan, also Free (BR-110, BR-235), exactly as before.
