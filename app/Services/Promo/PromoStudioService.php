@@ -16,6 +16,7 @@ use App\Models\Supplier;
 use App\Notifications\InAppNotice;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
+use App\Services\Rankings\SupplierRankingService;
 use App\Support\Promo\PromoContent;
 use App\Support\Promo\PromoLook;
 use App\Support\Promo\PromoRenderer;
@@ -40,11 +41,33 @@ final class PromoStudioService
         private readonly EntitlementService $entitlements,
         private readonly PromoContentBuilder $contents,
         private readonly PromoRenderer $renderer,
+        private readonly SupplierRankingService $rankings,
     ) {}
 
+    /** The plan includes premium templates, or the supplier holds any top-10 rank right now (owner request 2026-12-24). */
     public function hasPremium(Supplier $supplier): bool
     {
+        return $this->planHasPremium($supplier) || $this->unlockedByRanking($supplier);
+    }
+
+    public function planHasPremium(Supplier $supplier): bool
+    {
         return $this->entitlements->allows($supplier, self::FEATURE);
+    }
+
+    /**
+     * Premium templates open while a top-10 rank is held, computed live: losing the rank closes them for new use, and
+     * designs already made are kept (locked like after a plan ends). Never touches search or rankings.
+     */
+    public function unlockedByRanking(Supplier $supplier): bool
+    {
+        // Once per request (request attributes, not this object: a route keeps its controller and services between requests).
+        $key = "promo.ranked.{$supplier->id}";
+        if (! request()->attributes->has($key)) {
+            request()->attributes->set($key, $this->rankings->placesOf($supplier) !== []);
+        }
+
+        return (bool) request()->attributes->get($key);
     }
 
     public function allows(Supplier $supplier, PromoTemplate $template): bool
@@ -88,7 +111,7 @@ final class PromoStudioService
     /** After a plan starts: a notice that leads back to the premium template the supplier asked for in the last three months. */
     public function leadBack(Supplier $supplier): void
     {
-        if (! $this->hasPremium($supplier)) {
+        if (! $this->planHasPremium($supplier)) {
             return;
         }
         $wanted = PromoTemplateEvent::query()->where('supplier_id', $supplier->id)->where('type', PromoEventType::Upgrade)

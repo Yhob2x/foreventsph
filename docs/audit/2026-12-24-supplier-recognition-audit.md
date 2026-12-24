@@ -88,7 +88,7 @@ Finish subscription audit **R3 publish card** and **R4 completeness counts photo
 | ID | Decision | Proposal |
 |---|---|---|
 | D-1 | Does this brief go before or after subscription audit R3, R4, R8, R7? | After R3 and R4; before R8 |
-| D-2 | Confirm deferrals: rating badges to Phase 5 (OD-14); rankings, trending and challenges until after launch | Yes |
+| D-2 | Confirm deferrals: rating badges to Phase 5 (OD-14); rankings, trending and challenges until after launch | Yes. **Changed by owner 2026-12-24:** rankings built now (town, category, rising, most viewed, most engaged) with fairness rules; D-4 minimum kept. |
 | D-3 | Show the supplier level publicly? | Supplier-only first; decide after real suppliers see it |
 | D-4 | Minimum eligible suppliers in a category and town before a ranking shows | 5 |
 | D-5 | Do levels or badges affect search order? | No (keeps §7.4) |

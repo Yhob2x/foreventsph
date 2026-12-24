@@ -19,7 +19,7 @@ const empty: AdminKpis = {
     response_rate: { ...none, min_sample: 5 }, median_first_response_hours: { value: null, sample: 0 }, proposal_acceptance: none,
     self_reported_bookings: 0, spam_rate: none, profile_to_inquiry: none,
   },
-  discovery: { searches: 0, zero_result_searches: 0, top_terms: [], top_categories: [], top_locations: [], most_viewed_suppliers: [] },
+  discovery: { searches: 0, zero_result_searches: 0, top_terms: [], top_categories: [], top_locations: [], most_viewed_suppliers: [], share_visits: 7 },
 }
 
 const tile = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement as HTMLElement
@@ -40,6 +40,7 @@ describe('Admin KPI report (WP-3.5)', () => {
       expect(within(tile(label)).getByText('Not enough data')).toBeInTheDocument()
     }
     expect(within(tile('Supplier response rate')).getByText('Shown from 5 inquiries and leads; 0 so far')).toBeInTheDocument()
+    expect(within(tile('Visits from shared links')).getByText('7')).toBeInTheDocument()
     expect(screen.queryByText(/NaN|0%/)).not.toBeInTheDocument()
     expect(kpis.getKpis).toHaveBeenCalledWith(30)
   })

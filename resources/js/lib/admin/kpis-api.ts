@@ -39,6 +39,7 @@ const kpiSchema = z.object({
     top_categories: rankedSchema,
     top_locations: rankedSchema,
     most_viewed_suppliers: z.array(z.object({ name: z.string(), slug: z.string(), views: count })),
+    share_visits: count.default(0),
   }),
 })
 

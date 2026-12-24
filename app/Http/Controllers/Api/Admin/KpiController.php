@@ -160,6 +160,8 @@ class KpiController extends Controller
             'top_categories' => $top($logs()->join('supplier_categories as c', 'c.id', '=', 's.category_id'), 'c.name'),
             'top_locations' => $top($logs()->join('locations as l', 'l.id', '=', 's.location_id'), 'l.name'),
             'most_viewed_suppliers' => $mostViewed,
+            // Visits that came through a shared link (?ref=share-…), de-duplicated per visitor and day. Admin only.
+            'share_visits' => (int) DB::table('supplier_daily_stats')->whereBetween('stat_date', self::dates($since, $until))->sum('share_visits'),
         ];
     }
 

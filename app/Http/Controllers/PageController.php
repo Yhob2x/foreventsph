@@ -11,6 +11,7 @@ use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
 use App\Services\Rankings\MonthlyRankingService;
+use App\Services\Rankings\SupplierRankingService;
 use App\Services\Suppliers\ShareCardService;
 use App\Support\ShareCards\CardCanvas;
 use Illuminate\Http\RedirectResponse;
@@ -79,11 +80,22 @@ class PageController extends Controller
         ]);
     }
 
-    public function supplier(Request $request, Supplier $supplier, ShareCardService $cards): Response
+    public function supplier(Request $request, Supplier $supplier, ShareCardService $cards, SupplierRankingService $rankings): Response
     {
         $data = app(SupplierDiscoveryController::class)->show($supplier)->resolve($request);
 
-        return Inertia::render('public/supplier', ['slug' => $data['slug']])->withViewData('meta', [
+        // Opened from a shared link: keep the visitor with more suppliers from the same ranking list (owner request 2026-12-24).
+        $more = null;
+        if (RankingController::shareRef($request) !== null) {
+            $list = $request->query('list');
+            $list = is_string($list) && isset(SupplierRankingService::LISTS[$list]) ? $list : null;
+            $category = $list !== null && is_string($request->query('category'))
+                ? SupplierCategory::query()->active()->where('slug', $request->query('category'))->first() : null;
+            $town = $list !== null && is_string($request->query('town')) ? SupplierRankingService::town($request->query('town')) : null;
+            $more = $rankings->moreLike($supplier, $list, $category, $town);
+        }
+
+        return Inertia::render('public/supplier', ['slug' => $data['slug'], 'more' => $more])->withViewData('meta', [
             'title' => "{$data['name']} | Event supplier in City of Kabankalan | foreventsPh",
             'description' => Str::limit(trim((string) ($data['tagline'] ?: $data['description'] ?: "View {$data['name']}'s public services, packages and portfolio.")), 200),
             'url' => url('/suppliers/'.rawurlencode($data['slug'])),

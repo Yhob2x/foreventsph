@@ -75,7 +75,7 @@ describe('Share card dialog', () => {
   it('downloads a PNG, copies the share link and posts to Facebook with that link', async () => {
     const user = userEvent.setup()
     renderDialog()
-    const link = `${window.location.origin}/share/suppliers/sulyap-studio?template=modern`
+    const link = `${window.location.origin}/share/suppliers/sulyap-studio?template=modern&ref=share-profile`
 
     await screen.findByRole('img', { name: /Share card for Sulyap Studio/ })
     await user.click(screen.getByRole('button', { name: /Download image/ }))
@@ -106,6 +106,6 @@ describe('Share card dialog', () => {
 describe('shareCardLink', () => {
   it('carries the supplier\'s choices so the link preview shows the same card', () => {
     expect(shareCard.shareCardLink({ slug: 'a b', template: 'bold', photo: PHOTO_A }))
-      .toBe(`${window.location.origin}/share/suppliers/a%20b?photo=${PHOTO_A}&template=bold`)
+      .toBe(`${window.location.origin}/share/suppliers/a%20b?photo=${PHOTO_A}&template=bold&ref=share-profile`)
   })
 })

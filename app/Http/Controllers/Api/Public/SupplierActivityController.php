@@ -9,15 +9,19 @@ use App\Support\LocalDate;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * Count a public profile view or a Messenger open for the supplier dashboard (WP-2.8, BR-270,
  * BR-272): at most one per visitor, per supplier, per kind, per day, using the same keyed daily
  * visitor hash as photo views. Members of the supplier, platform admins and detectable bots are
- * not counted. Profile views feed views_30d and the "Most viewed" search sort.
+ * not counted. Profile views feed views_30d: the "Most viewed" search sort and rankings list.
+ * Share visits (`?ref=share-…`) are counted the same way, as kind `share`.
  */
 class SupplierActivityController extends Controller
 {
+    public const SHARE_REFS = ['share-rank', 'share-bestof', 'share-profile', 'share-badge'];
+
     public function view(Request $request, Supplier $supplier): Response
     {
         return $this->record($request, $supplier, 'view', 'profile_views');
@@ -26,6 +30,14 @@ class SupplierActivityController extends Controller
     public function contact(Request $request, Supplier $supplier): Response
     {
         return $this->record($request, $supplier, 'contact', 'contact_clicks');
+    }
+
+    /** A visit that came through a shared link (`ref=share-rank|bestof|profile|badge`); owner request 2026-12-24. */
+    public function share(Request $request, Supplier $supplier): Response
+    {
+        $request->validate(['ref' => ['required', 'string', Rule::in(self::SHARE_REFS)]]);
+
+        return $this->record($request, $supplier, 'share', 'share_visits');
     }
 
     private function record(Request $request, Supplier $supplier, string $kind, string $column): Response

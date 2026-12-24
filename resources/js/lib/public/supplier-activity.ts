@@ -12,3 +12,4 @@ async function record(slug: string, kind: 'views' | 'contact-clicks'): Promise<v
 
 export const recordProfileView = (slug: string) => record(slug, 'views')
 export const recordContactClick = (slug: string) => record(slug, 'contact-clicks')
+

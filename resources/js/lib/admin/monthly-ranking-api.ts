@@ -21,6 +21,7 @@ const rankingSchema = z.object({
   entries: z.array(rankingEntrySchema),
   excluded: z.array(z.object({ id: z.string(), caption: z.string().nullable(), supplier: z.string().nullable() })),
   public_url: z.string().nullable(),
+  share_url: z.string().nullable(),
   image_url: z.string().nullable(),
   square_image_url: z.string().nullable(),
 })
@@ -36,6 +37,24 @@ async function call(promise: Promise<{ data: unknown }>): Promise<MonthlyRanking
 const base = (month: string) => '/admin/monthly-rankings/' + encodeURIComponent(month)
 
 export const getMonthlyRanking = (month: string) => call(api.get(base(month)))
+
+/** Monthly recap kit: pictures and a caption with real names and links. Nothing is posted automatically. */
+const recapSchema = z.object({
+  month: z.string(),
+  best_of: z.object({
+    title: z.string(), share_url: z.string(), image_url: z.string(), square_image_url: z.string(),
+    entries: z.array(z.object({ rank: z.number().int(), name: z.string(), url: z.string() })),
+  }).nullable(),
+  leaders: z.array(z.object({
+    list: z.string(), title: z.string(), period: z.string(), name: z.string(), share_url: z.string(), image_url: z.string(), square_image_url: z.string(),
+  })),
+  caption: z.string(),
+})
+export type MonthlyRecap = z.infer<typeof recapSchema>
+export const monthlyRecapKey = (month: string) => ['admin', 'monthly-recap', month] as const
+export async function getMonthlyRecap(month: string): Promise<MonthlyRecap> {
+  try { return z.object({ data: recapSchema }).parse((await api.get(`${base(month)}/recap`)).data).data } catch (error) { throw toApiError(error) }
+}
 export const setExcluded = (month: string, itemId: string, excluded: boolean) => {
   const url = `${base(month)}/items/${encodeURIComponent(itemId)}/exclude`
   return call(excluded ? api.post(url) : api.delete(url))

@@ -7,13 +7,59 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { getMonthlyRanking, monthlyRankingKey, publishRanking, setExcluded, type MonthlyRanking } from '@/lib/admin/monthly-ranking-api'
+import { getMonthlyRanking, getMonthlyRecap, monthlyRankingKey, monthlyRecapKey, publishRanking, setExcluded, type MonthlyRanking } from '@/lib/admin/monthly-ranking-api'
 import { copyToClipboard } from '@/lib/public/share'
 
 /** YYYY-MM on the Manila calendar, `offset` months from now. */
 function manilaMonth(offset = 0) {
   const [year, month] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit' }).format(new Date()).split('-').map(Number)
   return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 7)
+}
+
+const download = (url: string) => `${url}${url.includes('?') ? '&' : '?'}download=1`
+
+/**
+ * Monthly recap kit (owner request 2026-12-24): the month's pictures, the current #1 of each ranking, and a caption with
+ * real names and links to copy. Nothing is posted automatically.
+ */
+export function MonthlyRecap({ month }: { month: string }) {
+  const recap = useQuery({ queryKey: monthlyRecapKey(month), queryFn: () => getMonthlyRecap(month) })
+  const [note, setNote] = useState('')
+  if (recap.isError) return <FormAlert error={toApiError(recap.error)} onRetry={() => void recap.refetch()} />
+  if (!recap.data) return null
+  const { best_of: bestOf, leaders, caption } = recap.data
+  return (
+    <section aria-labelledby="recap-heading" className="grid gap-4 rounded border p-4">
+      <h2 id="recap-heading" className="font-semibold">Monthly recap</h2>
+      {!bestOf && leaders.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nothing to recap yet: publish this month, or wait until a ranking list has enough suppliers.</p>
+      ) : (
+        <>
+          <ul className="grid gap-2 text-sm">
+            {bestOf && (
+              <li className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 font-medium">{bestOf.title}</span>
+                <Button asChild variant="outline" className="h-11"><a href={download(bestOf.image_url)} download>Download image</a></Button>
+                <Button asChild variant="outline" className="h-11"><a href={download(bestOf.square_image_url)} download>Download square image</a></Button>
+              </li>
+            )}
+            {leaders.map((leader) => (
+              <li key={leader.list} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1"><span className="font-medium">#1 {leader.name}</span> · {leader.title} · {leader.period}</span>
+                <Button asChild variant="outline" className="h-11"><a href={download(leader.image_url)} download aria-label={`Download image: ${leader.name}, ${leader.title}`}>Download image</a></Button>
+              </li>
+            ))}
+          </ul>
+          <label className="grid gap-1 text-sm">
+            <span className="font-medium">Caption</span>
+            <textarea readOnly value={caption} rows={10} className="rounded border p-2 font-mono text-xs" />
+          </label>
+          <Button variant="outline" className="h-11 w-fit" onClick={async () => setNote((await copyToClipboard(caption)) ? 'Caption copied' : 'Copy failed')}>Copy caption</Button>
+          {note && <p role="status" className="text-sm">{note}</p>}
+        </>
+      )}
+    </section>
+  )
 }
 
 /**
@@ -58,9 +104,9 @@ export function AdminBestOfMonthPage() {
                 <Button className="h-11" disabled={busy || !data.month_ended || data.entries.length === 0} onClick={() => publish.mutate(true)}>Publish</Button>
               ) : (
                 <>
-                  <Button variant="outline" className="h-11" onClick={async () => setNote((await copyToClipboard(data.public_url!)) ? 'Link copied' : 'Copy failed')}>Copy link</Button>
+                  <Button variant="outline" className="h-11" onClick={async () => setNote((await copyToClipboard(data.share_url ?? data.public_url!)) ? 'Link copied' : 'Copy failed')}>Copy link</Button>
                   <Button asChild variant="outline" className="h-11">
-                    <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(data.public_url!)}`} target="_blank" rel="noopener noreferrer">Share on Facebook</a>
+                    <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(data.share_url ?? data.public_url!)}`} target="_blank" rel="noopener noreferrer">Share on Facebook</a>
                   </Button>
                   <Button asChild variant="outline" className="h-11"><a href={`${data.image_url}&download=1`} download>Download image</a></Button>
                   <Button asChild variant="outline" className="h-11"><a href={`${data.square_image_url}&download=1`} download>Download square image</a></Button>
@@ -92,6 +138,8 @@ export function AdminBestOfMonthPage() {
               ))}
             </ol>
           )}
+
+          <MonthlyRecap month={month} />
 
           {data.excluded.length > 0 && (
             <section aria-labelledby="excluded-heading" className="grid gap-2">

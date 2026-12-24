@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\Admin\PromoCollectionController as AdminPromoCollec
 use App\Http\Controllers\Api\Admin\PromoTemplateController as AdminPromoTemplateController;
 use App\Http\Controllers\Api\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
+use App\Http\Controllers\Api\Admin\SupplierRankingController as AdminSupplierRankingController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
@@ -63,6 +64,7 @@ use App\Http\Controllers\Api\Supplier\ProposalController;
 use App\Http\Controllers\Api\Supplier\RecognitionController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Supplier\StatsController;
+use App\Http\Controllers\Api\Supplier\SupplierRankingController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
 use App\Http\Controllers\Api\Supplier\TeamController;
 use App\Http\Controllers\Api\SupplierInviteController;
@@ -110,6 +112,8 @@ Route::prefix('v1')
         Route::get('/suppliers/{supplier:slug}', [SupplierDiscoveryController::class, 'show'])->name('suppliers.show');
         Route::post('/suppliers/{supplier:slug}/views', [SupplierActivityController::class, 'view'])->middleware('throttle:views')->name('suppliers.views.store');
         Route::post('/suppliers/{supplier:slug}/contact-clicks', [SupplierActivityController::class, 'contact'])->middleware('throttle:contact-clicks')->name('suppliers.contact-clicks.store');
+        // Visits through a shared link (?ref=share-…); private count, same de-duplication as profile views.
+        Route::post('/suppliers/{supplier:slug}/share-visits', [SupplierActivityController::class, 'share'])->middleware('throttle:views')->name('suppliers.share-visits.store');
         Route::post('/suppliers/{supplier:slug}/inquiries', [SupplierInquiryController::class, 'store'])
             ->middleware('throttle:inquiries')->name('suppliers.inquiries.store');
         // Content reports (WP-2.11): guests or signed-in users, publicly visible targets only.
@@ -194,6 +198,8 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/recognition', RecognitionController::class)->name('recognition');
                 // Private points and weekly streak (owner decision 2026-12-24).
                 Route::get('/{supplier:ulid}/points', PointsController::class)->name('points');
+                // Public ranks this business holds now (owner request 2026-12-24).
+                Route::get('/{supplier:ulid}/rankings', SupplierRankingController::class)->name('rankings');
                 // Plan and manual payments (WP-4.2).
                 Route::get('/{supplier:ulid}/billing', [BillingController::class, 'show'])->name('billing.show');
                 Route::post('/{supplier:ulid}/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
@@ -352,10 +358,15 @@ Route::prefix('v1')
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');
                 // "Best of the month" (owner request 2026-12-24).
                 Route::get('/monthly-rankings/{month}', [AdminMonthlyRankingController::class, 'show'])->name('monthly-rankings.show');
+                Route::get('/monthly-rankings/{month}/recap', [AdminMonthlyRankingController::class, 'recap'])->name('monthly-rankings.recap');
                 Route::post('/monthly-rankings/{month}/items/{item:ulid}/exclude', [AdminMonthlyRankingController::class, 'exclude'])->name('monthly-rankings.exclude');
                 Route::delete('/monthly-rankings/{month}/items/{item:ulid}/exclude', [AdminMonthlyRankingController::class, 'restore'])->name('monthly-rankings.restore');
                 Route::post('/monthly-rankings/{month}/publish', [AdminMonthlyRankingController::class, 'publish'])->name('monthly-rankings.publish');
                 Route::post('/monthly-rankings/{month}/unpublish', [AdminMonthlyRankingController::class, 'unpublish'])->name('monthly-rankings.unpublish');
+                // Supplier rankings review (owner request 2026-12-24): spike flags and exclusions.
+                Route::get('/rankings', [AdminSupplierRankingController::class, 'index'])->name('rankings.index');
+                Route::post('/rankings/exclusions', [AdminSupplierRankingController::class, 'exclude'])->name('rankings.exclude');
+                Route::delete('/rankings/exclusions/{supplier:ulid}', [AdminSupplierRankingController::class, 'restore'])->name('rankings.restore');
                 // Editorial spotlight (recognition audit R-3).
                 Route::get('/spotlight', [AdminEditorialPickController::class, 'index'])->name('spotlight.index');
                 Route::post('/spotlight', [AdminEditorialPickController::class, 'store'])->name('spotlight.store');

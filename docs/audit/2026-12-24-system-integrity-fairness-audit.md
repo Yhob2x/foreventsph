@@ -4,7 +4,7 @@
 **Requested by:** owner brief "Autonomous product audit, system integrity and fairness team".
 **Method:** six parallel read-only audits of the code (security and authorization, discovery and ranking fairness, abuse and loopholes, data integrity, admin governance, team and portfolio ownership), then fixes made and tested in this worktree. No server, production data or external service was used. Tests run on in-memory SQLite.
 
-**Not in scope of this pass:** the rankings work (`SupplierRankingService`, public `/rankings` pages, rankings exclusion) that is mid-merge on the main checkout and not on `2b7a80f`. It needs its own review before merge, in particular because it reads `views_30d`, which this branch changes (see F-03).
+**Update after merge:** `main` has since merged the rankings work and this branch now includes `main`; see F-14. **Originally not in scope:** the rankings work (`SupplierRankingService`, public `/rankings` pages, rankings exclusion) that is mid-merge on the main checkout and not on `2b7a80f`. It needs its own review before merge, in particular because it reads `views_30d`, which this branch changes (see F-03).
 
 Earlier audits already cover UX (`2026-12-23-functionality-ux-audit.md`, `UX_UI_AUDIT.md`), subscription value (`2026-12-24-subscription-value-audit.md`) and recognition (`2026-12-24-supplier-recognition-audit.md`). This report does not repeat them.
 
@@ -42,6 +42,7 @@ Severity: CRITICAL / HIGH / MEDIUM / LOW. Status: **Fixed** (in this branch, tes
 | F-11 (TEAM-2) | MEDIUM | Team | Ownership could be transferred to a suspended or deleting account, leaving the business with no usable owner. | The target must be an active account with no pending deletion. |
 | F-12 (FAIR-10) | LOW | Publication | Reinstating a business reset `published_at`, which put it at the top of "Newest" and made it eligible for "new supplier" picks again. | `published_at` is set only on the first publication. |
 | F-13 (SEC-8) | LOW | Inquiries | A suspended business could still change inquiry statuses, which feed the response rate. | Refused with `supplierSuspended`, like the other supplier write paths. |
+| F-14 | MEDIUM | Rankings (`/rankings`) | After `rankings` merged into `main`: `SupplierRankingService::fair()` (Most appreciated, Most engaged, Rising spike check) counted appreciations and saves from suspended accounts and accounts waiting for deletion. "Most viewed" reads `views_30d`, so F-03 already covers it. | `fair()` also requires an active account with no pending deletion. Test `test_suspended_and_deleting_accounts_are_not_counted` (fails without the fix). |
 
 ### Needs an owner decision (nothing changed)
 
@@ -91,8 +92,9 @@ Commands run from the worktree root.
 - Baseline before any change: `php artisan test` → 652 passed.
 - After the fixes, before new tests: 648 passed, 4 failed, all because of the intended behaviour changes (exact-town order, User-Agent counting twice, non-owner upload status). Those tests were updated, and 2 view-counting tests were added.
 - 13 regression tests added for F-02 and F-04 to F-13, one or two per fix, in the existing test class of each area (`tests/Feature/Api/`). Each was shown to fail with the app changes stashed (13 of 13 failed) and to pass with them.
-- Final: `vendor/bin/pint --test` → passed; `php artisan test` → 667 tests, 667 passed (10,692 assertions).
-- Not run: `npm test`, `npm run test:e2e` (no frontend file changed). F-11 is tested for a suspended member, not for one with a pending deletion.
+- Final on `2b7a80f`: `php artisan test` → 667 passed.
+- After merging `main` (with rankings, points-fix, engagement perks) into this branch: `vendor/bin/pint --test` → passed; `php artisan test` → 700 passed (11,071 assertions); `npm test` → 466 passed (62 files); `npm run typecheck` and `npm run lint` → no errors. One main test (`EngagementPerksTest`, share visits) assumed a new User-Agent counts again; updated for F-03.
+- Not run: `npm run test:e2e`, and no run on MySQL (all PHP tests use SQLite). F-11 is tested for a suspended member, not for one with a pending deletion.
 
 ## 5. Remaining risks and next cycle
 

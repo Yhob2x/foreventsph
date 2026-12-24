@@ -8,7 +8,7 @@ import { renderWithQueryClient } from '../support/render-with-providers'
 
 vi.mock('@/lib/admin/monthly-ranking-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/monthly-ranking-api')>()),
-  getMonthlyRanking: vi.fn(), setExcluded: vi.fn(), publishRanking: vi.fn(),
+  getMonthlyRanking: vi.fn(), setExcluded: vi.fn(), publishRanking: vi.fn(), getMonthlyRecap: vi.fn(),
 }))
 
 const api = vi.mocked(rankingApi)
@@ -20,12 +20,12 @@ const entry = (rank: number, id: string, name: string, appreciations: number): r
 const entries = [entry(1, '01jrank000000000000000001', 'Lens Studio', 12), entry(2, '01jrank000000000000000002', 'Bloom Florals', 1)]
 const draft: rankingApi.MonthlyRanking = {
   month: '2026-11', title: 'Best of November 2026', label: 'November 2026', status: 'draft', published_at: null, month_ended: true,
-  entries, excluded: [], public_url: null, image_url: null, square_image_url: null,
+  entries, excluded: [], public_url: null, share_url: null, image_url: null, square_image_url: null,
 }
 const url = 'http://localhost:8000/best-of/2026-11'
 const published: rankingApi.MonthlyRanking = {
   ...draft, status: 'published', published_at: '2026-12-02T00:00:00+00:00',
-  public_url: url, image_url: `${url}/image.png?v=abc`, square_image_url: `${url}/image.png?size=square&v=abc`,
+  public_url: url, share_url: `${url}?ref=share-bestof`, image_url: `${url}/image.png?v=abc`, square_image_url: `${url}/image.png?size=square&v=abc`,
 }
 
 describe('Admin Best of the month', () => {
@@ -33,6 +33,7 @@ describe('Admin Best of the month', () => {
     api.getMonthlyRanking.mockReset().mockResolvedValue(draft)
     api.setExcluded.mockReset().mockResolvedValue({ ...draft, entries: [{ ...entries[1], rank: 1 }], excluded: [{ id: entries[0].id, caption: 'Garden wedding', supplier: 'Lens Studio' }] })
     api.publishRanking.mockReset().mockResolvedValue(published)
+    api.getMonthlyRecap.mockReset().mockResolvedValue({ month: '2026-11', best_of: null, leaders: [], caption: '' })
   })
 
   it('previews real counts, leaves a work out and restores it', async () => {
@@ -57,18 +58,44 @@ describe('Admin Best of the month', () => {
     await user.click(await screen.findByRole('button', { name: 'Publish' }))
     expect(api.publishRanking).toHaveBeenCalledWith(expect.any(String), true)
 
-    expect(await screen.findByRole('link', { name: 'Share on Facebook' })).toHaveAttribute('href', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`)
+    expect(await screen.findByRole('link', { name: 'Share on Facebook' })).toHaveAttribute('href', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`${url}?ref=share-bestof`)}`)
     expect(screen.getByRole('link', { name: 'Download image' })).toHaveAttribute('href', `${url}/image.png?v=abc&download=1`)
     expect(screen.queryByRole('button', { name: /Leave out/ })).toBeNull()
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await user.click(screen.getByRole('button', { name: 'Copy link' }))
-    expect(writeText).toHaveBeenCalledWith(url)
+    expect(writeText).toHaveBeenCalledWith(`${url}?ref=share-bestof`)
     expect(await screen.findByRole('status')).toHaveTextContent('Link copied')
 
     api.publishRanking.mockResolvedValue(draft)
     await user.click(screen.getByRole('button', { name: 'Unpublish' }))
     expect(api.publishRanking).toHaveBeenLastCalledWith(expect.any(String), false)
+  })
+
+  it('offers the monthly recap kit: pictures and a caption with real names and links to copy', async () => {
+    const user = userEvent.setup()
+    api.getMonthlyRanking.mockResolvedValue(published)
+    const caption = 'Best of November 2026 on foreventsPh\n#1 Lens Studio: http://localhost:8000/suppliers/lens-studio'
+    api.getMonthlyRecap.mockResolvedValue({
+      month: '2026-11',
+      best_of: { title: 'Best of November 2026', share_url: `${url}?ref=share-bestof`, image_url: `${url}/image.png?v=abc`, square_image_url: `${url}/image.png?size=square&v=abc`,
+        entries: [{ rank: 1, name: 'Lens Studio', url: 'http://localhost:8000/suppliers/lens-studio' }] },
+      leaders: [{ list: 'top', title: 'Most appreciated suppliers, last 90 days', period: 'Last 90 days, as of 24 Dec 2026', name: 'Bloom Florals',
+        share_url: 'http://localhost:8000/rankings/top/share/bloom-florals?ref=share-rank', image_url: 'http://localhost:8000/rankings/top/share/bloom-florals/image.png',
+        square_image_url: 'http://localhost:8000/rankings/top/share/bloom-florals/image.png?size=square' }],
+      caption,
+    })
+    renderWithQueryClient(<AdminBestOfMonthPage />)
+    const recap = (await screen.findByRole('heading', { name: 'Monthly recap' })).closest('section')!
+    expect(await within(recap).findByRole('link', { name: 'Download image: Bloom Florals, Most appreciated suppliers, last 90 days' }))
+      .toHaveAttribute('href', 'http://localhost:8000/rankings/top/share/bloom-florals/image.png?download=1')
+    expect(within(recap).getByText('Last 90 days, as of 24 Dec 2026', { exact: false })).toBeInTheDocument()
+    expect(within(recap).getByRole('textbox', { name: 'Caption' })).toHaveValue(caption)
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await user.click(within(recap).getByRole('button', { name: 'Copy caption' }))
+    expect(writeText).toHaveBeenCalledWith(caption)
+    expect(await within(recap).findByRole('status')).toHaveTextContent('Caption copied')
   })
 
   it('cannot publish a month that has not ended', async () => {
@@ -88,6 +115,8 @@ describe('Public Best of the month page', () => {
     expect(within(items[0]).getByLabelText('Rank 1')).toBeInTheDocument()
     expect(within(items[0]).getByRole('link', { name: 'Lens Studio' })).toHaveAttribute('href', '/suppliers/lens-studio')
     expect(within(items[1]).getByText('Photography · 1 appreciation in November 2026')).toBeInTheDocument()
+    // A dated "Ranked" line on every entry.
+    expect(within(items[0]).getByText('Ranked #1, Best of November 2026. Never paid for.')).toBeInTheDocument()
     expect(document.title).toBe('Best of November 2026 · foreventsPh')
   })
 

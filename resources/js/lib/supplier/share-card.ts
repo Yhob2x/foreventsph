@@ -21,8 +21,8 @@ function query({ photo, feature, template }: ShareChoice) {
   return params
 }
 
-/** The link to share: its preview on Facebook and Messenger shows the chosen card. */
-export const shareCardLink = (choice: ShareChoice) => `${window.location.origin}/share/suppliers/${encodeURIComponent(choice.slug)}?${query(choice)}`
+/** The link to share: its preview on Facebook and Messenger shows the chosen card; `ref` counts visits it brings. */
+export const shareCardLink = (choice: ShareChoice) => `${window.location.origin}/share/suppliers/${encodeURIComponent(choice.slug)}?${query(choice)}&ref=share-profile`
 
 /** The card picture itself. JPEG for the preview and share sheet (small), PNG for the download. */
 export async function fetchShareCard(choice: ShareChoice, format: 'jpg' | 'png'): Promise<Blob> {

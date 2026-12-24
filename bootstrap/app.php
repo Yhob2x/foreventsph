@@ -34,7 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // "Most viewed" and response rate (WP-3.5): just after midnight in the Philippines.
         $schedule->command('suppliers:refresh-views')->dailyAt('00:15')->timezone('Asia/Manila')->withoutOverlapping();
         // Private supplier points (owner decision 2026-12-24); idempotent.
-        $schedule->command('suppliers:award-points')->dailyAt('00:30')->timezone('Asia/Manila')->withoutOverlapping();
+        // Before midnight, so Sunday's actions still land in their own week (late awards move to the current week).
+        $schedule->command('suppliers:award-points')->dailyAt('23:50')->timezone('Asia/Manila')->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Correlation id on every request (web + api).

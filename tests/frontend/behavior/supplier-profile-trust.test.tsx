@@ -134,7 +134,7 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: share })
     renderRoute('/suppliers/bloom-studio')
     await userEvent.click(await screen.findByRole('button', { name: 'Share' }))
-    expect(share).toHaveBeenCalledWith({ title: 'Bloom Studio on foreventsPh', url: `${window.location.origin}/share/suppliers/bloom-studio` })
+    expect(share).toHaveBeenCalledWith({ title: 'Bloom Studio on foreventsPh', url: `${window.location.origin}/share/suppliers/bloom-studio?ref=share-profile` })
   })
 
   it('Share copies the link when Web Share is missing, and says so', async () => {
@@ -142,7 +142,7 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     renderRoute('/suppliers/bloom-studio')
     await userEvent.click(await screen.findByRole('button', { name: 'Share' }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/share/suppliers/bloom-studio`))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/share/suppliers/bloom-studio?ref=share-profile`))
     expect(await screen.findByText('Link copied')).toBeInTheDocument()
   })
 })

@@ -33,6 +33,7 @@ import { SupplierOverviewPage } from '@/pages/supplier/overview'
 import { SupplierPlanPage } from '@/pages/supplier/plan'
 import { SupplierPortfolioPage } from '@/pages/supplier/portfolio'
 import { SupplierPromoPage } from '@/pages/supplier/promo'
+import { SupplierRecognitionPage } from '@/pages/supplier/recognition'
 import { SupplierServicesPackagesPage } from '@/pages/supplier/services-packages'
 import { SupplierTeamPage } from '@/pages/supplier/team'
 import { SupplierVerificationPage } from '@/pages/supplier/verification'
@@ -48,6 +49,7 @@ const TABS = [
   { label: '|', path: '', divider: true },
   { label: 'Verification', path: '/verification' },
   { label: 'Dashboard', path: '/dashboard' },
+  { label: 'Recognition', path: '/recognition' },
   { label: 'Plan', path: '/plan' },
   { label: 'Team', path: '/team' },
 ]
@@ -61,6 +63,7 @@ const TAB_PAGES: Record<string, ComponentType> = {
   promo: SupplierPromoPage,
   verification: SupplierVerificationPage,
   dashboard: SupplierOverviewPage,
+  recognition: SupplierRecognitionPage,
   plan: SupplierPlanPage,
   team: SupplierTeamPage,
 }

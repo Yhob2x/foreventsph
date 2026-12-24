@@ -3,6 +3,7 @@
 use App\Http\Controllers\BestOfMonthController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PromoSampleController;
+use App\Http\Controllers\RankingController;
 use App\Http\Controllers\ShareCardController;
 use App\Http\Controllers\SharePreviewController;
 use App\Models\ConsentText;
@@ -37,6 +38,12 @@ Route::inertia('/terms', 'terms')->name('terms');
 Route::inertia('/privacy', 'privacy')->name('privacy');
 // "Best of the month" (owner request 2026-12-24): published months only; the page carries its own Open Graph tags.
 Route::get('/best-of/{month}', [BestOfMonthController::class, 'page'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('best-of.month');
+// Supplier rankings (owner request 2026-12-24): real activity only, at least 5 suppliers compared, never paid for.
+Route::get('/rankings', [RankingController::class, 'hub'])->middleware('throttle:60,1')->name('rankings');
+Route::get('/rankings/{list}', [RankingController::class, 'show'])->whereIn('list', ['top', 'rising', 'most-viewed', 'most-engaged'])
+    ->middleware('throttle:60,1')->name('rankings.show');
+Route::get('/rankings/{list}/share/{slug}', [RankingController::class, 'share'])->whereIn('list', ['top', 'rising', 'most-viewed', 'most-engaged'])
+    ->middleware('throttle:60,1')->name('rankings.share');
 
 // Sign-in pages. Suppliers and customers use Google (ADR-0004, ADR-0006); admins use a password.
 Route::inertia('/sign-in', 'auth/sign-in')->name('sign-in');
@@ -99,7 +106,7 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
     // Team notices link here (audit R13).
     Route::get('/team', [PageController::class, 'supplierTab'])->defaults('tab', 'team');
     Route::get('/{slug}/{tab?}', [PageController::class, 'business'])
-        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'plan', 'team'])
+        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'recognition', 'plan', 'team'])
         ->name('supplier.business');
 });
 
@@ -113,6 +120,7 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/publication-review', 'admin/publication-queue')->name('admin.publication-review');
     Route::inertia('/best-of', 'admin/best-of')->name('admin.best-of');
     Route::inertia('/best-of-month', 'admin/best-of-month')->name('admin.best-of-month');
+    Route::inertia('/rankings', 'admin/rankings')->name('admin.rankings');
     Route::inertia('/messages', 'admin/messages')->name('admin.messages');
     Route::inertia('/reports', 'admin/reports')->name('admin.reports');
     Route::inertia('/event-requests', 'admin/event-requests')->name('admin.event-requests');
@@ -152,3 +160,17 @@ Route::get('/best-of/{month}/image.png', [BestOfMonthController::class, 'image']
     ->withoutMiddleware('web')
     ->middleware('throttle:120,1')
     ->name('best-of.month.image');
+
+// A held rank's picture; 404 once the rank is no longer held. Outside the web group like the share card.
+Route::get('/rankings/{list}/share/{slug}/image.png', [RankingController::class, 'image'])
+    ->whereIn('list', ['top', 'rising', 'most-viewed', 'most-engaged'])
+    ->withoutMiddleware('web')
+    ->middleware('throttle:120,1')
+    ->name('rankings.share.image');
+
+// Website badge of a held rank (owner request 2026-12-24); 404 once the rank is gone. Outside the web group: no cookie.
+Route::get('/rankings/badge/{token}.svg', [RankingController::class, 'badge'])
+    ->where('token', '[A-Za-z0-9_-]{8,400}')
+    ->withoutMiddleware('web')
+    ->middleware('throttle:120,1')
+    ->name('rankings.badge');

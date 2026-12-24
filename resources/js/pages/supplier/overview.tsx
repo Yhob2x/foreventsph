@@ -3,12 +3,10 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { ChevronRightIcon } from 'dafyn'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
-import { ActivityCard } from '@/components/supplier/activity-card'
 import { useNewCounts } from '@/components/supplier/new-counts'
 import { PublishCard } from '@/components/supplier/publish-card'
 import { DailyTrend } from '@/components/supplier/stats/daily-trend'
 import { InquiriesByPackage, TopWork } from '@/components/supplier/stats/plan-insights'
-import { RecognitionSection } from '@/components/supplier/recognition-section'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
@@ -17,6 +15,9 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { resendVerificationEmail } from '@/lib/auth/api'
 import { getSupplierStats, statsCsvUrl, type SupplierStats } from '@/lib/supplier/stats-api'
+import { getPoints, pointsKey } from '@/lib/supplier/points-api'
+import { getSupplierRankings, supplierRankingsKey } from '@/lib/supplier/rankings-api'
+import { getRecognition, recognitionKey } from '@/lib/supplier/recognition-api'
 import { billingKey, fetchBilling, pesoExact, planDifferences, STATS_DAYS, type Billing } from '@/lib/supplier/billing'
 import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
 
@@ -258,6 +259,37 @@ function UpgradeBand({ billing, slug }: { billing: Billing; slug: string }) {
   )
 }
 
+/** One compact line of the Recognition tab: level, best rank held now, points this week. Same cached answers as the tab. */
+function RecognitionSummary({ businessId, slug }: { businessId: string; slug: string }) {
+  const recognition = useQuery({ queryKey: recognitionKey(businessId), queryFn: () => getRecognition(businessId) })
+  const rankings = useQuery({ queryKey: supplierRankingsKey(businessId), queryFn: () => getSupplierRankings(businessId) })
+  const points = useQuery({ queryKey: pointsKey(businessId), queryFn: () => getPoints(businessId) })
+  const best = rankings.data?.places.reduce<(typeof rankings.data.places)[number] | undefined>((top, place) => (!top || place.rank < top.rank ? place : top), undefined)
+  const stats = [
+    { label: 'Level', value: recognition.data?.level.name },
+    { label: 'Best rank', value: rankings.data && (best ? `#${best.rank} in ${best.title}` : 'Not in a top 10 yet') },
+    { label: 'Points this week', value: points.data && String(points.data.this_week) },
+  ]
+  return (
+    <section aria-labelledby="recognition-summary-heading" className="mt-10">
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <h3 id="recognition-summary-heading" className="text-lg font-medium">Recognition</h3>
+        <Link href={`/supplier/${slug}/recognition`} aria-label="See all recognition" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-strong underline">
+          See all<ChevronRightIcon aria-hidden="true" className="size-4" />
+        </Link>
+      </div>
+      <dl className="grid gap-4 rounded-xl border border-border p-4 sm:grid-cols-3 sm:p-6">
+        {stats.map((stat) => (
+          <div key={stat.label} className="min-w-0">
+            <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+            <dd className="font-semibold">{stat.value ?? '…'}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
 /** Supplier overview: status, what needs attention, last-30-days numbers (WP-2.8) and plan limits. */
 export function SupplierOverviewPage() {
   usePageTitle('Supplier dashboard')
@@ -316,8 +348,7 @@ export function SupplierOverviewPage() {
         <>
           <GoLive businessId={business.id} />
           <NextStepsSection businessId={business.id} slug={business.slug} />
-          <RecognitionSection businessId={business.id} slug={business.slug} />
-          <ActivityCard businessId={business.id} />
+          <RecognitionSummary businessId={business.id} slug={business.slug} />
           <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} billing={billing.data} />
           <PlanSection businessId={business.id} />
           {billing.data && <UpgradeBand billing={billing.data} slug={business.slug} />}

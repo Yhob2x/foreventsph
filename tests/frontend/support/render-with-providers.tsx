@@ -6,7 +6,7 @@ import { layoutFor } from '@/layouts/layout-for'
 
 const pages = import.meta.glob<{ default: ComponentType<Record<string, unknown>> }>('/resources/js/pages/**/*.tsx', { eager: true })
 
-const TABS = 'photos|services|inquiries|leads|promo|verification|dashboard|plan|team'
+const TABS = 'photos|services|inquiries|leads|promo|verification|dashboard|recognition|plan|team'
 
 export const CONTACT_CONSENT = 'I agree that foreventsPh will share my name, email address and mobile number with {supplier_name}.'
 

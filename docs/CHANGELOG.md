@@ -2,6 +2,26 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-24 - Recognition tab and engagement perks (owner approved 2026-12-24, branch `perks`)
+
+- **Recognition tab** `/supplier/{slug}/recognition` (tab after Dashboard): Your level, Your rankings, Badges, Activity, Your shares, one column. The Dashboard keeps one summary card (level, best rank now or "Not in a top 10 yet", points this week, "See all").
+- **Share visits (perk 1):** share links carry `?ref=share-rank|bestof|profile|badge`. The public profile posts `POST /api/v1/suppliers/{slug}/share-visits`; counted per supplier per Manila day in the new `supplier_daily_stats.share_visits` (migration `2026_12_24_620000`, additive), once per visitor and day, without members, admins or bots (same rules as profile views). Admin KPI report: "Visits from shared links". Never public.
+- **Shared links keep visitors (perk 2):** a rank share link with a ref now lands on the supplier's profile (a plain one still goes to the list); a profile opened with a share ref shows "More top … in …": up to 4 other suppliers from that ranking list (else Most appreciated in the supplier's category and town, widening), and "Browse suppliers". Hidden when no list has anyone else.
+- **Website badge (perk 3):** Recognition tab → each held rank → "Add a badge to your website" with the HTML to copy. `/rankings/badge/{token}.svg` is a dated SVG ("#3 Most appreciated photography suppliers · City of Kabankalan · Jan 2027 · foreventsPh"), `404` once the rank is gone, cached 1 hour, no cookie.
+- **Monthly recap kit (perk 4):** Admin → Best of the month → "Monthly recap": download links for the month's pictures and the current #1 of each list, and a caption with real names and links to copy. Nothing is posted automatically. Admin copy and Facebook links now use `?ref=share-bestof`.
+- **Premium templates while ranked (perk 5):** while the business holds any top-10 rank now, Promo Studio treats premium templates as available ("Unlocked by your ranking"). Computed live; losing the rank closes them for new use, saved designs are kept (locked, as after a plan ends). Search and rankings are not touched.
+- **"Ranked" label (perk 6):** each Best of the month entry shows "Ranked #N, Best of {month}. Never paid for."; each held rank on the Recognition tab shows "Ranked · {dated period}"; rank cards were already dated.
+- **Thank-you line (perk 7):** "Your shares": "Thank you. Your shared links brought N visits in the last 30 days." from `share_visits`; at 0 a hint instead of a zero.
+- **Owner, after merging:** `php artisan migrate` (adds one column). Not run on the shared dev database from the worktree.
+
+## 2026-12-24 - Points: honest inquiry, proposal and dating rules; abuse loops closed (branch `points-fix`)
+
+- **Owner decision 2026-12-24 (BR-343 updated):** inquiry within 24 hours (10) needs a real supplier message in Messages within 24 hours of the inquiry; the "mark responded" button alone, or a later reply, earns 5. Inquiry awards wait until the inquiry is 24 hours old, skip spam-flagged or closed-as-spam inquiries, and share a cap of 50 a week. Proposal points are once per lead (send, withdraw, send again earns once). Service or package edits are 1 point, max 5 a week, once per item per week.
+- **No self-dealing:** inquiries and event requests from a member of the business, or of any business sharing a member with it (by account or contact email), earn nothing.
+- **Dating:** the first run for a supplier dates history truthfully (server timestamps); every later award that comes from a past week lands in the current week, so a streak cannot be rebuilt. Work and offer edits earn only for something done this week, so capped items are not banked for later weeks. The nightly run moves to 23:50 Manila so Sunday's actions stay in their week.
+- **Abuse loops closed:** the same photo (checksum) or video link earns once, even after delete and upload again; work an admin removes gives its points back (documented exception to "never lost"); suspended businesses earn nothing; awards run under a lock on the supplier row; the dashboard endpoint awards at most every 5 minutes per business.
+- **Migration `2026_12_24_610000`:** moves existing proposal rows onto their lead; a second row for the same lead (from the loop) is dropped.
+
 ## 2026-12-24 - Points: private supplier points and weekly streaks (branch `points`)
 
 - **Owner decision 2026-12-24 (BR-343):** points and streaks are visible to the supplier only, earned only from real actions, never lost, and never affect search, rankings, badges, levels or plan. No leaderboard.
@@ -11,6 +31,17 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - **Dashboard:** an "Activity" card under "Your level and badges": total, this week, weekly and best streak, the last 5 awards, and "Points are private and only show your own activity. They don't change your ranking or search position."
 - **API:** `GET /supplier/businesses/{supplier}/points` (members only).
 - **Owner, after pulling:** `php artisan migrate`, then `php artisan suppliers:award-points` once. The once-only "profile at 100%" award is dated the first run that sees it (no earlier timestamp exists).
+
+## 2026-12-24 - Supplier rankings (owner request, branch `rankings`)
+
+- **Owner changed D-2:** rankings no longer wait for launch. D-4 kept: a list shows only when at least 5 rankable suppliers are compared; otherwise the page says there are not enough suppliers yet. A list where nobody scores shows nothing.
+- **Lists** (`/rankings`, `/rankings/{top|rising|most-viewed|most-engaged}?category=&town=`): Most appreciated (last 90 days, by category, town or both), Rising this month (profile view growth ratio vs last Manila month; on foreventsPh 30+ days, 20+ views this month, 10+ last month), Most viewed (`views_30d`), Most engaged (appreciations + saves, last 30 days). Top 10, computed from live tables and cached 1 hour; pages throttled. Each page states its rules in plain sentences. Pages show ranks, names, category, town and photos only; no view or appreciation counts.
+- **Fairness (owner decisions):** appreciations and saves count only from accounts with a verified email that were 7+ days old at the time; never from the business's team (any role) or an account using its public email; at most once per account, supplier and Manila week, and toward at most 20 suppliers per account per week; anything taken back no longer counts. Score is the square root of counted appreciations (Most engaged adds counted saves). Profile views already count once per visitor per day without members, admins or bots (WP-2.8).
+- **Abuse review:** `rankings:flag-spikes` (hourly) writes a `ranking.spike_flagged` audit entry when a week's counted appreciations are 15+ and above 3x the previous 4-week average; nothing is removed automatically. Admin → Rankings review (`/admin/rankings`) lists flags and lets an admin leave a business out of all rankings, or restore it, with a reason (audited). A supplier suspended, unpublished or left out drops out of cached lists at once. Migration `2026_12_24_600000_add_rankings_exclusion_to_suppliers` (additive).
+- **Never paid:** featured placement, plans, badges, levels and points play no part (a test checks the ranking code), and rankings never change search or feed order (§7.4).
+- **Supplier dashboard "Your rankings":** ranks held now ("#3 in …", else "Not in a top 10 yet"), how each list is counted, plain links (add work, answer N open inquiries, finish profile), "Your plan, badges and points never change your rank." No countdowns, drop alerts or competitor numbers.
+- **Share card:** PNG 1200x630 / 1080x1080 (business, logo, rank, list, dated period, wordmark, profile address) at `/rankings/{list}/share/{slug}/image.png`, and a share page with Open Graph tags at `/rankings/{list}/share/{slug}`. Both 404 as soon as the rank is no longer held, and that business's cached pictures are deleted. Dashboard: Download image, Copy link, Share on Facebook. No level card (D-3).
+- Home: a "Supplier rankings" link beside the Best of the month link. Not built: a Best of the month card per ranked work.
 
 ## 2026-12-24 - Recognition UI polish (owner request)
 

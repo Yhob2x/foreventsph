@@ -29,7 +29,8 @@ class BestOfMonthController extends Controller
         ])->withViewData('meta', [
             'title' => "{$ranking->title} — foreventsPh",
             'description' => "The most appreciated event work on foreventsPh during {$label}, ranked by members' appreciations. Rankings are never paid for.",
-            'url' => $base,
+            // A shared link keeps its ref in og:url, so clicks through to a supplier count as share visits.
+            'url' => $base.(($ref = RankingController::shareRef($request)) === null ? '' : "?ref={$ref}"),
             'image' => "{$base}/image.png?v={$rankings->imageVersion($ranking)}",
             'image_width' => 1200,
             'image_height' => 630,

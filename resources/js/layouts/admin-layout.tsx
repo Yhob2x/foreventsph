@@ -19,6 +19,7 @@ const NAV: DashboardNavGroup[] = [
     items: [
       { to: '/admin/best-of', label: 'Best of foreventsPh', icon: AwardIcon },
       { to: '/admin/best-of-month', label: 'Best of the month', icon: TrophyIcon },
+      { to: '/admin/rankings', label: 'Rankings review', icon: FlagIcon },
       { to: '/admin/messages', label: 'Message suppliers', icon: MailIcon },
       { to: '/admin/promo-templates', label: 'Promo templates', icon: PaletteIcon },
     ],
