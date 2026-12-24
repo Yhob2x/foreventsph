@@ -22,9 +22,14 @@ final class FacebookMessengerUrl
             return null;
         }
 
+        // A browser resolves "/page/../other" to another Page than the first part names.
+        if (preg_match('~(^|/)\.{1,2}(/|$)~', str_replace('\\', '/', rawurldecode((string) ($parts['path'] ?? ''))))) {
+            return null;
+        }
+
         $segments = array_values(array_filter(explode('/', trim((string) ($parts['path'] ?? ''), '/'))));
         $username = $segments[0] ?? '';
-        $reserved = ['pages', 'groups', 'events', 'watch', 'share', 'sharer', 'login', 'marketplace', 'people', 'photo', 'photos', 'reel', 'reels', 'stories', 'story', 'videos', 'hashtag', 'help'];
+        $reserved = ['pages', 'groups', 'events', 'watch', 'share', 'sharer', 'login', 'marketplace', 'people', 'photo', 'photos', 'reel', 'reels', 'stories', 'story', 'videos', 'hashtag', 'help', 'messages'];
 
         if ($username === '' || in_array(strtolower($username), $reserved, true)
             // A page username has a letter and is never a script such as profile.php or permalink.php.

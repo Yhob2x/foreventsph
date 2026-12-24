@@ -50,6 +50,7 @@ class SupplierProfileService
         private readonly PortfolioService $portfolio,
         private readonly FeaturedPlacementService $featured,
         private readonly EditorialSpotlightService $spotlight,
+        private readonly SupplierVerificationService $verifications,
     ) {}
 
     /**
@@ -94,9 +95,11 @@ class SupplierProfileService
      */
     public function update(Supplier $supplier, User $user, array $data): Supplier
     {
-        $this->assertEditable($supplier);
-
         return DB::transaction(function () use ($supplier, $user, $data) {
+            // Locked and read again: an admin may be verifying or suspending this business right now.
+            $supplier = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+            $this->assertEditable($supplier);
+            $verifiedAs = $supplier->only(['name', 'facebook_url']);
             $oldSlug = $supplier->slug;
             $newSlug = $data['slug'] ?? $oldSlug;
             unset($data['slug']);
@@ -122,6 +125,7 @@ class SupplierProfileService
                 ]);
                 // Only a real change counts as activity: an empty save must not refresh last_activity_at.
                 $this->completeness->refresh($supplier);
+                $this->verifications->recheckAfterEdit($supplier, $user, $verifiedAs);
             }
 
             return $supplier;

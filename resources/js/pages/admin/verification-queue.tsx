@@ -38,8 +38,9 @@ export function AdminVerificationQueuePage() {
   const filters: Parameters<typeof listVerifications> = q ? [status, page, q] : [status, page]
   const list = useQuery({ queryKey: [...adminVerificationKey, 'list', ...filters], queryFn: () => listVerifications(...filters) })
   const detail = useQuery({ queryKey: [...adminVerificationKey, 'detail', selected], queryFn: () => getVerification(selected!), enabled: !!selected })
+  const record = detail.data
   const decide = useMutation({
-    mutationFn: (action: Decision) => decideVerification(selected!, action, reason.trim() || undefined),
+    mutationFn: (action: Decision) => decideVerification(selected!, action, reason.trim() || undefined, { name: record!.supplier.name, facebook_url: record!.supplier.facebook_url }),
     onSuccess: (_, action) => {
       setReason('')
       setDone(DONE[action])
@@ -74,7 +75,6 @@ export function AdminVerificationQueuePage() {
   const loadedId = detail.data?.id
   useEffect(() => { if (loadedId) heading.current?.focus() }, [loadedId])
 
-  const record = detail.data
   const tooShort = reason.trim().length < MIN_REASON
 
   return (
@@ -132,7 +132,17 @@ export function AdminVerificationQueuePage() {
                   <StatusPill status={record.status} />
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">{record.supplier.slug}{record.supplier.status && ` · Profile: ${humanize(record.supplier.status).toLowerCase()}`} · Sent {formatDateTime(record.submitted_at)}</p>
-                {record.supplier_note && <p className="mt-3 max-w-prose text-sm break-words whitespace-pre-line">{record.supplier_note}</p>}
+                {record.supplier.facebook_url && (
+                  <p className="mt-1 text-sm">Facebook Page: <a href={record.supplier.facebook_url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-brand-strong underline">{record.supplier.facebook_url}</a></p>
+                )}
+                {record.supplier_note && (
+                  <p className="mt-3 max-w-prose text-sm break-words whitespace-pre-line">
+                    {/* An automatic new check never carries evidence; a supplier's own submission does. */}
+                    {record.evidence.length > 0 && <span className="font-medium">Message from the supplier: </span>}{record.supplier_note}
+                  </p>
+                )}
+                {!record.is_latest && <p className="mt-3 text-sm font-medium">This is an earlier submission. Only the newest one can be decided.</p>}
+                {record.previous_id && <Button variant="outline" className="mt-3 h-11" onClick={() => go({ open: record.previous_id! })}>See the earlier submission</Button>}
               </div>
               <div className="grid gap-3">
                 <h3 className="font-semibold">Submitted evidence</h3>
@@ -160,7 +170,7 @@ export function AdminVerificationQueuePage() {
               {record.decision_reason && <p className="text-sm break-words"><span className="font-medium">Previous decision:</span> {record.decision_reason}</p>}
               {/* Outside the form: after "no longer awaiting review" the reloaded record may have no form left. */}
               {decide.isError && <FormAlert error={withFieldMessage(decide.error)} />}
-              {['pending', 'needs_info', 'verified'].includes(record.status) && (
+              {record.is_latest && ['pending', 'needs_info', 'verified'].includes(record.status) && (
                 <div className="grid gap-3 border-t border-border pt-5">
                   <div className="grid gap-1.5 text-sm">
                     <label htmlFor="verification-reason" className="font-medium">{record.status === 'verified' ? 'Revocation reason' : 'Decision reason / feedback'}</label>

@@ -160,8 +160,8 @@ describe('admin queues in the URL', () => {
     const item = { id: '01jverification0000000000001', status: 'pending', submitted_at: null, evidence_count: 1, supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', publication_status: 'draft', verification_status: 'pending' } }
     review.listVerifications.mockResolvedValue({ ...page(1), data: [item] })
     review.getVerification.mockResolvedValue({
-      id: item.id, status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null,
-      supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', status: 'draft' }, evidence: [],
+      id: item.id, status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true,
+      supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', status: 'draft', facebook_url: null }, evidence: [],
     })
     const { router } = renderRoute('/admin/verifications')
     await user.type(await screen.findByLabelText('Search by business name'), 'bloom')
@@ -265,8 +265,8 @@ describe('admin decisions', () => {
       supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', publication_status: 'draft', verification_status: 'pending' },
     }] })
     review.getVerification.mockResolvedValue({
-      id: '01jverification0000000000001', status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null,
-      supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', status: 'draft' },
+      id: '01jverification0000000000001', status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true,
+      supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', status: 'draft', facebook_url: null },
       evidence: [{ id: '01jevidence00000000000000001', type: 'business_page', url: 'https://example.test/b', note: null, file_name: null, mime_type: null, size_bytes: null, download_url: null }],
     })
     review.deleteVerificationEvidence.mockResolvedValue()

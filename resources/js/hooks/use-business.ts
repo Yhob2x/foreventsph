@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { meQueryKey } from '@/lib/auth/api'
 import { attributesKey } from '@/lib/supplier/attributes-api'
 import { businessKey, entitlementsKey, getBusiness, getEntitlements, type Business } from '@/lib/supplier/api'
+import { supplierVerificationKey } from '@/lib/supplier/verification-api'
 
 export function useBusiness(id: string | undefined) {
   return useQuery({
@@ -25,6 +26,8 @@ export function useBusinessSaved() {
     queryClient.setQueryData(businessKey(business.id), business)
     void queryClient.invalidateQueries({ queryKey: entitlementsKey(business.id) })
     void queryClient.invalidateQueries({ queryKey: meQueryKey })
+    // A new name or Facebook Page can send a verified business back to review (O-01).
+    void queryClient.invalidateQueries({ queryKey: supplierVerificationKey(business.id) })
     // Category changes add or remove "Details for …" sections (WP-2.12).
     void queryClient.invalidateQueries({ queryKey: attributesKey(business.id) })
   }

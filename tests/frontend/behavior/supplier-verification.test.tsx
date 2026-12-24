@@ -56,13 +56,13 @@ beforeEach(() => {
   }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
   admin.getVerification.mockResolvedValue({
     id: '01jverification0000000000001', status: 'pending', supplier_note: 'We operate locally.',
-    decision_reason: null, submitted_at: null, reviewed_at: null,
-    supplier: { id: businessId, name: 'Test Supplier', slug: 'test-supplier', status: 'draft' },
+    decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true,
+    supplier: { id: businessId, name: 'Test Supplier', slug: 'test-supplier', status: 'draft', facebook_url: 'https://www.facebook.com/new.page' },
     evidence: [{ id: '01jevidence00000000000000001', type: 'business_page', url: 'https://example.test/business', note: 'Our page', file_name: null, mime_type: null, size_bytes: null, download_url: null }],
   })
   admin.decideVerification.mockResolvedValue({
     id: '01jverification0000000000001', status: 'verified', supplier_note: null, decision_reason: null,
-    submitted_at: null, reviewed_at: null, supplier: { id: businessId, name: 'Test Supplier', slug: 'test-supplier', status: 'draft' }, evidence: [],
+    submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true, supplier: { id: businessId, name: 'Test Supplier', slug: 'test-supplier', status: 'draft', facebook_url: null }, evidence: [],
   })
 })
 
@@ -132,6 +132,18 @@ describe('supplier business verification', () => {
     expect(screen.getByRole('button', { name: 'Submit for review' })).toBeDisabled()
   })
 
+  it('warns a verified business next to its name and Facebook Page, and nobody else', async () => {
+    vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness({ verification_status: 'verified' }))
+    const verified = renderRoute('/supplier/test-supplier?edit=details')
+    expect(await screen.findByLabelText('Business name')).toHaveAccessibleDescription(/Changing the name hides your Verified badge/)
+    expect(screen.getByLabelText('Facebook Page (required to publish)')).toHaveAccessibleDescription(/Changing the Page hides your Verified badge/)
+    verified.unmount()
+
+    vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness())
+    renderRoute('/supplier/test-supplier?edit=details')
+    expect(await screen.findByLabelText('Business name')).not.toHaveAccessibleDescription()
+  })
+
   it('allows a business to enter the publication queue independently of verification', async () => {
     vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness({
       facebook_url: 'https://facebook.com/testpage',
@@ -154,8 +166,27 @@ describe('admin verification review', () => {
 
     await user.click(await screen.findByRole('button', { name: /Test Supplier/ }))
     expect(await screen.findByText('https://example.test/business')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'https://www.facebook.com/new.page' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Approve verification' }))
 
-    await waitFor(() => expect(admin.decideVerification).toHaveBeenCalledWith('01jverification0000000000001', 'approve', undefined))
+    await waitFor(() => expect(admin.decideVerification).toHaveBeenCalledWith('01jverification0000000000001', 'approve', undefined, { name: 'Test Supplier', facebook_url: 'https://www.facebook.com/new.page' }))
+  })
+
+  it('opens the earlier submission of an automatic new check, which cannot be decided', async () => {
+    const user = userEvent.setup()
+    auth.fetchMe.mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
+    const earlier = await adminApi.getVerification('x')
+    admin.getVerification.mockImplementation(async (id) => id === '01jverification0000000000000'
+      ? { ...earlier, id, status: 'verified', is_latest: false }
+      : { ...earlier, evidence: [], supplier_note: 'Automatic new check: this business was verified as “Old Name”.', previous_id: '01jverification0000000000000' })
+    renderRoute('/admin/verifications')
+
+    await user.click(await screen.findByRole('button', { name: /Test Supplier/ }))
+    expect(await screen.findByText(/verified as “Old Name”/)).not.toHaveTextContent('Message from the supplier')
+    await user.click(screen.getByRole('button', { name: 'See the earlier submission' }))
+
+    expect(await screen.findByText(/Only the newest one can be decided/)).toBeInTheDocument()
+    expect(screen.getByText('https://example.test/business')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Approve|Revoke/ })).not.toBeInTheDocument()
   })
 })

@@ -119,6 +119,7 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'supplier.verification.evidence_purged': 'Old evidence erased',
   'supplier.verification.evidence_removed': 'Evidence removed',
   'supplier.verification.needs_info': 'More evidence requested',
+  'supplier.verification.recheck': 'Verification needed again after a profile change',
   'supplier.verification.rejected': 'Verification rejected',
   'supplier.verification.review_viewed': 'Verification opened for review',
   'supplier.verification.revoked': 'Verification revoked',

@@ -9,7 +9,8 @@ const verificationItemSchema = z.object({
 const verificationDetailSchema = z.object({
   id: z.string(), status: z.string(), supplier_note: z.string().nullable(), decision_reason: z.string().nullable(),
   submitted_at: z.string().nullable(), reviewed_at: z.string().nullable(),
-  supplier: z.object({ id: z.string().nullable(), name: z.string().nullable(), slug: z.string().nullable(), status: z.string().nullable() }),
+  previous_id: z.string().nullable().default(null), is_latest: z.boolean().default(true),
+  supplier: z.object({ id: z.string().nullable(), name: z.string().nullable(), slug: z.string().nullable(), status: z.string().nullable(), facebook_url: z.string().nullable().default(null) }),
   evidence: z.array(z.object({
     id: z.string(), type: z.string(), url: z.string().nullable(), note: z.string().nullable(),
     file_name: z.string().nullable(), mime_type: z.string().nullable(), size_bytes: z.number().nullable(), download_url: z.string().nullable(),
@@ -55,8 +56,8 @@ export async function listVerifications(status = 'pending', page = 1, q?: string
 export async function getVerification(id: string) {
   return (await parse(api.get('/admin/verifications/' + encodeURIComponent(id)), z.object({ data: verificationDetailSchema }))).data
 }
-export async function decideVerification(id: string, action: 'approve' | 'request-info' | 'reject' | 'revoke', reason?: string) {
-  return (await parse(api.post('/admin/verifications/' + encodeURIComponent(id) + '/' + action, { reason }), z.object({ data: verificationDetailSchema }))).data
+export async function decideVerification(id: string, action: 'approve' | 'request-info' | 'reject' | 'revoke', reason?: string, /** What the page showed: the server refuses to approve anything else. */ seen?: { name: string | null; facebook_url: string | null }) {
+  return (await parse(api.post('/admin/verifications/' + encodeURIComponent(id) + '/' + action, { reason, ...(action === 'approve' && { seen }) }), z.object({ data: verificationDetailSchema }))).data
 }
 export async function deleteVerificationEvidence(id: string, evidenceId: string, reason: string) {
   try {

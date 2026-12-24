@@ -129,11 +129,62 @@ final class SupplierVerificationService
         });
     }
 
+    /**
+     * O-01 (owner decision 2026-12-24): the badge vouches for a name and a Facebook Page, so a verified business that
+     * changes either goes back to review. Call it inside the transaction that locked and saved $supplier.
+     *
+     * @param  array{name: string, facebook_url: ?string}  $verifiedAs  the values before the edit
+     */
+    public function recheckAfterEdit(Supplier $supplier, User $user, array $verifiedAs): void
+    {
+        if ($supplier->verification_status !== VerificationStatus::Verified) {
+            return;
+        }
+        $changed = array_keys(array_filter([
+            'name' => self::sameName($verifiedAs['name']) !== self::sameName($supplier->name),
+            'Facebook Page' => self::samePage($verifiedAs['facebook_url']) !== self::samePage($supplier->facebook_url),
+        ]));
+        if ($changed === []) {
+            return;
+        }
+
+        $record = new SupplierVerification;
+        $record->forceFill([
+            'ulid' => (string) Str::ulid(),
+            'supplier_id' => $supplier->id,
+            'status' => VerificationStatus::Pending,
+            'submitted_by_user_id' => $user->id,
+            'submitted_at' => now(),
+            // The reviewer sees the current values next to this, so a further edit needs no new record.
+            'supplier_note' => "Automatic new check: this business was verified as “{$verifiedAs['name']}” with the Facebook Page "
+                .($verifiedAs['facebook_url'] ?? '(none)').'. The '.implode(' and the ', $changed).' changed after that.',
+        ])->save();
+        $supplier->forceFill(['verification_status' => VerificationStatus::Pending, 'verified_at' => null])->save();
+
+        $this->audit->record('supplier.verification.recheck', $user, $record, changes: ['fields' => $changed]);
+        InAppNotice::toSupplier($supplier, 'verification.pending', 'Verification is being checked again',
+            "{$user->name} changed the ".implode(' and the ', $changed)." of {$supplier->name}. The Verified badge is hidden until an admin approves the change.", 'verification');
+    }
+
+    /** Letter case and spaces do not make another name. */
+    private static function sameName(string $name): string
+    {
+        return mb_strtolower(Str::squish($name));
+    }
+
+    /** One Page has several addresses (www, m, with or without a slash). */
+    private static function samePage(?string $url): string
+    {
+        return mb_strtolower(FacebookMessengerUrl::fromFacebookUrl($url) ?? (string) $url);
+    }
+
+    /** @param  array{name: ?string, facebook_url: ?string}|null  $seen  what the admin's page showed; a change since then stops the decision */
     public function decide(
         SupplierVerification $verification,
         User $admin,
         VerificationStatus $status,
         ?string $reason = null,
+        ?array $seen = null,
     ): SupplierVerification {
         if (! in_array($status, [VerificationStatus::Verified, VerificationStatus::NeedsInfo, VerificationStatus::Rejected], true)) {
             throw new \InvalidArgumentException('Unsupported verification decision.');
@@ -141,7 +192,7 @@ final class SupplierVerificationService
 
         $verificationId = $verification->getKey();
 
-        return DB::transaction(function () use ($verificationId, $admin, $status, $reason) {
+        return DB::transaction(function () use ($verificationId, $admin, $status, $reason, $seen) {
             $initial = SupplierVerification::query()->findOrFail($verificationId);
             $supplier = Supplier::query()->whereKey($initial->supplier_id)->lockForUpdate()->firstOrFail();
             $record = SupplierVerification::query()->whereKey($verificationId)->lockForUpdate()->firstOrFail();
@@ -152,6 +203,9 @@ final class SupplierVerificationService
             }
             if (! in_array($record->status, [VerificationStatus::Pending, VerificationStatus::NeedsInfo], true)) {
                 throw ValidationException::withMessages(['status' => 'This verification is no longer awaiting review.']);
+            }
+            if ($seen !== null && $seen !== $supplier->only(['name', 'facebook_url'])) {
+                throw ValidationException::withMessages(['status' => 'The business changed its name or Facebook Page while you were reviewing. Check the new details, then decide again.']);
             }
 
             $previousStatus = $record->status->value;

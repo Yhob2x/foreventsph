@@ -128,9 +128,16 @@ class VerificationController extends Controller
 
     public function approve(Request $request, string $verification): JsonResponse
     {
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:2000']]);
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:2000'],
+            // The name and Page the admin was looking at.
+            'seen' => ['sometimes', 'array:name,facebook_url'],
+            'seen.name' => ['required_with:seen', 'string'],
+            'seen.facebook_url' => ['nullable', 'string'],
+        ]);
         $record = SupplierVerification::where('ulid', $verification)->firstOrFail();
-        $updated = $this->verifications->decide($record, $request->user(), VerificationStatus::Verified, $data['reason'] ?? null);
+        $seen = isset($data['seen']) ? ['name' => $data['seen']['name'], 'facebook_url' => $data['seen']['facebook_url'] ?? null] : null;
+        $updated = $this->verifications->decide($record, $request->user(), VerificationStatus::Verified, $data['reason'] ?? null, $seen);
 
         return response()->json(['data' => $this->resource($updated)]);
     }
@@ -164,6 +171,8 @@ class VerificationController extends Controller
 
     private function resource(SupplierVerification $record): array
     {
+        $others = fn () => SupplierVerification::query()->where('supplier_id', $record->supplier_id);
+
         return [
             'id' => $record->ulid,
             'status' => $record->status->value,
@@ -171,11 +180,15 @@ class VerificationController extends Controller
             'decision_reason' => $record->decision_reason,
             'submitted_at' => $record->submitted_at?->toIso8601String(),
             'reviewed_at' => $record->reviewed_at?->toIso8601String(),
+            // The record before this one holds the earlier evidence; only the newest one can be decided.
+            'previous_id' => $others()->where('id', '<', $record->id)->latest('id')->value('ulid'),
+            'is_latest' => ! $others()->where('id', '>', $record->id)->exists(),
             'supplier' => [
                 'id' => $record->supplier?->ulid,
                 'name' => $record->supplier?->name,
                 'slug' => $record->supplier?->slug,
                 'status' => $record->supplier?->status?->value,
+                'facebook_url' => $record->supplier?->facebook_url,
             ],
             'evidence' => $record->evidence->map(fn ($item) => [
                 'id' => $item->ulid,
