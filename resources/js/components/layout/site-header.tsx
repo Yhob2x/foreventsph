@@ -265,7 +265,7 @@ function CustomerAccount({ name }: { name: string }) {
       <Link href="/account/event-requests" className={menuItem}>Event requests</Link>
       <Link href="/account/notifications" className={menuItem}>Notifications</Link>
       <Link href="/account" className={menuItem}>Account settings</Link>
-      <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
+      <Link href="/about" className={`${menuItem} lg:hidden`}>About foreventsPh</Link>
     </AccountMenu>
     </>
   )
@@ -280,7 +280,7 @@ function AdminAccount({ name }: { name: string }) {
         <p className="truncate px-3 py-2 font-semibold">{name}</p>
         <hr className="my-2 border-border" />
         <Link href="/admin" className={menuItem}>Admin</Link>
-        <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
+        <Link href="/about" className={`${menuItem} lg:hidden`}>About foreventsPh</Link>
       </AccountMenu>
     </>
   )
@@ -312,9 +312,9 @@ export function SiteHeader() {
         <nav aria-label="Main navigation" className="hidden items-center gap-4 sm:flex">
           {/* Explore is Home since WP-2.2b; phones use the search icon, which keeps the bar inside 360 px. */}
           <Link href="/" onClick={startOver} aria-current={home ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
-          <Link href="/event-planner" aria-current={['/event-planner', '/event-plans'].some((path) => pathname.startsWith(path)) ? 'page' : undefined} className={`hidden whitespace-nowrap sm:inline-flex ${navLink}`}>Event planner</Link>
-          {/* From lg: the bar has no room for both below that; the footer has it too. */}
-          <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`hidden lg:inline-flex ${navLink}`}>About</Link>
+          <Link href="/event-planner" aria-current={['/event-planner', '/event-plans'].some((path) => pathname.startsWith(path)) ? 'page' : undefined} className={`hidden whitespace-nowrap ${isSupplier ? 'lg:inline-flex' : 'sm:inline-flex'} ${navLink}`}>Event planner</Link>
+          {/* Below lg the bar has room for one of the two: the planner, which is for customers, or About. */}
+          <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`hidden ${isSupplier ? 'sm:inline-flex' : 'lg:inline-flex'} ${navLink}`}>About</Link>
         </nav>
         {/* Discovery pages have their own search bar with filters; a second one beside it only raises the question which to use. */}
         {!['home', 'public/category', 'public/location'].includes(component) && <HeaderSearch />}

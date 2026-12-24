@@ -162,7 +162,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 | WP | Work package | Modules | Status | Depends on |
 |---|---|---|---|---|
-| WP-6.1 | Event planner: plans, checklist, budget, suppliers and recommendations, inspiration, timeline, collaborators; publishing with admin review; Discover Event Plans; "Use this plan"; admin moderation, report and CSV | M34, M35, M36 | **In review** on branch `event-planner`; evidence in `docs/qa/EVENT_PLANNER_COMPLETION.md` | WP-2.1, WP-2.6, WP-2.11 |
+| WP-6.1 | Event planner: plans, checklist, budget, suppliers and recommendations, inspiration, timeline, collaborators; publishing with admin review; Discover Event Plans; "Use this plan"; admin moderation, report and CSV | M34, M35, M36 | **Done in code (2026-12-25)**; owner check pending (`progress/HANDOFF.md` step 0z); evidence in `docs/qa/EVENT_PLANNER_COMPLETION.md` | WP-2.1, WP-2.6, WP-2.11 |
 | WP-6.2 | More event types (debut, birthday, corporate): add their starter lists | M34 | Not started | Real use of the wedding planner |
 
 ---

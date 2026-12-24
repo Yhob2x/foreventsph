@@ -51,6 +51,28 @@ describe('Signing out', () => {
   })
 })
 
+describe('Quick ticks', () => {
+  it('keeps the second one when the first one fails', async () => {
+    const saved = createPlan({ tasks: createPlan().tasks.map((task, i) => (i === 2 ? { ...task, completed_at: '2026-12-25T08:00:00+08:00' } : task)) })
+    let fail: (cause: unknown) => void = () => {}
+    let answer: (value: plans.Plan) => void = () => {}
+    vi.mocked(plans.updatePlanItem).mockReturnValueOnce(new Promise((_, reject) => { fail = reject })).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    renderRoute(`${base}/checklist`)
+    const boxes = await screen.findAllByRole('checkbox')
+    await userEvent.click(boxes[0])
+    await userEvent.click(boxes[2])
+    // A reload that read the plan before the second tick was stored, and answers after it.
+    let reload: (value: plans.Plan) => void = () => {}
+    vi.mocked(plans.getPlan).mockReturnValue(new Promise((resolve) => { reload = resolve }))
+    await act(async () => fail(new ApiError({ message: 'Server error', status: 500, code: 'SERVER_ERROR' })))
+    await waitFor(() => expect(plans.updatePlanItem).toHaveBeenCalledTimes(2))
+    await act(async () => answer(saved))
+    await act(async () => { reload(createPlan()); await new Promise((resolve) => setTimeout(resolve, 20)) })
+    expect(screen.getAllByRole('checkbox')[2]).toBeChecked()
+    expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked()
+  })
+})
+
 describe('Plan overview', () => {
   it('sums up the plan', async () => {
     renderRoute(base)
@@ -240,6 +262,25 @@ describe('Sharing a plan', () => {
     vi.mocked(plans.getPlanPublication).mockResolvedValue({ ...state, state: 'hidden', hidden_reason: 'Copied photos' })
     renderRoute(`${base}/publish`)
     expect(await screen.findByText('Copied photos')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Stop sharing|Withdraw/ })).not.toBeInTheDocument()
+  })
+  it('lets the owner withdraw a new version of a plan that was taken down', async () => {
+    vi.mocked(plans.getPlanPublication).mockResolvedValue({ ...state, state: 'hidden', hidden_reason: 'Copied photos', review: { version: 2, status: 'pending', submitted_at: '2026-12-25T08:00:00+08:00', reason: null } })
+    renderRoute(`${base}/publish`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Withdraw from review' }))
+    expect(await screen.findByRole('dialog', { name: 'Withdraw from review?' })).toBeInTheDocument()
+  })
+  it('keeps the keyboard on the button when sending fails, also the second time', async () => {
+    vi.mocked(plans.publishPlan).mockRejectedValue(new ApiError({ message: 'Try again later.', status: 500, code: 'SERVER_ERROR' }))
+    const shown = await open()
+    await userEvent.click(within(shown).getByRole('checkbox', { name: /I agree to share/ }))
+    const send = within(shown).getByRole('button', { name: 'Send for review' })
+    for (const times of [1, 2]) {
+      await userEvent.click(send)
+      await waitFor(() => expect(plans.publishPlan).toHaveBeenCalledTimes(times))
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(send).toHaveFocus()
+    }
   })
   it('asks for a new preview after any other choice', async () => {
     await open()
@@ -254,7 +295,7 @@ describe('Sharing a plan', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'See what people will see' }))
     await userEvent.click(screen.getByRole('checkbox', { name: /Planned budget/ }))
     answer(preview('old'))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'See what people will see' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'See what people will see' })).toHaveAttribute('aria-disabled', 'false'))
     expect(screen.queryByRole('region', { name: 'Preview' })).not.toBeInTheDocument()
   })
   it('shows a new preview and takes back the yes when the plan changed meanwhile', async () => {

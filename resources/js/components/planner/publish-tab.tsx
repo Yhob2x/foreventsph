@@ -51,12 +51,12 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
   const [visibility, setVisibility] = useState<'unlisted' | 'public'>('public')
   const [consent, setConsent] = useState(false)
   // The preview and the choices it was made with. What was agreed to is what was shown: any change asks for a new preview and a new yes.
-  const [shown, setShown] = useState<{ choices: PublishChoices; content: PlanPreview } | null>(null)
+  const [shown, setShown] = useState<{ choices: PublishChoices; content: PlanPreview; toHeading: boolean } | null>(null)
   const content = shown?.choices === choices ? shown.content : null
   const preview = useMutation({
-    mutationFn: (used: PublishChoices) => previewPlan(plan.id, used),
-    onSuccess: (next, used) => {
-      setShown({ choices: used, content: next })
+    mutationFn: ({ used }: { used: PublishChoices; toHeading: boolean }) => previewPlan(plan.id, used),
+    onSuccess: (next, { used, toHeading }) => {
+      setShown({ choices: used, content: next, toHeading })
       setConsent(false)
     },
   })
@@ -69,7 +69,7 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
       // Someone changed the plan after the preview: the message stays while the new preview loads.
       if (toApiError(cause).code !== 'PLAN_CHANGED') return
       setConsent(false)
-      preview.mutate(choices)
+      preview.mutate({ used: choices, toHeading: false })
     },
   })
   const choose = (change: Partial<PublishChoices>) => {
@@ -80,8 +80,7 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
   }
   // The preview opens below the button; after a refused publish the message there comes first.
   const heading = useRef<HTMLHeadingElement>(null)
-  const { isError: wasRefused } = publish
-  useEffect(() => { if (shown && !wasRefused) heading.current?.focus() }, [shown, wasRefused])
+  useEffect(() => { if (shown?.toHeading) heading.current?.focus() }, [shown])
   const refused = publish.error ? toApiError(publish.error) : null
   const error = preview.error ? toApiError(preview.error) : null
   const errors = fieldErrors(refused ?? error)
@@ -104,7 +103,7 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
       </div>
       <form
         className="mt-6 grid max-w-2xl gap-5"
-        onSubmit={(event) => { event.preventDefault(); if (preview.isPending) return; publish.reset(); preview.mutate(choices) }}
+        onSubmit={(event) => { event.preventDefault(); if (preview.isPending) return; publish.reset(); preview.mutate({ used: choices, toHeading: true }) }}
       >
         <Field id="creator-name" label="Name people see" hint="A first name or nickname is enough." error={errors.creator_name}>
           {(props) => <input {...props} required minLength={2} maxLength={80} value={choices.creator_name} onChange={(event) => choose({ creator_name: event.target.value })} />}
@@ -131,7 +130,8 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
             </div>
           </fieldset>
         )}
-        <div><Button type="submit" variant={content ? 'outline' : 'default'} size="lg" disabled={preview.isPending}>{preview.isPending ? 'Preparing…' : content ? 'Refresh preview' : 'See what people will see'}</Button></div>
+        {/* aria-disabled instead of disabled, here and below, so a refusal leaves the keyboard focus on the button. */}
+        <div><Button type="submit" variant={content ? 'outline' : 'default'} size="lg" className="aria-disabled:opacity-50" aria-disabled={preview.isPending}>{preview.isPending ? 'Preparing…' : content ? 'Refresh preview' : 'See what people will see'}</Button></div>
         {error && !errors.creator_name && <FormAlert error={withFieldMessage(error)} />}
       </form>
 
@@ -158,7 +158,7 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
               <span>I agree to share this version. I know people can copy it, and copies they already made stay with them when I stop sharing.</span>
             </label>
             {refused && <FormAlert error={withFieldMessage(refused)} />}
-            <div><Button type="submit" size="lg" disabled={publish.isPending || preview.isPending}>{publish.isPending ? 'Sending…' : visibility === 'public' ? 'Send for review' : 'Share by link'}</Button></div>
+            <div><Button type="submit" size="lg" className="aria-disabled:opacity-50" aria-disabled={publish.isPending || preview.isPending}>{publish.isPending ? 'Sending…' : visibility === 'public' ? 'Send for review' : 'Share by link'}</Button></div>
           </form>
         </section>
       )}
@@ -183,8 +183,8 @@ export function PublishTab({ plan }: PlanTabProps) {
     setNote(text)
     window.scrollTo(0, 0)
   }
-  const unpublish = useMutation({ mutationFn: () => unpublishPlan(plan.id), onSuccess: (next) => show(next, state?.state === 'private' ? 'Withdrawn from review. Your plan is still private.' : 'Your plan is no longer shared.') })
-  const shared = !!state && (state.state !== 'private' || state.review?.status === 'pending')
+  const unpublish = useMutation({ mutationFn: () => unpublishPlan(plan.id), onSuccess: (next) => show(next, live ? 'Your plan is no longer shared.' : 'Withdrawn from review. Your plan is still not shared.') })
+  const live = state?.state === 'unlisted' || state?.state === 'public'
 
   return (
     <div>
@@ -193,17 +193,17 @@ export function PublishTab({ plan }: PlanTabProps) {
       {query.isPending ? <div className="mt-6"><SkeletonPanel label="Loading sharing…" lines={3} /></div>
         : !state ? <div className="mt-6"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div> : <>
           <State state={state} />
-          {shared && (
+          {(live || state.review?.status === 'pending') && (
             <div className="mt-3">
               {unpublish.isError && <div className="mb-3"><FormAlert error={toApiError(unpublish.error)} /></div>}
-              <Button type="button" variant="ghost" className="h-11 text-destructive" disabled={unpublish.isPending} onClick={() => setAsking(true)}>{unpublish.isPending ? 'Stopping…' : state.state === 'private' ? 'Withdraw from review' : 'Stop sharing'}</Button>
+              <Button type="button" variant="ghost" className="h-11 text-destructive" disabled={unpublish.isPending} onClick={() => setAsking(true)}>{unpublish.isPending ? 'Stopping…' : live ? 'Stop sharing' : 'Withdraw from review'}</Button>
             </div>
           )}
           {state.suspended
             ? <p className="mt-6 rounded-lg bg-muted p-4">An admin stopped you from publishing plans. <Link href="/contact" className="inline-flex min-h-11 items-center font-semibold underline">Contact us</Link> if you think this is a mistake.</p>
             : <PublishForm key={`${state.live_version}-${state.review?.version}`} plan={plan} onPublished={(next, visibility) => show(next, visibility === 'public' ? 'Sent. We tell you when an admin has checked it.' : 'Shared. Copy the link below to send it to people.')} />}
         </>}
-      <ConfirmDialog open={asking} {...(state?.state === 'private'
+      <ConfirmDialog open={asking} {...(!live
         ? { title: 'Withdraw from review?', description: 'No admin checks this version, and it is not shared. You can send your plan again later.', confirmLabel: 'Withdraw', dismissLabel: 'Keep in review' }
         : { title: 'Stop sharing this plan?', description: 'The link stops working and nobody can make new copies. Copies people already made stay with them.', confirmLabel: 'Stop sharing', dismissLabel: 'Keep sharing' })} onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); unpublish.mutate() }} />
     </div>

@@ -184,6 +184,17 @@ class EventPlanApiTest extends TestCase
         $this->assertNull($follows->fresh()->due_date);
     }
 
+    public function test_only_dates_that_are_already_late_get_another_week(): void
+    {
+        $today = Carbon::parse('2026-12-25');
+        $on = fn (string $event, int $days) => (new EventPlan)->forceFill(['event_date' => $event])->dateBefore($days, $today);
+
+        $this->assertSame('2026-12-29', $on('2026-12-30', 1)); // the rehearsal stays the day before
+        $this->assertSame('2026-12-25', $on('2026-12-30', 5)); // today is not late
+        $this->assertSame('2026-12-30', $on('2026-12-30', 6)); // late: on the event, which comes before the week is over
+        $this->assertSame('2027-01-01', $on('2027-03-01', 90)); // late: in a week
+    }
+
     public function test_an_event_that_passed_can_be_edited_but_not_moved_into_the_past(): void
     {
         $plan = $this->plan();

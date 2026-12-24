@@ -903,7 +903,7 @@ Private plans need a signed-in, active account. A plan somebody is not in answer
 | PATCH, DELETE | `/me/event-plans/{plan}/members/{member}` | owner | `role` | `200` |
 | POST | `/me/event-plans/{plan}/leave` | member | — | `204` |
 | GET, POST, DELETE | `/me/event-plans/{plan}/publication` | owner | POST: `visibility` (`unlisted`, `public`), `creator_name`, `include_budget`, `include_suppliers`, `include_inspiration`, `cover`? (photo id), `consent`, `preview_key` (from the preview) | publication state |
-| POST | `/me/event-plans/{plan}/publication/preview` | owner | the same without `visibility` and `consent` | exactly what would be shared, and its `preview_key`; nothing is saved |
+| POST | `/me/event-plans/{plan}/publication/preview` | owner | the same without `visibility` and `consent` | exactly what would be shared, and its `preview_key`; nothing is saved; `422` when a text holds contact details or a link |
 | GET | `/event-plan-invites/{token}` | anyone with the link | — | plan title, owner name, role, masked email; 404 once the link is used, expired or cancelled |
 | POST | `/event-plan-invites/{token}/accept` | the invited, verified email | — | `{ data: { plan } }` |
 

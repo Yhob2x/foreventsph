@@ -2,7 +2,7 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
-## 2026-12-25 - Event planner, Discover Event Plans and "Use this plan" (WP-6.1, ADR-0008, branch `event-planner`)
+## 2026-12-25 - Event planner, Discover Event Plans and "Use this plan" (WP-6.1, ADR-0008)
 
 - **My plans:** customers plan a wedding with a checklist, budget, suppliers, inspiration board and timeline, alone or with people they invite as editor or viewer. Only a title is needed to start. Dates follow the event date until someone sets them.
 - **Suppliers in a plan** are references with a private status and notes. "Selected" is a note, not a booking. **Add to plan** is on supplier profiles and photos. An inquiry sent from a plan marks the supplier as contacted; the supplier does not see the plan.
@@ -12,6 +12,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - **Admin:** Event plans (review, hide, restore, stop someone from publishing), reports on plans, and an Event planner report with CSV export.
 - Supplier profile, photo viewer, inquiry form, content reports, account export and the daily purges know about plans. Weddings are the only event type for now.
 - **After pulling:** `php artisan migrate` (additive), `php artisan db:seed --class=PlatformSettingSeeder`, `npm run build`. The scheduler sends plan reminders at 08:00.
+- Two security reviews and a UX audit are done; no critical or high finding is open. Results, tests and limits: `docs/qa/EVENT_PLANNER_COMPLETION.md`.
 
 ## 2026-12-25 - Suppliers see how Free, Pro and Premium differ
 

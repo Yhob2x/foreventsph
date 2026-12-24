@@ -58,7 +58,9 @@ class EventPlan extends Model
             return null;
         }
 
-        return max($this->event_date->copy()->subDays($days)->toDateString(), min($today->copy()->addDays(7)->toDateString(), $this->event_date->toDateString()));
+        $date = $this->event_date->copy()->subDays($days)->toDateString();
+
+        return $date >= $today->toDateString() ? $date : min($today->copy()->addDays(7)->toDateString(), $this->event_date->toDateString());
     }
 
     /** @return BelongsTo<User, $this> */

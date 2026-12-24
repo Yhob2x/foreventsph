@@ -22,6 +22,7 @@ export function usePlanChange(id: string): PlanChange {
   const [note, setNote] = useState('')
   const [error, setError] = useState<ApiError | null>(null)
   const { mutateAsync, isPending } = useMutation({
+    mutationKey: [...eventPlanKeys.plan(id), 'change'],
     scope: { id: `event-plan-${id}` },
     mutationFn: async ({ run }: Change) => {
       try {
@@ -45,7 +46,8 @@ export function usePlanChange(id: string): PlanChange {
     },
     onError: (cause) => {
       // Someone else may have changed the plan: show what it looks like now. Typed values that were refused need no reload.
-      if (toApiError(cause).status !== 422) void client.invalidateQueries({ queryKey: eventPlanKeys.plan(id), exact: true })
+      // Nor when more changes wait: the next answer has the whole plan, and a slow reload could put an older one over it.
+      if (toApiError(cause).status !== 422 && client.isMutating({ mutationKey: [...eventPlanKeys.plan(id), 'change'] }) === 1) void client.invalidateQueries({ queryKey: eventPlanKeys.plan(id), exact: true })
     },
   })
   const save: PlanChange['save'] = (run, done) => mutateAsync({ run, done })

@@ -1,10 +1,10 @@
 import { router } from '@inertiajs/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Field } from '@/components/planner/event-fields'
-import { fieldClass, fieldErrors } from '@/components/planner/event-form'
+import { fieldClass, fieldErrors, useFocusError } from '@/components/planner/event-form'
 import { personName, planTime, ROLE_LABEL } from '@/components/planner/plan-text'
 import { TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { useShown } from '@/components/planner/use-shown'
@@ -32,6 +32,8 @@ function InviteForm({ plan, change }: PlanTabProps) {
     },
     onSuccess: setLink,
   })
+  const formRef = useRef<HTMLFormElement>(null)
+  useFocusError(formRef, invite.error)
   const error = invite.isError ? toApiError(invite.error) : null
   const errors = fieldErrors(error)
 
@@ -48,7 +50,7 @@ function InviteForm({ plan, change }: PlanTabProps) {
     <section aria-labelledby="invite-heading" className="mt-8 rounded-lg border border-border p-4 sm:p-6">
       <h3 id="invite-heading" className="text-lg font-semibold">Invite someone</h3>
       <p className="mt-1 text-sm text-muted-foreground">We make a link for one Google account. We do not send an email: you share the link yourself.</p>
-      <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-start">
+      <form ref={formRef} onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-start">
         <Field id="invite-email" label="Their Google email" error={errors.email}>{(props) => <input {...props} name="email" type="email" required maxLength={254} autoComplete="off" />}</Field>
         <Field id="invite-role" label="What they can do" error={errors.role}>{(props) => <select {...props} name="role" defaultValue="editor">{roleOptions}</select>}</Field>
         <Button type="submit" size="lg" className="sm:mt-6" disabled={invite.isPending}>{invite.isPending ? 'Making the link…' : 'Make link'}</Button>
