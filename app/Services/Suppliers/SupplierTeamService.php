@@ -158,7 +158,7 @@ class SupplierTeamService
                 'user' => $user->ulid, 'name' => $user->name, 'role' => $invite->role->value,
             ], actorRole: 'supplier');
             foreach ($this->owners($supplier) as $owner) {
-                InAppNotice::toUser($owner, 'team.member_joined', 'New team member', "{$user->name} joined {$supplier->name} as an editor.", $this->teamLink($supplier));
+                InAppNotice::toUser($owner, 'team.member_joined', 'New team member', "{$user->name} joined {$supplier->name} as an editor.", '/supplier?'.http_build_query(['business' => $supplier->ulid]));
             }
 
             return $supplier;
@@ -219,7 +219,7 @@ class SupplierTeamService
             $this->audit->record('supplier.team.ownership_transferred', $owner, $supplier, changes: [
                 'from' => $owner->ulid, 'from_name' => $owner->name, 'to' => $target->ulid, 'to_name' => $target->name,
             ]);
-            InAppNotice::toSupplier($supplier, 'team.ownership_transferred', 'New owner', "{$target->name} is now the owner of {$supplier->name}.", 'team');
+            InAppNotice::toSupplier($supplier, 'team.ownership_transferred', 'New owner', "{$target->name} is now the owner of {$supplier->name}.", '');
         });
     }
 
@@ -258,11 +258,6 @@ class SupplierTeamService
     private function owners(Supplier $supplier)
     {
         return $supplier->members()->wherePivotNotNull('accepted_at')->wherePivot('role', SupplierMemberRole::Owner->value)->get();
-    }
-
-    private function teamLink(Supplier $supplier): string
-    {
-        return '/supplier/team?'.http_build_query(['business' => $supplier->ulid]);
     }
 
     private function unavailable(): ApiException

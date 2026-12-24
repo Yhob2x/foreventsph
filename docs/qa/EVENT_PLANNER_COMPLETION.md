@@ -37,7 +37,7 @@ Run on 2026-12-25 on the finished code.
 |---|---|---|
 | All PHP tests, SQLite | PHPUnit in four parts at the same time (197 + 265 + 272 + 227) | 961 passed, 0 failed |
 | Planner tests, MariaDB | `php artisan test --filter=EventPlan` with a scratch MySQL database | 145 passed, 0 failed |
-| Frontend | `npm test` | 671 passed, 0 failed |
+| Frontend | `npm test` | 665 passed, 0 failed (after `main` removed the Team page and its tests) |
 | Browser, desktop and phone | `CI=1 npm run test:e2e` | 175 passed, 1 skipped (touch only, skipped on desktop), 0 failed |
 | Types, lint, style, build | `npm run typecheck`, `npm run lint`, `vendor/bin/pint --test`, `npm run build` | clean |
 

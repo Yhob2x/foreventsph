@@ -9,7 +9,7 @@ const pages = import.meta.glob<{ default: ComponentType<Record<string, unknown>>
 // The app loads a layout together with its page; tests render at once.
 await Promise.all(['admin/overview', 'supplier/profile'].map(loadLayout))
 
-const TABS = 'photos|services|inquiries|leads|promo|verification|dashboard|recognition|plan|team'
+const TABS = 'photos|services|inquiries|leads|promo|verification|dashboard|recognition|plan'
 
 export const CONTACT_CONSENT = 'I agree that foreventsPh will share my name, email address and mobile number with {supplier_name}.'
 

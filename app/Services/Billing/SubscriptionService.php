@@ -35,7 +35,7 @@ class SubscriptionService
 
     public const GRACE_KEY = 'subscription_grace_days';
 
-    private const BACK_ON_FREE = 'Your business is back on the Free plan. Nothing is deleted: photos and service areas over its limits are hidden, and editors over its team size can only view.';
+    private const BACK_ON_FREE = 'Your business is back on the Free plan. Nothing is deleted: photos and service areas over its limits are hidden.';
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -370,7 +370,7 @@ class SubscriptionService
             $new = $this->give($locked, $plan, $admin, $old->current_period_end);
             $this->audit->record('subscription.replaced', $admin, $old, reason: $reason, changes: ['by' => $new->ulid, 'plan' => $plan->code]);
             $this->planChanged($locked);
-            InAppNotice::toSupplier($locked, 'subscription_granted', "Your plan is now {$plan->name}", "foreventsPh changed your plan to {$plan->name} until {$new->current_period_end->timezone('Asia/Manila')->format('F j, Y')}. Photos and service areas over its limits are hidden, not deleted, and editors over its team size can only view.", 'plan');
+            InAppNotice::toSupplier($locked, 'subscription_granted', "Your plan is now {$plan->name}", "foreventsPh changed your plan to {$plan->name} until {$new->current_period_end->timezone('Asia/Manila')->format('F j, Y')}. Photos and service areas over its limits are hidden, not deleted.", 'plan');
             $this->promo->leadBack($locked);
 
             return $new;

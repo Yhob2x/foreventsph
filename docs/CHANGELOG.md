@@ -14,6 +14,12 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - **After pulling:** `php artisan migrate` (additive), `php artisan db:seed --class=PlatformSettingSeeder`, `npm run build`. The scheduler sends plan reminders at 08:00.
 - Two security reviews and a UX audit are done; no critical or high finding is open. Results, tests and limits: `docs/qa/EVENT_PLANNER_COMPLETION.md`.
 
+## 2026-12-25 - The Team page is removed
+
+- Suppliers have no Team page or tab any more (owner decision), so nobody can invite editors in the app. The plan comparison and plan notices no longer mention team size. No business had an editor or a waiting invite.
+- The server side stays: the team API, the editor role, invite links and the plan limit `team.max_members`. An accepted invite and the two team notices now open the business's own pages.
+- No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - Facebook Page and website open from the supplier's own profile
 
 - Both rows on the supplier's own profile are links that open in a new tab; they were plain text. No migration. **After pulling:** `npm run build`.

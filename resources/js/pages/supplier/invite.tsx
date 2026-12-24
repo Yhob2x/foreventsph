@@ -53,7 +53,7 @@ export function SupplierInvitePage({ token }: { token: string }) {
     mutationFn: () => acceptInvite(token),
     onSuccess: async ({ business }) => {
       await queryClient.invalidateQueries({ queryKey: meQueryKey })
-      router.visit(`/supplier/${business.slug}/team`, { replace: true })
+      router.visit(`/supplier/${business.slug}`, { replace: true })
     },
   })
 

@@ -79,7 +79,7 @@ describe('Plan tab (WP-4.2)', () => {
   })
 
   it('compares the plans side by side, marks the own plan and says what it includes', async () => {
-    const included = { ...pro, is_current: true, limits: { ...pro.limits, premium_templates: true, team_members: 2 } }
+    const included = { ...pro, is_current: true, limits: { ...pro.limits, premium_templates: true, catalog_photos: 30 } }
     billing.fetchBilling.mockResolvedValue(data({ current_plan: { code: 'pro', name: 'Pro' }, plans: [{ ...free, is_current: false }, included, premium] }))
     vi.mocked(supplierApi.getEntitlements).mockResolvedValue({ ...createEntitlements(2), plan: { code: 'pro', name: 'Pro' } })
     renderRoute('/supplier/test-supplier/plan')
@@ -92,7 +92,7 @@ describe('Plan tab (WP-4.2)', () => {
     expect(cells('Top work and inquiries per package')).toEqual(['Not included', 'Included', 'Included'])
     expect(cells('Download daily numbers (CSV)')).toEqual(['Not included', 'Not included', 'Included'])
     // Free and Premium have no value for this limit in the fixture.
-    expect(cells('Team members')).toEqual(['Not set', '2', 'Not set'])
+    expect(cells('Catalog item photos')).toEqual(['Not set', '30', 'Not set'])
 
     const mine = screen.getByRole('list', { name: 'Your Pro plan includes' })
     expect(within(mine).getByText('All premium templates in Promo Studio')).toBeInTheDocument()
@@ -227,7 +227,7 @@ describe('Plan tab (WP-4.2)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Cancel plan' }))
     expect(billing.cancelPlan).not.toHaveBeenCalled()
-    expect(screen.getByText('Your plan stays active until January 20, 2027. After that, photos over 12 and extra service areas are hidden, and extra editors can only view. Nothing is deleted, and all of it comes back if you upgrade again. Cancel?')).toBeInTheDocument()
+    expect(screen.getByText('Your plan stays active until January 20, 2027. After that, photos over 12 and extra service areas are hidden. Nothing is deleted, and all of it comes back if you upgrade again. Cancel?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Yes, cancel at period end' }))
     expect(billing.cancelPlan).toHaveBeenCalledWith(ID)
   })
