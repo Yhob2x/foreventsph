@@ -3,7 +3,8 @@ import { useId, useState, type FormEvent } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { controlClass, textareaClass } from '@/components/admin/control-class'
-import { LoadingRows, Notice } from '@/components/admin/list-states'
+import { Notice } from '@/components/admin/list-states'
+import { SkeletonCards } from '@/components/skeletons'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
@@ -196,7 +197,7 @@ export function AdminPlansPage() {
   return (
     <AdminPage title="Plans" intro="Open a plan to change its price and limits.">
       <Notice>{done}</Notice>
-      {query.isPending && <LoadingRows label="Loading plans…" />}
+      {query.isPending && <SkeletonCards label="Loading plans…" action={false} lines={1} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data && (
         <>

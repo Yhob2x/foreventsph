@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { PremiumPanel, TierBadge } from '@/components/supplier/promo/premium'
 import { PromoPreview, ShapePicker } from '@/components/supplier/promo/promo-preview'
+import { Loading, SkeletonButton, SkeletonImage, SkeletonText } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiError } from '@/lib/api'
@@ -38,13 +39,19 @@ export function TemplateDialog({ businessId, templateId, studio, go }: { busines
       <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="text-xl leading-tight font-semibold">{template?.name ?? 'Template preview'}</DialogTitle>
-          <DialogDescription>{template ? template.description ?? template.purpose.name : query.isError ? 'This template could not be opened.' : 'Loading template…'}</DialogDescription>
+          <DialogDescription>{template ? template.description ?? template.purpose.name : query.isError ? 'This template could not be opened.' : 'With your own business details.'}</DialogDescription>
         </DialogHeader>
         {query.isError && !template && (
           <FormAlert
             error={toApiError(query.error)}
             onRetry={() => void query.refetch()}
           />
+        )}
+        {query.isPending && (
+          <Loading label="Loading template…" className="grid gap-5 md:grid-cols-2">
+            <SkeletonImage className="aspect-square rounded-lg" />
+            <div className="grid content-start gap-5"><SkeletonButton className="w-44" /><SkeletonText lines={4} className="gap-2" /></div>
+          </Loading>
         )}
         {template && ratio && (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">

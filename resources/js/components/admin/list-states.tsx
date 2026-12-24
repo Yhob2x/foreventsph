@@ -3,16 +3,6 @@ import { InboxIcon } from 'dafyn'
 import { Button } from '@/components/ui/button'
 import type { PageMeta } from '@/lib/admin/review-api'
 
-/** Skeleton rows; the text is for screen readers. */
-export function LoadingRows({ label, rows = 4 }: { label: string; rows?: number }) {
-  return (
-    <div role="status" className="grid gap-3">
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: rows }, (_, i) => <div key={i} aria-hidden="true" className="h-16 animate-pulse rounded-lg bg-muted" />)}
-    </div>
-  )
-}
-
 export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="grid justify-items-center gap-3 rounded-lg border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">

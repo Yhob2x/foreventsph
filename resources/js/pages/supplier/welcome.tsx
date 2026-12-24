@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { CategoryIcon } from '@/components/supplier/category-icon'
+import { SkeletonTiles } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusinessSaved } from '@/hooks/use-business'
@@ -47,8 +48,8 @@ export function SupplierWelcomePage() {
 
         <div className="px-6 py-8 sm:px-10">
           <FormAlert error={mutation.isError ? toApiError(mutation.error) : null} />
-          {categories.isPending && <p role="status" className="text-muted-foreground">Loading categories…</p>}
-          {categories.isError && <p role="alert">We could not load the categories. Refresh the page to try again.</p>}
+          {categories.isPending && <SkeletonTiles label="Loading categories…" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" />}
+          {categories.isError && !categories.data && <FormAlert error={toApiError(categories.error)} onRetry={() => void categories.refetch()} />}
           {categories.data && (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {categories.data.map((category) => {

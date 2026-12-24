@@ -11,7 +11,7 @@ import { toApiError } from '@/lib/api'
 import { useSearchParams } from '@/hooks/use-search-params'
 import type { MyInquiry } from '@/lib/public/my-inquiries'
 import { listMyInquiries, myInquiriesKey } from '@/lib/public/my-inquiries'
-import { LoadingRows } from '@/components/admin/list-states'
+import { SkeletonRows, Updating } from '@/components/skeletons'
 
 // Never implies a booking or that the supplier wrote back (MASTER_BLUEPRINT §9.1.6): statuses are the supplier's own marks.
 const STATUS_LABEL: Record<MyInquiry['status'], string> = {
@@ -27,7 +27,7 @@ const formatDate = (value: string | null) =>
 /** Inquiries the signed-in customer sent, newest first (WP-2.6). */
 export function AccountInquiriesPage() {
   usePageTitle('Your inquiries')
-  const { data: me } = useMe()
+  const { data: me, isPending } = useMe()
   const [page, setPage] = useState(1)
   const [params, setParams] = useSearchParams()
   const only = params.get('inquiry') // a message notification links to one inquiry
@@ -38,7 +38,7 @@ export function AccountInquiriesPage() {
     placeholderData: keepPreviousData,
   })
 
-  if (!me) return <MeStatus />
+  if (!me && !isPending) return <MeStatus />
 
   const result = inquiries.data
 
@@ -50,7 +50,7 @@ export function AccountInquiriesPage() {
       {inquiries.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(inquiries.error)} onRetry={() => void inquiries.refetch()} /></div>
       ) : !result ? (
-        <div className="mt-8"><LoadingRows label="Loading your inquiries…" /></div>
+        <div className="mt-8"><SkeletonRows label="Loading your inquiries…" rows={5} avatar boxed={false} /></div>
       ) : result.data.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
           {only ? <p>This inquiry is no longer available.</p> : <>
@@ -60,9 +60,11 @@ export function AccountInquiriesPage() {
         </div>
       ) : (
         <>
+          <Updating busy={inquiries.isPlaceholderData}>
           <ul className="mt-8 divide-y divide-border border-y border-border">
             {result.data.map((inquiry) => <InquiryRow key={`${inquiry.id}${only ?? ''}`} inquiry={inquiry} openThread={!!only} />)}
           </ul>
+          </Updating>
           {result.meta.last_page > 1 && (
             <nav aria-label="Inquiry pages" className="mt-6 flex items-center justify-between gap-4">
               <Button variant="outline" className="h-11 px-5" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>

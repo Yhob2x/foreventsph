@@ -5,11 +5,11 @@ import { PageLoadError } from '@/components/public/page-load-error'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { Button } from '@/components/ui/button'
 import { usePublicSeo } from '@/hooks/use-public-seo'
-import { discoveryKeys, getLocation } from '@/lib/public/discovery'
+import { discoveryKeys, getLocation, type PublicLocation } from '@/lib/public/discovery'
 
 /** Work and suppliers serving one place, with Home's toolbar and the location fixed (WP-2.3a). */
-export function LocationPage({ slug }: { slug: string }) {
-  const location = useQuery({ queryKey: discoveryKeys.location(slug), queryFn: () => getLocation(slug), enabled: !!slug })
+export function LocationPage({ slug, location: initialData }: { slug: string; /** Sent with the page, so the heading never waits. */ location?: PublicLocation }) {
+  const location = useQuery({ queryKey: discoveryKeys.location(slug), queryFn: () => getLocation(slug), enabled: !!slug, initialData })
   const state = useDiscoveryState({ location: slug })
   const feed = useWorkFeed(state)
   usePublicSeo(
@@ -17,7 +17,7 @@ export function LocationPage({ slug }: { slug: string }) {
     location.data ? `Browse published event suppliers serving ${location.data.name}.` : 'Explore local event suppliers by location.',
   )
 
-  if (location.isError) {
+  if (location.isError && !location.data) {
     return <PageLoadError error={location.error} title="Location not available" text="This location is not open on foreventsPh yet." back="Browse all suppliers" onRetry={() => void location.refetch()} />
   }
 

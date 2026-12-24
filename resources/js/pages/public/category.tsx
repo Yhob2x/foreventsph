@@ -5,11 +5,11 @@ import { PageLoadError } from '@/components/public/page-load-error'
 import { Button } from '@/components/ui/button'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { usePublicSeo } from '@/hooks/use-public-seo'
-import { discoveryKeys, getCategory } from '@/lib/public/discovery'
+import { discoveryKeys, getCategory, type PublicCategory } from '@/lib/public/discovery'
 
 /** One category's work and suppliers, with Home's toolbar and the category fixed (WP-2.3a). */
-export function CategoryPage({ slug }: { slug: string }) {
-  const category = useQuery({ queryKey: discoveryKeys.category(slug), queryFn: () => getCategory(slug), enabled: !!slug })
+export function CategoryPage({ slug, category: initialData }: { slug: string; /** Sent with the page, so the heading never waits. */ category?: PublicCategory }) {
+  const category = useQuery({ queryKey: discoveryKeys.category(slug), queryFn: () => getCategory(slug), enabled: !!slug, initialData })
   // Menu and catalog categories open on Suppliers: the choice is not only visual (WP-2.12, §7).
   const state = useDiscoveryState({ category: slug }, category.data?.presentation === 'menu' || category.data?.presentation === 'catalog' ? 'suppliers' : 'work')
   const feed = useWorkFeed(state)
@@ -18,7 +18,7 @@ export function CategoryPage({ slug }: { slug: string }) {
     category.data?.description ?? 'Explore published event suppliers in this category.',
   )
 
-  if (category.isError) {
+  if (category.isError && !category.data) {
     return <PageLoadError error={category.error} title="Category not available" text="This category is inactive or has no published suppliers." back="Browse all suppliers" onRetry={() => void category.refetch()} />
   }
 

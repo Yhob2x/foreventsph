@@ -6,6 +6,17 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
 - Every GitHub Actions run on `main` had failed since 2026-12-24 18:04 on one browser test (E2E-13, phone). One address may save 5 inquiries an hour, and the desktop and phone tests together save 6. The phone tests now visit from their own address.
 - Tests only: the app and its limit are unchanged. No migration and no build.
+## 2026-12-25 - Loading shapes on every page (branch `skeleton-loading`)
+
+- While a page loads, it shows grey shapes in the layout of the content that is coming, with a soft moving light. Before, many pages showed one line of text and then jumped. With reduced motion on, the shapes stand still.
+- A new page, sort or filter keeps the earlier results on screen, dimmed, until the next ones arrive. Results of one business never show under another.
+- A failed refresh no longer removes what is already on screen. Failed loads offer **Try again**, now also in topics, the supplier welcome page, the notification menu and the admin matching limits.
+- The team invite page called every error an invalid link. Now only a link that really does not exist says so; other errors offer **Try again**.
+- Featured suppliers and Editor's picks load beside the supplier results and appear together with them. If they fail or hang, the results show without them after a short wait. Labels and order are unchanged.
+- Photos that cannot load show a quiet grey block on more pages.
+- Until the scripts arrive, a page shows its top bar instead of a blank screen, and after 10 seconds a message with a link to reload.
+- The footer appears together with the content above it.
+- No API change and no migration. The Home, category and location pages get a little more data from the server (`hasPicks`, `category`, `location`). **After pulling:** `npm run build`.
 
 ## 2026-12-25 - Database rights that protect the audit log, ready for hosting (branch `audit-log-grants`)
 

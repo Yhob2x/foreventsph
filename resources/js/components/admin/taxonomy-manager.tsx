@@ -4,10 +4,11 @@ import { AdminPage } from '@/components/admin/admin-page'
 import { rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader, type Column } from '@/components/admin/data-table'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
-import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
+import { EmptyState, Notice } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { TaxonomyFormDialog } from '@/components/admin/taxonomy-form-dialog'
+import { SkeletonTable } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -90,7 +91,7 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
     >
       <Notice>{done}</Notice>
       {toggle.isError && <FormAlert error={toApiError(toggle.error)} />}
-      {query.isPending && <LoadingRows label={`Loading ${title.toLowerCase()}…`} rows={6} />}
+      {query.isPending && <SkeletonTable label={`Loading ${title.toLowerCase()}…`} columns={COLUMNS} rows={6} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.isSuccess && query.data.length === 0 && <EmptyState>No {title.toLowerCase()} yet. Add the first one.</EmptyState>}
 

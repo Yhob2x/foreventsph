@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import type { FormEvent } from 'react'
 import type { FilterValues, SidebarValues } from '@/components/public/filter-sidebar'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
@@ -113,5 +113,6 @@ export function useWorkFeed(state: DiscoveryState, followed: string[] = [], read
     enabled: state.view === 'work' && ready,
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.meta.next_cursor,
+    placeholderData: keepPreviousData,
   })
 }

@@ -13,7 +13,7 @@ import { createBusiness } from '@/lib/supplier/api'
 
 /** Shown by supplier pages without an active business: the account is still loading, failed to load, or really has none. */
 export function AddBusiness() {
-  const { data: me, isFetching, refetch } = useMe()
+  const { data: me, isFetching, refetch } = useMe({ retryOnMount: false }) // also shown when the request failed: see MeStatus
   const client = useQueryClient()
   const [name, setName] = useState('')
   const create = useMutation({

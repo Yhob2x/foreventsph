@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CheckIcon, ChevronDownIcon, ClockIcon } from 'dafyn'
 import { FormAlert } from '@/components/auth/form-alert'
 import { BadgeIcon } from '@/components/public/badge-chip'
+import { SkeletonPanel } from '@/components/skeletons'
 import { toApiError } from '@/lib/api'
 import { getRecognition, recognitionKey, type Recognition } from '@/lib/supplier/recognition-api'
 
@@ -109,8 +110,7 @@ export function LevelSection({ businessId, slug }: { businessId: string; slug: s
   const query = useRecognition(businessId)
 
   let body
-  if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
-  else if (!query.data) body = <p role="status" className="text-sm text-muted-foreground">Loading your level…</p>
+  if (!query.data) body = query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <SkeletonPanel label="Loading your level…" lines={8} />
   else {
     const { level, levels, next } = query.data
     body = (
@@ -142,8 +142,7 @@ export function BadgesSection({ businessId, slug }: { businessId: string; slug: 
   const query = useRecognition(businessId)
 
   let body
-  if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
-  else if (!query.data) body = <p role="status" className="text-sm text-muted-foreground">Loading your badges…</p>
+  if (!query.data) body = query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <SkeletonPanel label="Loading your badges…" lines={8} />
   else {
     const { badges, to_earn: toEarn } = query.data
     body = (

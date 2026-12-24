@@ -52,7 +52,7 @@ describe('Best of foreventsPh on Home', () => {
     bestOfMock.mockResolvedValue(page([pick]))
     renderRoute('/')
     const row = (await screen.findByRole('heading', { name: 'Best of foreventsPh' })).closest('section')!
-    expect(within(row).getByRole('img', { name: 'Table flowers' })).toBeInTheDocument()
+    expect(await within(row).findByRole('img', { name: 'Table flowers' })).toBeInTheDocument()
     expect(within(row).queryByRole('img', { name: 'Couple under trees' })).toBeNull()
     await user.click(within(row).getByRole('img', { name: 'Table flowers' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()

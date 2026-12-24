@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react'
+import { FadeImage } from '@/components/public/fade-image'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { useSearchParams } from '@/hooks/use-search-params'
 import type { CategoryList, RankingEntry } from '@/lib/admin/monthly-ranking-api'
@@ -13,7 +14,7 @@ function Places({ title, label, entries, category, shareRef }: { title: string; 
         <li key={entry.id}>
           <div className="aspect-[4/3] overflow-hidden rounded-lg bg-muted">
             {entry.image.url && (
-              <img src={entry.image.url} alt={entry.alt_text ?? entry.caption ?? `Work by ${entry.supplier.name}`} loading="lazy" decoding="async" className="size-full object-cover" />
+              <FadeImage src={entry.image.url} alt={entry.alt_text ?? entry.caption ?? `Work by ${entry.supplier.name}`} loading="lazy" decoding="async" className="size-full object-cover" />
             )}
           </div>
           <div className="mt-3 flex items-start gap-3">

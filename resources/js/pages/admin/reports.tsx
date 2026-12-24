@@ -1,14 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from '@inertiajs/react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
-import { EmptyState, LoadingRows, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { SkeletonCards, Updating } from '@/components/skeletons'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { isFirstLoad } from '@/lib/keep-previous'
 import { toApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/admin/format'
 import { adminReportsKey, decideReport, listReports, readReportedMessage, type AdminReport, type ReportDecision, type ReportStatus } from '@/lib/admin/reports-api'
@@ -95,7 +97,7 @@ export function AdminReportsPage() {
   const client = useQueryClient()
   const [status, setStatus] = useState<ReportStatus>('open')
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: [...adminReportsKey, status, page], queryFn: () => listReports(status, page) })
+  const query = useQuery({ queryKey: [...adminReportsKey, status, page], queryFn: () => listReports(status, page), placeholderData: keepPreviousData })
   const [pending, setPending] = useState<{ report: AdminReport; decision: ReportDecision } | null>(null)
   const [done, setDone] = useState('')
   const decide = useMutation({
@@ -119,15 +121,17 @@ export function AdminReportsPage() {
         </FilterField>
       </FilterBar>
       <Notice>{done}</Notice>
-      {query.isPending && <LoadingRows label="Loading reports…" />}
+      {isFirstLoad(query) && <SkeletonCards label="Loading reports…" className="xl:grid-cols-2" lines={4} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data?.data.length === 0 && <EmptyState>{status === 'open' ? 'No open reports.' : 'No reports with this status.'}</EmptyState>}
+      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{status === 'open' ? 'No open reports.' : 'No reports with this status.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
-        <ul className="grid gap-4 xl:grid-cols-2">
-          {query.data.data.map((report) => (
-            <ReportCard key={report.id} report={report} onDecide={(decision) => { decide.reset(); setPending({ report, decision }) }} />
-          ))}
-        </ul>
+        <Updating busy={query.isPlaceholderData}>
+          <ul className="grid gap-4 xl:grid-cols-2">
+            {query.data.data.map((report) => (
+              <ReportCard key={report.id} report={report} onDecide={(decision) => { decide.reset(); setPending({ report, decision }) }} />
+            ))}
+          </ul>
+        </Updating>
       )}
       {query.data && <Pagination meta={query.data.meta} page={page} noun={['report', 'reports']} onPage={setPage} />}
       <ReasonDialog

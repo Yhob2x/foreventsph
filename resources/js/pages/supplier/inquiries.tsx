@@ -1,18 +1,19 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InquiryThread } from '@/components/inquiry-thread'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { newInquiriesKey } from '@/components/supplier/new-counts'
+import { SkeletonCards, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
+import { keepPreviousOf } from '@/lib/keep-previous'
 import { peso } from '@/lib/format/price'
 import { getInquiries, inquiriesKey, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
-import { LoadingRows } from '@/components/admin/list-states'
 
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
   new: 'New',
@@ -65,7 +66,7 @@ export function SupplierInquiriesPage() {
     queryKey: listKey,
     queryFn: () => getInquiries(active!.id, only ? { inquiry: only } : { status, page }),
     enabled: !!active?.id,
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOf(inquiriesKey(active?.id ?? '')),
   })
   // Each card tracks its own update, so one change never disables the other cards.
   const [busy, setBusy] = useState<Set<string>>(new Set())
@@ -120,11 +121,10 @@ export function SupplierInquiriesPage() {
   }
 
   if (!active) return <AddBusiness />
-  if (query.isPending) return <div className="px-4 py-8 sm:px-6"><LoadingRows label="Loading inquiries…" /></div>
-  if (!query.data) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
 
-  const inquiries = query.data.data
-  const { current_page: current, last_page: last } = query.data.meta
+  const inquiries = query.data?.data ?? []
+  const { current_page: current, last_page: last } = query.data?.meta ?? { current_page: 1, last_page: 1 }
+  const updating = query.isPlaceholderData
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
@@ -133,7 +133,7 @@ export function SupplierInquiriesPage() {
           <h2 className="text-2xl font-semibold tracking-tight">Inquiries</h2>
           <p className="mt-1 text-sm text-muted-foreground">Private messages from customers who contacted {active.name}.</p>
         </div>
-        <span className="text-sm text-muted-foreground">{query.data.meta.total} total</span>
+        {query.data && !updating && <span className="text-sm text-muted-foreground">{query.data.meta.total} total</span>}
       </div>
 
       {only ? <Button type="button" variant="outline" className="mt-6 h-11" onClick={showAll}>Show all inquiries</Button> : <div role="group" aria-label="Filter by status" className="mt-6 flex flex-wrap gap-2">
@@ -145,7 +145,11 @@ export function SupplierInquiriesPage() {
       </div>}
 
       <div className="mt-6">
-        {inquiries.length === 0 && only ? (
+        {!query.data && query.isError ? (
+          <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+        ) : !query.data || (updating && inquiries.length === 0) ? (
+          <SkeletonCards label="Loading inquiries…" count={4} action={false} />
+        ) : inquiries.length === 0 && only ? (
           <p className="rounded-lg border border-border p-5 sm:p-6">This inquiry is no longer available.</p>
         ) : inquiries.length === 0 ? (
           <div className="rounded-lg border border-border p-5 sm:p-6">
@@ -155,6 +159,7 @@ export function SupplierInquiriesPage() {
             </p>
           </div>
         ) : (
+          <Updating busy={updating}>
           <ul className="grid gap-2">
             {inquiries.map((item) => {
               const isClosing = closing?.id === item.id
@@ -250,6 +255,7 @@ export function SupplierInquiriesPage() {
               )
             })}
           </ul>
+          </Updating>
         )}
       </div>
       {last > 1 && (

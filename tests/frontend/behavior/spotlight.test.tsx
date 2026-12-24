@@ -42,7 +42,7 @@ describe("Editor's picks", () => {
     expect(within(strip).getByText('Supplier of the week')).toBeInTheDocument()
     expect(within(strip).getByRole('link', { name: 'Lens Studio' })).toBeInTheDocument()
     expect(strip).toHaveTextContent('Never paid for, and not a quality guarantee.')
-    expect(screen.getByRole('status')).toHaveTextContent('1 supplier found')
+    expect(screen.getByText('1 supplier found')).toBeInTheDocument()
   })
 
   it('stays out of a search', async () => {

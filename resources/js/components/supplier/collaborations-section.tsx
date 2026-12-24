@@ -21,7 +21,7 @@ export function CollaborationsSection({ businessId }: { businessId: string }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   })
   const rows = query.data ?? []
-  if (query.isError) return <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+  if (query.isError && !query.data) return <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
   if (rows.length === 0) return null
   const pending = rows.filter((row) => row.status === 'pending')
   const accepted = rows.filter((row) => row.status === 'accepted')

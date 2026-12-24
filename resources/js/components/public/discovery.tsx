@@ -1,4 +1,4 @@
-import { useQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query'
 import { SearchIcon, SortIcon } from 'dafyn'
 import { RadioGroup } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -8,8 +8,8 @@ import { FilterSidebar, type SidebarValues } from '@/components/public/filter-si
 import { PhotoViewer } from '@/components/public/on-demand'
 import { SupplierCard } from '@/components/public/supplier-card'
 import { ScrollRow } from '@/components/public/scroll-row'
-import { SupplierCardsSkeleton, WorkGridSkeleton } from '@/components/public/skeletons'
 import { SupplierResults } from '@/components/public/supplier-results'
+import { Loading, SkeletonPortfolio, SkeletonSuppliers, SkeletonWork, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useLoadMoreOnScroll } from '@/hooks/use-load-more-on-scroll'
@@ -115,11 +115,9 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
 /**
  * Labeled featured businesses (WP-4.4, OD-07) in their own strip above organic results. It never
  * changes, filters or reorders the organic list; a featured business still appears in its normal place.
- * Hidden while loading, on error and when there are none.
+ * Hidden on error and when there are none.
  */
-function FeaturedStrip({ category, location }: { category?: string; location?: string }) {
-  const featured = useQuery({ queryKey: ['public-featured', category ?? '', location ?? ''], queryFn: () => getFeatured(category, location) })
-  const items = featured.data ?? []
+function FeaturedStrip({ items }: { items: Awaited<ReturnType<typeof getFeatured>> }) {
   if (items.length === 0) return null
   return (
     <section aria-labelledby="featured-heading" className="mb-8 rounded-xl border border-border p-4 sm:p-5">
@@ -141,9 +139,7 @@ function FeaturedStrip({ category, location }: { category?: string; location?: s
  * Editor's picks (recognition audit R-3): suppliers the team chose for a while, on the unfiltered suppliers view only.
  * Labeled apart from paid Featured and from organic results, whose order it never changes. Hidden when there are none.
  */
-function SpotlightStrip() {
-  const spotlight = useQuery({ queryKey: ['public-spotlight'], queryFn: getSpotlight })
-  const items = spotlight.data ?? []
+function SpotlightStrip({ items }: { items: Awaited<ReturnType<typeof getSpotlight>> }) {
   if (items.length === 0) return null
   return (
     <section aria-labelledby="spotlight-heading" className="mb-8 rounded-xl border border-border p-4 sm:p-5">
@@ -166,21 +162,35 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
   const suppliers = useQuery({
     queryKey: discoveryKeys.list(state.supplierFilters),
     queryFn: () => listSuppliers(state.supplierFilters),
+    placeholderData: keepPreviousData,
   })
   const unfiltered = !state.q && state.activeFilters === 0
+  // The strips above the list load beside it and show together with it, so they never push it down later.
+  // A strip that fails or hangs holds a loaded list back for a moment only.
+  const { category, location } = state.supplierFilters
+  const featured = useQuery({ queryKey: ['public-featured', category ?? '', location ?? ''], queryFn: () => getFeatured(category, location), placeholderData: keepPreviousData })
+  const spotlight = useQuery({ queryKey: ['public-spotlight'], queryFn: getSpotlight, enabled: unfiltered })
+  const [waited, setWaited] = useState(false)
+  const loaded = !!suppliers.data
+  useEffect(() => {
+    if (!loaded) return
+    const timer = setTimeout(() => setWaited(true), 600)
+    return () => clearTimeout(timer)
+  }, [loaded])
+  const updating = suppliers.isPlaceholderData
   return (
     <section aria-labelledby="suppliers-heading" className="pb-16">
       <h2 id="suppliers-heading" className="sr-only">Suppliers</h2>
-      {suppliers.isPending ? (
-        <SupplierCardsSkeleton />
-      ) : suppliers.isError ? (
+      {suppliers.isError && !suppliers.data ? (
         <div className="py-8"><FormAlert error={toApiError(suppliers.error)} onRetry={() => void suppliers.refetch()} /></div>
+      ) : !suppliers.data || (!waited && (featured.isPending || spotlight.isLoading)) || (updating && suppliers.data.meta.total === 0) ? (
+        <SkeletonSuppliers />
       ) : empty && unfiltered && suppliers.data.meta.total === 0 ? (
         empty
       ) : (
-        <>
-          {unfiltered && <SpotlightStrip />}
-          <FeaturedStrip category={state.supplierFilters.category} location={state.supplierFilters.location} />
+        <Updating busy={updating}>
+          {unfiltered && <SpotlightStrip items={spotlight.data ?? []} />}
+          <FeaturedStrip items={featured.data ?? []} />
           <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total === 1 ? '1 supplier' : `${suppliers.data.meta.total} suppliers`} found</p>
           <SupplierResults
             result={suppliers.data}
@@ -190,7 +200,7 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
               window.scrollTo({ top: 0, behavior: scrollBehavior() })
             }}
           />
-        </>
+        </Updating>
       )}
     </section>
   )
@@ -213,26 +223,33 @@ function toViewerPhoto(item: FeedItem) {
 
 /**
  * "Best of foreventsPh" (WP-2.4): real admin picks above the Work grid, newest pick first.
- * Hidden while loading, on error and when there are no picks. Never called "Featured" (BR-251, BR-253).
+ * Hidden on error and when there are no picks. Never called "Featured" (BR-251, BR-253).
  */
 export function BestOfRow() {
   const picks = useQuery({ queryKey: ['public-feed', 'curated'], queryFn: () => getBestOf(null, 12) })
   const items = picks.data?.data ?? []
   const [openId, setOpenId] = useState<string | null>(null)
   const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
-  if (items.length === 0) return null
+  if (items.length === 0 && !picks.isPending) return null
+  const tile = 'w-[70%] shrink-0 snap-start sm:w-[calc((100%-3rem)/3)] xl:w-[calc((100%-4.5rem)/4)] 2xl:w-[calc((100%-6rem)/5)]'
 
   return (
     <section aria-labelledby="best-of-heading" className="pb-8">
       <h2 id="best-of-heading" className="pb-4 font-bold">Best of foreventsPh</h2>
       <p className="-mt-3 pb-4 text-sm text-muted-foreground">Hand-picked by the foreventsPh team. Picks are never paid for.</p>
-      <ScrollRow className="-mr-4 flex snap-x gap-4 pr-4 pb-2 sm:mr-0 sm:gap-6 sm:pr-0">
-        {items.map((item) => (
-          <div key={item.id} className="w-[70%] shrink-0 snap-start sm:w-[calc((100%-3rem)/3)] xl:w-[calc((100%-4.5rem)/4)] 2xl:w-[calc((100%-6rem)/5)]">
-            <FeedCard item={item} onOpen={() => setOpenId(item.id)} />
-          </div>
-        ))}
-      </ScrollRow>
+      {picks.isPending ? (
+        <Loading label="Loading hand-picked work…" className="flex gap-4 overflow-hidden pb-2 sm:gap-6">
+          {[0, 1, 2, 3, 4].map((i) => <div key={i} className={tile}><SkeletonWork /></div>)}
+        </Loading>
+      ) : (
+        <ScrollRow className="-mr-4 flex snap-x gap-4 pr-4 pb-2 sm:mr-0 sm:gap-6 sm:pr-0">
+          {items.map((item) => (
+            <div key={item.id} className={tile}>
+              <FeedCard item={item} onOpen={() => setOpenId(item.id)} />
+            </div>
+          ))}
+        </ScrollRow>
+      )}
       {openPhoto >= 0 && (
         <PhotoViewer photos={items.map(toViewerPhoto)} index={openPhoto} onIndex={(index) => setOpenId(items[index].id)} onClose={() => setOpenId(null)} />
       )}
@@ -243,22 +260,24 @@ export function BestOfRow() {
 /** Work tab grid with endless scroll and the photo viewer (WP-2.2c). The caller renders the empty state. */
 export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode }) {
   const items = feedItems(feed.data?.pages)
-  const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), feed.hasNextPage && !feed.isFetchingNextPage && !feed.isFetchNextPageError, feed.data?.pages.length ?? 0)
+  const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), feed.hasNextPage && !feed.isPlaceholderData && !feed.isFetchingNextPage && !feed.isFetchNextPageError, feed.data?.pages.length ?? 0)
   // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
   const [openId, setOpenId] = useState<string | null>(null)
   const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
 
-  if (feed.isPending) return <WorkGridSkeleton />
+  // A search with nothing found has no results to keep on screen while the next one loads.
+  const updating = feed.isPlaceholderData
+  if (feed.isPending || (updating && items.length === 0)) return <SkeletonPortfolio />
   if (feed.isError && !feed.data) return <div className="py-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.refetch()} /></div>
   if (items.length === 0) return empty
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+      <Updating busy={updating} className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         {/* The first row (5 columns at most) loads at once, the rest when it comes near (UI_UX_GUIDELINES §19). */}
         {items.map((item, index) => <FeedCard key={item.id} item={item} eager={index < 5} onOpen={() => setOpenId(item.id)} />)}
-      </div>
-      {openPhoto >= 0 && (
+      </Updating>
+      {openPhoto >= 0 && !updating && (
         <PhotoViewer
           photos={items.map(toViewerPhoto)}
           index={openPhoto}
@@ -271,9 +290,9 @@ export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<Infinit
         <div className="mt-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.fetchNextPage()} /></div>
       )}
       <p role="status" className="mt-8 text-center text-sm text-muted-foreground">
-        {feed.isFetchingNextPage ? 'Loading more work…' : !feed.hasNextPage ? "You've seen all the work." : ''}
+        {updating ? '' : feed.isFetchingNextPage ? 'Loading more work…' : !feed.hasNextPage ? "You've seen all the work." : ''}
       </p>
-      {feed.hasNextPage && !loadMore.supported && (
+      {feed.hasNextPage && !updating && !loadMore.supported && (
         <div className="mt-4 flex justify-center">
           <Button variant="outline" size="lg" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
             Load more

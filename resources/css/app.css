@@ -97,6 +97,10 @@
   --warning: #a15c07;               /* 5.19:1 */
   --info: #2b5c8a;
 
+  /* Loading shapes: a shade darker than muted, so they show on white */
+  --skeleton: #ededed;
+  --skeleton-shine: #f8f8f8;
+
   /* Lines & focus */
   --border: #e8e8e8;
   --input: #d6d6d6;
@@ -152,6 +156,41 @@
 @media (width < 64rem) {
   html:has([data-bottom-bar]) {
     scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Loading shapes (components/skeletons.tsx): a soft light passes from left to right. */
+@utility skeleton {
+  background: var(--skeleton) linear-gradient(100deg, transparent 30%, var(--skeleton-shine) 50%, transparent 70%) 150% 0 / 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    background-position: -50% 0;
+  }
+}
+
+/* The footer comes with the content it follows, whose length the loading shapes cannot know: a visible footer would jump. Home's is fixed. */
+main:has(.skeleton) ~ footer:not(.fixed) {
+  display: none;
+}
+
+/* First paint, before the scripts run (views/app.blade.php). */
+.boot {
+  position: absolute;
+  inset: 0 0 auto;
+}
+#app:not(:empty) ~ .boot {
+  display: none;
+}
+.boot-late {
+  visibility: hidden;
+  animation: boot-late 0s 10s forwards;
+}
+@keyframes boot-late {
+  to {
+    visibility: visible;
   }
 }
 

@@ -3,7 +3,7 @@ import { DownloadIcon, ImagesIcon, LockIcon } from 'dafyn'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FadeImage } from '@/components/public/fade-image'
-import { LoadingShapes } from '@/components/supplier/promo/loading-shapes'
+import { SkeletonDesigns } from '@/components/skeletons'
 import { UpgradeAction } from '@/components/supplier/promo/premium'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -55,8 +55,8 @@ export function DesignList({ businessId, slug, studio, go }: { businessId: strin
     },
   })
 
-  if (designs.isPending) return <LoadingShapes label="Loading your designs…" />
-  if (designs.isError) return <FormAlert error={toApiError(designs.error)} onRetry={() => void designs.refetch()} />
+  if (designs.isPending) return <SkeletonDesigns label="Loading your designs…" />
+  if (!designs.data) return <FormAlert error={toApiError(designs.error)} onRetry={() => void designs.refetch()} />
 
   return (
     <div className="grid gap-4">
