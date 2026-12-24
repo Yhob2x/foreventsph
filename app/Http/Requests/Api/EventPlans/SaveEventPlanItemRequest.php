@@ -4,15 +4,18 @@ namespace App\Http\Requests\Api\EventPlans;
 
 use App\Enums\EventPlanMilestoneKind;
 use App\Enums\EventPlanPaymentStatus;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /** One row of a plan's checklist, budget, timeline or inspiration board, by the `{list}` in the address. */
 class SaveEventPlanItemRequest extends FormRequest
 {
-    public function authorize(): bool
+    /** Before the rules, so an invalid request does not tell a stranger that the plan exists. */
+    public function authorize(): Response
     {
-        return true; // the controller checks EventPlanPolicy
+        return Gate::inspect('edit', $this->route('plan'));
     }
 
     /** @return array<string, mixed> */

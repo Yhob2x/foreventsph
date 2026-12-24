@@ -32,6 +32,8 @@ return new class extends Migration
             $table->unsignedInteger('source_version')->nullable();
             $table->string('source_title', 150)->nullable();
             $table->string('source_creator_name', 80)->nullable();
+            // Never shown. Finds the copies whose creator name must go with the creator's account, also when the original is gone.
+            $table->foreignId('source_creator_id')->nullable()->constrained('users')->nullOnDelete();
             // The client's key for one create or copy: a repeated request finds this plan instead of making another.
             $table->char('request_key', 36);
             $table->timestamps();

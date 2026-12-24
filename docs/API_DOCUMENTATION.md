@@ -138,6 +138,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
 | `uploads` | authenticated user id (IP fallback) | 10/min | `POST /supplier/businesses/{supplier}/portfolio` |
 | `contact-clicks` | user id (IP for guests) | 60/min | `POST /suppliers/{slug}/contact-clicks` (WP-2.8) |
+| `event-plan-creates` | user id | 20/hour, new plans only | `POST /me/event-plans` (WP-6.1) |
 | `event-plan-copies` | user id | 10/hour, successful copies only | `POST /event-plans/{slug}/copy` (WP-6.1) |
 | `event-plan-invites` | user id | 20/hour, successful invites only | `POST /me/event-plans/{plan}/invites` (WP-6.1) |
 | `event-plan-publish` | user id | 10/hour, successful submissions only | `POST /me/event-plans/{plan}/publication` (WP-6.1) |
@@ -886,7 +887,7 @@ Also: `GET /supplier/businesses/{supplier}/stats.csv` (members; plans with advan
 
 Private plans need a signed-in, active account. A plan somebody is not in answers `404`, also to admins. Every change answers with the whole `Plan`, so totals and dates on screen match what was saved. Shapes: `app/Http/Resources/EventPlans/EventPlanResource.php` and `resources/js/lib/event-plans.ts`.
 
-**Roles.** Owner: everything. Editor: everything except people, publishing and deleting. Viewer: reads the plan without `budget.actual`, `budget.remaining`, `budget.is_overspent`, `actual_amount`, `payment_status`, `quote_notes`, and the `notes` and `inquiry` of suppliers.
+**Roles.** Owner: everything. Editor: everything except people, publishing and deleting. Viewer: reads the plan without `budget.actual`, `budget.remaining`, `budget.is_overspent`, `actual_amount`, `payment_status`, `quote_notes`, the `notes` and `inquiry` of suppliers, timeline entries of kind `payment`, and the activity about spending, dates and inquiries.
 
 | Method | Path | Who | Body or query | Success |
 |---|---|---|---|---|
@@ -901,8 +902,8 @@ Private plans need a signed-in, active account. A plan somebody is not in answer
 | POST | `/me/event-plans/{plan}/invites` | owner | `email`, `role` (`editor`, `viewer`) | `201` plan and `invite_url`, shown once |
 | PATCH, DELETE | `/me/event-plans/{plan}/members/{member}` | owner | `role` | `200` |
 | POST | `/me/event-plans/{plan}/leave` | member | — | `204` |
-| GET, POST, DELETE | `/me/event-plans/{plan}/publication` | owner | POST: `visibility` (`unlisted`, `public`), `creator_name`, `include_budget`, `include_suppliers`, `include_inspiration`, `cover`? (photo id), `consent` | publication state |
-| POST | `/me/event-plans/{plan}/publication/preview` | owner | the same without `visibility` and `consent` | exactly what would be shared; nothing is saved |
+| GET, POST, DELETE | `/me/event-plans/{plan}/publication` | owner | POST: `visibility` (`unlisted`, `public`), `creator_name`, `include_budget`, `include_suppliers`, `include_inspiration`, `cover`? (photo id), `consent`, `preview_key` (from the preview) | publication state |
+| POST | `/me/event-plans/{plan}/publication/preview` | owner | the same without `visibility` and `consent` | exactly what would be shared, and its `preview_key`; nothing is saved |
 | GET | `/event-plan-invites/{token}` | anyone with the link | — | plan title, owner name, role, masked email, `usable` |
 | POST | `/event-plan-invites/{token}/accept` | the invited, verified email | — | `{ data: { plan } }` |
 
@@ -941,6 +942,7 @@ A report on a plan can be resolved with `hide_plan`. Admin endpoints never open 
 | 409 | `ALREADY_MEMBER`, `OWNER_CANNOT_LEAVE`, `PLAN_MEMBERS_FULL` (10) | People |
 | 409 | `PLAN_LIMIT_REACHED` (20 plans), `PLAN_LIST_FULL`, `PLAN_LIST_CHANGED` | Limits; an order sent for a list that changed meanwhile |
 | 409 | `PLAN_DELETED`, `REQUEST_KEY_USED` | A `request_key` whose plan was deleted, or that copied another plan |
+| 409 | `PLAN_CHANGED` | The plan or the choices changed after the preview |
 | 409 | `PLAN_HIDDEN` | An admin took the plan down; it can come back only as public, after a review |
 | 409 | `PLAN_VERSION_CHANGED` | The version an admin decided on is no longer waiting |
 | 410 | `INVITE_UNAVAILABLE` | The invite was used, cancelled or has expired |

@@ -8,7 +8,6 @@ use App\Models\EventPlan;
 use App\Models\EventPlanActivity;
 use App\Models\EventPlanMember;
 use App\Models\EventPlanTask;
-use App\Models\EventPlanTemplate;
 use App\Models\EventRequest;
 use App\Models\InquiryMessage;
 use App\Models\ModerationAction;
@@ -58,8 +57,7 @@ class PurgeDeletedAccounts extends Command
                         EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
                         // Event plans go with the account, published versions included (WP-6.1). Copies other people made are
                         // theirs and stay, without this person's name.
-                        EventPlan::withTrashed()->whereIn('source_template_id', EventPlanTemplate::query()->where('owner_user_id', $user->id)->select('id'))
-                            ->toBase()->update(['source_creator_name' => null]);
+                        EventPlan::withTrashed()->where('source_creator_id', $user->id)->toBase()->update(['source_creator_name' => null, 'source_creator_id' => null]);
                         EventPlan::withTrashed()->where('owner_user_id', $user->id)->get()->each->forceDelete();
                         EventPlanMember::query()->where('user_id', $user->id)->orWhere('email', mb_strtolower($user->email))->delete();
                         EventPlanTask::query()->where('assigned_user_id', $user->id)->update(['assigned_user_id' => null]);

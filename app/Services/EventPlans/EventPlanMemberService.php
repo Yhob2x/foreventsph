@@ -78,7 +78,7 @@ class EventPlanMemberService
             $member->forceFill(['user_id' => $user->id, 'accepted_at' => now(), 'token_hash' => null, 'expires_at' => null])->save();
             $this->plans->log($plan, $user, 'members.joined');
             $this->audit->record('event_plan.member_joined', $user, $plan, changes: ['user' => $user->ulid, 'role' => $member->role->value]);
-            InAppNotice::toUser(User::find($plan->owner_user_id), 'event_plan.member_joined', 'Someone joined your plan', "{$user->name} joined \"{$plan->title}\".", "/account/plans/{$plan->ulid}/people");
+            InAppNotice::toUser(User::find($plan->owner_user_id), 'event_plan.member_joined', 'Someone joined your plan', "Someone you invited joined \"{$plan->title}\".", "/account/plans/{$plan->ulid}/people");
         });
 
         return $found->plan;

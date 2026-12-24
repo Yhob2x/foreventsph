@@ -32,6 +32,12 @@ class EventPlanSupplier extends Model
         return $this->belongsTo(Supplier::class)->withTrashed();
     }
 
+    /** The business name, or null for a copied one that is not public now: whoever copied the plan never saw it. */
+    public function knownName(): ?string
+    {
+        return $this->is_from_copy && ! Supplier::query()->publiclyEligible()->whereKey($this->supplier_id)->exists() ? null : $this->supplier?->name;
+    }
+
     /** @return BelongsTo<SupplierCategory, $this> */
     public function supplierCategory(): BelongsTo
     {

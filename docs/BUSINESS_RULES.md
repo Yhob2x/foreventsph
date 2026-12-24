@@ -304,8 +304,8 @@
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
 | BR-350 | A plan is private to its owner and the people who accepted an invite. Admins cannot open private plans. | [C] owner 2026-12-25 | Policy | 6 |
-| BR-351 | Viewers do not see actual spending, payment status, quote notes, notes on suppliers or the state of inquiries. | [C] | Resource | 6 |
-| BR-352 | Publishing shares a fixed snapshot of allowed fields after the owner agrees. The event date, people, notes, spending, payments, quotes and inquiries are never in it, and texts with contact details are refused. | [C] | Service | 6 |
+| BR-351 | Viewers do not see actual spending, payment status, payment dates, quote notes, notes on suppliers or the state of inquiries. | [C] | Resource | 6 |
+| BR-352 | Publishing shares a fixed snapshot of allowed fields after the owner agrees. The event date, people, notes, spending, payments, quotes and inquiries are never in it, texts with contact details or links are refused, and businesses run by people in the plan are left out. Only the version shown in the preview can be published. | [C] | Service | 6 |
 | BR-353 | A public plan is listed only after an admin approves that version. An unlisted plan is live at once, only for people with the link. A plan taken down by an admin returns only through a review. | [C] | Service | 6 |
 | BR-354 | "Use this plan" makes an independent plan, once per request. Later changes to the original never reach it. The source and its creator's display name are kept. | [C] | Service, DB | 6 |
 | BR-355 | Suppliers in a plan are references. A status, "selected" included, is the planners' note: no booking, no payment, and the supplier is not told. | [C] | Service, UI | 6 |

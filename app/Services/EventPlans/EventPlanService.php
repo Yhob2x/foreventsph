@@ -236,7 +236,7 @@ class EventPlanService
             if ($row->isDirty()) {
                 $status = $row->isDirty('status');
                 $row->save();
-                $this->log($plan, $actor, $status ? "suppliers.{$row->status->value}" : 'suppliers.updated', $row->supplier->name);
+                $this->log($plan, $actor, $status ? "suppliers.{$row->status->value}" : 'suppliers.updated', $row->knownName());
             }
         });
     }
@@ -245,7 +245,7 @@ class EventPlanService
     {
         $this->change($plan, function (EventPlan $plan) use ($actor, $ulid): void {
             $row = $this->supplier($plan, $ulid);
-            $name = $row->supplier->name;
+            $name = $row->knownName();
             $row->delete();
             $this->log($plan, $actor, 'suppliers.removed', $name);
         });
@@ -256,14 +256,14 @@ class EventPlanService
     {
         $this->change($plan, function (EventPlan $plan) use ($actor, $supplier): void {
             $row = $plan->planSuppliers()->where('supplier_id', $supplier->id)->first();
-            if ($row === null) {
+            if ($row === null && $plan->planSuppliers()->count() < self::MAX_SUPPLIERS) {
                 $row = new EventPlanSupplier;
                 $row->forceFill([
                     'event_plan_id' => $plan->id, 'supplier_id' => $supplier->id,
                     'supplier_category_id' => $supplier->categories()->where('supplier_categories.is_active', true)->orderByDesc('supplier_category_assignments.is_primary')->value('supplier_categories.id'),
                 ]);
             }
-            if (! $row->exists || in_array($row->status, [EventPlanSupplierStatus::Suggested, EventPlanSupplierStatus::Shortlisted], true)) {
+            if ($row !== null && (! $row->exists || in_array($row->status, [EventPlanSupplierStatus::Suggested, EventPlanSupplierStatus::Shortlisted], true))) {
                 $row->forceFill(['status' => EventPlanSupplierStatus::Contacted])->save();
             }
             $this->log($plan, $actor, 'suppliers.contacted', $supplier->name);

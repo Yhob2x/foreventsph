@@ -117,6 +117,9 @@ class EventPlanTemplateController extends Controller
             'has_live_version' => $template->live_version_id !== null,
             'open_reports' => (int) $template->open_reports,
             'views' => $template->views_count,
+            'copies' => $template->copies_count,
+            // The public page, while there is one.
+            'slug' => $template->live_version_id !== null && $template->hidden_at === null ? $template->slug : null,
             'creator' => [
                 'id' => $template->owner->ulid,
                 'account_name' => $template->owner->name,

@@ -3,15 +3,18 @@
 namespace App\Http\Requests\Api\EventPlans;
 
 use App\Enums\EventPlanVisibility;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /** What the owner lets others see. A preview uses the same choices without the agreement. */
 class PublishEventPlanRequest extends FormRequest
 {
-    public function authorize(): bool
+    /** Before the rules, so an invalid request does not tell a stranger that the plan exists. */
+    public function authorize(): Response
     {
-        return true; // the controller checks EventPlanPolicy
+        return Gate::inspect('own', $this->route('plan'));
     }
 
     /** @return array<string, mixed> */
@@ -26,6 +29,7 @@ class PublishEventPlanRequest extends FormRequest
         ] + ($this->routeIs('*.preview') ? [] : [
             'visibility' => ['required', Rule::in([EventPlanVisibility::Unlisted->value, EventPlanVisibility::Public->value])],
             'consent' => ['accepted'],
+            'preview_key' => ['required', 'string', 'size:64'],
         ]);
     }
 
@@ -34,6 +38,7 @@ class PublishEventPlanRequest extends FormRequest
     {
         return [
             'creator_name.required' => 'Choose the name people will see.',
+            'preview_key.*' => 'Open the preview again before you publish.',
             'consent.accepted' => 'Confirm that you agree to share this version of your plan.',
         ];
     }

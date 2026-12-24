@@ -115,6 +115,9 @@ class EventPlanApiTest extends TestCase
             'viewer' => $viewer, 'editor' => $editor,
         ];
         $rank = ['viewer' => 1, 'editor' => 2, 'owner' => 3];
+        if (isset($body['consent'])) {
+            $body['preview_key'] = $this->actingAs($this->customer)->postJson($this->on($plan, '/publication/preview'), $body)->json('data.preview_key');
+        }
         $call = fn () => $this->json($method, $this->on($plan, $path), $body);
 
         foreach ($people as $who => $user) {

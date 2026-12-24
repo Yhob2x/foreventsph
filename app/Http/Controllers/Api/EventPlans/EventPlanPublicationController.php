@@ -27,10 +27,10 @@ class EventPlanPublicationController extends Controller
     /** Built by the same code that publishes; nothing is saved. */
     public function preview(PublishEventPlanRequest $request, EventPlan $plan, EventPlanSnapshot $snapshots): JsonResponse
     {
-        Gate::authorize('own', $plan);
         $snapshot = $snapshots->make($plan, $request->validated());
 
         return response()->json(['data' => [
+            'preview_key' => EventPlanSnapshot::key($snapshot),
             'title' => $snapshot['title'],
             'creator_name' => $snapshot['creator_name'],
             'event_type' => ['slug' => $plan->eventType->slug, 'name' => $plan->eventType->name],
@@ -40,7 +40,6 @@ class EventPlanPublicationController extends Controller
 
     public function store(PublishEventPlanRequest $request, EventPlan $plan): JsonResponse
     {
-        Gate::authorize('own', $plan);
         $this->publications->publish($plan, $request->user(), $request->validated());
 
         return $this->state($plan);

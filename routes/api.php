@@ -194,7 +194,7 @@ Route::prefix('v1')
             ->middleware(['auth:sanctum', 'active'])
             ->group(function () {
                 Route::get('/', [EventPlanController::class, 'index'])->name('index');
-                Route::post('/', [EventPlanController::class, 'store'])->middleware('role:customer')->name('store');
+                Route::post('/', [EventPlanController::class, 'store'])->middleware(['role:customer', 'throttle:event-plan-creates'])->name('store');
                 Route::get('/{plan:ulid}', [EventPlanController::class, 'show'])->name('show');
                 Route::patch('/{plan:ulid}', [EventPlanController::class, 'update'])->name('update');
                 Route::delete('/{plan:ulid}', [EventPlanController::class, 'destroy'])->name('destroy');

@@ -30,7 +30,7 @@ class EventPlanPublicationService
         private readonly AuditLogger $audit,
     ) {}
 
-    /** @param  array{visibility: string, creator_name: string, include_budget: bool, include_suppliers: bool, include_inspiration: bool, cover?: ?string}  $options */
+    /** @param  array{visibility: string, creator_name: string, include_budget: bool, include_suppliers: bool, include_inspiration: bool, cover?: ?string, preview_key: string}  $options */
     public function publish(EventPlan $plan, User $owner, array $options): EventPlanTemplate
     {
         return DB::transaction(function () use ($plan, $owner, $options): EventPlanTemplate {
@@ -48,13 +48,16 @@ class EventPlanPublicationService
             }
 
             $snapshot = $this->snapshots->make($plan, $options);
+            if (! hash_equals(EventPlanSnapshot::key($snapshot), $options['preview_key'])) {
+                throw new ApiException(409, 'PLAN_CHANGED', 'The plan changed after your preview. Check the new preview before you publish.');
+            }
             $this->refuseContactDetails($snapshot);
 
             if ($template === null) {
                 $template = new EventPlanTemplate;
                 $template->forceFill([
-                    // The random part keeps an unlisted link from being guessed.
-                    'slug' => rtrim(Str::limit(Str::slug($plan->title), 60, ''), '-').'-'.Str::lower(Str::random(12)),
+                    // Without the title: the address stays when a title is refused or changed. The random part keeps an unlisted link from being guessed.
+                    'slug' => $plan->eventType->slug.'-plan-'.Str::lower(Str::random(12)),
                     'event_plan_id' => $plan->id, 'owner_user_id' => $owner->id, 'visibility' => EventPlanVisibility::Private,
                     'creator_name' => $snapshot['creator_name'], 'title' => $plan->title, 'event_type_id' => $plan->event_type_id,
                 ])->save();
@@ -208,8 +211,8 @@ class EventPlanPublicationService
         $errors = [];
         foreach (EventPlanSnapshot::texts($snapshot) as $field => $texts) {
             foreach ($texts as $text) {
-                if (ContactMask::mask($text) !== $text) {
-                    $errors[$field] = 'Remove the phone number or email from "'.Str::limit($text, 60).'" before you publish.';
+                if (self::hasContactDetails($text)) {
+                    $errors[$field] = 'Remove the phone number, email or link from "'.Str::limit($text, 60).'" before you publish.';
                     break;
                 }
             }
@@ -217,6 +220,15 @@ class EventPlanPublicationService
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+    }
+
+    /** Stricter than ContactMask alone, because nobody reads an unlisted plan first: other spaces, dashes and slashes between digits, and links. */
+    private static function hasContactDetails(string $text): bool
+    {
+        $plain = preg_replace(['/[\p{Z}\p{Cf}]+/u', '/\p{Pd}/u', '#(?<=\d)[/_](?=\d)#'], [' ', '-', '-'], $text);
+
+        return ContactMask::mask($text) !== $text || ContactMask::mask($plain) !== $plain
+            || preg_match('#https?://|\bwww\.|\b[a-z0-9-]+\.(?:com|net|org|ph|me|io|co|app|shop|site|link|info|biz)\b#i', $plain) === 1;
     }
 
     private function lock(EventPlanTemplate $template): EventPlanTemplate

@@ -6,15 +6,18 @@ use App\Enums\LocationType;
 use App\Models\EventPlan;
 use App\Services\EventPlans\EventPlanStarter;
 use App\Support\LocalDate;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /** Creates or changes a plan's own details. Only a title and an event type are needed to start. */
 class SaveEventPlanRequest extends FormRequest
 {
-    public function authorize(): bool
+    /** Before the rules, so an invalid request does not tell a stranger that the plan exists. */
+    public function authorize(): Response
     {
-        return true; // the controller checks EventPlanPolicy
+        return $this->route('plan') === null ? Response::allow() : Gate::inspect('edit', $this->route('plan'));
     }
 
     /** @return array<string, mixed> */

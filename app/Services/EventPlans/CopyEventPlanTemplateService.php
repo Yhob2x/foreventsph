@@ -53,9 +53,11 @@ class CopyEventPlanTemplateService
                 'source_version' => $version->version,
                 'source_title' => $snapshot['title'],
                 'source_creator_name' => $snapshot['creator_name'],
+                'source_creator_id' => $template->owner_user_id,
             ])->save();
             $this->fill($plan, $snapshot, $user);
 
+            // shortcut: a copy its owner deleted counts again once the purge erased it after 30 days, keep a row per person if that is ever used.
             // One count per person, so nobody can push a plan up by copying it again and again.
             if ($isFirst) {
                 EventPlanTemplate::query()->whereKey($template->id)->toBase()->increment('copies_count'); // toBase: a copy is not the creator's own update

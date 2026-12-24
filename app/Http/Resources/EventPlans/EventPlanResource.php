@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\EventPlans;
 
+use App\Enums\EventPlanMilestoneKind;
 use App\Enums\EventPlanRole;
 use App\Enums\EventPlanVersionStatus;
 use App\Enums\InquiryStatus;
@@ -23,8 +24,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
 
 /**
- * A whole plan as one of its people sees it. Viewers get the plan without what the planners spent, their quote
- * notes, their notes on suppliers and the state of inquiries. Email addresses are for the owner only.
+ * A whole plan as one of its people sees it. Viewers get the plan without what the planners spent, payment dates,
+ * quote notes, notes on suppliers and the state of inquiries. Email addresses are for the owner only.
  *
  * @mixin EventPlan
  */
@@ -56,7 +57,7 @@ class EventPlanResource extends JsonResource
                 'assignee' => $task->assignee === null ? null : ['id' => $task->assignee->ulid, 'name' => $task->assignee->name],
                 'completed_at' => $task->completed_at?->toIso8601String(),
             ])->all(),
-            'milestones' => $plan->milestones->map(fn (EventPlanMilestone $date) => [
+            'milestones' => $plan->milestones->when(! $canEdit, fn ($all) => $all->where('kind', '!=', EventPlanMilestoneKind::Payment)->values())->map(fn (EventPlanMilestone $date) => [
                 'id' => $date->ulid,
                 'kind' => $date->kind->value,
                 'title' => $date->title,
@@ -70,12 +71,15 @@ class EventPlanResource extends JsonResource
             'suppliers' => self::suppliers($plan, $canEdit, $request),
             'inspirations' => self::inspirations($plan),
             'people' => self::people($plan, $role),
-            'activities' => $plan->activities()->with('user')->limit(20)->get()->map(fn (EventPlanActivity $entry) => [
-                'action' => $entry->action,
-                'subject' => $entry->subject,
-                'by' => $entry->user?->name,
-                'at' => $entry->created_at->toIso8601String(),
-            ])->all(),
+            'activities' => $plan->activities()->with('user')
+                // Spending, payments and inquiries are for the people who plan.
+                ->when(! $canEdit, fn ($q) => $q->where('action', '!=', 'suppliers.contacted')->where('action', 'not like', 'budget-items.%')->where('action', 'not like', 'milestones.%'))
+                ->limit(20)->get()->map(fn (EventPlanActivity $entry) => [
+                    'action' => $entry->action,
+                    'subject' => $entry->subject,
+                    'by' => $entry->user?->name,
+                    'at' => $entry->created_at->toIso8601String(),
+                ])->all(),
             'source' => $plan->source_version === null ? null : [
                 'title' => $plan->source_title,
                 'creator_name' => $plan->source_creator_name,

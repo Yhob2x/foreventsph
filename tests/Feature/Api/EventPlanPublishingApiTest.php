@@ -357,4 +357,30 @@ class EventPlanPublishingApiTest extends TestCase
         $this->assertSame(0, DB::table('event_plan_template_versions')->count());
         $this->assertSame(0, DB::table('event_plan_members')->count());
     }
+
+    public function test_only_the_previewed_version_can_be_published(): void
+    {
+        $plan = $this->plan();
+        $choices = ['creator_name' => 'Bea', 'include_budget' => false, 'include_suppliers' => true, 'include_inspiration' => true];
+        $key = $this->actingAs($this->customer)->postJson($this->on($plan, '/publication/preview'), $choices)->assertOk()->json('data.preview_key');
+
+        $this->publish($plan, ['include_budget' => true, 'preview_key' => $key])->assertConflict()->assertJsonPath('error.code', 'PLAN_CHANGED');
+        $this->postJson($this->on($plan, '/tasks'), ['title' => 'Added by a helper', 'category' => 'Food'])->assertCreated();
+        $this->publish($plan, $choices + ['preview_key' => $key])->assertConflict();
+        $this->assertDatabaseCount('event_plan_templates', 0);
+        $this->publish($plan, $choices)->assertOk();
+    }
+
+    public function test_own_businesses_are_left_out_of_a_published_plan(): void
+    {
+        $plan = $this->plan();
+        $own = $this->supplier('Own Studio');
+        $own->members()->attach($this->customer, ['role' => 'owner']);
+        $other = $this->supplier('Other Studio');
+        foreach ([$own, $other] as $supplier) {
+            $this->actingAs($this->customer)->postJson($this->on($plan, '/suppliers'), ['supplier' => $supplier->slug])->assertCreated();
+        }
+
+        $this->assertSame([$other->id], array_column($this->published($plan)->liveVersion->snapshot['suppliers'], 'supplier_id'));
+    }
 }

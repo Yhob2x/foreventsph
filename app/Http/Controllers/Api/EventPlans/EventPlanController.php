@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
- * Private event plans (WP-6.1). Every action asks EventPlanPolicy; a plan someone is not in is a 404. Each change
+ * Private event plans (WP-6.1). Every action asks EventPlanPolicy, here or in its form request; a plan someone is not in is a 404. Each change
  * answers with the whole plan, so totals and dates on screen always match what was saved.
  */
 class EventPlanController extends Controller
@@ -55,7 +55,6 @@ class EventPlanController extends Controller
 
     public function update(SaveEventPlanRequest $request, EventPlan $plan): EventPlanResource
     {
-        Gate::authorize('edit', $plan);
         $this->plans->update($plan, $request->user(), $request->validated());
 
         return self::payload($plan);
@@ -71,7 +70,6 @@ class EventPlanController extends Controller
 
     public function storeItem(SaveEventPlanItemRequest $request, EventPlan $plan, string $list): JsonResponse
     {
-        Gate::authorize('edit', $plan);
         $this->plans->addItem($plan, $request->user(), $list, $request->validated());
 
         return self::payload($plan)->response()->setStatusCode(201);
@@ -79,7 +77,6 @@ class EventPlanController extends Controller
 
     public function updateItem(SaveEventPlanItemRequest $request, EventPlan $plan, string $list, string $item): EventPlanResource
     {
-        Gate::authorize('edit', $plan);
         $this->plans->updateItem($plan, $request->user(), $list, $item, $request->validated());
 
         return self::payload($plan);

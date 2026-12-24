@@ -122,7 +122,7 @@ class PurgeOldPersonalData extends Command
     private function eraseInquiry(SupplierInquiry $inquiry): bool
     {
         $inquiry->forceFill([
-            'customer_user_id' => null, 'contact_name' => self::REMOVED, 'contact_email' => null, 'contact_mobile' => null,
+            'customer_user_id' => null, 'event_plan_id' => null, 'contact_name' => self::REMOVED, 'contact_email' => null, 'contact_mobile' => null,
             'preferred_contact_method' => null, 'contact_verified_at' => null, 'message' => self::REMOVED, 'ip_hash' => null,
             'anonymized_at' => now(),
         ])->save();

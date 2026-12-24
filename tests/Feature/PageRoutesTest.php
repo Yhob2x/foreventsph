@@ -25,7 +25,7 @@ class PageRoutesTest extends TestCase
     public function test_public_and_sign_in_pages_render_their_component(): void
     {
         $pages = [
-            '/' => 'home', '/about' => 'about', '/contact' => 'contact', '/terms' => 'terms', '/privacy' => 'privacy',
+            '/' => 'home', '/about' => 'about', '/event-planner' => 'public/event-planner', '/event-plans' => 'public/event-plans', '/contact' => 'contact', '/terms' => 'terms', '/privacy' => 'privacy',
             '/sign-in' => 'auth/sign-in', '/supplier/login' => 'supplier/login', '/supplier/register' => 'supplier/login',
             '/admin/login' => 'admin/login', '/forgot-password' => 'auth/forgot-password',
             '/reset-password' => 'auth/reset-password', '/verify-email' => 'auth/verify-email',

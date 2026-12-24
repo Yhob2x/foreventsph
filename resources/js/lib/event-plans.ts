@@ -173,7 +173,8 @@ export const publishedPlanCardSchema = z.object({
   cover: photoSchema.nullable(),
 })
 const publishedPlanSchema = publishedPlanCardSchema.extend(planContentSchema.shape)
-const previewSchema = planContentSchema.extend({ event_type: named, location: named.nullable() })
+/** `preview_key` names exactly this version; publishing needs it. */
+const previewSchema = planContentSchema.extend({ preview_key: z.string(), event_type: named, location: named.nullable() })
 
 const recommendationsSchema = z.object({
   data: z.array(z.object({
@@ -282,7 +283,7 @@ export const leavePlan = async (id: string): Promise<void> => { await call(nothi
 const publication = async (method: 'get' | 'post' | 'delete', id: string, data?: unknown): Promise<PlanPublication> => (await call(wrapped(publicationSchema), method, `/me/event-plans${at(id)}/publication`, data)).data
 export const getPlanPublication = (id: string) => publication('get', id)
 export const previewPlan = async (id: string, choices: PublishChoices): Promise<PlanPreview> => (await call(wrapped(previewSchema), 'post', `/me/event-plans${at(id)}/publication/preview`, choices)).data
-export const publishPlan = (id: string, input: PublishChoices & { visibility: 'unlisted' | 'public'; consent: true }) => publication('post', id, input)
+export const publishPlan = (id: string, input: PublishChoices & { visibility: 'unlisted' | 'public'; consent: true; preview_key: string }) => publication('post', id, input)
 export const unpublishPlan = (id: string) => publication('delete', id)
 
 export const getPlanInvite = async (token: string): Promise<PlanInvite> => (await call(wrapped(inviteSchema), 'get', `/event-plan-invites${at(token)}`)).data

@@ -1522,7 +1522,7 @@ Migration `2026_12_25_200000_create_event_planner_tables`. The columns are in th
 
 | Table | Purpose | Unique | Notes |
 |---|---|---|---|
-| `event_plans` | One private plan | `ulid`; `(owner_user_id, request_key)` | Soft delete, erased after 30 days (`retention:purge`). `request_key` makes create and copy idempotent. `source_*` keeps where a copy came from. Budget `DECIMAL(12,2)`, currency `PHP` |
+| `event_plans` | One private plan | `ulid`; `(owner_user_id, request_key)` | Soft delete, erased after 30 days (`retention:purge`). `request_key` makes create and copy idempotent. `source_*` keeps where a copy came from; `source_creator_id` is never shown and only finds the creator names to erase. Budget `DECIMAL(12,2)`, currency `PHP` |
 | `event_plan_members` | Editors, viewers and open invites; the owner is not a row | `ulid`; `token_hash`; `(plan, user)`; `(plan, email)` | Only the SHA-256 of an invite link is stored. Unused invites are erased 30 days after they end |
 | `event_plan_tasks` | Checklist | `ulid` | `days_before` is set while the date follows the event date; choosing a date clears it |
 | `event_plan_budget_items` | Budget lines | `ulid` | Planned and actual amounts, payment status, quote notes; CHECK: not negative |

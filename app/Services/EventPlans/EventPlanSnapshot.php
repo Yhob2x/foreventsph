@@ -45,7 +45,10 @@ class EventPlanSnapshot
         $suppliers = $options['include_suppliers']
             ? $plan->planSuppliers->reject(fn ($row) => in_array($row->status, EventPlanSupplierStatus::CLOSED, true))
             : collect();
-        $public = Supplier::query()->publiclyEligible()->whereKey($suppliers->pluck('supplier_id'))->pluck('id')->flip();
+        // Businesses run by people in the plan are left out, so a published plan is no hidden advertisement.
+        $people = $plan->loadMissing('members')->members->pluck('user_id')->filter()->push($plan->owner_user_id);
+        $public = Supplier::query()->publiclyEligible()->whereKey($suppliers->pluck('supplier_id'))
+            ->whereDoesntHave('members', fn ($q) => $q->whereIn('users.id', $people))->pluck('id')->flip();
 
         return [
             'creator_name' => $options['creator_name'],
@@ -76,6 +79,12 @@ class EventPlanSnapshot
                 ->filter(fn ($entry) => $entry->portfolio_item_id === null || $photos->contains($entry->portfolio_item_id))
                 ->map(fn ($entry) => ['portfolio_item_id' => $entry->portfolio_item_id, 'title' => $entry->title, 'group' => $entry->group_name])->values()->all() : [],
         ];
+    }
+
+    /** Tells whether two snapshots are the same: the owner publishes only what the preview showed. @param  array<string, mixed>  $snapshot */
+    public static function key(array $snapshot): string
+    {
+        return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
     }
 
     /**

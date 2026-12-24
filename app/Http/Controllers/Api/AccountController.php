@@ -155,7 +155,7 @@ class AccountController extends Controller
                     'tasks' => $plan->tasks->map(fn ($t) => ['category' => $t->category, 'title' => $t->title, 'notes' => $t->notes, 'due_date' => $t->due_date?->toDateString(), 'completed_at' => $t->completed_at?->toIso8601String()])->all(),
                     'budget' => $plan->budgetItems->map(fn ($b) => ['name' => $b->name, 'planned_amount' => $b->planned_amount, 'actual_amount' => $b->actual_amount, 'payment_status' => $b->payment_status->value, 'quote_notes' => $b->quote_notes])->all(),
                     'timeline' => $plan->milestones->map(fn ($m) => ['kind' => $m->kind->value, 'title' => $m->title, 'notes' => $m->notes, 'due_date' => $m->due_date?->toDateString(), 'is_confirmed' => $m->is_confirmed])->all(),
-                    'suppliers' => $plan->planSuppliers->map(fn ($s) => ['name' => $s->supplier?->name, 'status' => $s->status->value, 'notes' => $s->notes])->all(),
+                    'suppliers' => $plan->planSuppliers->map(fn ($s) => ['name' => $s->knownName(), 'status' => $s->status->value, 'notes' => $s->notes])->all(),
                     'inspirations' => $plan->inspirations->map(fn ($i) => ['title' => $i->title, 'group' => $i->group_name, 'notes' => $i->notes, 'photo_id' => $i->portfolioItem?->ulid])->all(),
                     'created_at' => $plan->created_at?->toIso8601String(),
                 ])->values()->all(),

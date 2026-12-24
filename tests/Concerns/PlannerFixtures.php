@@ -44,9 +44,11 @@ trait PlannerFixtures
 
     protected function publish(EventPlan $plan, array $options = [], ?User $owner = null): TestResponse
     {
-        return $this->actingAs($owner ?? $this->customer)->postJson($this->on($plan, '/publication'), $options + [
-            'visibility' => 'unlisted', 'creator_name' => 'Bea', 'include_budget' => true, 'include_suppliers' => true, 'include_inspiration' => true, 'consent' => true,
-        ]);
+        $options += ['visibility' => 'unlisted', 'creator_name' => 'Bea', 'include_budget' => true, 'include_suppliers' => true, 'include_inspiration' => true, 'consent' => true];
+        $this->actingAs($owner ?? $this->customer);
+        $options += ['preview_key' => (string) $this->postJson($this->on($plan, '/publication/preview'), $options)->json('data.preview_key')];
+
+        return $this->postJson($this->on($plan, '/publication'), $options);
     }
 
     protected function published(EventPlan $plan, array $options = [], ?User $owner = null): EventPlanTemplate
