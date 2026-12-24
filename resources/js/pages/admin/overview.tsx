@@ -13,6 +13,7 @@ const QUEUES = [
   { to: '/admin/reports', title: 'Reports', text: 'Photos and profiles visitors reported for review.' },
   { to: '/admin/review-requests', title: 'Review requests', text: 'Suppliers who ask you to look at a decision again.' },
   { to: '/admin/event-requests', title: 'Event requests', text: 'Follow up with customers, by hand when nothing matched.' },
+  { to: '/admin/event-plans', title: 'Event plans', text: 'Plans people want to publish in Discover Event Plans.' },
   { to: '/admin/payments', title: 'Payments', text: 'Confirm or reject the plan payments suppliers sent.' },
 ]
 const SECTIONS = [
@@ -29,6 +30,7 @@ const SECTIONS = [
   { to: '/admin/taxonomy/event-types', title: 'Event types', text: 'Weddings, birthdays and other occasions suppliers serve.' },
   { to: '/admin/taxonomy/locations', title: 'Locations', text: 'Turn on places as foreventsPh expands across Negros.' },
   { to: '/admin/kpis', title: 'KPI report', text: 'Supply, demand and discovery from recorded data.' },
+  { to: '/admin/event-plan-analytics', title: 'Event planner report', text: 'Plans made, shared and copied, and how suppliers are suggested.' },
   { to: '/admin/audit-logs', title: 'Audit logs', text: 'Who did what, when and why.' },
 ]
 

@@ -23,6 +23,10 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/account\/event-requests$/, 'account-event-requests', () => ({ contactConsent: CONTACT_CONSENT })],
   [/^\/account\/proposals\/([0-9A-Za-z]{26})$/, 'account-proposal', (m) => ({ id: m[1], contactConsent: CONTACT_CONSENT })],
   [/^\/account\/event-requests\/new$/, 'account-event-request-new', () => ({ consent: 'I agree that foreventsPh will share my event details with matching suppliers.' })],
+  [/^\/account\/plans$/, 'account-plans', () => ({})],
+  [/^\/account\/plans\/new$/, 'account-plan-new', () => ({ eventTypes: [{ slug: 'wedding', name: 'Wedding' }] })],
+  [/^\/account\/plans\/([0-9A-Za-z]{26})(?:\/([a-z]+))?$/, 'account-plan', (m) => ({ id: m[1], tab: m[2] ?? 'overview' })],
+  [/^\/event-plans\/invite\/([A-Za-z0-9]{48})$/, 'event-plan-invite', (m) => ({ token: m[1] })],
   [/^\/sign-in$/, 'auth/sign-in', () => ({})],
   [/^\/(forgot-password|reset-password|verify-email)$/, 'auth/', () => ({})],
   [/^\/supplier\/(login|register)$/, 'supplier/login', () => ({})],
@@ -30,6 +34,8 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/categories\/([^/]+)$/, 'public/category', (m) => ({ slug: m[1] })],
   [/^\/locations\/([^/]+)$/, 'public/location', (m) => ({ slug: m[1] })],
   [/^\/suppliers\/([^/]+)$/, 'public/supplier', (m) => ({ slug: m[1] })],
+  [/^\/(event-planner|event-plans)$/, 'public/', () => ({})],
+  [/^\/event-plans\/([^/]+)$/, 'public/event-plan', (m) => ({ slug: m[1] })],
   [/^\/supplier\/invite\/([A-Za-z0-9]{48})$/, 'supplier/invite', (m) => ({ token: m[1] })],
   [/^\/supplier\/welcome$/, 'supplier/welcome', () => ({})],
   [/^\/supplier\/profile$/, 'supplier/profile', () => ({})],
@@ -38,7 +44,7 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/admin\/taxonomy\/(categories|event-types|locations)$/, 'admin/', () => ({})],
   [/^\/admin\/verifications$/, 'admin/verification-queue', () => ({})],
   [/^\/admin\/publication-review$/, 'admin/publication-queue', () => ({})],
-  [/^\/admin\/(audit-logs|users|best-of|messages|reports|review-requests|event-requests|kpis|plans|payments|featured|promo-templates)$/, 'admin/', () => ({})],
+  [/^\/admin\/(audit-logs|users|best-of|messages|reports|review-requests|event-requests|kpis|plans|payments|featured|promo-templates|event-plans|event-plan-analytics)$/, 'admin/', () => ({})],
 ]
 
 function resolveUrl(url: string): TestPage {

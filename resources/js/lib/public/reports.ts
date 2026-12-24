@@ -12,13 +12,13 @@ export const REPORT_REASONS = [
 ] as const
 
 export type ReportReason = (typeof REPORT_REASONS)[number]['value']
-export type ReportTarget = { type: 'portfolio_item' | 'inquiry_message'; id: string } | { type: 'supplier'; slug: string }
+export type ReportTarget = { type: 'portfolio_item' | 'inquiry_message'; id: string } | { type: 'supplier' | 'event_plan'; slug: string }
 export type ReportInput = { target: ReportTarget; reason: ReportReason; details?: string; reporter_email?: string }
 
 /** POST /reports. The server answers 202 also for a repeat report; it never says whether one existed. */
 export async function submitReport({ target, ...rest }: ReportInput): Promise<string> {
   try {
-    const response = await api.post('/reports', { target_type: target.type, target: target.type === 'supplier' ? target.slug : target.id, ...rest })
+    const response = await api.post('/reports', { target_type: target.type, target: 'slug' in target ? target.slug : target.id, ...rest })
     return z.object({ data: z.object({ message: z.string() }) }).parse(response.data).data.message
   } catch (error) {
     throw toApiError(error)

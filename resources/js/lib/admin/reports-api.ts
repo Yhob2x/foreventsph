@@ -13,11 +13,13 @@ const reportSchema = z.object({
   resolution_note: z.string().nullable(),
   open_reports_on_target: z.number(),
   target: z.object({
-    type: z.enum(['supplier', 'portfolio_item', 'inquiry_message']),
+    type: z.enum(['supplier', 'portfolio_item', 'inquiry_message', 'event_plan']),
     supplier: z.object({ id: z.string(), name: z.string(), slug: z.string(), status: z.string(), deleted: z.boolean().default(false) }).nullable(),
     item: z.object({ id: z.string(), type: z.string(), caption: z.string().nullable(), thumb_url: z.string().nullable(), moderation_status: z.string() }).nullable(),
     // Without the text: readReportedMessage loads it and the server records that it was read.
     message: z.object({ id: z.string(), from: z.enum(['customer', 'supplier']), sent_at: z.string().nullable(), removed: z.boolean() }).nullable(),
+    // `id` opens it in Event plans (WP-6.1); `supplier` is null then.
+    event_plan: z.object({ id: z.string(), title: z.string(), slug: z.string(), creator_name: z.string(), hidden: z.boolean() }).nullable().default(null),
   }),
 })
 const pageSchema = z.object({
@@ -27,7 +29,7 @@ const pageSchema = z.object({
 
 export type AdminReport = z.infer<typeof reportSchema>
 export type ReportStatus = AdminReport['status']
-export type ReportDecision = 'dismiss' | 'remove_item' | 'remove_message' | 'suspend_supplier'
+export type ReportDecision = 'dismiss' | 'remove_item' | 'remove_message' | 'hide_plan' | 'suspend_supplier'
 export const adminReportsKey = ['admin', 'reports'] as const
 
 export async function listReports(status: ReportStatus, page = 1) {

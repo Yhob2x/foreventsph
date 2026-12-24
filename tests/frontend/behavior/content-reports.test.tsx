@@ -77,6 +77,7 @@ const report: adminReports.AdminReport = {
     supplier: { id: '01jsupplier000000000000001', name: 'Bloom Studio', slug: 'bloom-studio', status: 'published', deleted: false },
     item: { id: '01jfake0000000000000000099', type: 'image', caption: 'Garden', thumb_url: 'https://example.test/t.webp', moderation_status: 'approved' },
     message: null,
+    event_plan: null,
   },
 }
 

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { isFirstLoad } from '@/lib/keep-previous'
 import { toApiError } from '@/lib/api'
+import { adminEventPlansKey, adminEventPlanUrl } from '@/lib/admin/event-plans-api'
 import { formatDateTime } from '@/lib/admin/format'
 import { adminReportsKey, decideReport, listReports, readReportedMessage, type AdminReport, type ReportDecision, type ReportStatus } from '@/lib/admin/reports-api'
 import { publicationReviewUrl } from '@/lib/admin/review-api'
@@ -23,9 +24,10 @@ const STATUSES: { value: ReportStatus; label: string }[] = [
   { value: 'dismissed', label: 'Dismissed' },
 ]
 const DECISION: Record<ReportDecision, { title: string; text: string; confirm: string }> = {
-  dismiss: { title: 'Dismiss report', text: 'Nothing changes for the supplier. Other open reports on the same target are dismissed too.', confirm: 'Dismiss' },
+  dismiss: { title: 'Dismiss report', text: 'Nothing changes for the person reported. Other open reports on the same target are dismissed too.', confirm: 'Dismiss' },
   remove_item: { title: 'Remove photo', text: 'The item disappears from the public feed and profile. The supplier reads the reason you give them and can ask for a review.', confirm: 'Remove photo' },
   remove_message: { title: 'Remove message', text: 'Both sides see “Message removed by foreventsPh” instead of the text. The sender is told why it was removed, not who reported it.', confirm: 'Remove message' },
+  hide_plan: { title: 'Hide plan', text: 'Nobody can open or copy the shared plan. The creator keeps their own plan and is told why, not who reported it.', confirm: 'Hide plan' },
   suspend_supplier: { title: 'Suspend supplier', text: 'The whole profile goes offline. The supplier reads the reason you give them and can ask for a review.', confirm: 'Suspend supplier' },
 }
 const reasonLabel = (value: string) => REPORT_REASONS.find((item) => item.value === value)?.label ?? value
@@ -44,7 +46,7 @@ function ReportedMessage({ report }: { report: AdminReport }) {
 }
 
 function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (decision: ReportDecision) => void }) {
-  const { supplier, item, message } = report.target
+  const { supplier, item, message, event_plan: plan } = report.target
   const unresolved = report.status === 'open' || report.status === 'in_review'
   return (
     <li className="flex flex-col gap-4 rounded-lg border border-border p-4 sm:flex-row sm:p-5">
@@ -57,7 +59,9 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
         <p className="text-base font-semibold">{reasonLabel(report.reason)}</p>
-        <p>
+        {plan ? (
+          <p className="break-words">Event plan · <Link href={adminEventPlanUrl(plan.id)} className="font-medium text-brand-strong underline">{plan.title}</Link> · Shared by {plan.creator_name}</p>
+        ) : report.target.type === 'event_plan' ? <p>Event plan · Deleted</p> : <p>
           {item ? (item.type === 'video_link' ? 'Video' : 'Photo') : message ? (message.from === 'supplier' ? 'Message from the supplier' : 'Message from a customer to') : 'Profile'}
           {' · '}
           {!supplier ? 'Deleted supplier' : supplier.deleted ? <span className="font-medium">{supplier.name}</span> : <>
@@ -65,9 +69,10 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
             {' · '}
             <Link href={publicationReviewUrl(supplier.id)} className="text-brand-strong underline" aria-label={`Review business ${supplier.name}`}>Review business</Link>
           </>}
-        </p>
+        </p>}
         <div className="flex flex-wrap gap-2 empty:hidden">
           {supplier?.deleted && <StatusPill status="removed" label="Business deleted" />}
+          {plan?.hidden && <StatusPill status="removed" label="Hidden" />}
           {supplier && !supplier.deleted && supplier.status !== 'published' && <StatusPill status={supplier.status} label={`Supplier ${supplier.status.replaceAll('_', ' ')}`} />}
           {item && item.moderation_status !== 'approved' && <StatusPill status={item.moderation_status} label={`Item ${item.moderation_status.replaceAll('_', ' ')}`} />}
           {message?.removed && <StatusPill status="removed" label="Message removed" />}
@@ -76,13 +81,14 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
         {message && <ReportedMessage report={report} />}
         {report.details && <p className="break-words whitespace-pre-line">{report.details}</p>}
         <p className="break-words text-muted-foreground">{report.reporter_email ?? 'No reporter email'} · {formatDateTime(report.created_at)}</p>
-        {unresolved && report.open_reports_on_target > 1 && <p className="font-medium text-warning">{report.open_reports_on_target} open reports on this {item ? 'item' : message ? 'message' : 'profile'}</p>}
+        {unresolved && report.open_reports_on_target > 1 && <p className="font-medium text-warning">{report.open_reports_on_target} open reports on this {item ? 'item' : message ? 'message' : plan ? 'plan' : 'profile'}</p>}
         {report.resolution_note && <p className="break-words"><span className="font-medium">Decision:</span> {report.resolution_note}</p>}
         {unresolved && (
           <div className="mt-auto flex flex-wrap gap-2 pt-3">
             <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => onDecide('dismiss')}>Dismiss</Button>
             {item && item.moderation_status !== 'removed' && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('remove_item')}>Remove photo</Button>}
             {message && !message.removed && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('remove_message')}>Remove message</Button>}
+            {plan && !plan.hidden && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('hide_plan')}>Hide plan</Button>}
             {supplier && !supplier.deleted && supplier.status !== 'suspended' && message?.from !== 'customer' && <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => onDecide('suspend_supplier')}>Suspend supplier</Button>}
           </div>
         )}
@@ -91,7 +97,7 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
   )
 }
 
-/** Content reports (WP-2.11): reports on photos, profiles and inquiry messages (WP-2.6). Open ones oldest first. */
+/** Content reports (WP-2.11): reports on photos, profiles, inquiry messages (WP-2.6) and event plans (WP-6.1). Open ones oldest first. */
 export function AdminReportsPage() {
   usePageTitle('Reports')
   const client = useQueryClient()
@@ -106,13 +112,16 @@ export function AdminReportsPage() {
       setPending(null)
       setDone(`Resolved ${count} ${count === 1 ? 'report' : 'reports'}.`)
     },
-    onSettled: () => void client.invalidateQueries({ queryKey: adminReportsKey }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: adminReportsKey })
+      void client.invalidateQueries({ queryKey: adminEventPlansKey })
+    },
   })
   const target = pending?.report.target
-  const affected = target?.supplier && (target.message?.from === 'customer' ? `Customer's message to ${target.supplier.name}` : target.supplier.name)
+  const affected = target?.event_plan ? target.event_plan.title : target?.supplier && (target.message?.from === 'customer' ? `Customer's message to ${target.supplier.name}` : target.supplier.name)
 
   return (
-    <AdminPage title="Reports" intro="Photos, profiles and inquiry messages people reported. Reporter emails are for admins only; never share them with the supplier or the sender.">
+    <AdminPage title="Reports" intro="Photos, profiles, event plans and inquiry messages people reported. Reporter emails are for admins only; never share them with the supplier, the creator or the sender.">
       <FilterBar>
         <FilterField label="Status">
           <select value={status} onChange={(event) => { setStatus(event.target.value as ReportStatus); setPage(1); setDone('') }} className={controlClass}>
@@ -139,7 +148,7 @@ export function AdminReportsPage() {
         title={pending ? DECISION[pending.decision].title : ''}
         description={pending && <>{affected && <span className="mb-1 block font-medium text-foreground">{affected}</span>}{DECISION[pending.decision].text}</>}
         label="Note for admins"
-        shownLabel={!pending || pending.decision === 'dismiss' ? undefined : pending.decision === 'remove_message' ? 'Reason for the sender' : 'Reason for the supplier'}
+        shownLabel={!pending || pending.decision === 'dismiss' ? undefined : pending.decision === 'remove_message' ? 'Reason for the sender' : pending.decision === 'hide_plan' ? 'Reason for the creator' : 'Reason for the supplier'}
         confirmLabel={pending ? DECISION[pending.decision].confirm : ''}
         destructive={!!pending && pending.decision !== 'dismiss'}
         pending={decide.isPending}

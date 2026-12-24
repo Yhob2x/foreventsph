@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMe } from '@/hooks/use-me'
 import { adminPaymentsKey, listPayments } from '@/lib/admin/billing'
+import { adminEventPlansKey, listAdminEventPlans } from '@/lib/admin/event-plans-api'
 import { adminEventRequestsKey, listAdminEventRequests } from '@/lib/admin/event-requests-api'
 import { adminReportsKey, listReports } from '@/lib/admin/reports-api'
 import { listReviewRequests, reviewRequestsKey } from '@/lib/admin/review-requests-api'
@@ -19,6 +20,7 @@ export function useAdminQueues(): Record<string, number | undefined> {
   const reports = useQuery({ queryKey: [...adminReportsKey, 'open', 1], queryFn: () => listReports('open', 1), staleTime })
   const reviews = useQuery({ queryKey: [...reviewRequestsKey, 1], queryFn: () => listReviewRequests(1), staleTime })
   const requests = useQuery({ queryKey: [...adminEventRequestsKey, { status: 'submitted' }, 1], queryFn: () => listAdminEventRequests({ status: 'submitted' }, 1), staleTime })
+  const plans = useQuery({ queryKey: [...adminEventPlansKey, 'list', 'pending', 1], queryFn: () => listAdminEventPlans('pending', 1), staleTime })
   const payments = useQuery({
     queryKey: [...adminPaymentsKey, 'pending', '', 1], queryFn: () => listPayments('pending', '', 1), staleTime,
     enabled: me?.permissions.includes('payments.manage') ?? false,
@@ -30,6 +32,7 @@ export function useAdminQueues(): Record<string, number | undefined> {
     '/admin/reports': reports.data?.meta.total,
     '/admin/review-requests': reviews.data?.meta.total,
     '/admin/event-requests': requests.data?.meta.total,
+    '/admin/event-plans': plans.data?.meta.total,
     '/admin/payments': payments.data?.meta.total,
   }
 }
