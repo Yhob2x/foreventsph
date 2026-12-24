@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { isHeicFile, prepareImage } from '@/lib/supplier/prepare-image'
 
 const heicTo = vi.fn(async () => new Blob(['jpeg-bytes'], { type: 'image/jpeg' }))
-vi.mock('heic-to', () => ({ heicTo }))
+vi.mock('heic-to/csp', () => ({ heicTo }))
 
 describe('prepareImage', () => {
   it('detects HEIC by type or by extension (Windows reports an empty type)', () => {

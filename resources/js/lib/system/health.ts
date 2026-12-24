@@ -5,7 +5,6 @@ export const healthSchema = z.object({
   status: z.enum(['ok', 'degraded']),
   service: z.string(),
   version: z.string(),
-  environment: z.string(),
   time: z.string(),
   checks: z.object({
     database: z.enum(['ok', 'unavailable']),

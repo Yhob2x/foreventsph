@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Providers\AppServiceProvider;
+use App\Support\Media\VideoLink;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
@@ -20,6 +21,46 @@ class ProductionHardeningTest extends TestCase
 
         $this->getJson('/api/v1/health')->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->get('https://localhost/about')->assertHeader('Strict-Transport-Security', 'max-age=31536000');
+    }
+
+    public function test_pages_only_load_code_from_this_site_and_google_sign_in(): void
+    {
+        $this->app->usePublicPath(sys_get_temp_dir()); // no `hot` file, also while `composer dev` runs
+        config(['filesystems.disks.public.url' => 'https://media.example.test:8443/bucket/storage']);
+
+        $policy = (string) $this->get('/about')->assertOk()->headers->get('Content-Security-Policy');
+        $rules = collect(explode('; ', $policy))->mapWithKeys(fn (string $rule) => [strtok($rule, ' ') => $rule]);
+
+        $this->assertSame("script-src 'self' https://accounts.google.com/gsi/client", $rules['script-src'] ?? null);
+        $this->assertSame("default-src 'self'", $rules['default-src']);
+        $this->assertSame("object-src 'none'", $rules['object-src']);
+        $this->assertSame("frame-ancestors 'self'", $rules['frame-ancestors']);
+        // Photos may come from the configured storage, wherever that is.
+        $this->assertStringContainsString(' https://media.example.test:8443', $rules['img-src']);
+        // Every player VideoLink can produce, and Google's button.
+        foreach (['https://youtu.be/dQw4w9WgXcQ', 'https://vimeo.com/76979871', 'https://www.facebook.com/reel/123456'] as $link) {
+            $this->assertStringContainsString(' https://'.parse_url(VideoLink::parse($link)['embed_url'], PHP_URL_HOST), $rules['frame-src']);
+        }
+        $this->assertStringContainsString(' https://accounts.google.com/gsi/', $rules['frame-src']);
+        $this->get('/about')->assertHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(), payment=(), usb=()');
+    }
+
+    public function test_the_policy_is_off_while_vite_serves_the_pages_and_on_laravels_debug_error_page(): void
+    {
+        $public = sys_get_temp_dir().'/foreventsph-hot-'.uniqid();
+        mkdir($public);
+        $this->app->usePublicPath($public);
+        Route::middleware('web')->get('/_test/broken', fn () => throw new \RuntimeException('boom'));
+
+        config(['app.debug' => true]);
+        $this->get('/_test/broken')->assertStatus(500)->assertHeaderMissing('Content-Security-Policy');
+        config(['app.debug' => false]);
+        $this->get('/_test/broken')->assertStatus(500)->assertHeader('Content-Security-Policy');
+
+        touch($public.'/hot');
+        $this->get('/about')->assertOk()->assertHeaderMissing('Content-Security-Policy');
+        unlink($public.'/hot');
+        rmdir($public);
     }
 
     public function test_server_errors_on_page_loads_show_the_app_error_page_and_api_keeps_json(): void

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { signIn, stubExternal } from './support/browser'
+import { expect } from '@playwright/test'
+import { signIn, stubExternal, test } from './support/browser'
 
 // WP-2.17 end to end: an owner makes an event album, credits Rival Studio, Rival accepts, the public sees the
 // event team and can contact the collaborator, then Rival leaves and the credit disappears.

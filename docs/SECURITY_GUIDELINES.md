@@ -90,7 +90,7 @@ Eloquent and the query builder with parameter binding only. Raw expressions (e.g
 - Supplier text is plain text in the MVP; line breaks rendered with CSS (`white-space: pre-line`). If rich text is ever added, sanitize server-side with an allowlist sanitizer (e.g. HTML Purifier) and client-side (DOMPurify) [R].
 - URLs supplied by suppliers (website, social, video links) validated as `https` and against an allowlist for video hosts; rendered with `rel="noopener noreferrer nofollow ugc"`. Reject `javascript:` and `data:` URLs.
 - JSON-LD for SEO built from escaped values (`JSON.stringify` and escape `</`).
-- Content-Security-Policy on the SPA (§3.15).
+- Content-Security-Policy on every page (§3.15).
 
 ### 3.7 CSRF [C]
 
@@ -115,7 +115,7 @@ Sanctum stateful requests require the `X-XSRF-TOKEN` header matching the encrypt
 
 ### 3.10 Session protection
 
-`HttpOnly`, `Secure`, `SameSite=Lax` cookies; `SESSION_LIFETIME` 120 minutes (30 minutes for admins, `EnsureUserIsActive`); database or Redis session driver in staging/production (`.env.example` notes this); `SESSION_ENCRYPT=true` recommended in production when sessions hold anything beyond ids [R]; session id regenerated on login; all sessions revoked on password reset and suspension.
+`HttpOnly`, `Secure`, `SameSite=Lax` cookies; `SESSION_LIFETIME` 120 minutes (30 minutes for admins, `EnsureUserIsActive`); database or Redis session driver in staging/production (`.env.example` notes this); `SESSION_ENCRYPT=true` recommended in production when sessions hold anything beyond ids [R]; session id regenerated on login; all sessions revoked on suspension. Google sign-ins are remembered for 30 days (`config/auth.php`). Signing out on one device ends the sign-in on all of them (`EnsureUserIsActive`, 2026-12-25). Revoking open sessions on password reset is not implemented; an admin session ends after 30 idle minutes.
 
 ### 3.11 Secrets management
 
@@ -144,33 +144,21 @@ Events logged: all admin actions; verification decisions; supplier publish/unpub
 - Raw IPs in logs ≤ 30 days (blueprint §14.2); log rotation via `daily` channel or logrotate.
 - Error monitoring tool [TBD OD-12]; must be configured to scrub PII before sending (external service → owner approval).
 
-### 3.15 Security headers [R] — before staging
+### 3.15 Security headers — implemented (`SecurityHeaders`)
 
-API (Laravel middleware or Nginx on `api.<domain>`):
-- `Strict-Transport-Security: max-age=31536000; includeSubDomains` (add `preload` only after confirming all subdomains are HTTPS)
-- `X-Content-Type-Options: nosniff`
-- `Referrer-Policy: strict-origin-when-cross-origin`
-- `X-Frame-Options: DENY` and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (JSON API)
-- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+The app sends these on every answer; the web server must not add its own copies.
 
-SPA served by Nginx (`app.<domain>`) — starting point, tighten after testing:
-```
-Content-Security-Policy:
-  default-src 'self';
-  script-src 'self';
-  style-src 'self' 'unsafe-inline';            # only if Radix/inline styles require it; remove if possible
-  img-src 'self' data: blob: https://<media-host>;
-  font-src 'self';
-  connect-src 'self' https://api.<domain>;
-  frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.facebook.com;
-  object-src 'none'; base-uri 'self'; form-action 'self';
-  frame-ancestors 'none'; upgrade-insecure-requests
-```
-plus HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. No third-party scripts or analytics without owner approval. Fonts are self-hosted (`@fontsource-variable/geist`).
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, and `Strict-Transport-Security: max-age=31536000` over HTTPS.
+- `Permissions-Policy`: no camera, microphone, location, payment or USB (2026-12-25).
+- `Content-Security-Policy` (2026-12-25): pages load code only from this site and Google's sign-in script. Photos may also come from the configured `public` disk, and frames from Google sign-in, YouTube, Vimeo and Facebook. **A new outside source must be added in `SecurityHeaders`, or the browser blocks it.** Every browser test fails when a page breaks the policy.
+- The policy is off while Vite serves the pages (`composer dev`), so check a new source with `npm run build` or the browser tests.
+- `style-src` allows inline styles, because React, Radix and Google's button use them.
+
+No third-party scripts or analytics without owner approval. Fonts are self-hosted.
 
 ### 3.16 Dependency auditing
 
-`composer audit` and `npm audit` in CI on every push and monthly during maintenance (blueprint §17); Dependabot/Renovate when GitHub is approved (OD-17); lock files committed; review new dependencies (maintenance, licence, permissions) before adding.
+`composer audit` and `npm audit --audit-level=high` in CI on every push (implemented 2026-12-25) and monthly during maintenance (blueprint §17); Dependabot/Renovate when GitHub is approved (OD-17); lock files committed; review new dependencies (maintenance, licence, permissions) before adding.
 
 ### 3.17 Production hardening checklist
 

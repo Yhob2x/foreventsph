@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // Google sign-ins stay signed in this many minutes (30 days; Laravel's default is 400 days). Admins never do.
+            'remember' => 60 * 24 * 30,
         ],
     ],
 

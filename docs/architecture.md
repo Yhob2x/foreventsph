@@ -72,7 +72,7 @@ flowchart LR
 
 | Component | Responsibility | Status |
 |---|---|---|
-| Nginx | TLS termination, two server blocks (`app.` serves the static SPA, `api.` passes to PHP-FPM), security headers, caching of hashed assets | PLANNED (`DEPLOYMENT.md` §4) |
+| Nginx | TLS termination, one site for pages and API, passed to PHP-FPM (ADR-0007), caching of hashed assets | PLANNED (`DEPLOYMENT.md` §4) |
 | Static SPA | Pre-built `dist/` files. No Node.js runtime in production unless OD-08 chooses SSR | PLANNED |
 | PHP-FPM + Laravel | All business logic, validation (Form Requests), authorization (Policies/Gates), data access and API Resources [C] | Skeleton IMPLEMENTED; business logic PLANNED (Phase 1+) |
 | MySQL 8 | System of record. FULLTEXT search in the MVP, no Elasticsearch [C] | Migrations exist for the Laravel/Sanctum default tables: `users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `personal_access_tokens`. Not applied to MySQL yet |

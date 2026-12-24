@@ -1,5 +1,15 @@
-import { test, type Page } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
 import { E2E_URL } from './env'
+
+/** Every browser test also fails when the page tries to load something the Content-Security-Policy blocks (SecurityHeaders). */
+export const test = base.extend<{ policyViolations: void }>({
+  policyViolations: [async ({ page }, use) => {
+    const blocked: string[] = []
+    page.on('console', (message) => { if (message.text().includes('Content Security Policy')) blocked.push(message.text()) })
+    await use()
+    expect(blocked).toEqual([])
+  }, { auto: true }],
+})
 
 export type Role = 'guest' | 'customer' | 'leaver' | 'suspended' | 'newcomer' | 'supplier' | 'rival' | 'admin' | 'payer' | 'crediter' | 'reviewed'
 

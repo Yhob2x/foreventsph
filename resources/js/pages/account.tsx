@@ -26,7 +26,7 @@ export function AccountPage() {
   return (
     <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Account settings</h1>
-      <p className="mt-2 text-muted-foreground">Signed in with Google as {me.email}.</p>
+      <p className="mt-2 text-muted-foreground">Signed in with Google as {me.email}. Signing out also signs you out on your other devices.</p>
       {/* The key: another tab can sign in someone else, and this form must not keep the first person's details. */}
       <ProfileForm key={me.id} me={me} />
       <div className="mt-10 grid gap-3 border-t border-border pt-8">

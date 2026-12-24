@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Remaining security audit findings (branch `audit-findings`)
+
+- **Pages only load code from this site and Google's sign-in script** (Content-Security-Policy). Photos, videos, HEIC conversion and Google sign-in work as before. A new outside source must be added in `SecurityHeaders`; every browser test fails when a page breaks the policy. Pages also give up the camera, microphone, location, payment and USB.
+- **Shorter Google sign-ins:** 30 days instead of 400. Signing out on one device now signs the account out on all its devices; Account settings says so.
+- **Google sign-in** no longer opens an account whose email differs only by accents, which MySQL treats as the same. The person is asked to contact support.
+- `GET /api/v1/health` no longer shows the environment name (`environment`), and writes its test file at most once a minute.
+- The 4 npm advisories in build tools are gone (newer `glob` for `workbox-build`). CI now also runs `composer audit` and `npm audit`, so it can fail when a package gets a published vulnerability.
+- `docs/DEPLOYMENT.md` describes one app on one address, with `SESSION_DOMAIN=null` and `IDENTIFIER_HASH_KEY` in the launch checklist. The server parts are still an untested draft.
+- No migration. **After pulling:** `npm install`, then `npm run build`.
+
 ## 2026-12-25 - Stricter admin sign-in, and one IPv6 connection counts as one visitor (branch `admin-sign-in-hardening`)
 
 - **Admin sign-in (BR-313), still without two-factor:** an admin is signed out after 30 minutes without a request. "Remember me" no longer exists for admins, and cookies from before stop working. Suppliers and customers stay signed in as before.

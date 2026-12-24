@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { signIn, stubExternal } from './support/browser'
+import { expect } from '@playwright/test'
+import { signIn, stubExternal, test } from './support/browser'
 
 // Phase 4 browser checks E2E-11 and E2E-12 (DEVELOPMENT_ROADMAP): manual payment, then a labeled featured place.
 // Each browser project has its own paying business (support/fixtures.php), so parallel runs never share it.

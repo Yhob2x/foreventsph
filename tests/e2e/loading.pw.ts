@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { signIn, stubExternal, type Role } from './support/browser'
+import { expect, type Page } from '@playwright/test'
+import { signIn, stubExternal, type Role, test } from './support/browser'
 
 // Loading, empty and failure states (UI_UX_GUIDELINES §14): shapes show while data loads, never stay, and do not move the page.
 
