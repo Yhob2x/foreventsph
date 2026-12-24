@@ -6,6 +6,7 @@ use App\Enums\EventRequestStatus;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Models\AuditLog;
+use App\Models\EventRequest;
 use App\Models\LeadDistribution;
 use App\Models\LeadMatch;
 use App\Models\SubscriptionFeature;
@@ -18,11 +19,13 @@ use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\LeadMatchingService;
 use App\Support\LocalDate;
 use Database\Seeders\PlatformSettingSeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\Concerns\MatchingFixtures;
 use Tests\TestCase;
 
@@ -358,6 +361,65 @@ class LeadMatchingApiTest extends TestCase
         $this->expectException(UniqueConstraintViolationException::class);
         $duplicate = LeadDistribution::where('event_request_id', $request->id)->first()->replicate(['ulid']);
         $duplicate->save();
+    }
+
+    /** O-12: only requests whose matching did not finish; one that ran and found nobody gets no late leads. */
+    public function test_the_hourly_run_finishes_stuck_requests_only(): void
+    {
+        $first = $this->submit();
+        $request = function (EventRequestStatus $status, bool $ran = false, array $more = []) use ($first): EventRequest {
+            $request = $first->fresh()->replicate(['ulid']); // copies: one customer may have only a few open requests
+            $request->save();
+            $request->categories()->attach($first->categories()->pluck('supplier_categories.id'));
+            $request->forceFill(['status' => $status, 'matched_at' => $ran ? now() : null] + $more)->save();
+
+            return $request;
+        };
+        $stuck = $request(EventRequestStatus::Matching);
+        $stuckAgain = $request(EventRequestStatus::Matching, ran: true); // an admin's second run failed
+        $neverRan = $request(EventRequestStatus::Submitted);
+        $noMatch = $request(EventRequestStatus::Submitted, ran: true);
+        $past = $request(EventRequestStatus::Matching, more: ['event_date' => LocalDate::now()->subDay()->toDateString()]);
+        $cancelled = $request(EventRequestStatus::Cancelled);
+        $this->supplier('Photo One');
+
+        // Still inside the time the queued job needs.
+        $this->artisan('event-requests:match', ['--stuck' => true])->expectsOutputToContain('Matched 0 event request(s)')->assertSuccessful();
+
+        $this->travel(16)->minutes();
+        $fresh = $request(EventRequestStatus::Matching); // its job may still be running
+        $this->artisan('event-requests:match', ['--stuck' => true])->expectsOutputToContain('Matched 3 event request(s); 3 new lead(s)')->assertSuccessful();
+        foreach ([$stuck, $stuckAgain, $neverRan] as $done) {
+            $this->assertSame(['Photo One'], $this->recipients($done));
+            $this->assertSame(EventRequestStatus::Open, $done->fresh()->status);
+        }
+        foreach ([$noMatch, $past, $cancelled, $fresh] as $untouched) {
+            $this->assertSame([], $this->recipients($untouched));
+            $this->assertSame($untouched->status, $untouched->fresh()->status);
+        }
+        $this->artisan('event-requests:match', ['--stuck' => true])->expectsOutputToContain('Matched 0 event request(s)')->assertSuccessful();
+
+        $event = collect(app(Schedule::class)->events())->sole(fn ($event) => str_contains($event->command ?? '', 'event-requests:match'));
+        $this->assertStringContainsString('--stuck', $event->command);
+        $this->assertSame('0 * * * *', $event->expression);
+    }
+
+    public function test_one_failing_request_does_not_keep_the_others_stuck(): void
+    {
+        [$bad, $good] = [$this->submit(), $this->submit()];
+        EventRequest::query()->update(['status' => EventRequestStatus::Matching, 'matched_at' => null, 'updated_at' => now()->subHour()]);
+        $this->supplier('Photo One');
+        LeadDistribution::creating(function (LeadDistribution $lead) use ($bad): void {
+            if ($lead->event_request_id === $bad->id) {
+                throw new RuntimeException('Broken on purpose');
+            }
+        });
+
+        $this->artisan('event-requests:match', ['--stuck' => true])
+            ->expectsOutputToContain("Event request {$bad->ulid} could not be matched")
+            ->expectsOutputToContain('Matched 1 event request(s); 1 new lead(s)')->assertFailed();
+        $this->assertSame(EventRequestStatus::Matching, $bad->fresh()->status); // tried again next hour
+        $this->assertSame(['Photo One'], $this->recipients($good));
     }
 
     /** Consent is a NOT NULL column (WP-2.5), so a request without consent cannot exist; the service checks it anyway. */

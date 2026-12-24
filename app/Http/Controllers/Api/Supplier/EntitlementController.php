@@ -41,7 +41,6 @@ class EntitlementController extends Controller
             'features' => [
                 'analytics_level' => $entitlements->value($supplier, 'analytics.level'),
                 'featured_eligible' => $entitlements->allows($supplier, 'featured.eligible'),
-                'inquiries_direct' => $entitlements->allows($supplier, 'inquiries.direct'),
                 'leads_matching' => $entitlements->allows($supplier, 'leads.matching'),
             ],
         ]]);

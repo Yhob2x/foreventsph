@@ -52,7 +52,6 @@ const entitlementsSchema = z.object({
   features: z.object({
     analytics_level: z.string(),
     featured_eligible: z.boolean(),
-    inquiries_direct: z.boolean(),
     leads_matching: z.boolean(),
   }),
 })

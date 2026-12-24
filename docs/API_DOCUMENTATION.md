@@ -392,7 +392,7 @@ All under `/api/v1/supplier/businesses`, `auth:sanctum` + `active` + role `suppl
 | PUT | `/{supplier}/categories` | `categories: [slug]` — 1–5 active slugs, the first is primary | `200 { data: Business }` | 404, 409, 422 |
 | PUT | `/{supplier}/service-areas` | `service_areas: [slug]` — ≥ 1 active province, city or municipality; at most `service_areas.max` (Free 3), checked under a row lock | `200` | 404, 409, 422 `"Your current plan allows up to 3 service areas."` |
 | PUT | `/{supplier}/event-types` | `event_types: [slug]` — 0–20 active slugs | `200` | 404, 409, 422 |
-| GET | `/{supplier}/entitlements` | — | `200 { data: { plan: { code, name }, limits: { service_areas: { max, used }, portfolio_photos: { max, used (visible + hidden_by_plan photos, WP-2.3a) } }, features: { analytics_level, featured_eligible, inquiries_direct, leads_matching } } }` | 404 |
+| GET | `/{supplier}/entitlements` | — | `200 { data: { plan: { code, name }, limits: { service_areas: { max, used }, portfolio_photos: { max, used (visible + hidden_by_plan photos, WP-2.3a) } }, features: { analytics_level, featured_eligible, leads_matching } } }` | 404 |
 
 **Profile fields:** `name` (2–150), `slug` (lowercase-hyphen, unique across suppliers, soft-deleted suppliers and redirects), `tagline` (≤160), `description` (≤5000), `base_location` (slug of an active location), `address_line`, `show_address`, `public_email`, `public_phone` (Philippine number, stored as `+63…`), `facebook_url` / `instagram_url` / `tiktok_url` (https on that site only), `website_url`, `years_in_business` (0–100). Empty strings become `null`. `status`, scores and verification fields are never accepted.
 
@@ -679,7 +679,7 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 | GET | `/admin/matching-settings` | `settings.manage` (super admin) | — | `200` `{ data: { suppliers_per_category, monthly_lead_cap } }` |
 | PUT | `/admin/matching-settings` | `settings.manage` | `suppliers_per_category` (integer 1–50), `monthly_lead_cap` (integer 1–500) | `200` same shape; audited `platform_setting.matching_updated` (before/after numbers) |
 
-- Trigger: `POST /me/event-requests` dispatches the queued `MatchEventRequest` job (unique per request). `php artisan event-requests:match {ulid?}` runs it now for one request or every live one (idempotent).
+- Trigger: `POST /me/event-requests` dispatches the queued `MatchEventRequest` job (unique per request). `php artisan event-requests:match {ulid?}` runs it now for one request or every live one (idempotent). With `--stuck` (hourly, BR-161) it takes only requests whose matching did not finish 15 minutes after the last change: `matching`, or `submitted` and never run. A request that ran and found nobody is left alone. One failing request does not stop the others; the command then exits with 1.
 - States: `submitted` → `matching` → `open` (≥1 lead). No match → back to `submitted` with `matched_at` set, so it stays in the admins' Submitted list (BR-158).
 - Settings (`platform_settings`, OD-15): `lead_max_suppliers_per_category` (5), `lead_monthly_cap_per_supplier` (20, calendar month in Asia/Manila); also read: `matching_require_verified` (true), `lead_budget_tolerance` (1.2).
 - One `lead_distributions` row per (request, supplier), unique; a supplier offering two requested services gets the request once.

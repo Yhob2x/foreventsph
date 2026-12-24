@@ -1266,7 +1266,7 @@ Columns: std, `ulid` UK, `supplier_proposal_id` FK→supplier_proposals **CASCAD
 **Constraints.** CHECK prices ≥ 0. **Soft delete: no.** Plans are deactivated, never deleted (RESTRICT from subscriptions).
 
 #### `subscription_features`: Phase 1
-Columns: std, `feature_key VARCHAR(64)` **UK** (`portfolio.max_photos`, `service_areas.max`, `analytics.level`, `featured.eligible`, `inquiries.direct`, `leads.matching`), `name VARCHAR(100)`, `description VARCHAR(255) N`, `value_type VARCHAR(32)` (`integer`, `boolean`, `enum`), `allowed_values JSON N` (enum options; *JSON justified:* small option list used only for validation), `sort_order`. **Soft delete: no.**
+Columns: std, `feature_key VARCHAR(64)` **UK** (`portfolio.max_photos`, `service_areas.max`, `analytics.level`, `featured.eligible`, `leads.matching`), `name VARCHAR(100)`, `description VARCHAR(255) N`, `value_type VARCHAR(32)` (`integer`, `boolean`, `enum`), `allowed_values JSON N` (enum options; *JSON justified:* small option list used only for validation), `sort_order`. **Soft delete: no.**
 
 #### `subscription_limits`: Phase 1
 Columns: std, `subscription_plan_id` FK **CASCADE**, `subscription_feature_id` FK **RESTRICT**, `value VARCHAR(64)` (typed per `value_type`; the literal `unlimited` is allowed for integer features).

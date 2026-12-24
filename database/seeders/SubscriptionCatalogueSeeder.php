@@ -18,7 +18,6 @@ class SubscriptionCatalogueSeeder extends Seeder
         ['service_areas.max', 'Service areas', 'integer', null],
         ['analytics.level', 'Analytics level', 'enum', ['basic', 'standard', 'advanced']],
         ['featured.eligible', 'Eligible for featured placement', 'boolean', null],
-        ['inquiries.direct', 'Direct inquiries', 'boolean', null],
         ['leads.matching', 'Matched leads', 'boolean', null],
         ['promo.premium_templates', 'Premium promo templates', 'boolean', null],
         ['catalog.max_photos', 'Catalog item photos', 'integer', null],
@@ -30,7 +29,6 @@ class SubscriptionCatalogueSeeder extends Seeder
         'service_areas.max' => '3',
         'analytics.level' => 'basic',
         'featured.eligible' => 'false',
-        'inquiries.direct' => 'true',
         'leads.matching' => 'true',
         'promo.premium_templates' => 'false',
         'catalog.max_photos' => '10',
@@ -44,12 +42,12 @@ class SubscriptionCatalogueSeeder extends Seeder
     public const PAID_PLANS = [
         ['code' => 'pro', 'name' => 'Pro', 'price_monthly' => 199, 'price_annual' => 1990, 'sort_order' => 20, 'limits' => [
             'portfolio.max_photos' => '30', 'service_areas.max' => '10', 'analytics.level' => 'standard',
-            'featured.eligible' => 'false', 'inquiries.direct' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
+            'featured.eligible' => 'false', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
             'catalog.max_photos' => '30', 'team.max_members' => '2',
         ]],
         ['code' => 'premium', 'name' => 'Premium', 'price_monthly' => 399, 'price_annual' => 3990, 'sort_order' => 30, 'limits' => [
             'portfolio.max_photos' => '60', 'service_areas.max' => 'unlimited', 'analytics.level' => 'advanced',
-            'featured.eligible' => 'true', 'inquiries.direct' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
+            'featured.eligible' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
             'catalog.max_photos' => '60', 'team.max_members' => '5',
         ]],
     ];
