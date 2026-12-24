@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Faster pages before launch (branch `optimize-production`)
+
+Measured with made-up volume data (600 suppliers, 14,400 photos, 60,000 appreciations) on a throwaway MySQL 8. What pages show is unchanged.
+
+- **Supplier rankings:** the top list took 17 s without its cache, now 0.8 s; the rankings hub 0.5 s, now 0.2 s. The supplier's own Rankings tab did not finish in 90 s, now 1.5 s. The counting rules are the same.
+- **Supplier list and search** (`GET /api/v1/suppliers`): 256 ms, now 45 ms.
+- **Photos appear sooner.** Home, category, town and supplier pages name their first API requests in the HTML, and Home its first picked photo, so the browser fetches them while the scripts load. The first photos in a row are sent before the ones further down. Main content on a slow phone line (1.6 Mbps): Home 4.4 to 4.0 s, supplier page 3.8 to 3.7 s, category page 4.8 to 4.6 s. On a normal mobile line all three are under the 2.5 s target (Home 2.5 to 2.2 s).
+- `docs/DEPLOYMENT.md` (draft): browser cache for photos, better compression, OPcache and MySQL memory settings.
+- No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - Status documents match the code again
 
 - Documents only. The roadmap overview shows Phase 4 as mostly built, and old Phase 0 and 1 rows show their real result. `HANDOFF.md` no longer calls merged branches unmerged, and its lost launch section (§6) is back with today's open decisions. `IMPLEMENTATION_STATUS.md` is marked as a Phase 0 and 1 record.

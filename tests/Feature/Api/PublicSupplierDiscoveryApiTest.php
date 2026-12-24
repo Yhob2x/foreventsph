@@ -66,6 +66,17 @@ class PublicSupplierDiscoveryApiTest extends TestCase
             ->assertJsonStructure(['data', 'links', 'meta' => ['current_page', 'per_page', 'total']]);
     }
 
+    public function test_pages_keep_the_chosen_order(): void
+    {
+        $views = ['a' => 5, 'b' => 40, 'c' => 20, 'd' => 30, 'e' => 10];
+        foreach ($views as $slug => $count) {
+            $this->makePublicSupplier(['slug' => $slug])->forceFill(['views_30d' => $count])->save();
+        }
+        $page = fn (int $n) => $this->getJson("/api/v1/suppliers?sort=most_viewed&per_page=2&page={$n}")->assertOk()->assertJsonPath('meta.total', 5)->json('data.*.slug');
+
+        $this->assertSame([['b', 'd'], ['c', 'e'], ['a']], [$page(1), $page(2), $page(3)]);
+    }
+
     public function test_public_badges_are_factual_and_the_level_stays_private(): void
     {
         $supplier = $this->makePublicSupplier(['verification_status' => VerificationStatus::Verified, 'completeness_score' => 100,

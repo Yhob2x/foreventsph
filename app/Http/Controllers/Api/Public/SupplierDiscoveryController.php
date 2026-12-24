@@ -114,7 +114,7 @@ class SupplierDiscoveryController extends Controller
 
     private function results(array $filters)
     {
-        $query = Supplier::query()->publiclyEligible()->withPublicCard();
+        $query = Supplier::query()->publiclyEligible();
 
         // Category details need exactly one category (WP-2.12, §6).
         $parsed = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
@@ -157,6 +157,11 @@ class SupplierDiscoveryController extends Controller
                 ->orderByDesc('last_activity_at')->orderBy('name');
         }
 
-        return PublicSupplierResource::collection($query->paginate((int) ($filters['per_page'] ?? 12))->withQueryString());
+        // The page is chosen first and the card counts are read for its suppliers only: in one query, MySQL counted
+        // the photos, saves and views of every match before it kept the first 12.
+        $page = $query->paginate((int) ($filters['per_page'] ?? 12), ['suppliers.id'])->withQueryString();
+        $cards = Supplier::query()->whereKey($page->modelKeys())->withPublicCard()->get()->keyBy('id');
+
+        return PublicSupplierResource::collection($page->setCollection($page->getCollection()->map(fn (Supplier $s) => $cards->get($s->id))->filter()->values()));
     }
 }

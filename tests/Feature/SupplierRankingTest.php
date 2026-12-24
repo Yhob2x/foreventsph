@@ -208,6 +208,20 @@ class SupplierRankingTest extends TestCase
         $this->assertSame([$b->slug, $a->slug], $this->slugs('/rankings/top'));
     }
 
+    public function test_one_account_counts_toward_its_first_20_suppliers_a_week(): void
+    {
+        $suppliers = $this->suppliers(22);
+        $fan = User::factory()->create(['created_at' => now()->subDays(30)]);
+        foreach ($suppliers as $i => $supplier) {
+            DB::table('portfolio_appreciations')->insert(['user_id' => $fan->id, 'portfolio_item_id' => $this->publicPhoto($supplier)->id, 'created_at' => now()->subMinutes(60 - $i), 'updated_at' => now()]);
+        }
+        // The week before has its own 20.
+        DB::table('portfolio_appreciations')->insert(['user_id' => $fan->id, 'portfolio_item_id' => $this->publicPhoto($suppliers[21])->id, 'created_at' => now()->subWeek(), 'updated_at' => now()]);
+
+        $counted = app(SupplierRankingService::class)->counted(now()->subDays(90))->pluck('supplier_id')->sort()->values()->all();
+        $this->assertSame([...array_map(fn ($s) => $s->id, array_slice($suppliers, 0, 20)), $suppliers[21]->id], $counted);
+    }
+
     public function test_suspended_and_deleting_accounts_are_not_counted(): void
     {
         [$a] = $this->suppliers(5);

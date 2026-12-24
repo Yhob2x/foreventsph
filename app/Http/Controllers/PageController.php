@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CategoryPresentation;
 use App\Enums\PortfolioItemType;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
@@ -15,6 +16,7 @@ use App\Models\SupplierSlugRedirect;
 use App\Services\Rankings\MonthlyRankingService;
 use App\Services\Rankings\SupplierRankingService;
 use App\Services\Suppliers\ShareCardService;
+use App\Support\Media\ImageSrcset;
 use App\Support\ShareCards\CardCanvas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +28,8 @@ use Inertia\Response;
  * Public and signed-in pages (ADR-0007). Pages load their data from /api/v1 in the browser (hybrid loading);
  * these actions only check that the page exists and render its meta tags for search engines and link previews.
  * The public pages reuse the API's show actions, so they 404 exactly when the API does.
+ * `preload` names the API requests a page starts with, written exactly as the page asks for them (resources/js/lib),
+ * so the browser sends them while the scripts still load.
  */
 class PageController extends Controller
 {
@@ -39,19 +43,28 @@ class PageController extends Controller
         return redirect()->route((string) $request->route()->getName(), ['supplier' => $supplier->slug, ...$request->query()], 301);
     }
 
-    public function home(): Response
+    public function home(Request $request): Response
     {
         // Last month's "Best of the month" link, only once it is published.
         $ranking = MonthlyRanking::query()->where('month', MonthlyRankingService::previousMonth())->whereNotNull('published_at')->first(['month', 'title']);
 
-        // Whether "Best of foreventsPh" has anything to show, by the feed's own rule: its place is held only then.
-        $hasPicks = PortfolioItem::query()->whereNotNull('curated_at')->where('item_type', PortfolioItemType::Image)->publiclyVisible()->exists();
+        // The first photo of "Best of foreventsPh", by the feed's own rule: the row's place is held only when there is one.
+        $pick = PortfolioItem::query()->whereNotNull('curated_at')->where('item_type', PortfolioItemType::Image)->publiclyVisible()
+            ->with('mediaAsset')->orderByDesc('curated_at')->orderByDesc('id')->first();
+        $hasPicks = $pick !== null;
+        // A filter or another view starts with other requests.
+        $plain = $request->query() === [];
 
         return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check(), 'hasPicks' => $hasPicks])->withViewData('meta', [
             'title' => 'foreventsPh | Event suppliers in City of Kabankalan',
             'description' => 'Discover event suppliers, portfolios, services and packages in City of Kabankalan, Negros Occidental.',
             'url' => url('/'),
-        ]);
+        ])->withViewData('firstPhoto', $plain ? ImageSrcset::from($pick?->mediaAsset?->variants) : null)->withViewData('preload', ! $plain ? [] : array_values(array_filter([
+            $hasPicks ? '/api/v1/portfolio?curated=1&per_page=12' : null,
+            // A signed-in visitor's feed waits for their topics.
+            auth()->check() ? null : '/api/v1/portfolio?per_page=24',
+            '/api/v1/categories',
+        ])));
     }
 
     public function about(): Response
@@ -71,7 +84,9 @@ class PageController extends Controller
             'title' => "{$data['name']} event suppliers | foreventsPh",
             'description' => 'Browse published '.mb_strtolower($data['name']).' suppliers and portfolios in City of Kabankalan.',
             'url' => url('/categories/'.rawurlencode($category->slug)),
-        ]);
+            // Menu and catalog categories open on Suppliers, not on the photos (category.tsx).
+        ])->withViewData('preload', $request->query() !== [] || in_array($category->presentation, [CategoryPresentation::Menu, CategoryPresentation::Catalog], true)
+            ? [] : ['/api/v1/portfolio?category='.rawurlencode($category->slug).'&per_page=24']);
     }
 
     public function location(Request $request, Location $location): Response
@@ -82,7 +97,7 @@ class PageController extends Controller
             'title' => "Event suppliers in {$data['name']} | foreventsPh",
             'description' => "Browse published event suppliers serving {$data['name']}.",
             'url' => url('/locations/'.rawurlencode($location->slug)),
-        ]);
+        ])->withViewData('preload', $request->query() !== [] ? [] : ['/api/v1/portfolio?location='.rawurlencode($location->slug).'&per_page=24']);
     }
 
     public function supplier(Request $request, Supplier $supplier, ShareCardService $cards, SupplierRankingService $rankings): Response
@@ -110,7 +125,7 @@ class PageController extends Controller
             'image_width' => CardCanvas::WIDTH,
             'image_height' => CardCanvas::HEIGHT,
             'image_alt' => "{$data['name']} on foreventsPh",
-        ]);
+        ])->withViewData('preload', ['/api/v1/suppliers/'.rawurlencode($data['slug'])]);
     }
 
     /** The supplier's own profile. A bookmark with an older link name leads to the same business, not to their first one. */

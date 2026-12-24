@@ -243,9 +243,9 @@ export function BestOfRow() {
         </Loading>
       ) : (
         <ScrollRow className="-mr-4 flex snap-x gap-4 pr-4 pb-2 sm:mr-0 sm:gap-6 sm:pr-0">
-          {items.map((item) => (
+          {items.map((item, index) => (
             <div key={item.id} className={tile}>
-              <FeedCard item={item} onOpen={() => setOpenId(item.id)} />
+              <FeedCard item={item} eager={index < 2} first={index < 2} onOpen={() => setOpenId(item.id)} />
             </div>
           ))}
         </ScrollRow>
@@ -275,7 +275,7 @@ export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<Infinit
     <>
       <Updating busy={updating} className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         {/* The first row (5 columns at most) loads at once, the rest when it comes near (UI_UX_GUIDELINES §19). */}
-        {items.map((item, index) => <FeedCard key={item.id} item={item} eager={index < 5} onOpen={() => setOpenId(item.id)} />)}
+        {items.map((item, index) => <FeedCard key={item.id} item={item} eager={index < 5} first={index < 2} onOpen={() => setOpenId(item.id)} />)}
       </Updating>
       {openPhoto >= 0 && !updating && (
         <PhotoViewer

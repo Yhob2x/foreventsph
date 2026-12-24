@@ -98,3 +98,19 @@ test('scripts that never arrive leave the bar and a way to reload', async ({ pag
   await expect(late).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('link', { name: 'reload the page' })).toBeVisible()
 })
+
+// PageController names each page's first API requests in the HTML; a page that asks for another address would load both.
+for (const path of ['/', '/categories/photography', '/locations/kabankalan-city']) {
+  test(`early requests on ${path} are the ones the page uses`, async ({ page }) => {
+    await stubExternal(page)
+    const asked: string[] = []
+    page.on('request', (r) => { if (r.url().includes('/api/v1/')) asked.push(r.url()) })
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+    const early = await page.locator('link[rel="preload"][as="fetch"]').evaluateAll((links) => links.map((l) => (l as HTMLLinkElement).href))
+    expect(early.length).toBeGreaterThan(0)
+    for (const url of early) expect(asked.filter((u) => u === url)).toHaveLength(1)
+    const feeds = asked.filter((u) => u.includes('/portfolio?') && !u.includes('cursor='))
+    expect(feeds.sort()).toEqual(early.filter((u) => u.includes('/portfolio?')).sort())
+  })
+}
