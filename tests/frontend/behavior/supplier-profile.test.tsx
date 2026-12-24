@@ -356,7 +356,7 @@ describe('supplier business profile', () => {
     let fail: (reason: ApiError) => void = () => {}
     auth.fetchMe.mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
     renderRoute('/supplier/test-supplier/plan')
-    expect(await screen.findByText('Loading…')).toBeInTheDocument()
+    expect(await screen.findByText('Loading your business profile…')).toBeInTheDocument()
     expect(screen.queryByText('This account has no business yet.')).not.toBeInTheDocument()
 
     fail(new ApiError({ message: 'Server error.', status: 500, code: 'SERVER_ERROR' }))

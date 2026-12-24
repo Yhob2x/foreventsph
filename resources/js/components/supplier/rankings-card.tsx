@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronDownIcon } from 'dafyn'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
 import { copyToClipboard } from '@/lib/public/share'
@@ -60,8 +61,7 @@ export function RankingsCard({ businessId, slug }: { businessId: string; slug: s
   const query = useQuery({ queryKey: supplierRankingsKey(businessId), queryFn: () => getSupplierRankings(businessId) })
 
   let body
-  if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
-  else if (!query.data) body = <p role="status" className="text-sm text-muted-foreground">Loading your rankings…</p>
+  if (!query.data) body = query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <SkeletonPanel label="Loading your rankings…" lines={6} />
   else {
     const { places, lists, open_inquiries: open } = query.data
     body = (

@@ -4,7 +4,8 @@ import { AdminPage } from '@/components/admin/admin-page'
 import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
+import { EmptyState, Notice } from '@/components/admin/list-states'
+import { SkeletonTable } from '@/components/skeletons'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -118,7 +119,7 @@ export function AdminFeaturedPage() {
       <CreateForm onDone={setDone} />
       <section aria-labelledby="featured-list" className="grid gap-4">
         <h2 id="featured-list" className="text-lg font-semibold">Live and upcoming</h2>
-        {query.isPending && <LoadingRows label="Loading featured places…" rows={3} />}
+        {query.isPending && <SkeletonTable label="Loading featured places…" columns={COLUMNS} rows={3} />}
         {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
         {query.data?.length === 0 && <EmptyState>No featured places are live or scheduled.</EmptyState>}
         {query.data && query.data.length > 0 && (

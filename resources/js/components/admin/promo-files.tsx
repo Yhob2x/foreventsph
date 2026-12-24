@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { BlobImage } from '@/components/admin/promo-picture'
 import { FormAlert } from '@/components/auth/form-alert'
+import { Loading, SkeletonImage } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -59,7 +60,8 @@ export function PromoFiles({ template, onChanged }: Props) {
           hint="Background picture for layouts that use one. Suppliers never get the file."
           picture={template.has_artwork
             ? artwork.data ? <BlobImage blob={artwork.data} alt="Current artwork" className={frame} />
-              : <p className="text-sm text-muted-foreground">{artwork.isError ? 'The artwork could not be loaded.' : 'Loading artwork…'}</p>
+              : artwork.isError ? <p className="text-sm text-muted-foreground">The artwork could not be loaded.</p>
+                : <Loading label="Loading artwork…"><SkeletonImage className="h-40 w-auto rounded-lg" /></Loading>
             : <p className="text-sm text-muted-foreground">No artwork.</p>}
         />
       </div>

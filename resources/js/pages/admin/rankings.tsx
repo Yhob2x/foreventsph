@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
-import { EmptyState, LoadingRows, Notice } from '@/components/admin/list-states'
+import { EmptyState, Notice } from '@/components/admin/list-states'
+import { SkeletonPanel } from '@/components/skeletons'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
@@ -43,8 +44,6 @@ export function AdminRankingsPage() {
   return (
     <AdminPage title="Rankings review" intro="Public rankings count real activity only. Review flagged jumps; leave a business out only after confirming abuse. Every change is audited.">
       <Notice>{done}</Notice>
-      {review.isPending && <LoadingRows label="Loading…" />}
-      {review.isError && <FormAlert error={toApiError(review.error)} onRetry={() => void review.refetch()} />}
 
       <section aria-labelledby="leave-out-heading" className="grid max-w-xl gap-3 rounded-xl border border-border p-4">
         <h2 id="leave-out-heading" className="font-semibold">Leave a business out of rankings</h2>
@@ -52,6 +51,8 @@ export function AdminRankingsPage() {
         <Button className="h-11 w-fit" disabled={!picked} onClick={() => picked && start({ action: 'exclude', ...picked })}>Leave out</Button>
       </section>
 
+      {review.isPending && <><SkeletonPanel label="Loading flagged jumps…" lines={2} /><SkeletonPanel label="Loading businesses left out…" lines={2} /></>}
+      {review.isError && <FormAlert error={toApiError(review.error)} onRetry={() => void review.refetch()} />}
       {review.data && (
         <>
           <section aria-labelledby="flags-heading" className="grid gap-3">

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PortfolioItemType;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\LocationController;
 use App\Models\Location;
 use App\Models\MonthlyRanking;
+use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
@@ -42,7 +44,10 @@ class PageController extends Controller
         // Last month's "Best of the month" link, only once it is published.
         $ranking = MonthlyRanking::query()->where('month', MonthlyRankingService::previousMonth())->whereNotNull('published_at')->first(['month', 'title']);
 
-        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check()])->withViewData('meta', [
+        // Whether "Best of foreventsPh" has anything to show, by the feed's own rule: its place is held only then.
+        $hasPicks = PortfolioItem::query()->whereNotNull('curated_at')->where('item_type', PortfolioItemType::Image)->publiclyVisible()->exists();
+
+        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check(), 'hasPicks' => $hasPicks])->withViewData('meta', [
             'title' => 'foreventsPh | Event suppliers in City of Kabankalan',
             'description' => 'Discover event suppliers, portfolios, services and packages in City of Kabankalan, Negros Occidental.',
             'url' => url('/'),
@@ -62,7 +67,7 @@ class PageController extends Controller
     {
         $data = app(CategoryController::class)->show($category)->resolve($request);
 
-        return Inertia::render('public/category', ['slug' => $category->slug])->withViewData('meta', [
+        return Inertia::render('public/category', ['slug' => $category->slug, 'category' => $data])->withViewData('meta', [
             'title' => "{$data['name']} event suppliers | foreventsPh",
             'description' => 'Browse published '.mb_strtolower($data['name']).' suppliers and portfolios in City of Kabankalan.',
             'url' => url('/categories/'.rawurlencode($category->slug)),
@@ -73,7 +78,7 @@ class PageController extends Controller
     {
         $data = app(LocationController::class)->show($location)->resolve($request);
 
-        return Inertia::render('public/location', ['slug' => $location->slug])->withViewData('meta', [
+        return Inertia::render('public/location', ['slug' => $location->slug, 'location' => $data])->withViewData('meta', [
             'title' => "Event suppliers in {$data['name']} | foreventsPh",
             'description' => "Browse published event suppliers serving {$data['name']}.",
             'url' => url('/locations/'.rawurlencode($location->slug)),

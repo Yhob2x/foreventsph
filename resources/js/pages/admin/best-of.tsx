@@ -1,9 +1,11 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { AdminPage } from '@/components/admin/admin-page'
-import { EmptyState, LoadingRows } from '@/components/admin/list-states'
+import { EmptyState } from '@/components/admin/list-states'
 import { SpotlightSection } from '@/components/admin/spotlight-section'
 import { FormAlert } from '@/components/auth/form-alert'
+import { FadeImage } from '@/components/public/fade-image'
+import { SkeletonPhotos } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
@@ -38,7 +40,7 @@ export function AdminBestOfPage() {
       intro={<>Photos the team picked for the Home page. Picks are never sold and never change the order of the work feed. Add photos from <Link href="/admin/publication-review" className="text-brand-strong underline">Publication review</Link>.</>}
     >
       {remove.isError && <FormAlert error={toApiError(remove.error)} />}
-      {picks.isPending && <LoadingRows label="Loading picks…" />}
+      {picks.isPending && <SkeletonPhotos label="Loading picks…" className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5" />}
       {picks.isError && <FormAlert error={toApiError(picks.error)} onRetry={() => void picks.refetch()} />}
       {picks.isSuccess && items.length === 0 && <EmptyState>No picks yet. Home shows no Best of row until there is one.</EmptyState>}
       {items.length > 0 && (
@@ -46,7 +48,7 @@ export function AdminBestOfPage() {
           {items.map((item) => (
             <li key={item.id} className="text-sm">
               <div className="aspect-[4/3] overflow-hidden rounded bg-muted">
-                <img src={item.image.url} alt={item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`} loading="lazy" decoding="async" className="size-full object-cover" />
+                <FadeImage src={item.image.url} alt={item.alt_text ?? item.caption ?? `Work by ${item.supplier.name}`} loading="lazy" decoding="async" className="size-full object-cover" />
               </div>
               <p className="mt-1.5 truncate font-medium">{item.supplier.name}</p>
               <p id={`pick-${item.id}`} className="truncate text-muted-foreground">{item.caption || 'No caption'}</p>
@@ -58,8 +60,8 @@ export function AdminBestOfPage() {
       {picks.hasNextPage && (
         <div><Button variant="outline" className="h-11" disabled={picks.isFetchingNextPage} onClick={() => void picks.fetchNextPage()}>{picks.isFetchingNextPage ? 'Loading…' : 'Load more'}</Button></div>
       )}
-      {/* Best of is the work of the month and more; the spotlight picks suppliers (recognition audit R-3). */}
-      <div className="border-t border-border pt-8"><SpotlightSection /></div>
+      {/* Best of is the work of the month and more; the spotlight picks suppliers (recognition audit R-3). Hidden until the picks above have their length, so it does not jump. */}
+      <div hidden={picks.isPending} className="border-t border-border pt-8"><SpotlightSection /></div>
     </AdminPage>
   )
 }

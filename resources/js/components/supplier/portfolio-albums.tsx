@@ -5,6 +5,7 @@ import { fieldClass } from '@/components/supplier/field-class'
 import { AlbumCreditsDialog } from '@/components/supplier/album-credits-dialog'
 import { AlbumPhotoPicker } from '@/components/supplier/album-photo-picker'
 import { SectionCard } from '@/components/supplier/section-card'
+import { SkeletonRows } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -99,7 +100,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
       <div className="mb-4">
         <Button type="button" className="h-11" onClick={() => open(null)}>New album</Button>
       </div>
-      {albumsQuery.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading albums…</p> : !albumsQuery.data ? <FormAlert error={toApiError(albumsQuery.error)} onRetry={() => void albumsQuery.refetch()} /> : albums.length === 0 ? (
+      {albumsQuery.isPending ? <SkeletonRows label="Loading albums…" rows={2} action /> : !albumsQuery.data ? <FormAlert error={toApiError(albumsQuery.error)} onRetry={() => void albumsQuery.refetch()} /> : albums.length === 0 ? (
         <p className="text-sm text-muted-foreground">No albums yet. Photos without an album show under “More work”.</p>
       ) : (
         <ul aria-label="Albums" className="grid gap-3">

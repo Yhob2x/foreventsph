@@ -1,7 +1,8 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { Loading, SkeletonCards, SkeletonText, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { ProposalEditor } from '@/components/supplier/proposal-editor'
@@ -10,10 +11,10 @@ import { useActiveBusiness } from '@/hooks/use-active-business'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
+import { keepPreviousOf } from '@/lib/keep-previous'
 import { declineLead, getLead, getLeads, LEAD_DECLINE_REASONS, leadsKey, type LeadDeclineReason, type SupplierLead } from '@/lib/supplier/api'
 import { PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
 import { confirmDiscard, UnsavedContext } from '@/lib/unsaved'
-import { LoadingRows } from '@/components/admin/list-states'
 
 const STATUS_LABEL: Record<SupplierLead['status'], string> = {
   delivered: 'New',
@@ -65,7 +66,7 @@ export function SupplierLeadsPage() {
     queryKey: [...leadsKey(active?.id ?? ''), { status, page }],
     queryFn: () => getLeads(active!.id, { status, page }),
     enabled: !!active?.id,
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOf(leadsKey(active?.id ?? '')),
   })
   const detail = useQuery({
     queryKey: [...leadsKey(active?.id ?? ''), 'detail', selectedId],
@@ -111,11 +112,10 @@ export function SupplierLeadsPage() {
   }
 
   if (!active) return <AddBusiness />
-  if (list.isPending) return <div className="px-4 py-8 sm:px-6"><LoadingRows label="Loading leads…" /></div>
-  if (!list.data) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
 
-  const leads = list.data.data
-  const { current_page: current, last_page: last } = list.data.meta
+  const leads = list.data?.data ?? []
+  const { current_page: current, last_page: last } = list.data?.meta ?? { current_page: 1, last_page: 1 }
+  const updating = list.isPlaceholderData
   const lead = detail.data ?? listed
 
   return (
@@ -129,7 +129,7 @@ export function SupplierLeadsPage() {
             <p className="mt-1 text-sm text-muted-foreground">You own more than one business. When they offer the same service, only one of them gets each event request.</p>
           )}
         </div>
-        <span className="text-sm text-muted-foreground">{list.data.meta.total} total</span>
+        {list.data && !updating && <span className="text-sm text-muted-foreground">{list.data.meta.total} total</span>}
       </div>
 
       <div role="group" aria-label="Filter by status" className="mt-6 flex flex-wrap gap-2">
@@ -141,7 +141,11 @@ export function SupplierLeadsPage() {
       </div>
 
       {/* Opening the last new lead empties the "New" list; the open lead must stay, and so must the reason one did not open. */}
-      {leads.length === 0 && !lead && !selectedId ? (
+      {!list.data && list.isError ? (
+        <div className="mt-6"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
+      ) : !list.data || (updating && leads.length === 0 && !lead) ? (
+        <div className="mt-6"><SkeletonCards label="Loading leads…" className="lg:grid-cols-2" action={false} /></div>
+      ) : leads.length === 0 && !lead && !selectedId ? (
         <div className="mt-6 rounded-lg border border-border p-5 sm:p-6">
           <h3 className="text-lg font-medium">{filter === 'all' ? 'No leads yet' : `No ${STATUS_LABEL[filter].toLowerCase()} leads`}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -151,6 +155,7 @@ export function SupplierLeadsPage() {
         </div>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <Updating busy={updating}>
           <ul className="grid content-start gap-3" aria-label="Leads">
             {leads.map((item) => (
               <li key={item.id}>
@@ -166,11 +171,12 @@ export function SupplierLeadsPage() {
               </li>
             ))}
           </ul>
+          </Updating>
 
           <section ref={detailBox} tabIndex={-1} aria-label="Lead details" className="scroll-mt-20 rounded-lg outline-none border border-border p-5">
             {!lead ? (
               detail.isError ? <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />
-                : selectedId ? <p role="status" className="text-sm text-muted-foreground">Loading lead…</p>
+                : selectedId ? <Loading label="Loading lead…"><div className="skeleton h-7 w-3/5 rounded" /><SkeletonText lines={6} className="mt-4 gap-3" /></Loading>
                   : <p className="text-sm text-muted-foreground">Select a lead to see the event details.</p>
             ) : (
               <>

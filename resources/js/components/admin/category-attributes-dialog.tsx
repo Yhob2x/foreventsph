@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { controlClass } from '@/components/admin/control-class'
 import { FormAlert } from '@/components/auth/form-alert'
 import { StatusBadge } from '@/components/admin/status-badge'
+import { SkeletonRows } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiError } from '@/lib/api'
@@ -144,7 +145,7 @@ export function CategoryAttributesDialog({ category, onClose }: { category: { sl
             What suppliers in this category can state on their profile, albums, services and packages. Up to 3 business or album details can be filters. Details are never deleted; deactivate them instead.
           </DialogDescription>
         </DialogHeader>
-        {query.isPending && <p role="status" className="text-muted-foreground">Loading details…</p>}
+        {query.isPending && <SkeletonRows label="Loading details…" action />}
         {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
         {query.isSuccess && (
           query.data.length === 0

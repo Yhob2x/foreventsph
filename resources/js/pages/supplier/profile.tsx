@@ -8,6 +8,7 @@ import { InfoRow, Masonry, ProfileLayout, ProfileNav } from '@/components/profil
 import { tabClass } from '@/components/profile/tab-class'
 import { ProfileChecklist } from '@/components/profile/profile-checklist'
 import { PublishCard } from '@/components/supplier/publish-card'
+import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { AttributesSection } from '@/components/supplier/attributes-section'
 import { BusinessSwitcher } from '@/components/supplier/business-switcher'
@@ -18,10 +19,12 @@ import { useNewCounts } from '@/components/supplier/new-counts'
 import { ImagesSection } from '@/components/supplier/images-section'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SelectionSection } from '@/components/supplier/selection-section'
+import { SkeletonPhotos, SkeletonProfile } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
+import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
@@ -114,6 +117,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
     if (params.has('edit')) setParams({}, { replace: true })
   }
   const [imagesOpen, setImagesOpen] = useState(false)
+  const { isPending: meLoading } = useMe()
   // The share card dialog: for one work, or for the whole profile (no photo).
   const [sharing, setSharing] = useState<{ photo?: string } | null>(null)
 
@@ -135,8 +139,9 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
     if (wrongSlug) router.visit(`/supplier/${wrongSlug}`, { replace: true })
   }, [wrongSlug])
 
-  if (!active) return <AddBusiness />
-  if (wrongSlug) return null
+  const loading = <SkeletonProfile label="Loading your business profile…" compact={!!outlet} />
+  if (!active) return meLoading ? loading : <AddBusiness />
+  if (wrongSlug) return loading
 
   const failed = [business, categories, eventTypes, places].find((q) => q.isError && !q.data)
   // A tab still works on its own when the profile header cannot load.
@@ -148,7 +153,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       </div>
     )
   if (!business.data || !categories.data || !eventTypes.data || !places.data)
-    return <p role="status" aria-live="polite" className="px-4 py-8 text-muted-foreground sm:px-6">Loading your business profile…</p>
+    return loading
 
   const data: Business = business.data
   const edit = (anchor: string) => setEditAt(anchor)
@@ -276,7 +281,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
             <div className="mb-6 empty:hidden"><PublishCard business={data} variant={noPhotos ? 'outline' : undefined} /></div>
             <h2 className="sr-only">Your portfolio</h2>
             {portfolio.isPending ? (
-              <p role="status" className="text-muted-foreground">Loading your photos…</p>
+              <SkeletonPhotos label="Loading your photos…" />
             ) : !portfolio.data ? (
               <FormAlert error={toApiError(portfolio.error)} onRetry={() => void portfolio.refetch()} />
             ) : items.length === 0 ? (
@@ -296,7 +301,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
                     const image = item.image.card ?? item.image.thumb
                     return image ? (
                       <div key={item.id} className="group relative overflow-hidden rounded bg-muted">
-                        <img src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full transition-transform duration-200 ease-out group-hover:scale-[1.02] motion-reduce:transition-none" />
+                        <FadeImage key={image.url} src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full group-hover:scale-[1.02]" />
                         <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-200 ease-out group-hover:bg-black/15 motion-reduce:transition-none" />
                         {published && isPublicPhoto(item) && (
                           <button type="button" aria-label={`Share ${item.caption || 'this work'}`} onClick={() => setSharing({ photo: item.id })} className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">

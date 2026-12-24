@@ -9,6 +9,7 @@ import { PromoCaption } from '@/components/supplier/promo/promo-caption'
 import { PromoDiscount } from '@/components/supplier/promo/promo-discount'
 import { PremiumPanel } from '@/components/supplier/promo/premium'
 import { PromoPreview, ShapePicker } from '@/components/supplier/promo/promo-preview'
+import { Loading, SkeletonImage, SkeletonText } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -75,7 +76,7 @@ export function PromoEditor({ designId, templateId, shape, ...props }: EditorPro
     return (
       <div className="grid justify-items-start gap-4">
         {designId ? back('My designs', toDesigns) : back('Templates', () => go({}))}
-        {source.isError ? <FormAlert error={toApiError(source.error)} onRetry={() => void source.refetch()} /> : <p role="status" className="text-muted-foreground">Opening the editor…</p>}
+        {source.isError ? <FormAlert error={toApiError(source.error)} onRetry={() => void source.refetch()} /> : <div className="w-full"><Loading label="Opening the editor…" className="grid gap-6 xl:grid-cols-2"><SkeletonImage className="aspect-square rounded-lg" /><SkeletonText lines={8} className="content-start gap-4" /></Loading></div>}
       </div>
     )
   }

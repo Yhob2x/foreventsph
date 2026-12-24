@@ -6,6 +6,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { SignInAlert } from '@/components/moderation/sign-in-alert'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { TermsCheckbox } from '@/components/auth/terms-checkbox'
+import { SkeletonForm } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -60,9 +61,13 @@ export function SupplierInvitePage({ token }: { token: string }) {
   const switchAccount = useSignOut(`/supplier/invite/${token}`)
 
   if (invite.isPending || me.isPending) {
-    return <AuthPage title="Team invite"><p role="status" className="text-muted-foreground">Loading your invite…</p></AuthPage>
+    return <AuthPage title="Team invite"><SkeletonForm label="Loading your invite…" fields={1} /></AuthPage>
   }
-  if (invite.isError || !invite.data.usable) {
+  const failed = invite.isError ? toApiError(invite.error) : null
+  if (failed && failed.status !== 404) {
+    return <AuthPage title="Team invite"><FormAlert error={failed} onRetry={() => void invite.refetch()} /></AuthPage>
+  }
+  if (!invite.data?.usable) {
     return (
       <AuthPage title="This invite link no longer works">
         <p className="text-muted-foreground">It may have expired, been used already or been cancelled. Ask the business owner for a new link.</p>

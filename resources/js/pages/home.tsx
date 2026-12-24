@@ -4,6 +4,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { CategoryChip } from '@/components/public/category-chip'
 import { ScrollRow } from '@/components/public/scroll-row'
 import { BestOfRow, DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
+import { Loading, SkeletonButton } from '@/components/skeletons'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
@@ -28,9 +29,9 @@ function useServiceAreaName() {
 
 /** Home: Behance-style grid of real portfolio work with endless scroll (ADR-0005, UI_UX_GUIDELINES §9, WP-2.2c). */
 /** Last month's published "Best of the month", sent by the server (PageController::home). */
-type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean }
+type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean; /** Whether "Best of foreventsPh" has picks: its place is held while they load, and never without any. */ hasPicks?: boolean }
 
-export function HomePage({ bestOfMonth, signedIn = false }: HomeProps) {
+export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: HomeProps) {
   const area = useServiceAreaName()
   usePublicSeo('', `Discover local event suppliers, explore their portfolios, and compare services for your celebration in ${area}.`)
   const state = useDiscoveryState()
@@ -43,6 +44,8 @@ export function HomePage({ bestOfMonth, signedIn = false }: HomeProps) {
   // For a signed-in user the plain feed waits for the account, so it is not loaded twice for people with topics.
   const feed = useWorkFeed(state, forYou ? interests : [], !plain || !signedIn || !meLoading)
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
+  // "For you" comes first for people with topics, so the row waits for a signed-in visitor's account too.
+  const chipsLoading = categories.isPending || (signedIn && meLoading)
   const withWork = categories.data?.filter((c) => c.published_supplier_count > 0) ?? []
 
   return (
@@ -57,7 +60,11 @@ export function HomePage({ bestOfMonth, signedIn = false }: HomeProps) {
 
       <DiscoveryLayout state={state}>
         <div className="flex items-start gap-2 pb-4 sm:pb-6">
-          {withWork.length > 0 && (
+          {chipsLoading ? (
+            <Loading label="Loading categories…" className="flex gap-2 overflow-hidden py-1 pl-1">
+              {[0, 1, 2, 3, 4, 5].map((i) => <SkeletonButton key={i} className={i === 0 ? 'w-14' : 'w-32 rounded-md'} />)}
+            </Loading>
+          ) : withWork.length > 0 && (
             <ScrollRow as="nav" label="Filter by category" className="-mr-4 flex gap-2 py-1 pr-4 pl-1 sm:mr-0 sm:pr-0">
               {interests.length > 0 && view === 'work' && (
                 <Link href={href({ category: '', feed: '', q: '', location: '', event: '', max_price: '', verified: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
@@ -74,7 +81,7 @@ export function HomePage({ bestOfMonth, signedIn = false }: HomeProps) {
               ))}
             </ScrollRow>
           )}
-          {categories.isError && <FormAlert error={toApiError(categories.error)} onRetry={() => void categories.refetch()} />}
+          {categories.isError && !categories.data && <FormAlert error={toApiError(categories.error)} onRetry={() => void categories.refetch()} />}
         </div>
 
         {view === 'suppliers' ? (
@@ -88,7 +95,7 @@ export function HomePage({ bestOfMonth, signedIn = false }: HomeProps) {
                 <Link href="/rankings" className="ml-2 inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold hover:border-foreground">Supplier rankings</Link>
               </p>
             )}
-            {!category && !q && activeFilters === 0 && !workSort && <BestOfRow />}
+            {!category && !q && activeFilters === 0 && !workSort && hasPicks && <BestOfRow />}
             <section aria-labelledby="feed-heading" className="pb-16">
               <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
                 <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : q || activeFilters > 0 ? 'Matching work' : 'Latest work'}</h2>

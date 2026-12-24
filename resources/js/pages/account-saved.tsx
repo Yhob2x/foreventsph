@@ -8,24 +8,24 @@ import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { LoadingRows } from '@/components/admin/list-states'
+import { SkeletonSuppliers } from '@/components/skeletons'
 
 /** The signed-in user's saved suppliers, newest first (M16, WP-2.2). */
 export function AccountSavedPage() {
   usePageTitle('Saved suppliers')
-  const { data: me } = useMe()
+  const { data: me, isPending } = useMe()
   const { favorites, isLoading, error, refetch, toggle } = useFavorites()
   const [note, setNote] = useState('')
 
-  if (!me) return <MeStatus />
+  if (!me && !isPending) return <MeStatus />
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Saved</h1>
       <p className="mt-2 text-muted-foreground">Suppliers you saved. Only you can see this list.</p>
       <p role="status" className="mt-2 text-sm text-destructive">{note}</p>
-      {isLoading ? (
-        <div className="mt-8"><LoadingRows label="Loading your saved suppliers…" /></div>
+      {!me || isLoading ? (
+        <div className="mt-8"><SkeletonSuppliers label="Loading your saved suppliers…" /></div>
       ) : error && favorites.length === 0 ? (
         <div className="mt-8"><FormAlert error={toApiError(error)} onRetry={refetch} /></div>
       ) : favorites.length === 0 ? (

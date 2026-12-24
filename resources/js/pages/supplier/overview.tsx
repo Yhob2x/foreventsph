@@ -8,12 +8,14 @@ import { PublishCard } from '@/components/supplier/publish-card'
 import { DecisionCard } from '@/components/moderation/decision-card'
 import { DailyTrend } from '@/components/supplier/stats/daily-trend'
 import { InquiriesByPackage, TopWork } from '@/components/supplier/stats/plan-insights'
+import { Loading, SkeletonDashboard, SkeletonPanel, SkeletonRows, SkeletonText, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useBusinessSaved, useEntitlements } from '@/hooks/use-business'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
+import { keepPreviousOf } from '@/lib/keep-previous'
 import { resendVerificationEmail } from '@/lib/auth/api'
 import { askBusinessReview } from '@/lib/supplier/api'
 import { getSupplierStats, statsCsvUrl, type SupplierStats } from '@/lib/supplier/stats-api'
@@ -59,12 +61,13 @@ function PerformanceSection({ businessId, periods, billing }: { businessId: stri
     queryKey: ['supplier', 'businesses', businessId, 'stats', chosen],
     queryFn: () => getSupplierStats(businessId, chosen).catch((error: unknown) =>
       chosen !== 30 && toApiError(error).status === 422 ? getSupplierStats(businessId, 30) : Promise.reject(error)),
+    placeholderData: keepPreviousOf(['supplier', 'businesses', businessId, 'stats']),
   })
   const days = query.data?.days ?? chosen
+  const pressed = query.isPlaceholderData ? chosen : days
 
   let body
-  if (query.isPending) body = <p role="status" className="text-sm text-muted-foreground">Loading your numbers…</p>
-  else if (query.isError) body = <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
+  if (!query.data) body = query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <SkeletonDashboard label="Loading your numbers…" />
   else {
     const { current, saves, appreciations, response_rate: responseRate, daily, level } = query.data
     const previous = query.data.previous ?? undefined
@@ -144,7 +147,7 @@ function PerformanceSection({ businessId, periods, billing }: { businessId: stri
         {periods.length > 1 && (
           <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
             {periods.map((value) => (
-              <Button key={value} type="button" size="lg" variant={value === days ? 'default' : 'outline'} aria-pressed={value === days} onClick={() => setDays(value)}>
+              <Button key={value} type="button" size="lg" variant={value === pressed ? 'default' : 'outline'} aria-pressed={value === pressed} onClick={() => setDays(value)}>
                 {PERIOD_LABEL[value] ?? `${value} days`}
               </Button>
             ))}
@@ -152,7 +155,7 @@ function PerformanceSection({ businessId, periods, billing }: { businessId: stri
         )}
       </div>
       <p className="mt-1 text-sm text-muted-foreground">Views and Messenger opens are counted once per visitor per day. Your own visits are not counted.</p>
-      <div className="mt-3">{body}</div>
+      <Updating busy={query.isPlaceholderData} className="mt-3">{body}</Updating>
     </section>
   )
 }
@@ -163,11 +166,11 @@ function NextStepsSection({ businessId, slug }: { businessId: string; slug: stri
   const entitlements = useEntitlements(businessId)
   const { inquiries, leads } = useNewCounts(businessId)
   const queries = [business, entitlements, inquiries, leads]
-  const failed = queries.find((query) => query.isError)
+  const failed = queries.find((query) => query.isError && !query.data)
 
   let body
   if (failed) body = <FormAlert error={toApiError(failed.error)} onRetry={() => queries.forEach((query) => { if (query.isError) void query.refetch() })} />
-  else if (!business.data || !entitlements.data || !inquiries.data || !leads.data) body = <p role="status" className="text-sm text-muted-foreground">Checking what needs your attention…</p>
+  else if (!business.data || !entitlements.data || !inquiries.data || !leads.data) body = <SkeletonRows label="Checking what needs your attention…" boxed={false} />
   else {
     const steps = nextSteps(business.data, {
       inquiries: inquiries.data.meta.total, leads: leads.data.meta.total, photos: entitlements.data.limits.portfolio_photos.used,
@@ -223,7 +226,8 @@ function Decisions({ businessId }: { businessId: string }) {
 
 /** The current plan and how much of each limit is used (M26). */
 function PlanSection({ businessId }: { businessId: string }) {
-  const { data } = useEntitlements(businessId)
+  const { data, isPending } = useEntitlements(businessId)
+  if (isPending) return <div className="mt-10"><SkeletonPanel label="Loading your plan…" lines={2} /></div>
   if (!data) return null
   const limits = [
     { label: 'Photos and videos', ...data.limits.portfolio_photos },
@@ -287,9 +291,9 @@ function RecognitionSummary({ businessId, slug }: { businessId: string; slug: st
   const points = useQuery({ queryKey: pointsKey(businessId), queryFn: () => getPoints(businessId) })
   const best = rankings.data?.places.reduce<(typeof rankings.data.places)[number] | undefined>((top, place) => (!top || place.rank < top.rank ? place : top), undefined)
   const stats = [
-    { label: 'Level', value: recognition.data?.level.name },
-    { label: 'Best rank', value: rankings.data && (best ? `#${best.rank} in ${best.title}` : 'Not in a top 10 yet') },
-    { label: 'Points this week', value: points.data && String(points.data.this_week) },
+    { label: 'Level', query: recognition, value: recognition.data?.level.name },
+    { label: 'Best rank', query: rankings, value: rankings.data && (best ? `#${best.rank} in ${best.title}` : 'Not in a top 10 yet') },
+    { label: 'Points this week', query: points, value: points.data && String(points.data.this_week) },
   ]
   return (
     <section aria-labelledby="recognition-summary-heading" className="mt-10">
@@ -303,7 +307,7 @@ function RecognitionSummary({ businessId, slug }: { businessId: string; slug: st
         {stats.map((stat) => (
           <div key={stat.label} className="min-w-0">
             <dt className="text-sm text-muted-foreground">{stat.label}</dt>
-            <dd className="font-semibold">{stat.value ?? '…'}</dd>
+            <dd className="font-semibold">{stat.value ?? (stat.query.isError ? 'Not available' : <Loading label={`Loading ${stat.label.toLowerCase()}…`}><SkeletonText className="w-24 py-0.5" /></Loading>)}</dd>
           </div>
         ))}
       </dl>

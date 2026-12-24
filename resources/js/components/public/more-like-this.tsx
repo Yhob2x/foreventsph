@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { FadeImage } from '@/components/public/fade-image'
-import { ThumbRowSkeleton } from '@/components/public/skeletons'
+import { SkeletonThumbs } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { feedItems, getFeed } from '@/lib/public/feed'
@@ -19,7 +19,7 @@ export function MoreLikeThis({ category, excludeSlug }: { category: string; excl
   })
   const items = feedItems(query.data?.pages)
 
-  if (query.isPending) return <ThumbRowSkeleton />
+  if (query.isPending) return <SkeletonThumbs />
   if (query.isError && !query.data) {
     return (
       <div className="flex flex-wrap items-center gap-3">

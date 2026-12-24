@@ -10,7 +10,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import type { AppNotification } from '@/lib/public/notifications'
 import { listNotifications, notificationsKey } from '@/lib/public/notifications'
-import { LoadingRows } from '@/components/admin/list-states'
+import { SkeletonRows, Updating } from '@/components/skeletons'
 
 const formatWhen = (value: string | null) =>
   value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : null
@@ -18,7 +18,7 @@ const formatWhen = (value: string | null) =>
 /** The signed-in user's in-app notifications, newest first, 20 a page (WP-2.7). */
 export function AccountNotificationsPage() {
   usePageTitle('Notifications')
-  const { data: me } = useMe()
+  const { data: me, isPending } = useMe()
   const [page, setPage] = useState(1)
   const list = useQuery({
     queryKey: [...notificationsKey, page],
@@ -28,7 +28,7 @@ export function AccountNotificationsPage() {
   })
   const markRead = useMarkRead()
 
-  if (!me) return <MeStatus />
+  if (!me && !isPending) return <MeStatus />
 
   const result = list.data
 
@@ -46,14 +46,16 @@ export function AccountNotificationsPage() {
       {list.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} /></div>
       ) : !result ? (
-        <div className="mt-8"><LoadingRows label="Loading your notifications…" /></div>
+        <div className="mt-8"><SkeletonRows label="Loading your notifications…" rows={5} action boxed={false} /></div>
       ) : result.data.length === 0 ? (
         <p className="mt-8 rounded-lg bg-muted p-8 text-center">You have no notifications yet.</p>
       ) : (
         <>
+          <Updating busy={list.isPlaceholderData}>
           <ul className="mt-8 divide-y divide-border border-y border-border">
             {result.data.map((item) => <NotificationRow key={item.id} item={item} onRead={() => markRead.mutate(item.id)} />)}
           </ul>
+          </Updating>
           {result.meta.last_page > 1 && (
             <nav aria-label="Notification pages" className="mt-6 flex items-center justify-between gap-4">
               <Button variant="outline" className="h-11 px-5" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>

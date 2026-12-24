@@ -130,8 +130,8 @@ describe('Recognition tab', () => {
     vi.mocked(recognitionApi.getRecognition).mockResolvedValue(elite)
     renderRoute('/supplier/test-supplier/recognition')
     const shares = await screen.findByRole('region', { name: 'Your shares' })
+    expect(await within(shares).findByText(/When people open a link you shared/)).toBeInTheDocument()
     expect(within(shares).queryByText(/brought/)).not.toBeInTheDocument()
-    expect(within(shares).getByText(/When people open a link you shared/)).toBeInTheDocument()
   })
 })
 

@@ -43,5 +43,15 @@
     </head>
     <body>
         <x-inertia::app />
+        {{-- The bar every page has, until the scripts draw the page (app.css hides it then); the message is for scripts that never arrive. --}}
+        <div class="boot">
+            <div aria-hidden="true" class="h-16 border-b border-border">
+                @unless ($area)
+                    <div class="mx-auto flex h-full max-w-[1600px] items-center px-4 text-xl font-bold tracking-tight sm:px-6 lg:px-8"><span>forevents<span class="text-brand-strong">Ph</span></span></div>
+                @endunless
+            </div>
+            <p class="boot-late px-4 py-16 text-center text-muted-foreground">This is taking longer than usual. Check your connection, then <a href="" class="font-semibold text-brand-strong underline">reload the page</a>.</p>
+            <noscript><p class="px-4 text-center">foreventsPh needs JavaScript. Turn it on in your browser, then reload the page.</p></noscript>
+        </div>
     </body>
 </html>

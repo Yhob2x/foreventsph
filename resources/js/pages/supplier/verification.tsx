@@ -6,6 +6,7 @@ import { AddBusiness } from '@/components/supplier/add-business'
 import { fieldClass } from '@/components/supplier/field-class'
 import { PublishSteps } from '@/components/supplier/publish-card'
 import { SectionCard } from '@/components/supplier/section-card'
+import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -124,11 +125,11 @@ export function SupplierVerificationPage() {
       <SectionCard id="publication-review" title="Go live" description="An admin reviews your profile before it appears in search. This is separate from the Verified badge below.">
         <p className="mb-3 text-sm">Status: <strong>{businessStatusLabel(active.status)}</strong></p>
         {canSubmitForReview(active.status) ? (
-          profile ? <PublishSteps business={profile} /> : <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+          profile ? <PublishSteps business={profile} /> : <SkeletonPanel label="Loading…" />
         ) : <p className="text-sm text-muted-foreground">{PUBLICATION_NOTE[active.status]}</p>}
       </SectionCard>
 
-      {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading verification…</p> : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <>
+      {query.isPending ? <SkeletonPanel label="Loading verification…" /> : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <>
       <SectionCard id="verification-status" title="Verification status" description="Verification confirms business activity only. It is not a quality guarantee or identity check.">
         <p className="text-sm">
           <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[status] ?? 'bg-muted text-muted-foreground'}`}>

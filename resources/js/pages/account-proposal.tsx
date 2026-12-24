@@ -6,6 +6,7 @@ import { MeStatus } from '@/components/auth/me-status'
 import { NOT_A_BOOKING } from '@/components/public/contact-consent-dialog'
 import { ProposalActions } from '@/components/public/proposal-comparison'
 import { MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
+import { Loading, SkeletonAvatar, SkeletonButton, SkeletonText } from '@/components/skeletons'
 import { useContactActions } from '@/components/public/use-contact-actions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -39,7 +40,20 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
   })
 
   if (me === null) return <MeStatus />
-  if (proposal.isPending) return <p role="status" className="mx-auto max-w-4xl px-4 py-16 text-muted-foreground">Loading proposal…</p>
+  if (proposal.isPending) {
+    return (
+      <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
+        <Loading label="Loading proposal…">
+          <SkeletonText className="mt-3 w-40" />
+          <div className="skeleton mt-10 h-9 w-2/3 rounded" />
+          <div className="mt-6 flex items-center gap-3 rounded-lg border border-border p-4"><SkeletonAvatar className="size-12" /><SkeletonText className="w-40" /></div>
+          <SkeletonText lines={3} className="mt-6 gap-1" />
+          <SkeletonText lines={5} className="mt-6 gap-4 border-y border-border py-4" />
+          <SkeletonButton className="mt-6 w-44" />
+        </Loading>
+      </section>
+    )
+  }
   if (!proposal.data) {
     return (
       <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
