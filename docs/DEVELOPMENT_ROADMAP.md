@@ -37,7 +37,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | **2 Customer and supplier workflows** | Customer accounts, favorites, event-request capture, inquiry management, notifications, supplier dashboard | **Code complete 2026-12-23** (all work packages below, including those added on 2026-12-23 and 2026-12-24, done in code; WP-2.9 QA done). Owner real-data check and OD-11 privacy sign-off pending. Inquiry messages (WP-2.6) done in code. Not built: email notifications (OD-16) | E2E customer flows; privacy review |
 | **3 Lead generation** | Matching, lead inbox, proposals, comparison, analytics | **Code complete** (WP-3.1–WP-3.6 done in code 2026-12-23; owner started Phase 3 before the Phase 2 owner check, owner override). Exit gate: code complete; owner real-data check + lead-quality review pending | Matching correctness and fairness tests; lead-quality metrics reviewed |
 | **4 Monetization** | Paid plans, plan editor, subscriptions, payments (manual first), featured placements; lead credits only if validated | **Mostly built** (validation gate waived by the owner 2026-12-23): WP-4.1, WP-4.2 and WP-4.4 done in code; WP-4.3 payment gateway not started; WP-4.5 deferred; WP-4.6 partly done. Prices and plans approved 2026-12-25 (OD-04, OD-05); WP-4.7 to WP-4.9 carry them out. Owner check and terms (OD-11) pending | §20.4 validation gate waived; pricing and terms approved; payment idempotency tests |
-| **5 Growth** | SEO landing pages, planning guides, reviews, PWA, expansion **within Negros only** | Not started, except the installable app (WP-5.3, moved forward by the owner) | Per-feature approval; per-area validation gate |
+| **5 Growth** | SEO landing pages, planning guides, reviews, PWA, expansion **within Negros only** | WP-5.2, WP-5.4 and WP-5.5 built in code, waiting for real content and visitors; the installable app (WP-5.3) is done; reviews not started | Per-feature approval; per-area validation gate |
 | **6 Event planner** (owner request 2026-12-25, ahead of phase 5) | Private event plans, published plans with admin review, "Use this plan"; weddings first | **Code complete**; owner check passed 2026-12-25 (ADR-0008) | No open critical or high audit findings; owner real-data check |
 
 ---
@@ -154,10 +154,10 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP | Work package | Modules | Status | Depends on |
 |---|---|---|---|---|
 | WP-5.1 | Reviews, responses, reports | M30 | Not started | OD-14 |
-| WP-5.2 | SEO landing pages and event-planning guides (Negros content only) | M31 | Not started | OD-08, real content |
+| WP-5.2 | SEO landing pages and event-planning guides (Negros content only) | M31 | Done in code and tests on local branch `wp-5.2`; not merged. Needs guide texts from the owner; owner check `progress/HANDOFF.md` step 0z24 | OD-08, real content |
 | WP-5.3 | PWA improvements | M32 | Partly moved forward 2026-12-20 (owner): installable app (manifest, icons, app-shell service worker) is done, and the offline bar and offline page are done in WP-9.3 (2026-12-25). Push stays here | — |
-| WP-5.4 | Advanced analytics and reports | M25, M33 | Not started | — |
-| WP-5.5 | **Expansion within Negros**: activate further Negros cities/municipalities one at a time after each passes the validation gate. Expansion beyond Negros is out of scope. | M13 | Not started | §20.4 gate, OD-19 |
+| WP-5.4 | Advanced analytics and reports | M25, M33 | Done in code and tests on local branch `wp-5.2`; not merged. Figures need real visitors; owner check step 0z25 | — |
+| WP-5.5 | **Expansion within Negros**: activate further Negros cities/municipalities one at a time after each passes the validation gate. Expansion beyond Negros is out of scope. | M13 | Done in code and tests on local branch `wp-5.2`; not merged. No town opened: order is OD-19; owner check step 0z26 | §20.4 gate, OD-19 |
 
 ---
 

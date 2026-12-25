@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Town pages and guides, market report, opening more towns (WP-5.2, WP-5.4, WP-5.5)
+
+Design: `docs/superpowers/specs/2026-12-25-growth-pages-and-reports-design.md`.
+
+- **A page for each service in a town**, for example "Photography in City of Kabankalan". A town page links to its services with the number of businesses. Search engines get such a page from 3 businesses on (setting `landing_min_businesses`, Q-07), and a town page from 1.
+- **Event guides:** admins write them under **Guides**, with a preview, and publish them when ready. A guide ends with real suppliers for its service, town and event type. The public Guides link shows only while a guide is published. foreventsPh brings no guide of its own.
+- **Market report** for admins: this period next to the one before, what became of event requests, and which services and towns people ask for without enough businesses. Super admins can download it.
+- **Opening another town:** the Locations page shows how far the agreed figures are and which closed towns people search for. Opening one asks for a reason and a clear confirmation, kept in the audit log. No town was opened.
+- Public texts name the town while one is open, and say Negros once there are more.
+- Migration `2026_12_30_100000_create_event_guides_table` only adds a table.
+
 ## 2026-12-25 - Featured weeks (WP-4.9)
 
 Design: `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. Plan: `docs/superpowers/plans/2026-12-25-wp-4.9-featured-weeks.md`. Owner decision: OD-07.

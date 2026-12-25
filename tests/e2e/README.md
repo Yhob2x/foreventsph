@@ -20,4 +20,5 @@ Run from the repository root: `npm run build` (skip it while `npm run dev` runs)
 - `search.pw.ts` covers E2E-24 (WP-9.8): a misspelled search, suggestions, nothing found on a slow network, and an admin teaching a word.
 - `pro-tools.pw.ts` covers E2E-25 (WP-4.8) with a `trial-{project}` business.
 - `featured-week.pw.ts` covers E2E-26 (WP-4.9) with a `weeks-{project}` business on Pro that has a week running now, in a category no other test uses.
+- `growth.pw.ts` covers E2E-27 (WP-5.2, WP-5.4, WP-5.5): a guide from draft to public and deleted again, a service in a town, the market report and the gate for another town. It opens no town.
 - Add new flows to the existing spec files (`<flow>.pw.ts`); do not add one script per work package.

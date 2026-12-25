@@ -338,6 +338,9 @@
 | BR-369 | Only the customer who sent an inquiry about a full package starts the event from it, after reading that the organizer sees and changes everything in the plan. An inquiry sent from a plan uses that plan, and only its owner can let the organizer in. | [C] | Service | 8 |
 | BR-370 | The customer owns the plan. The owner of the organizer's business is an administrator of it until the customer removes them or they leave. A plan has one organizer. | [C] | Service | 8 |
 | BR-371 | Starting an event is not a booking or a payment, and the page says so. | [C] | UI | 8 |
+| BR-377 | The page of one service in one town exists for open towns and active categories. Search engines may index it from the number of public businesses in `landing_min_businesses` (3), and a town page from 1. | [R] US-M31-01, Q-07 | Controller | 5 |
+| BR-378 | Guides are written by admins, start as drafts and are plain text. No guide or its content is generated or seeded. | [R] | Service, UI | 5 |
+| BR-379 | Opening another city or municipality needs a written reason, a confirmation of costs and review time, and an extra confirmation while the §20.4 figures are not reached. All of it is audited. | [R] BR-046, §20.4 | Validation, Service | 5 |
 | BR-372 | Comparing a plan with full packages changes and sends nothing. Without a stated price it shows no total. | [C] owner 2026-12-25 | UI | 8 |
 
 ---
@@ -345,6 +348,7 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.8.0 | 2026-12-25 | BR-377 to BR-379 town pages, guides and opening towns (WP-5.2, WP-5.5) |
 | 0.7.0 | 2026-12-25 | BR-376 featured weeks; BR-252, BR-255 and BR-256 changed (OD-07, WP-4.9) |
 | 0.6.0 | 2026-12-25 | BR-176 messages on an offer (WP-8.3) |
 | 0.5.0 | 2026-12-25 | BR-162 to BR-168 open jobs (owner request, WP-8.1); BR-150 and BR-180 name applications |
