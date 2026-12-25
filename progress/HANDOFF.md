@@ -4,6 +4,38 @@ _Last updated 2026-12-26: **Customer reviews (WP-5.1) are parked: the owner deci
 
 Read this first, then `CLAUDE.md` (especially working rules 7–10). The governing documents are `MASTER_BLUEPRINT.md`, `docs/UI_UX_GUIDELINES.md`, `docs/adr/` and `docs/DEVELOPMENT_ROADMAP.md`. Product scope is unchanged: Kabankalan City first, then Negros only.
 
+## Start here: next work (2026-12-26)
+
+**State.** Every work package that needs no owner decision is built and on `main`. Nothing is deployed. The next step is a check or a decision by the owner, not a new feature (CLAUDE.md rule 10).
+
+**Do these in order:**
+
+1. **Owner: bring the local app up to date.** Back up the database, then run `git pull`, `php artisan migrate`, `npm run build` and `composer dev`. Some §5 steps also name a seeder; run it when you reach that step.
+2. **Owner: prove the main loop with real data** (§5 steps 0n and 0q to 0v): a real customer request, matching, lead, offer, accepted offer, shared contact. No run with real data has been reported yet. The checks 0z2 to 0z27 come after it.
+3. **Agent: fix what those checks find.** One branch per round, with a test for each fix.
+4. **Owner: decide the points below.** The recommended order is the order of the table.
+
+| Owner decision | Unlocks | What the agent builds then |
+|---|---|---|
+| OD-16 mail provider | WP-2.7, email part | Real delivery for admin password resets, email address checks and admin messages; then which notices also go by email. The provider's keys go only in `.env` |
+| OD-09 hosting and OD-01 domain | Launch (§6) | Production setup: queue worker, cron, HTTPS, storage, backups. Search engines stay blocked until launch |
+| OD-11 lawyer and privacy contact | WP-1.11, WP-4.6 | The approved Terms, Privacy and consent texts replace the drafts; Contact shows the privacy contact |
+| OD-12 monitoring | Launch (§6) | Error and uptime alerts |
+| OD-13 logo | KI-005 | Final logo, favicon and app icons |
+| OD-06 payment gateway | WP-4.3 | Online payment. Not needed to launch: payments are confirmed by hand now |
+| OD-19 order of towns | Opening a second town | Nothing: an admin opens it in Locations once Kabankalan works with real users |
+
+The owner also writes the event guides (admin, Guides); never invent them.
+
+**Do not build:** customer reviews (WP-5.1, parked, OD-14), lead credits (WP-4.5, deferred), push notifications (WP-5.3, after launch).
+
+**Rules for the agent that continues:**
+
+- Work in your own worktree on a new branch from `main`; other worktrees belong to other sessions. Copy `vendor`, do not link it.
+- Before asking to merge: `php artisan test`, `vendor/bin/pint --test`, `npm test`, `npm run typecheck`, `npm run lint`, then `npm run build` and the whole `npm run test:e2e` in one run. Update the documents of CLAUDE.md rule 9.
+- Merging and pushing need the owner's yes for each change set. After a push, check GitHub Actions.
+- Never run migrations on the owner's database; try them on a separate one.
+
 ## Monolith migration (2026-12-22, on `main`)
 
 The owner approved converting the two apps into one traditional Laravel app (ADR-0007): app at the repo root, React pages through Inertia, hybrid data loading, no SSR. Commits: stage 0 `94dfbd3` (ADR), stages 1–4 `9bfd3f9` (Laravel at root, pages through Inertia, server-side guards and meta tags), stage 5 `58c30b8` (Fortify sign-in, 2FA, password reset), stage 6 `3292f56` (PWA from Laravel), stage 7 `8b52429` (Playwright against the real app), stage 8 (old `foreventsph-frontend/` removed, CORS/`FRONTEND_URL` retired, docs).
@@ -17,10 +49,7 @@ The owner approved converting the two apps into one traditional Laravel app (ADR
 
 **Goal:** ship the Phase 1 MVP for Kabankalan City as fast as possible, without over-engineering (owner, 2026-12-20). Phase 1 = suppliers sign up with Google, build a portfolio-first profile, get verified and published by an admin; guests discover them by category/location and send an inquiry; the supplier sees it in their inbox. No payments, no bookings, Negros only.
 
-**Now (2026-12-25):** Phase 1 is signed off (2026-12-20). Phases 2 and 3 are code complete. Phase 4 is mostly built: plans, manual payments and featured placements are done, the payment gateway (WP-4.3) is not started. Everything is on `main`; nothing is deployed. Two things are open:
-
-1. **Owner checks with real data (§5).** Only WP-2.1 and WP-6.1 have passed. The owner's local database holds no event requests yet, so the Phase 3 loop (request, matching, lead, proposal, contact) is not proven with real data (rule 10): run steps 0n and 0q to 0v first.
-2. **Owner decisions before launch (§6).**
+**Now:** see "Start here" above. Phase 1 is signed off (2026-12-20).
 
 Status per work package is in `docs/DEVELOPMENT_ROADMAP.md`. Plain admins sign in with a password; super admins also with a code from an authenticator app (WP-9.6, owner decision 2026-12-25).
 
