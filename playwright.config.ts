@@ -11,6 +11,9 @@ export default defineConfig({
   // One single-process PHP server answers every test, so more workers only make requests wait for each other.
   // Do not raise this to match the CPU count (8 workers: 31 timeouts on a 24-core machine).
   workers: 2,
+  // Twice the defaults: requests wait for each other on that one server, and on a busy computer a page can need more than 5 seconds.
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   // CI also writes playwright-report/, which the workflow uploads when a test fails, and names each failed test on the run page.
   reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   globalSetup: './tests/e2e/support/global-setup.ts',
