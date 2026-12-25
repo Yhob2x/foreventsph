@@ -31,7 +31,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
 import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
-import { businessStatusLabel, missingItems, missingItemTab } from '@/lib/supplier/status'
+import { businessStatusLabel, canSubmitForReview, missingItems, missingItemTab } from '@/lib/supplier/status'
 import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
@@ -165,6 +165,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const published = data.status === 'published'
   // The server refuses every change, so do not offer any (OfflineBanner and the view-only note say why).
   const locked = data.status === 'suspended' || !!active.read_only
+  // Until it is submitted the Go live card holds every step, so no other list or card asks for more.
+  const goingLive = canSubmitForReview(data.status)
   // These tabs only hold forms and edit buttons, so they are switched off as a whole.
   const TabBox = locked && (tab === 'photos' || tab === 'services') ? 'fieldset' : 'div'
   // The empty Work state has its own primary "Add photos"; keep one primary button on screen.
@@ -219,7 +221,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           </>
         )}
       </div>
-      {!locked && data.verification_status !== 'verified' && data.verification_status !== 'pending' && (
+      {!locked && !goingLive && data.verification_status !== 'verified' && data.verification_status !== 'pending' && (
         <section aria-labelledby="verify-card" className="mt-6 rounded-lg border border-border p-5">
           <ShieldCheckIcon aria-hidden="true" className="size-8 text-brand" />
           <h2 id="verify-card" className="mt-3 font-semibold">Get the Verified badge</h2>
@@ -337,7 +339,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       </ProfileLayout>
 
       {/* Only on the profile itself: over a work tab it would cover the forms and buttons (the Dashboard lists the next steps). */}
-      {!outlet && !locked && <div className="px-4 pb-8 empty:hidden sm:px-6 lg:p-0"><ProfileChecklist
+      {!outlet && !locked && !goingLive && <div className="px-4 pb-8 empty:hidden sm:px-6 lg:p-0"><ProfileChecklist
         completeness={{ ...data.completeness, missing: missingItems(data) }}
         onItem={(key) => {
           const to = missingItemTab(data, key)

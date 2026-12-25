@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - One list for a new supplier (WP-9.9)
+
+- **Until a profile is submitted, the Go live card holds every step:** what is needed (email address, category, service area, Facebook Page) with a tick for each finished one, and what is good to have (3 photos, a description, a logo). It is the same list on the Work tab, the Dashboard and Verification.
+- The verified email address is now one of the steps, with "Send a new link" in place. The server always asked for it, but the card did not say so.
+- The profile checklist, the Verified card and "What's next" about the profile come back after submitting. Waiting customers always show.
+- "What's next" asks for photos once, not twice.
+- No migration.
+
 ## 2026-12-25 - Town pages and guides, market report, opening more towns (WP-5.2, WP-5.4, WP-5.5)
 
 Design: `docs/superpowers/specs/2026-12-25-growth-pages-and-reports-design.md`.

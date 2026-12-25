@@ -1,11 +1,12 @@
 import { Link } from '@inertiajs/react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRightIcon } from 'dafyn'
 import { useEffect, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { useNewCounts } from '@/components/supplier/new-counts'
 import { ProWindow } from '@/components/supplier/pro-window'
 import { PublishCard } from '@/components/supplier/publish-card'
+import { ResendLink } from '@/components/supplier/resend-link'
 import { DecisionCard } from '@/components/moderation/decision-card'
 import { DailyTrend } from '@/components/supplier/stats/daily-trend'
 import { InquiriesByPackage, TopWork } from '@/components/supplier/stats/plan-insights'
@@ -16,14 +17,13 @@ import { useBusiness, useBusinessSaved, useEntitlements } from '@/hooks/use-busi
 import { useMe } from '@/hooks/use-me'
 import { toApiError } from '@/lib/api'
 import { keepPreviousOf } from '@/lib/keep-previous'
-import { resendVerificationEmail } from '@/lib/auth/api'
 import { askBusinessReview } from '@/lib/supplier/api'
 import { getSupplierStats, statsCsvUrl, type SupplierStats } from '@/lib/supplier/stats-api'
 import { getPoints, pointsKey } from '@/lib/supplier/points-api'
 import { getSupplierRankings, supplierRankingsKey } from '@/lib/supplier/rankings-api'
 import { getRecognition, recognitionKey } from '@/lib/supplier/recognition-api'
 import { billingKey, fetchBilling, markProWindow, pesoExact, planDifferences, STATS_DAYS, type Billing } from '@/lib/supplier/billing'
-import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
+import { businessStatusLabel, canSubmitForReview, nextSteps } from '@/lib/supplier/status'
 
 const INQUIRY_STATUS: [keyof SupplierStats['current']['inquiries'], string][] = [
   ['new', 'new'],
@@ -180,6 +180,8 @@ function NextStepsSection({ businessId, slug }: { businessId: string; slug: stri
       inquiries: inquiries.data.meta.total, leads: leads.data.meta.total,
       inquiryMessages: inquiries.data.meta.unread_messages ?? 0, leadMessages: leads.data.meta.unread_messages ?? 0, photos: entitlements.data.limits.portfolio_photos.used,
     })
+    // Before it is online the Go live card is the only list.
+    if (steps.length === 0 && canSubmitForReview(business.data.status)) return null
     body = steps.length === 0 ? <p className="text-sm text-muted-foreground">Nothing is waiting for you. New inquiries and leads appear here.</p> : (
       <ul className="divide-y divide-border border-y border-border">
         {steps.map((step) => {
@@ -347,7 +349,6 @@ export function SupplierOverviewPage() {
   // The business chosen in the profile (slug or ?business=), not simply the first one.
   const { active: business } = useActiveBusiness()
 
-  const resend = useMutation({ mutationFn: () => resendVerificationEmail() })
   const billing = useQuery({ queryKey: billingKey(business?.id ?? ''), queryFn: () => fetchBilling(business!.id), enabled: !!business })
   const level = billing.data?.plans.find((plan) => plan.is_current)?.limits.analytics_level
 
@@ -355,7 +356,8 @@ export function SupplierOverviewPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
-      {!me.email_verified && (
+      {/* The Go live card has this as its first step. */}
+      {!me.email_verified && !(business?.role === 'owner' && canSubmitForReview(business.status)) && (
         <section aria-labelledby="verify-heading" className="mb-8 rounded-md border border-border bg-muted px-4 py-4">
           <h2 id="verify-heading" className="font-medium">
             Verify your email address
@@ -363,27 +365,7 @@ export function SupplierOverviewPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             We sent a link to {me.email}. Verify it so customers&apos; inquiries can reach you.
           </p>
-          {resend.isSuccess ? (
-            <p role="status" className="mt-3 text-sm">
-              {resend.data}
-            </p>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="mt-3 h-11"
-              disabled={resend.isPending}
-              onClick={() => resend.mutate()}
-            >
-              {resend.isPending ? 'Sending…' : 'Send a new link'}
-            </Button>
-          )}
-          {resend.isError && (
-            <div className="mt-3">
-              <FormAlert error={toApiError(resend.error)} />
-            </div>
-          )}
+          <ResendLink />
         </section>
       )}
 

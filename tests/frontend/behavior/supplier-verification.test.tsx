@@ -145,6 +145,7 @@ describe('supplier business verification', () => {
   })
 
   it('allows a business to enter the publication queue independently of verification', async () => {
+    auth.fetchMe.mockResolvedValue(createMe({ email_verified: true }))
     vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness({
       facebook_url: 'https://facebook.com/testpage',
       categories: [{ slug: 'catering', name: 'Catering', is_primary: true, is_active: true, presentation: 'menu' }],

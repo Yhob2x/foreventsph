@@ -47,7 +47,7 @@ const plural = (count: number, one: string, many: string) => `${count.toLocaleSt
 /** What is missing and this member can add: the Facebook Page is the owner's (BR-030). */
 export const missingItems = ({ role, completeness }: Business) => completeness.missing.filter((item) => role === 'owner' || item.key !== 'contact')
 
-/** What the supplier can do now, most urgent first. Built from recorded data only. Submitting a draft is the dashboard's Go live card. */
+/** What the supplier can do now, most urgent first. Built from recorded data only. Until it is submitted, everything about the profile is in the Go live card (PublishSteps). */
 export function nextSteps(business: Business, counts: { inquiries: number; leads: number; photos: number; /** Older inquiries and leads with an unread message. */ inquiryMessages?: number; leadMessages?: number }): NextStep[] {
   // A suspended business cannot be edited or write to customers (BR-049), so no step would work. OfflineBanner says so, with the reason.
   if (business.status === 'suspended') return []
@@ -57,8 +57,11 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
   if (counts.leads > 0) steps.push({ key: 'leads', title: plural(counts.leads, 'new lead', 'new leads'), text: 'Customers planning an event that fits your services.', tab: '/leads' })
   if (counts.leadMessages) steps.push({ key: 'lead-messages', title: `New messages on ${plural(counts.leadMessages, 'lead', 'leads')}`, text: 'A customer asked about your offer.', tab: '/leads' })
 
+  if (canSubmitForReview(business.status)) return steps
+
   const { score } = business.completeness
-  const missing = missingItems(business)
+  // Without any photo the step above already asks for them.
+  const missing = missingItems(business).filter((item) => counts.photos > 0 || item.key !== 'photos')
   if (counts.photos === 0) steps.push({ key: 'photos', title: 'Add photos of your work', text: 'Customers choose suppliers by their photos.', tab: '/photos' })
   if (missing.length > 0) steps.push({
     key: 'profile', title: score < 100 ? `Complete your profile (${score}% done)` : missing[0].label, tab: missingItemTab(business, missing[0].key),

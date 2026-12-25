@@ -123,4 +123,4 @@ After the first round, an independent reviewer used the app as six people at 360
 | R8 | Medium | After a supplier's answer the inquiry still says "Seen by supplier" | Partly: "New message" while unread. Afterwards the status is the supplier's own mark, which is a product rule |
 | R9 | Low | Phones: no line that says what the site is | Fixed |
 | R10 | Low | Row actions cut off at 1024 px, brand name in capitals, squeezed notifications, raw data in the audit log | Fixed |
-| R11 | Low | A new supplier sees several next steps at once (Go live, What's next, checklist, verification) | Open: worth its own small design task |
+| R11 | Low | A new supplier sees several next steps at once (Go live, What's next, checklist, verification) | Fixed in WP-9.9: one list until the profile is submitted |

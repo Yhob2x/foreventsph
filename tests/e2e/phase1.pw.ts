@@ -686,6 +686,15 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await page.getByRole('button', { name: 'Continue to my profile' }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
 
+  // One list says what is left; the checklist and the Verified card wait until it is submitted (WP-9.9).
+  const golive = page.getByRole('region', { name: 'Go live' })
+  await expect(golive.getByText('Needed: 2 of 4 done')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Profile checklist' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Get the Verified badge' })).toHaveCount(0)
+  await page.goto(`${base}/dashboard`)
+  await expect(golive.getByRole('link', { name: 'Add at least 3 photos of your work' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: "What's next" })).toHaveCount(0)
+
   // The review page names what is missing and opens the right section.
   await page.goto(`${base}/verification`)
   await expect(page.getByRole('button', { name: 'Submit for review' })).toBeDisabled()

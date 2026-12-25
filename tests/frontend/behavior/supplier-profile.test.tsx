@@ -86,6 +86,7 @@ describe('supplier business profile', () => {
 
   it('shows the Behance-style profile with the checklist, add rows and empty work state', async () => {
     const user = userEvent.setup()
+    supplier.getBusiness.mockResolvedValue(createBusiness({ status: 'pending_review' }))
     renderRoute('/supplier/profile')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Test Supplier' })).toBeInTheDocument()
@@ -367,7 +368,7 @@ describe('supplier business profile', () => {
   })
 
   it('tells an editor that only the owner can send documents for the badge', async () => {
-    supplier.getBusiness.mockResolvedValue(createBusiness({ role: 'editor' }))
+    supplier.getBusiness.mockResolvedValue(createBusiness({ status: 'pending_review', role: 'editor' }))
     renderRoute('/supplier/test-supplier')
     expect(await screen.findByText('Only the owner can send documents.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Start verification' })).not.toBeInTheDocument()
@@ -468,7 +469,7 @@ describe('supplier business profile', () => {
   })
 
   it('does not say "1 left" in the checklist once the profile is complete', async () => {
-    supplier.getBusiness.mockResolvedValue(createBusiness({ completeness: { score: 100, missing: [{ key: 'attributes', label: 'Add details for Catering' }] } }))
+    supplier.getBusiness.mockResolvedValue(createBusiness({ status: 'published', completeness: { score: 100, missing: [{ key: 'attributes', label: 'Add details for Catering' }] } }))
     renderRoute('/supplier/test-supplier')
     expect(await screen.findByText('Profile complete. 1 optional detail left')).toBeInTheDocument()
   })

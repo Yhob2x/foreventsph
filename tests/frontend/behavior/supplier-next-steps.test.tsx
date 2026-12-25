@@ -9,7 +9,7 @@ import { createBusiness, createEntitlements } from '../fixtures/business'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
-vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
+vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn(), resendVerificationEmail: vi.fn() }))
 vi.mock('@/lib/supplier/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supplier/api')>()), getBusiness: vi.fn(), getEntitlements: vi.fn(), getInquiries: vi.fn(), getLeads: vi.fn(),
 }))
@@ -42,6 +42,7 @@ beforeEach(() => {
 
 describe('supplier next steps', () => {
   it('puts waiting customers first, then the profile, and shows the plan limits', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ status: 'published' }))
     renderRoute('/supplier/test-supplier/dashboard')
     const section = await screen.findByRole('region', { name: "What's next" })
     const links = await within(section).findAllByRole('link')
@@ -67,7 +68,19 @@ describe('supplier next steps', () => {
     const card = await screen.findByRole('region', { name: 'Go live' })
     expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
     expect(screen.getAllByRole('button', { name: 'Submit for review' })).toHaveLength(1)
-    expect(nextSteps(createBusiness({ status: 'draft' }), none).map((step) => step.key)).not.toContain('publish')
+  })
+
+  it('keeps every step of a profile that is not online in the Go live card, and lists only waiting customers beside it', () => {
+    for (const status of ['draft', 'rejected']) {
+      expect(nextSteps(createBusiness({ status }), { ...none, photos: 0 })).toEqual([])
+      expect(nextSteps(createBusiness({ status }), { ...none, inquiries: 1 }).map((step) => step.key)).toEqual(['inquiries'])
+    }
+  })
+
+  it('asks for photos once', () => {
+    const missing = [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }, { key: 'logo', label: 'Add your logo' }]
+    const steps = nextSteps(createBusiness({ status: 'published', verification_status: 'verified', completeness: { score: 60, missing } }), { ...none, photos: 0 })
+    expect(steps.map((step) => step.text)).toEqual(['Customers choose suppliers by their photos.', 'Next: Add your logo.'])
   })
 
   it('tells an editor what only the owner can do, without a link to a form they cannot send', () => {
@@ -101,17 +114,17 @@ describe('supplier next steps', () => {
 
   it('does not send an editor to add the Facebook Page', () => {
     const missing = [{ key: 'contact', label: 'Add your Facebook Page link' }, { key: 'logo', label: 'Add your logo' }]
-    const next = (role: 'owner' | 'editor', items = missing) => nextSteps(createBusiness({ role, completeness: { score: 90, missing: items } }), none).find((step) => step.key === 'profile')?.text
+    const next = (role: 'owner' | 'editor', items = missing) => nextSteps(createBusiness({ status: 'published', role, completeness: { score: 90, missing: items } }), none).find((step) => step.key === 'profile')?.text
     expect(next('owner')).toBe('Next: Add your Facebook Page link.')
     expect(next('editor')).toBe('Next: Add your logo.')
     expect(next('editor', missing.slice(0, 1))).toBeUndefined()
   })
 
   it('points a missing photos or offering item to its tab, and leaves submitting to the Go live card', () => {
-    const steps = nextSteps(createBusiness({ completeness: { score: 60, missing: [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }] } }), none)
+    const steps = nextSteps(createBusiness({ status: 'published', completeness: { score: 60, missing: [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }] } }), none)
     expect(steps.find((step) => step.key === 'profile')?.tab).toBe('/photos')
     expect(steps.map((step) => step.key)).not.toContain('publish')
-    expect(nextSteps(createBusiness({ completeness: { score: 90, missing: [{ key: 'offerings', label: 'Add at least one service or package' }] } }), none)
+    expect(nextSteps(createBusiness({ status: 'published', completeness: { score: 90, missing: [{ key: 'offerings', label: 'Add at least one service or package' }] } }), none)
       .find((step) => step.key === 'profile')?.tab).toBe('/services')
   })
 })
@@ -137,7 +150,34 @@ describe('go live card', () => {
     renderRoute('/supplier/test-supplier')
     const card = await screen.findByRole('region', { name: 'Go live' })
     expect(within(card).getByRole('link', { name: 'Choose a category' })).toHaveAttribute('href', '/supplier/test-supplier?edit=categories')
+    expect(within(card).getByText('Needed: 1 of 4 done')).toBeInTheDocument()
+    // One list: no checklist and no Verified card beside it.
+    expect(screen.queryByRole('heading', { name: 'Profile checklist' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Get the Verified badge' })).not.toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+  })
+
+  it('has the email address as a step, because the server refuses to submit without it', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ email_verified: false }))
+    vi.mocked(authApi.resendVerificationEmail).mockResolvedValue('A new link is on its way.')
+    api.getBusiness.mockResolvedValue(createBusiness({ ...ready, completeness: { score: 80, missing: [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }] } }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/dashboard')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+    // Said once: no banner above the card.
+    expect(screen.getAllByRole('button', { name: 'Send a new link' })).toHaveLength(1)
+    await user.click(within(card).getByRole('button', { name: 'Send a new link' }))
+    expect(await within(card).findByRole('status')).toHaveTextContent('A new link is on its way.')
+    expect(within(card).getByRole('link', { name: 'Add at least 3 photos of your work' })).toHaveAttribute('href', '/supplier/test-supplier/photos')
+  })
+
+  it('shows the checklist and the Verified card again once it is submitted', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ ...ready, status: 'pending_review' }))
+    renderRoute('/supplier/test-supplier')
+    expect(await screen.findByRole('heading', { name: 'Profile checklist' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Get the Verified badge' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Go live' })).not.toBeInTheDocument()
   })
 
   it('is not shown for a published profile', async () => {
@@ -177,6 +217,7 @@ describe('tab badges', () => {
   })
 
   it('shows no badge when nothing is new', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ status: 'published' }))
     api.getInquiries.mockResolvedValue(page(0))
     renderRoute('/supplier/test-supplier/dashboard')
     // The next steps appear once both counts have loaded.

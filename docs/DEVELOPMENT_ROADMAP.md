@@ -189,6 +189,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.6 | Second sign-in step for super admins: authenticator app codes and recovery codes | M08 | **Done (2026-12-25)**; owner check open (`progress/HANDOFF.md` step 0z18) | WP-9.5 |
 | WP-9.7 | Last small audit items: no leads to a business nobody can answer for, contact details written in words, unchecked guest contacts, open services in copied plans | M18, M21, M34 | **Done (2026-12-25)**; owner check open (`progress/HANDOFF.md` step 0z19) | WP-9.6 |
 | WP-9.8 | Search that understands and helps: spelling, suggestions, alternatives, fair order, search words and search report for admins | M02, M25 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z20) | WP-9.5 |
+| WP-9.9 | One list of steps for a new supplier until the profile is submitted, with the email address in it (audit item R11) | M09, M20 | Done in code and tests on local branch `wp-9.9`; not merged. Owner check `progress/HANDOFF.md` step 0z27 | WP-9.8 |
 
 ---
 

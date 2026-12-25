@@ -1,7 +1,11 @@
 import { Link } from '@inertiajs/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { CheckIcon } from 'dafyn'
+import { useId, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { ResendLink } from '@/components/supplier/resend-link'
 import { Button } from '@/components/ui/button'
+import { useMe } from '@/hooks/use-me'
 import { toast } from '@/lib/toast'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey, type Business } from '@/lib/supplier/api'
@@ -9,11 +13,12 @@ import { canSubmitForReview } from '@/lib/supplier/status'
 import { submitBusinessForReview } from '@/lib/supplier/verification-api'
 
 /**
- * What is still missing for publication, then "Submit for review". The server checks the same three
- * (SupplierVerificationService::submitForPublication); listing them saves failed attempts.
+ * Every step until the profile is online, in one list (WP-9.9), then "Submit for review". The required ones are what the
+ * server checks (SupplierVerificationService::submitForPublication); listing them saves failed attempts.
  */
 export function PublishSteps({ business, variant }: { business: Business; variant?: 'outline' }) {
   const client = useQueryClient()
+  const { data: me } = useMe()
   const owner = business.role === 'owner'
   const publish = useMutation({
     mutationFn: () => submitBusinessForReview(business.id),
@@ -24,33 +29,58 @@ export function PublishSteps({ business, variant }: { business: Business; varian
       void client.invalidateQueries({ queryKey: businessKey(business.id) })
     },
   })
-  const required = [
-    !business.categories.some((category) => category.is_active) && { section: 'categories', label: 'Choose a category' },
-    !business.service_areas.some((area) => area.is_active && !area.hidden_by_plan) && { section: 'service-areas', label: 'Choose a service area' },
-    !business.facebook_url && { section: 'contact', label: owner ? 'Add your Facebook Page, so customers can message you' : 'A Facebook Page. Only the owner can add it.', ownerOnly: true },
-  ].filter((item) => item !== false)
+  const has = (key: string) => !business.completeness.missing.some((item) => item.key === key)
+  const edit = (section: string) => `?edit=${section}`
+  const required: Step[] = [
+    // The server looks at the person who submits, and only the owner can.
+    ...(owner && me ? [{ label: 'Verify your email address', done: me.email_verified, extra: <><p className="text-muted-foreground">We sent a link to {me.email}.</p><ResendLink /></> }] : []),
+    { label: 'Choose a category', done: business.categories.some((category) => category.is_active), to: edit('categories') },
+    { label: 'Choose a service area', done: business.service_areas.some((area) => area.is_active && !area.hidden_by_plan), to: edit('service-areas') },
+    { label: owner ? 'Add your Facebook Page, so customers can message you' : 'A Facebook Page. Only the owner can add it.', done: !!business.facebook_url, to: owner ? edit('contact') : undefined },
+  ]
+  // Not needed to submit, but the admin and the customers look at these first.
+  const recommended: Step[] = [
+    { label: 'Add at least 3 photos of your work', done: has('photos'), to: '/photos' },
+    { label: 'Describe your business', done: has('description'), to: edit('details') },
+    { label: 'Add your logo', done: has('logo'), to: edit('logo') },
+  ]
+  const ready = required.every((step) => step.done)
 
   return (
     <>
-      {required.length > 0 && (
-        <div className="mb-4 text-sm">
-          <p>{owner ? 'Before you submit:' : 'Still needed before it can be submitted:'}</p>
-          <ul className="mt-1">
-            {required.map((item) => (
-              <li key={item.section} className="flex">
-                {!owner && 'ownerOnly' in item
-                  ? <span className="flex min-h-11 items-center">{item.label}</span>
-                  : <Link href={`/supplier/${business.slug}?edit=${item.section}`} className="flex min-h-11 items-center text-brand-strong underline">{item.label}</Link>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <StepList title={`Needed: ${required.filter((step) => step.done).length} of ${required.length} done`} steps={required} slug={business.slug} />
+      <StepList title="Good to have: helps you get chosen" steps={recommended} slug={business.slug} />
       {publish.isError && <div className="mb-3"><FormAlert error={withFieldMessage(publish.error)} /></div>}
       {owner
-        ? <Button variant={variant} className="h-11" onClick={() => publish.mutate()} disabled={publish.isPending || required.length > 0}>{publish.isPending ? 'Submitting…' : 'Submit for review'}</Button>
+        ? <Button variant={variant} className="h-11" onClick={() => publish.mutate()} disabled={publish.isPending || !ready}>{publish.isPending ? 'Submitting…' : 'Submit for review'}</Button>
         : <p className="text-sm text-muted-foreground">Only the owner can submit this business for review.</p>}
     </>
+  )
+}
+
+type Step = { label: string; done: boolean; /** Under the supplier's own profile; none when there is no page for it. */ to?: string; extra?: ReactNode }
+
+function StepList({ title, steps, slug }: { title: string; steps: Step[]; slug: string }) {
+  const id = useId()
+  return (
+    <div className="mb-4 text-sm">
+      <p id={id} className="font-medium">{title}</p>
+      <ul aria-labelledby={id} className="mt-1">
+        {steps.map(({ label, done, to, extra }) => (
+          <li key={label} className="flex gap-3">
+            <span aria-hidden="true" className={`mt-3 flex size-5 shrink-0 items-center justify-center rounded-full border ${done ? 'border-primary bg-primary text-white' : 'border-input'}`}>
+              {done && <CheckIcon className="size-3" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              {done || !to
+                ? <span className={`flex min-h-11 items-center ${done ? 'text-muted-foreground' : ''}`}><span>{label}{done && <span className="sr-only">, done</span>}</span></span>
+                : <Link href={`/supplier/${slug}${to}`} className="flex min-h-11 items-center text-brand-strong underline">{label}</Link>}
+              {!done && extra && <div className="pb-3">{extra}</div>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
