@@ -8,7 +8,7 @@ import { discoveryKeys, getCategory } from '@/lib/public/discovery'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { cn } from '@/lib/utils'
 
-export type SidebarValues = { category: string; location: string; event: string; max_price: string; verified: string; guests: string; attr: string }
+export type SidebarValues = { category: string; location: string; event: string; max_price: string; verified: string; packages: string; guests: string; attr: string }
 /** All discovery filters, Suppliers sort included. */
 export type FilterValues = SidebarValues & { q: string; sort: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed' }
 
@@ -85,7 +85,7 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
       {active && (
         <button
           type="button"
-          onClick={() => onChange({ category: '', location: '', event: '', max_price: '', verified: '', guests: '', attr: '' })}
+          onClick={() => onChange({ category: '', location: '', event: '', max_price: '', verified: '', packages: '', guests: '', attr: '' })}
           className="mb-1 min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline"
         >
           Clear filters
@@ -169,6 +169,12 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
           ))}
         </Section>
       )}
+      <Section title="Packages">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={values.packages === '1'} onChange={(e) => onChange({ packages: e.target.checked ? '1' : '' })} className="size-4 accent-[var(--brand)]" />
+          Suppliers with packages only
+        </label>
+      </Section>
       <Section title="Verified">
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={values.verified === '1'} onChange={(e) => onChange({ verified: e.target.checked ? '1' : '' })} className="size-4 accent-[var(--brand)]" />

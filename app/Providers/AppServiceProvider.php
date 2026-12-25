@@ -117,6 +117,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('views', fn (Request $request) => Limit::perMinute(120)
             ->by('views:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
 
+        // Suggestions while typing (WP-9.8): the box waits 200 ms, so a person stays far below this.
+        RateLimiter::for('search-suggestions', fn (Request $request) => Limit::perMinute(120)
+            ->by('search-suggestions:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
+
         RateLimiter::for('contact-clicks', fn (Request $request) => Limit::perMinute(60)
             ->by('contact-clicks:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
 

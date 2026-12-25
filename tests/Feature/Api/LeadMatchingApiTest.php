@@ -6,6 +6,7 @@ use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
+use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
@@ -79,6 +80,20 @@ class LeadMatchingApiTest extends TestCase
         // Unverified suppliers match only when the admin turns the verified rule off (§8.3.5, configurable).
         $this->setting('matching_require_verified', false);
         $this->assertEqualsCanonicalizing(['Eligible', 'Unverified'], $this->recipients($this->submit()));
+    }
+
+    public function test_a_business_whose_members_are_all_suspended_gets_no_leads_until_one_can_answer(): void
+    {
+        $business = $this->supplier('Nobody Home');
+        $owner = $this->member($business, 'nobody@example.test');
+        $owner->forceFill(['status' => UserStatus::Suspended])->save();
+        $request = $this->submit();
+        $this->assertSame([], $this->recipients($request));
+        $this->assertSame('nobody_to_answer', DB::table('lead_matches')->where('event_request_id', $request->id)->value('exclusion_reason'));
+
+        $editor = User::factory()->create();
+        $business->members()->attach($editor->id, ['role' => SupplierMemberRole::Editor->value, 'accepted_at' => now()]);
+        $this->assertSame(['Nobody Home'], $this->recipients($this->submit()));
     }
 
     public function test_budget_and_guest_data_are_kept_when_missing_but_ranked_after_matches(): void

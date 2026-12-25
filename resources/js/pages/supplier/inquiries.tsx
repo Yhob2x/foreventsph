@@ -258,7 +258,7 @@ export function SupplierInquiriesPage() {
                     </div>
                   ) : item.thread
                     ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only} />
-                    : <p className="mt-4 text-sm text-muted-foreground">{onlyAName(item) ? 'Sent without an account or contact details, so you cannot reply from here. The customer may write to you in Messenger.' : 'Sent without an account, so reply by phone, email or Messenger.'} It does not affect your response rate.</p>}
+                    : <p className="mt-4 text-sm text-muted-foreground">{onlyAName(item) ? 'Sent without an account or contact details, so you cannot reply from here. The customer may write to you in Messenger.' : 'Sent without an account, so reply by phone, email or Messenger. We did not check that these contact details belong to the sender.'} It does not affect your response rate.</p>}
                   {item.thread?.can_send && (
                     <p className="mt-3 text-sm text-muted-foreground">Only a reply in Messages counts toward your response rate. If you answered in Messenger or by phone, send a short reply here too. Do it before you close the inquiry.</p>
                   )}

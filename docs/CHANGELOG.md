@@ -14,6 +14,28 @@ Owner decisions 2026-12-25 (OD-04, OD-05, BR-233). Design: `docs/superpowers/spe
 - The plan comparison no longer lists service areas.
 - Migration `2026_12_27_100000_make_pro_the_only_paid_plan` changes only plan values an admin has not edited. API: `GET /admin/payments/summary`, `take_back` on refunds, `take_back_ends_at` on admin payments.
 
+## 2026-12-25 - Search that understands and helps (WP-9.8)
+
+How it works, what was checked and what is open: `docs/SEARCH.md`.
+
+- **Misspelled searches** are put right and say so: "Showing results for photography", with "Search instead for photograpy". An uncertain guess is only asked: "Did you mean …?" Filters stay as they are.
+- **Suggestions while typing** in every search box: words, categories and suppliers. An empty box offers recent searches (kept in the browser only) and popular ones.
+- **Nothing found** now offers real suppliers from the same search in other places or without the other filters, and related categories.
+- **Order:** exact names first, then services, categories, related words and descriptions (BR-091). Suppliers that match equally take turns, day by day (BR-098). Plans still change nothing.
+- **Paid places** show only when they match the search.
+- **New filter:** suppliers with packages only.
+- **Admins:** **Search words** (local words, short forms, misspellings) and **Search report** (what customers look for, what they do not find, what a search leads to).
+- **Privacy:** a search gets a random number, so a profile visit or an inquiry can be counted for it. Nothing says who searched.
+- One additive migration: table `search_terms`, new columns on `search_logs`. No new packages.
+
+## 2026-12-25 - Last small audit items (WP-9.7)
+
+- **Matching:** a business whose members are all suspended or closed no longer gets leads. The admin page shows "No member can sign in to answer" as the reason.
+- **Contact details in notes:** "name (at) gmail dot com" and phone numbers written as words are now hidden from suppliers too, like normal emails and numbers.
+- **Guest inquiries** tell the supplier that foreventsPh did not check the contact details.
+- **Event planner:** a service with only "Suggested" suppliers, as in a copied plan, still counts as open, so suggestions for it stay.
+- No new tables, packages or endpoints.
+
 ## 2026-12-25 - Second sign-in step for super admins (WP-9.6)
 
 Owner decision 2026-12-25. It replaces the password-only decision of 2026-12-22 for super admins; plain admins still sign in with a password only.

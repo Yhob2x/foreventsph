@@ -1,11 +1,11 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import type { FormEvent } from 'react'
 import type { FilterValues, SidebarValues } from '@/components/public/filter-sidebar'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
+import { rememberSearch } from '@/lib/public/search-session'
 import { feedKey, getFeed, type FeedFilters, type WorkSort } from '@/lib/public/feed'
 
 // Filter panel keys (WP-2.2b); `sort` and `page` belong to the Suppliers tab only.
-const PANEL_KEYS = ['location', 'event', 'max_price', 'verified', 'guests', 'attr'] as const
+const PANEL_KEYS = ['location', 'event', 'max_price', 'verified', 'packages', 'guests', 'attr'] as const
 // `attr=key:option,…` (WP-2.12): at most 6 pairs, the API's limit.
 const ATTR_PATTERN = /^[a-z0-9-]+:[a-z0-9-]+(,[a-z0-9-]+:[a-z0-9-]+){0,5}$/
 
@@ -31,11 +31,13 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
   const valid = (key: (typeof PANEL_KEYS)[number], value: string) =>
     key === 'max_price' ? /^\d{1,10}(\.\d+)?$/.test(value)
       : key === 'verified' ? value === '1' || value === '0'
+      : key === 'packages' ? value === '1'
       : key === 'guests' ? /^[1-9]\d{0,4}$/.test(value) && Number(value) <= 65535
       // Category details need exactly one category.
       : key === 'attr' ? category !== '' && ATTR_PATTERN.test(value)
       : value.length <= 160
-  const filters: FeedFilters = { q: q || undefined }
+  // "Search instead for …" (WP-9.8): the words as typed, without spelling corrections.
+  const filters: FeedFilters = { q: q || undefined, exact: q && params.get('exact') === '1' ? '1' : undefined }
   for (const key of PANEL_KEYS) {
     const value = params.get(key) ?? ''
     filters[key] = value && valid(key, value) ? value : undefined
@@ -62,6 +64,8 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
       next.delete('attr')
       next.delete('guests')
     }
+    // "As typed" was said about the words before.
+    if ('q' in changes) next.delete('exact')
     for (const [key, value] of Object.entries(changes)) {
       if (key in locked) continue
       if (value) next.set(key, value)
@@ -73,12 +77,19 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
     const next = withParams(changes).toString()
     return next ? `${pathname}?${next}` : pathname
   }
+  /** Another category with everything else kept; a category page has its own address per category. */
+  const categoryHref = (slug: string) => {
+    if (!locked.category) return href({ category: slug, q: '' })
+    const next = withParams({ q: '', attr: '', guests: '' }).toString()
+    return `/categories/${slug}${next ? `?${next}` : ''}`
+  }
   const sidebarValues: SidebarValues = {
     category,
     location: locked.location ?? params.get('location') ?? '',
     event: params.get('event') ?? '',
     max_price: params.get('max_price') ?? '',
     verified: params.get('verified') ?? '',
+    packages: params.get('packages') ?? '',
     guests: params.get('guests') ?? '',
     attr: params.get('attr') ?? '',
   }
@@ -92,12 +103,12 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
 
   return {
     params, setParams, view, category, rawQ, q, filters, activeFilters, workSort, sortOptions, sortDefault, sortValue,
-    sidebarValues, supplierFilters, withParams, href, locked,
+    sidebarValues, supplierFilters, withParams, href, categoryHref, locked,
     /** This page without search or filters. The chosen category goes last, once nothing else is left to clear, so an empty category is no dead end. */
-    clearHref: href({ ...(rawQ || activeFilters > 0 ? {} : { category: '' }), q: '', location: '', event: '', max_price: '', verified: '', guests: '', attr: '', page: '' }),
-    search: (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault()
-      setParams(withParams({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() }))
+    clearHref: href({ ...(rawQ || activeFilters > 0 ? {} : { category: '' }), q: '', location: '', event: '', max_price: '', verified: '', packages: '', guests: '', attr: '', page: '' }),
+    search: (text: string) => {
+      rememberSearch(text)
+      setParams(withParams({ q: text.trim() }))
     },
     showView: (next: 'work' | 'suppliers') => setParams(withParams({ view: next === defaultView ? '' : next, sort: '' })),
   }

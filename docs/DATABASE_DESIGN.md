@@ -1245,7 +1245,7 @@ Columns: std, `ulid` UK, `supplier_inquiry_id` FK→supplier_inquiries **CASCADE
 | score | DECIMAL(8,4) | yes | NULL | §7.4 relevance |
 | rank_position | SMALLINT UNSIGNED | yes | NULL | |
 | is_selected | TINYINT(1) | no | 0 | Selected within the N-per-category cap |
-| exclusion_reason | VARCHAR(32) | yes | NULL | `category`, `location`, `unavailable`, `budget`, `not_verified`, `not_published`, `lead_cap`, `already_holding`, `cap_reached` |
+| exclusion_reason | VARCHAR(32) | yes | NULL | `category`, `location`, `unavailable`, `budget`, `not_verified`, `not_published`, `nobody_to_answer`, `lead_cap`, `already_holding`, `cap_reached` |
 | criteria | JSON | yes | NULL | Snapshot of the criteria evaluation. *JSON justified:* audit snapshot, never queried |
 | lead_distribution_id | BIGINT UNSIGNED | yes | NULL | FK→lead_distributions **SET NULL** |
 | matched_at | TIMESTAMP | no | — | |
@@ -1642,7 +1642,7 @@ All seed values are **hypotheses** until the owner approves them. Production see
 4. **Category and event type.** `EXISTS` on `supplier_category_assignments (supplier_category_id, supplier_id)` and `supplier_event_types (event_type_id, supplier_id)`.
 5. **Budget.** `EXISTS` on active packages with `price_from <= :max` (`(supplier_category_id, price_from)` index). Suppliers with no priced package are kept and ordered after priced matches with `ORDER BY (min_package_price IS NULL)`.
 6. **Availability.** `NOT EXISTS` on `supplier_unavailable_dates (unavailable_on, supplier_id)`. "No data" means unknown, which is displayed honestly.
-7. **Ranking (§7.4).** Name starts with the search → coverage match → `completeness_score` → `verification_status = 'verified'` → `last_activity_at`. Always end with `suppliers.id` as a deterministic tie-breaker so pagination is stable. "Most viewed" uses `views_30d`, "Newest" uses `published_at`, and "Price" uses `min_package_price`. **No plan, subscription or featured column appears in the organic ORDER BY** (I-20).
+7. **Ranking (§7.4).** BR-091 and BR-098, in `App\Support\Discovery\SearchQuery` (WP-9.8). It ends with `suppliers.id`, so pagination is stable. "Most viewed" uses `views_30d`, "Newest" uses `published_at`, and "Price" uses `min_package_price`. **No plan, subscription or featured column appears in the organic ORDER BY** (I-20).
 8. **Pagination.** Offset pagination with `per_page` ≤ 50 (NFR-08). The `meta.total` count reuses the same filtered query without ORDER BY. Cursor pagination is reserved for future large feeds.
 9. **N+1.** Eager-load the cover image, primary category and base location for result cards (`Model::shouldBeStrict()` in dev and tests, NFR-09).
 10. **Testing.** FULLTEXT and locking behavior is verified in the optional MySQL CI job (§17). SQLite tests use the `LIKE` fallback path.

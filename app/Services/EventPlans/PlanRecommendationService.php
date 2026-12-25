@@ -90,13 +90,14 @@ class PlanRecommendationService
 
     /**
      * Services the plan still needs someone for: named by an open task or a budget line, with no supplier in the running.
+     * A supplier still marked "Suggested" (as in a copied plan) is not yet anybody's choice.
      *
      * @return Collection<int, SupplierCategory>
      */
     public function openCategories(EventPlan $plan): Collection
     {
         $plan->loadMissing(['tasks', 'budgetItems', 'planSuppliers']);
-        $covered = $plan->planSuppliers->reject(fn ($row) => in_array($row->status, EventPlanSupplierStatus::CLOSED, true))->pluck('supplier_category_id');
+        $covered = $plan->planSuppliers->reject(fn ($row) => in_array($row->status, [EventPlanSupplierStatus::Suggested, ...EventPlanSupplierStatus::CLOSED], true))->pluck('supplier_category_id');
         $needed = $plan->tasks->whereNull('completed_at')->pluck('supplier_category_id')
             ->concat($plan->tasks->isEmpty() ? $plan->budgetItems->pluck('supplier_category_id') : [])->filter()->unique()->diff($covered);
 

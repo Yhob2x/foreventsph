@@ -12,6 +12,7 @@
 | [architecture.md](architecture.md) | Architecture, request lifecycle, folder conventions, environment config |
 | [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Table catalogue and ERD (proposed; migrations written per phase) |
 | [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | REST API conventions, implemented and planned endpoints |
+| [SEARCH.md](SEARCH.md) | How search works, what was checked, open points |
 | [USER_ROLES_PERMISSIONS.md](USER_ROLES_PERMISSIONS.md) | Roles, permission matrix, policies |
 | [SECURITY_GUIDELINES.md](SECURITY_GUIDELINES.md) | Security controls, threat model, Data Privacy Act compliance |
 | [privacy-and-retention.md](privacy-and-retention.md) | Personal data inventory and retention periods |

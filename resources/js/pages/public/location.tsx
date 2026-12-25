@@ -21,7 +21,6 @@ export function LocationPage({ slug, location: initialData }: { slug: string; /*
     return <PageLoadError error={location.error} title="Location not available" text="This location is not open on foreventsPh yet." back="Browse all suppliers" onRetry={() => void location.refetch()} />
   }
 
-  const filtered = !!state.q || state.activeFilters > 0
   // A real, open place where nobody is listed yet: say so plainly, not as an error (WP-2.3a).
   const none = location.data && (
     <EmptyPanel title={`No suppliers serve ${location.data.name} yet.`}>
@@ -42,15 +41,7 @@ export function LocationPage({ slug, location: initialData }: { slug: string; /*
           <SupplierSection state={state} empty={none} />
         ) : (
           <section aria-label="Work" className="pb-16">
-            <WorkGrid
-              feed={feed}
-              empty={filtered ? (
-                <EmptyPanel title="No work matches your search.">
-                  <p className="mt-2 text-muted-foreground">Try other words, or remove a filter.</p>
-                  <Button asChild variant="outline" className="mt-5 h-11"><Link href={state.clearHref}>Clear search and filters</Link></Button>
-                </EmptyPanel>
-              ) : none}
-            />
+            <WorkGrid state={state} feed={feed} empty={none} />
           </section>
         )}
       </DiscoveryLayout>

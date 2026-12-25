@@ -38,6 +38,7 @@ const MATCH_REASON: Record<string, string> = {
   guests: 'Packages too small for the guests',
   not_published: 'Not published',
   not_verified: 'Not verified',
+  nobody_to_answer: 'No member can sign in to answer',
   entitlement: 'Plan has matched leads off',
   already_holding: 'Already has this request',
   lead_cap: 'Monthly lead cap reached',

@@ -143,7 +143,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-4.4 | Featured placements (labeled, separate from organic) | M28 | Done in code and tests (provisional OD-07: one `search_top` slot, 3 per category and place, admin-scheduled, for Pro since WP-4.7) | WP-4.1 |
 | WP-4.5 | Lead credits | M29 | **Deferred** | Proven lead quality + owner approval |
 | WP-4.6 | Phase 4 QA: E2E-11…E2E-12, payment idempotency tests, terms update | — | Partly done: E2E-11 and E2E-12 (`tests/e2e/phase4.pw.ts`) and idempotency tests (`BillingApiTest`) pass; the `2026_12_24` migrations ran on the local MariaDB. Open: terms update (OD-11 legal review); MySQL 8 only if the host uses it | WP-4.1…WP-4.4 |
-| WP-4.7 | Fair billing: two plans (Free, Pro ₱399 or ₱3,990 a year), a payment never loses days, refund that can take time back, income per month, promo templates by ranking only in the top 3 of 20 (spec `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`) | M26, M27 | Done in code and tests on branch `wp-4.7-paid-plans`; owner check open (`progress/HANDOFF.md` step 0z19) | WP-4.2 |
+| WP-4.7 | Fair billing: two plans (Free, Pro ₱399 or ₱3,990 a year), a payment never loses days, refund that can take time back, income per month, promo templates by ranking only in the top 3 of 20 (spec `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`) | M26, M27 | Done in code and tests on branch `wp-4.7-paid-plans`; owner check open (`progress/HANDOFF.md` step 0z21) | WP-4.2 |
 | WP-4.8 | Pro saves work: saved replies, branded quotations, 14-day free trial, "Introducing Pro" window (same spec) | M26, M27 | Design approved; needs its own plan and approval | WP-4.7 |
 | WP-4.9 | Featured weeks a supplier buys, ₱199 each (same spec) | M28 | Design approved; needs its own plan and approval | WP-4.7 |
 
@@ -187,6 +187,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.4 | Admin sign-in: a browser used before is not locked out by wrong passwords from elsewhere | M08 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z16) | WP-9.3 |
 | WP-9.5 | Ready for search engines at launch: one setting, sitemap, business facts on profiles; closed until the owner approves | M31 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z17) | WP-9.4 |
 | WP-9.6 | Second sign-in step for super admins: authenticator app codes and recovery codes | M08 | **Done (2026-12-25)**; owner check open (`progress/HANDOFF.md` step 0z18) | WP-9.5 |
+| WP-9.7 | Last small audit items: no leads to a business nobody can answer for, contact details written in words, unchecked guest contacts, open services in copied plans | M18, M21, M34 | **Done (2026-12-25)**; owner check open (`progress/HANDOFF.md` step 0z19) | WP-9.6 |
+| WP-9.8 | Search that understands and helps: spelling, suggestions, alternatives, fair order, search words and search report for admins | M02, M25 | **Done (2026-12-25)** on `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z20) | WP-9.5 |
 
 ---
 

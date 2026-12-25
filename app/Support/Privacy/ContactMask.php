@@ -8,13 +8,19 @@ namespace App\Support\Privacy;
  * hyphens or parentheses (PH mobile 09xx / +639xx, landlines), or written with dots as 0917.123.4567,
  * become "[contact removed]". Dates, prices
  * with commas or decimals and guest counts stay readable.
- * shortcut: spelled-out tricks ("zero nine one seven", "name at gmail dot com") pass; add rules if real notes show them.
+ * Also "name (at) gmail dot com" and seven or more digits written as words.
+ * shortcut: English words only, and digits mixed with words pass; add rules if real notes show them.
  */
 final class ContactMask
 {
     public const REPLACEMENT = '[contact removed]';
 
     private const EMAIL = '/[A-Z0-9._%+\-]+@[A-Z0-9\-]+(?:\.[A-Z0-9\-]+)*\.[A-Z]{2,}/i';
+
+    // name (at) example [dot] com; name at gmail dot com; name@gmail
+    private const EMAIL_IN_WORDS = '/[A-Z0-9._%+\-]+\s*(?:[(\[{]\s*at\s*[)\]}]\s*[A-Z0-9\-]+|(?:\bat\b|@)\s*(?:gmail|yahoo|ymail|hotmail|outlook|icloud)\b)(?:\s*(?:\.|[(\[{]?\s*\bdot\b\s*[)\]}]?)\s*[A-Z]{2,})*/i';
+
+    private const PHONE_IN_WORDS = '/\b(?:(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b[\s,\-]*){7,}(?<![\s,\-])/i';
 
     // Dates first, so "2027-03-14" or "14/03/2027" is never read as a phone number.
     private const DATE = '#\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{2,4})\b#';
@@ -37,7 +43,7 @@ final class ContactMask
 
             return "\u{E000}".(count($dates) - 1)."\u{E001}";
         }, $text);
-        $text = preg_replace(self::EMAIL, self::REPLACEMENT, $text);
+        $text = preg_replace([self::EMAIL, self::EMAIL_IN_WORDS, self::PHONE_IN_WORDS], self::REPLACEMENT, $text);
         $text = preg_replace(self::PHONE, self::REPLACEMENT, $text);
         $text = preg_replace(self::PHONE_DOTTED, self::REPLACEMENT, $text);
 

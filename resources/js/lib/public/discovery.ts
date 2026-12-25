@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
+import { searchTokenFor } from '@/lib/public/search-session'
 
 const placeSchema = z.object({ slug: z.string(), name: z.string(), parent: z.object({ slug: z.string(), name: z.string() }).nullable().optional() })
 const categorySchema = z.object({ slug: z.string(), name: z.string(), icon_key: z.string().nullable().optional() })
@@ -53,13 +54,25 @@ export const categorySchemaPublic = z.object({
 })
 export type PublicCategory = z.infer<typeof categorySchemaPublic>
 export type PublicLocation = { slug: string; name: string; type: string; parent?: { slug: string; name: string } | null }
+/** What the API says about a search (WP-9.8): how it was read, and ways on from it. Sent with `q` only. */
+export const searchInfoSchema = z.object({
+  id: z.string().nullable(),
+  query: z.string(),
+  used: z.string(),
+  corrected: z.boolean(),
+  suggestion: z.string().nullable(),
+  total: z.number().int().nonnegative(),
+  related_categories: z.array(z.object({ slug: z.string(), name: z.string() })),
+  related_searches: z.array(z.string()),
+})
+export type SearchInfo = z.infer<typeof searchInfoSchema>
 const pageSchema = z.object({
   data: z.array(supplierSchema),
   links: z.object({ first: z.string().nullable(), last: z.string().nullable(), prev: z.string().nullable(), next: z.string().nullable() }).optional(),
-  meta: z.object({ current_page: z.number(), last_page: z.number(), per_page: z.number(), total: z.number() }),
+  meta: z.object({ current_page: z.number(), last_page: z.number(), per_page: z.number(), total: z.number(), search: searchInfoSchema.optional() }),
 })
 export type SupplierPage = z.infer<typeof pageSchema>
-export type DiscoveryFilters = { q?: string; category?: string; location?: string; event?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed'; page?: number }
+export type DiscoveryFilters = { q?: string; exact?: string; packages?: string; category?: string; location?: string; event?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed'; page?: number }
 
 async function get<T>(path: string, schema: z.ZodType<T>, params?: Record<string, string | number | boolean | undefined>) {
   try { return schema.parse((await api.get(path, { params })).data) } catch (error) { throw toApiError(error) }
@@ -70,8 +83,8 @@ export const discoveryKeys = {
   category: (slug: string) => ['public-category', slug] as const,
   location: (slug: string) => ['public-location', slug] as const,
 }
-const cleanFilters = (filters: DiscoveryFilters) => ({
-  q: filters.q || undefined, category: filters.category || undefined, location: filters.location || undefined, event: filters.event || undefined,
+export const cleanFilters = (filters: DiscoveryFilters) => ({
+  q: filters.q || undefined, exact: (filters.q && filters.exact) || undefined, packages: filters.packages || undefined, category: filters.category || undefined, location: filters.location || undefined, event: filters.event || undefined,
   max_price: filters.max_price || undefined, guests: filters.guests || undefined, attr: filters.attr || undefined,
   verified: filters.verified === '' ? undefined : filters.verified, sort: filters.sort || undefined,
   page: filters.page ?? 1, per_page: 12,
@@ -100,7 +113,7 @@ export type PublicInquiryInput = {
 }
 export async function submitPublicInquiry(slug: string, input: PublicInquiryInput) {
   try {
-    return inquiryResultSchema.parse((await api.post(`/suppliers/${encodeURIComponent(slug)}/inquiries`, input)).data.data)
+    return inquiryResultSchema.parse((await api.post(`/suppliers/${encodeURIComponent(slug)}/inquiries`, { ...input, search: searchTokenFor(slug) })).data.data)
   } catch (error) {
     throw toApiError(error)
   }
