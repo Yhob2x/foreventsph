@@ -239,10 +239,59 @@ class SubscriptionService
         });
     }
 
-    /** Records money returned (§10.4). It does not end the subscription; an admin ends it separately if needed. */
-    public function refund(SubscriptionPayment $payment, User $admin, string $amount, string $reason, string $key): SubscriptionPayment
+    /**
+     * When the plan would end if the time this payment bought were taken back: a past moment means at once. Null when
+     * the plan has ended or when a later payment or extension follows, so its days are not at the end any more.
+     */
+    public static function endAfterTakeBack(SubscriptionPayment $payment): ?CarbonInterface
     {
-        return DB::transaction(function () use ($payment, $admin, $amount, $reason, $key) {
+        $end = $payment->subscription->current_period_end;
+        if (! $payment->subscription->isCurrent() || $end === null || $payment->period_start === null || $payment->period_end?->toDateString() !== $end->toDateString()) {
+            return null;
+        }
+
+        return $end->copy()->setDateFrom($payment->period_start);
+    }
+
+    /**
+     * Confirmed money minus refunds of the last 12 Manila months, newest first. Not a tax document.
+     *
+     * @return array<int, array{month: string, paid: string, refunded: string, total: string}>
+     */
+    public function monthlyIncome(): array
+    {
+        $first = now('Asia/Manila')->startOfMonth()->subMonths(11);
+        $months = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $months[$first->copy()->addMonths($i)->format('Y-m')] = ['charge' => 0, 'refund' => 0];
+        }
+        // Grouped here and not in SQL: SQLite and MySQL differ in time zones.
+        foreach (PaymentTransaction::query()->where('status', 'succeeded')->where('occurred_at', '>=', $first->copy()->utc())->lazyById() as $row) {
+            $month = $row->occurred_at->timezone('Asia/Manila')->format('Y-m');
+            if (isset($months[$month])) {
+                $months[$month][$row->transaction_type->value] += self::cents((string) $row->amount);
+            }
+        }
+        $money = fn (int $cents): string => number_format($cents / 100, 2, '.', '');
+
+        return collect($months)->map(fn (array $sum, string $month) => [
+            'month' => $month, 'paid' => $money($sum['charge']), 'refunded' => $money($sum['refund']), 'total' => $money($sum['charge'] - $sum['refund']),
+        ])->values()->all();
+    }
+
+    /** Whole centavos, so no float rounding reaches the ledger. */
+    private static function cents(string $value): int
+    {
+        return (int) round(((float) $value) * 100);
+    }
+
+    /**
+     * Records money returned (§10.4). With $takeBack, a full refund of the latest payment also takes back the time it
+     * bought, and the plan ends when nothing is left. Without it the plan stays as it is.
+     */
+    public function refund(SubscriptionPayment $payment, User $admin, string $amount, string $reason, string $key, bool $takeBack = false): SubscriptionPayment
+    {
+        return DB::transaction(function () use ($payment, $admin, $amount, $reason, $key, $takeBack) {
             $locked = $this->lock($payment->supplier);
             $payment = SubscriptionPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
             if (PaymentTransaction::query()->where('idempotency_key', "refund:{$key}")->exists()) {
@@ -251,19 +300,24 @@ class SubscriptionService
             if (! in_array($payment->status, [PaymentStatus::Confirmed, PaymentStatus::PartiallyRefunded], true)) {
                 throw new ApiException(409, 'PAYMENT_NOT_REFUNDABLE', 'Only a confirmed payment can be refunded.');
             }
-            // Whole centavos, so no float rounding reaches the ledger.
-            $cents = fn (string $value): int => (int) round(((float) $value) * 100);
-            $left = $cents((string) $payment->amount) - $cents((string) $payment->refunded_amount);
-            $asked = $cents($amount);
+            $left = self::cents((string) $payment->amount) - self::cents((string) $payment->refunded_amount);
+            $asked = self::cents($amount);
             if ($asked <= 0 || $asked > $left) {
                 throw ValidationException::withMessages(['amount' => 'Refund between ₱0.01 and ₱'.($left % 100 === 0 ? number_format($left / 100) : number_format($left / 100, 2)).'.']);
             }
-            $refunded = $cents((string) $payment->refunded_amount) + $asked;
+            $subscription = SupplierSubscription::query()->whereKey($payment->supplier_subscription_id)->lockForUpdate()->firstOrFail();
+            $ends = $takeBack ? self::endAfterTakeBack($payment->setRelation('subscription', $subscription)) : null;
+            if ($takeBack && ($asked !== $left || $ends === null)) {
+                throw ValidationException::withMessages(['take_back' => $asked !== $left
+                    ? 'Time is taken back only with a refund of the full amount left.'
+                    : 'The time of this payment cannot be taken back: the plan has ended, or later time follows it.']);
+            }
+            $refunded = self::cents((string) $payment->refunded_amount) + $asked;
             $amount = number_format($asked / 100, 2, '.', '');
             $payment->forceFill([
                 'refunded_amount' => number_format($refunded / 100, 2, '.', ''),
                 'refund_reason' => $reason,
-                'status' => $refunded === $cents((string) $payment->amount) ? PaymentStatus::Refunded : PaymentStatus::PartiallyRefunded,
+                'status' => $refunded === self::cents((string) $payment->amount) ? PaymentStatus::Refunded : PaymentStatus::PartiallyRefunded,
             ])->save();
             PaymentTransaction::query()->forceCreate([
                 'subscription_payment_id' => $payment->id,
@@ -276,10 +330,20 @@ class SubscriptionService
                 'created_by_user_id' => $admin->id,
                 'idempotency_key' => "refund:{$key}",
             ]);
-            $this->audit->record('payment.refunded', $admin, $payment, reason: $reason, changes: ['amount' => $amount]);
+            $this->audit->record('payment.refunded', $admin, $payment, reason: $reason, changes: ['amount' => $amount] + ($ends === null ? [] : ['ends_at' => $ends->toIso8601String()]));
+            if ($ends?->isFuture()) {
+                $subscription->forceFill(['current_period_end' => $ends])->save();
+            } elseif ($ends !== null) {
+                $this->expire($locked, $subscription, $admin, $reason);
+            }
             if (! $locked->trashed()) {
                 $sum = '₱'.($asked % 100 === 0 ? number_format($asked / 100) : number_format($asked / 100, 2));
-                InAppNotice::toSupplier($locked, 'payment_refunded', 'Refund recorded', "foreventsPh recorded a refund of {$sum}. A refund does not end your plan by itself. Reason: {$reason}", 'plan');
+                $plan = match (true) {
+                    $ends === null => 'A refund does not end your plan by itself.',
+                    $ends->isFuture() => "Your plan now ends on {$ends->timezone('Asia/Manila')->format('F j, Y')}.",
+                    default => 'Your plan has ended.',
+                };
+                InAppNotice::toSupplier($locked, 'payment_refunded', 'Refund recorded', "foreventsPh recorded a refund of {$sum}. {$plan} Reason: {$reason}", 'plan');
             }
 
             return $payment;
@@ -330,13 +394,18 @@ class SubscriptionService
             if (! $subscription->isCurrent()) {
                 throw new ApiException(409, 'SUBSCRIPTION_NOT_CURRENT', 'This subscription has already ended.');
             }
-            $subscription->forceFill(['status' => SubscriptionStatus::Expired, 'expired_at' => now()])->save();
-            $this->audit->record('subscription.ended', $admin, $subscription, reason: $reason);
-            $this->planChanged($locked);
+            $this->expire($locked, $subscription, $admin, $reason);
             InAppNotice::toSupplier($locked, 'subscription_ended', 'Your plan ended', self::BACK_ON_FREE, 'plan');
 
             return $subscription;
         });
+    }
+
+    private function expire(Supplier $locked, SupplierSubscription $subscription, User $admin, string $reason): void
+    {
+        $subscription->forceFill(['status' => SubscriptionStatus::Expired, 'expired_at' => now()])->save();
+        $this->audit->record('subscription.ended', $admin, $subscription, reason: $reason);
+        $this->planChanged($locked);
     }
 
     /** Admin comp plan (§10.4 "Admin adjustment"): no payment, audited, ends without a grace period. */

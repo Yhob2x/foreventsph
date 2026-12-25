@@ -3,14 +3,19 @@
 namespace Tests\Feature\Api;
 
 use App\Jobs\ApplyPlanPhotoCaps;
+use App\Models\AuditLog;
+use App\Models\PaymentTransaction;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\SupplierSubscription;
+use App\Models\User;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\Concerns\BillingFixtures;
 use Tests\TestCase;
 
@@ -160,6 +165,150 @@ class FairBillingApiTest extends TestCase
 
         $this->assertContains(['Payment confirmed', 'Your Pro plan is active until May 1, 2030.'],
             $this->owner->notifications()->get()->map(fn ($notice) => [$notice->data['title'], $notice->data['body']])->all());
+    }
+
+    public function test_a_full_refund_can_end_the_plan(): void
+    {
+        $this->travelTo('2029-04-01');
+        collect(range(0, 13))->each(fn ($i) => $this->publicPhoto($this->supplier, ['sort_order' => $i]));
+        $id = $this->confirmed('pro');
+        $this->travelTo('2029-04-11');
+        $this->assertSame('2029-04-01', substr($this->takeBackEndsAt($id), 0, 10));
+
+        $this->refund($id, '399.00', true)->assertOk()->assertJsonPath('data.status', 'refunded')->assertJsonPath('data.take_back_ends_at', null);
+
+        $this->assertSame('expired', SupplierSubscription::sole()->status->value);
+        $this->assertSame('free', (new EntitlementService)->planFor($this->supplier)->code);
+        $this->assertSame(12, $this->supplier->portfolioItems()->where('visibility', 'visible')->count());
+        $this->assertSame(['foreventsPh recorded a refund of ₱399. Your plan has ended. Reason: Supplier asked'], $this->refundNotices());
+        $this->assertSame(0, $this->owner->notifications()->get()->where('data.type', 'subscription_ended')->count());
+        $this->assertNotNull(AuditLog::where('action', 'payment.refunded')->sole()->changes['ends_at']);
+        $this->assertSame('Supplier asked', AuditLog::where('action', 'subscription.ended')->sole()->reason);
+    }
+
+    public function test_a_refund_of_a_renewal_paid_ahead_takes_back_only_that_time(): void
+    {
+        $this->travelTo('2029-04-01 09:30');
+        $this->confirmed('pro');
+        $this->travelTo('2029-04-11');
+        $id = $this->confirmed('pro');
+        $this->assertSame('2029-05-01T09:30:00+00:00', $this->takeBackEndsAt($id));
+
+        $this->refund($id, '399', true)->assertOk();
+
+        $plan = SupplierSubscription::sole();
+        $this->assertSame(['active', '2029-05-01 09:30:00'], [$plan->status->value, $plan->current_period_end->toDateTimeString()]);
+        $this->assertSame(['foreventsPh recorded a refund of ₱399. Your plan now ends on May 1, 2029. Reason: Supplier asked'], $this->refundNotices());
+    }
+
+    public function test_a_refund_leaves_the_days_given_before_the_payment(): void
+    {
+        $this->travelTo('2029-04-01');
+        app(SubscriptionService::class)->grant($this->supplier, $this->secondPlan(), $this->admin, 30, 'Launch partner');
+        $this->travelTo('2029-04-11');
+        $id = $this->confirmed('pro');
+
+        $this->refund($id, '399', true)->assertOk();
+
+        $plan = SupplierSubscription::query()->current()->sole();
+        $this->assertSame(['active', '2029-05-01'], [$plan->status->value, $plan->current_period_end->toDateString()]);
+    }
+
+    public function test_time_is_not_taken_back_for_an_older_payment(): void
+    {
+        $this->travelTo('2029-04-01');
+        $first = $this->confirmed('pro');
+        $this->travelTo('2029-04-11');
+        $second = $this->confirmed('pro');
+
+        $this->assertNull($this->takeBackEndsAt($first));
+        $this->refund($first, '399', true)->assertUnprocessable()->assertJsonValidationErrors('take_back', 'error.details');
+
+        // An extension by an admin follows the second payment.
+        app(SubscriptionService::class)->extend(SupplierSubscription::sole(), $this->admin, 10, 'Site outage');
+        $this->assertNull($this->takeBackEndsAt($second));
+        $this->refund($second, '399', true)->assertUnprocessable()->assertJsonValidationErrors('take_back', 'error.details');
+
+        $this->assertSame('2029-06-11', SupplierSubscription::sole()->current_period_end->toDateString());
+        $this->assertSame(0, PaymentTransaction::where('transaction_type', 'refund')->count());
+        $this->assertSame([], $this->refundNotices());
+    }
+
+    public function test_a_partial_refund_takes_no_time_back(): void
+    {
+        $id = $this->confirmed('pro');
+        $this->refund($id, '100', true)->assertUnprocessable()->assertJsonValidationErrors('take_back', 'error.details');
+        $this->assertSame(0, PaymentTransaction::where('transaction_type', 'refund')->count());
+
+        $this->refund($id, '100')->assertOk()->assertJsonPath('data.status', 'partially_refunded');
+        $this->assertSame('active', SupplierSubscription::sole()->status->value);
+        $this->refund($id, '299', true)->assertOk()->assertJsonPath('data.status', 'refunded');
+        $this->assertSame('expired', SupplierSubscription::sole()->status->value);
+    }
+
+    public function test_a_refund_after_the_plan_ended_is_still_recorded(): void
+    {
+        $id = $this->confirmed('pro');
+        app(SubscriptionService::class)->end(SupplierSubscription::sole(), $this->admin, 'Test');
+
+        $this->assertNull($this->takeBackEndsAt($id));
+        $this->refund($id, '399')->assertOk()->assertJsonPath('data.status', 'refunded');
+    }
+
+    public function test_the_same_refund_sent_twice_takes_the_time_once(): void
+    {
+        $this->travelTo('2029-04-01');
+        $this->confirmed('pro');
+        $id = $this->confirmed('pro');
+
+        $this->refund($id, '399', true, 'refund-key-000001')->assertOk();
+        $this->refund($id, '399', true, 'refund-key-000001')->assertOk();
+
+        $this->assertSame('2029-05-01', SupplierSubscription::sole()->current_period_end->toDateString());
+        $this->assertSame(1, PaymentTransaction::where('transaction_type', 'refund')->count());
+        $this->assertCount(1, $this->refundNotices());
+    }
+
+    public function test_income_counts_in_manila_months(): void
+    {
+        $this->travelTo('2029-04-30 16:30'); // 1 May, 00:30 in Manila
+        $id = $this->confirmed('pro');
+        $this->confirmed('pro');
+        $this->travelTo('2029-06-10');
+        $this->refund($id, '399')->assertOk();
+
+        $this->actingAs($this->owner)->getJson('/api/v1/admin/payments/summary')->assertForbidden();
+        $plain = User::factory()->create();
+        $plain->assignRole('admin');
+        $months = $this->actingAs($plain)->getJson('/api/v1/admin/payments/summary')->assertOk()->json('data');
+
+        $this->assertSame([
+            ['month' => '2029-06', 'paid' => '0.00', 'refunded' => '399.00', 'total' => '-399.00'],
+            ['month' => '2029-05', 'paid' => '798.00', 'refunded' => '0.00', 'total' => '798.00'],
+            ['month' => '2029-04', 'paid' => '0.00', 'refunded' => '0.00', 'total' => '0.00'],
+        ], array_slice($months, 0, 3));
+        $this->assertCount(12, $months);
+        $this->assertSame('2028-07', $months[11]['month']);
+    }
+
+    private function refund(string $payment, string $amount, ?bool $takeBack = null, ?string $key = null): TestResponse
+    {
+        return $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$payment}/refund",
+            ['amount' => $amount, 'reason' => 'Supplier asked', 'idempotency_key' => $key ?? (string) Str::uuid()] + ($takeBack === null ? [] : ['take_back' => $takeBack]));
+    }
+
+    private function takeBackEndsAt(string $payment): ?string
+    {
+        $row = collect($this->actingAs($this->admin)->getJson('/api/v1/admin/payments?status=all')->assertOk()->json('data'))->firstWhere('id', $payment);
+        $this->assertArrayHasKey('take_back_ends_at', $row);
+
+        return $row['take_back_ends_at'];
+    }
+
+    /** @return array<int, string> */
+    private function refundNotices(): array
+    {
+        return $this->owner->notifications()->get()->where('data.type', 'payment_refunded')->pluck('data.body')->values()->all();
     }
 
     private function migration(): Migration

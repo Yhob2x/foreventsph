@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Billing;
 
 use App\Models\SubscriptionPayment;
+use App\Services\Billing\SubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
@@ -41,6 +42,8 @@ class PaymentResource extends JsonResource
             $this->mergeWhen($this->forAdmin, fn () => [
                 'supplier' => ['name' => $this->supplier->name, 'slug' => $this->supplier->slug, 'id' => $this->supplier->ulid],
                 'notes' => $this->notes,
+                // When the plan ends if a full refund takes the time back; null when it cannot.
+                'take_back_ends_at' => SubscriptionService::endAfterTakeBack($this->resource)?->toIso8601String(),
                 'same_reference' => $this->when($this->sameReference !== null, fn () => $this->sameReference->map(fn (SubscriptionPayment $other) => [
                     'supplier' => $other->supplier->name,
                     'status' => $other->status->value,

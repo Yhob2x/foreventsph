@@ -411,6 +411,7 @@ Route::prefix('v1')
         });
         Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:payments.manage'])->group(function () {
             Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');
+            Route::get('/payments/summary', [AdminPaymentController::class, 'summary'])->name('payments.summary');
             Route::post('/payments/{payment:ulid}/confirm', [AdminPaymentController::class, 'confirm'])->name('payments.confirm');
             Route::post('/payments/{payment:ulid}/reject', [AdminPaymentController::class, 'reject'])->name('payments.reject');
             Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');

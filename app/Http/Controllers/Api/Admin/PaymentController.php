@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Billing\PaymentResource;
 use App\Models\SubscriptionPayment;
 use App\Services\Billing\SubscriptionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Collection;
@@ -46,6 +47,12 @@ class PaymentController extends Controller
         });
 
         return $resources;
+    }
+
+    /** Plan income per month (WP-4.7). */
+    public function summary(): JsonResponse
+    {
+        return response()->json(['data' => $this->billing->monthlyIncome()]);
     }
 
     /**
@@ -95,8 +102,9 @@ class PaymentController extends Controller
             'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999.99'],
             'reason' => ['required', 'string', 'min:5', 'max:255'],
             'idempotency_key' => ['required', 'string', 'min:16', 'max:56'],
+            'take_back' => ['sometimes', 'boolean'],
         ]);
-        $payment = $this->billing->refund($payment, $request->user(), (string) $data['amount'], $data['reason'], $data['idempotency_key']);
+        $payment = $this->billing->refund($payment, $request->user(), (string) $data['amount'], $data['reason'], $data['idempotency_key'], $request->boolean('take_back'));
 
         return PaymentResource::admin($payment->load(['subscription.plan', 'supplier']));
     }
