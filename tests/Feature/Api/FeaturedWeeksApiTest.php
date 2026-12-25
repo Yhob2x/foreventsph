@@ -16,6 +16,7 @@ use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSubscription;
 use App\Models\User;
+use App\Services\Billing\FeaturedPlacementService;
 use App\Services\Billing\FeaturedWeekService;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Suppliers\SupplierProfileService;
@@ -393,6 +394,58 @@ class FeaturedWeeksApiTest extends TestCase
         $this->assertSame([], $this->featured());
     }
 
+    public function test_a_week_keeps_its_town_when_the_plan_that_allowed_it_ends(): void
+    {
+        $this->supplier->serviceAreas()->attach(array_map(fn (int $i) => $this->seedTown("Town {$i}", "town-{$i}")->id, range(1, 4)));
+        $this->bookedFor($this->supplier, 'town-4');
+        app(SubscriptionService::class)->end($this->supplier->subscriptions()->sole(), $this->admin, 'Test ended');
+        $this->assertFalse($this->supplier->serviceAreas()->where('slug', 'town-4')->exists());
+        $this->travelTo('2027-01-12 01:00:00');
+        $this->assertCount(1, $this->featured('category=photography&location=town-4'));
+
+        $this->placement()->forceFill(['booked_at' => null])->save(); // as when it was checked too late
+        $this->actingAs($this->owner)->getJson($this->url('featured-weeks/options?category=photography&location=town-4'))->assertOk();
+        $this->move('2027-01-18')->assertOk()->assertJsonPath('data.state', 'booked');
+        // A town the supplier removed itself does not show.
+        $this->travelTo('2027-01-19 01:00:00');
+        $this->supplier->allServiceAreas()->detach(Location::where('slug', 'town-4')->sole()->id);
+        $this->assertSame([], $this->featured('category=photography&location=town-4'));
+    }
+
+    public function test_an_asked_refund_leaves_the_list_when_nothing_is_left_to_give_back(): void
+    {
+        $listed = fn () => count($this->actingAs($this->admin)->getJson('/api/v1/admin/payments?status=refund_asked')->assertOk()->json('data'));
+        $ask = fn () => $this->actingAs($this->owner)->postJson($this->url("featured-weeks/{$this->placement()->ulid}/refund-request"))->assertOk();
+        $id = $this->book()->json('data.id');
+        $this->travelTo('2027-01-12 01:00:00');
+        $ask();
+        $this->assertTrue($this->week()['payment_pending']);
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$id}/reject", ['reason' => 'No money arrived'])->assertOk();
+        $this->assertSame(0, $listed());
+
+        $this->booked('2027-01-18');
+        $ask();
+        $this->assertSame(1, $listed());
+        $this->travelTo('2027-01-19 01:00:00'); // it runs
+        $this->assertSame(0, $listed());
+        $this->assertFalse($this->week()['refund_requested']);
+    }
+
+    public function test_weeks_in_two_towns_take_turns_on_a_search_without_a_town(): void
+    {
+        $this->supplier->serviceAreas()->attach($this->seedTown('Town 1', 'town-1')->id);
+        $this->booked();
+        $this->bookedFor($this->supplier, 'town-1');
+        $places = [];
+        // More days than a week has, so the test does not depend on the ids: the week is stretched.
+        FeaturedPlacement::query()->update(['ends_at' => '2027-04-01 00:00:00']);
+        foreach (range(0, 39) as $day) {
+            $this->travelTo(now()->parse('2027-01-11 01:00:00')->addDays($day));
+            $places[] = $this->getJson('/api/v1/featured?category=photography')->assertJsonCount(1, 'data')->json('data.0.place');
+        }
+        $this->assertCount(2, array_unique($places));
+    }
+
     public function test_places_take_turns_on_a_search_without_a_town(): void
     {
         $province = $this->seedTown('Negros Occidental', 'negros-occidental', LocationType::Province);
@@ -424,6 +477,16 @@ class FeaturedWeeksApiTest extends TestCase
         // So does one the words do not match.
         $buyers[6]->forceFill(['name' => 'Moonrise Portraits'])->save();
         $this->assertSame([$buyers[6]->slug], $this->featured('category=photography&q=Moonrise&exact=1'));
+    }
+
+    public function test_weeks_stay_out_of_event_plan_suggestions(): void
+    {
+        $this->booked();
+        $this->travelTo('2027-01-12 01:00:00');
+        [$category, $town] = [SupplierCategory::where('slug', 'photography')->sole(), Location::where('slug', 'kabankalan-city')->sole()];
+        $places = app(FeaturedPlacementService::class);
+        $this->assertCount(1, $places->live($category, $town));
+        $this->assertCount(0, $places->live($category, $town, withWeeks: false));
     }
 
     public function test_admin_places_never_push_out_a_bought_week(): void

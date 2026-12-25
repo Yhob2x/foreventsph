@@ -15,6 +15,7 @@ use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
 use App\Support\LocalDate;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -156,11 +157,12 @@ class FeaturedPlacementService
      * exactly this search before general ones. Businesses that stopped being public or eligible are skipped.
      *
      * @param  array{q?: string, exact?: bool}  $words  a business the words do not match leaves its place to the next
+     * @param  bool  $withWeeks  false outside the searches a week is sold for
      * @return Collection<int, FeaturedPlacement>
      */
-    public function live(?SupplierCategory $category, ?Location $location, array $words = []): Collection
+    public function live(?SupplierCategory $category, ?Location $location, array $words = [], bool $withWeeks = true): Collection
     {
-        $weeks = $category === null ? collect() : self::turns($this->liveWeeks($category, $location), LocalDate::now());
+        $weeks = $category === null || ! $withWeeks ? collect() : self::turns($this->liveWeeks($category, $location), LocalDate::now());
 
         $matching = fn (Collection $placements) => empty($words['q']) ? $placements : $placements->whereIn('supplier_id',
             Supplier::query()->whereKey($placements->pluck('supplier_id'))->matchingDiscovery($words)->pluck('id'));
@@ -187,7 +189,7 @@ class FeaturedPlacementService
 
     /**
      * Who is first changes every day, in an order that money cannot change: one turn per business, also when it bought
-     * several towns.
+     * several towns. Those towns take turns too, so each week gets its part of the visits.
      *
      * @param  Collection<int, FeaturedPlacement>  $weeks
      * @return Collection<int, FeaturedPlacement>
@@ -195,7 +197,8 @@ class FeaturedPlacementService
     private static function turns(Collection $weeks, CarbonInterface $day): Collection
     {
         $monday = $day->copy()->startOfWeek(CarbonInterface::MONDAY)->toDateString();
-        $order = $weeks->unique('supplier_id')->sortBy(fn (FeaturedPlacement $p) => sha1($monday.$p->ulid))->values();
+        $order = $weeks->sortBy(fn (FeaturedPlacement $p) => sha1($day->toDateString().$p->ulid))->unique('supplier_id')
+            ->sortBy(fn (FeaturedPlacement $p) => sha1($monday.'|'.$p->supplier_id))->values();
         $first = $order->isEmpty() ? 0 : (($day->dayOfWeekIso - 1) * FeaturedPlacement::MAX) % $order->count();
 
         return $order->slice($first)->concat($order->take($first))->values();
@@ -221,7 +224,7 @@ class FeaturedPlacementService
 
     /**
      * The placements that pass the rules of live() for their own category and place, whatever their dates. A booked week
-     * runs even when the plan ended meanwhile (WP-4.9).
+     * runs even when the plan ended meanwhile, also in a town that the smaller plan hides (WP-4.9).
      * One lookup per category and place, not per placement.
      *
      * @param  Collection<int, FeaturedPlacement>  $placements  with supplier, category and location loaded
@@ -233,10 +236,17 @@ class FeaturedPlacementService
 
         return $placements->groupBy(fn (FeaturedPlacement $p) => "{$p->supplier_category_id}|{$p->location_id}")->flatMap(function (Collection $group) {
             $scope = array_filter(['category' => $group->first()->category?->slug, 'location' => $group->first()->location?->slug]);
-            $public = Supplier::query()->whereKey($group->pluck('supplier_id'))->publiclyEligible()->matchingDiscovery($scope)->pluck('id');
+            $public = fn (array $scope) => Supplier::query()->whereKey($group->pluck('supplier_id'))->publiclyEligible()->matchingDiscovery($scope);
+            $matching = $public($scope)->pluck('id');
+            $town = $group->first()->location;
+            $serving = $town?->is_active && $group->contains(fn (FeaturedPlacement $p) => $p->isWeek())
+                ? $public(Arr::only($scope, ['category']))->whereHas('allServiceAreas', fn ($q) => $q->where('locations.is_active', true)
+                    ->whereKey(array_filter([$town->id, $town->parent_id, $town->province_id])))->pluck('id')
+                : collect();
 
-            return $group->filter(fn (FeaturedPlacement $p) => $public->contains($p->supplier_id)
-                && ($p->isWeek() ? $p->booked_at !== null : $this->entitlements->allows($p->supplier, 'featured.eligible')))->pluck('id');
+            return $group->filter(fn (FeaturedPlacement $p) => $p->isWeek()
+                ? $p->booked_at !== null && $serving->contains($p->supplier_id)
+                : $matching->contains($p->supplier_id) && $this->entitlements->allows($p->supplier, 'featured.eligible'))->pluck('id');
         })->all();
     }
 }

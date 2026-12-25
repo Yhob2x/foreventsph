@@ -846,7 +846,7 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | PATCH | `/featured-weeks/{week}` | `starts_on` | `200 { data: Week }`; `409 WEEK_NOT_MOVABLE` unless its state is `rebook` |
 | POST | `/featured-weeks/{week}/refund-request` | — | `200 { data: Week }`; `409 WEEK_NOT_REFUNDABLE` once it runs or ran |
 
-`Week { id, payment_id, category, location, starts_on, ends_on, state, profile_views, refund_requested }`. `state`: `waiting` (payment not checked, place held), `rebook` (it did not run: choose another week or a refund), `booked`, `running`, `ended`, `closed` (rejected, withdrawn or refunded). A waiting payment is withdrawn with `/billing/payments/{payment}/withdraw`. A `Payment` for a week has `purpose: featured_week`, `plan` and `billing_interval` `null`, and `week`; admins also get `week.suggested_refund`. Tests: `FeaturedWeeksApiTest`, `featured-weeks.test.tsx`, E2E-26.
+`Week { id, payment_id, category, location, starts_on, ends_on, state, profile_views, refund_requested (false once the week runs), payment_pending }`. `state`: `waiting` (payment not checked, place held), `rebook` (it did not run: choose another week or a refund), `booked`, `running`, `ended`, `closed` (rejected, withdrawn or refunded). A waiting payment is withdrawn with `/billing/payments/{payment}/withdraw`. A `Payment` for a week has `purpose: featured_week`, `plan` and `billing_interval` `null`, and `week`; admins also get `week.suggested_refund`. Tests: `FeaturedWeeksApiTest`, `featured-weeks.test.tsx`, E2E-26.
 
 **Pro tools (WP-4.8)**, same prefix. Members read; everyone who can edit the business changes them. Writing without the plan feature: `403 PREMIUM_REQUIRED`. Deleting always works.
 

@@ -77,7 +77,7 @@ class PlanRecommendationService
             // Equal scores: an order that differs per plan, so no supplier is always first.
             ->sortBy([['score', 'desc'], fn (array $a, array $b) => crc32($plan->ulid.$a['ulid']) <=> crc32($plan->ulid.$b['ulid'])])->values();
 
-        $sponsored = $offset > 0 ? collect() : $this->featured->live($category, $location)
+        $sponsored = $offset > 0 ? collect() : $this->featured->live($category, $location, withWeeks: false) // weeks are sold for searches only (BR-376)
             ->filter(fn (FeaturedPlacement $p) => $candidates->contains('id', $p->supplier_id))
             ->map(fn (FeaturedPlacement $p) => ['supplier_id' => $p->supplier_id, 'label' => $p->label->value])->values();
 

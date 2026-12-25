@@ -58,10 +58,15 @@ class FeaturedWeekService
         return max(1, (int) PlatformSetting::valueOf(self::MIN_BUSINESSES_KEY, 8));
     }
 
-    /** @return Collection<int, Location> the towns a week can be for: served by name or through a whole province */
-    public function towns(Supplier $supplier): Collection
+    /**
+     * The towns a week can be for: served by name or through a whole province.
+     *
+     * @param  bool  $bought  also towns over the plan's limit, for a week that was bought before the plan ended
+     * @return Collection<int, Location>
+     */
+    public function towns(Supplier $supplier, bool $bought = false): Collection
     {
-        $served = $supplier->serviceAreas()->where('locations.is_active', true)->pluck('locations.id');
+        $served = ($bought ? $supplier->allServiceAreas() : $supplier->serviceAreas())->where('locations.is_active', true)->pluck('locations.id');
 
         return Location::query()->active()->whereIn('type', [LocationType::City, LocationType::Municipality])
             ->where(fn ($q) => $q->whereIn('id', $served)->orWhereIn('province_id', $served)->orWhereIn('parent_id', $served))
@@ -161,7 +166,7 @@ class FeaturedWeekService
             if ($placement->weekState() !== 'rebook') {
                 throw new ApiException(409, 'WEEK_NOT_MOVABLE', 'This week cannot be changed any more. Reload the page.');
             }
-            $this->assertCanShow($locked, $placement->category, $placement->location);
+            $this->assertCanShow($locked, $placement->category, $placement->location, bought: true);
             $this->assertFree($locked, $placement->category, $placement->location, $monday);
             $before = self::date($placement->starts_at);
             $paid = $placement->payment->status !== PaymentStatus::Pending;
@@ -276,7 +281,9 @@ class FeaturedWeekService
             'ends_on' => self::date($placement->ends_at->copy()->subSecond()),
             'state' => $placement->weekState(),
             'profile_views' => $placement->profile_views,
-            'refund_requested' => $placement->refund_requested_at !== null,
+            // Once the week runs there is nothing left to ask back.
+            'refund_requested' => $placement->refund_requested_at !== null && in_array($placement->weekState(), ['rebook', 'booked'], true),
+            'payment_pending' => $placement->payment->status === PaymentStatus::Pending,
         ];
     }
 
@@ -321,7 +328,7 @@ class FeaturedWeekService
         return Supplier::query()->publiclyEligible()->matchingDiscovery(['category' => $category->slug, 'location' => $town->slug])->count();
     }
 
-    private function assertCanShow(Supplier $locked, ?SupplierCategory $category, ?Location $town): void
+    private function assertCanShow(Supplier $locked, ?SupplierCategory $category, ?Location $town, bool $bought = false): void
     {
         if ($locked->status === SupplierStatus::Suspended) {
             throw ApiException::supplierSuspended();
@@ -332,7 +339,7 @@ class FeaturedWeekService
         if ($category === null || ! $locked->categories()->whereKey($category->id)->where('supplier_categories.is_active', true)->exists()) {
             throw ValidationException::withMessages(['category' => 'Choose a category of your business.']);
         }
-        if ($town === null || ! $this->towns($locked)->contains('id', $town->id)) {
+        if ($town === null || ! $this->towns($locked, $bought)->contains('id', $town->id)) {
             throw ValidationException::withMessages(['location' => 'Choose a town your business serves.']);
         }
     }

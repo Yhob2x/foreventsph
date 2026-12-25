@@ -349,7 +349,7 @@ describe('taking time back with a refund (WP-4.7)', () => {
 describe('featured week payments (WP-4.9)', () => {
   const week = (state: NonNullable<billing.AdminPayment['week']>['state'], suggested = '0.00', asked = false) => ({
     category: { name: 'Photography', slug: 'photography' }, location: { name: 'Kabankalan City', slug: 'kabankalan-city' },
-    starts_on: '2027-01-11', ends_on: '2027-01-17', state, refund_requested: asked, suggested_refund: suggested,
+    starts_on: '2027-01-11', ends_on: '2027-01-17', state, refund_requested: asked, payment_pending: state === 'waiting', suggested_refund: suggested,
   })
   const bought = (status: billing.AdminPayment['status'], details: ReturnType<typeof week>): billing.AdminPayment => ({ ...payment('01jpay00000000000000000003', status), plan: null, billing_interval: null, week: details })
 

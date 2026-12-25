@@ -34,6 +34,8 @@ export const weekSchema = z.object({
   state: z.enum(['waiting', 'rebook', 'booked', 'running', 'ended', 'closed']),
   profile_views: z.number(),
   refund_requested: z.boolean(),
+  /** Not checked yet, so the owner can still withdraw it. */
+  payment_pending: z.boolean(),
 })
 
 export const paymentSchema = z.object({

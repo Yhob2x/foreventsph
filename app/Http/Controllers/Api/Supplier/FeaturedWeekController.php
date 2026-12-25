@@ -46,7 +46,8 @@ class FeaturedWeekController extends Controller
         $data = $request->validate(['category' => ['required', 'string', 'max:160'], 'location' => ['required', 'string', 'max:160']]);
         $category = $supplier->categories()->where('supplier_categories.slug', $data['category'])->where('supplier_categories.is_active', true)
             ->firstOr(fn () => throw ValidationException::withMessages(['category' => 'Choose a category of your business.']));
-        $town = $this->weeks->towns($supplier)->firstWhere('slug', $data['location']);
+        // Also a town that a smaller plan hides: a week bought for it can still be moved. Booking checks again.
+        $town = $this->weeks->towns($supplier, bought: true)->firstWhere('slug', $data['location']);
         if (! $town instanceof Location) {
             throw ValidationException::withMessages(['location' => 'Choose a town your business serves.']);
         }

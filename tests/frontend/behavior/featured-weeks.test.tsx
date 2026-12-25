@@ -23,7 +23,7 @@ const weeks = vi.mocked(weeksApi)
 const ID = '01jfake0000000000000000001'
 const place = { category: { name: 'Photography', slug: 'photography' }, location: { name: 'Kabankalan City', slug: 'kabankalan-city' } }
 const week = (state: FeaturedWeek['state'], extra: Partial<FeaturedWeek> = {}): FeaturedWeek => ({
-  id: '01jweek0000000000000000001', payment_id: '01jpay00000000000000000001', ...place, starts_on: '2035-01-08', ends_on: '2035-01-14', state, profile_views: 0, refund_requested: false, ...extra,
+  id: '01jweek0000000000000000001', payment_id: '01jpay00000000000000000001', ...place, starts_on: '2035-01-08', ends_on: '2035-01-14', state, profile_views: 0, refund_requested: false, payment_pending: state === 'waiting', ...extra,
 })
 const overview = (extra: Partial<FeaturedWeeksOverview> = {}): FeaturedWeeksOverview => ({
   price: '199.00', min_businesses: 8, open: true, on_plan: true, public: true, categories: [place.category], towns: [place.location, { name: 'Sipalay', slug: 'sipalay-city' }], weeks: [], ...extra,
@@ -161,6 +161,13 @@ describe('Featured week on the Plan page (WP-4.9)', () => {
     await user.click(within(section).getByRole('button', { name: 'Yes, ask for a refund' }))
     await waitFor(() => expect(within(section).queryByRole('button', { name: /refund/i })).not.toBeInTheDocument())
     expect(within(section).getAllByText('Refund asked. We tell you when it is recorded.').length).toBeGreaterThan(0)
+  })
+
+  it('can withdraw a week that started before its payment was checked', async () => {
+    weeks.getFeaturedWeeks.mockResolvedValue(overview({ weeks: [week('rebook', { payment_pending: true })] }))
+    const section = await open()
+    expect(await within(section).findByRole('button', { name: 'Withdraw' })).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: 'Choose another week' })).toBeInTheDocument()
   })
 
   it('withdraws a waiting week and shows the views of one that ran', async () => {

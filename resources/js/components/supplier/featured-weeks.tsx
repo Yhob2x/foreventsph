@@ -144,7 +144,7 @@ function WeekRow({ businessId, week, owner, suspended, onDone }: { businessId: s
       )}
       {owner && !moving && (
         <div className="flex flex-wrap items-start gap-3 empty:hidden">
-          {week.state === 'waiting' && <ConfirmButton label="Withdraw" question="Withdraw this payment? foreventsPh will not check it, and the place is free for others. If you already sent the money, keep it." confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => withdraw.mutate()} />}
+          {(week.state === 'waiting' || week.payment_pending) && <ConfirmButton label="Withdraw" question="Withdraw this payment? foreventsPh will not check it, and the place is free for others. If you already sent the money, keep it." confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => withdraw.mutate()} />}
           {week.state === 'rebook' && !suspended && <Button type="button" size="lg" onClick={() => { move.reset(); setMoving(true) }}>Choose another week</Button>}
           {(week.state === 'rebook' || week.state === 'booked') && !week.refund_requested && (
             <ConfirmButton label="Ask for a refund" question={week.state === 'booked' ? 'Ask for a refund? Your place is cancelled when foreventsPh records the refund. If the week starts before that, it runs.' : 'Ask for a refund for this week?'} confirmLabel="Yes, ask for a refund" pending={refund.isPending} onConfirm={() => refund.mutate()} />
