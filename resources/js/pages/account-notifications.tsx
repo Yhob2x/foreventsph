@@ -3,17 +3,18 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
+import { AccountLayout } from '@/components/public/account-layout'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { useMarkRead } from '@/hooks/use-notifications'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { formatDateTime } from '@/lib/admin/format'
 import { toApiError } from '@/lib/api'
 import type { AppNotification } from '@/lib/public/notifications'
 import { listNotifications, notificationsKey } from '@/lib/public/notifications'
 import { SkeletonRows, Updating } from '@/components/skeletons'
 
-const formatWhen = (value: string | null) =>
-  value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : null
+const formatWhen = (value: string | null) => value ? formatDateTime(value) : null
 
 /** The signed-in user's in-app notifications, newest first, 20 a page (WP-2.7). */
 export function AccountNotificationsPage() {
@@ -33,7 +34,7 @@ export function AccountNotificationsPage() {
   const result = list.data
 
   return (
-    <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
+    <AccountLayout current="/account/notifications">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Notifications</h1>
@@ -65,7 +66,7 @@ export function AccountNotificationsPage() {
           )}
         </>
       )}
-    </section>
+    </AccountLayout>
   )
 }
 

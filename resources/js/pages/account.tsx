@@ -6,6 +6,9 @@ import { Link, router } from '@inertiajs/react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { MeStatus } from '@/components/auth/me-status'
+import { AccountLayout } from '@/components/public/account-layout'
+import { AccountOverview } from '@/components/public/account-overview'
+import { SkeletonRows } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
@@ -16,62 +19,38 @@ import { switchUser } from '@/lib/auth/session'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { accountSchema, type AccountValues } from '@/lib/auth/schemas'
 
-/** Account settings for any signed-in user (REQ-M15-02): profile, export my data, delete account. */
+/** What waits for the signed-in person, then their settings (REQ-M15-02): profile, export my data, delete account. */
 export function AccountPage() {
-  usePageTitle('Account settings')
-  const { data: me } = useMe()
+  usePageTitle('Your account')
+  const { data: me, isPending } = useMe()
 
-  if (!me) return <MeStatus title="Account settings" />
+  if (!me && !isPending) return <MeStatus title="Your account" />
 
   return (
-    <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">Account settings</h1>
-      <p className="mt-2 text-muted-foreground">Signed in with Google as {me.email}. Signing out also signs you out on your other devices.</p>
-      {/* The key: another tab can sign in someone else, and this form must not keep the first person's details. */}
-      <ProfileForm key={me.id} me={me} />
-      <div className="mt-10 grid gap-3 border-t border-border pt-8">
-        <h2 className="text-xl font-semibold">Your topics</h2>
-        <p className="text-muted-foreground">
-          {me.interests.length > 0 ? `You follow ${me.interests.length} topic${me.interests.length === 1 ? '' : 's'}. They shape your For you feed.` : 'Pick topics to get a For you feed on Home.'}
-        </p>
-        <div>
-          <Button asChild variant="outline" className="h-11 px-6"><Link href="/topics">Edit topics</Link></Button>
-        </div>
-      </div>
-      <div className="mt-10 grid gap-3 border-t border-border pt-8">
-        <h2 className="text-xl font-semibold">Saved suppliers</h2>
-        <p className="text-muted-foreground">Suppliers you saved while browsing. Only you can see them.</p>
-        <div>
-          <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/saved">View saved</Link></Button>
-        </div>
-      </div>
-      <div className="mt-10 grid gap-3 border-t border-border pt-8">
-        <h2 className="text-xl font-semibold">Your inquiries</h2>
-        <p className="text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see them.</p>
-        <div>
-          <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/inquiries">View inquiries</Link></Button>
-        </div>
-      </div>
-      <div className="mt-10 grid gap-3 border-t border-border pt-8">
-        <h2 className="text-xl font-semibold">My plans</h2>
-        <p className="text-muted-foreground">Your event plans, and plans other people invited you to.</p>
-        <div>
-          <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/plans">View plans</Link></Button>
-        </div>
-      </div>
-      {me.roles.includes('customer') && (
-        <div className="mt-10 grid gap-3 border-t border-border pt-8">
-          <h2 className="text-xl font-semibold">Event requests</h2>
-          <p className="text-muted-foreground">Ask for several services for one event. Matching suppliers see your event details, never your contact details.</p>
-          <div className="flex flex-wrap gap-3">
-            <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/event-requests">View requests</Link></Button>
-            <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/event-requests/new">Plan an event</Link></Button>
+    <AccountLayout current="/account">
+      <h1 className="text-3xl font-semibold tracking-tight">Your account</h1>
+      {me ? <>
+        <AccountOverview key={me.id} me={me} />
+        {/* `#settings`: the avatar menu's "Account settings" can open here. */}
+        <section id="settings" aria-labelledby="settings-heading" className="mt-14 max-w-2xl border-t border-border pt-10">
+          <h2 id="settings-heading" className="text-2xl font-semibold tracking-tight">Account settings</h2>
+          <p className="mt-2 text-muted-foreground">Signed in with Google as {me.email}. Signing out also signs you out on your other devices.</p>
+          {/* The key: another tab can sign in someone else, and this form must not keep the first person's details. */}
+          <ProfileForm key={me.id} me={me} />
+          <div className="mt-10 grid gap-3 border-t border-border pt-8">
+            <h3 className="text-xl font-semibold">Your topics</h3>
+            <p className="text-muted-foreground">
+              {me.interests.length > 0 ? `You follow ${me.interests.length} topic${me.interests.length === 1 ? '' : 's'}. They shape your For you feed.` : 'Pick topics to get a For you feed on Home.'}
+            </p>
+            <div>
+              <Button asChild variant="outline" className="h-11 px-6"><Link href="/topics">Edit topics</Link></Button>
+            </div>
           </div>
-        </div>
-      )}
-      <ExportData />
-      <DeleteAccount me={me} />
-    </section>
+          <ExportData />
+          <DeleteAccount me={me} />
+        </section>
+      </> : <div className="mt-8"><SkeletonRows label="Loading your account…" rows={3} avatar boxed={false} /></div>}
+    </AccountLayout>
   )
 }
 
@@ -105,9 +84,9 @@ function ProfileForm({ me }: { me: Me }) {
         setFormError(null)
         save.mutate(values)
       })}
-      className="mt-10 grid gap-5 border-t border-border pt-8"
+      className="mt-8 grid gap-5"
     >
-      <h2 className="text-xl font-semibold">Profile</h2>
+      <h3 className="text-xl font-semibold">Profile</h3>
       <FormAlert error={formError} />
       <FormField id="name" label="Name" autoComplete="name" error={errors.name?.message} {...register('name')} />
       <FormField
@@ -148,7 +127,7 @@ function ExportData() {
 
   return (
     <div className="mt-10 grid gap-3 border-t border-border pt-8">
-      <h2 className="text-xl font-semibold">Your data</h2>
+      <h3 className="text-xl font-semibold">Your data</h3>
       <p className="text-muted-foreground">Download a copy of the information your foreventsPh account holds.</p>
       <FormAlert error={download.error ? toApiError(download.error) : null} />
       <div>
@@ -174,7 +153,7 @@ function DeleteAccount({ me }: { me: Me }) {
 
   return (
     <div className="mt-10 grid gap-3 border-t border-border pt-8">
-      <h2 className="text-xl font-semibold">Delete account</h2>
+      <h3 className="text-xl font-semibold">Delete account</h3>
       {managesBusiness ? (
         <p className="text-muted-foreground">
           This account manages a supplier business. Delete the business first: on your business profile, open Edit profile info and use Delete business at the end. Only the owner can delete a business.

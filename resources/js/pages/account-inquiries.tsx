@@ -5,10 +5,12 @@ import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { InquiryThread } from '@/components/inquiry-thread'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
+import { AccountLayout } from '@/components/public/account-layout'
 import { Button } from '@/components/ui/button'
 import { mayLeave } from '@/hooks/use-leave-warning'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { formatDate } from '@/lib/admin/format'
 import { toApiError } from '@/lib/api'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { eventPlanKeys } from '@/lib/event-plans'
@@ -24,8 +26,7 @@ const STATUS_LABEL: Record<MyInquiry['status'], string> = {
   closed: 'Closed',
 }
 
-const formatDate = (value: string | null) =>
-  value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value)) : null
+const dateOrNull = (value: string | null) => value ? formatDate(value) : null
 
 /** Inquiries the signed-in customer sent, newest first (WP-2.6). */
 export function AccountInquiriesPage() {
@@ -46,7 +47,7 @@ export function AccountInquiriesPage() {
   const result = inquiries.data
 
   return (
-    <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
+    <AccountLayout current="/account/inquiries">
       <h1 className="text-3xl font-semibold tracking-tight">Inquiries</h1>
       <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list. We do not send emails yet, so come back here to see answers in Messages.</p>
       {only && <Button variant="outline" className="mt-4 h-11 px-5" onClick={() => { if (mayLeave()) setParams({}) }}>Show all inquiries</Button>}
@@ -77,7 +78,7 @@ export function AccountInquiriesPage() {
           )}
         </>
       )}
-    </section>
+    </AccountLayout>
   )
 }
 
@@ -114,7 +115,7 @@ function FullPackage({ inquiry, name }: { inquiry: MyInquiry; name: string }) {
 
 function InquiryRow({ inquiry, openThread }: { inquiry: MyInquiry; openThread: boolean }) {
   const name = inquiry.supplier.name ?? 'Supplier'
-  const eventDate = formatDate(inquiry.event_date)
+  const eventDate = dateOrNull(inquiry.event_date)
 
   return (
     <li className="py-4">
@@ -122,8 +123,9 @@ function InquiryRow({ inquiry, openThread }: { inquiry: MyInquiry; openThread: b
       <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted font-semibold" aria-hidden="true">
         {inquiry.supplier.logo_url ? <img src={inquiry.supplier.logo_url} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold">
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:gap-4">
+      <div className="min-w-0 sm:flex-1">
+        <p className="font-semibold break-words">
           {inquiry.supplier.slug ? <Link href={`/suppliers/${inquiry.supplier.slug}`} className="hover:underline">{name}</Link> : name}
           {!inquiry.supplier.slug && <span className="ml-2 text-sm font-normal text-muted-foreground">(no longer listed)</span>}
         </p>
@@ -133,6 +135,7 @@ function InquiryRow({ inquiry, openThread }: { inquiry: MyInquiry; openThread: b
         <p className="text-sm text-muted-foreground">Sent {formatDate(inquiry.created_at)}</p>
       </div>
       <span className="shrink-0 rounded-full border border-border px-3 py-1 text-sm">{STATUS_LABEL[inquiry.status]}</span>
+      </div>
       </div>
       {inquiry.full_package && (inquiry.full_package.plan || inquiry.full_package.can_start) && <FullPackage inquiry={inquiry} name={name} />}
       {inquiry.thread && <InquiryThread thread={{ side: 'customer', inquiry: inquiry.id }} summary={inquiry.thread} otherName={name} defaultOpen={openThread} />}

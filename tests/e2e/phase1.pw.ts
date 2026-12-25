@@ -187,13 +187,14 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   await expect(page.getByRole('heading', { name: /Sample Studio/ }).first()).toBeVisible()
   // WP-2.6: inquiry history opens from the same menu.
   await page.getByLabel('Account menu').click()
-  await page.getByRole('link', { name: 'Inquiries' }).click()
+  // The account pages list the same links beside the page, so this one is the menu's.
+  await page.getByRole('banner').getByRole('link', { name: 'Inquiries' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Inquiries' })).toBeVisible()
 })
 
 test('E2E-07/E2E-09 (WP-2.5, WP-3.1, WP-3.2) customer sends a multi-category request; the matched supplier sees limited details and declines', async ({ page }) => {
   await open(page, 'customer', '/account/event-requests/new')
-  await expect(page.getByRole('heading', { level: 1, name: 'Plan an event' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ask for offers' })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Catering' }).check()
   await page.getByRole('checkbox', { name: 'Photography' }).check()
   await page.getByLabel(/Event type/).selectOption({ index: 1 })
