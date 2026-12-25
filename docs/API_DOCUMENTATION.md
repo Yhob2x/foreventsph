@@ -836,6 +836,18 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | POST | `/billing/trial` | — | `201 { data: Subscription }` with `trial: true` (BR-373); `409 TRIAL_USED` (this business or this owner had one) or `TRIAL_NOT_AVAILABLE` |
 | POST | `/billing/pro-window` | — | `204`; `pro_window` is `false` from then on |
 
+**Featured weeks (WP-4.9, BR-376)**, same prefix. Members read; the owner buys, moves and asks for a refund.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/featured-weeks` | — | `200 { data: { price, min_businesses, open (payment instructions are set), on_plan, public, categories, towns, weeks: Week[] } }` |
+| GET | `/featured-weeks/options?category=&location=` | — | `200 { data: { listed, weeks: [{ starts_on, free, reason: null\|full\|yours\|limit }] } }` for the next 4 Mondays |
+| POST | `/featured-weeks` | `category`, `location` (slugs), `starts_on` (a Monday), `method`, `payer_reference`, `idempotency_key` as in checkout | `201 { data: Payment }`; same key again `200`; `409 WEEK_TAKEN` or `PAYMENT_PENDING`; `403 PREMIUM_REQUIRED`; `422` when the week, category, town or business does not qualify |
+| PATCH | `/featured-weeks/{week}` | `starts_on` | `200 { data: Week }`; `409 WEEK_NOT_MOVABLE` unless its state is `rebook` |
+| POST | `/featured-weeks/{week}/refund-request` | — | `200 { data: Week }`; `409 WEEK_NOT_REFUNDABLE` once it runs or ran |
+
+`Week { id, payment_id, category, location, starts_on, ends_on, state, profile_views, refund_requested }`. `state`: `waiting` (payment not checked, place held), `rebook` (it did not run: choose another week or a refund), `booked`, `running`, `ended`, `closed` (rejected, withdrawn or refunded). A waiting payment is withdrawn with `/billing/payments/{payment}/withdraw`. A `Payment` for a week has `purpose: featured_week`, `plan` and `billing_interval` `null`, and `week`; admins also get `week.suggested_refund`. Tests: `FeaturedWeeksApiTest`, `featured-weeks.test.tsx`, E2E-26.
+
 **Pro tools (WP-4.8)**, same prefix. Members read; everyone who can edit the business changes them. Writing without the plan feature: `403 PREMIUM_REQUIRED`. Deleting always works.
 
 | Method | Path | Body | Response |
@@ -861,12 +873,12 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 |---|---|---|---|
 | GET | `/admin/plans` | — | `200 { data: { plans[] (with limits by feature key, current_subscribers), features[], settings { payment_instructions, subscription_grace_days } } }` |
 | PATCH | `/admin/plans/{code}` | any of `name`, `description`, `price_monthly`, `price_annual`, `is_active`, `is_public`, `sort_order`, `limits { feature_key: value }` | `200` same as GET; `422` for a bad value or when the default plan would be hidden, deactivated or priced. A changed photo limit is re-applied to that plan's businesses (queued). Audited `plan.updated` |
-| PATCH | `/admin/billing-settings` | `payment_instructions` (≤2000), `subscription_grace_days` (0–60) | `200` same as GET. Audited |
-| GET | `/admin/payments?status=pending\|confirmed\|failed\|refunded\|all&q=` | — | `200` paginated `Payment[]` (pending oldest first). `q` (≤100): reference or business name. Each row adds `same_reference [{ supplier, status, created_at }]`: other payments with the same method and reference (list only; never sent to suppliers) |
+| PATCH | `/admin/billing-settings` | `payment_instructions` (≤2000), `subscription_grace_days` (0–60), `featured_week_price`, `featured_week_min_businesses` | `200` same as GET. Audited |
+| GET | `/admin/payments?status=pending\|confirmed\|failed\|refunded\|refund_asked\|all&q=` | — | `200` paginated `Payment[]` (pending oldest first). `q` (≤100): reference or business name. Each row adds `same_reference [{ supplier, status, created_at }]`: other payments with the same method and reference (list only; never sent to suppliers) |
 | POST | `/admin/payments/{payment}/confirm` | `note?` (≤1000; also the audit reason) | `200 { data: Payment }`; confirming twice changes nothing; `409` if not pending |
 | POST | `/admin/payments/{payment}/reject` | `reason` (5–255) | `200`; the supplier sees the reason |
 | POST | `/admin/payments/{payment}/refund` | `amount`, `reason`, `idempotency_key`, `take_back?` | `200`; same key recorded once; `422` above the remaining amount. `take_back: true` also removes the time this payment paid for (the plan can end at once); `422` unless it is the latest payment of the current plan and is refunded in full. Without it the plan stays. Admin `Payment` rows have `take_back_ends_at`: when the plan would then end, or `null` when it cannot be taken back |
-| GET | `/admin/payments/summary` | — | `200 { data: [{ month (YYYY-MM), paid, refunded, total }] }`: confirmed payments minus refunds of the last 12 Manila months, newest first. Not a tax document |
+| GET | `/admin/payments/summary` | — | `200 { data: [{ month (YYYY-MM), paid, refunded, total, featured (from featured weeks, part of total) }] }`: confirmed payments minus refunds of the last 12 Manila months, newest first. Not a tax document |
 | GET | `/admin/subscriptions?q=&status=current\|all` | — | `200` paginated `Subscription[]` with `supplier`. `all` adds ended ones, newest first, without checkouts that were never confirmed |
 | POST | `/admin/subscriptions/{subscription}/extend` | `days` (1–366), `reason` | `200` |
 | POST | `/admin/subscriptions/{subscription}/change` | `plan_code` (another active paid plan), `reason` | `201`: the new plan, at once, same end date, not charged. A paid plan gets the price of the new plan for the same `billing_interval` (grace and renewal keep working); a given plan stays given (price 0, no grace). `422` when a paid plan would move to one without a price for its `billing_interval`. The old row becomes `cancelled`. `409 SUBSCRIPTION_NOT_CURRENT`, `SUBSCRIPTION_PAST_DUE` or `PAYMENT_PENDING` |
@@ -874,11 +886,11 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | POST | `/admin/subscriptions/grant` | `supplier` (slug), `plan_code`, `days`, `reason` | `201` (price 0, no grace); `409 SUBSCRIPTION_EXISTS` |
 | GET | `/admin/featured?status=upcoming\|all` | — | `200 { data: Placement[] }`, businesses deleted since included. `showing` (list only): the business is public, matches the category and place, and its plan allows it; dates are not part of it |
 | POST | `/admin/featured` | `supplier` (slug), `category?`, `location?` (slugs), `starts_at`, `ends_at`, `label` (`Featured`\|`Sponsored`), `reason` (5–500), `payment_reference` (4–100) or `no_payment: true` | `201`; `422` unless the business is public and its plan has `featured.eligible`, or when 3 placements with the same category and place already run at one moment of the window, or the business already has one there |
-| POST | `/admin/featured/{placement}/end` | `reason` (5–500, the business reads it) | `200`. A window that has not started moves to the past, so its place is free again |
+| POST | `/admin/featured/{placement}/end` | `reason` (5–500, the business reads it) | `200`. A window that has not started moves to the past, so its place is free again. A bought week keeps its dates: ended before the start it becomes `rebook`; `409 WEEK_NOT_BOOKED` while its payment waits |
 
 Payments are recorded in `subscription_payments` with an append-only `payment_transactions` ledger (charge on confirm, one row per refund). Audit actions: `payment.submitted|withdrawn|confirmed|rejected|refunded`, `subscription.replaced|cancel_requested|resumed|extended|ended|granted|past_due|cancelled|expired`, `billing.settings_updated`, `featured.created|ended`. Notices (in-app): payment confirmed or not, plan needs renewal, plan ended, plan given, featured place scheduled, featured place ended early (with the reason); they link to `/supplier/plan`. `Placement` includes `payment_reference` (`null` = none recorded). The reasons are in the audit log.
 
-**Public.** `GET /featured?category=&location=` → `200 { data: [{ label, supplier: PublicSupplier }] }`, at most 3, live now, scoped to the filters (no category filter = placements without a category). Shown in a labeled strip above organic results; organic order and membership never change (§2.2). Unknown or inactive filter → empty list.
+**Public.** `GET /featured?category=&location=` → `200 { data: [{ label, place, supplier: PublicSupplier }] }` (`place` goes back in `POST /suppliers/{slug}/views`, so the visit is counted for that place), at most 3, live now, scoped to the filters (no category filter = placements without a category). Shown in a labeled strip above organic results; organic order and membership never change (§2.2). Unknown or inactive filter → empty list.
 
 ### 5.20 Promo Studio — implemented (WP-2.15)
 

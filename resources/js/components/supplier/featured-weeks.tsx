@@ -32,7 +32,7 @@ function WeekChoices({ choices, value, onChange }: { choices: WeekChoice[]; valu
         <label key={week.starts_on} className="flex min-h-11 flex-wrap items-center gap-x-3 has-disabled:text-muted-foreground">
           <input type="radio" name={name} value={week.starts_on} disabled={week.reason !== null} checked={value === week.starts_on} onChange={() => onChange(week.starts_on)} className="size-5 accent-primary" />
           <span className="tabular-nums">{dates(week.starts_on)}</span>{' '}
-          <span className="text-sm text-muted-foreground">{week.reason ? REASON[week.reason] : week.free === 1 ? '1 place free' : `${week.free} places free`}</span>
+          <span className="basis-full pl-8 text-sm text-muted-foreground sm:basis-auto sm:pl-0">{week.reason ? REASON[week.reason] : week.free === 1 ? '1 place free' : `${week.free} places free`}</span>
         </label>
       ))}
     </fieldset>

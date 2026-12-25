@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Featured weeks (WP-4.9)
+
+Design: `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. Plan: `docs/superpowers/plans/2026-12-25-wp-4.9-featured-weeks.md`. Owner decision: OD-07.
+
+- **A business on Pro can buy a featured week** on its Plan page: one category, one town, Monday to Sunday, ₱199, paid like a plan. The place is held while an admin checks the payment. The category and town need 8 listed businesses first. A super admin changes the price and that number under **Plans**.
+- **Fair places:** 3 at the same moment for a category and town, and 2 weeks in any 4 for one owner. Who stands first changes every day; paying more does not change it. Normal results keep their order.
+- **A week that did not run is not lost:** when the payment was checked too late, or foreventsPh cancelled the week before its start, the owner chooses another week at no cost or asks for a refund.
+- **After the week** the owner reads how many profile views came from it. These views stay out of the rankings, as before.
+- **Admins** see the category, town, dates and state on each payment, a filter "Refund asked", a suggested refund amount, and the income from weeks per month. Weeks that suppliers bought are marked on the Featured page.
+- Migration `2026_12_29_100000_add_featured_weeks` only adds columns and lets a payment exist without a plan.
+
 ## 2026-12-25 - Pro saves work (WP-4.8)
 
 Design: `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. Plan: `docs/superpowers/plans/2026-12-25-wp-4.8-pro-saves-work.md`.

@@ -237,11 +237,12 @@
 |---|---|---|---|---|
 | BR-250 | Every paid placement shows a visible text label "Featured" or "Sponsored" (final wording OD-07), also exposed to screen readers. (§2.2) | [R] | UI | 4 |
 | BR-251 | Featured placements never change organic order or popularity signals. Views and clicks that come from a featured slot are tagged with their source and excluded from "Most viewed" and trending-type signals. | [R] (§2.2) / tagging [R]† — makes the rule measurable | Service | 4 |
-| BR-252 | Only publicly eligible suppliers (BR-001) whose entitlement `featured.eligible` is true can be featured; a suspended or unpublished supplier is removed from featured slots immediately. | [R] (§10.2) | Service | 4 |
+| BR-252 | Only publicly eligible suppliers (BR-001) whose entitlement `featured.eligible` is true can be featured; a suspended or unpublished supplier is removed from featured slots immediately. A featured week that is booked still runs when the plan ends before or during it (BR-376). | [R] (§10.2) | Service | 4 |
 | BR-253 | Being featured does not imply verification or endorsement; the Verified badge still follows BR-021. | [R] | UI, Service | 4 |
 | BR-254 | Featured slots exist only for active Negros categories/locations. | [C] (§1.3) | Service | 4 |
-| BR-255 | Slot positions, count and pricing are [TBD] OD-07. | [TBD] | — | 4 |
-| BR-256 | Scheduling a featured place needs a written reason, and either a payment reference or an explicit "no payment for this place". Ending one early needs a reason. The business is told in the app of the category, place, times and label when a place is scheduled, and which place ended and why when it ends early. The reason for scheduling is for admins only. A place that ends because the business was deleted sends no notice. (O-06, 2026-12-24) | [C] | Validation, Service | 4 |
+| BR-255 | At most 3 places at the same moment for one category and town, above the results (OD-07, 2026-12-25). Weeks that suppliers bought come first. Who is first changes every day and does not depend on money. | [C] owner 2026-12-25 | Service | 4 |
+| BR-256 | Scheduling a featured place needs a written reason, and either a payment reference or an explicit "no payment for this place". Ending one early needs a reason. The business is told in the app of the category, place, times and label when a place is scheduled, and which place ended and why when it ends early. The reason for scheduling is for admins only. A place that ends because the business was deleted sends no notice. (O-06, 2026-12-24) A week a supplier bought needs no reason: its payment is the record. Ending it follows this rule. | [C] | Validation, Service | 4 |
+| BR-376 | **Featured weeks** (owner decision 2026-12-25). A public business on a plan with `featured.eligible` buys Monday to Sunday (Manila) for one of its categories in one town it serves, up to 4 weeks ahead, once enough businesses are listed there (setting `featured_week_min_businesses`, 8). Price: setting `featured_week_price`, ₱199. One owner has at most 2 weeks in any 4 for the same category and town, and one week payment waiting at a time. The place is held while the payment waits; a rejected or withdrawn payment frees it. A week that started before the payment was checked, or that foreventsPh cancelled before its start, can be moved at no cost or refunded. The owner can ask for a refund until the week starts; recording it in full cancels the place. When a week is ended early, the suggested refund is the days lost. Views from a paid place stay out of the rankings (BR-271). | [C] owner 2026-12-25 | Service | 4 |
 
 ## 15. Reviews *(Phase 5)*
 
@@ -344,6 +345,7 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.7.0 | 2026-12-25 | BR-376 featured weeks; BR-252, BR-255 and BR-256 changed (OD-07, WP-4.9) |
 | 0.6.0 | 2026-12-25 | BR-176 messages on an offer (WP-8.3) |
 | 0.5.0 | 2026-12-25 | BR-162 to BR-168 open jobs (owner request, WP-8.1); BR-150 and BR-180 name applications |
 | 0.4.0 | 2026-12-25 | BR-366 to BR-372 full event packages (owner request, WP-8.2) |

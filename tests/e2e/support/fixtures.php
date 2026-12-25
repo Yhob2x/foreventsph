@@ -6,20 +6,26 @@
  * session cookie per role as JSON. Run by tests/e2e/support/global-setup.ts; never against MySQL.
  */
 
+use App\Enums\FeaturedLabel;
 use App\Enums\SupplierMemberRole;
 use App\Models\ConsentText;
+use App\Models\FeaturedPlacement;
 use App\Models\Location;
 use App\Models\MediaAsset;
 use App\Models\PlatformSetting;
 use App\Models\PortfolioItem;
 use App\Models\PromoTemplate;
+use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Services\Billing\FeaturedWeekService;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Promo\PromoStudioService;
+use App\Support\LocalDate;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
@@ -168,6 +174,24 @@ foreach (['desktop', 'phone'] as $project) {
         'message' => 'How much is full coverage?', 'status' => 'viewed', 'event_date' => now()->addMonths(6)->toDateString(),
         'consent_given_at' => now(), 'consent_text_id' => ConsentText::query()->first()->id,
     ]);
+    // E2E-26: a business on Pro with a featured week that runs now, in a category of its own, so no other test sees it.
+    $featured = $supplier(['slug' => "weeks-{$project}", 'name' => "Sample Weeks {$project}"], true);
+    $weekCategory = SupplierCategory::where('slug', $project === 'desktop' ? 'rentals' : 'souvenirs')->sole();
+    $featured->categories()->sync([$weekCategory->id => ['is_primary' => true, 'sort_order' => 0]]);
+    $users["featurer-{$project}"] = $user("featurer-{$project}@example.test", "Test Featurer {$project}", 'supplier');
+    $featured->members()->attach($users["featurer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+    app(SubscriptionService::class)->grant($featured, $pro, $admin, 365, 'Browser tests');
+    $monday = LocalDate::now()->startOfWeek(CarbonInterface::MONDAY);
+    $weekPayment = SubscriptionPayment::query()->forceCreate([
+        'supplier_id' => $featured->id, 'purpose' => SubscriptionPayment::PURPOSE_WEEK, 'amount' => 199, 'status' => 'confirmed', 'method' => 'gcash_manual',
+        'payer_reference' => "E2E-{$project}-WEEK", 'period_start' => $monday->toDateString(), 'period_end' => $monday->copy()->addDays(6)->toDateString(),
+        'submitted_by_user_id' => $users["featurer-{$project}"]->id, 'idempotency_key' => (string) Str::uuid(), 'confirmed_at' => now(), 'confirmed_by_user_id' => $admin->id,
+    ]);
+    FeaturedPlacement::query()->forceCreate([
+        'supplier_id' => $featured->id, 'slot' => FeaturedPlacement::SLOT, 'supplier_category_id' => $weekCategory->id, 'location_id' => $city->id,
+        'starts_at' => $monday->copy()->utc(), 'ends_at' => $monday->copy()->addWeek()->utc(), 'label' => FeaturedLabel::Featured,
+        'subscription_payment_id' => $weekPayment->id, 'booked_at' => now(), 'created_by_user_id' => $users["featurer-{$project}"]->id,
+    ]);
     // E2E-19: one person plans and publishes, one helps, one copies the published plan.
     foreach (['planner' => 'Test Planner', 'helper' => 'Test Helper', 'copier' => 'Test Copier'] as $role => $name) {
         $users["{$role}-{$project}"] = $user("{$role}-{$project}@example.test", $name, 'customer');
@@ -181,6 +205,8 @@ foreach (['desktop', 'phone'] as $project) {
 // Pro offered and payment instructions entered (E2E-11). Clearly synthetic, never a real account.
 SubscriptionPlan::where('code', 'pro')->update(['is_public' => true]);
 PlatformSetting::query()->updateOrCreate(['setting_key' => 'payment_instructions'], ['value' => 'Test only: send to GCash 0000 000 0000 (not a real account).', 'value_type' => 'string']);
+// Weeks open with one listed business here, so the test needs no eight sample businesses (E2E-26).
+PlatformSetting::query()->updateOrCreate(['setting_key' => FeaturedWeekService::MIN_BUSINESSES_KEY], ['value' => '1', 'value_type' => 'integer']);
 
 // A signed-in session per role, stored like a real sign-in, and its cookie as the browser would hold it.
 $cookie = config('session.cookie');

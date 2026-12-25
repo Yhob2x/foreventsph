@@ -18,4 +18,6 @@ Run from the repository root: `npm run build` (skip it while `npm run dev` runs)
 - `open-jobs.pw.ts` covers E2E-22 (WP-8.1, and a question and answer on the offer, WP-8.3) with a verified `jobs-{project}` business (transportation) that matching skips because of its price, and its `applicant-*` member.
 - `saved-suppliers.pw.ts` covers E2E-23 (WP-8.4): the `copier-*` customer saves three suppliers and compares two.
 - `search.pw.ts` covers E2E-24 (WP-9.8): a misspelled search, suggestions, nothing found on a slow network, and an admin teaching a word.
+- `pro-tools.pw.ts` covers E2E-25 (WP-4.8) with a `trial-{project}` business.
+- `featured-week.pw.ts` covers E2E-26 (WP-4.9) with a `weeks-{project}` business on Pro that has a week running now, in a category no other test uses.
 - Add new flows to the existing spec files (`<flow>.pw.ts`); do not add one script per work package.
