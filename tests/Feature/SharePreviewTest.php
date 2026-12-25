@@ -67,6 +67,20 @@ class SharePreviewTest extends TestCase
         $this->assertStringContainsString('<meta property="og:title" content="Sulyap &lt;Studio&gt; on foreventsPh">', $fallback);
     }
 
+    public function test_the_page_sends_people_on_without_inline_code_that_the_security_policy_blocks(): void
+    {
+        $supplier = Supplier::factory()->published()->create();
+        $this->seed(SupplierCategorySeeder::class);
+        $supplier->categories()->attach(SupplierCategory::firstOrFail()->id, ['is_primary' => true, 'sort_order' => 0]);
+        $city = Location::forceCreate(['name' => 'City of Kabankalan', 'slug' => 'kabankalan-city', 'type' => LocationType::City, 'is_active' => true, 'psgc_code' => '9920000000']);
+        $supplier->serviceAreas()->attach($city->id);
+
+        $html = $this->get("/share/suppliers/{$supplier->slug}")->assertOk()->getContent();
+        $this->assertSame(1, preg_match_all('/<script\b/', $html));
+        $this->assertStringContainsString('<script src="/share-redirect.js" defer></script>', $html);
+        $this->assertFileExists(public_path('share-redirect.js'));
+    }
+
     public function test_share_page_is_not_found_for_unpublished_suppliers(): void
     {
         $supplier = Supplier::factory()->published()->create(['status' => SupplierStatus::Suspended]);

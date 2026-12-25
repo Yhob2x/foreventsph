@@ -176,14 +176,14 @@ describe('admin verification review', () => {
     const user = userEvent.setup()
     auth.fetchMe.mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
     const record = await adminApi.getVerification('x')
-    admin.getVerification.mockResolvedValue({ ...record, shared_contacts: [{ id: '01jother0000000000000000001', name: 'Copy Events', status: 'published', same: ['Facebook Page', 'phone'], same_owner: true }] })
+    admin.getVerification.mockResolvedValue({ ...record, shared_contacts: [{ id: '01jother0000000000000000001', name: 'Copy Events', status: 'published', same: ['name', 'Facebook Page', 'phone'], same_owner: true }] })
     renderRoute('/admin/verifications')
 
     await user.click(await screen.findByRole('button', { name: /Test Supplier/ }))
     expect(await screen.findByText(/Possible duplicate/)).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Copy Events' })
     expect(link).toHaveAttribute('href', '/admin/publication-review?open=01jother0000000000000000001')
-    expect(link.closest('li')).toHaveTextContent('Copy Events (published): same Facebook Page and phone, same owner')
+    expect(link.closest('li')).toHaveTextContent('Copy Events (published): same or similar name and Facebook Page and phone, same owner')
   })
 
   it('opens the earlier submission of an automatic new check, which cannot be decided', async () => {

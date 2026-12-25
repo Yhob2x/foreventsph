@@ -2,6 +2,9 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\ContentReportReason;
+use App\Enums\ContentReportStatus;
+use App\Enums\ContentReportTarget;
 use App\Enums\MediaCollection;
 use App\Enums\MediaVisibility;
 use App\Enums\ModerationActionType;
@@ -9,6 +12,7 @@ use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Exceptions\ApiException;
+use App\Models\ContentReport;
 use App\Models\MediaAsset;
 use App\Models\Supplier;
 use App\Models\SupplierVerification;
@@ -135,20 +139,25 @@ final class SupplierVerificationService
 
     /**
      * O-01 (owner decision 2026-12-24): the badge vouches for a name and a Facebook Page, so a verified business that
-     * changes either goes back to review. Call it inside the transaction that locked and saved $supplier.
+     * changes either goes back to review. Any other published business lands in the content reports, because customers
+     * could be sent to somebody posing as another business. Call it inside the transaction that locked and saved $supplier.
      *
      * @param  array{name: string, facebook_url: ?string}  $verifiedAs  the values before the edit
      */
     public function recheckAfterEdit(Supplier $supplier, User $user, array $verifiedAs): void
     {
-        if ($supplier->verification_status !== VerificationStatus::Verified) {
-            return;
-        }
         $changed = array_keys(array_filter([
             'name' => self::sameName($verifiedAs['name']) !== self::sameName($supplier->name),
             'Facebook Page' => self::samePage($verifiedAs['facebook_url']) !== self::samePage($supplier->facebook_url),
         ]));
         if ($changed === []) {
+            return;
+        }
+        if ($supplier->verification_status !== VerificationStatus::Verified) {
+            if ($supplier->status === SupplierStatus::Published) {
+                $this->reportIdentityChange($supplier, $verifiedAs, $changed);
+            }
+
             return;
         }
 
@@ -171,8 +180,30 @@ final class SupplierVerificationService
     }
 
     /**
-     * Other businesses with the same Facebook Page or public phone (O-01): a hint for the admin, never a block,
-     * because one owner may run several brands.
+     * A content report without a reporter. The admin sees the current name and Page next to it, so while it is open
+     * a further edit needs no second one: this one still says what the business was published as.
+     *
+     * @param  array{name: string, facebook_url: ?string}  $before
+     * @param  list<string>  $changed
+     */
+    private function reportIdentityChange(Supplier $supplier, array $before, array $changed): void
+    {
+        $automatic = ['target_type' => ContentReportTarget::Supplier, 'supplier_id' => $supplier->id, 'reporter_user_id' => null, 'reporter_email' => null, 'reporter_ip_hash' => null];
+        if (ContentReport::query()->where($automatic)->whereIn('status', [ContentReportStatus::Open, ContentReportStatus::InReview])->exists()) {
+            return;
+        }
+        (new ContentReport)->forceFill($automatic + [
+            'reason' => ContentReportReason::Impersonation,
+            'status' => ContentReportStatus::Open,
+            'details' => "Automatic check: this published business was “{$before['name']}” with the Facebook Page "
+                .($before['facebook_url'] ?? '(none)').'. The '.implode(' and the ', $changed)
+                .' changed after that. Open “Review business” to compare the current details and see businesses with a similar name.',
+        ])->save();
+    }
+
+    /**
+     * Other businesses with the same Facebook Page or public phone (O-01), or the same or a similar name: a hint for the
+     * admin, never a block, because one owner may run several brands.
      *
      * @return list<array{id: string, name: string, status: string, same: list<string>, same_owner: bool}>
      */
@@ -180,14 +211,14 @@ final class SupplierVerificationService
     {
         $page = self::pageUsername($supplier->facebook_url);
         $phone = (string) $supplier->public_phone;
-        if ($page === '' && $phone === '') {
-            return [];
-        }
+        // shortcut: reads every name in PHP, fine for some thousand businesses; store a normalized name when there are more.
+        $lookalikes = Supplier::query()->whereKeyNot($supplier->id)->pluck('name', 'id')
+            ->filter(fn (string $name) => self::similarName($name, $supplier->name))->keys();
         $isOwner = fn ($members) => $members->where('supplier_users.role', SupplierMemberRole::Owner->value);
         $owners = $isOwner($supplier->members())->pluck('users.id');
 
         return Supplier::query()->whereKeyNot($supplier->id)
-            ->where(fn ($query) => $query
+            ->where(fn ($query) => $query->whereIn('id', $lookalikes)
                 ->when($page !== '', fn ($q) => $q->orWhereRaw("REPLACE(LOWER(facebook_url), '.', '') LIKE ?", ["%/{$page}%"]))
                 ->when($phone !== '', fn ($q) => $q->orWhere('public_phone', $phone)))
             ->withExists(['members as same_owner' => fn ($members) => $isOwner($members)->whereIn('users.id', $owners)])
@@ -198,13 +229,14 @@ final class SupplierVerificationService
                 'name' => $other->name,
                 'status' => $other->status->value,
                 'same' => array_keys(array_filter([
+                    'name' => $lookalikes->contains($other->id),
                     'Facebook Page' => $page !== '' && self::pageUsername($other->facebook_url) === $page,
                     'phone' => $phone !== '' && $other->public_phone === $phone,
                 ])),
                 'same_owner' => (bool) $other->same_owner,
             ])
-            // The LIKE also finds longer Page names.
-            ->filter(fn (array $other) => $other['same'] !== [])->take(10)->values()->all();
+            // The LIKE also finds longer Page names. Several matches first, so a common name does not push out a real copy.
+            ->filter(fn (array $other) => $other['same'] !== [])->sortByDesc(fn (array $other) => count($other['same']))->take(10)->values()->all();
     }
 
     /** The Page's name without dots and letter case, which Facebook ignores; '' without a usable Page. */
@@ -217,6 +249,16 @@ final class SupplierVerificationService
     private static function sameName(string $name): string
     {
         return mb_strtolower(Str::squish($name));
+    }
+
+    /** The same letters and digits, one inside the other, or one character apart ("Studio" and "Studlo"). */
+    private static function similarName(string $a, string $b): bool
+    {
+        [$a, $b] = array_map(fn (string $name) => preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower(Str::ascii($name) ?: $name)), [$a, $b]);
+        [$short, $long] = strlen($a) <= strlen($b) ? [$a, $b] : [$b, $a];
+
+        // Below 8 characters a part or a single letter says little ("Events", "Studio").
+        return $short !== '' && ($short === $long || (strlen($short) >= 8 && (str_contains($long, $short) || levenshtein($short, $long) <= 1)));
     }
 
     /** One Page has several addresses (www, m, with or without a slash). */

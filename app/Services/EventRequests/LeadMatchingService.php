@@ -301,9 +301,7 @@ class LeadMatchingService
     /** @return array<int, int> leads per supplier id since the given time */
     private function leadCounts(Collection $ids, \DateTimeInterface $since): array
     {
-        // Leads from requests an admin marked spam do not use up the cap (fake requests must not block real leads).
-        return LeadDistribution::query()->whereIn('supplier_id', $ids)->where('distributed_at', '>=', $since)
-            ->whereNotIn('event_request_id', EventRequest::query()->select('id')->where('status', EventRequestStatus::RejectedSpam))
+        return LeadDistribution::query()->counted()->whereIn('supplier_id', $ids)->where('distributed_at', '>=', $since)
             ->groupBy('supplier_id')->selectRaw('supplier_id, COUNT(*) AS leads')->pluck('leads', 'supplier_id')
             ->map(fn ($count) => (int) $count)->all();
     }

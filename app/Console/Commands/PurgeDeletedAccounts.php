@@ -14,6 +14,7 @@ use App\Models\InquiryMessage;
 use App\Models\ModerationAction;
 use App\Models\PortfolioItem;
 use App\Models\SupplierInquiry;
+use App\Models\SupplierInvite;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Console\Command;
@@ -63,6 +64,7 @@ class PurgeDeletedAccounts extends Command
                         $copies->toBase()->update(['source_creator_name' => null, 'source_title' => null, 'source_creator_id' => null]);
                         EventPlan::withTrashed()->where('owner_user_id', $user->id)->get()->each->forceDelete();
                         EventPlanMember::query()->where('user_id', $user->id)->orWhere('email', mb_strtolower($user->email))->delete();
+                        SupplierInvite::query()->where('accepted_by_user_id', $user->id)->orWhere('email', mb_strtolower($user->email))->delete();
                         EventPlanTask::query()->where('assigned_user_id', $user->id)->update(['assigned_user_id' => null]);
                         EventPlanTask::query()->where('completed_by_user_id', $user->id)->update(['completed_by_user_id' => null]);
                         EventPlanActivity::query()->where('user_id', $user->id)->update(['user_id' => null]);

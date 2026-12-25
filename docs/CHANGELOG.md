@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Launch blockers from the independent audit
+
+- **Shared links open again:** a link shared to Facebook or Messenger leads to the profile or ranking. The page's own security policy had blocked the redirect.
+- **Cancelled requests cost suppliers nothing:** a request cancelled before a proposal was sent no longer counts for the monthly lead cap or the response rate. Admins can still reject a cancelled request as spam.
+- **Renamed businesses are looked at:** when a published business without the Verified badge changes its name or Facebook Page, admins get an automatic content report. The business stays online meanwhile. The "possible duplicate" warning also finds the same or a similar name.
+- **Sign-in inside Facebook and Messenger:** the sign-in page explains how to open it in Chrome or Safari, with a **Copy link** button.
+- **No promise of emails:** customer pages say that foreventsPh does not send emails yet and that answers appear on the site.
+- **Suspended businesses** no longer see customers' names, email addresses or mobile numbers in inquiries and leads; phone numbers and addresses inside messages are masked. Everything returns when the business is reinstated.
+- **Team activity** stores ids, not names or email addresses, and a deleted account's team invites are removed. Entries written before this change are not rewritten.
+- **`php artisan deploy:check`** fails on unsafe production settings: debug mode, cookies without HTTPS, a missing hash key, or trusting every proxy. `.env.example` no longer suggests `TRUSTED_PROXIES=*`.
+- No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - A visual event planner (WP-6.8)
 
 - **Every plan has a picture:** a supplier's photo from its inspiration board, with credit, or paper flags in the event's own colors. The date shows as a calendar page.

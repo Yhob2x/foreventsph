@@ -185,6 +185,24 @@ class AnalyticsApiTest extends TestCase
         $this->assertSame(['sample' => 1, 'responded' => 0], $rates[$supplier->id]);
     }
 
+    public function test_leads_the_customer_cancelled_before_a_proposal_are_left_out_of_the_response_rate(): void
+    {
+        $supplier = $this->supplier('Rate Studio');
+        $owner = $this->member($supplier, 'rate@example.test');
+        $rate = fn () => ResponseRate::bySupplier(now()->subDays(ResponseRate::WINDOW_DAYS))[$supplier->id] ?? null;
+        $cancel = fn (EventRequest $request) => $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertOk();
+
+        $cancel($this->submit());
+        $this->assertNull($rate());
+
+        $answered = $this->submit();
+        $url = "/api/v1/supplier/businesses/{$supplier->ulid}/leads/".LeadDistribution::where('event_request_id', $answered->id)->sole()->ulid.'/proposal';
+        $this->actingAs($owner)->putJson($url, ['title' => 'Coverage', 'valid_until' => now()->addWeek()->toDateString(), 'items' => [['description' => 'Photos', 'quantity' => 1, 'unit_price' => 1000]]])->assertOk();
+        $this->postJson("{$url}/send")->assertOk();
+        $cancel($answered);
+        $this->assertSame(['sample' => 1, 'responded' => 1], $rate(), 'the answer still counts for the supplier');
+    }
+
     public function test_relevance_uses_response_rate_only_once_the_sample_is_met(): void
     {
         $quiet = $this->supplier('Quiet Studio', ['last_activity_at' => now()->subDays(5)]);

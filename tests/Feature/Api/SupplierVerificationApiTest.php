@@ -129,6 +129,43 @@ class SupplierVerificationApiTest extends TestCase
         ])->assertNotFound();
 
         $this->assertDatabaseCount('supplier_verifications', 0);
+        $this->assertDatabaseCount('content_reports', 0); // not public yet: an admin reads it before publication
+    }
+
+    public function test_a_published_business_that_changes_its_name_or_page_lands_in_the_reports_queue(): void
+    {
+        $this->supplier->forceFill(['name' => 'Bloom Studio', 'facebook_url' => 'https://www.facebook.com/bloom.studio', 'status' => SupplierStatus::Published])->save();
+        $save = fn (array $data) => $this->actingAs($this->owner)->patchJson($this->supplierUrl(), $data)->assertOk();
+
+        $save(['tagline' => 'New tagline', 'name' => 'BLOOM  studio', 'facebook_url' => 'https://m.facebook.com/bloom.studio/']);
+        $this->assertDatabaseCount('content_reports', 0);
+
+        $save(['name' => 'Famous Events', 'facebook_url' => 'https://www.facebook.com/impostor.page']);
+        $save(['name' => 'Famous Events PH']); // the first report still tells what it was published as
+        $report = $this->actingAs($this->admin)->getJson($this->adminUrl('/reports'))->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.reason', 'impersonation')->assertJsonPath('data.0.target.supplier.name', 'Famous Events PH')->json('data.0');
+        $this->assertStringContainsString('BLOOM  studio', $report['details']);
+        $this->assertStringContainsString('https://m.facebook.com/bloom.studio/', $report['details']);
+        $this->assertStringNotContainsString($this->owner->name, $report['details']);
+
+        // Once decided, the next change is a new report. The business itself stays online and unverified.
+        $this->postJson($this->adminUrl("/reports/{$report['id']}/dismiss"), ['note' => 'Same owner, new brand'])->assertOk();
+        $save(['name' => 'Third Name']);
+        $this->assertDatabaseCount('content_reports', 2);
+        $this->assertSame(SupplierStatus::Published, $this->supplier->fresh()->status);
+        $this->assertDatabaseCount('supplier_verifications', 0);
+    }
+
+    public function test_admins_see_other_businesses_with_the_same_or_a_similar_name(): void
+    {
+        $this->supplier->forceFill(['name' => 'Sulyap Studio', 'facebook_url' => null, 'public_phone' => null])->save();
+        foreach (['SULYAP-studio', 'Sulyap Studio Official', 'Sulyap Studlo', 'Sulyáp Studio', 'Bloom Studio', 'Studio'] as $name) {
+            Supplier::factory()->create(['name' => $name, 'facebook_url' => null, 'public_phone' => null]);
+        }
+
+        $shared = $this->actingAs($this->admin)->getJson($this->adminUrl('/suppliers/'.$this->supplier->ulid))->assertOk()->json('data.shared_contacts');
+        $this->assertEqualsCanonicalizing(['SULYAP-studio', 'Sulyap Studio Official', 'Sulyap Studlo', 'Sulyáp Studio'], array_column($shared, 'name'));
+        $this->assertSame(['name'], $shared[0]['same']);
     }
 
     public function test_editors_see_the_verification_status_but_not_the_owners_evidence_or_note(): void

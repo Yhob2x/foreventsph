@@ -83,6 +83,26 @@ class ProductionHardeningTest extends TestCase
         $this->from('/about')->post('/_test/form')->assertRedirect('/about');
     }
 
+    public function test_the_deploy_check_refuses_unsafe_production_settings(): void
+    {
+        $safe = ['app.env' => 'production', 'app.debug' => false, 'session.secure' => true, 'app.identifier_hash_key' => 'a-separate-long-random-value', 'app.trusted_proxies' => '10.0.0.1'];
+        config($safe);
+        $this->artisan('deploy:check')->assertSuccessful();
+
+        foreach ([
+            'APP_ENV' => ['app.env' => 'local'],
+            'APP_DEBUG' => ['app.debug' => true],
+            'SESSION_SECURE_COOKIE' => ['session.secure' => null],
+            'IDENTIFIER_HASH_KEY' => ['app.identifier_hash_key' => ''],
+            'TRUSTED_PROXIES' => ['app.trusted_proxies' => '10.0.0.1, *'],
+        ] as $setting => $unsafe) {
+            config([...$safe, ...$unsafe]);
+            $this->artisan('deploy:check')->expectsOutputToContain($setting)->assertFailed();
+        }
+        config([...$safe, 'app.identifier_hash_key' => config('app.key')]);
+        $this->artisan('deploy:check')->expectsOutputToContain('IDENTIFIER_HASH_KEY')->assertFailed();
+    }
+
     public function test_trusted_proxies_come_from_configuration(): void
     {
         config(['app.trusted_proxies' => '10.0.0.1']);

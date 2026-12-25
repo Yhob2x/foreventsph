@@ -219,7 +219,7 @@ export function SupplierLeadsPage() {
                     </dl>
                   </section>
                 ) : (
-                  <p className="mt-4 text-sm text-muted-foreground">{PRIVACY}</p>
+                  <p className="mt-4 text-sm text-muted-foreground">{lead.contact_hidden ? 'Customer contact details are hidden while your business is suspended.' : PRIVACY}</p>
                 )}
                 {lead.status === 'declined' && (
                   <p className="mt-3 text-sm text-muted-foreground">You declined this lead{lead.decline_reason ? `: ${REASON_LABEL[lead.decline_reason].toLowerCase()}` : ''}.</p>

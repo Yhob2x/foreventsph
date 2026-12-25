@@ -37,7 +37,7 @@ export function AccountNotificationsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Notifications</h1>
-          <p className="mt-2 text-muted-foreground">Updates about your account on foreventsPh. Only you can see them.</p>
+          <p className="mt-2 text-muted-foreground">Updates about your account on foreventsPh. Only you can see them. We do not send them by email yet, so check back here.</p>
         </div>
         {result?.data.some((item) => !item.read_at) && (
           <Button variant="outline" className="h-11 px-5" disabled={markRead.isPending} onClick={() => markRead.mutate(null)}>Mark all as read</Button>

@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Enums\ContactShareReason;
+use App\Enums\EventRequestStatus;
 use App\Enums\LeadDeclineReason;
 use App\Enums\LeadDistributionStatus;
 use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -30,6 +32,19 @@ class LeadDistribution extends Model
             'contact_shared_at' => 'datetime',
             'contact_shared_via' => ContactShareReason::class,
         ];
+    }
+
+    /**
+     * Leads that count for the monthly cap and the response rate. Not those of a request an admin marked spam, nor of one
+     * the customer cancelled before a proposal was sent: fake or withdrawn requests must not cost a supplier anything.
+     */
+    public function scopeCounted(Builder $query): void
+    {
+        $requests = fn (EventRequestStatus $status) => EventRequest::withTrashed()->select('id')->where('status', $status);
+        $query->whereNotIn('event_request_id', $requests(EventRequestStatus::RejectedSpam))
+            ->where(fn (Builder $q) => $q->whereNotIn('event_request_id', $requests(EventRequestStatus::Cancelled))
+                ->orWhereExists(fn ($sent) => $sent->selectRaw('1')->from('supplier_proposals')
+                    ->whereColumn('supplier_proposals.lead_distribution_id', 'lead_distributions.id')->whereNotNull('sent_at')->whereNull('deleted_at')));
     }
 
     /** @return BelongsTo<EventRequest, $this> */

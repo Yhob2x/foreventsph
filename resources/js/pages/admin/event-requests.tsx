@@ -250,7 +250,8 @@ export function AdminEventRequestsPage() {
             )}
             {/* Outside the form fields: after a refusal the reloaded request may have none left. */}
             {decide.isError && <FormAlert error={toApiError(decide.error)} />}
-            {request && LIVE.includes(request.status) && (
+            {/* A cancelled request can still be marked as spam: fake ones are often cancelled right away. */}
+            {request && (LIVE.includes(request.status) || request.status === 'cancelled') && (
               <>
                 <label className="grid gap-1.5 text-sm font-medium">
                   Follow-up note (admins only, at least 5 characters)
@@ -258,7 +259,7 @@ export function AdminEventRequestsPage() {
                 </label>
                 <DialogFooter>
                   <Button type="button" variant="destructive" size="lg" disabled={decide.isPending || note.trim().length < 5} onClick={submit('reject-spam')}>Reject as spam</Button>
-                  <Button type="submit" size="lg" disabled={decide.isPending || note.trim().length < 5}>{decide.isPending ? 'Saving…' : 'Mark closed'}</Button>
+                  {request.status !== 'cancelled' && <Button type="submit" size="lg" disabled={decide.isPending || note.trim().length < 5}>{decide.isPending ? 'Saving…' : 'Mark closed'}</Button>}
                 </DialogFooter>
               </>
             )}

@@ -78,6 +78,13 @@ test('E2E-04 guest searches on Home, switches to Suppliers, opens a profile and 
   await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
 })
 
+// The preview page is for Facebook; people must be sent on, and the content security policy blocks inline scripts.
+test('a shared supplier link opens the profile', async ({ page }) => {
+  await page.goto('/share/suppliers/sample-studio-0?ref=share-profile')
+  await expect(page).toHaveURL(/\/suppliers\/sample-studio-0/)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+})
+
 test('photo viewer: a sideways swipe on a touch screen moves to the next photo (UX_UI_AUDIT G-1)', async ({ page }) => {
   test.skip(test.info().project.name !== 'phone', 'touch screens only')
   await stubExternal(page)

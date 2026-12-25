@@ -81,13 +81,20 @@ class EventRequestService
         return $this->transition($request, $customer, EventRequestStatus::Cancelled, 'event_request.cancelled');
     }
 
-    /** Admin follow-up outcome: `closed` (handled) or `rejected_spam` (BR-136). The note stays admin-only. */
+    /**
+     * Admin follow-up outcome: `closed` (handled) or `rejected_spam` (BR-136), the latter also after the customer
+     * cancelled, so fake requests can still be marked. The note stays admin-only.
+     */
     public function decide(EventRequest $request, User $admin, EventRequestStatus $to, string $note): EventRequest
     {
         return DB::transaction(function () use ($request, $admin, $to, $note) {
-            $decided = $this->transition($request, $admin, $to, 'event_request.'.$to->value, $note);
-            // A spam rejection reads as closed, as on the customer's own list (WP-2.5).
-            $this->notifyCustomer($decided, 'event_request.closed', 'Event request closed', 'Your event request was closed.');
+            $wasCancelled = $to === EventRequestStatus::RejectedSpam
+                && EventRequest::query()->whereKey($request->getKey())->lockForUpdate()->first()?->status === EventRequestStatus::Cancelled;
+            $decided = $this->transition($request, $admin, $to, 'event_request.'.$to->value, $note, $wasCancelled);
+            // A spam rejection reads as closed, as on the customer's own list (WP-2.5). Who cancelled it knows already.
+            if (! $wasCancelled) {
+                $this->notifyCustomer($decided, 'event_request.closed', 'Event request closed', 'Your event request was closed.');
+            }
 
             return $decided;
         });
@@ -118,11 +125,11 @@ class EventRequestService
         return $expired;
     }
 
-    private function transition(EventRequest $request, User $actor, EventRequestStatus $to, string $action, ?string $note = null): EventRequest
+    private function transition(EventRequest $request, User $actor, EventRequestStatus $to, string $action, ?string $note = null, bool $alsoEnded = false): EventRequest
     {
-        return DB::transaction(function () use ($request, $actor, $to, $action, $note) {
+        return DB::transaction(function () use ($request, $actor, $to, $action, $note, $alsoEnded) {
             $locked = EventRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
-            if (! $locked->status->isLive()) {
+            if (! $locked->status->isLive() && ! $alsoEnded) {
                 throw new ApiException(409, 'EVENT_REQUEST_NOT_OPEN', 'This request is no longer open.');
             }
             $before = $locked->status->value;

@@ -9,6 +9,7 @@ use App\Models\InquiryMessage;
 use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Notifications\InAppNotice;
+use App\Support\Privacy\ContactMask;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -35,6 +36,10 @@ class InquiryMessageService
             // Only up to the newest message shown: one that arrives meanwhile stays unread.
             $inquiry->messages()->where('id', '<=', $page->getCollection()->max('id') ?? 0)
                 ->where('sender_role', $reader->other())->whereNull('read_at')->update(['read_at' => now()]);
+        }
+
+        if ($reader === InquiryMessageSender::Supplier && $inquiry->supplier->hidesCustomerContact()) {
+            $page->getCollection()->each(fn (InquiryMessage $message) => $message->body = ContactMask::mask($message->body)); // shown only, never saved
         }
 
         return response()->json([

@@ -279,6 +279,24 @@ class LeadMatchingApiTest extends TestCase
         $this->assertSame(['Capped'], $this->recipients($this->submit()));
     }
 
+    public function test_leads_of_cancelled_requests_free_the_monthly_cap_unless_a_proposal_was_sent(): void
+    {
+        $this->setting(LeadMatchingService::MONTHLY_CAP_KEY, 1);
+        $owner = $this->member($this->supplier('Capped'), 'capped@example.test');
+        $cancel = fn (EventRequest $request) => $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertOk();
+
+        $cancel($this->submit());
+        $answered = $this->submit();
+        $this->assertSame(['Capped'], $this->recipients($answered), 'a cancelled request uses up nothing');
+
+        $lead = LeadDistribution::where('event_request_id', $answered->id)->sole();
+        $url = "/api/v1/supplier/businesses/{$lead->supplier->ulid}/leads/{$lead->ulid}/proposal";
+        $this->actingAs($owner)->putJson($url, ['title' => 'Coverage', 'valid_until' => now()->addWeek()->toDateString(), 'items' => [['description' => 'Photos', 'quantity' => 1, 'unit_price' => 1000]]])->assertOk();
+        $this->postJson("{$url}/send")->assertOk();
+        $cancel($answered);
+        $this->assertSame([], $this->recipients($this->submit()), 'a request the supplier answered was a real lead');
+    }
+
     public function test_a_customer_never_gets_their_own_request_as_a_lead(): void
     {
         $this->setting(LeadMatchingService::PER_CATEGORY_KEY, 3);

@@ -15,7 +15,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * name, phone, email or user id, never the exact budget (BR-172), never other recipients. Notes are shown
  * with emails and phone numbers masked (WP-3.3); the stored text is unchanged. `shared_contact` (WP-3.4)
  * is filled only after the customer accepted this supplier's proposal or chose "Share my contact" with it
- * (BR-171), read from the customer's current account, and only while that account is active.
+ * (BR-171), read from the customer's current account, and only while that account is active and
+ * the business is not suspended.
  *
  * @mixin LeadDistribution
  */
@@ -49,6 +50,7 @@ class SupplierLeadResource extends JsonResource
             'declined_at' => $this->declined_at?->toIso8601String(),
             'decline_reason' => $this->decline_reason?->value,
             'shared_contact' => $this->sharedContact(),
+            'contact_hidden' => $this->supplier->hidesCustomerContact(),
             // The newest proposal for this lead, if any (WP-3.3).
             'proposal' => $this->whenLoaded('latestProposal', fn () => $this->latestProposal === null ? null : new SupplierProposalResource($this->latestProposal)),
         ];
@@ -57,7 +59,7 @@ class SupplierLeadResource extends JsonResource
     /** @return array{name: string, email: string, mobile: ?string, shared_at: string, shared_via: string}|null */
     private function sharedContact(): ?array
     {
-        $customer = $this->contact_shared_at === null ? null : $this->eventRequest->customer;
+        $customer = $this->contact_shared_at === null || $this->supplier->hidesCustomerContact() ? null : $this->eventRequest->customer;
         if ($customer === null || $customer->status !== UserStatus::Active || $customer->deletion_requested_at !== null) {
             return null;
         }
