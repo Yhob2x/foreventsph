@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -26,7 +27,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasPublicUlid, HasRoles, Notifiable, SoftDeletes;
+    use HasApiTokens, HasFactory, HasPublicUlid, HasRoles, Notifiable, SoftDeletes, TwoFactorAuthenticatable;
 
     /**
      * @return array<string, mixed>
@@ -100,5 +101,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isAdmin(): bool
     {
         return $this->hasAnyRole(['admin', 'super_admin']);
+    }
+
+    /** A super admin also signs in with a code from a phone (BR-313); until that is set up, the admin area stays closed. */
+    public function mustSetUpTwoFactor(): bool
+    {
+        return $this->hasRole('super_admin') && ! $this->hasEnabledTwoFactorAuthentication();
     }
 }

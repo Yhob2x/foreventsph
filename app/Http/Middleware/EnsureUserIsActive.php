@@ -21,7 +21,11 @@ use Symfony\Component\HttpFoundation\Response;
  * does not keep it alive.
  *
  * Signing out gives the account a new remember token. Sessions that began with the old one end here, so signing out on
- * one device ends the sign-in on all of them. A new password does the same for an admin.
+ * one device ends the sign-in on all of them. A new password does the same for an admin, and so does turning the second
+ * sign-in step on or off.
+ *
+ * A super admin without that step reaches only the page that sets it up (BR-313). It is checked here because every admin
+ * page and endpoint passes here.
  */
 class EnsureUserIsActive
 {
@@ -39,7 +43,7 @@ class EnsureUserIsActive
 
     private static function signIn(User $user): string
     {
-        return hash('sha256', $user->getRememberToken().$user->getAuthPassword());
+        return hash('sha256', $user->getRememberToken().$user->getAuthPassword().($user->getAttributes()['two_factor_confirmed_at'] ?? ''));
     }
 
     private static function sessionEnded(Request $request, User $user): bool
@@ -80,6 +84,15 @@ class EnsureUserIsActive
 
         if ($user !== null && $request->hasSession()) {
             self::markActive($request, $user);
+        }
+
+        if ($request->is('admin', 'admin/*', 'api/v1/admin/*') && ! $request->is('admin/two-factor', 'api/v1/admin/two-factor', 'api/v1/admin/two-factor/confirm')
+            && $user?->mustSetUpTwoFactor()) {
+            if ($request->is('api/*')) {
+                throw new ApiException(403, 'TWO_FACTOR_SETUP_REQUIRED', 'Set up the second sign-in step first. Open the admin area to start.');
+            }
+
+            return redirect('/admin/two-factor');
         }
 
         return $next($request);

@@ -106,7 +106,7 @@ foreach (range(0, 7) as $n) {
 }
 
 $user = function (string $email, string $name, string $role): User {
-    $user = User::factory()->create(['email' => $email, 'name' => $name]);
+    $user = User::factory()->withTwoFactor()->create(['email' => $email, 'name' => $name]);
     $user->assignRole($role);
 
     return $user;
@@ -161,6 +161,8 @@ foreach (['desktop', 'phone'] as $project) {
     foreach (['planner' => 'Test Planner', 'helper' => 'Test Helper', 'copier' => 'Test Copier'] as $role => $name) {
         $users["{$role}-{$project}"] = $user("{$role}-{$project}@example.test", $name, 'customer');
     }
+    // E2E-23: a new super admin sets up the second sign-in step, so this one has none yet.
+    User::factory()->create(['email' => "root-{$project}@example.test", 'name' => "Test Root {$project}"])->assignRole('super_admin');
     // The admin suspends this account, so no other test signs in with it.
     $users["suspended-{$project}"] = $user("suspended-{$project}@example.test", "Test Suspended {$project}", 'customer');
 }

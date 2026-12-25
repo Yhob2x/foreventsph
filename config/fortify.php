@@ -3,7 +3,7 @@
 use Laravel\Fortify\Features;
 
 /*
-| Laravel Fortify (ADR-0007): admin password sign-in and password reset.
+| Laravel Fortify (ADR-0007): admin password sign-in, the code step of super admins, and password reset.
 | Suppliers and customers sign in with Google (ADR-0004, ADR-0006), so registration is off.
 | Fortify's own routes are not registered (FortifyServiceProvider); the ones the app uses are
 | listed in routes/web.php with the app's rate limits.
@@ -20,9 +20,11 @@ return [
     'middleware' => ['web'],
     'limiters' => [
         'login' => 'login',
+        'two-factor' => 'two-factor',
     ],
     'views' => false,
     'features' => [
         Features::resetPasswords(),
+        Features::twoFactorAuthentication(['confirm' => true]),
     ],
 ];

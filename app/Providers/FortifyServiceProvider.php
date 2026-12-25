@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
+use App\Http\Requests\Auth\TwoFactorLoginRequest;
 use App\Http\Resources\MeResource;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -12,19 +13,27 @@ use App\Support\Audit\AuditLogger;
 use App\Support\Auth\KnownAdminDevice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
+use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\PasswordResetResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
+use Laravel\Fortify\Events\RecoveryCodeReplaced;
+use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
+use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest as FortifyTwoFactorLoginRequest;
 
 /**
- * Laravel Fortify (ADR-0007). Admins sign in with a password; suppliers and customers use
- * Google (ADR-0004, ADR-0006). Responses keep the JSON the pages already read.
+ * Laravel Fortify (ADR-0007). Admins sign in with a password, super admins also with a code from their phone (BR-313);
+ * suppliers and customers use Google (ADR-0004, ADR-0006). Responses keep the JSON the pages already read.
  */
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -33,7 +42,9 @@ class FortifyServiceProvider extends ServiceProvider
         // routes/web.php lists the Fortify routes the app uses, with its own rate limits.
         Fortify::ignoreRoutes();
 
-        $this->app->instance(LoginResponse::class, new class implements LoginResponse
+        $this->app->bind(FortifyTwoFactorLoginRequest::class, TwoFactorLoginRequest::class);
+
+        $signedIn = new class implements LoginResponse, TwoFactorLoginResponse
         {
             public function toResponse($request): JsonResponse
             {
@@ -43,6 +54,16 @@ class FortifyServiceProvider extends ServiceProvider
                 KnownAdminDevice::remember($user);
 
                 return MeResource::make($user->load(['roles', 'suppliers']))->response();
+            }
+        };
+        $this->app->instance(LoginResponse::class, $signedIn);
+        $this->app->instance(TwoFactorLoginResponse::class, $signedIn);
+
+        $this->app->bind(FailedTwoFactorLoginResponse::class, fn () => new class implements FailedTwoFactorLoginResponse
+        {
+            public function toResponse($request)
+            {
+                throw ValidationException::withMessages(['code' => 'That code is not right. Enter the code your app shows now, or a recovery code you have not used.']);
             }
         });
 
@@ -76,6 +97,13 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+        // Short and in lower case, because people type them from paper.
+        Fortify::generateRecoveryCodesUsing(fn () => Str::lower(Str::random(5).'-'.Str::random(5)));
+
+        Event::listen(fn (TwoFactorAuthenticationChallenged $event) => session()->put(TwoFactorLoginRequest::STARTED_AT, now()->getTimestamp()));
+        // The password was right, so a wrong code is worth seeing in the audit log.
+        Event::listen(fn (TwoFactorAuthenticationFailed $event) => app(AuditLogger::class)->record('admin.two_factor.failed', null, $event->user));
+        Event::listen(fn (RecoveryCodeReplaced $event) => app(AuditLogger::class)->record('admin.two_factor.recovery_code_used', $event->user, $event->user));
 
         Fortify::authenticateUsing(function (Request $request): ?User {
             $email = $request->string('email')->trim()->lower()->toString();

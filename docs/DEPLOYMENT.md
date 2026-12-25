@@ -138,7 +138,7 @@ Follow the quick start in `README.md`, then once:
 php artisan locations:import-psgc C:\path\to\psgc.csv --release=2025-Q1
 php artisan db:seed --class=LocationSeeder
 # edit .env: IDENTIFIER_HASH_KEY=<random 32+ characters> (hashes IPs in audit logs; never commit it)
-php artisan app:create-admin you@example.com --super   # first super admin; prompts for name and password
+php artisan app:create-admin you@example.com --super   # first super admin; prompts for name and password; the first sign-in sets up an authenticator app
 ```
 
 - `composer dev` starts the server on port 8000, the queue worker and Vite. Open http://localhost:8000. Use `localhost`, not `127.0.0.1`: Google sign-in only accepts its authorized origins.

@@ -802,7 +802,7 @@ Columns added by a Phase 1 migration:
 | ulid | CHAR(26) | no | — | UK. Backfilled for existing rows in the same migration |
 | status | VARCHAR(32) | no | `'active'` | `active`, `suspended`, `deactivated` (PHP enum `UserStatus`) |
 | last_login_at | TIMESTAMP | yes | NULL | |
-| two_factor_secret | TEXT | yes | NULL | Unused: admin two-factor was removed (2026-12-22). Frozen column |
+| two_factor_secret | TEXT | yes | NULL | Encrypted key of the authenticator app; super admins (WP-9.6) |
 | two_factor_recovery_codes | TEXT | yes | NULL | Encrypted cast |
 | two_factor_confirmed_at | TIMESTAMP | yes | NULL | |
 | deletion_requested_at | TIMESTAMP | yes | NULL | Starts the 30-day grace period (§14.2) |

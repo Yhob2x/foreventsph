@@ -48,7 +48,7 @@ class BillingApiTest extends TestCase
         $this->supplier = $this->publicSupplier();
         $this->owner = $this->memberOf($this->supplier);
         $this->owner->assignRole('supplier');
-        $this->admin = User::factory()->create();
+        $this->admin = User::factory()->withTwoFactor()->create();
         $this->admin->assignRole('super_admin');
     }
 

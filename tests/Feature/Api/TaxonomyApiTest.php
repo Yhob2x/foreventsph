@@ -53,7 +53,7 @@ class TaxonomyApiTest extends TestCase
 
     private function userWithRole(string $role): User
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withTwoFactor()->create();
         $user->assignRole($role);
 
         return $user;

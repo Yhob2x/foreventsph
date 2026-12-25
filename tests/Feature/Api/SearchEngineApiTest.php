@@ -12,6 +12,7 @@ use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierPackage;
 use App\Models\User;
+use App\Support\Discovery\SearchIntent;
 use App\Support\Discovery\SearchQuery;
 use App\Support\Discovery\SearchText;
 use App\Support\Discovery\SearchVocabulary;
@@ -351,7 +352,7 @@ class SearchEngineApiTest extends TestCase
     public function test_every_dictionary_entry_leads_somewhere(): void
     {
         foreach (SearchTerm::all() as $term) {
-            $this->assertTrue(\App\Support\Discovery\SearchIntent::understands($term->means), "{$term->phrase} => {$term->means}");
+            $this->assertTrue(SearchIntent::understands($term->means), "{$term->phrase} => {$term->means}");
         }
         $this->assertGreaterThan(100, SearchTerm::count());
     }
@@ -365,7 +366,7 @@ class SearchEngineApiTest extends TestCase
 
     public function test_hostile_input_is_only_text(): void
     {
-        foreach (["' OR 1=1 --", '"); DROP TABLE suppliers; --', '<script>alert(1)</script>', "\\\\", '%_%', str_repeat('photo ', 16), '🎉🎉'] as $text) {
+        foreach (["' OR 1=1 --", '"); DROP TABLE suppliers; --', '<script>alert(1)</script>', '\\\\', '%_%', str_repeat('photo ', 16), '🎉🎉'] as $text) {
             $this->getJson('/api/v1/suppliers?q='.rawurlencode($text))->assertOk();
             $this->getJson('/api/v1/portfolio?q='.rawurlencode($text))->assertOk();
             $this->getJson('/api/v1/search/suggestions?q='.rawurlencode($text))->assertOk();
