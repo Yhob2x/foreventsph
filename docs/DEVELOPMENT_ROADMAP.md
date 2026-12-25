@@ -176,8 +176,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-8.2 | Full event packages: one organizer runs a whole event; Full packages page, comparison with your own plan, shared plan with the organizer, client events | M10, M18, M34 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z8) | WP-6.7 |
 | WP-8.1 | Open jobs: suppliers see the event requests whose customer lets others apply; verified businesses apply with a proposal | M17, M21, M22, M23 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z9) | WP-3.4 |
 | WP-8.3 | Questions about an offer: customer and supplier write to each other before contact details are shared; notices for withdrawn and expired offers; fuller data download | M18, M22, M23 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z10) | WP-8.1 |
-| WP-8.4 | Compare saved suppliers without a plan; offers with prices in both comparisons | M16, M34 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z11) | WP-8.3 |
-| WP-8.5 | Smoother admin review: search in Reports, filters kept in the address, named evidence files, refreshing counts | M18, M33 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z12) | WP-8.4 |
+| WP-8.4 | Compare saved suppliers without a plan; offers with prices in both comparisons | M16, M34 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z11) | WP-8.3 |
+| WP-8.5 | Smoother admin review: search in Reports, filters kept in the address, named evidence files, refreshing counts | M18, M33 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z12) | WP-8.4 |
 
 ---
 
