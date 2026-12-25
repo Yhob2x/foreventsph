@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Launch without customer reviews (WP-5.1 parked, OD-14)
+
+- **Owner decision:** foreventsPh has no customer reviews or ratings. One unfair review or a misunderstanding would hurt a new business too much, and the site cannot confirm yet that a customer really hired the supplier.
+- Trust comes from the portfolio, admin verification, the factual badges and appreciations.
+- Look at it again when the site can confirm a real booking. A business should then see a review, and be able to answer or report it, before it is public. Negative reviews must not be hidden only for being negative.
+- A first version exists on the local branch `wp-5.1`, not merged. No code change and no migration.
+
 ## 2026-12-26 - One list for a new supplier (WP-9.9)
 
 - **Until a profile is submitted, the Go live card holds every step:** what is needed (email address, category, service area, Facebook Page) with a tick for each finished one, and what is good to have (3 photos, a description, a logo). It is the same list on the Work tab, the Dashboard and Verification.

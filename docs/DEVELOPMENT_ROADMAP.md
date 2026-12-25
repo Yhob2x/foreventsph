@@ -153,7 +153,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 
 | WP | Work package | Modules | Status | Depends on |
 |---|---|---|---|---|
-| WP-5.1 | Reviews, responses, reports | M30 | Not started | OD-14 |
+| WP-5.1 | Reviews, responses, reports | M30 | Parked (owner 2026-12-26): launch without reviews; a first version is on the local branch `wp-5.1`, not merged | A way to confirm a real booking |
 | WP-5.2 | SEO landing pages and event-planning guides (Negros content only) | M31 | Done in code and tests, on `main`. Needs guide texts from the owner; owner check `progress/HANDOFF.md` step 0z24 | OD-08, real content |
 | WP-5.3 | PWA improvements | M32 | Partly moved forward 2026-12-20 (owner): installable app (manifest, icons, app-shell service worker) is done, and the offline bar and offline page are done in WP-9.3 (2026-12-25). Push stays here | — |
 | WP-5.4 | Advanced analytics and reports | M25, M33 | Done in code and tests, on `main`. Figures need real visitors; owner check step 0z25 | — |

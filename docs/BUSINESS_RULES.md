@@ -248,7 +248,7 @@
 
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
-| BR-260 | No reviews or ratings exist before Phase 5. | [C] (§5, OD-14 default) | Process | 5 |
+| BR-260 | foreventsPh has no reviews or ratings until the owner reopens OD-14 (not before the site can confirm a real booking). | [C] OD-14 (owner 2026-12-26) | Process | 5 |
 | BR-261 | Only customers who meet the eligibility rule (e.g. an accepted proposal or a confirmed inquiry) may review. | [TBD] OD-14 | Policy | 5 |
 | BR-262 | Reviews are **never fabricated**, seeded, purchased, written by staff, or copied from other sites as if native. | [C] (ADR-0002 carried forward) | Process, Service | 5 |
 | BR-263 | Ratings, stars or review structured data appear only when real eligible reviews exist. | [C] (ADR-0002) | UI, Service | 5 |
