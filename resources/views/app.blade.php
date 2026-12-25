@@ -1,7 +1,7 @@
 @php
     // Server-rendered meta tags (ADR-0007, no SSR): controllers pass `meta` through Inertia view data.
     $meta = $meta ?? [];
-    $title = $meta['title'] ?? 'foreventsPh — Event suppliers in City of Kabankalan';
+    $title = $meta['title'] ?? 'foreventsPh | Event suppliers in City of Kabankalan';
     $description = $meta['description'] ?? 'foreventsPh helps you discover trusted event suppliers in City of Kabankalan, Negros Occidental.';
 @endphp
 <!DOCTYPE html>
@@ -33,6 +33,8 @@
             @isset($meta['image_width'])<meta property="og:image:width" content="{{ $meta['image_width'] }}"><meta property="og:image:height" content="{{ $meta['image_height'] }}">@endisset
 
             @isset($meta['image_alt'])<meta property="og:image:alt" content="{{ $meta['image_alt'] }}">@endisset
+        @else
+            <meta property="og:image" content="{{ url('/icons/icon-512.png') }}">
         @endisset
         <meta name="twitter:card" content="{{ isset($meta['image']) ? 'summary_large_image' : 'summary' }}">
 

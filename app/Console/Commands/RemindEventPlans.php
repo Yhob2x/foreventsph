@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\UserStatus;
 use App\Models\EventPlan;
 use App\Models\EventPlanMilestone;
 use App\Models\EventPlanTask;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Tells planners in the app what is due in the next days (WP-6.1): one notice per person and plan, and each entry
- * once unless its date changes. An assigned task goes to that person, the rest to the plan's owner.
+ * once unless its date changes. An assigned task goes to that person, the rest to the plan's owner. The owner also gets
+ * what is assigned to someone whose account is suspended or closed.
  */
 class RemindEventPlans extends Command
 {
@@ -37,7 +39,8 @@ class RemindEventPlans extends Command
                 foreach ($plans as $plan) {
                     DB::transaction(function () use ($plan, $due, &$sent): void {
                         $entries = $plan->tasks()->tap($due)->lockForUpdate()->get()->toBase()->merge($plan->milestones()->tap($due)->lockForUpdate()->get());
-                        foreach ($entries->groupBy(fn ($entry) => $entry instanceof EventPlanTask ? ($entry->assigned_user_id ?? $plan->owner_user_id) : $plan->owner_user_id) as $userId => $mine) {
+                        $reachable = User::query()->whereKey($entries->pluck('assigned_user_id')->filter())->where('status', UserStatus::Active)->pluck('id');
+                        foreach ($entries->groupBy(fn ($entry) => $entry instanceof EventPlanTask && $reachable->contains($entry->assigned_user_id) ? $entry->assigned_user_id : $plan->owner_user_id) as $userId => $mine) {
                             $first = $mine->sortBy('due_date')->first();
                             $rest = $mine->count() - 1;
                             InAppNotice::toUser(User::find($userId), 'event_plan.due_soon', 'Due soon in your plan',

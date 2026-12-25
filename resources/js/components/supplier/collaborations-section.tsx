@@ -32,7 +32,9 @@ export function CollaborationsSection({ businessId }: { businessId: string }) {
         {row.album.cover_url && <img src={row.album.cover_url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{row.album.title}</span>
+        {row.album.url
+          ? <a href={row.album.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center font-medium text-brand-strong underline md:min-h-6"><span className="truncate">{row.album.title}</span></a>
+          : <span className="block truncate font-medium">{row.album.title}</span>}
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Logo name={row.owner.name} url={row.owner.logo_url} size="size-4" />
           <span className="truncate">by {row.owner.name}{row.role ? ` · you: ${row.role}` : ''}</span>

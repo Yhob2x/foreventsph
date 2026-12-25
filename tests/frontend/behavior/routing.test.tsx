@@ -21,7 +21,7 @@ describe('routing and layout', () => {
 
   it('sets the home document title', async () => {
     renderRoute('/')
-    await waitFor(() => expect(document.title).toBe('foreventsPh — Event suppliers in City of Kabankalan'))
+    await waitFor(() => expect(document.title).toBe('foreventsPh | Event suppliers in City of Kabankalan'))
   })
 
   it('renders the About page with the verified-badge meaning and no booking claim', async () => {
@@ -34,7 +34,7 @@ describe('routing and layout', () => {
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Explore suppliers' })).toHaveAttribute('href', '/?view=suppliers')
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'List your business' })).toHaveAttribute('href', '/supplier/register')
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'About' })).toBeInTheDocument()
-    await waitFor(() => expect(document.title).toBe('About · foreventsPh'))
+    await waitFor(() => expect(document.title).toBe('About | foreventsPh'))
   })
 
   it.each([
@@ -53,7 +53,7 @@ describe('routing and layout', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Contact' })).toBeInTheDocument()
     expect(screen.getByRole('main')).not.toHaveTextContent('@')
-    await waitFor(() => expect(document.title).toBe('Contact · foreventsPh'))
+    await waitFor(() => expect(document.title).toBe('Contact | foreventsPh'))
   })
 
   it('shows a 404 page for unknown routes', async () => {
@@ -61,7 +61,7 @@ describe('routing and layout', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
-    await waitFor(() => expect(document.title).toBe('Page not found · foreventsPh'))
+    await waitFor(() => expect(document.title).toBe('Page not found | foreventsPh'))
   })
 })
 

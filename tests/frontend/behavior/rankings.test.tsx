@@ -31,7 +31,7 @@ describe('Rankings hub', () => {
     expect(screen.getByRole('link', { name: /Most viewed suppliers, last 30 days/ })).toHaveAttribute('href', '/rankings/most-viewed')
     expect(screen.getByRole('link', { name: 'Photography' })).toHaveAttribute('href', '/rankings/top?category=photography')
     expect(screen.getByRole('link', { name: 'Photography in City of Kabankalan' })).toHaveAttribute('href', '/rankings/top?category=photography&town=kabankalan-city')
-    expect(document.title).toBe('Supplier rankings · foreventsPh')
+    expect(document.title).toBe('Supplier rankings | foreventsPh')
   })
 
   it('says honestly when there are not enough suppliers', () => {

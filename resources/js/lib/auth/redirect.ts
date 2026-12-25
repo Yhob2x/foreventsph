@@ -13,6 +13,11 @@ export function safeAdminRedirect(value: string | null): string {
   return value && isSafePath(value, '/admin') && !value.startsWith('/admin/login') ? value : '/admin'
 }
 
+/** The plan invitation a new business account came from, or null: it ends there after the welcome step. */
+export function planInviteRedirect(value: string | null): string | null {
+  return value && isSafePath(value, '/event-plans/invite/') ? value : null
+}
+
 /** Customers return to any same-app page except the supplier and admin areas. */
 export function safeCustomerRedirect(value: string | null): string {
   // `/suppliers/…` public profiles are allowed (Save after sign-in returns there, WP-2.2).

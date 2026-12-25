@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Small leftovers of the audit (WP-9.2)
+
+- **Photos:** a large batch no longer stops at 10 photos a minute. It waits a minute and goes on by itself while the page stays open.
+- **Album credits:** an invitation links to the album, so a supplier can look before answering.
+- **Event plans:** a reminder for someone whose account is suspended or closed goes to the plan's owner.
+- **Plan invitations:** a person who signs up as a business returns to the invitation after the welcome step.
+- **Google sign-in:** the button fits narrow phones.
+- **Page titles** use one format, "Page | foreventsPh". A shared page without its own picture shows the site's icon.
+- **Admins:** a search in **Users** is recorded in the audit log, without the name or email that was typed.
+- No new tables. API: `album.url` on `GET /supplier/businesses/{supplier}/collaborations`.
+
 ## 2026-12-25 - Fresh-eye UX pass (WP-9.1)
 
 The whole site was used as a new visitor, a returning customer, an organizer, a supplier and an admin, and improved where it was unclear. Findings, changes and checks: `docs/audits/`.

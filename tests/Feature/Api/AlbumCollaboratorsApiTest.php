@@ -53,6 +53,20 @@ class AlbumCollaboratorsApiTest extends TestCase
         return $this->actingAs($this->ownerUser)->postJson($this->base($this->owner)."/albums/{$this->album->ulid}/collaborators", ['supplier' => $guest->ulid] + $extra);
     }
 
+    public function test_an_invitation_links_to_the_album_while_the_owner_is_public(): void
+    {
+        $guest = $this->publicSupplier();
+        $guestUser = $this->supplierUser($guest);
+        $photo = $this->publicPhoto($this->owner);
+        $this->album->forceFill(['cover_portfolio_item_id' => $photo->id])->save();
+        $this->invite($guest)->assertCreated();
+        $url = fn () => $this->actingAs($guestUser)->getJson($this->base($guest).'/collaborations')->assertOk()->json('data.0.album.url');
+
+        $this->assertSame("/suppliers/{$this->owner->slug}#photo-{$photo->ulid}", $url());
+        $this->owner->forceFill(['status' => SupplierStatus::Suspended])->save();
+        $this->assertNull($url());
+    }
+
     public function test_owner_invites_several_suppliers_with_roles(): void
     {
         $florist = $this->publicSupplier();

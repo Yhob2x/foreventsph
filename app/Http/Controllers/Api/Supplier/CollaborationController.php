@@ -28,6 +28,7 @@ class CollaborationController extends Controller
             ->whereHas('album', fn ($q) => $q->whereHas('supplier'))
             ->with(['album.supplier.logo', 'album.coverItem.mediaAsset', 'category'])
             ->latest('id')->get();
+        $public = Supplier::query()->publiclyEligible()->whereKey($rows->pluck('album.supplier_id'))->pluck('id');
 
         return response()->json(['data' => $rows->map(fn (PortfolioAlbumCollaborator $row) => [
             'id' => $row->ulid,
@@ -36,6 +37,9 @@ class CollaborationController extends Controller
             'album' => [
                 'title' => $row->album->title,
                 'cover_url' => PublicSupplierResource::publicMediaUrl($row->album->coverItem?->mediaAsset),
+                // The profile scrolls to the album that holds this photo. Null while the owner's profile is not public.
+                'url' => $public->contains($row->album->supplier_id)
+                    ? "/suppliers/{$row->album->supplier->slug}".($row->album->coverItem === null ? '' : "#photo-{$row->album->coverItem->ulid}") : null,
             ],
             'owner' => [
                 'name' => $row->album->supplier->name,

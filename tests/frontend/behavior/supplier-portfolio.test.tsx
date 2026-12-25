@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import { currentToast, dismissToast } from '@/lib/toast'
 import * as authApi from '@/lib/auth/api'
@@ -257,15 +257,53 @@ describe('supplier portfolio', () => {
     expect(screen.getByRole('button', { name: 'Upload photo' })).toBeDisabled()
   })
 
-  it('stops at the upload limit and keeps the rest ready', async () => {
+  const limited = () => new ApiError({ message: 'Too many requests.', status: 429, code: 'RATE_LIMITED' })
+  /** Only the one-minute wait ends at once; every other timer keeps its time. */
+  const skipTheWait = () => {
+    const real = window.setTimeout
+    const timer = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number, ...rest: unknown[]) => real(run, ms === 60_000 ? 50 : ms, ...rest)) as typeof setTimeout)
+    onTestFinished(() => timer.mockRestore())
+    return timer
+  }
+
+  it('waits at the upload limit and then goes on by itself', async () => {
     const user = userEvent.setup()
-    portfolio.uploadPortfolioImage.mockRejectedValue(new ApiError({ message: 'Too many requests.', status: 429, code: 'RATE_LIMITED' }))
+    skipTheWait()
+    portfolio.uploadPortfolioImage.mockRejectedValueOnce(limited())
+    renderRoute('/supplier/test-supplier/photos')
+    const [a, b] = ['a.jpg', 'b.jpg'].map((name) => new File(['image'], name, { type: 'image/jpeg' }))
+    await user.upload(await screen.findByLabelText('Image files'), [a, b])
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Upload 2 photos' }))
+    expect(await screen.findByText('2 photos uploaded.', { exact: false })).toBeInTheDocument()
+    expect(portfolio.uploadPortfolioImage.mock.calls.map((call) => call[1])).toEqual([a, a, b])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('uploads nothing more when the page was left during the wait', async () => {
+    const user = userEvent.setup()
+    const timer = skipTheWait()
+    portfolio.uploadPortfolioImage.mockRejectedValueOnce(limited())
+    const { unmount } = renderRoute('/supplier/test-supplier/photos')
+    await user.upload(await screen.findByLabelText('Image files'), new File(['image'], 'a.jpg', { type: 'image/jpeg' }))
+    await user.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: 'Upload photo' }))
+    await waitFor(() => expect(timer.mock.calls.some(([, ms]) => ms === 60_000)).toBe(true))
+    unmount()
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    expect(portfolio.uploadPortfolioImage).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops when the limit still refuses after the wait, and keeps the rest ready', async () => {
+    const user = userEvent.setup()
+    skipTheWait()
+    portfolio.uploadPortfolioImage.mockRejectedValue(limited())
     renderRoute('/supplier/test-supplier/photos')
     await user.upload(await screen.findByLabelText('Image files'), ['a.jpg', 'b.jpg'].map((name) => new File(['image'], name, { type: 'image/jpeg' })))
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Upload 2 photos' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Wait a minute, then upload the rest.')
-    expect(portfolio.uploadPortfolioImage).toHaveBeenCalledTimes(1)
+    expect(portfolio.uploadPortfolioImage).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('button', { name: 'Upload 2 photos' })).toBeEnabled()
   })
 

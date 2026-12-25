@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 export function usePublicSeo(title:string,description:string){
  useEffect(()=>{
-  document.title=title?`${title} · foreventsPh`:'foreventsPh — Event suppliers in City of Kabankalan'
+  document.title=title?`${title} | foreventsPh`:'foreventsPh | Event suppliers in City of Kabankalan'
   const setMeta=(name:string,content:string,property=false)=>{
    const selector=property?`meta[property="${name}"]`:`meta[name="${name}"]`
    let element=document.head.querySelector<HTMLMetaElement>(selector)

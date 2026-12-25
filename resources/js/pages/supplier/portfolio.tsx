@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownIcon, ArrowUpIcon, DragIcon, PlayIcon, UploadIcon } from 'dafyn'
-import { useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
@@ -38,6 +38,8 @@ const control = 'h-11 min-w-11'
 
 /** `preview` is a temporary browser link to the chosen file; null when the browser cannot show it (HEIC). */
 type Upload = { file: File; preview: string | null; status: 'waiting' | 'uploading' | 'done' | 'failed'; /** Percent sent to the server. */ progress?: number; error?: string }
+/** The server takes 10 uploads a minute. */
+const LIMIT_WAIT = 60_000
 const STATUS_TEXT: Record<Upload['status'], string> = { waiting: 'Waiting', uploading: 'Uploading…', done: 'Uploaded', failed: 'Failed' }
 
 export function SupplierPortfolioPage() {
@@ -47,6 +49,13 @@ export function SupplierPortfolioPage() {
   // Several files upload one after another; the server still takes one request per file.
   const [uploads, setUploads] = useState<Upload[]>([])
   const [uploading, setUploading] = useState(false)
+  /** Waiting for the server's upload limit; `uploading` stays true. */
+  const [paused, setPaused] = useState(false)
+  const left = useRef(false)
+  useEffect(() => {
+    left.current = false
+    return () => { left.current = true }
+  }, [])
   const [dragging, setDragging] = useState(false)
   const [caption, setCaption] = useState('')
   const [altText, setAltText] = useState('')
@@ -156,21 +165,34 @@ export function SupplierPortfolioPage() {
     setUploading(true)
     const change = (file: File, changes: Partial<Upload>) => setUploads((all) => all.map((entry) => (entry.file === file ? { ...entry, ...changes } : entry)))
     let done = 0
-    for (const { file } of batch) {
+    let waited = false
+    const rest = [...batch]
+    // Who leaves the page gives up the rest: nothing may appear in the portfolio unseen.
+    while (rest.length > 0 && !left.current) {
+      const { file } = rest[0]
       change(file, { status: 'uploading', progress: 0, error: undefined })
       try {
         await uploadPortfolioImage(active!.id, await prepareImage(file), caption.trim(), altText.trim(), rightsAttested, (progress) => change(file, { progress }))
         change(file, { status: 'done' })
         done += 1
+        waited = false
       } catch (error) {
-        // The server takes 10 uploads a minute: keep the rest ready instead of failing them one by one.
         if (toApiError(error).status === 429) {
           change(file, { status: 'waiting' })
-          setLocalError('You can upload 10 photos a minute. Wait a minute, then upload the rest.')
-          break
+          // Still refused after the wait, for example by uploads in another window: keep the rest ready.
+          if (waited) {
+            setLocalError('You can upload 10 photos a minute. Wait a minute, then upload the rest.')
+            break
+          }
+          waited = true
+          setPaused(true)
+          await new Promise((resolve) => setTimeout(resolve, LIMIT_WAIT))
+          setPaused(false)
+          continue
         }
         change(file, { status: 'failed', error: withFieldMessage(error).message })
       }
+      rest.shift()
     }
     setUploading(false)
     setUploaded(done)
@@ -283,6 +305,7 @@ export function SupplierPortfolioPage() {
             <span>I own or have permission to use these images, and I have consent from the people shown (for example, clients in before-and-after photos and identifiable guests) to publish them.</span>
           </label>
           <p role="status" className="text-sm empty:hidden">
+            {paused && 'You can upload 10 photos a minute. The rest continue by themselves in a minute. Keep this page open.'}
             {uploaded > 0 && <>{uploaded === 1 ? '1 photo uploaded.' : `${uploaded} photos uploaded.`} <a href="#portfolio-gallery-heading" className="text-brand-strong underline">See your photos</a></>}
           </p>
           {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
@@ -294,7 +317,7 @@ export function SupplierPortfolioPage() {
           )}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" className="h-11" disabled={uploading || entitlementQuery.isLoading || full}>
-              {uploading ? 'Uploading…' : waiting.length > 1 ? `Upload ${waiting.length} photos` : 'Upload photo'}
+              {paused ? 'Waiting…' : uploading ? 'Uploading…' : waiting.length > 1 ? `Upload ${waiting.length} photos` : 'Upload photo'}
             </Button>
             <Button type="button" variant="outline" className="h-11" disabled={entitlementQuery.isLoading || full} onClick={() => setVideoOpen(true)}>
               <PlayIcon aria-hidden="true" /> Add video link

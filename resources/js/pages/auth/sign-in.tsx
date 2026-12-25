@@ -16,7 +16,7 @@ import { WelcomeCard } from '@/components/auth/welcome-card'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError, toApiError } from '@/lib/api'
 import { googleSignIn } from '@/lib/auth/api'
-import { safeCustomerRedirect } from '@/lib/auth/redirect'
+import { planInviteRedirect, safeCustomerRedirect } from '@/lib/auth/redirect'
 import { switchUser } from '@/lib/auth/session'
 import { businessSchema, consentSchema, type BusinessValues, type ConsentValues } from '@/lib/auth/schemas'
 
@@ -68,7 +68,8 @@ export function SignInPage() {
     },
     onSuccess: async (me) => {
       await switchUser(queryClient, me)
-      router.visit('/supplier/welcome', { replace: true })
+      const invite = planInviteRedirect(params.get('redirect'))
+      router.visit(`/supplier/welcome${invite ? `?redirect=${encodeURIComponent(invite)}` : ''}`, { replace: true })
     },
   })
 

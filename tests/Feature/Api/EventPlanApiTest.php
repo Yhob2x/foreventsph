@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\EventPlan;
 use App\Models\EventPlanMember;
@@ -567,6 +568,18 @@ class EventPlanApiTest extends TestCase
         $this->patchJson($this->on($plan, "/tasks/{$mine->ulid}"), ['due_date' => Carbon::parse($soon)->addDay()->toDateString()])->assertOk();
         $this->artisan('event-plans:remind')->assertSuccessful();
         $this->assertSame(2, $this->customer->notifications()->where('data', 'like', '%event_plan.due_soon%')->count());
+    }
+
+    public function test_the_owner_is_reminded_when_the_assigned_person_is_suspended(): void
+    {
+        $plan = $this->plan();
+        $editor = $this->planMember($plan, 'editor', 'editor@example.test');
+        $plan->tasks()->first()->forceFill(['due_date' => now('Asia/Manila')->addDays(2)->toDateString(), 'assigned_user_id' => $editor->id])->save();
+        $editor->forceFill(['status' => UserStatus::Suspended])->save();
+
+        $this->artisan('event-plans:remind')->assertSuccessful();
+        $this->assertSame(1, $this->customer->notifications()->where('data', 'like', '%event_plan.due_soon%')->count());
+        $this->assertSame(0, $editor->notifications()->where('data', 'like', '%event_plan.due_soon%')->count());
     }
 
     public function test_opening_a_plan_takes_the_same_number_of_queries_however_full_it_is(): void

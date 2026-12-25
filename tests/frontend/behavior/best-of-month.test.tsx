@@ -163,7 +163,7 @@ describe('Public Best of the month page', () => {
     expect(within(items[1]).getByText('Photography · 1 appreciation in November 2026')).toBeInTheDocument()
     // A dated "Ranked" line on every entry.
     expect(within(items[0]).getByText('Ranked #1, Best of November 2026. Never paid for.')).toBeInTheDocument()
-    expect(document.title).toBe('Best of November 2026 · foreventsPh')
+    expect(document.title).toBe('Best of November 2026 | foreventsPh')
   })
 
   it('shows a list per category under the overall list', () => {

@@ -64,7 +64,7 @@ export function GoogleSignInButton({ onCredential }: { onCredential: (credential
         const google = window.google?.accounts.id
         if (cancelled || !google || !ref.current) return
         google.initialize({ client_id: env.VITE_GOOGLE_CLIENT_ID, callback: (response) => callback.current(response.credential) })
-        google.renderButton(ref.current, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', width: 320 })
+        google.renderButton(ref.current, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', width: Math.min(320, ref.current.clientWidth || 320) })
       })
       .catch(() => !cancelled && setFailed(true))
     return () => {

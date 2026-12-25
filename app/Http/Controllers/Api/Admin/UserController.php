@@ -49,6 +49,10 @@ class UserController extends Controller
             ->when($filters['role'] ?? null, fn (Builder $q, string $role) => $q->whereHas('roles', fn (Builder $r) => $r->where('name', $role)))
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
             ->latest()->orderByDesc('id')->paginate(20);
+        // Never the searched text: it is often a name or an email address.
+        if (filled(trim($filters['q'] ?? ''))) {
+            $this->audit->record('user.searched', $request->user(), changes: ['found' => $page->total(), 'page' => $page->currentPage()]);
+        }
 
         return response()->json([
             'data' => $page->getCollection()->map(fn (User $user) => $this->summary($user, $request->user()))->all(),

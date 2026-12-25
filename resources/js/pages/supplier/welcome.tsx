@@ -9,13 +9,18 @@ import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusinessSaved } from '@/hooks/use-business'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
+import { planInviteRedirect } from '@/lib/auth/redirect'
 import { MAX_CATEGORIES, replaceSelection } from '@/lib/supplier/api'
 import { listCategories, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 /** Onboarding step 2: pick what the business offers. The first pick becomes the main category. */
 export function SupplierWelcomePage() {
   usePageTitle('Pick your categories')
+  const [params] = useSearchParams()
+  const invite = planInviteRedirect(params.get('redirect'))
+  const next = invite ?? '/supplier/profile'
   const saved = useBusinessSaved()
   const { active } = useActiveBusiness()
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, staleTime: 300_000 })
@@ -25,7 +30,7 @@ export function SupplierWelcomePage() {
     mutationFn: () => replaceSelection(active!.id, 'categories', selected),
     onSuccess: (business) => {
       saved(business)
-      router.visit('/supplier/profile', { replace: true })
+      router.visit(next, { replace: true })
     },
   })
 
@@ -94,11 +99,11 @@ export function SupplierWelcomePage() {
                 ? `${selected.length} selected. That is the maximum.`
                 : `${selected.length} selected.`}
           </p>
-          <Link href="/supplier/profile" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4">
+          <Link href={next} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4">
             Skip for now
           </Link>
           <Button size="lg" className="w-full sm:w-auto" disabled={selected.length === 0 || mutation.isPending || !active} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? 'Saving…' : 'Continue to my profile'}
+            {mutation.isPending ? 'Saving…' : invite ? 'Continue to the invitation' : 'Continue to my profile'}
           </Button>
         </footer>
       </section>

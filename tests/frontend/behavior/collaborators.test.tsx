@@ -83,13 +83,16 @@ describe('event collaborators (WP-2.17)', () => {
 
   it('supplier accepts an invitation and can leave an accepted credit', async () => {
     vi.mocked(collaboratorsApi.getCollaborations).mockResolvedValue([
-      { id: '01jcredit000000000000000001', status: 'pending', role: 'Flowers', album: { title: 'Santos wedding', cover_url: null }, owner: { name: 'Santos Photo', slug: 'santos-photo', logo_url: null } },
-      { id: '01jcredit000000000000000002', status: 'accepted', role: null, album: { title: 'Reyes debut', cover_url: null }, owner: { name: 'Reyes Events', slug: 'reyes-events', logo_url: null } },
+      { id: '01jcredit000000000000000001', status: 'pending', role: 'Flowers', album: { title: 'Santos wedding', cover_url: null, url: '/suppliers/santos-photo#photo-01jphoto0000000000000000001' }, owner: { name: 'Santos Photo', slug: 'santos-photo', logo_url: null } },
+      { id: '01jcredit000000000000000002', status: 'accepted', role: null, album: { title: 'Reyes debut', cover_url: null, url: null }, owner: { name: 'Reyes Events', slug: 'reyes-events', logo_url: null } },
     ])
     renderWithQueryClient(<CollaborationsSection businessId="01jbiz00000000000000000001" />)
 
     const invitations = await screen.findByRole('list', { name: 'Invitations' })
     expect(invitations).toHaveTextContent('by Santos Photo · you: Flowers')
+    // The album can be looked at before the answer; not while its owner's profile is offline.
+    expect(within(invitations).getByRole('link', { name: 'Santos wedding' })).toHaveAttribute('href', '/suppliers/santos-photo#photo-01jphoto0000000000000000001')
+    expect(screen.queryByRole('link', { name: 'Reyes debut' })).toBeNull()
     await userEvent.click(within(invitations).getByRole('button', { name: 'Accept' }))
     expect(collaboratorsApi.respondCollaboration).toHaveBeenCalledWith('01jbiz00000000000000000001', '01jcredit000000000000000001', 'accept')
 
@@ -99,7 +102,7 @@ describe('event collaborators (WP-2.17)', () => {
 
   it('says why an answer was refused', async () => {
     vi.mocked(collaboratorsApi.getCollaborations).mockResolvedValue([
-      { id: '01jcredit000000000000000001', status: 'pending', role: 'Flowers', album: { title: 'Santos wedding', cover_url: null }, owner: { name: 'Santos Photo', slug: 'santos-photo', logo_url: null } },
+      { id: '01jcredit000000000000000001', status: 'pending', role: 'Flowers', album: { title: 'Santos wedding', cover_url: null, url: '/suppliers/santos-photo#photo-01jphoto0000000000000000001' }, owner: { name: 'Santos Photo', slug: 'santos-photo', logo_url: null } },
     ])
     vi.mocked(collaboratorsApi.respondCollaboration).mockRejectedValueOnce(new ApiError({ message: 'The submitted data is invalid.', status: 422, code: 'VALIDATION_FAILED', details: { action: ['This invitation was already answered.'] } }))
     renderWithQueryClient(<CollaborationsSection businessId="01jbiz00000000000000000001" />)

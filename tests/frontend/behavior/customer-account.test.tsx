@@ -145,6 +145,28 @@ describe('customer accounts (WP-2.1)', () => {
     await waitFor(() => expect(api.googleSignIn).toHaveBeenLastCalledWith({ credential: 'google-token', account_type: 'customer' }))
   })
 
+  it('a new business that came from a plan invitation goes back to it', async () => {
+    const user = userEvent.setup()
+    api.fetchMe.mockResolvedValue(null)
+    api.googleSignIn.mockRejectedValueOnce(registrationRequired).mockResolvedValue(createMe())
+    const invite = `/event-plans/invite/${'a'.repeat(48)}`
+    renderRoute(`/sign-in?redirect=${encodeURIComponent(invite)}`)
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    await user.click(await screen.findByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await user.click(await screen.findByRole('button', { name: /I run an event business/ }))
+    await user.type(await screen.findByLabelText('Business name'), 'Sample Lights')
+    api.fetchMe.mockResolvedValue(createMe())
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('link', { name: 'Skip for now' })).toHaveAttribute('href', invite)
+  })
+
+  it('a new business from any other page starts with its profile', async () => {
+    api.fetchMe.mockResolvedValue(createMe())
+    renderRoute('/supplier/welcome?redirect=%2Fadmin')
+    expect(await screen.findByRole('link', { name: 'Skip for now' })).toHaveAttribute('href', '/supplier/profile')
+  })
+
   it('guests see a Sign in link to the customer sign-in page', async () => {
     api.fetchMe.mockResolvedValue(null)
     renderRoute('/about')

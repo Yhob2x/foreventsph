@@ -121,7 +121,7 @@ export function AdminUsersPage() {
   })
 
   return (
-    <AdminPage title="Users" intro="Customer, supplier and admin accounts. Opening an account is recorded in the audit log.">
+    <AdminPage title="Users" intro="Customer, supplier and admin accounts. Searches and opened accounts are recorded in the audit log.">
       <FilterBar className="grid-cols-2">
         <form role="search" className="col-span-2 grid gap-1.5 sm:w-80" onSubmit={(event) => { event.preventDefault(); filter({ q: text.trim() }) }}>
           <label htmlFor="user-search" className="text-sm font-medium">Name or email</label>

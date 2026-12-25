@@ -66,6 +66,10 @@ class AdminUsersApiTest extends TestCase
         // A search is text, not a pattern.
         $this->getJson(self::URL.'?q='.urlencode('100%'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Off 100% Deals');
         $this->getJson(self::URL.'?q=%25')->assertJsonCount(1, 'data');
+        // Each search leaves a trace, without the name or email that was typed; opening the list does not.
+        $searches = AuditLog::where('action', 'user.searched')->get();
+        $this->assertCount(3, $searches);
+        $this->assertStringNotContainsString('ana', strtolower((string) json_encode($searches->first()->changes)));
         $this->getJson(self::URL.'?status=nope')->assertUnprocessable();
         $this->getJson(self::URL.'?role=owner')->assertUnprocessable();
     }

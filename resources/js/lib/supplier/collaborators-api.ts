@@ -20,7 +20,7 @@ const collaborationSchema = z.object({
   id: z.string(),
   status: z.enum(['pending', 'accepted']),
   role: z.string().nullable(),
-  album: z.object({ title: z.string(), cover_url: z.string().nullable() }),
+  album: z.object({ title: z.string(), cover_url: z.string().nullable(), url: z.string().nullable().default(null) }),
   owner: z.object({ name: z.string(), slug: z.string(), logo_url: z.string().nullable() }),
 })
 export type Collaboration = z.infer<typeof collaborationSchema>

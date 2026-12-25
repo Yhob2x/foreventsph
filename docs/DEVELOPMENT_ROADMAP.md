@@ -179,6 +179,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-8.4 | Compare saved suppliers without a plan; offers with prices in both comparisons | M16, M34 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z11) | WP-8.3 |
 | WP-8.5 | Smoother admin review: search in Reports, filters kept in the address, named evidence files, refreshing counts | M18, M33 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z12) | WP-8.4 |
 | WP-9.1 | Fresh-eye UX pass: customer account, supplier profile and workspace, admin queues, shared feedback and dates | M07, M16, M18, M20, M33 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z13) | WP-8.5 |
+| WP-9.2 | Small leftovers of the audit: uploads go on after the limit, album link in credit invitations, reminders for a suspended assignee, return to a plan invitation, one title format, audited user search | M11, M33, M34 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z14) | WP-9.1 |
 
 ---
 
