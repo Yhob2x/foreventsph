@@ -143,7 +143,7 @@
 
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
-| BR-150 | For **each requested category**, a supplier is a candidate for matching (not for applying, BR-164) only if **all** §8.3 criteria pass: offers the category; serves the event location (BR-041); not marked unavailable on the date; available if availability data exists; budget-compatible when both sides have prices; published, not suspended and verified (BR-027); within lead caps and not already holding this request; and the customer consented. | [C] (criteria) / [R] (verified, tolerance) | Service | 3 |
+| BR-150 | For **each requested category**, a supplier is a candidate for matching (not for applying, BR-164) only if **all** §8.3 criteria pass: offers the category; serves the event location (BR-041); not marked unavailable on the date; available if availability data exists; budget-compatible when both sides have prices; published, not suspended and verified (BR-027); at least one member can sign in to answer (WP-9.7); within lead caps and not already holding this request; and the customer consented. | [C] (criteria) / [R] (verified, tolerance) | Service | 3 |
 | BR-151 | Budget compatibility: package `price_from` ≤ allocated budget × 1.2 (tolerance configurable). Applies only when both sides have price data. (§8.3) | [R] | Service | 3 |
 | BR-152 | Matching never sends a lead to an ineligible supplier. (FR-07) | [R] | Service, tests | 3 |
 | BR-153 | Each supplier has a monthly lead cap (20 per Manila calendar month, admin-editable, OD-15). No daily cap. Leads of spam requests, and of requests cancelled before this supplier sent a proposal, do not count (audit fix M-01, 2026-12-25). | [C] owner approved 2026-12-23 | Service | 3 |

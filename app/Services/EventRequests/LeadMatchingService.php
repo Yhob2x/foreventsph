@@ -7,6 +7,7 @@ use App\Enums\LeadDistributionStatus;
 use App\Enums\LeadMatchReason;
 use App\Enums\LeadSource;
 use App\Enums\SupplierMemberRole;
+use App\Enums\UserStatus;
 use App\Enums\VerificationStatus;
 use App\Models\EventRequest;
 use App\Models\LeadDistribution;
@@ -205,7 +206,7 @@ class LeadMatchingService
      * whole province, §7.3); no availability data exists yet (`supplier_unavailable_dates` is not built), so
      * everyone is "unknown"; budget-compatible when both sides have prices; guests mirror discovery (a supplier
      * whose packages state guest numbers must fit; one without guest data stays in, ranked lower); published
-     * and not suspended; verified (setting); `leads.matching` entitlement. Each excluded supplier keeps the
+     * and not suspended; somebody can sign in to answer; verified (setting); `leads.matching` entitlement. Each excluded supplier keeps the
      * first criterion it failed (BR-156).
      *
      * @return array{0: Collection<int, Supplier>, 1: array<int, LeadMatchReason>} eligible suppliers, excluded id => reason
@@ -228,6 +229,8 @@ class LeadMatchingService
             LeadMatchReason::Budget->value => fn (Builder $q) => $q->when($maxPrice !== null, fn (Builder $b) => $b->withinBudget($maxPrice, $guests, $category->id)),
             LeadMatchReason::Guests->value => fn (Builder $q) => $q->whereRaw('('.Supplier::guestsMatchSql($category->id).' OR NOT '.Supplier::guestsDataSql($category->id).')', [$guests, $guests]),
             LeadMatchReason::NotPublished->value => fn (Builder $q) => $q->publiclyEligible(),
+            LeadMatchReason::NobodyToAnswer->value => fn (Builder $q) => $q->where(fn (Builder $w) => $w->whereDoesntHave('members')
+                ->orWhereHas('members', fn (Builder $m) => $m->where('users.status', UserStatus::Active))),
             LeadMatchReason::NotVerified->value => fn (Builder $q) => $q->when($verifiedOnly, fn (Builder $v) => $v->where('verification_status', VerificationStatus::Verified)),
         ];
 

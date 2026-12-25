@@ -517,8 +517,11 @@ class EventPlanApiTest extends TestCase
         $this->assertContains('catering', $open());
         $this->postJson($this->on($plan, '/suppliers'), ['supplier' => $cook->slug])->assertCreated();
         $this->assertNotContains('catering', $open());
-        $this->patchJson($this->on($plan, '/suppliers/'.$plan->planSuppliers()->first()->ulid), ['status' => 'rejected'])->assertOk();
-        $this->assertContains('catering', $open());
+        $row = $this->on($plan, '/suppliers/'.$plan->planSuppliers()->first()->ulid);
+        foreach (['rejected' => true, 'selected' => false, 'suggested' => true] as $status => $isOpen) {
+            $this->patchJson($row, ['status' => $status])->assertOk();
+            $this->assertSame($isOpen, in_array('catering', $open(), true), $status);
+        }
     }
 
     public function test_paid_places_are_labelled_and_apart_and_never_change_the_order(): void

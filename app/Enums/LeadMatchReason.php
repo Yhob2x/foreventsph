@@ -10,6 +10,7 @@ namespace App\Enums;
 enum LeadMatchReason: string
 {
     case NotPublished = 'not_published';
+    case NobodyToAnswer = 'nobody_to_answer'; // every member's account is suspended or closed
     case Location = 'location';
     case NotVerified = 'not_verified';
     case Budget = 'budget';

@@ -1245,7 +1245,7 @@ Columns: std, `ulid` UK, `supplier_inquiry_id` FK→supplier_inquiries **CASCADE
 | score | DECIMAL(8,4) | yes | NULL | §7.4 relevance |
 | rank_position | SMALLINT UNSIGNED | yes | NULL | |
 | is_selected | TINYINT(1) | no | 0 | Selected within the N-per-category cap |
-| exclusion_reason | VARCHAR(32) | yes | NULL | `category`, `location`, `unavailable`, `budget`, `not_verified`, `not_published`, `lead_cap`, `already_holding`, `cap_reached` |
+| exclusion_reason | VARCHAR(32) | yes | NULL | `category`, `location`, `unavailable`, `budget`, `not_verified`, `not_published`, `nobody_to_answer`, `lead_cap`, `already_holding`, `cap_reached` |
 | criteria | JSON | yes | NULL | Snapshot of the criteria evaluation. *JSON justified:* audit snapshot, never queried |
 | lead_distribution_id | BIGINT UNSIGNED | yes | NULL | FK→lead_distributions **SET NULL** |
 | matched_at | TIMESTAMP | no | — | |

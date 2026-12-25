@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Last small audit items (WP-9.7)
+
+- **Matching:** a business whose members are all suspended or closed no longer gets leads. The admin page shows "No member can sign in to answer" as the reason.
+- **Contact details in notes:** "name (at) gmail dot com" and phone numbers written as words are now hidden from suppliers too, like normal emails and numbers.
+- **Guest inquiries** tell the supplier that foreventsPh did not check the contact details.
+- **Event planner:** a service with only "Suggested" suppliers, as in a copied plan, still counts as open, so suggestions for it stay.
+- No new tables, packages or endpoints.
+
 ## 2026-12-25 - Second sign-in step for super admins (WP-9.6)
 
 Owner decision 2026-12-25. It replaces the password-only decision of 2026-12-22 for super admins; plain admins still sign in with a password only.
