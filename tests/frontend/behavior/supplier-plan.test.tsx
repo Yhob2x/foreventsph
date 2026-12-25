@@ -377,7 +377,7 @@ describe('dashboard upgrade band and period (WP-4.2)', () => {
     // Pro has the same service areas as Free: not listed as a difference.
     expect(within(band).getAllByText(/Service areas/)).toHaveLength(1)
     // Three differences are enough here; the Plan tab lists them all.
-    expect(within(band).getByText(/ and \d+ more$/)).toBeInTheDocument()
+    expect(within(band).getByText(/ · plus \d+ more benefits?$/)).toBeInTheDocument()
     expect(within(band).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
   })
 

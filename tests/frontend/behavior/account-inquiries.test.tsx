@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
+import * as messages from '@/lib/inquiry-messages'
 import * as myInquiries from '@/lib/public/my-inquiries'
 import type { MyInquiry } from '@/lib/public/my-inquiries'
 import { createMe } from '../fixtures/me'
@@ -12,6 +13,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/auth/api')>()
   return { ...actual, fetchMe: vi.fn() }
 })
+vi.mock('@/lib/inquiry-messages', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/inquiry-messages')>()), listInquiryMessages: vi.fn() }))
 vi.mock('@/lib/public/my-inquiries', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/my-inquiries')>()
   return { ...actual, listMyInquiries: vi.fn() }
@@ -60,6 +62,16 @@ describe('Customer inquiries page', () => {
     expect(screen.getByText('Seen by supplier')).toBeInTheDocument()
     expect(screen.getByText('Supplier marked as replied')).toBeInTheDocument()
     expect(screen.queryByText(/booked/i)).toBeNull()
+  })
+
+  it('shows what the customer wrote, and that a message is waiting', async () => {
+    vi.mocked(messages.listInquiryMessages).mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1, per_page: 30, total: 0, can_send: true } })
+    list.mockResolvedValue({ data: [row({ status: 'seen', message: 'Are you free on March 20?', thread: { total: 1, unread: 1, can_send: true } })], meta: meta() })
+    renderRoute('/account/inquiries')
+    expect(await screen.findByText('New message')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Messages/ }))
+    expect(await screen.findByText('Are you free on March 20?')).toBeInTheDocument()
+    expect(screen.queryByText('No messages yet.')).toBeNull()
   })
 
   it('empty state links to Explore suppliers', async () => {

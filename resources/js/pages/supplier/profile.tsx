@@ -17,7 +17,7 @@ import { BusinessSwitcher } from '@/components/supplier/business-switcher'
 import { ContactSection } from '@/components/supplier/contact-section'
 import { DeleteBusinessSection } from '@/components/supplier/delete-business-section'
 import { DetailsSection } from '@/components/supplier/details-section'
-import { useNewCounts } from '@/components/supplier/new-counts'
+import { useNewCounts, waiting } from '@/components/supplier/new-counts'
 import { ImagesSection } from '@/components/supplier/images-section'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SelectionSection } from '@/components/supplier/selection-section'
@@ -103,7 +103,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const places = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
   // Tab badges; the same cached counts as the dashboard's next steps. A failed count just shows no badge.
   const newCounts = useNewCounts(active?.id)
-  const badge: Record<string, number | undefined> = { Inquiries: newCounts.inquiries.data?.meta.total, Leads: newCounts.leads.data?.meta.total }
+  const badge: Record<string, number | undefined> = { Inquiries: waiting(newCounts.inquiries.data), Leads: waiting(newCounts.leads.data) }
   // "?edit=contact" opens the edit dialog at a section, so other tabs can link to what is missing.
   const [params, setParams] = useSearchParams()
   const [chosenSection, setEditAt] = useState<string | null>(null)

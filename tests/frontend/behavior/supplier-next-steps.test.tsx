@@ -57,6 +57,11 @@ describe('supplier next steps', () => {
     expect(screen.queryByRole('button', { name: 'Hide checklist' })).not.toBeInTheDocument()
   })
 
+  it('an unread message on an older inquiry or lead is a next step too', () => {
+    const steps = nextSteps(createBusiness({ status: 'published', verification_status: 'verified', completeness: done }), { ...none, inquiryMessages: 2, leadMessages: 1 })
+    expect(steps.map(({ title, tab }) => [title, tab])).toEqual([['New messages on 2 inquiries', '/inquiries'], ['New messages on 1 lead', '/leads']])
+  })
+
   it('shows the publish card on the dashboard of a draft business, and not the same step twice', async () => {
     renderRoute('/supplier/test-supplier/dashboard')
     const card = await screen.findByRole('region', { name: 'Go live' })

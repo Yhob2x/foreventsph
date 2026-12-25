@@ -174,7 +174,8 @@ function NextStepsSection({ businessId, slug }: { businessId: string; slug: stri
   else if (!business.data || !entitlements.data || !inquiries.data || !leads.data) body = <SkeletonRows label="Checking what needs your attention…" boxed={false} />
   else {
     const steps = nextSteps(business.data, {
-      inquiries: inquiries.data.meta.total, leads: leads.data.meta.total, photos: entitlements.data.limits.portfolio_photos.used,
+      inquiries: inquiries.data.meta.total, leads: leads.data.meta.total,
+      inquiryMessages: inquiries.data.meta.unread_messages ?? 0, leadMessages: leads.data.meta.unread_messages ?? 0, photos: entitlements.data.limits.portfolio_photos.used,
     })
     body = steps.length === 0 ? <p className="text-sm text-muted-foreground">Nothing is waiting for you. New inquiries and leads appear here.</p> : (
       <ul className="divide-y divide-border border-y border-border">
@@ -269,12 +270,12 @@ function UpgradeBand({ billing, slug }: { billing: Billing; slug: string }) {
   if (offers.length === 0) return null
   return (
     <section aria-labelledby="upgrade-heading" className="mt-10 rounded-lg border border-border bg-muted/50 p-5">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">foreventsPh plans</p>
+      <p className="text-xs font-semibold tracking-wide text-muted-foreground">foreventsPh plans</p>
       <h3 id="upgrade-heading" className="mt-1 font-semibold">More with a paid plan</h3>
       <ul className="mt-2 grid gap-2 text-sm">
         {offers.map(({ plan, differences }) => (
           <li key={plan.code}>
-            <span className="font-medium">{plan.name}, {pesoExact(plan.price_monthly)} per month:</span> {differences.slice(0, 3).join(' · ')}{differences.length > 3 && ` and ${differences.length - 3} more`}
+            <span className="font-medium">{plan.name}, {pesoExact(plan.price_monthly)} per month:</span> {differences.slice(0, 3).join(' · ')}{differences.length > 3 && ` · plus ${differences.length - 3} more ${differences.length === 4 ? 'benefit' : 'benefits'}`}
           </li>
         ))}
       </ul>

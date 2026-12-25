@@ -306,7 +306,7 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
               ) : (
                 <>
                   <p className="mb-2 text-xs text-muted-foreground">{maxPhotos === 1 ? 'Choose the photo to show.' : 'The numbers show the order. To choose another photo when all places are taken, remove one first.'}</p>
-                  <div className="relative grid max-h-72 grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-5 xl:grid-cols-4">
+                  <div className="relative grid max-h-72 auto-rows-max grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-5 xl:grid-cols-4">
                     {studio.photos.map((photo, index) => {
                       const place = content.photos.indexOf(photo.id) + 1
                       const blocked = place === 0 && maxPhotos > 1 && content.photos.length >= maxPhotos

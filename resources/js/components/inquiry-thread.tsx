@@ -13,10 +13,10 @@ import { cn } from '@/lib/utils'
 
 const formatWhen = (value: string | null) => value ? formatDateTime(value) : ''
 
-type Props = { thread: ThreadRef; summary: NonNullable<ThreadSummary>; /** Who is on the other side. */ otherName: string; defaultOpen?: boolean; /** The button while nobody wrote yet. */ startLabel?: string; /** Shown above the box to write in. */ note?: string }
+type Props = { thread: ThreadRef; summary: NonNullable<ThreadSummary>; /** Who is on the other side. */ otherName: string; defaultOpen?: boolean; /** The button while nobody wrote yet. */ startLabel?: string; /** Shown above the box to write in. */ note?: string; /** What the reader wrote in the inquiry itself, before any message. */ opening?: { body: string; created_at: string | null } }
 
 /** Messages inside one inquiry (WP-2.6) or about one offer (WP-8.3), the same for the customer and the supplier. Loads only when opened. */
-export function InquiryThread({ thread, summary, otherName, defaultOpen = false, startLabel = 'Messages', note }: Props) {
+export function InquiryThread({ thread, summary, otherName, defaultOpen = false, startLabel = 'Messages', note, opening }: Props) {
   const [open, setOpen] = useState(defaultOpen)
   // Once opened it stays in the page while hidden, so a message being written is kept.
   const [opened, setOpened] = useState(defaultOpen)
@@ -35,7 +35,7 @@ export function InquiryThread({ thread, summary, otherName, defaultOpen = false,
         {open ? 'Hide messages' : summary.total > 0 ? `Messages (${summary.total})` : startLabel}
         {!open && summary.unread > 0 && <span className="ml-2 rounded-full bg-brand-subtle px-2 text-xs font-semibold text-brand-strong">{summary.unread} new</span>}
       </Button>
-      <div id={id} hidden={!open}>{opened && <OpenThread thread={thread} shown={open} unread={summary.unread} otherName={otherName} note={note} />}</div>
+      <div id={id} hidden={!open}>{opened && <OpenThread thread={thread} shown={open} unread={summary.unread} otherName={otherName} note={note} opening={opening} />}</div>
     </div>
   )
 }
@@ -46,7 +46,7 @@ function NewMessageNotice({ latest, otherName }: { latest?: InquiryMessage; othe
   return <p role="status" className="sr-only">{latest && latest.id !== first ? `New message from ${otherName}, ${formatWhen(latest.created_at)}` : ''}</p>
 }
 
-function OpenThread({ thread, shown, unread, otherName, note }: { note?: string; thread: ThreadRef; /** False while hidden. */ shown: boolean; unread: number; otherName: string }) {
+function OpenThread({ thread, shown, unread, otherName, note, opening }: { note?: string; opening?: Props['opening']; thread: ThreadRef; /** False while hidden. */ shown: boolean; unread: number; otherName: string }) {
   const client = useQueryClient()
   const hintId = useId()
   const [body, setBody] = useState('')
@@ -99,8 +99,14 @@ function OpenThread({ thread, shown, unread, otherName, note }: { note?: string;
         </Button>
       )}
       {query.isFetchNextPageError && <div className="mb-3"><FormAlert error={toApiError(query.error)} onRetry={() => void query.fetchNextPage()} /></div>}
-      {messages.length === 0 ? <p className="text-sm text-muted-foreground">No messages yet.</p> : (
+      {messages.length === 0 && !opening ? <p className="text-sm text-muted-foreground">No messages yet.</p> : (
         <ol className="grid gap-3">
+          {opening && !query.hasNextPage && (
+            <li className="max-w-[85%] min-w-0 justify-self-end rounded-lg bg-brand-subtle px-4 py-2 text-sm">
+              <p className="text-xs text-muted-foreground"><span className="font-semibold text-foreground">You</span> · {formatWhen(opening.created_at)} · Your inquiry</p>
+              <p className="mt-1 leading-6 break-words whitespace-pre-wrap">{opening.body}</p>
+            </li>
+          )}
           {messages.map((message) => {
             const mine = message.from === thread.side
             return (

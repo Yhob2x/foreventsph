@@ -56,6 +56,7 @@ export function Cell({ label, align, className, children }: { label: string; ali
   )
 }
 
+/** Stays in view when a wide table scrolls sideways. */
 export function ActionsCell({ children }: { children: ReactNode }) {
-  return <td role="cell" className="max-md:pt-2 md:px-4 md:py-2"><div className="flex flex-wrap gap-2 md:flex-nowrap md:justify-end">{children}</div></td>
+  return <td role="cell" className="max-md:pt-2 md:sticky md:right-0 md:bg-background md:px-4 md:py-2"><div className="flex flex-wrap gap-2 md:flex-nowrap md:justify-end">{children}</div></td>
 }

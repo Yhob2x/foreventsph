@@ -48,12 +48,14 @@ const plural = (count: number, one: string, many: string) => `${count.toLocaleSt
 export const missingItems = ({ role, completeness }: Business) => completeness.missing.filter((item) => role === 'owner' || item.key !== 'contact')
 
 /** What the supplier can do now, most urgent first. Built from recorded data only. Submitting a draft is the dashboard's Go live card. */
-export function nextSteps(business: Business, counts: { inquiries: number; leads: number; photos: number }): NextStep[] {
+export function nextSteps(business: Business, counts: { inquiries: number; leads: number; photos: number; /** Older inquiries and leads with an unread message. */ inquiryMessages?: number; leadMessages?: number }): NextStep[] {
   // A suspended business cannot be edited or write to customers (BR-049), so no step would work. OfflineBanner says so, with the reason.
   if (business.status === 'suspended') return []
   const steps: NextStep[] = []
   if (counts.inquiries > 0) steps.push({ key: 'inquiries', title: plural(counts.inquiries, 'new inquiry', 'new inquiries'), text: 'Reply soon while the customer is still choosing.', tab: '/inquiries' })
+  if (counts.inquiryMessages) steps.push({ key: 'inquiry-messages', title: `New messages on ${plural(counts.inquiryMessages, 'inquiry', 'inquiries')}`, text: 'A customer is waiting for your answer.', tab: '/inquiries' })
   if (counts.leads > 0) steps.push({ key: 'leads', title: plural(counts.leads, 'new lead', 'new leads'), text: 'Customers planning an event that fits your services.', tab: '/leads' })
+  if (counts.leadMessages) steps.push({ key: 'lead-messages', title: `New messages on ${plural(counts.leadMessages, 'lead', 'leads')}`, text: 'A customer asked about your offer.', tab: '/leads' })
 
   const { score } = business.completeness
   const missing = missingItems(business)

@@ -17,7 +17,7 @@ import { withFieldMessage } from '@/lib/auth/form-errors'
 
 const COLUMNS = [{ label: 'Action' }, { label: 'About' }, { label: 'Date' }, { label: 'Actor' }, { label: 'Reason' }, { label: 'Changes' }]
 const FILTERS = ['action', 'actor', 'from', 'to'] as const
-const text = (value: unknown) => value === null || value === undefined || value === '' ? 'empty' : typeof value === 'boolean' ? (value ? 'yes' : 'no') : typeof value === 'object' ? JSON.stringify(value) : String(value).replaceAll('_', ' ')
+const text = (value: unknown): string => value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0) ? 'empty' : typeof value === 'boolean' ? (value ? 'yes' : 'no') : Array.isArray(value) ? value.map(text).join(', ') : typeof value === 'object' ? Object.entries(value).map(([key, part]) => `${humanize(key)} ${text(part)}`).join(', ') : String(value).replaceAll('_', ' ')
 /** `{field: {before, after}}` reads as "Field: old → new"; anything else as "Field: value". */
 const changeLines = (changes: unknown) => Object.entries(changes && typeof changes === 'object' ? changes : {}).map(([field, value]: [string, unknown]) => {
   const pair = value && typeof value === 'object' && 'before' in value && 'after' in value ? value : null

@@ -10,6 +10,8 @@ const myInquirySchema = z.object({
   event_type: z.string().nullable(),
   event_date: z.string().nullable(),
   created_at: z.string().nullable(),
+  /** What the customer wrote in the inquiry itself. */
+  message: z.string().nullish(),
   status: z.enum(['sent', 'seen', 'replied', 'closed']),
   thread: threadSummarySchema,
   /** About a full event package (WP-8.2): the plan started from it, or whether one can be started. */

@@ -76,10 +76,13 @@ class OfferMessagesApiTest extends TestCase
         $this->assertStringContainsString("lead={$this->lead->ulid}", $notice->data['link']);
 
         $this->actingAs($this->owner)->getJson($this->supplierUrl(''))->assertJsonPath('data.thread', ['total' => 2, 'unread' => 2, 'can_send' => true]);
+        $list = "/api/v1/supplier/businesses/{$this->mine->ulid}/leads?status=delivered";
+        $this->getJson($list)->assertJsonPath('meta.unread_messages', 1);
         $seen = $this->getJson($this->supplierUrl())->assertOk()->assertJsonCount(2, 'data')
             ->assertJsonPath('data.1.body', 'Is the album included? Text [contact removed] or [contact removed]')->getContent();
         $this->assertStringNotContainsString('Bea', $seen);
         $this->getJson($this->supplierUrl(''))->assertJsonPath('data.thread.unread', 0);
+        $this->getJson($list)->assertJsonPath('meta.unread_messages', 0);
         $this->postJson($this->supplierUrl(), ['body' => 'Yes. Our studio line is 0917 555 9999'])->assertCreated();
         $this->assertSame("/account/proposals/{$offer->ulid}", Notification::where('data->type', 'offer.message')->where('notifiable_id', $this->customer->id)->sole()->data['link']);
         $this->getJson($this->supplierUrl())->assertJsonPath('data.0.body', 'Yes. Our studio line is 0917 555 9999'); // their own words stay readable

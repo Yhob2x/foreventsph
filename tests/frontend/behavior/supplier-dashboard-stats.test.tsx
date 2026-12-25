@@ -218,7 +218,7 @@ describe('recording profile views and Messenger opens (WP-2.8)', () => {
 
     await user.type(screen.getByLabelText('Your name *'), 'Jamie Customer')
     await user.click(screen.getByRole('checkbox'))
-    await user.click(screen.getByRole('button', { name: 'Save and open Messenger' }))
+    await user.click(screen.getByRole('button', { name: 'Send and open Messenger' }))
 
     await waitFor(() => expect(popup.location.replace).toHaveBeenCalled())
     expect(recordContactClick).toHaveBeenCalledTimes(1)

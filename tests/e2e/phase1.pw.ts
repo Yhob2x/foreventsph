@@ -118,7 +118,7 @@ test('E2E-05 guest sends an inquiry with consent and Messenger opens with the co
   await form.locator('input[name=consent]').check()
 
   const messenger = context.waitForEvent('page')
-  await form.getByRole('button', { name: 'Save and open Messenger' }).click()
+  await form.getByRole('button', { name: 'Send and open Messenger' }).click()
   await expect(await messenger).toHaveURL(/^https:\/\/m\.me\/example\?text=.*Sample%20Customer/)
   await expect(page.getByText(/with your message filled in|If the message box is empty/)).toBeVisible()
   const copied = await page.evaluate(() => navigator.clipboard.readText())
@@ -441,7 +441,7 @@ test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: both sides exchange me
   await form.locator('textarea[name=message]').fill('Sample inquiry from a signed-in customer for a debut in July.')
   await form.locator('input[name=consent]').check()
   const messenger = context.waitForEvent('page')
-  await form.getByRole('button', { name: 'Save and open Messenger' }).click()
+  await form.getByRole('button', { name: 'Send and open Messenger' }).click()
   await (await messenger).close()
   await expect(page.getByText(/with your message filled in|If the message box is empty/)).toBeVisible()
 
@@ -734,8 +734,8 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await messageButton(page).click()
   await page.getByLabel('Your name *').fill('Sample Guest')
   await page.getByRole('dialog').getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Save and open Messenger' }).click()
-  await expect(page.getByText('Your inquiry has been saved')).toBeVisible()
+  await page.getByRole('button', { name: 'Send and open Messenger' }).click()
+  await expect(page.getByText('Your inquiry is sent')).toBeVisible()
 
   await signIn(page, 'newcomer')
   await page.goto(`${base}/inquiries`)

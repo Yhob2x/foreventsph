@@ -214,7 +214,7 @@ describe('Messaging a supplier from a plan', () => {
     expect(within(dialog).getByLabelText('Estimated guests')).toHaveValue(100)
     expect(within(dialog).getByLabelText('Estimated budget (PHP)')).toHaveValue(null)
     await userEvent.click(within(dialog).getByRole('checkbox'))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save and open Messenger' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send and open Messenger' }))
     await waitFor(() => expect(discovery.submitPublicInquiry).toHaveBeenCalledWith('bloom-studio', expect.objectContaining({ event_plan: PLAN_ID, event_type: 'wedding' })))
     expect(vi.mocked(discovery.submitPublicInquiry).mock.calls[0][1]).not.toHaveProperty('budget')
   })

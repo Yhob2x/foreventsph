@@ -277,6 +277,22 @@ class InquiryMessagesApiTest extends TestCase
         $this->as($this->owner)->getJson("/api/v1/supplier/businesses/{$this->supplier->ulid}/inquiries")->assertJsonPath('data.0.thread.unread', 1);
     }
 
+    public function test_the_inbox_counts_older_inquiries_with_an_unread_message(): void
+    {
+        $url = "/api/v1/supplier/businesses/{$this->supplier->ulid}/inquiries?status=new";
+        $this->customerSays('Are you free?');
+        // Still new, so it is counted by its status.
+        $this->as($this->owner)->getJson($url)->assertJsonPath('meta.total', 1)->assertJsonPath('meta.unread_messages', 0);
+
+        $this->inquiry->forceFill(['status' => InquiryStatus::Viewed])->save();
+        $this->getJson($url)->assertJsonPath('meta.total', 0)->assertJsonPath('meta.unread_messages', 1);
+
+        $this->getJson($this->supplierUrl())->assertOk();
+        $this->getJson($url)->assertJsonPath('meta.unread_messages', 0);
+        // The customer reads their own words in the list.
+        $this->as($this->customer)->getJson('/api/v1/me/inquiries')->assertJsonPath('data.0.message', 'Do you have a package?');
+    }
+
     public function test_a_message_that_arrives_while_the_thread_loads_stays_unread(): void
     {
         $this->supplierSays('First');

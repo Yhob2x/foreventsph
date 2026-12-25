@@ -53,7 +53,7 @@ function PhotoPicker({ photos, known, onChange }: { photos: PortfolioItem[]; kno
   return (
     <div role="group" aria-labelledby="proposal-photos" className="grid gap-1.5">
       <span id="proposal-photos" className="text-sm font-medium">Show your work (optional, {known.length} of {MAX_PHOTOS})</span>
-      <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5">
+      <div className="grid max-h-72 auto-rows-max grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5">
         {photos.map((photo, index) => {
           const on = known.includes(photo.id)
           return (

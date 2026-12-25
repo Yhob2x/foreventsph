@@ -35,6 +35,9 @@ function Offers({ slug }: { slug: string }) {
   )
 }
 
+/** Phones have no room for a column of labels, so each cell carries its own; screen readers keep the row header. */
+export const PhoneLabel = ({ children }: { children: string }) => <span aria-hidden="true" className="mb-0.5 block text-xs font-medium text-muted-foreground sm:hidden">{children}</span>
+
 /** Suppliers side by side: in a plan and in Saved suppliers. `before` and `after` are the page's own lines. */
 export function SupplierComparison<T extends ComparedRow>({ rows, before, after, level = 3, ref }: { rows: T[]; /** Heading level, one below the heading above it. */ level?: 2 | 3; before: ComparisonLine<T>[]; after: ComparisonLine<T>[]; ref: Ref<HTMLElement> }) {
   const Heading = `h${level}` as const
@@ -50,20 +53,20 @@ export function SupplierComparison<T extends ComparedRow>({ rows, before, after,
   return (
     <section ref={ref} tabIndex={-1} aria-label="Compare suppliers" className="mt-6 scroll-mt-20 outline-none">
       <Heading className="text-lg font-semibold">Side by side</Heading>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label="Supplier comparison, scrolls sideways">
+      <div className="relative mt-2 overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label="Supplier comparison, scrolls sideways">
         <table className="w-full min-w-max table-fixed text-left text-sm">
-          <colgroup><col className="w-24 sm:w-32" />{rows.map((row) => <col key={row.id} className="w-44 sm:w-56" />)}</colgroup>
+          <colgroup><col className="w-px sm:w-32" />{rows.map((row) => <col key={row.id} className="w-40 sm:w-56" />)}</colgroup>
           <thead>
             <tr className="border-b border-border align-top">
-              <th scope="row" className="p-3 font-medium text-muted-foreground">Supplier</th>
+              <th scope="row" className="font-medium text-muted-foreground sm:p-3"><span className="max-sm:sr-only">Supplier</span></th>
               {rows.map((row) => <th key={row.id} scope="col" className="p-3 font-semibold break-words">{row.supplier.name}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {lines.map(([label, cell]) => (
               <tr key={label} className="align-top">
-                <th scope="row" className="p-3 font-medium text-muted-foreground">{label}</th>
-                {rows.map((row) => <td key={row.id} className="p-3 break-words">{cell(row)}</td>)}
+                <th scope="row" className="font-medium text-muted-foreground sm:p-3"><span className="max-sm:sr-only">{label}</span></th>
+                {rows.map((row) => <td key={row.id} className="p-3 break-words"><PhoneLabel>{label}</PhoneLabel>{cell(row)}</td>)}
               </tr>
             ))}
           </tbody>

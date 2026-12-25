@@ -58,6 +58,9 @@ class InquiryController extends Controller
                 'total' => $page->total(),
                 // Held back by the spam check; the supplier can look and move one to the inbox.
                 'filtered' => $supplier->inquiries()->where('is_spam_flagged', true)->count(),
+                // Opened before, with a customer message nobody read yet. New ones are counted by their status.
+                'unread_messages' => $supplier->inquiries()->where('is_spam_flagged', false)->where('status', '!=', InquiryStatus::New)
+                    ->whereHas('messages', fn ($q) => $q->where('sender_role', InquiryMessageSender::Customer)->whereNull('read_at'))->count(),
             ],
         ]);
     }

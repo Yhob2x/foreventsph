@@ -112,6 +112,8 @@ const inquiryPageSchema = z.object({
     total: z.number().int(),
     /** Held back by the spam check, whatever the filter. */
     filtered: z.number().int().optional(),
+    /** Opened before, with a customer message nobody read yet; whatever the filter. */
+    unread_messages: z.number().int().optional(),
   }),
 })
 

@@ -173,6 +173,10 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     await userEvent.click(screen.getByLabelText('Verified suppliers only'))
     await waitFor(() => expect(search(router.state.location.search).get('verified')).toBe('1'))
     expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
+    // With the panel closed the page still says what is filtered, and can undo it.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter: Verified' }))
+    await waitFor(() => expect(search(router.state.location.search).get('verified')).toBeNull())
+    expect(screen.queryByRole('list', { name: 'Filters in use' })).not.toBeInTheDocument()
   })
 
   it('the Filter panel says when its lists fail to load, and retries them', async () => {

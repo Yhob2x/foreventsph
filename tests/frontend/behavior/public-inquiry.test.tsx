@@ -66,7 +66,7 @@ describe('public supplier inquiry handoff',()=>{
   unmount()
   render(<SupplierInquiryDialog supplier={{...supplier,inquiry_consent:null}} onClose={vi.fn()}/>)
   expect(screen.getByRole('alert')).toHaveTextContent('Inquiries are temporarily unavailable')
-  expect(screen.getByRole('button',{name:'Save and open Messenger'})).toBeDisabled()
+  expect(screen.getByRole('button',{name:'Send and open Messenger'})).toBeDisabled()
  })
 
  it('leaves the form empty for a guest and for a supplier-only account',async()=>{
@@ -88,7 +88,7 @@ describe('public supplier inquiry handoff',()=>{
   await user.click(screen.getByRole('checkbox'))
   const status=screen.getByRole('status')
   expect(status).toBeEmptyDOMElement()
-  await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
 
   await waitFor(()=>expect(submitPublicInquiry).toHaveBeenCalledWith('sample-supplier',expect.objectContaining({
    contact_name:'Jamie Customer',
@@ -99,12 +99,12 @@ describe('public supplier inquiry handoff',()=>{
    consent:true,
   })))
   expect(vi.mocked(submitPublicInquiry).mock.calls[0][1]).not.toHaveProperty('message')
-  expect(await screen.findByRole('heading',{name:'Your inquiry has been saved'})).toBeInTheDocument()
+  expect(await screen.findByRole('heading',{name:'Your inquiry is sent'})).toBeInTheDocument()
   // The same region was there, empty, before: that is what makes screen readers announce it.
   expect(screen.getByRole('status')).toBe(status)
-  expect(status).toHaveTextContent('Your inquiry has been saved')
+  expect(status).toHaveTextContent('Your inquiry is sent')
   expect(status).toHaveTextContent('it is already copied')
-  expect(screen.getByText(/Your message is filled in/)).toBeInTheDocument()
+  expect(screen.getByText(/message filled in|message is filled in/)).toBeInTheDocument()
   const href=screen.getByRole('link',{name:'Open Messenger'}).getAttribute('href') ?? ''
   expect(href.startsWith('https://m.me/samplepage?text=')).toBe(true)
   expect(decodeURIComponent(href.split('text=')[1])).toContain('"Wedding photography" offer')
@@ -112,7 +112,7 @@ describe('public supplier inquiry handoff',()=>{
   const copied=await navigator.clipboard.readText()
   expect(copied).toContain('"Wedding photography" offer')
   expect(copied).not.toContain('Notes')
-  expect(screen.getByText(/tap Send in Messenger/)).toBeInTheDocument()
+  expect(screen.getByText(/sent only when you tap Send there/)).toBeInTheDocument()
  })
 
  it('does not open Messenger when spam protection flags the submission',async()=>{
@@ -128,7 +128,7 @@ describe('public supplier inquiry handoff',()=>{
   await user.type(screen.getByLabelText('Your name *'),'Jamie Customer')
   await user.type(screen.getByLabelText('Message (optional)'),'Please send your wedding packages and rates.')
   await user.click(screen.getByRole('checkbox'))
-  await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
   expect(await screen.findByRole('alert')).toHaveTextContent('Message blocked by spam protection')
   // The typed text is still there to correct; consent is asked again.
   await user.click(screen.getByRole('button',{name:'Edit message'}))
@@ -149,7 +149,7 @@ describe('public supplier inquiry handoff',()=>{
 
   vi.mocked(submitPublicInquiry).mockRejectedValue(new ApiError({message:'The submitted data is invalid.',status:422,code:'VALIDATION_ERROR',details:{contact_mobile:['Enter a Philippine mobile number.']}}))
   await user.click(screen.getByRole('checkbox'))
-  await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a Philippine mobile number.')
  })
 
@@ -159,7 +159,7 @@ describe('public supplier inquiry handoff',()=>{
   await user.type(screen.getByLabelText('Your name *'),'Jamie Customer')
   fireEvent.change(screen.getByLabelText('Message (optional)'),{target:{value:'🎉'.repeat(2000)}})
   await user.click(screen.getByRole('checkbox'))
-  await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
   const href=(await screen.findByRole('link',{name:'Open Messenger'})).getAttribute('href') ?? ''
   const text=decodeURIComponent(href.split('text=')[1])
   expect(text.length).toBeLessThanOrEqual(1500)
@@ -175,8 +175,8 @@ describe('public supplier inquiry handoff',()=>{
   plainRender(<QueryClientProvider client={client}><SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/></QueryClientProvider>)
   await user.type(screen.getByLabelText('Your name *'),'Jamie Customer')
   await user.click(screen.getByRole('checkbox'))
-  await user.click(screen.getByRole('button',{name:'Save and open Messenger'}))
-  await screen.findByRole('heading',{name:'Your inquiry has been saved'})
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
+  await screen.findByRole('heading',{name:'Your inquiry is sent'})
   expect(client.getQueryState(myInquiriesKey)?.isInvalidated).toBe(true)
  })
 

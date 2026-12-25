@@ -50,6 +50,7 @@ class MyInquiryController extends Controller
                     'event_type' => $inquiry->eventType?->name,
                     'event_date' => $inquiry->event_date?->toDateString(),
                     'created_at' => $inquiry->created_at?->toIso8601String(),
+                    'message' => $inquiry->message,
                     'status' => $this->status($inquiry),
                     'thread' => $inquiry->threadSummary(),
                     // A full event package (WP-8.2): the customer can start the event with its organizer, once.

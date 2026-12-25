@@ -43,11 +43,11 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: Hom
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
-      {/* Phones: a shorter heading and no subtitle, so work starts in the top half of the screen (UX_UI_AUDIT G-17). */}
+      {/* Phones: a shorter heading and subtitle, so work starts in the top half of the screen (UX_UI_AUDIT G-17). */}
       <section className="pt-4 pb-3 sm:pt-6 sm:pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
-          <p className="mt-2 hidden text-lg text-muted-foreground sm:block">Real work from event suppliers around {area}.</p>
+          <p className="mt-1 text-sm text-muted-foreground sm:mt-2 sm:text-lg"><span className="sm:hidden">Event</span><span className="hidden sm:inline">Real work from event</span> suppliers around {area}.</p>
         </div>
       </section>
 

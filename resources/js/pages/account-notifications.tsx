@@ -73,8 +73,8 @@ export function AccountNotificationsPage() {
 function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () => void }) {
   const unread = !item.read_at
   return (
-    <li className="flex flex-wrap items-start gap-4 py-4">
-      <div className="min-w-0 flex-1">
+    <li className="flex flex-wrap items-start gap-x-4 gap-y-3 py-4">
+      <div className="min-w-0 flex-1 max-sm:basis-full">
         <p className={unread ? 'font-semibold' : ''}>
           {unread && <span className="mr-2 rounded-full bg-brand-subtle px-2 text-xs font-semibold text-brand-strong">Unread</span>}
           {item.title}

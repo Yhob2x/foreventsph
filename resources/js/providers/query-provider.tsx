@@ -13,6 +13,8 @@ function createQueryClient() {
         retry: (failureCount, error) =>
           !(error instanceof ApiError && error.status !== null && error.status < 500) && failureCount < 1,
       },
+      // Offline a save fails at once and the page says so; by default it would wait on "Sending…" without a word.
+      mutations: { networkMode: 'always' },
     },
   })
   watchUser(client)

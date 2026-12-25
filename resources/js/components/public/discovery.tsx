@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query'
-import { SearchIcon, SortIcon } from 'dafyn'
+import { CloseIcon, SearchIcon, SortIcon } from 'dafyn'
 import { RadioGroup } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -20,8 +20,39 @@ import { getBestOf } from '@/lib/public/best-of'
 import { getFeatured } from '@/lib/public/featured'
 import { getSpotlight } from '@/lib/public/spotlight'
 import { feedItems, type FeedItem, type FeedPage } from '@/lib/public/feed'
+import { peso } from '@/lib/format/price'
+import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { scrollBehavior } from '@/lib/motion/reduced-motion'
 import { cn } from '@/lib/utils'
+
+/** What the Filter button hides on a closed panel, each removable. The page's own fixed filter is not listed. */
+function ActiveFilters({ state }: { state: DiscoveryState }) {
+  const { filters, locked, activeFilters, setParams, withParams } = state
+  const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, enabled: !!filters.location && !locked.location })
+  const events = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, enabled: !!filters.event })
+  if (activeFilters === 0) return null
+  const name = (list: { slug: string; name: string }[] | undefined, slug: string) => list?.find((item) => item.slug === slug)?.name ?? slug.replaceAll('-', ' ')
+  const details = filters.attr?.split(',').length ?? 0
+  const chips = ([
+    ['location', filters.location && !locked.location && `Serves ${name(locations.data, filters.location)}`],
+    ['event', filters.event && name(events.data, filters.event)],
+    ['max_price', filters.max_price && `Up to ${peso(filters.max_price)}`],
+    ['verified', filters.verified && (filters.verified === '1' ? 'Verified' : 'Not verified')],
+    ['guests', filters.guests && `${Number(filters.guests).toLocaleString('en-PH')} guests`],
+    ['attr', details > 0 && `${details} ${details === 1 ? 'detail' : 'details'}`],
+  ] as const).flatMap(([key, label]) => (label ? [{ key, label }] : []))
+  return (
+    <ul aria-label="Filters in use" className="flex flex-wrap gap-2 pb-4">
+      {chips.map(({ key, label }) => (
+        <li key={key}>
+          <button type="button" aria-label={`Remove filter: ${label}`} onClick={() => setParams(withParams({ [key]: '' }))} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-subtle px-4 text-sm font-semibold text-brand-strong hover:bg-brand/15 sm:min-h-9">
+            {label}<CloseIcon aria-hidden="true" className="size-4" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 /**
  * Filter button, search pill with the Work | Suppliers switch, and Sort (Home, WP-2.2c), then the
@@ -130,7 +161,7 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
           </aside>
         )}
         {/* Keyboard focus stops below the bar, not under it (WCAG 2.4.11). */}
-        <div className="min-w-0 lg:flex-1 [&_:is(a,button)]:scroll-mt-20">{children}</div>
+        <div className="min-w-0 lg:flex-1 [&_:is(a,button)]:scroll-mt-20"><ActiveFilters state={state} />{children}</div>
       </div>
     </>
   )

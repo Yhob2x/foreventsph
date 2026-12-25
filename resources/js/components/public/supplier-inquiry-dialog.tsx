@@ -179,7 +179,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
         <div className="flex items-start justify-between gap-4">
           <div>
             <DialogTitle className="text-xl leading-tight font-semibold">Message {supplier.name}</DialogTitle>
-            <DialogDescription className="mt-1">Share your event details. We will save your inquiry and prepare a message for Messenger.</DialogDescription>
+            <DialogDescription className="mt-1">Share your event details. {supplier.name} sees your inquiry in foreventsPh, and Messenger opens with the same message ready.</DialogDescription>
           </div>
           <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
         </div>
@@ -188,8 +188,8 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
           {/* Always mounted so screen readers announce the text when it appears. */}
           <div role="status">
             {saved && <>
-              <h3 className="font-semibold">Your inquiry has been saved</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{opened ? 'Messenger opened in a new tab with your message filled in.' : 'Open Messenger to send it. Your message is filled in there.'} {copied ? 'If the message box is empty, paste it: it is already copied.' : 'If the message box is empty, copy the message below and paste it.'} You still need to tap Send in Messenger.</p>
+              <h3 className="font-semibold">Your inquiry is sent</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{supplier.name} can see it in foreventsPh. {opened ? 'Messenger opened in a new tab with the same message filled in.' : 'To write in Messenger too, open it: your message is filled in there.'} {copied ? 'If the message box is empty, paste it: it is already copied.' : 'If the message box is empty, copy the message below and paste it.'} In Messenger it is sent only when you tap Send there.</p>
             </>}
           </div>
           {saved && (
@@ -280,9 +280,9 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
             {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
             <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
               <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Cancel</Button>
-              <Button type="submit" className="h-11 px-5" disabled={busy || !supplier.inquiry_consent}>{busy ? 'Saving inquiry…' : 'Save and open Messenger'}</Button>
+              <Button type="submit" className="h-11 px-5" disabled={busy || !supplier.inquiry_consent}>{busy ? 'Sending inquiry…' : 'Send and open Messenger'}</Button>
             </div>
-            <p className="text-xs text-muted-foreground">Messenger opens with your message filled in; nothing is sent until you tap Send.</p>
+            <p className="text-xs text-muted-foreground">{supplier.name} gets your inquiry in foreventsPh. Messenger also opens with your message filled in; there it is sent only when you tap Send.</p>
           </form>
         )}
       </DialogContent>

@@ -134,11 +134,11 @@ function InquiryRow({ inquiry, openThread }: { inquiry: MyInquiry; openThread: b
         </p>
         <p className="text-sm text-muted-foreground">Sent {formatDate(inquiry.created_at)}</p>
       </div>
-      <span className="shrink-0 rounded-full border border-border px-3 py-1 text-sm">{STATUS_LABEL[inquiry.status]}</span>
+      <span className="shrink-0 rounded-full border border-border px-3 py-1 text-sm">{inquiry.thread?.unread ? 'New message' : STATUS_LABEL[inquiry.status]}</span>
       </div>
       </div>
       {inquiry.full_package && (inquiry.full_package.plan || inquiry.full_package.can_start) && <FullPackage inquiry={inquiry} name={name} />}
-      {inquiry.thread && <InquiryThread thread={{ side: 'customer', inquiry: inquiry.id }} summary={inquiry.thread} otherName={name} defaultOpen={openThread} />}
+      {inquiry.thread && <InquiryThread thread={{ side: 'customer', inquiry: inquiry.id }} summary={inquiry.thread} otherName={name} defaultOpen={openThread} opening={inquiry.message ? { body: inquiry.message, created_at: inquiry.created_at } : undefined} />}
     </li>
   )
 }

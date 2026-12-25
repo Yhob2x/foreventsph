@@ -219,8 +219,8 @@ test('E2E-21 (WP-8.2) full event package: offer, compare with a plan, ask, start
   const inquiry = page.getByRole('dialog', { name: `Message ${organizer}` })
   await expect(inquiry.getByLabel('Service or package (optional)')).toHaveValue(`package:${offer}`)
   await inquiry.getByRole('checkbox').check()
-  await inquiry.getByRole('button', { name: 'Save and open Messenger' }).click()
-  await expect(page.getByRole('heading', { name: 'Your inquiry has been saved' })).toBeVisible()
+  await inquiry.getByRole('button', { name: 'Send and open Messenger' }).click()
+  await expect(page.getByRole('heading', { name: 'Your inquiry is sent' })).toBeVisible()
 
   await page.goto('/account/inquiries')
   await page.getByRole('button', { name: 'Start the event' }).click()

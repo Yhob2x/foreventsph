@@ -44,6 +44,9 @@ class LeadController extends Controller
                 'last_page' => $page->lastPage(),
                 'per_page' => $page->perPage(),
                 'total' => $page->total(),
+                // Opened before, with a customer message nobody read yet. New ones are counted by their status.
+                'unread_messages' => $this->leads->visible($supplier)->where('status', '!=', LeadDistributionStatus::Delivered)
+                    ->whereHas('messages', fn ($q) => $q->where('sender_role', InquiryMessageSender::Customer)->whereNull('read_at'))->count(),
                 // Leads go to verified businesses (BR-027); the empty inbox says so.
                 'needs_verification' => (bool) PlatformSetting::valueOf('matching_require_verified', true) && $supplier->verification_status !== VerificationStatus::Verified,
             ],
