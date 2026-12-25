@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Second sign-in step for super admins (WP-9.6)
+
+Owner decision 2026-12-25. It replaces the password-only decision of 2026-12-22 for super admins; plain admins still sign in with a password only.
+
+- **Super admins enter a code** from an authenticator app (such as Google Authenticator) after the password, at every sign-in.
+- **Setup comes first:** the next sign-in of a super admin without it opens the setup page, and the rest of the admin area stays closed until it is done. Setup shows eight recovery codes, each good for one sign-in without the phone.
+- **Phone and recovery codes both lost:** `php artisan app:reset-admin-two-factor <email>` on the server.
+- **Audit log:** turned on, wrong code after a right password, recovery code used, turned off on the server.
+- An account that set up two-factor before 2026-12-22 is asked for the code from that same app entry.
+- Uses Laravel Fortify and the existing `users.two_factor_*` columns. No migration, new package or outside service.
+
 ## 2026-12-25 - Ready for search engines at launch (WP-9.5)
 
 Search engines are still kept out until the owner approves the launch.

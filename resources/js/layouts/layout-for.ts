@@ -11,7 +11,8 @@ const areas = {
 const loaded: Partial<Record<keyof typeof areas, Layout>> = {}
 
 function areaOf(name: string): keyof typeof areas | null {
-  if (name.startsWith('admin/') && name !== 'admin/login') return 'admin'
+  // The admin area opens only after the second sign-in step is set up, so its menu would lead nowhere.
+  if (name.startsWith('admin/') && name !== 'admin/login' && name !== 'admin/two-factor') return 'admin'
   // Invite links open for guests and customers too (audit R13).
   if (name.startsWith('supplier/') && name !== 'supplier/login' && name !== 'supplier/invite') return 'supplier'
   return null

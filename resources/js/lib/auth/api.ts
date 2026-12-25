@@ -67,9 +67,25 @@ export async function googleSignIn(input: GoogleSignInInput): Promise<Me> {
 /** Laravel Fortify's sign-in routes live at the app root, not under /api/v1 (ADR-0007). */
 const fortify = { baseURL: '/' }
 
-export async function login(input: { email: string; password: string }): Promise<Me> {
+/** Null when the password was right and the account also needs a code: `submitSignInCode` finishes the sign-in. */
+export async function login(input: { email: string; password: string }): Promise<Me | null> {
   await ensureCsrfCookie()
-  return (await call(() => api.post('/login', input, fortify), meEnvelope)).data
+  const result = await call(() => api.post('/login', input, fortify), z.union([meEnvelope, z.object({ two_factor: z.literal(true) })]))
+  return 'data' in result ? result.data : null
+}
+
+/** A code from the authenticator app, or a recovery code. */
+export async function submitSignInCode(code: string): Promise<Me> {
+  return (await call(() => api.post('/two-factor-challenge', { code }, fortify), meEnvelope)).data
+}
+
+export async function startTwoFactorSetup(): Promise<{ secret: string; qr_svg: string }> {
+  return (await call(() => api.post('/admin/two-factor'), z.object({ data: z.object({ secret: z.string(), qr_svg: z.string() }) }))).data
+}
+
+/** Turns it on and returns the recovery codes, which are never sent again. */
+export async function confirmTwoFactorSetup(code: string): Promise<string[]> {
+  return (await call(() => api.post('/admin/two-factor/confirm', { code }), z.object({ data: z.object({ recovery_codes: z.array(z.string()) }) }))).data.recovery_codes
 }
 
 export async function logout(): Promise<void> {

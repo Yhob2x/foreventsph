@@ -89,6 +89,18 @@ class AppServiceProvider extends ServiceProvider
                 : 'login-account:'.self::limiterKey(self::emailKey($request)))
                 ->after(fn ($response) => $response->getStatusCode() === 422),
         ]);
+        // The code step after the password (BR-313): wrong codes are counted per account, so a new session or address gives
+        // no new tries. As above, a browser the admin used before has its own count.
+        RateLimiter::for('two-factor', function (Request $request) {
+            $user = $request->user() ?? User::find($request->session()->get('login.id'));
+            $device = $user === null ? null : KnownAdminDevice::keyFor($request, $user->email);
+
+            return [
+                Limit::perMinute(20)->by('two-factor-ip:'.self::limiterKey(VisitorAddress::of($request))),
+                Limit::perMinutes(15, 10)->by($device !== null ? 'two-factor-device:'.self::limiterKey($device) : 'two-factor-account:'.self::limiterKey((string) $user?->id))
+                    ->after(fn ($response) => $response->getStatusCode() === 422),
+            ];
+        });
         RateLimiter::for('google-sign-in', fn (Request $request) => Limit::perMinute(10)
             ->by('google-sign-in:'.self::limiterKey(VisitorAddress::of($request))));
         // The per-IP limit stops one address from sending reset mail to many accounts.

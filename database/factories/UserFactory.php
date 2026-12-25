@@ -34,6 +34,16 @@ class UserFactory extends Factory
         ];
     }
 
+    /** The second sign-in step is set up, as a super admin needs (BR-313). */
+    public function withTwoFactor(string $secret = 'JBSWY3DPEHPK3PXP'): static
+    {
+        return $this->state(fn () => [
+            'two_factor_secret' => encrypt($secret),
+            'two_factor_recovery_codes' => encrypt(json_encode(['aaaaa-11111', 'bbbbb-22222'])),
+            'two_factor_confirmed_at' => now(),
+        ]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

@@ -28,7 +28,7 @@ class AdminUsersApiTest extends TestCase
 
     private function user(string $role, array $attributes = []): User
     {
-        $user = User::factory()->create($attributes);
+        $user = User::factory()->withTwoFactor()->create($attributes);
         $user->assignRole($role);
 
         return $user;

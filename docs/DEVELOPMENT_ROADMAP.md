@@ -183,6 +183,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.3 | Without a connection: offline bar, message for a link that cannot open, offline page (from WP-5.3) | M32 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z15) | WP-9.2 |
 | WP-9.4 | Admin sign-in: a browser used before is not locked out by wrong passwords from elsewhere | M08 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z16) | WP-9.3 |
 | WP-9.5 | Ready for search engines at launch: one setting, sitemap, business facts on profiles; closed until the owner approves | M31 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z17) | WP-9.4 |
+| WP-9.6 | Second sign-in step for super admins: authenticator app codes and recovery codes | M08 | **Done (2026-12-25)**; owner check open (`progress/HANDOFF.md` step 0z18) | WP-9.5 |
 
 ---
 

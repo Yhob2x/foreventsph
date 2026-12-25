@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -68,6 +69,8 @@ Route::inertia('/verify-email', 'auth/verify-email')->name('verification.page');
 
 // Laravel Fortify (FortifyServiceProvider): admin password sign-in, sign-out, password reset.
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login')->name('login.store');
+// Super admins: the code after the password (BR-313).
+Route::post('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])->middleware('throttle:two-factor')->name('two-factor.login.store');
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->middleware('throttle:password-reset')->name('password.email');
 Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:password-reset')->name('password.update');
@@ -131,6 +134,7 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
 // Admin area.
 Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admin/login'])->group(function () {
     Route::inertia('/', 'admin/overview')->name('admin.overview');
+    Route::get('/two-factor', fn (Request $request) => $request->user()->mustSetUpTwoFactor() ? inertia('admin/two-factor') : redirect('/admin'))->name('admin.two-factor');
     Route::inertia('/taxonomy/categories', 'admin/categories')->name('admin.categories');
     Route::inertia('/taxonomy/event-types', 'admin/event-types')->name('admin.event-types');
     Route::get('/taxonomy/event-types/{slug}/starter', fn (string $slug) => inertia('admin/event-plan-starter', ['slug' => $slug]))->name('admin.event-plan-starter');
