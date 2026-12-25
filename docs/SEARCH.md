@@ -22,7 +22,7 @@ Everything runs in the Laravel app on MySQL. No AI service, search server or new
 
 **Spelling.** A word is corrected only when no list and no public supplier uses it. It is compared in memory with our own words, never with every database row. A close match is used and reported; a less certain one is only asked about. `exact=1` switches correction off. Filters never change.
 
-**Order.** The strongest match decides (BR-091), then profile completeness, verification, response rate and recent activity. Equal suppliers take turns by day (BR-098). No plan is read (BR-092).
+**Order.** The strongest match decides (BR-091), then profile completeness, verification, response rate and recent activity. Equal suppliers take turns by day (BR-098). No plan is read (BR-092). Published suppliers that are not verified stay in the results (owner decision 2026-12-25, BR-025); verified ones come first among otherwise equal suppliers, and "Verified suppliers only" hides the rest.
 
 **Nothing found.** The API looks for the same search in other places, then without the other filters, and returns at most 4 real suppliers, apart from the results.
 
@@ -54,7 +54,6 @@ Everything runs in the Laravel app on MySQL. No AI service, search server or new
 |---|---|---|---|
 | Medium | No filter by free date: no table holds suppliers' unavailable dates | Customers cannot search for a free date | A work package of its own: suppliers enter dates first (BR-097) |
 | Medium | Not tried with real suppliers and customers | Words people here really use may be missing | Watch "Searches without results" after launch and add words |
-| Low | Published suppliers that are not verified are shown, as the rules say; "Verified suppliers only" hides them | Differs from a strict reading of the request | Owner decides whether to change the rule |
 | Low | No subcategories of their own; category details take that role | "Prenup" is a detail of Photography, not a subcategory | None unless the owner wants them |
 | Low | A visit in a new tab is not counted for the search | The share "led to a visit" is a little low | None; counting it would need a longer-lived identifier |
 | Low | A name word of a supplier that was just hidden can stay a spelling suggestion for 5 minutes | The word only; the supplier is not shown | None |

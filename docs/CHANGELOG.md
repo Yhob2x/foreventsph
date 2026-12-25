@@ -15,6 +15,11 @@ Design: `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. P
 - **Privacy:** quotations are deleted 12 months after their last change, and with the business. When a customer's name is erased from an inquiry or offer, it leaves the quotation too.
 - Migration `2026_12_28_100000_add_pro_tools_and_trial` only adds.
 
+## 2026-12-25 - Profiles say when a supplier is not yet verified (WP-9.8)
+
+- **Owner decision:** published suppliers that are not verified stay in search results.
+- **Added:** their profile says "Not yet verified by foreventsPh" and what Verified means. Search cards do not change.
+
 ## 2026-12-25 - Back closes the photo viewer at once
 
 - **Fix:** Back pressed in the first instant after the photo viewer opened could act on the page instead of closing the viewer.
