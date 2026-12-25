@@ -16,3 +16,6 @@ export function humanize(value: string): string {
   const text = value.replaceAll('_', ' ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+/** A share between 0 and 1 as a percentage with at most one decimal. */
+export const percent = (share: number | null) => share === null ? null : `${Math.round(share * 1000) / 10}%`

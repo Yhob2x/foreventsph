@@ -4,13 +4,14 @@ import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page
 import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { SkeletonTable, Updating } from '@/components/skeletons'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
+import { StatusChips } from '@/components/admin/status-chips'
+import { QueueSearch } from '@/components/admin/queue-search'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
-import { chipClass } from '@/components/ui/chip'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/hooks/use-me'
@@ -23,15 +24,12 @@ import {
   adminPaymentsKey, adminPlansKey, adminSubscriptionsKey, changeSubscription, confirmPayment, endSubscription, extendSubscription, getPlans, grantSubscription,
   listPayments, listSubscriptions, METHOD_LABEL, peso, refundPayment, rejectPayment, type AdminPayment, type AdminSubscription, type PaymentFilter, type SubscriptionFilter,
 } from '@/lib/admin/billing'
+import { useListParams } from '@/lib/admin/use-list-params'
 import { withFieldMessage } from '@/lib/auth/form-errors'
+import { toast } from '@/lib/toast'
 
-const FILTERS: { value: PaymentFilter; label: string }[] = [
-  { value: 'pending', label: 'Pending' },
-  { value: 'confirmed', label: 'Confirmed' },
-  { value: 'failed', label: 'Rejected' },
-  { value: 'refunded', label: 'Refunded' },
-  { value: 'all', label: 'All' },
-]
+const FILTERS = [['pending', 'Pending'], ['confirmed', 'Confirmed'], ['failed', 'Rejected'], ['refunded', 'Refunded'], ['all', 'All']] as const satisfies (readonly [PaymentFilter, string])[]
+const SUB_FILTERS = [['current', 'Current plans'], ['all', 'All, with ended plans']] as const satisfies (readonly [SubscriptionFilter, string])[]
 const PAYMENT_STATUS: Record<AdminPayment['status'], string> = {
   pending: 'Pending', confirmed: 'Confirmed', failed: 'Rejected', refunded: 'Refunded', partially_refunded: 'Partly refunded', void: 'Withdrawn',
 }
@@ -91,7 +89,7 @@ function FieldsForm({ title, description, fieldLabel, min = 0, max = Infinity, s
       </div>
       <FormAlert error={error} />
       <DialogFooter>
-        <Button type="button" variant="outline" size="lg" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="outline" size="lg" disabled={pending} onClick={onClose}>Cancel</Button>
         <Button type="submit" size="lg" variant={destructive ? 'destructive' : 'default'} disabled={pending || missing}>{pending ? 'Saving…' : confirmLabel}</Button>
       </DialogFooter>
     </form>
@@ -100,21 +98,21 @@ function FieldsForm({ title, description, fieldLabel, min = 0, max = Infinity, s
 
 function FieldsDialog({ open, ...form }: FieldsProps & { open: boolean }) {
   return (
-    <Dialog open={open} onOpenChange={(value) => { if (!value) form.onClose() }}>
+    <Dialog open={open} onOpenChange={(value) => { if (!value && !form.pending) form.onClose() }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md"><FieldsForm {...form} /></DialogContent>
     </Dialog>
   )
 }
 
 /** `canAdjust`: refunds and changes to a plan by hand are for super admins (`payments.adjust`, BR-237); the API checks it. */
-type SectionProps = { canAdjust: boolean; onDone: (message: string) => void }
+type SectionProps = { canAdjust: boolean }
 type PaymentAction = { payment: AdminPayment; action: 'confirm' } | { payment: AdminPayment; action: 'reject' } | { payment: AdminPayment; action: 'refund'; key: string }
 
-function PaymentsSection({ canAdjust, onDone }: SectionProps) {
+function PaymentsSection({ canAdjust }: SectionProps) {
   const client = useQueryClient()
-  const [status, setStatus] = useState<PaymentFilter>('pending')
-  const [q, setQ] = useState('')
-  const [page, setPage] = useState(1)
+  const { params, page, change, filter } = useListParams()
+  const status = FILTERS.find(([value]) => value === params.get('status'))?.[0] ?? 'pending'
+  const q = params.get('q') ?? ''
   const query = useQuery({ queryKey: [...adminPaymentsKey, status, q, page], queryFn: () => listPayments(status, q, page), placeholderData: keepPreviousData })
   const [open, setOpen] = useState<PaymentAction | null>(null)
   const act = useMutation({
@@ -124,7 +122,7 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
           : refundPayment(target.payment.id, { amount: amount ?? '', reason: text, idempotency_key: target.key }),
     onSuccess: (payment, { target }) => {
       setOpen(null)
-      onDone(`${target.action === 'confirm' ? 'Confirmed' : target.action === 'reject' ? 'Rejected' : 'Refunded'} the ${payment.plan.name} payment from ${payment.supplier.name}.`)
+      toast(`${target.action === 'confirm' ? 'Confirmed' : target.action === 'reject' ? 'Rejected' : 'Refunded'} the ${payment.plan.name} payment from ${payment.supplier.name}.`)
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: adminPaymentsKey })
@@ -139,25 +137,15 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
 
   return (
     // The list below waits for the first answer here: its length is unknown, so it would jump.
-    <section aria-labelledby="payments-heading" data-loading={query.isPending || undefined} className="grid gap-4 data-loading:[&+*]:hidden">
+    <section aria-labelledby="payments-heading" data-loading={query.isPending || undefined} className="grid grid-cols-1 gap-4 data-loading:[&+*]:hidden">
       <h2 id="payments-heading" className="sr-only">Payments</h2>
-      <div role="group" aria-label="Payment status" className="flex flex-wrap gap-2">
-        {FILTERS.map((item) => (
-          <button key={item.value} type="button" aria-pressed={status === item.value} onClick={() => { setStatus(item.value); setPage(1) }}
-            className={chipClass(status === item.value)}>
-            {item.label}
-          </button>
-        ))}
-      </div>
-      <form role="search" aria-label="Payments" onSubmit={(event) => { event.preventDefault(); setQ(String(new FormData(event.currentTarget).get('q') ?? '').trim()); setPage(1) }}>
-        <FilterBar>
-          <FilterField label="Reference or business"><Input name="q" type="search" maxLength={100} defaultValue={q} /></FilterField>
-          <Button type="submit" variant="outline" className="h-11">Search</Button>
-        </FilterBar>
-      </form>
+      <StatusChips label="Payment status" value={status} options={FILTERS} onChange={(value) => filter({ status: value })} />
+      <FilterBar>
+        <FilterField label="Reference or business"><QueueSearch value={q} onSearch={(text) => filter({ q: text })} /></FilterField>
+      </FilterBar>
       {isFirstLoad(query) && <SkeletonTable label="Loading payments…" columns={PAYMENT_COLUMNS} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? `No payments match “${q}” with this status.` : status === 'pending' ? 'No payments waiting for review.' : 'No payments with this status.'}</EmptyState>}
+      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState action={q ? <Button variant="outline" className="h-11" onClick={() => filter({ q: '' })}>Clear the search</Button> : undefined}>{q ? `No payments match “${q}” with this status.` : status === 'pending' ? 'No payments waiting for review.' : 'No payments with this status.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
         <Updating busy={query.isPlaceholderData}>
           <DataTable caption="Plan payments" columns={PAYMENT_COLUMNS}>
@@ -200,7 +188,7 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
           </DataTable>
         </Updating>
       )}
-      {query.data && <Pagination meta={query.data.meta} page={page} noun={['payment', 'payments']} onPage={setPage} />}
+      {query.data && <Pagination meta={query.data.meta} page={page} noun={['payment', 'payments']} onPage={(next) => change({ page: String(next) })} />}
       <ReasonDialog
         open={open?.action === 'confirm' || open?.action === 'reject'}
         title={open?.action === 'reject' ? 'Reject payment' : 'Confirm payment'}
@@ -240,7 +228,7 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
 }
 
 /** Gives a plan without payment, in a dialog so the page stays short. */
-function GrantForm({ onDone }: { onDone: (message: string) => void }) {
+function GrantForm({ onDone }: { onDone: () => void }) {
   const client = useQueryClient()
   const plans = useQuery({ queryKey: adminPlansKey, queryFn: getPlans })
   const paid = plans.data?.plans.filter((plan) => !plan.is_default && plan.is_active) ?? []
@@ -250,7 +238,8 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
   const grant = useMutation({
     mutationFn: () => grantSubscription({ supplier: supplier?.slug ?? '', plan_code: form.plan_code || paid[0]?.code || '', days: Number(form.days), reason: form.reason.trim() }),
     onSuccess: (subscription) => {
-      onDone(`Gave ${subscription.plan.name} to ${subscription.supplier?.name ?? 'the business'}.`)
+      onDone()
+      toast(`Gave ${subscription.plan.name} to ${subscription.supplier?.name ?? 'the business'}.`)
       void client.invalidateQueries({ queryKey: adminSubscriptionsKey })
     },
   })
@@ -287,11 +276,14 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
 const isCurrent = (subscription: AdminSubscription) => subscription.status === 'active' || subscription.status === 'past_due'
 type SubscriptionAction = 'extend' | 'change' | 'end'
 
-function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
+function SubscriptionsSection({ canAdjust }: SectionProps) {
   const client = useQueryClient()
-  const [q, setQ] = useState('')
-  const [status, setStatus] = useState<SubscriptionFilter>('current')
-  const [page, setPage] = useState(1)
+  // Two lists share this page, so the second has its own keys in the URL.
+  const { params, change } = useListParams()
+  const q = params.get('sub_q') ?? ''
+  const status = params.get('sub_status') === 'all' ? 'all' : 'current'
+  const page = Math.max(1, Math.trunc(Number(params.get('sub_page'))) || 1)
+  const filter = (changes: Record<string, string>) => change({ sub_page: '', ...changes }, { replace: true })
   const query = useQuery({ queryKey: [...adminSubscriptionsKey, status, q, page], queryFn: () => listSubscriptions(status, q, page), placeholderData: keepPreviousData })
   const plans = useQuery({ queryKey: adminPlansKey, queryFn: getPlans, enabled: canAdjust })
   const others = (subscription: AdminSubscription) => plans.data?.plans.filter((plan) => !plan.is_default && plan.is_active && plan.code !== subscription.plan.code) ?? []
@@ -304,7 +296,7 @@ function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
     onSuccess: (subscription, { action }) => {
       setOpen(null)
       const name = subscription.supplier?.name ?? 'the business'
-      onDone(action === 'extend' ? `Extended ${name} to ${formatDate(subscription.current_period_end)}.`
+      toast(action === 'extend' ? `Extended ${name} to ${formatDate(subscription.current_period_end)}.`
         : action === 'change' ? `Changed ${name} to ${subscription.plan.name} until ${formatDate(subscription.current_period_end)}.`
           : `Ended the ${subscription.plan.name} plan of ${name}.`)
     },
@@ -317,23 +309,15 @@ function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
   const who = open && <span className="mb-1 block font-medium text-foreground">{open.subscription.supplier?.name} · {open.subscription.plan.name}</span>
 
   return (
-    <section aria-labelledby="subscriptions-heading" className="grid gap-4">
+    <section aria-labelledby="subscriptions-heading" className="grid grid-cols-1 gap-4">
       <h2 id="subscriptions-heading" className="text-lg font-semibold">Subscriptions</h2>
-      <form role="search" onSubmit={(event) => { event.preventDefault(); setQ(String(new FormData(event.currentTarget).get('q') ?? '').trim()); setPage(1) }}>
-        <FilterBar>
-          <FilterField label="Business name"><Input name="q" type="search" maxLength={100} defaultValue={q} /></FilterField>
-          <FilterField label="Show">
-            <select value={status} onChange={(event) => { setStatus(event.target.value as SubscriptionFilter); setPage(1) }} className={controlClass}>
-              <option value="current">Current plans</option>
-              <option value="all">All, with ended plans</option>
-            </select>
-          </FilterField>
-          <Button type="submit" variant="outline" className="h-11">Search</Button>
-        </FilterBar>
-      </form>
+      <StatusChips label="Show" value={status} options={SUB_FILTERS} onChange={(value) => filter({ sub_status: value === 'all' ? value : '' })} />
+      <FilterBar>
+        <FilterField label="Business name"><QueueSearch value={q} onSearch={(text) => filter({ sub_q: text })} /></FilterField>
+      </FilterBar>
       {isFirstLoad(query) && <SkeletonTable label="Loading subscriptions…" columns={canAdjust ? SUB_COLUMNS : SUB_COLUMNS.slice(0, -1)} rows={3} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? (status === 'all' ? 'No subscription for this name.' : 'No current subscription for this name.') : 'No business is on a paid plan yet.'}</EmptyState>}
+      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState action={q ? <Button variant="outline" className="h-11" onClick={() => filter({ sub_q: '' })}>Clear the search</Button> : undefined}>{q ? (status === 'all' ? 'No subscription for this name.' : 'No current subscription for this name.') : 'No business is on a paid plan yet.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
         <Updating busy={query.isPlaceholderData}>
           <DataTable caption={status === 'all' ? 'All subscriptions' : 'Current subscriptions'} columns={canAdjust ? SUB_COLUMNS : SUB_COLUMNS.slice(0, -1)}>
@@ -362,7 +346,7 @@ function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
           </DataTable>
         </Updating>
       )}
-      {query.data && <Pagination meta={query.data.meta} page={page} noun={['subscription', 'subscriptions']} onPage={setPage} />}
+      {query.data && <Pagination meta={query.data.meta} page={page} noun={['subscription', 'subscriptions']} onPage={(next) => change({ sub_page: String(next) })} />}
       <FieldsDialog
         key={open?.action === 'extend' ? open.subscription.id : 'none'}
         open={open?.action === 'extend'}
@@ -412,7 +396,6 @@ function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
 /** Manual payments (WP-4.2, OD-06) and current subscriptions. Every action is audited. */
 export function AdminPaymentsPage() {
   usePageTitle('Payments')
-  const [done, setDone] = useState('')
   const [giving, setGiving] = useState(false)
   const { data: me } = useMe()
   const canAdjust = me?.permissions.includes('payments.adjust') ?? false
@@ -420,11 +403,10 @@ export function AdminPaymentsPage() {
     <AdminPage title="Payments" intro={`Confirm a payment only after the money is in the foreventsPh account.${me && !canAdjust ? ' Only a super admin can refund, or give, change, extend or end a plan.' : ''}`}
       actions={canAdjust && <Button size="lg" variant="outline" onClick={() => setGiving(true)}>Give a plan</Button>}
     >
-      <Notice>{done}</Notice>
-      <PaymentsSection canAdjust={canAdjust} onDone={setDone} />
-      <SubscriptionsSection canAdjust={canAdjust} onDone={setDone} />
+      <PaymentsSection canAdjust={canAdjust} />
+      <SubscriptionsSection canAdjust={canAdjust} />
       <Dialog open={giving} onOpenChange={setGiving}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"><GrantForm onDone={(message) => { setGiving(false); setDone(message) }} /></DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"><GrantForm onDone={() => setGiving(false)} /></DialogContent>
       </Dialog>
     </AdminPage>
   )

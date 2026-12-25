@@ -53,7 +53,7 @@ describe('Admin KPI report (WP-3.5)', () => {
       discovery: { ...empty.discovery, searches: 2, top_terms: [{ label: 'wedding photos', searches: 2 }], most_viewed_suppliers: [{ name: 'Bloom Studio', slug: 'bloom-studio', views: 12 }] },
     })
     const user = userEvent.setup()
-    renderRoute('/admin/kpis')
+    const { router } = renderRoute('/admin/kpis')
 
     expect(within(await waitFor(() => tile('Verified share'))).getByText('50%')).toBeInTheDocument()
     expect(within(tile('Verified share')).getByText('1 of 2')).toBeInTheDocument()
@@ -62,8 +62,9 @@ describe('Admin KPI report (WP-3.5)', () => {
     expect(screen.getByRole('cell', { name: 'Bloom Studio' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'City of Kabankalan' })).toBeInTheDocument()
 
-    await user.selectOptions(screen.getByLabelText('Period'), '90')
+    await user.click(screen.getByRole('button', { name: 'Last 90 days' }))
     await waitFor(() => expect(kpis.getKpis).toHaveBeenLastCalledWith(90))
+    expect(router.state.location.search).toBe('?days=90')
   })
 
   it('offers a retry when the report fails to load', async () => {

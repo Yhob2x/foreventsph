@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, Notice } from '@/components/admin/list-states'
+import { EmptyState, Needs } from '@/components/admin/list-states'
 import { SkeletonTable } from '@/components/skeletons'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
@@ -14,6 +14,7 @@ import { toApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/admin/format'
 import { adminSpotlightKey, createSpotlight, endSpotlight, listSpotlight, type SpotlightPick } from '@/lib/admin/review-api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
+import { toast } from '@/lib/toast'
 
 const COLUMNS = [{ label: 'Business' }, { label: 'Kind' }, { label: 'Runs' }, { label: 'Actions', srOnly: true }]
 const EMPTY = { supplier: null as PickedBusiness | null, kind: 'supplier_of_the_week' as SpotlightPick['kind'], starts_at: '', ends_at: '', reason: '' }
@@ -28,7 +29,6 @@ export function SpotlightSection() {
   const client = useQueryClient()
   const query = useQuery({ queryKey: adminSpotlightKey, queryFn: listSpotlight })
   const [form, setForm] = useState(EMPTY)
-  const [done, setDone] = useState('')
   const [ending, setEnding] = useState<SpotlightPick | null>(null)
   const set = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }))
   const refresh = () => {
@@ -37,11 +37,11 @@ export function SpotlightSection() {
   }
   const create = useMutation({
     mutationFn: () => createSpotlight({ supplier: form.supplier?.slug ?? '', kind: form.kind, starts_at: manila(form.starts_at), ends_at: manila(form.ends_at), reason: form.reason.trim() }),
-    onSuccess: (pick) => { setForm(EMPTY); setDone(`${pick.supplier.name} is scheduled as ${pick.label.toLowerCase()}.`); refresh() },
+    onSuccess: (pick) => { setForm(EMPTY); toast(`${pick.supplier.name} is scheduled as ${pick.label.toLowerCase()}.`); refresh() },
   })
   const end = useMutation({
     mutationFn: ({ pick, reason }: { pick: SpotlightPick; reason: string }) => endSpotlight(pick.id, reason),
-    onSuccess: (pick) => { setEnding(null); setDone(`Ended the spotlight of ${pick.supplier.name}.`); refresh() },
+    onSuccess: (pick) => { setEnding(null); toast(`Ended the spotlight of ${pick.supplier.name}.`); refresh() },
   })
   const now = query.dataUpdatedAt
 
@@ -51,7 +51,6 @@ export function SpotlightSection() {
         <h2 id="spotlight-admin" className="text-lg font-semibold">Supplier spotlight</h2>
         <p className="mt-1 text-sm text-muted-foreground">Shows up to 3 suppliers as &quot;Editor&apos;s picks&quot; above the supplier list. Never sold, open to every plan, and it does not change search order.</p>
       </div>
-      <Notice>{done}</Notice>
       <form onSubmit={(event) => { event.preventDefault(); create.mutate() }} aria-labelledby="spotlight-new" className="grid gap-4 rounded-lg border border-border p-4 sm:p-5">
         <h3 id="spotlight-new" className="font-semibold">Pick a supplier</h3>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -78,7 +77,7 @@ export function SpotlightSection() {
           </label>
         </div>
         <FormAlert error={create.isError ? withFieldMessage(create.error) : null} />
-        <div><Button type="submit" size="lg" className="h-11" disabled={create.isPending || !form.supplier || form.reason.trim().length < MIN_REASON}>{create.isPending ? 'Saving…' : 'Schedule'}</Button></div>
+        <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="lg" className="h-11" aria-describedby="spotlight-needs" disabled={create.isPending || !form.supplier || form.reason.trim().length < MIN_REASON}>{create.isPending ? 'Saving…' : 'Schedule'}</Button><Needs id="spotlight-needs" items={[!form.supplier && 'choose a business', form.reason.trim().length < MIN_REASON && `write a reason (at least ${MIN_REASON} characters)`]} /></div>
       </form>
 
       {query.isPending && <SkeletonTable label="Loading spotlight…" columns={COLUMNS} rows={2} />}

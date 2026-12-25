@@ -5,22 +5,26 @@ import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, Notice } from '@/components/admin/list-states'
+import { EmptyState } from '@/components/admin/list-states'
 import { SkeletonTable } from '@/components/skeletons'
+import { QueueSearch } from '@/components/admin/queue-search'
 import { PromoCollectionsDialog } from '@/components/admin/promo-collections-dialog'
 import { PromoTemplateDialog } from '@/components/admin/promo-template-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FadeImage } from '@/components/public/fade-image'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { formatDate } from '@/lib/admin/format'
 import { adminPromoKey, getPromoOptions, listPromoTemplates, promoTemplateAction, type AdminPromoTemplate, type PromoUsage, type UsagePeriod } from '@/lib/admin/promo-api'
+import { useListParams } from '@/lib/admin/use-list-params'
+import { toast } from '@/lib/toast'
 
 const COLUMNS = [{ label: 'Template' }, { label: 'Status' }, { label: 'Season' }, { label: 'Categories' }, { label: 'Use' }, { label: 'Actions', srOnly: true }]
 const NO_FILTERS = { q: '', tier: '', status: '', category: '', collection: '' }
+/** 40 designs as cards made the phone page 16,000 px tall. Search and filters still cover all of them. */
+const FIRST_TEMPLATES = 20
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Manila' })
 const USES: [keyof PromoUsage, one: string, many: string][] = [
   ['view', 'view', 'views'], ['select', 'selection', 'selections'], ['create', 'design made', 'designs made'], ['export', 'download', 'downloads'],
@@ -48,12 +52,13 @@ function Usage({ usage }: { usage?: PromoUsage }) {
 export function AdminPromoTemplatesPage() {
   usePageTitle('Promo templates')
   const client = useQueryClient()
-  const [filters, setFilters] = useState(NO_FILTERS)
-  const [period, setPeriod] = useState<UsagePeriod>('30')
+  const { params, filter } = useListParams()
+  const filters = Object.fromEntries(Object.keys(NO_FILTERS).map((key) => [key, params.get(key) ?? ''])) as typeof NO_FILTERS
+  const period: UsagePeriod = params.get('period') === '90' ? '90' : params.get('period') === 'all' ? 'all' : '30'
+  const [showAll, setShowAll] = useState(false)
   const [editing, setEditing] = useState<AdminPromoTemplate | 'new' | null>(null)
   const [unpublishing, setUnpublishing] = useState<AdminPromoTemplate | null>(null)
   const [managingCollections, setManagingCollections] = useState(false)
-  const [done, setDone] = useState('')
   const options = useQuery({ queryKey: [...adminPromoKey, 'options'], queryFn: getPromoOptions })
   const templates = useQuery({ queryKey: [...adminPromoKey, 'templates', period], queryFn: () => listPromoTemplates(period), placeholderData: keepPreviousData })
   const refresh = () => {
@@ -61,16 +66,14 @@ export function AdminPromoTemplatesPage() {
   }
   const act = useMutation({
     mutationFn: ({ id, action }: { id: string; action: 'publish' | 'unpublish' | 'duplicate' }) => promoTemplateAction(id, action),
-    onMutate: () => setDone(''),
     onSuccess: (template, { action }) => {
       refresh()
       if (action === 'duplicate') setEditing(template)
-      setDone(action === 'duplicate' ? `${template.name} is saved as a draft.`
+      toast(action === 'duplicate' ? `${template.name} is saved as a draft.`
         : action === 'unpublish' ? `${template.name} is a draft again.`
           : template.live ? `${template.name} is published.` : `${template.name} is published. Suppliers see it when its season starts.`)
     },
   })
-  const filter = (next: Partial<typeof NO_FILTERS>) => { setFilters((current) => ({ ...current, ...next })); setDone('') }
 
   const data = options.data
   const categoryName = new Map(data?.categories.map(({ slug, name }) => [slug, name]))
@@ -97,7 +100,7 @@ export function AdminPromoTemplatesPage() {
       }
     >
       <FilterBar className="grid-cols-2">
-        <FilterField label="Search"><Input type="search" maxLength={100} value={filters.q} onChange={(event) => filter({ q: event.target.value })} /></FilterField>
+        <FilterField label="Search"><QueueSearch value={filters.q} onSearch={(text) => filter({ q: text })} /></FilterField>
         <FilterField label="Access">
           <select value={filters.tier} onChange={(event) => filter({ tier: event.target.value })} className={controlClass}>
             <option value="">All</option>
@@ -125,25 +128,24 @@ export function AdminPromoTemplatesPage() {
           </select>
         </FilterField>
         <FilterField label="Use in">
-          <select value={period} onChange={(event) => setPeriod(event.target.value as UsagePeriod)} className={controlClass}>
+          <select value={period} onChange={(event) => filter({ period: event.target.value === '30' ? '' : event.target.value })} className={controlClass}>
             <option value="30">Last 30 days</option>
             <option value="90">Last 90 days</option>
             <option value="all">All time</option>
           </select>
         </FilterField>
       </FilterBar>
-      <Notice>{done}</Notice>
       {act.isError && <FormAlert error={toApiError(act.error)} />}
       {failed && <FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} />}
       {templates.isPending && <SkeletonTable label="Loading templates…" columns={COLUMNS} rows={4} thumb />}
       {shown?.length === 0 && (
         templates.data?.length
-          ? <EmptyState action={<Button variant="outline" onClick={() => filter(NO_FILTERS)}>Clear filters</Button>}>No templates match these filters.</EmptyState>
+          ? <EmptyState action={<Button variant="outline" className="h-11" onClick={() => filter(NO_FILTERS)}>Clear filters</Button>}>No templates match these filters.</EmptyState>
           : <EmptyState>No templates yet.</EmptyState>
       )}
       {shown && shown.length > 0 && (
         <DataTable caption="Promo templates" columns={COLUMNS}>
-          {shown.map((item) => (
+          {(showAll ? shown : shown.slice(0, FIRST_TEMPLATES)).map((item) => (
             <Row key={item.id}>
               <RowHeader>
                 <div className="flex items-center gap-3">
@@ -170,7 +172,7 @@ export function AdminPromoTemplatesPage() {
                 </div>
               </Cell>
               <ActionsCell>
-                <Button size="sm" variant="outline" className={rowButtonClass} disabled={!data} aria-label={`Edit ${item.name}`} onClick={() => { setDone(''); setEditing(item) }}>Edit</Button>
+                <Button size="sm" variant="outline" className={rowButtonClass} disabled={!data} aria-label={`Edit ${item.name}`} onClick={() => setEditing(item)}>Edit</Button>
                 <Button
                   size="sm" variant="outline" className={rowButtonClass} disabled={act.isPending} aria-label={`${item.status === 'published' ? 'Unpublish' : 'Publish'} ${item.name}`}
                   onClick={() => (item.status === 'published' ? setUnpublishing(item) : act.mutate({ id: item.id, action: 'publish' }))}
@@ -183,6 +185,9 @@ export function AdminPromoTemplatesPage() {
           ))}
         </DataTable>
       )}
+      {shown && !showAll && shown.length > FIRST_TEMPLATES && (
+        <Button variant="outline" className="h-11 justify-self-start" onClick={() => setShowAll(true)}>Show all {shown.length.toLocaleString('en-PH')} templates</Button>
+      )}
 
       {editing && data && (
         <PromoTemplateDialog
@@ -191,7 +196,7 @@ export function AdminPromoTemplatesPage() {
           options={data}
           onSaved={(saved) => {
             refresh()
-            setDone(editing === 'new' ? `${saved.name} is saved as a draft.` : `${saved.name} is saved.`)
+            toast(editing === 'new' ? `${saved.name} is saved as a draft.` : `${saved.name} is saved.`)
             // A new draft stays open, so its pictures can be added.
             setEditing(editing === 'new' ? saved : null)
           }}

@@ -4,7 +4,6 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { controlClass } from '@/components/admin/control-class'
-import { Notice } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { KIND_LABEL, planTime } from '@/components/planner/plan-text'
 import { SkeletonText } from '@/components/skeletons'
@@ -14,6 +13,8 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { getStarter, resetStarter, saveStarter, starterKey, type Starter, type StarterLists } from '@/lib/admin/event-plan-starter'
 import { toApiError } from '@/lib/api'
 import { adminTaxonomyKey, listTaxonomy, type AdminCategory } from '@/lib/taxonomy/api'
+import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
 
 type Rows<K extends keyof StarterLists> = { key: number; row: StarterLists[K][number] }[]
 type Draft = { [K in keyof StarterLists]: Rows<K> }
@@ -57,7 +58,6 @@ function Editor({ starter, categories }: { starter: Starter; categories: AdminCa
   const [draft, setDraft] = useState(() => toDraft(starter))
   const [dirty, setDirty] = useState(false)
   const [resetting, setResetting] = useState(false)
-  const [notice, setNotice] = useState('')
   useLeaveWarning(dirty)
   const { slug, name } = starter.event_type
 
@@ -67,14 +67,13 @@ function Editor({ starter, categories }: { starter: Starter; categories: AdminCa
       client.setQueryData(starterKey(slug), saved)
       setDraft(toDraft(saved))
       setDirty(false)
-      setNotice(lists ? 'Saved. New plans of this type start with these lists.' : 'The standard lists are back.')
+      toast(lists ? 'Saved. New plans of this type start with these lists.' : 'The standard lists are back.')
     },
   })
 
   function set<K extends keyof StarterLists>(list: K, rows: Rows<K>) {
     setDraft((now) => ({ ...now, [list]: rows }))
     setDirty(true)
-    setNotice('')
   }
   function section<K extends keyof StarterLists>(list: K, title: string, noun: string, fields: (row: StarterLists[K][number], patch: (change: Partial<StarterLists[K][number]>) => void) => ReactNode) {
     const rows = draft[list] as Rows<K>
@@ -85,7 +84,7 @@ function Editor({ starter, categories }: { starter: Starter; categories: AdminCa
         <ol className="mt-3 grid gap-4">
           {rows.map(({ key, row }, index) => (
             <li key={key}>
-              <fieldset className="grid gap-3 border-b border-border pb-4 sm:flex sm:flex-wrap sm:items-end">
+              <fieldset className="grid grid-cols-2 items-end gap-3 border-b border-border pb-4 sm:flex sm:flex-wrap sm:items-end">
                 <legend className="sr-only">{noun} {index + 1}</legend>
                 {fields(row, (change) => set(list, rows.map((entry) => (entry.key === key ? { key, row: { ...entry.row, ...change } } : entry))))}
                 <Button type="button" variant="ghost" className="h-11 text-destructive" onClick={() => set(list, rows.filter((entry) => entry.key !== key))}>Remove{' '}<span className="sr-only">{noun.toLowerCase()} {index + 1}</span></Button>
@@ -109,29 +108,30 @@ function Editor({ starter, categories }: { starter: Starter; categories: AdminCa
         {starter.is_default ? 'These are the standard lists.' : `Changed${starter.updated_by ? ` by ${starter.updated_by}` : ''}${starter.updated_at ? `, ${planTime(starter.updated_at)}` : ''}.`}
       </p>
       {section('tasks', 'Checklist', 'Task', (row, patch) => <>
+        <Control label="Task" className="max-sm:col-span-2 sm:min-w-60 sm:flex-1"><input className={controlClass} required maxLength={150} value={row.title} onChange={(event) => patch({ title: event.target.value })} /></Control>
         <Control label="Group" className="sm:w-44"><input className={controlClass} required maxLength={60} value={row.group} onChange={(event) => patch({ group: event.target.value })} /></Control>
-        <Control label="Task" className="sm:min-w-60 sm:flex-1"><input className={controlClass} required maxLength={150} value={row.title} onChange={(event) => patch({ title: event.target.value })} /></Control>
         <DaysInput value={row.days_before} onChange={(days_before) => patch({ days_before })} />
         <ServiceSelect value={row.supplier_category} categories={categories} onChange={(supplier_category) => patch({ supplier_category })} />
       </>)}
       {section('milestones', 'Dates', 'Date', (row, patch) => <>
+        <Control label="Title" className="max-sm:col-span-2 sm:min-w-60 sm:flex-1"><input className={controlClass} required maxLength={150} value={row.title} onChange={(event) => patch({ title: event.target.value })} /></Control>
         <Control label="Kind" className="sm:w-44">
           <select className={controlClass} value={row.kind} onChange={(event) => patch({ kind: event.target.value as typeof row.kind })}>
             {Object.entries(KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Control>
-        <Control label="Title" className="sm:min-w-60 sm:flex-1"><input className={controlClass} required maxLength={150} value={row.title} onChange={(event) => patch({ title: event.target.value })} /></Control>
         <DaysInput value={row.days_before} onChange={(days_before) => patch({ days_before })} />
       </>)}
       {section('budget', 'Budget lines', 'Budget line', (row, patch) => <>
-        <Control label="Name" className="sm:min-w-60 sm:flex-1"><input className={controlClass} required maxLength={100} value={row.name} onChange={(event) => patch({ name: event.target.value })} /></Control>
+        <Control label="Name" className="max-sm:col-span-2 sm:min-w-60 sm:flex-1"><input className={controlClass} required maxLength={100} value={row.name} onChange={(event) => patch({ name: event.target.value })} /></Control>
         <ServiceSelect value={row.supplier_category} categories={categories} onChange={(supplier_category) => patch({ supplier_category })} />
       </>)}
       <FormAlert error={write.isError ? toApiError(write.error) : null} />
-      <Notice>{notice}</Notice>
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" size="lg" disabled={!dirty || write.isPending}>{write.isPending ? 'Saving…' : 'Save lists'}</Button>
-        {!starter.is_default && <Button type="button" variant="outline" size="lg" disabled={write.isPending} onClick={() => setResetting(true)}>Use the standard lists</Button>}
+      {/* The lists are long: once something changed, Save stays in sight. */}
+      <div className={cn('flex flex-wrap items-center gap-3', dirty && 'sticky bottom-0 z-10 border-t border-border bg-background py-3')}>
+        <Button type="submit" size="lg" className="h-11" disabled={!dirty || write.isPending}>{write.isPending ? 'Saving…' : 'Save lists'}</Button>
+        {!starter.is_default && <Button type="button" variant="outline" size="lg" className="h-11" disabled={write.isPending} onClick={() => setResetting(true)}>Use the standard lists</Button>}
+        <p className="text-sm text-muted-foreground">{dirty ? 'You have changes that are not saved.' : 'No changes to save.'}</p>
       </div>
       <ConfirmDialog
         open={resetting}

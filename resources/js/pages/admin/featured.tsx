@@ -4,7 +4,7 @@ import { AdminPage } from '@/components/admin/admin-page'
 import { BusinessPicker, type PickedBusiness } from '@/components/admin/business-picker'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, Notice } from '@/components/admin/list-states'
+import { EmptyState, Needs } from '@/components/admin/list-states'
 import { SkeletonTable } from '@/components/skeletons'
 import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
@@ -17,13 +17,14 @@ import { formatDateTime } from '@/lib/admin/format'
 import { adminFeaturedKey, createFeatured, endFeatured, listFeatured, type FeaturedPlacement } from '@/lib/admin/billing'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { adminTaxonomyKey, listAdminLocations, listTaxonomy } from '@/lib/taxonomy/api'
+import { toast } from '@/lib/toast'
 
 const COLUMNS = [{ label: 'Business' }, { label: 'Category' }, { label: 'Place' }, { label: 'Runs' }, { label: 'Label' }, { label: 'Payment' }, { label: 'Actions', srOnly: true }]
 const EMPTY = { supplier: null as PickedBusiness | null, category: '', location: '', starts_at: '', ends_at: '', label: 'Featured' as FeaturedPlacement['label'], payment_reference: '', no_payment: false, reason: '' }
 /** A datetime-local value is Manila wall time (UI_UX_GUIDELINES §16). */
 const manila = (value: string) => `${value}:00+08:00`
 
-function CreateForm({ onDone }: { onDone: (message: string) => void }) {
+function CreateForm() {
   const client = useQueryClient()
   const categories = useQuery({ queryKey: adminTaxonomyKey('categories'), queryFn: () => listTaxonomy('categories') })
   // shortcut: every active place in one list; switch to a search box if admins activate hundreds.
@@ -39,7 +40,7 @@ function CreateForm({ onDone }: { onDone: (message: string) => void }) {
     }),
     onSuccess: (placement) => {
       setForm(EMPTY)
-      onDone(`${placement.supplier.name} is scheduled.`)
+      toast(`${placement.supplier.name} is scheduled.`)
       void client.invalidateQueries({ queryKey: adminFeaturedKey })
     },
   })
@@ -71,7 +72,7 @@ function CreateForm({ onDone }: { onDone: (message: string) => void }) {
           <span className="font-medium">Ends (Manila time)</span>
           <Input type="datetime-local" required min={form.starts_at || undefined} value={form.ends_at} onChange={(event) => set({ ends_at: event.target.value })} />
         </label>
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid content-start gap-1.5 text-sm">
           <span className="font-medium">Label</span>
           <select value={form.label} onChange={(event) => set({ label: event.target.value as FeaturedPlacement['label'] })} className={controlClass}>
             <option value="Featured">Featured</option>
@@ -93,7 +94,7 @@ function CreateForm({ onDone }: { onDone: (message: string) => void }) {
       </div>
       {(categories.isError || places.isError) && <FormAlert error={toApiError(categories.error ?? places.error)} onRetry={() => { void categories.refetch(); void places.refetch() }} />}
       <FormAlert error={create.isError ? withFieldMessage(create.error) : null} />
-      <div><Button type="submit" size="lg" className="h-11" disabled={create.isPending || !form.supplier || form.reason.trim().length < MIN_REASON}>{create.isPending ? 'Saving…' : 'Schedule'}</Button></div>
+      <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="lg" className="h-11" aria-describedby="featured-needs" disabled={create.isPending || !form.supplier || form.reason.trim().length < MIN_REASON}>{create.isPending ? 'Saving…' : 'Schedule'}</Button><Needs id="featured-needs" items={[!form.supplier && 'choose a business', form.reason.trim().length < MIN_REASON && `write a reason (at least ${MIN_REASON} characters)`]} /></div>
     </form>
   )
 }
@@ -104,19 +105,17 @@ export function AdminFeaturedPage() {
   const client = useQueryClient()
   const query = useQuery({ queryKey: adminFeaturedKey, queryFn: listFeatured })
   const [ending, setEnding] = useState<FeaturedPlacement | null>(null)
-  const [done, setDone] = useState('')
   const end = useMutation({
     mutationFn: ({ placement, reason }: { placement: FeaturedPlacement; reason: string }) => endFeatured(placement.id, reason),
-    onSuccess: (placement) => { setEnding(null); setDone(`Ended the featured place of ${placement.supplier.name}.`) },
+    onSuccess: (placement) => { setEnding(null); toast(`Ended the featured place of ${placement.supplier.name}.`) },
     onSettled: () => void client.invalidateQueries({ queryKey: adminFeaturedKey }),
   })
   // Live vs upcoming as of the last load; the list refetches after every change.
   const now = query.dataUpdatedAt
 
   return (
-    <AdminPage title="Featured" intro="Shows a business above the normal results. It needs a plan with featured placement. The business is told when you schedule a place and when you end one early.">
-      <Notice>{done}</Notice>
-      <CreateForm onDone={setDone} />
+    <AdminPage title="Featured (paid)" intro="Shows a business above the normal results, always with a label. It never changes the order of the results. It needs a plan with featured placement. The business is told when you schedule a place and when you end one early.">
+      <CreateForm />
       <section aria-labelledby="featured-list" className="grid gap-4">
         <h2 id="featured-list" className="text-lg font-semibold">Live and upcoming</h2>
         {query.isPending && <SkeletonTable label="Loading featured places…" columns={COLUMNS} rows={3} />}

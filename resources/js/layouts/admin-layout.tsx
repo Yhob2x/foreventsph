@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AwardIcon, CalendarHeartIcon, ChartBarIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HistoryIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
+import { AuditLogIcon, AwardIcon, CalendarHeartIcon, ChartBarIcon, ChartLineIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
 import { useMe } from '@/hooks/use-me'
@@ -7,50 +7,51 @@ import { canOpen } from '@/lib/auth/roles'
 
 const NAV: DashboardNavGroup[] = [
   { items: [{ to: '/admin', label: 'Overview', icon: HomeIcon, end: true }] },
+  // Everything that can wait for a decision comes first, in one group, so the counts stand together.
   {
     label: 'Review',
     items: [
       { to: '/admin/verifications', label: 'Verification review', icon: ShieldCheckIcon },
       { to: '/admin/publication-review', label: 'Publication review', icon: StoreFrontIcon },
       { to: '/admin/reports', label: 'Reports', icon: FlagIcon },
-      { to: '/admin/review-requests', label: 'Review requests', icon: HistoryIcon },
+      { to: '/admin/review-requests', label: 'Review requests', icon: ReplyIcon },
       { to: '/admin/event-requests', label: 'Event requests', icon: CalendarHeartIcon },
       { to: '/admin/event-plans', label: 'Event plans', icon: ClipboardListIcon },
+      { to: '/admin/payments', label: 'Payments', icon: CreditCardIcon },
     ],
   },
   {
-    label: 'Engage',
+    label: 'Promote',
     items: [
       { to: '/admin/best-of', label: 'Best of foreventsPh', icon: AwardIcon },
       { to: '/admin/best-of-month', label: 'Best of the month', icon: TrophyIcon },
-      { to: '/admin/rankings', label: 'Rankings review', icon: FlagIcon },
-      { to: '/admin/messages', label: 'Message suppliers', icon: MailIcon },
+      { to: '/admin/rankings', label: 'Rankings review', icon: PodiumIcon },
+      { to: '/admin/featured', label: 'Featured (paid)', icon: MegaphoneIcon },
       { to: '/admin/promo-templates', label: 'Promo templates', icon: PaletteIcon },
     ],
   },
   {
-    label: 'Monetization',
+    label: 'Suppliers and users',
     items: [
-      { to: '/admin/payments', label: 'Payments', icon: CreditCardIcon },
+      { to: '/admin/users', label: 'Users', icon: UsersIcon },
+      { to: '/admin/messages', label: 'Message suppliers', icon: MailIcon },
       { to: '/admin/plans', label: 'Plans', icon: LayersIcon },
-      { to: '/admin/featured', label: 'Featured', icon: MegaphoneIcon },
     ],
   },
   {
-    label: 'Directory',
+    label: 'Lists',
     items: [
-      { to: '/admin/users', label: 'Users', icon: UsersIcon },
       { to: '/admin/taxonomy/categories', label: 'Categories', icon: TagsIcon },
       { to: '/admin/taxonomy/event-types', label: 'Event types', icon: PartyPopperIcon },
       { to: '/admin/taxonomy/locations', label: 'Locations', icon: MapPinIcon },
     ],
   },
   {
-    label: 'Insights',
+    label: 'Figures and history',
     items: [
       { to: '/admin/kpis', label: 'KPI report', icon: ChartBarIcon },
-      { to: '/admin/event-plan-analytics', label: 'Event planner report', icon: ChartBarIcon },
-      { to: '/admin/audit-logs', label: 'Audit logs', icon: HistoryIcon },
+      { to: '/admin/event-plan-analytics', label: 'Event planner report', icon: ChartLineIcon },
+      { to: '/admin/audit-logs', label: 'Audit logs', icon: AuditLogIcon },
     ],
   },
 ]

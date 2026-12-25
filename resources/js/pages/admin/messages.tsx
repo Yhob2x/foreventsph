@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { controlClass, textareaClass } from '@/components/admin/control-class'
-import { Notice } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { Button } from '@/components/ui/button'
@@ -12,6 +11,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError, type ApiError } from '@/lib/api'
 import { countRecipients, searchSuppliers, sendSupplierMessage, type MessageAudience } from '@/lib/admin/messages-api'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { toast } from '@/lib/toast'
 
 const AUDIENCES: { value: MessageAudience; label: string }[] = [
   { value: 'all', label: 'All suppliers' },
@@ -36,7 +36,6 @@ export function AdminMessagesPage() {
   const [confirmCount, setConfirmCount] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
-  const [sent, setSent] = useState<number | null>(null)
   useLeaveWarning(!busy && (subject.trim() !== '' || body.trim() !== ''))
   const confirmRef = useRef<HTMLButtonElement>(null)
   const changeRef = useRef<HTMLButtonElement>(null)
@@ -77,14 +76,13 @@ export function AdminMessagesPage() {
 
   function preview(event: FormEvent) {
     event.preventDefault()
-    setSent(null)
     void run(async () => setConfirmCount(await countRecipients(target)))
   }
 
   function send() {
     void run(async () => {
       const count = await sendSupplierMessage({ ...target, subject, body })
-      setSent(count)
+      toast(`Queued ${plural(count, 'email')}.`)
       setConfirmCount(null)
       setSubject('')
       setBody('')
@@ -93,7 +91,6 @@ export function AdminMessagesPage() {
 
   return (
     <AdminPage title="Message suppliers" intro="Email a service notice to supplier accounts. Everyone with access to a matching business gets their own email. Do not use this for promotions.">
-      {sent !== null && <Notice>{`Queued ${plural(sent, 'email')}.`}</Notice>}
       <FormAlert error={formError} />
       <form className="grid max-w-2xl gap-6" onSubmit={preview}>
         <fieldset className="grid gap-x-4 sm:grid-cols-2">

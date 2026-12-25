@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -6,6 +6,8 @@ import * as reviewApi from '@/lib/admin/review-api'
 import { getBestOf } from '@/lib/public/best-of'
 import { getFeed } from '@/lib/public/feed'
 import { listCategories, listLocations } from '@/lib/taxonomy/public'
+import { Toaster } from '@/components/ui/toaster'
+import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -83,6 +85,8 @@ describe('admin Best of picks', () => {
   })
 
   beforeEach(() => {
+    dismissToast()
+    render(<Toaster />)
     vi.mocked(authApi.fetchMe).mockReset().mockResolvedValue(createMe({ roles: ['admin'], suppliers: [], email_verified: true }))
     review.listSuppliers.mockReset().mockResolvedValue({ data: [supplier], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     review.setCurated.mockReset().mockResolvedValue({ id: '01jpick000000000000000001', curated: true })
@@ -125,5 +129,8 @@ describe('admin Best of picks', () => {
     expect(bestOfMock).toHaveBeenCalledWith(null, 48)
     await user.click(screen.getByRole('button', { name: 'Remove' }))
     expect(review.setCurated).toHaveBeenCalledWith('01jpick000000000000000001', false)
+    // One click takes it out, so one click brings it back.
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(review.setCurated).toHaveBeenLastCalledWith('01jpick000000000000000001', true)
   })
 })

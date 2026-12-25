@@ -1,12 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from '@inertiajs/react'
-import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
-import { controlClass, rowButtonClass } from '@/components/admin/control-class'
-import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { AdminPage } from '@/components/admin/admin-page'
+import { rowButtonClass } from '@/components/admin/control-class'
+import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { SkeletonCards, Updating } from '@/components/skeletons'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
+import { StatusChips } from '@/components/admin/status-chips'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -16,13 +17,11 @@ import { adminEventPlansKey, adminEventPlanUrl } from '@/lib/admin/event-plans-a
 import { formatDateTime } from '@/lib/admin/format'
 import { adminReportsKey, decideReport, listReports, readReportedMessage, type AdminReport, type ReportDecision, type ReportStatus } from '@/lib/admin/reports-api'
 import { publicationReviewUrl } from '@/lib/admin/review-api'
+import { useListParams } from '@/lib/admin/use-list-params'
 import { REPORT_REASONS } from '@/lib/public/reports'
+import { toast } from '@/lib/toast'
 
-const STATUSES: { value: ReportStatus; label: string }[] = [
-  { value: 'open', label: 'Open' },
-  { value: 'actioned', label: 'Actioned' },
-  { value: 'dismissed', label: 'Dismissed' },
-]
+const STATUSES = [['open', 'Open'], ['actioned', 'Actioned'], ['dismissed', 'Dismissed']] as const satisfies (readonly [ReportStatus, string])[]
 const DECISION: Record<ReportDecision, { title: string; text: string; confirm: string }> = {
   dismiss: { title: 'Dismiss report', text: 'Nothing changes for the person reported. Other open reports on the same target are dismissed too.', confirm: 'Dismiss' },
   remove_item: { title: 'Remove photo', text: 'The item disappears from the public feed and profile. The supplier reads the reason you give them and can ask for a review.', confirm: 'Remove photo' },
@@ -101,16 +100,15 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
 export function AdminReportsPage() {
   usePageTitle('Reports')
   const client = useQueryClient()
-  const [status, setStatus] = useState<ReportStatus>('open')
-  const [page, setPage] = useState(1)
+  const { params, page, change, filter } = useListParams()
+  const status = STATUSES.find(([value]) => value === params.get('status'))?.[0] ?? 'open'
   const query = useQuery({ queryKey: [...adminReportsKey, status, page], queryFn: () => listReports(status, page), placeholderData: keepPreviousData })
   const [pending, setPending] = useState<{ report: AdminReport; decision: ReportDecision } | null>(null)
-  const [done, setDone] = useState('')
   const decide = useMutation({
     mutationFn: ({ report, decision, note, shown }: { report: AdminReport; decision: ReportDecision; note: string; shown: string }) => decideReport(report.id, decision, note, shown),
     onSuccess: (count) => {
       setPending(null)
-      setDone(`Resolved ${count} ${count === 1 ? 'report' : 'reports'}.`)
+      toast(`Resolved ${count} ${count === 1 ? 'report' : 'reports'}.`)
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: adminReportsKey })
@@ -122,27 +120,20 @@ export function AdminReportsPage() {
 
   return (
     <AdminPage title="Reports" intro="Photos, profiles, event plans and inquiry messages people reported. Reporter emails are for admins only; never share them with the supplier, the creator or the sender.">
-      <FilterBar>
-        <FilterField label="Status">
-          <select value={status} onChange={(event) => { setStatus(event.target.value as ReportStatus); setPage(1); setDone('') }} className={controlClass}>
-            {STATUSES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-        </FilterField>
-      </FilterBar>
-      <Notice>{done}</Notice>
+      <StatusChips label="Status" value={status} options={STATUSES} onChange={(value) => filter({ status: value })} />
       {isFirstLoad(query) && <SkeletonCards label="Loading reports…" className="xl:grid-cols-2" lines={4} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{status === 'open' ? 'No open reports.' : 'No reports with this status.'}</EmptyState>}
+      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{status === 'open' ? 'No open reports. Nothing is waiting for you here.' : 'No reports with this status.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
         <Updating busy={query.isPlaceholderData}>
-          <ul className="grid gap-4 xl:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {query.data.data.map((report) => (
               <ReportCard key={report.id} report={report} onDecide={(decision) => { decide.reset(); setPending({ report, decision }) }} />
             ))}
           </ul>
         </Updating>
       )}
-      {query.data && <Pagination meta={query.data.meta} page={page} noun={['report', 'reports']} onPage={setPage} />}
+      {query.data && <Pagination meta={query.data.meta} page={page} noun={['report', 'reports']} onPage={(next) => change({ page: String(next) })} />}
       <ReasonDialog
         open={pending !== null}
         title={pending ? DECISION[pending.decision].title : ''}

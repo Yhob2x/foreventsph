@@ -1,10 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as billing from '@/lib/admin/billing'
 import * as taxonomy from '@/lib/taxonomy/api'
+import { Toaster } from '@/components/ui/toaster'
+import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -47,6 +49,8 @@ const subscription: billing.AdminSubscription = {
 const page = <T,>(data: T[]) => ({ data, meta: { current_page: 1, last_page: 1, per_page: 50, total: data.length } })
 
 beforeEach(() => {
+  dismissToast()
+  render(<Toaster />)
   vi.clearAllMocks()
   vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['super_admin'], permissions: ['plans.manage', 'payments.adjust'], suppliers: [] }))
   api.getPlans.mockResolvedValue(catalogue)
@@ -58,7 +62,7 @@ beforeEach(() => {
 describe('admin plans', () => {
   it('saves a plan and keeps the default plan free and offered', async () => {
     const user = userEvent.setup()
-    api.updatePlan.mockResolvedValue(catalogue)
+    api.updatePlan.mockResolvedValue({ ...catalogue, plans: catalogue.plans.map((plan) => (plan.code === 'pro' ? { ...plan, price_monthly: '249.00' } : plan)) })
     renderRoute('/admin/plans')
     const free = await screen.findByRole('region', { name: 'Free' })
     expect(within(free).getByLabelText('Monthly price (₱)')).toBeDisabled()
@@ -66,6 +70,7 @@ describe('admin plans', () => {
     expect(within(free).getByLabelText('Active')).toBeDisabled()
 
     const pro = screen.getByRole('region', { name: 'Pro' })
+    await user.click(within(pro).getByRole('heading', { name: 'Pro' }))
     expect(within(pro).getByText('2 current subscribers')).toBeInTheDocument()
     const price = within(pro).getByLabelText('Monthly price (₱)')
     await user.clear(price)
@@ -77,10 +82,35 @@ describe('admin plans', () => {
     await user.selectOptions(within(pro).getByLabelText('Analytics level'), 'standard')
     await user.click(within(pro).getByRole('button', { name: 'Save Pro' }))
 
+    // A price reaches suppliers, so the page says what will happen first.
+    const dialog = await screen.findByRole('dialog', { name: 'Change the price of Pro?' })
+    expect(dialog).toHaveTextContent('Monthly price: from ₱199 to ₱249')
+    expect(dialog).toHaveTextContent('Those on it now keep their price when they renew.')
+    expect(api.updatePlan).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Change the price' }))
     await waitFor(() => expect(api.updatePlan).toHaveBeenCalledWith('pro', {
       price_monthly: '249', is_public: true, limits: { 'portfolio.max_photos': '30', 'analytics.level': 'standard' },
     }))
     expect(await screen.findByText('Pro saved.')).toBeInTheDocument()
+    // The plan stays open and shows what was stored.
+    const saved = screen.getByRole('region', { name: 'Pro' })
+    expect(saved.querySelector('details')).toHaveAttribute('open')
+    expect(within(saved).getByLabelText('Monthly price (₱)')).toHaveValue(249)
+    expect(within(saved).getByRole('button', { name: 'Save Pro' })).toBeDisabled()
+  })
+
+  it('says what happens before a plan leaves the offer, and saves nothing on cancel', async () => {
+    const user = userEvent.setup()
+    api.getPlans.mockResolvedValue({ ...catalogue, plans: catalogue.plans.map((plan) => ({ ...plan, is_public: true, is_active: true })) })
+    renderRoute('/admin/plans')
+    const pro = await screen.findByRole('region', { name: 'Pro' })
+    expect(within(pro).getByRole('button', { name: 'Save Pro' })).toBeDisabled()
+    await user.click(within(pro).getByLabelText('Offered to suppliers'))
+    await user.click(within(pro).getByRole('button', { name: 'Save Pro' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Stop offering Pro?' })
+    expect(dialog).toHaveTextContent('Suppliers can no longer choose this plan.')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(api.updatePlan).not.toHaveBeenCalled()
   })
 
   it('asks before a lower limit takes something away, and leaves an unticked limit empty', async () => {
@@ -250,7 +280,7 @@ describe('admin subscriptions', () => {
     renderRoute('/admin/payments')
     await screen.findByRole('button', { name: 'Extend Bloom Studio' })
     api.listSubscriptions.mockResolvedValue(page([{ ...subscription, status: 'expired', ended_at: '2026-12-22T02:00:00Z' }]))
-    await user.selectOptions(screen.getByLabelText('Show'), 'all')
+    await user.click(screen.getByRole('button', { name: 'All, with ended plans' }))
     expect(await screen.findByText('Ended 22 Dec 2026')).toBeInTheDocument()
     expect(api.listSubscriptions).toHaveBeenLastCalledWith('all', '', 1)
     expect(screen.queryByRole('button', { name: 'Extend Bloom Studio' })).toBeNull()

@@ -2,13 +2,14 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
-import { controlClass, rowButtonClass } from '@/components/admin/control-class'
+import { rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { SkeletonPanel, SkeletonTable, Updating } from '@/components/skeletons'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { SharedContacts } from '@/components/admin/shared-contacts'
 import { StatusPill } from '@/components/admin/status-badge'
+import { StatusChips } from '@/components/admin/status-chips'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -19,20 +20,27 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDate, humanize } from '@/lib/admin/format'
 import {
-  adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, moderatePhoto, setBadgeRevoked, setCurated, type SupplierReviewDetail,
+  adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, moderatePhoto, setBadgeRevoked, setCurated,
+  type SupplierReviewDetail, type SupplierReviewItem,
 } from '@/lib/admin/review-api'
 import { reviewRequestsKey } from '@/lib/admin/review-requests-api'
+import { leaveQueue, nextInQueue, useListParams } from '@/lib/admin/use-list-params'
 import { packagePrice } from '@/lib/format/price'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 type Action = 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate'
 const ACTION: Record<Action, { label: string; text: string; done: string }> = {
-  publish: { label: 'Publish supplier', text: 'The profile becomes public. You can add a note for the audit log.', done: 'Supplier published.' },
+  publish: { label: 'Publish supplier', text: 'The profile becomes public and customers can contact the business. The supplier is told. You can add a note for the audit log.', done: 'Supplier published.' },
   unpublish: { label: 'Unpublish', text: 'The profile goes offline. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier unpublished.' },
   reject: { label: 'Reject submission', text: 'The supplier reads this reason, so say what to change before they submit again.', done: 'Submission rejected.' },
   suspend: { label: 'Suspend', text: 'The whole profile goes offline and cannot be edited. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier suspended.' },
   reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The profile stays offline until you publish it. The supplier reads this reason, so do not name who reported it.', done: 'Supplier reinstated.' },
 }
+const STATUSES = [
+  ['pending_review', 'Pending review'], ['all', 'All'], ['draft', 'Draft'], ['published', 'Published'],
+  ['unpublished', 'Unpublished'], ['rejected', 'Rejected'], ['suspended', 'Suspended'],
+] as const
 const COLUMNS = [
   { label: 'Business' }, { label: 'Category' }, { label: 'Area' }, { label: 'Profile', align: 'right' as const },
   { label: 'Verification' }, { label: 'Submitted' }, { label: 'Actions', srOnly: true },
@@ -59,6 +67,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   // "Best of foreventsPh" pick per publicly visible photo (WP-2.4).
   const curate = useMutation({
     mutationFn: ({ id, curated }: { id: string; curated: boolean }) => setCurated(id, curated),
+    onSuccess: (_, { curated }) => toast(curated ? 'Added to Best of foreventsPh.' : 'Taken out of Best of foreventsPh.'),
     // Also after a refusal: another admin may have changed it already.
     onSettled: () => {
       void client.invalidateQueries({ queryKey: adminSuppliersKey })
@@ -69,7 +78,10 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   const [photo, setPhoto] = useState<{ id: string; caption: string | null; action: 'remove' | 'restore' } | null>(null)
   const moderate = useMutation({
     mutationFn: ({ id, action, reason }: { id: string; action: 'remove' | 'restore'; reason: string }) => moderatePhoto(id, action, reason),
-    onSuccess: () => setPhoto(null),
+    onSuccess: (_, { action }) => {
+      setPhoto(null)
+      toast(action === 'remove' ? 'Photo removed. The supplier is told.' : 'Photo restored. The supplier is told.')
+    },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: adminSuppliersKey })
       void client.invalidateQueries({ queryKey: adminBestOfKey })
@@ -80,7 +92,10 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   const [badge, setBadge] = useState<{ key: string; label: string; revoked: boolean } | null>(null)
   const revoke = useMutation({
     mutationFn: ({ key, revoked, reason }: { key: string; revoked: boolean; reason: string }) => setBadgeRevoked(data.id, key, revoked, reason),
-    onSuccess: () => setBadge(null),
+    onSuccess: (_, { revoked }) => {
+      setBadge(null)
+      toast(revoked ? 'Badge removed. The supplier is told.' : 'Badge restored. The supplier is told.')
+    },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: adminSuppliersKey })
       void client.invalidateQueries({ queryKey: reviewRequestsKey })
@@ -95,7 +110,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   const links = ([['Website', data.website_url], ['Facebook', data.facebook_url], ['Instagram', data.instagram_url], ['TikTok', data.tiktok_url]] as const).filter(([, url]) => url)
 
   return (
-    <div className="grid gap-6 rounded-lg border border-border p-4 sm:p-6">
+    <div className="grid grid-cols-1 gap-6 rounded-lg border border-border p-4 sm:p-6">
       <div>
         {(data.cover_url || data.logo_url) && (
           <div className="mb-4 flex flex-wrap items-end gap-4">
@@ -245,24 +260,26 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
 export function AdminPublicationQueuePage() {
   usePageTitle('Publication review')
   const client = useQueryClient()
-  const [params, setParams] = useSearchParams()
+  const { params, page, change, filter } = useListParams()
   const status = params.get('status') ?? 'pending_review'
   const q = params.get('q') ?? ''
-  const page = Number(params.get('page')) || 1
   const selected = params.get('open')
-  const [done, setDone] = useState('')
   // Without a search the key is the one of useAdminQueues, so the data is shared.
   const filters: Parameters<typeof listSuppliers> = q ? [status, page, q] : [status, page]
-  const query = useQuery({ queryKey: [...adminSuppliersKey, 'list', ...filters], queryFn: () => listSuppliers(...filters), placeholderData: keepPreviousData })
+  const listKey = [...adminSuppliersKey, 'list', ...filters]
+  const query = useQuery({ queryKey: listKey, queryFn: () => listSuppliers(...filters), placeholderData: keepPreviousData })
   const detail = useQuery({ queryKey: [...adminSuppliersKey, 'detail', selected], queryFn: () => getSupplierReview(selected!), enabled: !!selected })
 
   // The decision opens a dialog; the API requires a reason for everything but publish.
   const [pending, setPending] = useState<{ id: string; name: string; action: Action } | null>(null)
   const decision = useMutation({
-    mutationFn: ({ id, action, reason }: { id: string; action: Action; reason?: string }) => decideSupplier(id, action, reason),
-    onSuccess: (_, { action }) => {
+    mutationFn: ({ id, action, reason }: { id: string; name: string; action: Action; reason?: string }) => decideSupplier(id, action, reason),
+    onSuccess: (_, { id, name, action }) => {
       setPending(null)
-      setDone(ACTION[action].done)
+      // Working through the queue: go on with the next business. Elsewhere stay on the record and its new status.
+      const queue = status === 'pending_review' ? leaveQueue<SupplierReviewItem>(client, listKey, id) : null
+      if (queue) change(queue.next ? { open: queue.next.id, photo: '' } : { open: '', photo: '', page: '' }, { replace: true })
+      toast(`${name}: ${ACTION[action].done}${queue ? nextInQueue(queue.next?.name, queue.left) : ''}`)
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: adminSuppliersKey })
@@ -270,19 +287,9 @@ export function AdminPublicationQueuePage() {
       void client.invalidateQueries({ queryKey: reviewRequestsKey })
     },
   })
-  /** Opening a record or a page adds a history entry, so Back works; a filter replaces it and starts at page 1. */
-  const go = (changes: Record<string, string>, options?: { replace: boolean }) => {
-    const next = new URLSearchParams(params)
-    next.delete('photo')
-    Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)))
-    setParams(next, options)
-    setDone('')
-  }
-  const filter = (key: string, value: string) => go({ [key]: value, page: '' }, { replace: true })
   const act = (action: Action) => {
     if (!detail.data) return
     decision.reset()
-    setDone('')
     setPending({ id: detail.data.id, name: detail.data.name, action })
   }
 
@@ -290,36 +297,25 @@ export function AdminPublicationQueuePage() {
     <AdminPage
       title="Publication review"
       intro="Review business profiles before they appear publicly. Publication is independent of verification."
-      actions={selected && <Button variant="outline" className="h-11" onClick={() => go({ open: '' })}>Back to list</Button>}
+      actions={selected && <Button variant="outline" className="h-11" onClick={() => change({ open: '', photo: '' })}>Back to list</Button>}
     >
-      <Notice>{done}</Notice>
       {selected ? (
         <>
           {detail.isPending && <SkeletonPanel label="Loading supplier profile…" lines={10} />}
           {detail.isError && <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />}
-          {detail.data && <SupplierReview data={detail.data} busy={decision.isPending} onAct={act} />}
+          {detail.data && <SupplierReview key={detail.data.id} data={detail.data} busy={decision.isPending} onAct={act} />}
         </>
       ) : (
         <>
+          <StatusChips label="Publication status" value={status} options={STATUSES} onChange={(value) => filter({ status: value })} />
           <FilterBar>
             <FilterField label="Search by business name">
-              <QueueSearch value={q} onSearch={(text) => filter('q', text)} />
-            </FilterField>
-            <FilterField label="Publication status">
-              <select value={status} onChange={(event) => filter('status', event.target.value)} className={controlClass}>
-                <option value="pending_review">Pending review</option>
-                <option value="all">All</option>
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-                <option value="unpublished">Unpublished</option>
-                <option value="rejected">Rejected</option>
-                <option value="suspended">Suspended</option>
-              </select>
+              <QueueSearch value={q} onSearch={(text) => filter({ q: text })} />
             </FilterField>
           </FilterBar>
           {isFirstLoad(query) && <SkeletonTable label="Loading suppliers…" columns={COLUMNS} />}
           {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-          {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? (status === 'all' ? 'No suppliers match that name.' : 'No suppliers with this status match that name. Choose All to search every status.') : status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
+          {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState action={q ? <Button variant="outline" className="h-11" onClick={() => filter({ q: '' })}>Clear the search</Button> : undefined}>{q ? (status === 'all' ? 'No suppliers match that name.' : 'No suppliers with this status match that name. Choose All to search every status.') : status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
           {query.data && query.data.data.length > 0 && (
             <Updating busy={query.isPlaceholderData}>
               <DataTable caption="Suppliers" columns={COLUMNS}>
@@ -334,13 +330,13 @@ export function AdminPublicationQueuePage() {
                     <Cell label="Profile" align="right">{item.completeness_score}%</Cell>
                     <Cell label="Verification"><StatusPill status={item.verification_status} /></Cell>
                     <Cell label="Submitted" className="text-muted-foreground md:whitespace-nowrap">{formatDate(item.submitted_at)}</Cell>
-                    <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-describedby={`supplier-${item.id}`} onClick={() => go({ open: item.id })}>Inspect profile</Button><span id={`supplier-${item.id}`} hidden>{item.name}</span></ActionsCell>
+                    <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-describedby={`supplier-${item.id}`} onClick={() => change({ open: item.id })}>Inspect profile</Button><span id={`supplier-${item.id}`} hidden>{item.name}</span></ActionsCell>
                   </Row>
                 ))}
               </DataTable>
             </Updating>
           )}
-          {query.data && <Pagination meta={query.data.meta} page={page} noun={['supplier', 'suppliers']} onPage={(next) => go({ page: String(next) })} />}
+          {query.data && <Pagination meta={query.data.meta} page={page} noun={['supplier', 'suppliers']} onPage={(next) => change({ page: String(next) })} />}
         </>
       )}
       <ReasonDialog
@@ -353,7 +349,7 @@ export function AdminPublicationQueuePage() {
         destructive={!!pending && ['reject', 'suspend'].includes(pending.action)}
         pending={decision.isPending}
         error={decision.isError ? withFieldMessage(decision.error) : null}
-        onConfirm={(reason) => pending && decision.mutate({ id: pending.id, action: pending.action, reason: reason || undefined })}
+        onConfirm={(reason) => pending && decision.mutate({ ...pending, reason: reason || undefined })}
         onClose={() => setPending(null)}
       />
     </AdminPage>

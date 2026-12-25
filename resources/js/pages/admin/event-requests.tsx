@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState, type FormEvent } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
-import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { Loading, SkeletonCards, SkeletonPanel, SkeletonText, Updating } from '@/components/skeletons'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -19,13 +19,16 @@ import {
   matchingSettingsKey, rematchEventRequest, updateMatchingSettings,
   type AdminEventRequest, type AdminEventRequestStatus, type EventRequestDecision, type EventRequestFilters,
 } from '@/lib/admin/event-requests-api'
+import { useListParams } from '@/lib/admin/use-list-params'
 import { peso } from '@/lib/format/price'
+import { toast } from '@/lib/toast'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 const STATUS_LABEL: Record<AdminEventRequestStatus, string> = {
   draft: 'Draft', submitted: 'Submitted', matching: 'Matching', open: 'Open', closed: 'Closed',
   expired: 'Expired', cancelled: 'Cancelled', rejected_spam: 'Rejected as spam',
 }
+const FILTERS = ['category', 'location', 'date_from', 'date_to'] as const satisfies (keyof EventRequestFilters)[]
 const LIVE: AdminEventRequestStatus[] = ['submitted', 'matching', 'open']
 // WP-3.2: lead states and why a candidate was not sent the lead (LeadDistributionStatus, LeadMatchReason).
 const LEAD_STATUS: Record<string, string> = { delivered: 'not opened yet', viewed: 'viewed', declined: 'declined', expired: 'expired' }
@@ -89,20 +92,24 @@ export function AdminEventRequestsPage() {
   usePageTitle('Event requests')
   const client = useQueryClient()
   const { data: me } = useMe()
-  const [filters, setFilters] = useState<EventRequestFilters>({ status: 'submitted' })
-  const [page, setPage] = useState(1)
+  const { params, page, change, filter: setParams } = useListParams()
+  // New requests are the queue, so they show first; "all" is a choice in the URL.
+  const status = params.get('status') ?? 'submitted'
+  const filters: EventRequestFilters = {
+    ...(status !== 'all' && { status: status as AdminEventRequestStatus }),
+    ...Object.fromEntries(FILTERS.flatMap((key) => (params.get(key) ? [[key, params.get(key)!]] : []))),
+  }
   const query = useQuery({ queryKey: [...adminEventRequestsKey, filters, page], queryFn: () => listAdminEventRequests(filters, page), placeholderData: keepPreviousData })
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
   const [openId, setOpenId] = useState<string | null>(null)
   const detail = useQuery({ queryKey: [...adminEventRequestsKey, 'detail', openId], queryFn: () => getAdminEventRequest(openId as string), enabled: !!openId })
   const [note, setNote] = useState('')
-  const [done, setDone] = useState('')
   const decide = useMutation({
     mutationFn: (decision: EventRequestDecision) => decideEventRequest(openId as string, decision, note.trim()),
     onSuccess: (_, decision) => {
       setOpenId(null)
-      setDone(decision === 'close' ? 'Request closed.' : 'Request rejected as spam.')
+      toast(decision === 'close' ? 'Request closed.' : 'Request rejected as spam.')
     },
     // Also after a refusal: another admin or the customer may have closed it already.
     onSettled: () => void client.invalidateQueries({ queryKey: adminEventRequestsKey }),
@@ -111,13 +118,8 @@ export function AdminEventRequestsPage() {
     mutationFn: () => rematchEventRequest(openId as string),
     onSettled: () => void client.invalidateQueries({ queryKey: adminEventRequestsKey }),
   })
-  const filter = (key: keyof EventRequestFilters, value: string) => {
-    setDone('')
-    setFilters({ ...filters, [key]: value })
-    setPage(1)
-  }
+  const filter = (key: keyof EventRequestFilters, value: string) => setParams({ [key]: value })
   const open = (id: string) => {
-    setDone('')
     setNote('')
     decide.reset()
     rematch.reset()
@@ -128,14 +130,14 @@ export function AdminEventRequestsPage() {
     if (note.trim().length >= 5) decide.mutate(decision)
   }
   const request = detail.data
-  const narrowed = filters.status !== 'submitted' || !!(filters.category || filters.location || filters.date_from || filters.date_to)
+  const narrowed = status !== 'submitted' || !!(filters.category || filters.location || filters.date_from || filters.date_to)
 
   return (
     <AdminPage title="Event requests" intro="Customers' event requests. Matched suppliers get the event details only; customer contact details are for admins only. Follow up by hand when nothing matched.">
-      <FilterBar>
+      <FilterBar className="grid-cols-2">
         <FilterField label="Status">
-          <select value={filters.status ?? ''} onChange={(event) => filter('status', event.target.value)} className={controlClass}>
-            <option value="">All</option>
+          <select value={status} onChange={(event) => filter('status', event.target.value)} className={controlClass}>
+            <option value="all">All</option>
             {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </FilterField>
@@ -152,7 +154,7 @@ export function AdminEventRequestsPage() {
           </select>
         </FilterField>
         {/* Side by side on phones; from `sm` they join the filter row. */}
-        <div className="grid grid-cols-2 gap-3 sm:contents">
+        <div className="col-span-2 grid grid-cols-2 gap-4 sm:contents">
           <FilterField label="Event from">
             <input type="date" value={filters.date_from ?? ''} onChange={(event) => filter('date_from', event.target.value)} className={controlClass} />
           </FilterField>
@@ -161,17 +163,16 @@ export function AdminEventRequestsPage() {
           </FilterField>
         </div>
       </FilterBar>
-      <Notice>{done}</Notice>
       {isFirstLoad(query) && <SkeletonCards label="Loading requests…" count={4} className="xl:grid-cols-2" />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {!query.isPlaceholderData && query.data?.data.length === 0 && (
-        <EmptyState action={narrowed && <Button variant="outline" onClick={() => { setFilters({ status: 'submitted' }); setPage(1) }}>Clear filters</Button>}>
+        <EmptyState action={narrowed && <Button variant="outline" className="h-11" onClick={() => setParams({ status: '', ...Object.fromEntries(FILTERS.map((key) => [key, ''])) })}>Clear filters</Button>}>
           {narrowed ? 'No event requests match these filters.' : 'No new event requests are waiting.'}
         </EmptyState>
       )}
       {query.data && query.data.data.length > 0 && (
         <Updating busy={query.isPlaceholderData}>
-          <ul className="grid gap-4 xl:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {query.data.data.map((item) => (
               <li key={item.id} className="flex flex-col gap-1.5 rounded-lg border border-border p-4 text-sm sm:p-5">
                 <div className="flex items-start justify-between gap-3">
@@ -188,7 +189,7 @@ export function AdminEventRequestsPage() {
           </ul>
         </Updating>
       )}
-      {query.data && <Pagination meta={query.data.meta} page={page} noun={['request', 'requests']} onPage={setPage} />}
+      {query.data && <Pagination meta={query.data.meta} page={page} noun={['request', 'requests']} onPage={(next) => change({ page: String(next) })} />}
       {me?.roles.includes('super_admin') && <MatchingSettingsCard />}
       <Dialog open={!!openId} onOpenChange={(value) => { if (!value) setOpenId(null) }}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">

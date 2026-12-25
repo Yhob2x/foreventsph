@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as reviewRequests from '@/lib/admin/review-requests-api'
@@ -7,6 +7,8 @@ import * as authApi from '@/lib/auth/api'
 import * as moderation from '@/lib/moderation'
 import * as supplierApi from '@/lib/supplier/api'
 import * as portfolioApi from '@/lib/supplier/portfolio-api'
+import { Toaster } from '@/components/ui/toaster'
+import { dismissToast } from '@/lib/toast'
 import { createBusiness, createEntitlements } from '../fixtures/business'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -39,6 +41,8 @@ const decision: moderation.Decision = {
 const asked = { ...decision, can_ask_review: false, review: { message: 'These are our own photos.', sent_at: '2026-12-24T12:00:00+08:00', answer: null, answered_at: null } }
 
 beforeEach(() => {
+  dismissToast()
+  render(<Toaster />)
   vi.clearAllMocks()
   vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ email_verified: true }))
   api.getEntitlements.mockResolvedValue(createEntitlements())

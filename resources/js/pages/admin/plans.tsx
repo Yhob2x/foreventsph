@@ -3,7 +3,6 @@ import { useId, useState, type FormEvent } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { controlClass, textareaClass } from '@/components/admin/control-class'
-import { Notice } from '@/components/admin/list-states'
 import { SkeletonCards } from '@/components/skeletons'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -13,6 +12,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { adminPlansKey, getPlans, peso, updateBillingSettings, updatePlan, type AdminPlan, type PlanCatalogue, type PlanFeature } from '@/lib/admin/billing'
 import { withFieldMessage } from '@/lib/auth/form-errors'
+import { toast } from '@/lib/toast'
 
 const check = 'size-5 accent-[#0F766E]'
 const field = 'grid gap-1.5 text-sm'
@@ -57,16 +57,27 @@ function LimitField({ feature, value, onChange }: { feature: PlanFeature; value:
   )
 }
 
-function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: PlanFeature[]; onSaved: (data: PlanCatalogue, name: string) => void }) {
-  const initial = {
-    name: plan.name, description: plan.description ?? '', price_monthly: String(Number(plan.price_monthly)), price_annual: plan.price_annual === null ? '' : String(Number(plan.price_annual)),
-    is_public: plan.is_public, is_active: plan.is_active, limits: plan.limits,
-  }
+const editable = (plan: AdminPlan) => ({
+  name: plan.name, description: plan.description ?? '', price_monthly: String(Number(plan.price_monthly)), price_annual: plan.price_annual === null ? '' : String(Number(plan.price_annual)),
+  is_public: plan.is_public, is_active: plan.is_active, limits: plan.limits,
+})
+
+type PlanCardProps = { plan: AdminPlan; features: PlanFeature[]; open: boolean; onToggle: (open: boolean) => void; onSaved: (data: PlanCatalogue, name: string) => void }
+
+function PlanCard({ plan, features, open, onToggle, onSaved }: PlanCardProps) {
+  const initial = editable(plan)
   const [draft, setDraft] = useState(initial)
   const set = (changes: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...changes }))
   const changedLimits = Object.entries(draft.limits).filter(([key, value]) => value !== plan.limits[key])
   const lowered = features.filter(({ key }) => CUTTING_LIMITS.includes(key) && limitCount(draft.limits[key]) < limitCount(plan.limits[key]))
   const [asking, setAsking] = useState(false)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
+  const annual = (value: string) => value === '' ? 'none' : peso(value)
+  const prices = [
+    draft.price_monthly !== initial.price_monthly && `Monthly price: from ${peso(initial.price_monthly)} to ${peso(draft.price_monthly)}`,
+    draft.price_annual !== initial.price_annual && `Annual price: from ${annual(initial.price_annual)} to ${annual(draft.price_annual)}`,
+  ].filter((line): line is string => !!line)
+  const withdrawn = plan.is_public && plan.is_active && !(draft.is_public && draft.is_active)
   const save = useMutation({
     // Only what changed, so a page left open does not put back values saved since.
     mutationFn: () => updatePlan(plan.code, {
@@ -82,14 +93,15 @@ function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: Plan
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (lowered.length > 0) setAsking(true)
+    // These three reach suppliers: what they pay, what they can buy, what they lose.
+    if (lowered.length > 0 || prices.length > 0 || withdrawn) setAsking(true)
     else save.mutate()
   }
   const headingId = `plan-${plan.code}`
 
   return (
     <section aria-labelledby={headingId} className="rounded-lg border border-border">
-      <details>
+      <details open={open} onToggle={(event) => onToggle(event.currentTarget.open)}>
         <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 before:content-['+'] sm:px-5 [[open]>&]:before:content-['−']">
           <h2 id={headingId} className="text-lg font-semibold">{plan.name}</h2>
           <span className="mr-auto text-sm tabular-nums">{peso(plan.price_monthly)} per month</span>
@@ -138,17 +150,30 @@ function PlanCard({ plan, features, onSaved }: { plan: AdminPlan; features: Plan
             ))}
           </fieldset>
           <FormAlert error={save.isError ? withFieldMessage(save.error) : null} />
-          <div><Button type="submit" size="lg" className="h-11" disabled={save.isPending}>{save.isPending ? 'Saving…' : `Save ${plan.name}`}</Button></div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" size="lg" className="h-11" disabled={save.isPending || !dirty}>{save.isPending ? 'Saving…' : `Save ${plan.name}`}</Button>
+            {!dirty && <p className="text-sm text-muted-foreground">No changes to save.</p>}
+          </div>
         </form>
       </details>
       <ConfirmDialog
         open={asking}
-        title={`Lower the limits of ${plan.name}?`}
+        isSafe={lowered.length === 0 && !withdrawn}
+        title={lowered.length > 0 ? `Lower the limits of ${plan.name}?` : withdrawn ? `Stop offering ${plan.name}?` : `Change the price of ${plan.name}?`}
         description={<>
-          {lowered.map(({ key, name }) => <span key={key} className="block font-medium text-foreground">{name}: from {plan.limits[key]} to {draft.limits[key]}</span>)}
-          Every business on this plan is affected. Photos and service areas over the new limits are hidden from customers right away, and editors over the new team size can only view. Nothing is deleted, and all of it comes back if you raise the limit.
+          {prices.length > 0 && (
+            <span className="mb-3 block">
+              {prices.map((line) => <span key={line} className="block font-medium text-foreground">{line}</span>)}
+              Businesses that buy the plan from now on pay the new price. Those on it now keep their price when they renew.
+            </span>
+          )}
+          {withdrawn && <span className="mb-3 block">Suppliers can no longer choose this plan. Businesses on it keep it until their period ends and cannot renew it.</span>}
+          {lowered.length > 0 && <>
+            {lowered.map(({ key, name }) => <span key={key} className="block font-medium text-foreground">{name}: from {plan.limits[key]} to {draft.limits[key]}</span>)}
+            Every business on this plan is affected. Photos and service areas over the new limits are hidden from customers right away, and editors over the new team size can only view. Nothing is deleted, and all of it comes back if you raise the limit.
+          </>}
         </>}
-        confirmLabel="Lower and save"
+        confirmLabel={lowered.length > 0 ? 'Lower and save' : withdrawn ? 'Stop offering' : 'Change the price'}
         onConfirm={() => { setAsking(false); save.mutate() }}
         onClose={() => setAsking(false)}
       />
@@ -188,15 +213,15 @@ export function AdminPlansPage() {
   usePageTitle('Plans')
   const client = useQueryClient()
   const query = useQuery({ queryKey: adminPlansKey, queryFn: getPlans })
-  const [done, setDone] = useState('')
+  // Kept here, because a saved plan gets a new form and must stay open.
+  const [open, setOpen] = useState<Record<string, boolean>>({})
   const saved = (message: string) => (data: PlanCatalogue) => {
     client.setQueryData(adminPlansKey, data)
-    setDone(message)
+    toast(message)
   }
 
   return (
     <AdminPage title="Plans" intro="Open a plan to change its price and limits.">
-      <Notice>{done}</Notice>
       {query.isPending && <SkeletonCards label="Loading plans…" action={false} lines={1} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data && (
@@ -204,7 +229,8 @@ export function AdminPlansPage() {
           <div className="grid gap-3">
             {query.data.plans.map((plan) => (
               // Keyed by the saved values, so the form shows what the server stored after a save.
-              <PlanCard key={`${plan.code}:${JSON.stringify(plan)}`} plan={plan} features={query.data.features} onSaved={(data, name) => saved(`${name} saved.`)(data)} />
+              <PlanCard key={`${plan.code}:${JSON.stringify(editable(plan))}`} plan={plan} features={query.data.features}
+                open={!!open[plan.code]} onToggle={(value) => setOpen((current) => ({ ...current, [plan.code]: value }))} onSaved={(data, name) => saved(`${name} saved.`)(data)} />
             ))}
           </div>
           <PaymentsSetup key={JSON.stringify(query.data.settings)} settings={query.data.settings} onSaved={saved('Payments setup saved.')} />

@@ -4,7 +4,7 @@ import { Link } from '@inertiajs/react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { Loading, SkeletonTable, SkeletonText, Updating } from '@/components/skeletons'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
@@ -13,16 +13,17 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
-import { useSearchParams } from '@/hooks/use-search-params'
 import { isFirstLoad } from '@/lib/keep-previous'
 import { toApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
 import { publicationReviewUrl } from '@/lib/admin/review-api'
 import { reviewRequestsKey } from '@/lib/admin/review-requests-api'
 import { adminUsersKey, changeUserStatus, getUser, listUsers, USER_ROLE_LABEL, type AdminUser, type AdminUserDetail } from '@/lib/admin/users-api'
+import { useListParams } from '@/lib/admin/use-list-params'
+import { toast } from '@/lib/toast'
 
 const COLUMNS = [{ label: 'Name' }, { label: 'Role' }, { label: 'Status' }, { label: 'Joined' }, { label: 'Last sign-in' }, { label: 'Actions', srOnly: true }]
-const NO_FILTERS = { q: '', role: '', status: '', page: 1 }
+const NO_FILTERS = { q: '', role: '', status: '' }
 const roles = (user: AdminUser) => user.roles.map((role) => USER_ROLE_LABEL[role] ?? role).join(', ') || '—'
 const statusLabel = (status: AdminUser['status']) => (status === 'deactivated' ? 'Deleted by user' : humanize(status))
 /** Lists mask personal data (UI_UX_GUIDELINES §12); the audited View dialog shows the full address. */
@@ -90,27 +91,25 @@ export function AdminUsersPage() {
   usePageTitle('Users')
   const client = useQueryClient()
   // "?q=" comes from a review request (O-05).
-  const [params] = useSearchParams()
-  const [text, setText] = useState(params.get('q') ?? '')
-  const [filters, setFilters] = useState({ ...NO_FILTERS, q: params.get('q') ?? '' })
+  const { params, page, change: changeParams, filter } = useListParams()
+  const filters = { q: params.get('q') ?? '', role: params.get('role') ?? '', status: params.get('status') ?? '', page }
+  const [text, setText] = useState(filters.q)
   const [selected, setSelected] = useState<AdminUser | null>(null)
   // Fixed when the dialog opens: a refresh after a conflict must not turn "Suspend" into "Reinstate".
   const [deciding, setDeciding] = useState<'suspend' | 'reinstate' | null>(null)
-  const [done, setDone] = useState('')
   const query = useQuery({ queryKey: [...adminUsersKey, filters], queryFn: () => listUsers(filters), placeholderData: keepPreviousData })
   // Each opening is recorded in the audit log, so it is not repeated in the background.
   const details = useQuery({
     queryKey: [...adminUsersKey, 'detail', selected?.id], queryFn: () => getUser(selected!.id), enabled: !!selected,
     staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false,
   })
-  const filter = (next: Partial<typeof NO_FILTERS>) => { setFilters((current) => ({ ...current, page: 1, ...next })); setDone('') }
   const filtered = !!(filters.q || filters.role || filters.status)
   const user = details.data
   const suspending = deciding === 'suspend'
   const change = useMutation({
     mutationFn: (reason: string) => changeUserStatus(user!.id, deciding!, reason),
     onSuccess: (updated) => {
-      setDone(`${updated.name} is ${updated.status === 'suspended' ? 'suspended' : 'active again'}.`)
+      toast(`${updated.name} is ${updated.status === 'suspended' ? 'suspended' : 'active again'}.`)
       setDeciding(null)
       setSelected(null)
     },
@@ -123,8 +122,8 @@ export function AdminUsersPage() {
 
   return (
     <AdminPage title="Users" intro="Customer, supplier and admin accounts. Opening an account is recorded in the audit log.">
-      <FilterBar>
-        <form role="search" className="grid gap-1.5 sm:w-80" onSubmit={(event) => { event.preventDefault(); filter({ q: text.trim() }) }}>
+      <FilterBar className="grid-cols-2">
+        <form role="search" className="col-span-2 grid gap-1.5 sm:w-80" onSubmit={(event) => { event.preventDefault(); filter({ q: text.trim() }) }}>
           <label htmlFor="user-search" className="text-sm font-medium">Name or email</label>
           <div className="flex gap-2">
             <Input id="user-search" type="search" maxLength={100} className="h-11" value={text} onChange={(event) => setText(event.target.value)} />
@@ -144,12 +143,11 @@ export function AdminUsersPage() {
           </select>
         </FilterField>
       </FilterBar>
-      <Notice>{done}</Notice>
       {isFirstLoad(query) && <SkeletonTable label="Loading users…" columns={COLUMNS} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {!query.isPlaceholderData && query.data?.data.length === 0 && (
         filtered
-          ? <EmptyState action={<Button variant="outline" onClick={() => { setText(''); filter(NO_FILTERS) }}>Clear filters</Button>}>No users match these filters.</EmptyState>
+          ? <EmptyState action={<Button variant="outline" className="h-11" onClick={() => { setText(''); filter(NO_FILTERS) }}>Clear filters</Button>}>No users match these filters.</EmptyState>
           : <EmptyState>No users yet.</EmptyState>
       )}
       {query.data && query.data.data.length > 0 && (
@@ -168,7 +166,7 @@ export function AdminUsersPage() {
           </DataTable>
         </Updating>
       )}
-      {query.data && <Pagination meta={query.data.meta} page={filters.page} noun={['user', 'users']} onPage={(page) => filter({ page })} />}
+      {query.data && <Pagination meta={query.data.meta} page={page} noun={['user', 'users']} onPage={(next) => changeParams({ page: String(next) })} />}
 
       <Dialog open={!!selected && !deciding} onOpenChange={(open) => { if (!open) setSelected(null) }}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">

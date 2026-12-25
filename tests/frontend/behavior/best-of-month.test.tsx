@@ -1,9 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as rankingApi from '@/lib/admin/monthly-ranking-api'
 import { AdminBestOfMonthPage } from '@/pages/admin/best-of-month'
 import { BestOfMonthPage } from '@/pages/public/best-of-month'
+import { Toaster } from '@/components/ui/toaster'
+import { dismissToast } from '@/lib/toast'
 import { renderWithQueryClient } from '../support/render-with-providers'
 
 vi.mock('@/lib/admin/monthly-ranking-api', async (importOriginal) => ({
@@ -34,6 +36,8 @@ const published: rankingApi.MonthlyRanking = {
 
 describe('Admin Best of the month', () => {
   beforeEach(() => {
+    dismissToast()
+    render(<Toaster />)
     api.getMonthlyRanking.mockReset().mockResolvedValue(draft)
     api.leaveOut.mockReset().mockResolvedValue({ ...draft, entries: [{ ...entries[1], rank: 1 }], excluded: [{ id: entries[0].id, caption: 'Garden wedding', supplier: 'Lens Studio' }] })
     api.restoreWork.mockReset().mockResolvedValue(draft)
@@ -56,7 +60,7 @@ describe('Admin Best of the month', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Leave out' }))
     expect(api.leaveOut).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), entries[0].id, 'Not their own photo')
     const left = (await screen.findByRole('heading', { name: 'Left out' })).closest('section')!
-    await user.click(within(left).getByRole('button', { name: 'Restore' }))
+    await user.click(within(left).getByRole('button', { name: 'Restore work by Lens Studio' }))
     expect(api.restoreWork).toHaveBeenCalledWith(expect.any(String), entries[0].id)
   })
 
@@ -77,6 +81,10 @@ describe('Admin Best of the month', () => {
     renderWithQueryClient(<AdminBestOfMonthPage />)
     expect(screen.queryByRole('link', { name: 'Share on Facebook' })).toBeNull()
     await user.click(await screen.findByRole('button', { name: 'Publish' }))
+    const publish = await screen.findByRole('dialog', { name: 'Publish Best of November 2026?' })
+    expect(publish).toHaveTextContent('Every supplier on it is told.')
+    expect(api.publishRanking).not.toHaveBeenCalled()
+    await user.click(within(publish).getByRole('button', { name: 'Publish' }))
     expect(api.publishRanking).toHaveBeenCalledWith(expect.any(String))
     // The recap kit is built from the published list, so it loads again.
     await waitFor(() => expect(api.getMonthlyRecap).toHaveBeenCalledTimes(2))
@@ -88,7 +96,7 @@ describe('Admin Best of the month', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await user.click(screen.getByRole('button', { name: 'Copy link' }))
     expect(writeText).toHaveBeenCalledWith(`${url}?ref=share-bestof`)
-    expect(await screen.findByRole('status')).toHaveTextContent('Link copied')
+    expect(await screen.findByText('Link copied')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Unpublish' }))
     const dialog = await screen.findByRole('dialog', { name: 'Unpublish this month' })
@@ -122,7 +130,18 @@ describe('Admin Best of the month', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await user.click(within(recap).getByRole('button', { name: 'Copy caption' }))
     expect(writeText).toHaveBeenCalledWith(caption)
-    expect(await within(recap).findByRole('status')).toHaveTextContent('Caption copied')
+    expect(await screen.findByText('Caption copied')).toBeInTheDocument()
+  })
+
+  it('keeps the month in the URL and ignores an emptied field', async () => {
+    renderWithQueryClient(<AdminBestOfMonthPage />)
+    const month = await screen.findByLabelText('Month')
+    fireEvent.change(month, { target: { value: '2026-05' } })
+    await waitFor(() => expect(api.getMonthlyRanking).toHaveBeenLastCalledWith('2026-05'))
+    expect(window.location.search).toBe('?month=2026-05')
+    fireEvent.change(month, { target: { value: '' } })
+    expect(api.getMonthlyRanking).toHaveBeenLastCalledWith('2026-05')
+    expect(await screen.findByRole('list', { name: 'Best of November 2026 ranking' })).toBeInTheDocument()
   })
 
   it('cannot publish a month that has not ended', async () => {

@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { CloseIcon, MenuIcon } from 'dafyn'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { MeStatus } from '@/components/auth/me-status'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { Button } from '@/components/ui/button'
@@ -26,8 +26,12 @@ type Props = {
 
 function NavLinks({ nav, counts = {}, onNavigate }: Pick<Props, 'nav' | 'counts'> & { onNavigate?: () => void }) {
   const { pathname } = usePageUrl()
+  // The menu is longer than most screens: keep the current page in sight, also when more items come with the permissions.
+  const current = useRef<HTMLAnchorElement>(null)
+  const size = nav.reduce((total, group) => total + group.items.length, 0)
+  useEffect(() => { current.current?.scrollIntoView?.({ block: 'nearest' }) }, [pathname, size])
   return (
-    <div className="grid gap-5 p-3">
+    <div className="grid gap-4 p-3">
       {nav.map((group, index) => (
         <div key={group.label ?? index}>
           {group.label && <p className="px-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground">{group.label}</p>}
@@ -38,12 +42,13 @@ function NavLinks({ nav, counts = {}, onNavigate }: Pick<Props, 'nav' | 'counts'
               return (
                 <li key={to}>
                   <Link
+                    ref={isActive ? current : undefined}
                     href={to}
                     onClick={onNavigate}
                     aria-current={isActive ? 'page' : undefined}
                     aria-label={count ? `${label}, ${count} waiting` : undefined}
                     className={cn(
-                      'flex min-h-11 items-center gap-3 rounded-md border-l-2 px-3 text-sm transition-colors lg:min-h-10',
+                      'flex min-h-11 items-center gap-3 rounded-md border-l-2 px-3 text-sm transition-colors lg:min-h-9',
                       isActive
                         ? 'border-primary bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
                         : 'border-transparent text-sidebar-foreground hover:bg-sidebar-accent',
@@ -101,6 +106,7 @@ export function DashboardShell({ area, homeTo, signInPath, nav, counts, children
                     </DialogClose>
                   </div>
                   <nav aria-label={area}><NavLinks nav={nav} counts={counts} onNavigate={() => setMenuOpen(false)} /></nav>
+                  <Link href="/" className="mx-3 mb-3 flex min-h-11 items-center rounded-md border-t border-border px-3 text-sm font-medium md:hidden">View site</Link>
                 </DialogPrimitive.Content>
               </DialogPortal>
             </Dialog>

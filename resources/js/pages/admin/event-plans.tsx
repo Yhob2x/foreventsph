@@ -1,17 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
-import { controlClass, rowButtonClass } from '@/components/admin/control-class'
+import { AdminPage } from '@/components/admin/admin-page'
+import { rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
-import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
+import { StatusChips } from '@/components/admin/status-chips'
 import { FormAlert } from '@/components/auth/form-alert'
 import { PlanContentView } from '@/components/event-plans/plan-content-view'
 import { SkeletonPanel, SkeletonTable, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
-import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { AUDIT_ACTION_LABEL } from '@/lib/admin/audit-actions'
 import {
@@ -20,8 +20,10 @@ import {
 } from '@/lib/admin/event-plans-api'
 import { formatDateTime, humanize } from '@/lib/admin/format'
 import { adminReportsKey } from '@/lib/admin/reports-api'
+import { leaveQueue, nextInQueue, useListParams } from '@/lib/admin/use-list-params'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { isFirstLoad } from '@/lib/keep-previous'
+import { toast } from '@/lib/toast'
 
 const STATUS_LABEL: Record<EventPlanStatus, string> = {
   pending: 'Waiting for review', published: 'Published', unlisted: 'Unlisted', hidden: 'Hidden', reported: 'Reported', rejected: 'Rejected',
@@ -122,21 +124,23 @@ function Review({ data, busy, onDecide }: { data: AdminEventPlanDetail; busy: bo
 export function AdminEventPlansPage() {
   usePageTitle('Event plans')
   const client = useQueryClient()
-  const [params, setParams] = useSearchParams()
+  const { params, page, change, filter } = useListParams()
   const status = eventPlanStatuses.find((value) => value === params.get('status')) ?? 'published'
-  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
   const selected = params.get('open')
-  const [done, setDone] = useState('')
   const [pending, setPending] = useState<{ id: string; title: string; version: number; decision: EventPlanDecision } | null>(null)
   // The key of the waiting list is the one of useAdminQueues, so the data is shared.
-  const query = useQuery({ queryKey: [...adminEventPlansKey, 'list', status, page], queryFn: () => listAdminEventPlans(status, page), placeholderData: keepPreviousData })
+  const listKey = [...adminEventPlansKey, 'list', status, page]
+  const query = useQuery({ queryKey: listKey, queryFn: () => listAdminEventPlans(status, page), placeholderData: keepPreviousData })
   const detail = useQuery({ queryKey: [...adminEventPlansKey, 'detail', selected], queryFn: () => getAdminEventPlan(selected!), enabled: !!selected })
   const decide = useMutation({
-    mutationFn: ({ id, decision, version, reason }: { id: string; decision: EventPlanDecision; version: number; reason: string }) =>
+    mutationFn: ({ id, decision, version, reason }: { id: string; title: string; decision: EventPlanDecision; version: number; reason: string }) =>
       decideEventPlan(id, decision, reason, decision === 'approve' || decision === 'reject' ? version : undefined),
-    onSuccess: (_, { decision }) => {
+    onSuccess: (_, { id, title, decision }) => {
       setPending(null)
-      setDone(DECISION[decision].done)
+      // Working through the waiting plans: go on with the next one. Suspending or allowing an account is not about this plan.
+      const queue = status === 'pending' && !decision.endsWith('publishing') ? leaveQueue<{ id: string; title: string }>(client, listKey, id) : null
+      if (queue) change(queue.next ? { open: queue.next.id } : { open: '', page: '' }, { replace: true })
+      toast(`${decision.endsWith('publishing') ? '' : `${title}: `}${DECISION[decision].done}${queue ? nextInQueue(queue.next?.title, queue.left) : ''}`)
     },
     // Also after a refusal: a newer version or another admin's decision must show before the next one.
     onSettled: () => {
@@ -144,42 +148,28 @@ export function AdminEventPlansPage() {
       void client.invalidateQueries({ queryKey: adminReportsKey })
     },
   })
-  /** Opening a plan or a page adds a history entry, so Back works; a filter replaces it and starts at page 1. */
-  const go = (changes: Record<string, string>, options?: { replace: boolean }) => {
-    const next = new URLSearchParams(params)
-    Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)))
-    setParams(next, options)
-    setDone('')
-  }
   const counts = query.data?.counts
 
   return (
     <AdminPage
       title="Event plans"
       intro="Plans go live without your approval. Check the newest here, and hide what should not be shared. A plan you hid waits for you before it can come back."
-      actions={selected && <Button variant="outline" className="h-11" onClick={() => go({ open: '' })}>Back to list</Button>}
+      actions={selected && <Button variant="outline" className="h-11" onClick={() => change({ open: '' })}>Back to list</Button>}
     >
-      <Notice>{done}</Notice>
       {selected ? (
         <>
           {detail.isPending && <SkeletonPanel label="Loading the plan…" lines={10} />}
           {detail.isError && <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />}
           {detail.data && <Review key={detail.data.id} data={detail.data} busy={decide.isPending} onDecide={(decision) => {
             decide.reset()
-            setDone('')
             setPending({ id: detail.data.id, title: detail.data.content.title, version: detail.data.version.number, decision })
           }} />}
         </>
       ) : (
         <>
-          <FilterBar>
-            <FilterField label="Status">
-              <select value={status} onChange={(event) => go({ status: event.target.value, page: '' }, { replace: true })} className={controlClass}>
-                {eventPlanStatuses.map((value) => <option key={value} value={value}>{STATUS_LABEL[value]}{(value === 'pending' || value === 'reported') && counts ? ` (${counts[value]})` : ''}</option>)}
-              </select>
-            </FilterField>
-          </FilterBar>
-          {status !== 'pending' && !!counts?.pending && <p className="flex flex-wrap items-center gap-x-4 text-sm font-medium">{counts.pending === 1 ? '1 plan waits' : `${counts.pending} plans wait`} for your review.<Button variant="outline" className="h-11" onClick={() => go({ status: 'pending', page: '' })}>Show waiting</Button></p>}
+          <StatusChips label="Status" value={status} onChange={(value) => filter({ status: value })}
+            options={eventPlanStatuses.map((value) => [value, `${STATUS_LABEL[value]}${(value === 'pending' || value === 'reported') && counts ? ` (${counts[value]})` : ''}`] as const)} />
+          {status !== 'pending' && !!counts?.pending && <p className="flex flex-wrap items-center gap-x-4 text-sm font-medium">{counts.pending === 1 ? '1 plan waits' : `${counts.pending} plans wait`} for your review.<Button variant="outline" className="h-11" onClick={() => change({ status: 'pending', page: '' })}>Show waiting</Button></p>}
           {isFirstLoad(query) && !query.isError && <SkeletonTable label="Loading event plans…" columns={COLUMNS} />}
           {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
           {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{EMPTY[status]}</EmptyState>}
@@ -194,13 +184,13 @@ export function AdminEventPlansPage() {
                     <Cell label="Views" align="right">{plan.views.toLocaleString('en-PH')}</Cell>
                     <Cell label="Copies" align="right">{plan.copies.toLocaleString('en-PH')}</Cell>
                     <Cell label="Open reports" align="right">{plan.open_reports}</Cell>
-                    <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-label={`Open ${plan.title}`} onClick={() => go({ open: plan.id })}>Open</Button></ActionsCell>
+                    <ActionsCell><Button size="sm" variant="outline" className={rowButtonClass} aria-label={`Open ${plan.title}`} onClick={() => change({ open: plan.id })}>Open</Button></ActionsCell>
                   </Row>
                 ))}
               </DataTable>
             </Updating>
           )}
-          {query.data && <Pagination meta={query.data.meta} page={page} noun={['plan', 'plans']} onPage={(next) => go({ page: String(next) })} />}
+          {query.data && <Pagination meta={query.data.meta} page={page} noun={['plan', 'plans']} onPage={(next) => change({ page: String(next) })} />}
         </>
       )}
       <ReasonDialog
