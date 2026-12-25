@@ -14,6 +14,7 @@ import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount } from '@/lib/format/price'
 import { isFirstLoad } from '@/lib/keep-previous'
 import { fullPackagesKey, listFullPackages, type FullPackageFilters } from '@/lib/public/full-packages'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { cn } from '@/lib/utils'
 
 /** Filters from the address. A value the API would refuse is ignored, so a bad link never breaks the page. */
 function filtersFrom(params: URLSearchParams): FullPackageFilters {
@@ -69,6 +70,7 @@ export function FullPackagesPage() {
   }
   const total = query.data?.meta.total ?? 0
   const lastPage = query.data?.meta.last_page ?? 1
+  const nothingYet = !filtered && !query.isPlaceholderData && query.data?.meta.total === 0
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-10 sm:px-6 lg:px-8">
@@ -78,7 +80,7 @@ export function FullPackagesPage() {
         <p className="mt-2 text-sm text-muted-foreground">Already planning? Open Budget in <Link href="/account/plans" className="font-semibold text-brand-strong underline">your plan</Link> to compare it with a package.</p>
       </div>
 
-      <form ref={form} role="search" aria-label="Full packages" onSubmit={(event) => { event.preventDefault(); apply() }} className="mt-8 grid grid-cols-2 items-end gap-4 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+      <form ref={form} role="search" aria-label="Full packages" onSubmit={(event) => { event.preventDefault(); apply() }} className={cn('mt-8 grid grid-cols-2 items-end gap-4 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]', nothingYet && 'hidden')}>
         <label className={labelClass}>Event type
           <select name="event_type" value={filters.event_type ?? ''} onChange={(event) => apply({ event_type: event.target.value })} className={fieldClass}>
             <option value="">{events.isPending ? 'Loading…' : 'Any event'}</option>
