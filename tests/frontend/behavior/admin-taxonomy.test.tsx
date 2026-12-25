@@ -171,6 +171,12 @@ describe('admin categories', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add category' }))
     const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'photography')
+    await user.click(within(dialog).getByRole('button', { name: 'Add category' }))
+    expect(await within(dialog).findByText('“photography” is already in the list.')).toBeInTheDocument()
+    expect(tx.createTaxonomy).not.toHaveBeenCalled()
+
+    await user.clear(within(dialog).getByLabelText('Name'))
     await user.type(within(dialog).getByLabelText('Name'), 'Photo Booths')
     await user.type(within(dialog).getByLabelText('URL name (optional)'), 'photography')
     await user.click(within(dialog).getByRole('button', { name: 'Add category' }))

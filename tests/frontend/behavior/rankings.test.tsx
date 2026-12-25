@@ -6,6 +6,8 @@ import * as rankingsApi from '@/lib/supplier/rankings-api'
 import type { RankingEntry, RankingListSummary } from '@/lib/public/rankings'
 import { RankingPage } from '@/pages/public/ranking'
 import { RankingsPage } from '@/pages/public/rankings'
+import { Toaster } from '@/components/ui/toaster'
+import { dismissToast } from '@/lib/toast'
 import { renderWithQueryClient } from '../support/render-with-providers'
 
 vi.mock('@/lib/supplier/rankings-api', async (importOriginal) => ({
@@ -114,6 +116,11 @@ vi.mock('@/lib/admin/messages-api', async (importOriginal) => ({
 }))
 
 describe('Admin rankings review', () => {
+  beforeEach(() => {
+    dismissToast()
+    render(<Toaster />)
+  })
+
   it('lists flags and exclusions, and leaves a business out with a reason', async () => {
     const admin = vi.mocked(await import('@/lib/admin/rankings-api'))
     const { AdminRankingsPage } = await import('@/pages/admin/rankings')
@@ -122,14 +129,14 @@ describe('Admin rankings review', () => {
     admin.excludeFromRankings.mockResolvedValue({ flags: [], excluded: [{ ...lens, excluded_at: '2027-01-20T00:00:00Z', reason: 'Confirmed fake accounts' }] })
     const user = userEvent.setup()
     renderWithQueryClient(<AdminRankingsPage />)
-    expect(await screen.findByText(/Week of 2027-01-18: 15 counted, previous weekly average 1/)).toBeInTheDocument()
+    expect(await screen.findByText(/Week of 18 Jan 2027: 15 counted, previous weekly average 1/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Leave out Lens Studio' }))
     const dialog = await screen.findByRole('dialog', { name: 'Leave out of rankings' })
     await user.type(within(dialog).getByLabelText('Reason'), 'Confirmed fake accounts')
     await user.click(within(dialog).getByRole('button', { name: 'Leave out' }))
     expect(admin.excludeFromRankings).toHaveBeenCalledWith('lens-studio', 'Confirmed fake accounts')
     expect(await screen.findByText('Lens Studio is left out of rankings.')).toBeInTheDocument()
-    expect(screen.getByText('Confirmed fake accounts')).toBeInTheDocument()
+    expect(screen.getByText('Confirmed fake accounts · Since 20 Jan 2027')).toBeInTheDocument()
 
     // Restore asks for its own reason.
     admin.restoreToRankings.mockResolvedValue({ flags: [], excluded: [] })
@@ -149,7 +156,7 @@ describe('Admin rankings review', () => {
     admin.excludeFromRankings.mockReset().mockResolvedValue({ flags: [], excluded: [] })
     const user = userEvent.setup()
     renderWithQueryClient(<AdminRankingsPage />)
-    expect(screen.getByRole('button', { name: 'Leave out' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Leave out' })).toBeDisabled()
     await user.type(screen.getByLabelText('Find business'), 'Bloom')
     await user.click(await screen.findByRole('button', { name: /Bloom Florals/ }))
     await user.click(screen.getByRole('button', { name: 'Leave out' }))

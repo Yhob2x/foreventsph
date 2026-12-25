@@ -20,6 +20,7 @@ import {
   type AdminEventType,
   type TaxonomyKind,
 } from '@/lib/taxonomy/api'
+import { toast } from '@/lib/toast'
 
 const optionalText = (max: number, message: string) => z.string().trim().max(max, message)
 
@@ -88,7 +89,8 @@ export function TaxonomyFormDialog({ kind, noun, item, open, onOpenChange }: Pro
         ? updateTaxonomy(kind, item.slug, payload)
         : createTaxonomy(kind, { ...payload, slug: values.slug || null })
     },
-    onSuccess: () => {
+    onSuccess: (_, values) => {
+      toast(item ? `${values.name} saved.` : `${values.name} added.`)
       void queryClient.invalidateQueries({ queryKey: adminTaxonomyKey(kind) })
       onOpenChange(false)
     },
@@ -116,6 +118,9 @@ export function TaxonomyFormDialog({ kind, noun, item, open, onOpenChange }: Pro
           className="grid gap-5"
           onSubmit={handleSubmit((values) => {
             setFormError(null)
+            // The API gives a second one a new URL name, and customers would see the same name twice.
+            const taken = queryClient.getQueryData<Item[]>(adminTaxonomyKey(kind))?.some((other) => other.slug !== item?.slug && other.name.toLowerCase() === values.name.toLowerCase())
+            if (taken) return setError('name', { message: `“${values.name}” is already in the list.` }, { shouldFocus: true })
             mutation.mutate(values)
           })}
         >

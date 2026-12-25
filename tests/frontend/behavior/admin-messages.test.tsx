@@ -1,10 +1,12 @@
-import { screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as messagesApi from '@/lib/admin/messages-api'
 import { listCategories, listLocations } from '@/lib/taxonomy/public'
+import { Toaster } from '@/components/ui/toaster'
+import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -26,6 +28,8 @@ async function fill(user: ReturnType<typeof userEvent.setup>, audience: string) 
 
 describe('Admin Message suppliers', () => {
   beforeEach(() => {
+    dismissToast()
+    render(<Toaster />)
     vi.mocked(authApi.fetchMe).mockReset().mockResolvedValue(admin)
     api.searchSuppliers.mockReset().mockResolvedValue([])
     api.countRecipients.mockReset().mockResolvedValue(3)
@@ -40,7 +44,7 @@ describe('Admin Message suppliers', () => {
     await fill(user, 'Verified')
 
     await user.click(screen.getByRole('button', { name: 'Send' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('This will email 3 people.')
+    expect(await screen.findByText('This will email 3 people.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirm send' })).toHaveFocus()
     expect(api.countRecipients).toHaveBeenCalledWith({ audience: 'verified', supplier: undefined, category: undefined, location: undefined })
     expect(api.sendSupplierMessage).not.toHaveBeenCalled()
@@ -59,7 +63,7 @@ describe('Admin Message suppliers', () => {
     await user.selectOptions(screen.getByLabelText('Area'), 'kabankalan-city')
 
     await user.click(screen.getByRole('button', { name: 'Send' }))
-    await screen.findByRole('status')
+    await screen.findByText('This will email 3 people.')
     expect(api.countRecipients).toHaveBeenCalledWith({ audience: 'all', supplier: undefined, category: 'photography', location: 'kabankalan-city' })
     await user.click(screen.getByRole('button', { name: 'Confirm send' }))
     await waitFor(() => expect(api.sendSupplierMessage).toHaveBeenCalledWith(expect.objectContaining({ category: 'photography', location: 'kabankalan-city' })))

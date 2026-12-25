@@ -77,7 +77,7 @@ export function AdminLoginPage() {
           {...register('password')}
         />
         <SubmitButton pending={mutation.isPending} label="Sign in" pendingLabel="Signing in…" />
-        <Link href="/forgot-password" className="text-sm text-brand-strong underline underline-offset-4">
+        <Link href="/forgot-password" className="inline-flex min-h-11 items-center justify-self-start text-sm text-brand-strong underline underline-offset-4">
           Forgot password?
         </Link>
       </form>

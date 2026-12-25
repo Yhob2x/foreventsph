@@ -4,13 +4,12 @@ import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader, type Column } from '@/components/admin/data-table'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
-import { EmptyState, Notice } from '@/components/admin/list-states'
-import { useSearchParams } from '@/hooks/use-search-params'
+import { EmptyState } from '@/components/admin/list-states'
+import { QueueSearch } from '@/components/admin/queue-search'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SkeletonTable, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import {
@@ -21,6 +20,8 @@ import {
   type LocationFilters,
   type LocationType,
 } from '@/lib/taxonomy/api'
+import { useListParams } from '@/lib/admin/use-list-params'
+import { toast } from '@/lib/toast'
 
 const TYPE_LABEL: Record<LocationType, string> = {
   region: 'Region',
@@ -42,7 +43,7 @@ const FIRST_PLACES = 20
 
 export function AdminLocationsPage() {
   usePageTitle('Locations')
-  const [params, setParams] = useSearchParams()
+  const { params, filter } = useListParams()
   const queryClient = useQueryClient()
 
   const filters: LocationFilters = {
@@ -60,19 +61,17 @@ export function AdminLocationsPage() {
   const toggle = useMutation({
     mutationFn: (location: AdminLocation) => updateAdminLocation(location.slug, { is_active: !location.is_active }),
     onSuccess: (_, location) => {
-      setDone(`${location.name} ${location.is_active ? 'deactivated' : 'activated'}.`)
+      toast(`${location.name} ${location.is_active ? 'deactivated' : 'activated'}.`)
       void queryClient.invalidateQueries({ queryKey: adminTaxonomyKey('locations') })
     },
   })
   const [hiding, setHiding] = useState<AdminLocation | null>(null)
   const offline = hiding?.offline_if_hidden_count ?? 0
-  const [done, setDone] = useState('')
   // About 60 places as stacked cards made the phone page 15,000 px tall; a search or filter still covers them all.
   const [showAll, setShowAll] = useState(false)
   const saving = (location: AdminLocation) => toggle.isPending && toggle.variables?.slug === location.slug
   // Hiding a place suppliers serve takes it out of search, so ask first.
   const onToggle = (location: AdminLocation) => {
-    setDone('')
     if (location.is_active && location.supplier_count > 0) setHiding(location)
     else toggle.mutate(location)
   }
@@ -81,54 +80,36 @@ export function AdminLocationsPage() {
   const loading = query.isPending || (query.isPlaceholderData && places.length === 0)
   const activeCount = places.filter((location) => location.is_active).length
 
-  const setFilter = (key: string, value: string) => {
-    const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    setParams(next, { replace: true })
-  }
-  // A new key empties the search field, which keeps its own text while typing.
-  const [formKey, setFormKey] = useState(0)
-  const clearFilters = () => {
-    setParams({}, { replace: true })
-    setFormKey(formKey + 1)
-  }
-
   return (
     <AdminPage
       title="Locations"
       intro="Places come from the official PSGC list for Negros. Activate a place to let customers search it and suppliers list it as a service area."
     >
-      <form key={formKey} role="search" onSubmit={(event) => event.preventDefault()}>
-        <FilterBar>
-          <FilterField label="Search by name">
-            <Input type="search" className="h-11" defaultValue={filters.q} onChange={(event) => setFilter('q', event.target.value.trim())} />
-          </FilterField>
-          <FilterField label="Type">
-            <select className={controlClass} value={filters.type ?? ''} onChange={(event) => setFilter('type', event.target.value)}>
-              <option value="">All types</option>
-              <option value="province">Province</option>
-              <option value="city">City</option>
-              <option value="municipality">Municipality</option>
-            </select>
-          </FilterField>
-          <FilterField label="Status">
-            <select className={controlClass} value={filters.active ?? ''} onChange={(event) => setFilter('active', event.target.value)}>
-              <option value="">All</option>
-              <option value="1">Active</option>
-              <option value="0">Inactive</option>
-            </select>
-          </FilterField>
-        </FilterBar>
-      </form>
+      <FilterBar className="grid-cols-2">
+        <div className="col-span-2 sm:contents"><FilterField label="Search by name"><QueueSearch value={filters.q ?? ''} onSearch={(text) => filter({ q: text })} /></FilterField></div>
+        <FilterField label="Type">
+          <select className={controlClass} value={filters.type ?? ''} onChange={(event) => filter({ type: event.target.value })}>
+            <option value="">All types</option>
+            <option value="province">Province</option>
+            <option value="city">City</option>
+            <option value="municipality">Municipality</option>
+          </select>
+        </FilterField>
+        <FilterField label="Status">
+          <select className={controlClass} value={filters.active ?? ''} onChange={(event) => filter({ active: event.target.value })}>
+            <option value="">All</option>
+            <option value="1">Active</option>
+            <option value="0">Inactive</option>
+          </select>
+        </FilterField>
+      </FilterBar>
 
-      <Notice>{done}</Notice>
       {toggle.isError && <FormAlert error={toApiError(toggle.error)} />}
       {loading && <SkeletonTable label="Loading locations…" columns={COLUMNS} rows={6} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {!loading && query.data?.length === 0 && (
         params.toString()
-          ? <EmptyState action={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>}>No places match these filters.</EmptyState>
+          ? <EmptyState action={<Button variant="outline" className="h-11" onClick={() => filter({ q: '', type: '', active: '' })}>Clear filters</Button>}>No places match these filters.</EmptyState>
           : <EmptyState>No places are loaded yet. Import the official PSGC list with php artisan locations:import-psgc.</EmptyState>
       )}
 

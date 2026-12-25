@@ -1,9 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as promoApi from '@/lib/admin/promo-api'
 import { AdminPromoTemplatesPage } from '@/pages/admin/promo-templates'
+import { Toaster } from '@/components/ui/toaster'
+import { dismissToast } from '@/lib/toast'
+import { startTestPages } from '../support/inertia'
 import { renderWithQueryClient } from '../support/render-with-providers'
 
 vi.mock('@/lib/admin/promo-api', async (importOriginal) => ({
@@ -42,6 +45,9 @@ const published: promoApi.AdminPromoTemplate = {
 const row = (name: string) => screen.getByRole('row', { name: new RegExp(name) })
 
 beforeEach(() => {
+  dismissToast()
+  render(<Toaster />)
+  startTestPages((url) => ({ component: 'admin/promo-templates', url, props: {} }), '/admin/promo-templates')
   vi.clearAllMocks()
   URL.createObjectURL = vi.fn(() => 'blob:promo')
   URL.revokeObjectURL = vi.fn()
@@ -67,10 +73,20 @@ describe('admin promo templates', () => {
     expect(screen.queryByText('Christmas menu')).not.toBeInTheDocument()
     expect(screen.getByText('Open dates')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Search'), 'zzz')
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await user.click(await screen.findByRole('button', { name: 'Clear filters' }))
     await user.selectOptions(screen.getByLabelText('Access'), 'premium')
     expect(screen.getByText('Christmas menu')).toBeInTheDocument()
     expect(screen.queryByText('Open dates')).not.toBeInTheDocument()
+  })
+
+  it('shows the first 20 templates, and all of them on request', async () => {
+    const user = userEvent.setup()
+    api.listPromoTemplates.mockResolvedValue(Array.from({ length: 25 }, (_, i) => ({ ...draft, id: `t${i}`, name: `Design ${i + 1}` })))
+    renderWithQueryClient(<AdminPromoTemplatesPage />)
+    await screen.findByText('Design 20')
+    expect(screen.queryByText('Design 21')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show all 25 templates' }))
+    expect(screen.getByText('Design 25')).toBeInTheDocument()
   })
 
   it('publishes at once and asks before unpublishing', async () => {

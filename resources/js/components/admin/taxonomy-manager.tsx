@@ -4,7 +4,7 @@ import { AdminPage } from '@/components/admin/admin-page'
 import { rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader, type Column } from '@/components/admin/data-table'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
-import { EmptyState, Notice } from '@/components/admin/list-states'
+import { EmptyState } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { TaxonomyFormDialog } from '@/components/admin/taxonomy-form-dialog'
@@ -22,6 +22,7 @@ import {
   type AdminEventType,
   type TaxonomyKind,
 } from '@/lib/taxonomy/api'
+import { toast } from '@/lib/toast'
 
 type Item = AdminCategory | AdminEventType
 
@@ -41,7 +42,6 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
   const [formOpen, setFormOpen] = useState(false)
   const [deleting, setDeleting] = useState<Item | null>(null)
   const [hiding, setHiding] = useState<Item | null>(null)
-  const [done, setDone] = useState('')
 
   const query = useQuery({
     queryKey: adminTaxonomyKey(kind),
@@ -53,7 +53,7 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
   const toggle = useMutation({
     mutationFn: (item: Item) => updateTaxonomy(kind, item.slug, { is_active: !item.is_active }),
     onSuccess: (_, item) => {
-      setDone(`${item.name} ${item.is_active ? 'deactivated' : 'activated'}.`)
+      toast(`${item.name} ${item.is_active ? 'deactivated' : 'activated'}.`)
     },
     // Also after a refusal: another admin may have changed it already.
     onSettled: () => void invalidate(),
@@ -62,14 +62,16 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
   const saving = (item: Item) => toggle.isPending && toggle.variables?.slug === item.slug
   // Hiding an item suppliers use takes it out of their search results, so ask first.
   const onToggle = (item: Item) => {
-    setDone('')
     if (item.is_active && item.supplier_count > 0) setHiding(item)
     else toggle.mutate(item)
   }
 
   const remove = useMutation({
     mutationFn: (item: Item) => deleteTaxonomy(kind, item.slug),
-    onSuccess: () => setDeleting(null),
+    onSuccess: (_, item) => {
+      setDeleting(null)
+      toast(`${item.name} deleted.`)
+    },
     onSettled: () => void invalidate(),
   })
 
@@ -89,7 +91,6 @@ export function TaxonomyManager({ kind, title, noun, intro, rowAction }: Props) 
         </Button>
       }
     >
-      <Notice>{done}</Notice>
       {toggle.isError && <FormAlert error={toApiError(toggle.error)} />}
       {query.isPending && <SkeletonTable label={`Loading ${title.toLowerCase()}…`} columns={COLUMNS} rows={6} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}

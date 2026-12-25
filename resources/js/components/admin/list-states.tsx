@@ -13,9 +13,10 @@ export function EmptyState({ children, action }: { children: ReactNode; action?:
   )
 }
 
-/** Outcome of the last action. The live region stays mounted so screen readers announce changes. */
-export function Notice({ children }: { children: string }) {
-  return <p role="status" className={children ? 'rounded-lg border border-success/30 bg-success/5 px-4 py-3 text-sm text-success' : 'sr-only'}>{children}</p>
+/** Beside a disabled submit button: what is still missing. */
+export function Needs({ id, items }: { id: string; items: (string | false)[] }) {
+  const missing = items.filter(Boolean)
+  return missing.length > 0 && <p id={id} className="text-sm text-muted-foreground">First {missing.join(' and ')}.</p>
 }
 
 /** Total plus Previous/Next. The buttons show only when there is more than one page. */
@@ -26,9 +27,9 @@ export function Pagination({ meta, page, noun, onPage }: { meta: PageMeta; page:
       <p className="text-muted-foreground tabular-nums">{meta.total.toLocaleString('en-PH')} {meta.total === 1 ? noun[0] : noun[1]}</p>
       {(meta.last_page > 1 || page > 1) && (
         <div className="flex items-center gap-3">
-          <Button variant="outline" className="h-11 md:h-10" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
+          <Button variant="outline" className="h-11" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
           <span className="tabular-nums">Page {page} of {meta.last_page}</span>
-          <Button variant="outline" className="h-11 md:h-10" disabled={page >= meta.last_page} onClick={() => onPage(page + 1)}>Next</Button>
+          <Button variant="outline" className="h-11" disabled={page >= meta.last_page} onClick={() => onPage(page + 1)}>Next</Button>
         </div>
       )}
     </nav>
