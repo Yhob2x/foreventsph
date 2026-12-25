@@ -1,23 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { StoreFrontIcon } from 'dafyn'
 import { Link } from '@inertiajs/react'
-import { useRef, useState, type ReactNode, type Ref } from 'react'
+import { useRef, useState, type ComponentProps } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { ItemDialog } from '@/components/planner/item-dialog'
-import { inquiryLine, NOT_A_BOOKING, startingPrice, SUPPLIER_STATUS_LABEL } from '@/components/planner/plan-text'
+import { inquiryLine, NOT_A_BOOKING, SUPPLIER_STATUS_LABEL } from '@/components/planner/plan-text'
 import { ReplaceDialog } from '@/components/planner/suggestions'
 import { SupplierLine } from '@/components/planner/supplier-line'
 import { Empty, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { fieldClass } from '@/components/planner/event-form'
 import { useShown } from '@/components/planner/use-shown'
 import { SupplierInquiryDialog } from '@/components/public/on-demand'
+import { CompareBox, CompareHint, SeeSideBySide, SupplierComparison, type ComparedRow, type ComparisonLine } from '@/components/public/supplier-comparison'
 import { ServiceIcon } from '@/components/supplier/category-icon'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { eventPlanKeys, planSupplierStatuses, removePlanSupplier, updatePlanSupplier, type Plan, type PlanSupplier, type PlanSupplierStatus } from '@/lib/event-plans'
 import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
-
-const MAX_COMPARE = 4
 
 /** Opens the marketplace's own inquiry form with the event details filled in. Nothing is sent before the person sends it. */
 export function MessageButton({ plan, supplier, interest }: { plan: Plan; supplier: Pick<PublicSupplier, 'slug' | 'name'> & Partial<Pick<PublicSupplier, 'contact'>>; interest?: string }) {
@@ -44,45 +43,16 @@ export function MessageButton({ plan, supplier, interest }: { plan: Plan; suppli
   )
 }
 
-function Comparison({ rows, plan, ref }: { rows: PlanSupplier[]; plan: Plan; ref: Ref<HTMLElement> }) {
-  const lines: [string, (row: PlanSupplier, supplier: PublicSupplier) => ReactNode][] = [
-    ['Service', (row) => row.category?.name ?? 'Not set'],
-    ['Price', (_, supplier) => startingPrice(supplier)],
-    ['Based in', (_, supplier) => supplier.base_location?.name ?? 'Not stated'],
-    ...(plan.location ? [[`Serves ${plan.location.name}`, (row) => (row.serves_location ? 'Yes' : 'Not listed')] as (typeof lines)[number]] : []),
-    ['Verified', (_, supplier) => (supplier.verification_status === 'verified' ? 'Verified business' : 'Not verified')],
-    ['Takes', (_, supplier) => supplier.event_types.map((type) => type.name).join(', ') || 'Not stated'],
-    ['Work shown', (_, supplier) => <Link href={`/suppliers/${supplier.slug}`} className="inline-flex min-h-11 items-center underline">{supplier.public_portfolio_count} in portfolio</Link>],
+/** What the plan itself knows, around the shared lines. */
+const planLines = (plan: Plan): Pick<ComponentProps<typeof SupplierComparison<PlanSupplier & ComparedRow>>, 'before' | 'after'> => ({
+  before: [['Service', (row) => row.category?.name ?? 'Not set']],
+  after: [
+    ...(plan.location ? [[`Serves ${plan.location.name}`, (row) => (row.serves_location ? 'Yes' : 'Not listed')] as ComparisonLine<PlanSupplier & ComparedRow>] : []),
     ['Status', (row) => SUPPLIER_STATUS_LABEL[row.status]],
     ['Inquiry', (row) => inquiryLine(row).replace('Inquiry: ', '')],
     ['Your notes', (row) => <span className="whitespace-pre-line">{row.notes || 'None'}</span>],
-  ]
-  const known = rows.flatMap((row) => (row.supplier ? [{ row, supplier: row.supplier }] : []))
-  return (
-    <section ref={ref} tabIndex={-1} aria-label="Compare suppliers" className="mt-6 scroll-mt-20 outline-none">
-      <h3 className="text-lg font-semibold">Side by side</h3>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label="Supplier comparison, scrolls sideways">
-        <table className="w-full min-w-max table-fixed text-left text-sm">
-          <colgroup><col className="w-24 sm:w-32" />{known.map(({ row }) => <col key={row.id} className="w-44 sm:w-56" />)}</colgroup>
-          <thead>
-            <tr className="border-b border-border align-top">
-              <th scope="row" className="p-3 font-medium text-muted-foreground">Supplier</th>
-              {known.map(({ row, supplier }) => <th key={row.id} scope="col" className="p-3 font-semibold break-words">{supplier.name}</th>)}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {lines.map(([label, cell]) => (
-              <tr key={label} className="align-top">
-                <th scope="row" className="p-3 font-medium text-muted-foreground">{label}</th>
-                {known.map(({ row, supplier }) => <td key={row.id} className="p-3 break-words">{cell(row, supplier)}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  )
-}
+  ],
+})
 
 export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
   const [picked, setPicked] = useState<string[]>([])
@@ -96,7 +66,7 @@ export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
     const name = row.category?.name ?? 'Other'
     groups.set(name, [...(groups.get(name) ?? []), row])
   }
-  const comparing = plan.suppliers.filter((row) => picked.includes(row.id) && row.supplier)
+  const comparing = plan.suppliers.flatMap((row) => (picked.includes(row.id) && row.supplier ? [{ ...row, supplier: row.supplier }] : []))
   const nameOf = (row: PlanSupplier) => row.supplier?.name ?? 'the unavailable supplier'
 
   return (
@@ -107,12 +77,12 @@ export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
           <Button asChild variant="outline" size="lg"><Link href={`/?view=suppliers${plan.location ? `&location=${plan.location.slug}` : ''}`}>Browse suppliers</Link></Button>
         </>}
       </TabHeader>
-      {comparing.length >= 2 && <Comparison ref={comparison} rows={comparing} plan={plan} />}
+      {comparing.length >= 2 && <SupplierComparison ref={comparison} rows={comparing} {...planLines(plan)} />}
       {plan.suppliers.length === 0 ? (
         <Empty icon={StoreFrontIcon}><p>No suppliers in this plan yet.</p>{canEdit && <p className="mt-1 text-sm text-muted-foreground">Add them from the suggestions, or with "Add to plan" on any supplier's profile.</p>}</Empty>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-8">
-          {plan.suppliers.length > 1 && canEdit && <p role="status" className="text-sm text-muted-foreground">{comparing.length < 2 ? `Tick "Compare" on 2 to ${MAX_COMPARE} suppliers to see them side by side.` : `Comparing ${comparing.length} suppliers above.`}</p>}
+          {plan.suppliers.length > 1 && canEdit && <CompareHint count={comparing.length} />}
           {[...groups].map(([name, rows]) => (
             <section key={name} aria-label={name}>
               <h3 className="flex items-center gap-2 text-lg font-semibold"><ServiceIcon slug={rows[0].category?.slug} className="size-6 shrink-0 text-brand-strong" />{name}</h3>
@@ -133,10 +103,7 @@ export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
                           </select>
                         </label>
                         {row.supplier && plan.suppliers.length > 1 && (
-                          <label className="flex min-h-11 items-center gap-2 text-sm">
-                            <input type="checkbox" className="size-5 accent-primary" checked={picked.includes(row.id)} disabled={!picked.includes(row.id) && comparing.length >= MAX_COMPARE} onChange={() => setPicked(picked.includes(row.id) ? picked.filter((id) => id !== row.id) : [...picked, row.id])} />
-                            Compare{' '}<span className="sr-only">{row.supplier.name}</span>
-                          </label>
+                          <CompareBox name={row.supplier.name} checked={picked.includes(row.id)} count={comparing.length} onChange={() => setPicked(picked.includes(row.id) ? picked.filter((id) => id !== row.id) : [...picked, row.id])} />
                         )}
                       </div>
                       <p className="mt-3 text-sm text-muted-foreground">{inquiryLine(row)}</p>
@@ -153,8 +120,7 @@ export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
               </ul>
             </section>
           ))}
-          {/* The table is above a long list: on a phone a tick far below would seem to do nothing. */}
-          {comparing.length >= 2 && <Button type="button" size="lg" className="sticky bottom-4 z-10 justify-self-center shadow-md" onClick={() => { comparison.current?.focus({ preventScroll: true }); comparison.current?.scrollIntoView() }}>See {comparing.length} side by side</Button>}
+          <SeeSideBySide count={comparing.length} table={comparison} />
         </div>
       )}
       {notesOf && (

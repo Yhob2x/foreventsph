@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Compare saved suppliers (WP-8.4)
+
+- **Saved suppliers** has **Compare**: tick two to four suppliers and see them side by side, without an event plan. The ticks stay after a look at a profile.
+- The comparison shows what each supplier offers with prices, the lowest price first. A supplier without packages shows its services.
+- The comparison inside an event plan uses the same table, so it shows the offers too.
+- No new tables or endpoints.
+
 ## 2026-12-25 - Questions about an offer (WP-8.3)
 
 Customers and suppliers can ask each other questions about an offer before any contact details are shared, as the blueprint promised (§8.5).

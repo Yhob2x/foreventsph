@@ -16,6 +16,7 @@ vi.mock('@/lib/public/favorites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/favorites')>()
   return { ...actual, listFavorites: vi.fn(), saveFavorite: vi.fn(), removeFavorite: vi.fn() }
 })
+vi.mock('@/lib/public/discovery', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/discovery')>()), getSupplier: vi.fn() }))
 vi.mock('@/lib/system/health', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/system/health')>()
   return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
@@ -72,6 +73,44 @@ describe('Saved suppliers page', () => {
     renderRoute('/account/saved')
     const empty = (await screen.findByText("You haven't saved any suppliers yet.")).parentElement as HTMLElement
     expect(within(empty).getByRole('link', { name: 'Explore suppliers' })).toHaveAttribute('href', '/?view=suppliers')
+  })
+
+  it('compares saved suppliers side by side, with their packages and prices, and without a plan (WP-8.4)', async () => {
+    const saved = ['Bloom Studio', 'Lens Co', 'Third', 'Fourth', 'Fifth'].map((name) => discovery.supplierSchema.parse({ slug: name.toLowerCase().replace(' ', '-'), name, min_package_price: name === 'Lens Co' ? '12000.00' : null }))
+    favs.listFavorites.mockResolvedValue([...saved.map((supplier) => ({ slug: supplier.slug, saved_at: null, available: true as const, supplier })), { slug: 'gone', saved_at: null, available: false }])
+    vi.mocked(discovery.getSupplier).mockImplementation(async (slug) => {
+      if (slug === 'third') throw new ApiError({ message: 'Server trouble.', status: 500, code: 'SERVER_ERROR' })
+      return discovery.supplierSchema.parse({ slug, name: slug, ...(slug === 'lens-co'
+        ? { packages: [5, 3, 1, 2, 4].map((n) => ({ name: `Set ${n}`, price_type: 'fixed', price_from: `${n}2000.00`, max_guests: 100 })) }
+        : { services: [{ name: 'Styling', price_from: '5000.00', price_unit: 'per_event' }] }) })
+    })
+    renderRoute('/account/saved')
+    expect(await screen.findByText('Tick "Compare" on 2 to 4 suppliers to see them side by side.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Compare Bloom Studio' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Compare Lens Co' }))
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByText('Set 1')).toBeInTheDocument()
+    expect(table).toHaveTextContent('₱12,000')
+    expect(table).toHaveTextContent('And 1 more on the profile.')
+    expect(table).not.toHaveTextContent('Set 5')
+    expect(table).toHaveTextContent('StylingFrom ₱5,000 per event') // no packages: the services
+    expect(screen.getByRole('button', { name: 'See 2 side by side' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Compare Third' }))
+    expect(await within(table).findByRole('button', { name: 'Could not load. Try again' }, { timeout: 4000 })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Compare Fourth' }))
+    expect(screen.getByRole('checkbox', { name: 'Compare Fifth' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Compare Lens Co' }))
+    expect(within(screen.getByRole('table')).queryByText('Lens Co')).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Compare Fifth' })).toBeEnabled()
+  })
+
+  it('opens the comparison named in the address, without suppliers that are gone', async () => {
+    favs.listFavorites.mockResolvedValue([bloom, { ...bloom, slug: 'lens-co', name: 'Lens Co' }].map((supplier) => ({ slug: supplier.slug, saved_at: null, available: true as const, supplier })))
+    vi.mocked(discovery.getSupplier).mockResolvedValue(bloom)
+    renderRoute('/account/saved?compare=bloom-studio,lens-co,gone')
+    expect(within(await screen.findByRole('table')).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Bloom Studio', 'Lens Co'])
   })
 
   it('avatar menu has Saved', async () => {
