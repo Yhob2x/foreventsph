@@ -303,14 +303,7 @@ class LeadMatchingService
     /** @return array<int, int> leads per supplier id since the given time */
     private function leadCounts(Collection $ids, \DateTimeInterface $since): array
     {
-        // Leads from requests an admin marked spam, or that the customer cancelled before this supplier answered, do not
-        // use up the cap: sending and cancelling requests must not shut a rival out.
-        return LeadDistribution::query()->whereIn('supplier_id', $ids)->where('distributed_at', '>=', $since)
-            ->whereNotIn('event_request_id', EventRequest::query()->select('id')->where('status', EventRequestStatus::RejectedSpam))
-            ->where(fn ($lead) => $lead->whereNotNull('declined_at')
-                ->orWhereExists(fn ($proposal) => $proposal->selectRaw('1')->from('supplier_proposals')
-                    ->whereColumn('supplier_proposals.lead_distribution_id', 'lead_distributions.id')->whereNotNull('sent_at'))
-                ->orWhereNotIn('event_request_id', EventRequest::query()->select('id')->where('status', EventRequestStatus::Cancelled)))
+        return LeadDistribution::query()->counted()->whereIn('supplier_id', $ids)->where('distributed_at', '>=', $since)
             ->groupBy('supplier_id')->selectRaw('supplier_id, COUNT(*) AS leads')->pluck('leads', 'supplier_id')
             ->map(fn ($count) => (int) $count)->all();
     }

@@ -111,6 +111,12 @@ class Supplier extends Model
             ->whereHas('serviceAreas', fn (Builder $q) => $q->where('locations.is_active', true));
     }
 
+    /** While suspended, members keep reading inquiries and leads, but not who the customers are or how to reach them. */
+    public function hidesCustomerContact(): bool
+    {
+        return $this->status === SupplierStatus::Suspended;
+    }
+
     /** What a published business lacks to be visible: the conditions of scopePubliclyEligible. @return list<string> */
     public function missingForVisibility(): array
     {

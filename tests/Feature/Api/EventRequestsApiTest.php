@@ -137,19 +137,6 @@ class EventRequestsApiTest extends TestCase
         $this->assertSame(EventRequestStatus::Submitted, $theirs->fresh()->status);
     }
 
-    public function test_an_admin_can_still_mark_a_cancelled_request_as_spam(): void
-    {
-        $request = $this->submit();
-        $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertOk();
-        $notices = $this->customer->notifications()->count();
-
-        $this->actingAs($this->user('admin', 'admin@example.test'));
-        $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/close", ['note' => 'Nothing left to close'])->assertStatus(409);
-        $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/reject-spam", ['note' => 'Fake requests again'])->assertOk()->assertJsonPath('data.status', 'rejected_spam');
-        $this->assertSame($notices, $this->customer->notifications()->count(), 'the customer closed it already');
-        $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/reject-spam", ['note' => 'Fake requests again'])->assertStatus(409);
-    }
-
     public function test_cancel_rules(): void
     {
         $request = $this->submit();
@@ -246,6 +233,20 @@ class EventRequestsApiTest extends TestCase
         // The customer never learns about the spam check or reads the admin note.
         $mine = $this->actingAs($this->customer)->getJson("/api/v1/me/event-requests/{$second->ulid}")->assertOk()->assertJsonPath('data.status', 'closed');
         $this->assertStringNotContainsString('Test spam text', (string) $mine->getContent());
+    }
+
+    public function test_admin_can_still_mark_a_cancelled_request_as_spam_but_not_close_it(): void
+    {
+        $request = $this->submit();
+        $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertOk();
+        $notices = $this->customer->notifications()->count();
+        $this->actingAs($this->user('admin', 'admin@example.test'));
+
+        $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/close", ['note' => 'Followed up'])->assertStatus(409);
+        $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/reject-spam", ['note' => 'Sent and cancelled in bulk'])->assertOk()->assertJsonPath('data.status', 'rejected_spam');
+        $this->assertEquals(['status' => ['before' => 'cancelled', 'after' => 'rejected_spam']], AuditLog::where('action', 'event_request.rejected_spam')->sole()->changes);
+        $this->assertSame($notices, $this->customer->notifications()->count(), 'the customer closed it already');
+        $this->postJson("/api/v1/admin/event-requests/{$request->ulid}/reject-spam", ['note' => 'Once more please'])->assertStatus(409);
     }
 
     public function test_admin_queue_shows_the_longest_wait_first_for_submitted_requests_only(): void

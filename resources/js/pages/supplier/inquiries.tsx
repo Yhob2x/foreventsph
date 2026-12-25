@@ -16,6 +16,7 @@ import { keepPreviousOf } from '@/lib/keep-previous'
 import { peso } from '@/lib/format/price'
 import { getInquiries, inquiriesKey, moveInquiryToInbox, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
 
+const noContact = (item: SupplierInquiry) => item.contact.hidden ? 'Hidden while your business is suspended' : 'Not provided'
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
   new: 'New',
   viewed: 'Viewed',
@@ -206,8 +207,8 @@ export function SupplierInquiriesPage() {
 
                   <p className="pt-4 text-sm text-muted-foreground">Received {date(item.created_at)}</p>
                   <div className="mt-3 grid gap-3 rounded-md bg-muted/40 p-4 text-sm sm:grid-cols-2">
-                    <div><span className="text-muted-foreground">Email</span><p className="break-all font-medium">{item.contact.email ? <a href={`mailto:${item.contact.email}`} className="underline">{item.contact.email}</a> : 'Not provided'}</p></div>
-                    <div><span className="text-muted-foreground">Mobile</span><p className="font-medium">{item.contact.mobile ? <a href={`tel:${item.contact.mobile}`} className="underline">{item.contact.mobile}</a> : 'Not provided'}</p></div>
+                    <div><span className="text-muted-foreground">Email</span><p className="break-all font-medium">{item.contact.email ? <a href={`mailto:${item.contact.email}`} className="underline">{item.contact.email}</a> : noContact(item)}</p></div>
+                    <div><span className="text-muted-foreground">Mobile</span><p className="font-medium">{item.contact.mobile ? <a href={`tel:${item.contact.mobile}`} className="underline">{item.contact.mobile}</a> : noContact(item)}</p></div>
                     <div><span className="text-muted-foreground">Event</span><p className="font-medium">{item.event.type ?? 'Not specified'}</p></div>
                     <div><span className="text-muted-foreground">Event date</span><p className="font-medium">{date(item.event.date)}</p></div>
                     <div><span className="text-muted-foreground">Location</span><p className="font-medium">{item.event.location ?? 'Not specified'}</p></div>

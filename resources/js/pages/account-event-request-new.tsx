@@ -70,7 +70,7 @@ function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: strin
     return wrap(<div role="status" className="rounded-lg border border-border bg-muted/40 p-6">
       <h1 className="text-2xl font-semibold tracking-tight">Request received</h1>
       <p className="mt-2 text-muted-foreground">We're sharing your event details with matching suppliers. They don't see your name, phone or email.</p>
-      <p className="mt-2 text-sm text-muted-foreground">{plan ? 'Proposals show in your plan' : 'Proposals show in your account'} and on the bell at the top. We do not send email, so come back here to read them.</p>
+      <p className="mt-2 text-sm text-muted-foreground">{plan ? 'Proposals show in your plan' : 'Proposals show in your account'} and on the bell at the top. We do not send emails yet, so come back here to read them.</p>
       <div className="mt-5 flex flex-wrap gap-3">
         <Button asChild className="h-11 px-6">{plan ? <Link href={`/account/plans/${plan.id}/proposals`}>Back to your plan</Link> : <Link href="/account/event-requests">View your requests</Link>}</Button>
         <Button asChild variant="outline" className="h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>

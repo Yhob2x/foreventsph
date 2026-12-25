@@ -46,7 +46,7 @@ export function AccountInquiriesPage() {
   return (
     <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Inquiries</h1>
-      <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list.</p>
+      <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list. We do not send emails yet, so come back here to see answers in Messages.</p>
       {only && <Button variant="outline" className="mt-4 h-11 px-5" onClick={() => { if (mayLeave()) setParams({}) }}>Show all inquiries</Button>}
       {inquiries.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(inquiries.error)} onRetry={() => void inquiries.refetch()} /></div>

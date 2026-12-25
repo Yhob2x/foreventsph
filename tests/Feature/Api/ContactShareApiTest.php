@@ -278,6 +278,20 @@ class ContactShareApiTest extends TestCase
         $this->assertNull($this->contactSeenBy($this->rival, $this->rivalOwner));
     }
 
+    public function test_a_suspended_supplier_no_longer_sees_contact_shared_before(): void
+    {
+        $this->accept($this->send($this->mine, $this->owner))->assertOk();
+        $this->assertSame('09175550123', $this->contactSeenBy($this->mine, $this->owner)['mobile']);
+
+        $this->mine->forceFill(['status' => SupplierStatus::Suspended])->save();
+        $this->assertNull($this->contactSeenBy($this->mine, $this->owner));
+        $list = $this->getJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads")->assertOk()->assertJsonPath('data.0.contact_hidden', true);
+        $this->assertStringNotContainsString($this->customer->email, (string) $list->getContent());
+
+        $this->mine->forceFill(['status' => SupplierStatus::Unpublished])->save(); // reinstated
+        $this->assertSame('09175550123', $this->contactSeenBy($this->mine, $this->owner)['mobile']);
+    }
+
     public function test_a_draft_written_before_suspension_cannot_be_sent(): void
     {
         $url = "/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead($this->mine)->ulid}/proposal";

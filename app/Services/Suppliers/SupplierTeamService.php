@@ -21,7 +21,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Supplier team members (audit R13): invitations, removal, leaving and ownership transfer.
  * Every change locks the supplier row so seat checks and the single-owner rule hold under
- * concurrent requests, and every change is audit-logged against the supplier.
+ * concurrent requests, and every change is audit-logged against the supplier, with ids only: that log is never
+ * edited, so a name or email in it would outlive the account.
  *
  * No email is sent (owner decision): the owner copies the invite link and shares it themselves.
  */

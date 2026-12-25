@@ -81,6 +81,8 @@ const inquirySchema = z.object({
     email: z.string().nullable(),
     mobile: z.string().nullable(),
     preferred_method: z.string().nullable(),
+    /** The business is suspended: name, email and mobile are left out. */
+    hidden: z.boolean().optional(),
   }),
   event: z.object({
     type: z.string().nullable(),
@@ -162,6 +164,8 @@ const leadSchema = z.object({
     shared_at: z.string(),
     shared_via: z.enum(['proposal_accepted', 'customer_shared']),
   }).nullable(),
+  /** The business is suspended, so `shared_contact` stays empty even after the customer shared it. */
+  contact_hidden: z.boolean().optional(),
   proposal: proposalSchema.nullable(),
 })
 const leadPageSchema = z.object({ data: z.array(leadSchema), meta: inquiryPageSchema.shape.meta.extend({ needs_verification: z.boolean().optional() }) })

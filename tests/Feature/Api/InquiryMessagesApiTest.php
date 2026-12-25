@@ -105,6 +105,27 @@ class InquiryMessagesApiTest extends TestCase
         return $this->as($user)->withServerVariables(['REMOTE_ADDR' => '203.0.113.'.++$this->address])->postJson('/api/v1/reports', ['target_type' => 'inquiry_message', 'target' => $message->ulid, 'reason' => 'inappropriate']);
     }
 
+    public function test_a_suspended_supplier_reads_inquiries_without_the_customers_contact_details(): void
+    {
+        $this->inquiry->forceFill(['contact_name' => 'Bea Private', 'contact_email' => 'bea@private.test', 'contact_mobile' => '09171234567', 'message' => 'Text me at 0917 123 4567'])->save();
+        InquiryMessage::forceCreate(['supplier_inquiry_id' => $this->inquiry->id, 'sender_user_id' => $this->customer->id, 'sender_role' => InquiryMessageSender::Customer, 'body' => 'Or write to bea@private.test']);
+        $base = "/api/v1/supplier/businesses/{$this->supplier->ulid}/inquiries";
+        $paths = [$base, "{$base}/{$this->inquiry->ulid}", "{$base}/{$this->inquiry->ulid}/messages"];
+        $read = fn () => implode("\n", array_map(fn (string $path) => (string) $this->as($this->owner)->getJson($path)->assertOk()->getContent(), $paths));
+
+        foreach (['Bea Private', 'bea@private.test', '09171234567', '0917 123 4567'] as $secret) {
+            $this->assertStringContainsString($secret, $read());
+        }
+        $this->supplier->forceFill(['status' => SupplierStatus::Suspended])->save();
+        $seen = $read();
+        foreach (['Bea Private', 'bea@private.test', '09171234567', '0917 123 4567'] as $secret) {
+            $this->assertStringNotContainsString($secret, $seen);
+        }
+        $this->getJson("{$base}/{$this->inquiry->ulid}")->assertJsonPath('data.contact.hidden', true)->assertJsonPath('data.contact.name', 'Customer');
+        // The customer still reads their own words.
+        $this->as($this->customer)->getJson("/api/v1/me/inquiries/{$this->inquiry->ulid}/messages")->assertOk()->assertSee('bea@private.test');
+    }
+
     public function test_customer_and_supplier_exchange_messages_newest_first(): void
     {
         $this->customerSays('Is the 14th free?');

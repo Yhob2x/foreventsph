@@ -47,7 +47,7 @@
 | BR-028 | Verification evidence files are stored on a private disk, never at a public URL. Submitting supplier members can view their own submission metadata, external links and admin feedback; file contents are downloadable only by authorized admins through a protected endpoint. Admin review and file access are audited. | [R] (§11.3, §15) | Policy, Service | 1 |
 | BR-029 | When an owner (BR-030) changes the **name or Facebook Page** of a verified business, the edit goes live (BR-008) but the business returns to `pending` review and the Verified badge is hidden until an admin approves. Letter case, spaces and another address of the same Page do not count as a change. All team members are told who changed it. | [C] owner decision O-01, 2026-12-24 | Service (same transaction), UI | 1 |
 | BR-030 | Only an **owner** changes the business name, profile link (slug), public email, public phone, website and social pages (Facebook, Instagram, TikTok). Editors see them and keep editing the rest of the profile, the address included. | [C] owner decision O-01, 2026-12-24 | Policy, Service, UI | 1 |
-| BR-031 | When another business has the same Facebook Page or public phone, admins see a "possible duplicate" warning in Verification review and Publication review, with a note when both have the same owner. It never blocks anything: one owner may run several brands. Suppliers do not see it. | [C] owner decision O-01, 2026-12-24 | Service, UI | 1 |
+| BR-031 | When another business has the same Facebook Page, the same public phone, or the same or a similar name, admins see a "possible duplicate" warning in Verification review and Publication review, with a note when both have the same owner. It never blocks anything: one owner may run several brands. Suppliers do not see it. When a published business **without** the Verified badge changes its name or Facebook Page, admins get an automatic content report; the business stays online meanwhile (BR-008), and one open report per business is enough. | [C] owner decision O-01, 2026-12-24; name match and report: audit fix M-02, 2026-12-25 | Service, UI | 1 |
 | BR-032 | When a business has more people than its plan's team size (`team.max_members`), nobody is removed: owners and the editors who joined first keep working, and the other editors can **only view** until the plan or the team makes room. | [C] owner decision O-04, 2026-12-24 | Policy, UI | 4 |
 
 ## 3. Categories, event types, locations and service areas
@@ -135,7 +135,7 @@
 | BR-133 | States: `draft` → `submitted` → `matching` → `open` → `closed` \| `expired` \| `cancelled`; admins may set `rejected_spam`. Other transitions are refused. (§8.2) | [R] | Service (state machine) | 2 (matching/open from 3) |
 | BR-134 | A request becomes `expired` automatically once its event date has passed. (§8.2) | [R] | Job (scheduler) | 2 |
 | BR-135 | A customer may cancel a request; a cancelled request receives no new distributions. Effect on proposals already sent is [TBD, new]. | [R] (state exists in §8.2) | Service | 2 |
-| BR-136 | `rejected_spam` requires a reason, is audited, and makes all its leads invalid (see BR-206). | [R] (§8.2, §13) | Service, Policy | 2 |
+| BR-136 | `rejected_spam` requires a reason, is audited, and makes all its leads invalid (see BR-206). It also works on a request the customer already cancelled. | [R] (§8.2, §13) | Service, Policy | 2 |
 | BR-137 | The event date must be in the future at submission and the location must be an active Negros location (BR-046). | [R]† — a past date would expire immediately; boundary per §1.3 | Validation | 2 |
 | BR-138 | Event request details and customer contact details are never public. (§14.3) | [C] | Service (API Resources), tests (NFR-07) | 2 |
 
@@ -146,7 +146,7 @@
 | BR-150 | For **each requested category**, a supplier is a candidate only if **all** §8.3 criteria pass: offers the category; serves the event location (BR-041); not marked unavailable on the date; available if availability data exists; budget-compatible when both sides have prices; published, not suspended and verified (BR-027); within lead caps and not already holding this request; and the customer consented. | [C] (criteria) / [R] (verified, tolerance) | Service | 3 |
 | BR-151 | Budget compatibility: package `price_from` ≤ allocated budget × 1.2 (tolerance configurable). Applies only when both sides have price data. (§8.3) | [R] | Service | 3 |
 | BR-152 | Matching never sends a lead to an ineligible supplier. (FR-07) | [R] | Service, tests | 3 |
-| BR-153 | Each supplier has a monthly lead cap (20 per Manila calendar month, admin-editable, OD-15). No daily cap. | [C] owner approved 2026-12-23 | Service | 3 |
+| BR-153 | Each supplier has a monthly lead cap (20 per Manila calendar month, admin-editable, OD-15). No daily cap. Leads of spam requests, and of requests cancelled before this supplier sent a proposal, do not count (audit fix M-01, 2026-12-25). | [C] owner approved 2026-12-23 | Service | 3 |
 | BR-154 | At most N suppliers receive a lead per requested category (default 5, `platform_settings.lead_max_suppliers_per_category`). (§8.4) | [R] / [TBD] OD-15 | Service | 3 |
 | BR-155 | Recipients are ordered by the §7.4 criteria: fits the guest count, priced within budget, profile completeness (80 and above count as equal), verified, active in the last 30 days (yes or no). Ties go to the supplier with the fewest leads in the last 7 days, so leads take turns among good, active profiles. The subscription plan does not affect this order. (§8.4, BR-092, O-02, 2026-12-24) | [C] | Service | 3 |
 | BR-156 | One `lead_matches` row is stored per candidate considered (with score and reason) and one `lead_distributions` row per actual recipient. (§8.4) | [R] | Service, DB | 3 |
@@ -165,6 +165,7 @@
 | BR-172 | Budget is shown to suppliers as a band, not the exact figure in pesos: under 10,000; 10,000–29,999; 30,000–49,999; 50,000–99,999; 100,000–199,999; 200,000 and up. Review after the first real requests. | [C] owner approved 2026-12-23 (§8.5) | Service | 3 |
 | BR-173 | Notifications and emails about leads follow the same visibility as the lead screen. | [R] (§8.5) | Service | 3 |
 | BR-174 | Admin access to lead and event-request details is for operations and moderation only and is audited. (§11.3) | [R] | Policy, Service | 3 |
+| BR-175 | A **suspended** business does not see customers' names, email addresses or mobile numbers in inquiries and leads, and contact details inside messages are masked. Access returns when it is reinstated. (Audit fix S-06, 2026-12-25) | [R] | Service (API Resources), tests | 1 |
 
 ## 11. Proposals
 
@@ -252,7 +253,7 @@
 | BR-272 | A **contact click** is a click on a supplier's public contact channel. **A contact click is not an inquiry**, and the two are counted separately. | [R] (§9.5) | Service, UI | 1 |
 | BR-273 | An **inquiry** is a stored `supplier_inquiries` record that passed validation. Inquiries with outcome `spam` are excluded from KPIs. **An inquiry is not a booking.** | [R] (§9.2, §9.5) | Service | 1 |
 | BR-274 | `outcome = booked` is self-reported and always presented as "self-reported bookings", never as confirmed bookings or revenue. | [R] (§9.2, §9.5) | UI, Service | 1 |
-| BR-275 | Response rate = share of inquiries with a supplier reply in Messages, and of leads with a sent proposal. "Mark as responded" does not count, because nothing on foreventsPh shows that a reply was sent. An unanswered inquiry is left out when it cannot be answered in Messages: sent by a guest, or from an account since closed or suspended. Spam is left out. Measurement window **90 days** and minimum sample **5 inquiries + leads** (OD-21). In relevance, a supplier without a rate ranks as 50%. | [C] owner approved 2026-12-23 (§7.4); replies only since 2026-12-24 (integrity audit O-03) | Service | 2–3 |
+| BR-275 | Response rate = share of inquiries with a supplier reply in Messages, and of leads with a sent proposal. "Mark as responded" does not count, because nothing on foreventsPh shows that a reply was sent. An unanswered inquiry is left out when it cannot be answered in Messages: sent by a guest, or from an account since closed or suspended. Spam is left out, and so are leads of requests cancelled before this supplier sent a proposal. Measurement window **90 days** and minimum sample **5 inquiries + leads** (OD-21). In relevance, a supplier without a rate ranks as 50%. | [C] owner approved 2026-12-23 (§7.4); replies only since 2026-12-24 (integrity audit O-03) | Service | 2–3 |
 | BR-276 | Raw analytics events are kept 90 days, then only rollups remain; IPs are stored hashed or truncated. (§14.2) `search_logs` kept 90 days. | [C] owner approved 2026-12-23 | Job | 1 |
 | BR-277 | MRR is reported as revenue, never as profit. (§20.3) | [C] | UI | 4 |
 | BR-278 | Dashboards show only real recorded data; no invented benchmarks or projections. | [C] (ADR-0002) | UI | 2 |
@@ -325,6 +326,7 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.3.1 | 2026-12-25 | BR-031, BR-136, BR-153, BR-275 changed and BR-175 added (fixes from the independent audit) |
 | 0.3.0 | 2026-12-25 | BR-360 to BR-365 event organizer (owner request, ADR-0009) |
 | 0.2.0 | 2026-12-25 | §20 event planner (owner request, ADR-0008) |
 | 0.1.0 | 2026-12-19 | First draft from MASTER_BLUEPRINT v2.0.2: Negros-only market boundary (BR-046); contact revealed only after a customer action (BR-171); Free plan seeded in Phase 1 (BR-224); named rate limiters planned (BR-112, BR-333). |

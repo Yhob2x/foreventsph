@@ -78,6 +78,15 @@ describe('supplier inquiry inbox', () => {
     expect(screen.queryByRole('button', { name: 'Mark as viewed' })).not.toBeInTheDocument()
   })
 
+  it('says that contact details are hidden while the business is suspended', async () => {
+    const user = userEvent.setup()
+    supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, contact: { name: 'Customer', email: null, mobile: null, preferred_method: null, hidden: true } }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
+    renderRoute('/supplier/test-supplier/inquiries')
+    await openRow(user, 'Customer')
+    expect(screen.getAllByText('Hidden while your business is suspended')).toHaveLength(2)
+    expect(screen.queryByText('Not provided')).toBeNull()
+  })
+
   it('says when a linked inquiry is gone and offers the whole list', async () => {
     const user = userEvent.setup()
     supplier.getInquiries.mockImplementation(async (_id, query) => (query && 'inquiry' in query && query.inquiry

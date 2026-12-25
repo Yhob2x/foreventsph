@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Supplier;
 
+use App\Support\Privacy\ContactMask;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -14,14 +15,16 @@ class SupplierInquiryResource extends JsonResource
     public function toArray(Request $request): array
     {
         $inquiry = $this->resource;
+        $hidden = $inquiry->supplier->hidesCustomerContact();
 
         return [
             'id' => $inquiry->ulid,
             'contact' => [
-                'name' => $inquiry->contact_name,
-                'email' => $inquiry->contact_email,
-                'mobile' => $inquiry->contact_mobile,
+                'name' => $hidden ? 'Customer' : $inquiry->contact_name,
+                'email' => $hidden ? null : $inquiry->contact_email,
+                'mobile' => $hidden ? null : $inquiry->contact_mobile,
                 'preferred_method' => $inquiry->preferred_contact_method,
+                'hidden' => $hidden,
             ],
             'event' => [
                 'type' => $inquiry->eventType?->name,
@@ -30,7 +33,7 @@ class SupplierInquiryResource extends JsonResource
                 'guest_count' => $inquiry->guest_count,
                 'budget' => $inquiry->budget,
             ],
-            'message' => $inquiry->message,
+            'message' => $hidden ? ContactMask::mask($inquiry->message) : $inquiry->message,
             'status' => $inquiry->status?->value,
             'outcome' => $inquiry->outcome?->value,
             'viewed_at' => $inquiry->viewed_at?->toISOString(),

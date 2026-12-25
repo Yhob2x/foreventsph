@@ -68,6 +68,12 @@ describe('supplier lead inbox', () => {
     expect(await screen.findByRole('button', { name: /Catering · Birthday/ })).toHaveAttribute('aria-current', 'true')
   })
 
+  it('says that shared contact details are hidden while the business is suspended', async () => {
+    supplier.getLead.mockResolvedValue({ ...lead, status: 'responded', contact_hidden: true })
+    renderRoute(`/supplier/test-supplier/leads?lead=${lead.id}`)
+    expect(await screen.findByText('Customer contact details are hidden while your business is suspended.')).toBeInTheDocument()
+  })
+
   it('brings the details into view when they are below the list', async () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/leads')

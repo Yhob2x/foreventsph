@@ -289,7 +289,32 @@ class SupplierTeamApiTest extends TestCase
 
         $this->actingAs($this->owner)->getJson($this->url('team/activity'))->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.action', 'supplier.team.invite_created')
-            ->assertJsonPath('data.0.details.email', 'mine@example.com')->assertJsonPath('data.0.actor', $this->owner->name);
+            ->assertJsonPath('data.0.details.invite', SupplierInvite::where('email', 'mine@example.com')->sole()->id)->assertJsonPath('data.0.actor', $this->owner->name);
+    }
+
+    public function test_the_audit_log_never_holds_names_or_emails_and_the_purge_removes_a_persons_invites(): void
+    {
+        $token = $this->tokenFor('ana@example.com');
+        $this->tokenFor('ana@example.com'); // renewed
+        $token = $this->tokenFor('ana@example.com');
+        $ana = $this->googleUser('ana@example.com');
+        $ana->forceFill(['name' => 'Ana Erasable'])->save();
+        $this->actingAs($ana)->postJson("/api/v1/supplier-invites/{$token}/accept")->assertOk();
+        $this->actingAs($this->owner)->postJson($this->url('team/transfer'), ['user' => $ana->ulid, 'confirm_name' => $this->supplier->name])->assertNoContent();
+        $this->actingAs($ana)->postJson($this->url('team/transfer'), ['user' => $this->owner->ulid, 'confirm_name' => $this->supplier->name])->assertNoContent();
+        $this->actingAs($this->owner)->deleteJson($this->url("team/members/{$ana->ulid}"))->assertNoContent();
+        $this->editor('leaver@example.com');
+        $other = $this->publicSupplier(attributes: ['name' => 'Other Business']);
+        $pending = SupplierInvite::forceCreate(['supplier_id' => $other->id, 'email' => 'ana@example.com', 'role' => 'editor', 'token_hash' => str_repeat('b', 64), 'expires_at' => now()->addDay()]);
+
+        $ana->forceFill(['status' => UserStatus::Deactivated, 'deletion_requested_at' => now()->subDays(31)])->save();
+        $this->artisan('account:purge-deleted')->assertSuccessful();
+
+        $log = AuditLog::query()->get()->map(fn (AuditLog $row) => json_encode([$row->changes, $row->reason]))->join("\n");
+        $this->assertStringNotContainsString('Ana Erasable', $log);
+        $this->assertStringNotContainsString('@example.com', $log);
+        $this->assertNull($pending->fresh());
+        $this->assertSame(0, SupplierInvite::where('email', 'ana@example.com')->count());
     }
 
     private function setTeamLimit(int $max): void

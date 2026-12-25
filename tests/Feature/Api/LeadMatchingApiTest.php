@@ -280,21 +280,22 @@ class LeadMatchingApiTest extends TestCase
         $this->assertSame(['Capped'], $this->recipients($this->submit()));
     }
 
-    public function test_requests_cancelled_before_an_answer_do_not_use_up_the_monthly_cap(): void
+    public function test_leads_of_cancelled_requests_free_the_monthly_cap_unless_a_proposal_was_sent(): void
     {
         $this->setting(LeadMatchingService::MONTHLY_CAP_KEY, 1);
-        $this->supplier('Capped');
-        $cancel = fn (EventRequest $request) => $request->forceFill(['status' => EventRequestStatus::Cancelled])->save();
+        $owner = $this->member($this->supplier('Capped'), 'capped@example.test');
+        $cancel = fn (EventRequest $request) => $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertOk();
 
-        $cancelled = $this->submit();
-        $cancel($cancelled);
-        $next = $this->submit();
-        $this->assertSame(['Capped'], $this->recipients($next));
+        $cancel($this->submit());
+        $answered = $this->submit();
+        $this->assertSame(['Capped'], $this->recipients($answered), 'a cancelled request uses up nothing');
 
-        // The supplier answered this one, so it counts, cancelled or not.
-        LeadDistribution::where('event_request_id', $next->id)->update(['declined_at' => now()]);
-        $cancel($next);
-        $this->assertSame([], $this->recipients($this->submit()));
+        $lead = LeadDistribution::where('event_request_id', $answered->id)->sole();
+        $url = "/api/v1/supplier/businesses/{$lead->supplier->ulid}/leads/{$lead->ulid}/proposal";
+        $this->actingAs($owner)->putJson($url, ['title' => 'Coverage', 'valid_until' => now()->addWeek()->toDateString(), 'items' => [['description' => 'Photos', 'quantity' => 1, 'unit_price' => 1000]]])->assertOk();
+        $this->postJson("{$url}/send")->assertOk();
+        $cancel($answered);
+        $this->assertSame([], $this->recipients($this->submit()), 'a request the supplier answered was a real lead');
     }
 
     public function test_a_customer_never_gets_their_own_request_as_a_lead(): void

@@ -56,7 +56,7 @@ return [
 
     /*
     | Proxies or load balancers in front of the app whose X-Forwarded-* headers are trusted
-    | (comma-separated IPs or CIDR ranges, or * when the host guarantees it). Empty: none.
+    | (comma-separated IPs or CIDR ranges). Empty: none. Never *: visitors could then choose their address.
     | Without it, behind a proxy every visitor shares one IP for rate limits and URLs read http.
     */
     'trusted_proxies' => env('TRUSTED_PROXIES', ''),

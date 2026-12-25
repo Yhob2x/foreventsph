@@ -145,7 +145,8 @@ class EngagementPerksTest extends TestCase
         [$a, $b] = $this->ranked();
         // A plain share link still goes to the list.
         $this->get("/rankings/top/share/{$a->slug}")->assertOk()
-            ->assertSee('<script src="/share-redirect.js" defer></script>', false)->assertSee('<a href="'.url('/rankings/top').'">', false);
+            ->assertSee('<script src="/share-redirect.js" defer></script>', false)->assertDontSee('<script>', false)
+            ->assertSee('<a href="'.url('/rankings/top').'">', false);
         $this->get("/rankings/top/share/{$a->slug}?category=photography&ref=share-rank")->assertOk()
             ->assertSee('<a href="'.e(url("/suppliers/{$a->slug}").'?ref=share-rank&list=top&category=photography').'">', false)
             ->assertSee('<meta property="og:url" content="'.e(url("/rankings/top/share/{$a->slug}").'?category=photography&ref=share-rank').'">', false);

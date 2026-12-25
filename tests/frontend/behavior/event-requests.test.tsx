@@ -86,8 +86,8 @@ describe('Plan an event form', () => {
     })
     expect(await screen.findByRole('heading', { name: 'Request received' })).toBeInTheDocument()
     expect(screen.getByText("We're sharing your event details with matching suppliers. They don't see your name, phone or email.")).toBeInTheDocument()
-    expect(screen.getByText(/We do not send email, so come back here/)).toBeInTheDocument()
     expect(screen.queryByText(/notified|sent to suppliers|booked/i)).toBeNull()
+    expect(screen.getByText(/We do not send emails yet/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View your requests' })).toHaveAttribute('href', '/account/event-requests')
   })
 
@@ -235,6 +235,19 @@ describe('Admin event requests', () => {
     expect(await screen.findAllByText(/No match yet/)).toHaveLength(1)
     await userEvent.click(screen.getAllByRole('button', { name: 'Follow up' })[0])
     expect(await within(await screen.findByRole('dialog')).findByText('No match yet: Photography')).toBeInTheDocument()
+  })
+
+  it('lets an admin mark a cancelled request as spam, but not close it', async () => {
+    vi.mocked(adminApi.getAdminEventRequest).mockResolvedValue({ ...(await adminApi.getAdminEventRequest('x')), status: 'cancelled' })
+    vi.mocked(adminApi.decideEventRequest).mockResolvedValue({ ...(await adminApi.getAdminEventRequest('x')), status: 'rejected_spam' })
+    renderRoute('/admin/event-requests')
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Follow up' }))[0])
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(await within(dialog).findByLabelText(/Follow-up note/), 'Sent and cancelled in bulk')
+    expect(within(dialog).queryByRole('button', { name: 'Mark closed' })).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'Run matching again' })).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reject as spam' }))
+    await waitFor(() => expect(adminApi.decideEventRequest).toHaveBeenCalledWith('01jrequest0000000000000001', 'reject-spam', 'Sent and cancelled in bulk'))
   })
 
   it('reloads a request another admin closed first and still says why', async () => {
