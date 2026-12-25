@@ -3,6 +3,7 @@ import { DownloadIcon } from 'dafyn'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass } from '@/components/admin/control-class'
+import { StatTile } from '@/components/admin/stat-tile'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonForm, SkeletonStats, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
@@ -13,11 +14,11 @@ import {
   eventPlanReportCsvUrl, eventPlanReportKey, getEventPlanReport, getPlannerWeights, plannerWeightsKey, savePlannerWeights,
   type EventPlanReport, type EventPlanReportFilters, type PlannerWeights,
 } from '@/lib/admin/event-plans-api'
-import { formatDate } from '@/lib/admin/format'
+import { formatDate, percent } from '@/lib/admin/format'
+import { useListParams } from '@/lib/admin/use-list-params'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
-const NOT_ENOUGH = 'Not enough data yet'
 const WEIGHTS: { key: keyof PlannerWeights; label: string; hint: string }[] = [
   { key: 'category', label: 'Service', hint: 'The service is the supplier’s main one' },
   { key: 'location', label: 'Location', hint: 'Based in the event’s town, or serves it' },
@@ -26,16 +27,6 @@ const WEIGHTS: { key: keyof PlannerWeights; label: string; hint: string }[] = [
   { key: 'response', label: 'Answers', hint: 'How often inquiries get an answer' },
   { key: 'preferences', label: 'Preferences', hint: 'Saved by the planner, or fits the planned amount' },
 ]
-
-function Tile({ label, value, detail }: { label: string; value: number | string | null; detail?: string }) {
-  return (
-    <div className="rounded-lg border border-border p-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className={value === null ? 'mt-1 text-base text-muted-foreground' : 'mt-1 text-2xl font-semibold tabular-nums'}>{value === null ? NOT_ENOUGH : typeof value === 'number' ? value.toLocaleString('en-PH') : value}</dd>
-      {detail && <dd className="mt-1 text-sm text-muted-foreground">{detail}</dd>}
-    </div>
-  )
-}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
@@ -47,31 +38,31 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+const FILTERS = ['from', 'to', 'event_type', 'location', 'category', 'publication'] as const satisfies (keyof EventPlanReportFilters)[]
 const tiles = 'grid grid-cols-2 gap-3 lg:grid-cols-4'
-const percent = (rate: number | null) => rate === null ? null : `${Math.round(rate * 1000) / 10}%`
 
 function Report({ data }: { data: EventPlanReport }) {
   return (
     <>
       <Section title="Planning">
         <dl className={tiles}>
-          <Tile label="Plans created" value={data.plans_created} detail="Copies included" />
-          <Tile label="Made from a shared plan" value={data.plans_copied} />
-          <Tile label="Worked on after creation" value={percent(data.activation_rate)} detail="Share of the plans created" />
-          <Tile label="People planning" value={data.active_planners} detail="Changed at least one plan" />
-          <Tile label="Tasks completed" value={data.tasks_completed} />
-          <Tile label="Suppliers added" value={data.suppliers_added} detail="Copied ones left out" />
-          <Tile label="Inquiries from plans" value={data.inquiries} detail="Spam excluded" />
-          <Tile label="Plans with an inquiry" value={percent(data.inquiry_rate)} detail="Share of the plans created" />
+          <StatTile label="Plans created" value={data.plans_created} detail="Copies included" />
+          <StatTile label="Made from a shared plan" value={data.plans_copied} />
+          <StatTile label="Worked on after creation" value={percent(data.activation_rate)} detail="Share of the plans created" />
+          <StatTile label="People planning" value={data.active_planners} detail="Changed at least one plan" />
+          <StatTile label="Tasks completed" value={data.tasks_completed} />
+          <StatTile label="Suppliers added" value={data.suppliers_added} detail="Copied ones left out" />
+          <StatTile label="Inquiries from plans" value={data.inquiries} detail="Spam excluded" />
+          <StatTile label="Plans with an inquiry" value={percent(data.inquiry_rate)} detail="Share of the plans created" />
         </dl>
       </Section>
       <Section title="Shared plans">
         <dl className={tiles}>
-          <Tile label="Plans shared" value={data.plans_published} />
-          <Tile label="Waiting for review" value={data.waiting_for_review} detail="Now" />
-          <Tile label="Views" value={data.plan_views} detail="One per visitor, plan and day" />
-          <Tile label="Copies made" value={data.copies_of_published} />
-          <Tile label="Copies per view" value={percent(data.copy_rate)} />
+          <StatTile label="Plans shared" value={data.plans_published} />
+          <StatTile label="Waiting for review" value={data.waiting_for_review} detail="Now" />
+          <StatTile label="Views" value={data.plan_views} detail="One per visitor, plan and day" />
+          <StatTile label="Copies made" value={data.copies_of_published} />
+          <StatTile label="Copies per view" value={percent(data.copy_rate)} />
         </dl>
       </Section>
     </>
@@ -129,16 +120,13 @@ function Weights() {
 export function AdminEventPlanAnalyticsPage() {
   usePageTitle('Event planner report')
   const { data: me } = useMe()
-  const [filters, setFilters] = useState<EventPlanReportFilters>({})
+  const { params, filter } = useListParams()
+  const filters: EventPlanReportFilters = Object.fromEntries(FILTERS.flatMap((key) => (params.get(key) ? [[key, params.get(key)!]] : [])))
   const query = useQuery({ queryKey: [...eventPlanReportKey, filters], queryFn: () => getEventPlanReport(filters), placeholderData: keepPreviousData })
   const events = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
-  const set = (key: keyof EventPlanReportFilters, value: string) => {
-    const next = { ...filters, [key]: value }
-    if (!value) delete next[key]
-    setFilters(next)
-  }
+  const set = (key: keyof EventPlanReportFilters, value: string) => filter({ [key]: value })
   const menu = (label: string, key: keyof EventPlanReportFilters, all: string, options: { slug: string; name: string }[] = []) => (
     <FilterField label={label}>
       <select value={filters[key] ?? ''} onChange={(event) => set(key, event.target.value)} className={controlClass}>
@@ -160,6 +148,7 @@ export function AdminEventPlanAnalyticsPage() {
         {menu('Town', 'location', 'All of Negros', locations.data)}
         {menu('Supplier category', 'category', 'All categories', categories.data)}
         {menu('Sharing', 'publication', 'All plans', [{ slug: 'private', name: 'Not shared' }, { slug: 'unlisted', name: 'Unlisted' }, { slug: 'public', name: 'Public' }, { slug: 'hidden', name: 'Hidden' }])}
+        {Object.keys(filters).length > 0 && <Button variant="outline" className="col-span-2 h-11" onClick={() => filter(Object.fromEntries(FILTERS.map((key) => [key, ''])))}>Clear filters</Button>}
       </FilterBar>
       {query.data && !query.isError && <p className="text-sm text-muted-foreground">{formatDate(query.data.from)} to {formatDate(query.data.to)}{!filters.from && !filters.to && ', the last 30 days'}</p>}
       {query.isPending && (

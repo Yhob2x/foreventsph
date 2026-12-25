@@ -1,32 +1,21 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
-import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
-import { controlClass } from '@/components/admin/control-class'
+import type { ReactNode } from 'react'
+import { AdminPage } from '@/components/admin/admin-page'
+import { NOT_ENOUGH, StatTile } from '@/components/admin/stat-tile'
+import { StatusChips } from '@/components/admin/status-chips'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonStats, SkeletonText, Updating } from '@/components/skeletons'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { formatDate } from '@/lib/admin/format'
+import { formatDate, percent } from '@/lib/admin/format'
 import { adminKpisKey, getKpis, type AdminKpis } from '@/lib/admin/kpis-api'
+import { useListParams } from '@/lib/admin/use-list-params'
 import { cn } from '@/lib/utils'
 
-const NOT_ENOUGH = 'Not enough data'
 /** Table columns that hold counts, right-aligned like their cells. */
 const NUMBER_COLUMNS = new Set(['Suppliers', 'Inquiries', 'Event requests', 'Searches', 'Profile views'])
 const number = (value: number) => value.toLocaleString('en-PH')
-const percent = (ratio: { value: number | null; numerator: number; denominator: number }) =>
-  ratio.value === null ? NOT_ENOUGH : `${Math.round(ratio.value * 1000) / 10}%`
 const of = (ratio: { numerator: number; denominator: number }) => ratio.denominator > 0 ? `${number(ratio.numerator)} of ${number(ratio.denominator)}` : undefined
-
-function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
-  return (
-    <div className="rounded-lg border border-border p-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className={value === NOT_ENOUGH ? 'mt-1 text-base text-muted-foreground' : 'mt-1 text-2xl font-semibold tabular-nums'}>{value}</dd>
-      {detail && <dd className="mt-1 text-sm text-muted-foreground">{detail}</dd>}
-    </div>
-  )
-}
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -59,16 +48,16 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
 
 function Report({ data }: { data: AdminKpis }) {
   const { supply, demand, discovery } = data
-  const median = (value: number | null, unit: string) => value === null ? NOT_ENOUGH : `${number(value)} ${unit}`
+  const median = (value: number | null, unit: string) => value === null ? null : `${number(value)} ${unit}`
 
   return (
     <>
       <Section id="supply-heading" title="Supply">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Tile label="Published suppliers" value={number(supply.published)} detail="Now" />
-          <Tile label="Verified share" value={percent(supply.verified_share)} detail={of(supply.verified_share)} />
-          <Tile label="Median profile completeness" value={supply.median_completeness.value === null ? NOT_ENOUGH : `${supply.median_completeness.value}%`} />
-          <Tile label="Median registration → publication" value={median(supply.median_days_to_publication.value, 'days')} detail={supply.median_days_to_publication.sample > 0 ? `${supply.median_days_to_publication.sample} published in this period` : undefined} />
+          <StatTile label="Published suppliers" value={supply.published} detail="Now" />
+          <StatTile label="Verified share" value={percent(supply.verified_share.value)} detail={of(supply.verified_share)} />
+          <StatTile label="Median profile completeness" value={supply.median_completeness.value === null ? null : `${supply.median_completeness.value}%`} />
+          <StatTile label="Median registration → publication" value={median(supply.median_days_to_publication.value, 'days')} detail={supply.median_days_to_publication.sample > 0 ? `${supply.median_days_to_publication.sample} published in this period` : undefined} />
         </dl>
         <Table caption="Published suppliers per category and base town" head={['Category', 'Town', 'Suppliers']}
           rows={supply.by_category_area.map((row) => [row.category, row.area ?? '—', row.suppliers])} />
@@ -76,18 +65,18 @@ function Report({ data }: { data: AdminKpis }) {
 
       <Section id="demand-heading" title="Demand and lead quality">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Tile label="Inquiries" value={number(demand.inquiries)} detail="Spam excluded" />
-          <Tile label="Event requests" value={number(demand.event_requests)} />
-          <Tile label="Matched suppliers per request" value={demand.matched_suppliers_per_request.value === null ? NOT_ENOUGH : String(demand.matched_suppliers_per_request.value)}
+          <StatTile label="Inquiries" value={demand.inquiries} detail="Spam excluded" />
+          <StatTile label="Event requests" value={demand.event_requests} />
+          <StatTile label="Matched suppliers per request" value={demand.matched_suppliers_per_request.value}
             detail={demand.matched_suppliers_per_request.requests > 0 ? `Across ${number(demand.matched_suppliers_per_request.requests)} matched requests` : undefined} />
-          <Tile label="Supplier response rate" value={demand.response_rate.value === null ? NOT_ENOUGH : percent(demand.response_rate)}
+          <StatTile label="Supplier response rate" value={percent(demand.response_rate.value)}
             detail={demand.response_rate.value === null ? `Shown from ${demand.response_rate.min_sample} inquiries and leads, guests left out; ${number(demand.response_rate.denominator)} so far` : of(demand.response_rate)} />
-          <Tile label="Median first response" value={median(demand.median_first_response_hours.value, 'hours')}
+          <StatTile label="Median first response" value={median(demand.median_first_response_hours.value, 'hours')}
             detail={demand.median_first_response_hours.sample > 0 ? `${number(demand.median_first_response_hours.sample)} responses` : undefined} />
-          <Tile label="Proposal acceptance" value={percent(demand.proposal_acceptance)} detail={of(demand.proposal_acceptance)} />
-          <Tile label="Self-reported bookings" value={number(demand.self_reported_bookings)} detail="Reported by suppliers, not confirmed" />
-          <Tile label="Spam or invalid" value={percent(demand.spam_rate)} detail={of(demand.spam_rate)} />
-          <Tile label="Profile view → inquiry" value={percent(demand.profile_to_inquiry)} detail={of(demand.profile_to_inquiry)} />
+          <StatTile label="Proposal acceptance" value={percent(demand.proposal_acceptance.value)} detail={of(demand.proposal_acceptance)} />
+          <StatTile label="Self-reported bookings" value={demand.self_reported_bookings} detail="Reported by suppliers, not confirmed" />
+          <StatTile label="Spam or invalid" value={percent(demand.spam_rate.value)} detail={of(demand.spam_rate)} />
+          <StatTile label="Profile view → inquiry" value={percent(demand.profile_to_inquiry.value)} detail={of(demand.profile_to_inquiry)} />
         </dl>
         <Table caption="Per month" head={['Month', 'Inquiries', 'Event requests']}
           rows={demand.by_month.map((row) => [row.month, row.inquiries, row.event_requests])} />
@@ -95,9 +84,9 @@ function Report({ data }: { data: AdminKpis }) {
 
       <Section id="discovery-heading" title="Discovery">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Tile label="Searches" value={number(discovery.searches)} detail="First page of a search or filter" />
-          <Tile label="Searches with no results" value={number(discovery.zero_result_searches)} />
-          <Tile label="Visits from shared links" value={number(discovery.share_visits)} detail="Opened through a supplier's or admin's shared link; one per visitor a day" />
+          <StatTile label="Searches" value={discovery.searches} detail="First page of a search or filter" />
+          <StatTile label="Searches with no results" value={discovery.zero_result_searches} />
+          <StatTile label="Visits from shared links" value={discovery.share_visits} detail="Opened through a supplier's or admin's shared link; one per visitor a day" />
         </dl>
         <p className="text-sm text-muted-foreground">Search → profile click-through is not measured: searches are stored without any visitor link.</p>
         <div className="grid gap-3 lg:grid-cols-2">
@@ -115,20 +104,17 @@ function Report({ data }: { data: AdminKpis }) {
 /** KPI report (WP-3.5, MASTER_BLUEPRINT §20): real recorded data only (BR-278). */
 export function AdminKpisPage() {
   usePageTitle('KPI report')
-  const [days, setDays] = useState<30 | 90>(30)
+  const { params, change } = useListParams()
+  const days = params.get('days') === '90' ? 90 : 30
   const query = useQuery({ queryKey: [...adminKpisKey, days], queryFn: () => getKpis(days), placeholderData: keepPreviousData })
 
   return (
     <AdminPage title="KPI report" intro={<>Recorded data only: no targets, benchmarks or projections. A figure with nothing to count shows “{NOT_ENOUGH}”.</>}>
-      <FilterBar>
-        <FilterField label="Period">
-          <select value={days} onChange={(event) => setDays(Number(event.target.value) === 90 ? 90 : 30)} className={controlClass}>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-          </select>
-        </FilterField>
-        {query.data && <p className="text-sm text-muted-foreground sm:flex sm:h-11 sm:items-center">{formatDate(query.data.from)} to {formatDate(query.data.to)}</p>}
-      </FilterBar>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <StatusChips label="Period" value={String(days)} options={[['30', 'Last 30 days'], ['90', 'Last 90 days']]} onChange={(value) => change({ days: value === '90' ? value : '' }, { replace: true })} />
+        {/* The line keeps its height while the dates load. */}
+        <p className="min-h-5 text-sm text-muted-foreground">{query.data && `${formatDate(query.data.from)} to ${formatDate(query.data.to)}`}</p>
+      </div>
       {query.isPending && (
         <Loading label="Loading the report…" className="grid gap-6">
           {[4, 8].map((count) => (
