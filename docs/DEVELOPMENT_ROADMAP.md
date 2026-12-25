@@ -154,10 +154,10 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP | Work package | Modules | Status | Depends on |
 |---|---|---|---|---|
 | WP-5.1 | Reviews, responses, reports | M30 | Not started | OD-14 |
-| WP-5.2 | SEO landing pages and event-planning guides (Negros content only) | M31 | Done in code and tests on local branch `wp-5.2`; not merged. Needs guide texts from the owner; owner check `progress/HANDOFF.md` step 0z24 | OD-08, real content |
+| WP-5.2 | SEO landing pages and event-planning guides (Negros content only) | M31 | Done in code and tests, on `main`. Needs guide texts from the owner; owner check `progress/HANDOFF.md` step 0z24 | OD-08, real content |
 | WP-5.3 | PWA improvements | M32 | Partly moved forward 2026-12-20 (owner): installable app (manifest, icons, app-shell service worker) is done, and the offline bar and offline page are done in WP-9.3 (2026-12-25). Push stays here | — |
-| WP-5.4 | Advanced analytics and reports | M25, M33 | Done in code and tests on local branch `wp-5.2`; not merged. Figures need real visitors; owner check step 0z25 | — |
-| WP-5.5 | **Expansion within Negros**: activate further Negros cities/municipalities one at a time after each passes the validation gate. Expansion beyond Negros is out of scope. | M13 | Done in code and tests on local branch `wp-5.2`; not merged. No town opened: order is OD-19; owner check step 0z26 | §20.4 gate, OD-19 |
+| WP-5.4 | Advanced analytics and reports | M25, M33 | Done in code and tests, on `main`. Figures need real visitors; owner check step 0z25 | — |
+| WP-5.5 | **Expansion within Negros**: activate further Negros cities/municipalities one at a time after each passes the validation gate. Expansion beyond Negros is out of scope. | M13 | Done in code and tests, on `main`. No town opened: order is OD-19; owner check step 0z26 | §20.4 gate, OD-19 |
 
 ---
 
