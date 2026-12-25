@@ -6,7 +6,7 @@ _Status: waiting for the owner's approval. The owner chose approach A on 2026-12
 
 **Goals**
 - Pro saves work. Premium adds visibility.
-- Nobody loses money when they change plans.
+- Suppliers can try Pro before they pay, and nobody loses money when they change plans.
 - A featured place has a fixed public price, a real audience and an honest label.
 
 **Must not happen**
@@ -57,10 +57,7 @@ Pay per lead and commission were dropped: BR-200 bars paid leads until lead qual
 5. A price change never touches a running period. A supplier who renews without a gap keeps the price they started with, as today. After a lapse, or after a change of plan or period, the current price applies.
 6. One payment can wait at a time, as today. With a downgrade already paid and waiting to start, another plan change goes through an admin. (My call.)
 
-**Refund on a first payment**
-- Within 7 days after a business's first plan payment is confirmed, the Plan page has "Ask for a refund". The request appears in the admin Payments queue. An admin sends the money back by hand and records it, as today. A business can use this once.
-- It returns everything paid for plans since that first payment, also after an upgrade in those 7 days. The plan ends and the business is on Free. It is not offered once an included featured week has started; booked included weeks that have not started are cancelled. (My call.)
-- For any other full refund, "End the plan now" is offered and ticked. The supplier is told. Only a super admin records refunds, as today (BR-237).
+**Refunds.** The free trial of WP-4.8 takes the place of a money-back promise: suppliers try Pro before they pay, and nobody has to send money back by hand. (My call.) A super admin can still record a refund, as today (BR-237). For a full refund, "End the plan now" is offered and ticked, and the supplier is told.
 
 **Money overview:** the admin Payments page shows, per month, confirmed payments minus refunds, split into plans and featured weeks. It is not a tax document. The site never calls its confirmation a receipt or an invoice.
 
@@ -105,6 +102,39 @@ Pay per lead and commission were dropped: BR-200 bars paid leads until lead qual
 └────────────────────────────────────┘
 ```
 
+**Free trial of Pro**
+- 14 days, once per business and once per owner, for a published business on Free. No payment details are asked. (14 days is my call: 7 is short for a supplier who gets a few inquiries a week.)
+- It ends by itself on Free, without grace days. The supplier is told 3 days before and on the last day. Nothing is deleted: extra photos are hidden, replies and quotations are kept.
+- A supplier who pays during the trial loses no days: Pro starts when the trial ends. Premium starts at once.
+- There is no trial of Premium: its main benefit is a place other businesses pay for.
+
+**"Introducing Pro" window** (owner's request of 2026-12-25, after Behance's)
+
+```
+┌───────────────────────────┬──────────────────────────────┐
+│ [their own cover photo]   │ PRO                       ✕  │
+│  ┌─────────────────────┐  │ Introducing foreventsPh Pro  │
+│  │ their logo and name │  │ Save time on every inquiry.  │
+│  └─────────────────────┘  │                              │
+│      ┌─────────────────┐  │ ✓ Saved replies              │
+│      │ Quotation       │  │ ✓ Quotations with your logo  │
+│      │ sample, in      │  │ ✓ All promo templates        │
+│      │ their name      │  │ ✓ 30 photos, 90-day numbers  │
+│      └─────────────────┘  │                              │
+│  ┌─────────────────────┐  │ Compare all plans  >         │
+│  │ Last 30 days: their │  │                              │
+│  │ own views, inquiries│  │ [ Try Pro free for 14 days ] │
+│  └─────────────────────┘  │ Then ₱199 a month if you     │
+│                           │ choose to pay. No card.      │
+└───────────────────────────┴──────────────────────────────┘
+```
+
+- The picture side uses the supplier's own photo, logo and real numbers. A part without data is left out. No invented people, numbers or reviews. The sample quotation is marked "Sample".
+- Layout after Behance; colours, type, words and pictures are ours (ADR-0005). On phones the picture is a short band on top and the button stays in view.
+- It opens by itself at most once per business, on the Dashboard, only for the owner of a published business on Free that has at least one inquiry, and only while Pro is offered. Never for customers or visitors, and never over unfinished work. (My call.)
+- Closing it is remembered on the account. After that it opens only from "See what Pro does" in the existing dashboard band.
+- It lists only features that work on that day. When the trial is used up, the button says "See plans".
+
 ## WP-4.9 Premium adds visibility (third)
 
 **What is sold.** One featured week: Monday to Sunday (Philippine time), one category in one town. Three places a week each. Always labeled "Featured", above the normal results, never inside them.
@@ -144,7 +174,7 @@ Prices are a judgment, not research: no Philippine event directory was found tha
 
 ## Not built
 
-Payment gateway (WP-4.3), lead credits (WP-4.5), automatic renewal, discount codes, trials, invoices, a waiting list for full weeks, a price per category or town, PDF quotations, online acceptance of a quotation.
+Payment gateway (WP-4.3), lead credits (WP-4.5), automatic renewal, discount codes, a trial of Premium, invoices, a waiting list for full weeks, a price per category or town, PDF quotations, online acceptance of a quotation.
 
 ## Rules and code to watch
 
