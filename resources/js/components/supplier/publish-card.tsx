@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey, type Business } from '@/lib/supplier/api'
 import { canSubmitForReview } from '@/lib/supplier/status'
@@ -17,6 +18,7 @@ export function PublishSteps({ business, variant }: { business: Business; varian
   const publish = useMutation({
     mutationFn: () => submitBusinessForReview(business.id),
     onSuccess: () => {
+      toast('Sent for review. We tell you when an admin has decided.')
       void client.invalidateQueries({ queryKey: ['auth', 'me'] })
       // Also refreshes everything under the business (verification, counts).
       void client.invalidateQueries({ queryKey: businessKey(business.id) })
@@ -35,10 +37,10 @@ export function PublishSteps({ business, variant }: { business: Business; varian
           <p>{owner ? 'Before you submit:' : 'Still needed before it can be submitted:'}</p>
           <ul className="mt-1">
             {required.map((item) => (
-              <li key={item.section}>
+              <li key={item.section} className="flex">
                 {!owner && 'ownerOnly' in item
-                  ? <span className="inline-flex min-h-11 items-center">{item.label}</span>
-                  : <Link href={`/supplier/${business.slug}?edit=${item.section}`} className="inline-flex min-h-11 items-center text-brand-strong underline">{item.label}</Link>}
+                  ? <span className="flex min-h-11 items-center">{item.label}</span>
+                  : <Link href={`/supplier/${business.slug}?edit=${item.section}`} className="flex min-h-11 items-center text-brand-strong underline">{item.label}</Link>}
               </li>
             ))}
           </ul>

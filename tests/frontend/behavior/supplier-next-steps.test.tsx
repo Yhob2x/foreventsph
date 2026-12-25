@@ -75,8 +75,14 @@ describe('supplier next steps', () => {
     expect(nextSteps(createBusiness({ status: 'published', verification_status: 'verified', completeness: done }), none)).toEqual([])
   })
 
-  it('asks a suspended business only to contact support', () => {
-    expect(nextSteps(createBusiness({ status: 'suspended' }), { ...none, photos: 0 }).map((step) => step.key)).toEqual(['suspended'])
+  it('gives a suspended business no steps, because it cannot change anything', () => {
+    expect(nextSteps(createBusiness({ status: 'suspended' }), { ...none, photos: 0 })).toEqual([])
+  })
+
+  it('calls what is left at 100% optional, not unfinished', () => {
+    const steps = nextSteps(createBusiness({ status: 'published', verification_status: 'verified', completeness: { score: 100, missing: [{ key: 'attributes', label: 'Add details for Catering' }] } }), none)
+    expect(steps).toHaveLength(1)
+    expect(steps[0]).toMatchObject({ title: 'Add details for Catering', text: expect.stringMatching(/^Optional\. Your profile is complete/) })
   })
 
   it('tells a waiting supplier to wait instead of submitting again', () => {
@@ -134,6 +140,25 @@ describe('go live card', () => {
     renderRoute('/supplier/test-supplier/dashboard')
     await screen.findByRole('region', { name: "What's next" })
     expect(screen.queryByRole('region', { name: 'Go live' })).not.toBeInTheDocument()
+  })
+})
+
+describe('suspended or unpublished profile', () => {
+  const decision = { type: 'business_suspended', reason: 'The photos belong to another supplier.', can_ask_review: true }
+
+  it('says so on every tab, with the reason and the way to ask for a review, and offers no edits', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ ...ready, status: 'suspended', decisions: [decision] as never }))
+    renderRoute('/supplier/test-supplier')
+    expect(await screen.findByText(/The photos belong to another supplier\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ask for a review' })).toHaveAttribute('href', '/supplier/test-supplier/dashboard')
+    expect(screen.queryByRole('button', { name: 'Edit profile info' })).not.toBeInTheDocument()
+  })
+
+  it('links to the contact page when no reason was recorded', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ ...ready, status: 'suspended' }))
+    renderRoute('/supplier/test-supplier/dashboard')
+    expect(await screen.findByRole('link', { name: 'How to contact foreventsPh' })).toHaveAttribute('href', '/contact')
+    expect(screen.queryByText(/Reason:/)).not.toBeInTheDocument()
   })
 })
 

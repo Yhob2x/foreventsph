@@ -135,6 +135,7 @@ describe('Plan tab (WP-4.2)', () => {
     expect(first[1].idempotency_key.length).toBeGreaterThanOrEqual(16)
     expect(second[1].idempotency_key).toBe(first[1].idempotency_key)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByText('Payment details sent. foreventsPh checks them and tells you when your plan starts.')).toBeInTheDocument()
   })
 
   it('offers no checkout while payment instructions are not set', async () => {
@@ -373,7 +374,8 @@ describe('dashboard upgrade band and period (WP-4.2)', () => {
     expect(within(band).getByText(/Portfolio photos: 50 · Dashboard history: 90 days/)).toBeInTheDocument()
     // Pro has the same service areas as Free: not listed as a difference.
     expect(within(band).getAllByText(/Service areas/)).toHaveLength(1)
-    expect(within(band).getByText(/Can have a featured place \(paid separately\)/)).toBeInTheDocument()
+    // Three differences are enough here; the Plan tab lists them all.
+    expect(within(band).getByText(/ and \d+ more$/)).toBeInTheDocument()
     expect(within(band).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
   })
 

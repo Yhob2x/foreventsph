@@ -14,6 +14,7 @@ import { useBusiness } from '@/hooks/use-business'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toApiError } from '@/lib/api'
+import { toast } from '@/lib/toast'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey } from '@/lib/supplier/api'
 import { manilaDate } from '@/lib/supplier/billing'
@@ -67,7 +68,7 @@ export function SupplierVerificationPage() {
   }
   const submit = useMutation({
     mutationFn: () => submitSupplierVerification(active!.id, note, evidence),
-    onSuccess: () => { setNote(''); setEvidence([emptyEvidence()]); setLocalError(null); refresh() },
+    onSuccess: () => { setNote(''); setEvidence([emptyEvidence()]); setLocalError(null); toast('Evidence sent. An admin will check it.'); refresh() },
   })
   useLeaveWarning(note.trim() !== '' || evidence.some((item) => item.file || item.url?.trim() || item.note?.trim()))
   const profile = useBusiness(active?.id).data

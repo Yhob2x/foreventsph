@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@inertiajs/react'
 import { useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -14,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
 import { toApiError } from '@/lib/api'
+import { toast } from '@/lib/toast'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { specsFor } from '@/lib/supplier/attribute-fields'
 import { attributesKey, getAttributes, type Specs } from '@/lib/supplier/attributes-api'
@@ -74,6 +76,7 @@ const emptyPackage: PackageForm = {
 }
 
 const fieldClass = 'grid gap-1.5'
+const action = 'h-11 px-4'
 /** Categories whose packages are sized by guests even though their profile is a gallery. */
 const GUEST_CATEGORIES = ['event-coordinators', 'event-styling-florists']
 const selectClass = `h-11 ${inputClass}`
@@ -134,21 +137,21 @@ export function SupplierServicesPackagesPage() {
     mutationFn: (input: ServiceInput) => editingService
       ? updateService(active!.id, editingService.id, input)
       : createService(active!.id, input),
-    onSuccess: (saved) => { replaceSaved(servicesKey(active!.id), saved); setServiceOpen(false); setEditingService(null); setServiceForm(emptyService); refresh() },
+    onSuccess: (saved) => { replaceSaved(servicesKey(active!.id), saved); setServiceOpen(false); setEditingService(null); setServiceForm(emptyService); toast('Service saved.'); refresh() },
   })
   const packageSave = useMutation({
     mutationFn: (input: PackageInput) => editingPackage
       ? updatePackage(active!.id, editingPackage.id, input)
       : createPackage(active!.id, input),
-    onSuccess: (saved) => { replaceSaved(packagesKey(active!.id), saved); setPackageOpen(false); setEditingPackage(null); setPackageForm(emptyPackage); refresh() },
+    onSuccess: (saved) => { replaceSaved(packagesKey(active!.id), saved); setPackageOpen(false); setEditingPackage(null); setPackageForm(emptyPackage); toast('Package saved.'); refresh() },
   })
   const serviceDelete = useMutation({
     mutationFn: (id: string) => deleteService(active!.id, id),
-    onSuccess: refresh,
+    onSuccess: () => { toast('Service deleted.'); refresh() },
   })
   const packageDelete = useMutation({
     mutationFn: (id: string) => deletePackage(active!.id, id),
-    onSuccess: refresh,
+    onSuccess: () => { toast('Package deleted.'); refresh() },
   })
   const serviceToggle = useMutation({
     mutationFn: ({ item, is_active }: { item: SupplierService; is_active: boolean }) =>
@@ -284,11 +287,11 @@ export function SupplierServicesPackagesPage() {
         <SectionCard id="services" title="Services" description="Individual services your business provides. Each service belongs to one of your selected categories.">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">{serviceItems.length} service{serviceItems.length === 1 ? '' : 's'}</p>
-            <Button type="button" onClick={openNewService} disabled={categories.length === 0}>Add service</Button>
+            <Button type="button" className="h-11" onClick={openNewService} disabled={categories.length === 0}>Add service</Button>
           </div>
-          {categories.length === 0 && <p className="mb-3 text-sm text-muted-foreground">Choose at least one active category in your business profile before adding services.</p>}
+          {categories.length === 0 && <p className="mb-3 text-sm">Each service needs a category. <Link href={`/supplier/${active.slug}?edit=categories`} className="font-semibold text-brand-strong underline">Choose your categories first</Link>.</p>}
           {serviceItems.length === 0 ? (
-            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No services added yet. Add the services customers can inquire about.</p>
+            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No services yet. Add the services customers can inquire about.</p>
           ) : (
             <ul className="divide-y divide-border">
               {serviceItems.map((item) => (
@@ -303,10 +306,10 @@ export function SupplierServicesPackagesPage() {
                     <p className="mt-1 text-sm text-muted-foreground">{item.category?.name ?? 'Category unavailable'} · {servicePrice(item)}</p>
                     {item.description && <p className="mt-2 whitespace-pre-wrap text-sm">{item.description}</p>}
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button type="button" variant="outline" onClick={() => openEditService(item)}>Edit</Button>
-                    <Button type="button" variant="outline" disabled={serviceToggle.isPending} onClick={() => serviceToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
-                    <Button type="button" variant="destructive" onClick={() => setDeleting({ name: item.name, run: () => serviceDelete.mutate(item.id) })}>Delete</Button>
+                  <div className="flex shrink-0 flex-wrap gap-1">
+                    <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => openEditService(item)}>Edit</Button>
+                    <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`} disabled={serviceToggle.isPending} onClick={() => serviceToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
+                    <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => serviceDelete.mutate(item.id) })}>Delete</Button>
                   </div>
                 </li>
               ))}
@@ -319,7 +322,7 @@ export function SupplierServicesPackagesPage() {
         <SectionCard id="packages" title="Packages" description="Bundle services into clearly described offers. Prices are indicative and do not represent a confirmed quote.">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">{packageItems.length} package{packageItems.length === 1 ? '' : 's'}</p>
-            <Button type="button" onClick={openNewPackage}>Add package</Button>
+            <Button type="button" className="h-11" onClick={openNewPackage}>Add package</Button>
           </div>
           {packageItems.length === 0 ? (
             <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No packages added yet. You can offer fixed, starting prices, price ranges, or price on request.</p>
@@ -348,10 +351,10 @@ export function SupplierServicesPackagesPage() {
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button type="button" variant="outline" onClick={() => openEditPackage(item)}>Edit</Button>
-                    <Button type="button" variant="outline" disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
-                    <Button type="button" variant="destructive" onClick={() => setDeleting({ name: item.name, run: () => packageDelete.mutate(item.id) })}>Delete</Button>
+                  <div className="flex shrink-0 flex-wrap gap-1">
+                    <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => openEditPackage(item)}>Edit</Button>
+                    <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`} disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
+                    <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => packageDelete.mutate(item.id) })}>Delete</Button>
                   </div>
                 </li>
               ))}
@@ -365,7 +368,7 @@ export function SupplierServicesPackagesPage() {
       <ConfirmDialog
         open={deleting !== null}
         title={`Delete “${deleting?.name ?? ''}”?`}
-        description="This removes it from your active catalogue."
+        description="Customers no longer see it. This cannot be undone. To hide it for a while, choose Deactivate instead."
         confirmLabel="Delete"
         onConfirm={() => { deleting?.run(); setDeleting(null) }}
         onClose={() => setDeleting(null)}
@@ -419,8 +422,8 @@ export function SupplierServicesPackagesPage() {
             <SpecFields idPrefix="service-spec" definitions={definitionsFor('service_attributes', serviceForm.category)} value={serviceForm.specs} onChange={(specs) => setServiceForm({ ...serviceForm, specs })} />
             {serviceSave.isError && <FormAlert error={withFieldMessage(serviceSave.error)} />}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={serviceSave.isPending} onClick={closeService}>Cancel</Button>
-              <Button type="submit" disabled={serviceSave.isPending || (categories.length === 0 && !editingService)}>{serviceSave.isPending ? 'Saving…' : 'Save service'}</Button>
+              <Button type="button" variant="outline" size="lg" disabled={serviceSave.isPending} onClick={closeService}>Cancel</Button>
+              <Button type="submit" size="lg" disabled={serviceSave.isPending || (categories.length === 0 && !editingService)}>{serviceSave.isPending ? 'Saving…' : 'Save service'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -535,8 +538,8 @@ export function SupplierServicesPackagesPage() {
             <SpecFields idPrefix="package-spec" definitions={definitionsFor('package_attributes', packageForm.category)} value={packageForm.specs} onChange={(specs) => setPackageForm({ ...packageForm, specs })} />
             {packageSave.isError && <FormAlert error={withFieldMessage(packageSave.error)} />}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={packageSave.isPending} onClick={closePackage}>Cancel</Button>
-              <Button type="submit" disabled={packageSave.isPending}>{packageSave.isPending ? 'Saving…' : 'Save package'}</Button>
+              <Button type="button" variant="outline" size="lg" disabled={packageSave.isPending} onClick={closePackage}>Cancel</Button>
+              <Button type="submit" size="lg" disabled={packageSave.isPending}>{packageSave.isPending ? 'Saving…' : 'Save package'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

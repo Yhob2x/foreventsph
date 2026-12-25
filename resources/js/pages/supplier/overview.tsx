@@ -106,7 +106,7 @@ function PerformanceSection({ businessId, periods, billing }: { businessId: stri
           {/* Cards grow, so a last row of one or two fills the width instead of leaving a hole. */}
           <dl className="flex flex-wrap gap-3">
             {cards.map((card) => (
-              <div key={card.label} className="grow basis-full rounded-md border border-border p-4 sm:basis-[45%] lg:basis-[30%]">
+              <div key={card.label} className="min-w-0 grow basis-[40%] rounded-md border border-border p-3 sm:p-4 lg:basis-[30%]">
                 <dt className="text-sm text-muted-foreground">{card.label}</dt>
                 <dd className="mt-1 text-2xl font-semibold tabular-nums">{card.value.toLocaleString('en-PH')}</dd>
                 {card.detail && <dd className="mt-1 text-sm text-muted-foreground">{card.detail}</dd>}
@@ -272,7 +272,7 @@ function UpgradeBand({ billing, slug }: { billing: Billing; slug: string }) {
       <ul className="mt-2 grid gap-2 text-sm">
         {offers.map(({ plan, differences }) => (
           <li key={plan.code}>
-            <span className="font-medium">{plan.name}, {pesoExact(plan.price_monthly)} per month:</span> {differences.join(' · ')}
+            <span className="font-medium">{plan.name}, {pesoExact(plan.price_monthly)} per month:</span> {differences.slice(0, 3).join(' · ')}{differences.length > 3 && ` and ${differences.length - 3} more`}
           </li>
         ))}
       </ul>
@@ -375,7 +375,7 @@ export function SupplierOverviewPage() {
           <RecognitionSummary businessId={business.id} slug={business.slug} />
           <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} billing={billing.data} />
           <PlanSection businessId={business.id} />
-          {billing.data && <UpgradeBand billing={billing.data} slug={business.slug} />}
+          {billing.data && business.status !== 'suspended' && <UpgradeBand billing={billing.data} slug={business.slug} />}
         </>
       )}
     </div>

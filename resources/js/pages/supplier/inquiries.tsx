@@ -191,7 +191,7 @@ export function SupplierInquiriesPage() {
                       className="flex w-full items-start gap-3 rounded-lg p-4 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
                       {item.status === 'new' && <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full bg-brand" />}
                       <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
                           <span className={item.status === 'new' ? 'font-bold' : 'font-semibold'}>{item.contact.name}</span>
                           <span className="text-sm text-muted-foreground">{[item.event.type, item.event.date && date(item.event.date)].filter(Boolean).join(' · ')}</span>
                         </span>
@@ -271,7 +271,7 @@ export function SupplierInquiriesPage() {
                     </fieldset>
                   )}
 
-                  {item.status !== 'closed' && !isClosing && !held && (
+                  {item.status !== 'closed' && !isClosing && !held && active.status !== 'suspended' && (
                     <div className="mt-5 flex flex-wrap justify-end gap-3">
                       {/* The sender is not told, and it leaves the response rate alone. */}
                       <Button type="button" variant="ghost" className="h-11" disabled={busy.has(item.id)} onClick={() => setSpam(item)}>Close as spam</Button>
