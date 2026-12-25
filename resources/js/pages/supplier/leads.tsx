@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonCards, SkeletonText, Updating } from '@/components/skeletons'
+import { chipClass as chip } from '@/components/ui/chip'
 import { Button } from '@/components/ui/button'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { InquiryThread } from '@/components/inquiry-thread'
@@ -39,7 +40,6 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   ...(Object.entries(STATUS_LABEL) as [SupplierLead['status'], string][]).map(([key, label]) => ({ key, label })),
 ]
-const chip = (on: boolean) => `inline-flex h-11 items-center rounded-full border px-4 text-sm font-semibold ${on ? 'border-foreground bg-foreground text-white' : 'border-border hover:bg-muted'}`
 const date = (value: string | null) => value
   ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
   : 'Not specified'

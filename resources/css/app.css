@@ -152,6 +152,22 @@
   }
 }
 
+/* One arrow for every native select, the chevron of our own menus. Unlayered, so the padding utilities on a field cannot put text under it. */
+select:not([multiple], [size]) {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2320231d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+  text-overflow: ellipsis;
+}
+@media (forced-colors: active) {
+  select:not([multiple], [size]) {
+    appearance: auto;
+  }
+}
+
 /* Keyboard focus scrolls to above the fixed Message bar on phones, not under it (WCAG 2.4.11). */
 @media (width < 64rem) {
   html:has([data-bottom-bar]) {

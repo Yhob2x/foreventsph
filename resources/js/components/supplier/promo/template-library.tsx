@@ -7,6 +7,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { FadeImage } from '@/components/public/fade-image'
 import { fieldClass } from '@/components/supplier/field-class'
 import { Button } from '@/components/ui/button'
+import { chipClass as chip } from '@/components/ui/chip'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useSearchParams } from '@/hooks/use-search-params'
@@ -15,7 +16,6 @@ import { formatDate, getTemplates, promoKeys, type GoTo, type PromoStudio, type 
 import { cn } from '@/lib/utils'
 
 const TIERS = [{ key: '', label: 'All' }, { key: 'free', label: 'Free' }, { key: 'premium', label: 'Pro' }]
-const chip = (on: boolean) => cn('inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold', on ? 'border-foreground bg-foreground text-white' : 'border-border hover:bg-muted')
 
 function accessLine({ premium, plan, ended_at, unlocked_by_ranking: ranked }: PromoStudio['access'], templates: PromoTemplate[]) {
   if (ranked) return `Unlocked by your ranking: all ${templates.length} templates are open while you hold a top 10 rank. Designs you make stay yours.`

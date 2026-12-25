@@ -1,6 +1,7 @@
 import { createInertiaApp } from '@inertiajs/react'
 import type { ComponentType } from 'react'
 import { ErrorBoundary } from '@/components/error-boundary'
+import { Toaster } from '@/components/ui/toaster'
 import { installBackToClose } from '@/hooks/use-back-to-close'
 import { layoutFor, loadLayout } from '@/layouts/layout-for'
 import { installMissingFileReload, installPageAnnouncer } from '@/lib/page-events'
@@ -23,7 +24,7 @@ void createInertiaApp({
   },
   layout: layoutFor,
   strictMode: true,
-  withApp: (app) => <ErrorBoundary><QueryProvider>{app}</QueryProvider></ErrorBoundary>,
+  withApp: (app) => <ErrorBoundary><QueryProvider>{app}<Toaster /></QueryProvider></ErrorBoundary>,
   progress: { color: '#0F766E' },
 })
 

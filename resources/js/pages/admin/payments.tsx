@@ -10,6 +10,7 @@ import { MIN_REASON, ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
+import { chipClass } from '@/components/ui/chip'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/hooks/use-me'
@@ -23,7 +24,6 @@ import {
   listPayments, listSubscriptions, METHOD_LABEL, peso, refundPayment, rejectPayment, type AdminPayment, type AdminSubscription, type PaymentFilter, type SubscriptionFilter,
 } from '@/lib/admin/billing'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { cn } from '@/lib/utils'
 
 const FILTERS: { value: PaymentFilter; label: string }[] = [
   { value: 'pending', label: 'Pending' },
@@ -144,7 +144,7 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
       <div role="group" aria-label="Payment status" className="flex flex-wrap gap-2">
         {FILTERS.map((item) => (
           <button key={item.value} type="button" aria-pressed={status === item.value} onClick={() => { setStatus(item.value); setPage(1) }}
-            className={cn('min-h-11 rounded-full border px-4 text-sm font-semibold', status === item.value ? 'border-foreground bg-foreground text-background' : 'border-border hover:bg-muted')}>
+            className={chipClass(status === item.value)}>
             {item.label}
           </button>
         ))}

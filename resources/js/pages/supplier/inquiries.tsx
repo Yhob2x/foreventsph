@@ -7,6 +7,7 @@ import { InquiryThread } from '@/components/inquiry-thread'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { newInquiriesKey } from '@/components/supplier/new-counts'
 import { SkeletonCards, Updating } from '@/components/skeletons'
+import { chipClass as chip } from '@/components/ui/chip'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { mayLeave } from '@/hooks/use-leave-warning'
@@ -48,7 +49,6 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   ...(Object.entries(STATUS_LABEL) as [SupplierInquiry['status'], string][]).map(([key, label]) => ({ key, label })),
 ]
-const chip = (on: boolean) => `inline-flex h-11 items-center rounded-full border px-4 text-sm font-semibold ${on ? 'border-foreground bg-foreground text-white' : 'border-border hover:bg-muted'}`
 
 /** Supplier inbox for direct inquiries (WP-1.10), with status filter and paging (WP-2.3a) and messages (WP-2.6). */
 export function SupplierInquiriesPage() {

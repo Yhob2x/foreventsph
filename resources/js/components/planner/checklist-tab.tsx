@@ -9,6 +9,7 @@ import { useServiceOptions } from '@/components/planner/use-service-options'
 import { Ring } from '@/components/planner/visuals'
 import { ServiceIcon } from '@/components/supplier/category-icon'
 import { Button } from '@/components/ui/button'
+import { chipClass } from '@/components/ui/chip'
 import { addPlanItem, removePlanItem, reorderPlanItems, updatePlanItem, type Plan, type PlanTask } from '@/lib/event-plans'
 
 const FILTERS = [['all', 'All'], ['open', 'To do'], ['high', 'High priority'], ['done', 'Done']] as const
@@ -86,7 +87,7 @@ export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
       {plan.tasks.length > 0 && (
         <div role="group" aria-label="Show tasks" className="mt-5 flex flex-wrap gap-2">
           {FILTERS.map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+            <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={chipClass(filter === key)}>
               {label} ({plan.tasks.filter(matches[key]).length})
             </button>
           ))}

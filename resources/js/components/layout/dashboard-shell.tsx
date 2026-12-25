@@ -33,7 +33,7 @@ function NavLinks({ nav, counts = {}, onNavigate }: Pick<Props, 'nav' | 'counts'
           {group.label && <p className="px-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground">{group.label}</p>}
           <ul className="grid gap-0.5">
             {group.items.map(({ to, label, icon: Icon, end }) => {
-              const isActive = end ? pathname === to : pathname.startsWith(to)
+              const isActive = end ? pathname === to : (pathname === to || pathname.startsWith(`${to}/`))
               const count = counts[to]
               return (
                 <li key={to}>
