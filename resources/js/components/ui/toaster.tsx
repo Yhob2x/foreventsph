@@ -18,6 +18,8 @@ function Message({ item }: { item: Toast }) {
   const Icon = item.tone === 'error' ? WarningIcon : CheckCircleIcon
   return (
     <div
+      // An open dialog closes on a press outside it; pressing this message is not that.
+      onPointerDown={(event) => event.stopPropagation()}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
@@ -38,12 +40,13 @@ function Message({ item }: { item: Toast }) {
 
 /**
  * The one place toasts appear (`toast()` in lib/toast.ts). The live region is always in the page, so screen readers
- * announce the text; Radix dialogs leave live regions readable. It sits above Home's footer bar and the phone Message bar.
+ * announce the text; Radix dialogs leave live regions readable. It sits above Home's footer bar and the phone Message bar,
+ * and at the top while a dialog is open, whose buttons are at the bottom.
  */
 export function Toaster() {
   const item = useSyncExternalStore(subscribeToToasts, currentToast)
   return (
-    <div aria-live="polite" aria-atomic="true" data-toaster className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-60 flex justify-center lg:bottom-16">
+    <div aria-live="polite" aria-atomic="true" data-toaster className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-60 flex justify-center in-[body:has([role=dialog])]:top-4 in-[body:has([role=dialog])]:bottom-auto lg:bottom-16 lg:in-[body:has([role=dialog])]:bottom-auto">
       {item && <Message key={item.id} item={item} />}
     </div>
   )
