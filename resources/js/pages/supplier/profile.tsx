@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheckIcon, CameraIcon, ChatIcon, CloseIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -20,7 +20,7 @@ import { useNewCounts } from '@/components/supplier/new-counts'
 import { ImagesSection } from '@/components/supplier/images-section'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SelectionSection } from '@/components/supplier/selection-section'
-import { SkeletonPhotos, SkeletonProfile } from '@/components/skeletons'
+import { SkeletonPanel, SkeletonPhotos, SkeletonProfile } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -32,15 +32,6 @@ import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
 import { businessStatusLabel, EDIT_SECTION, missingItems, missingItemTab } from '@/lib/supplier/status'
 import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
-import { SupplierInquiriesPage } from '@/pages/supplier/inquiries'
-import { SupplierLeadsPage } from '@/pages/supplier/leads'
-import { SupplierOverviewPage } from '@/pages/supplier/overview'
-import { SupplierPlanPage } from '@/pages/supplier/plan'
-import { SupplierPortfolioPage } from '@/pages/supplier/portfolio'
-import { SupplierPromoPage } from '@/pages/supplier/promo'
-import { SupplierRecognitionPage } from '@/pages/supplier/recognition'
-import { SupplierServicesPackagesPage } from '@/pages/supplier/services-packages'
-import { SupplierVerificationPage } from '@/pages/supplier/verification'
 import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
 
 /** Profile tabs (Behance-style): each opens under the same banner and info column. */
@@ -57,17 +48,17 @@ const TABS = [
   { label: 'Plan', path: '/plan' },
 ]
 
-/** Tab pages that open under the profile header, keyed by the URL segment after the slug. */
+/** Tab pages that open under the profile header, keyed by the URL segment after the slug. Each loads when it is opened. */
 const TAB_PAGES: Record<string, ComponentType> = {
-  photos: SupplierPortfolioPage,
-  services: SupplierServicesPackagesPage,
-  inquiries: SupplierInquiriesPage,
-  leads: SupplierLeadsPage,
-  promo: SupplierPromoPage,
-  verification: SupplierVerificationPage,
-  dashboard: SupplierOverviewPage,
-  recognition: SupplierRecognitionPage,
-  plan: SupplierPlanPage,
+  photos: lazy(() => import('@/pages/supplier/portfolio')),
+  services: lazy(() => import('@/pages/supplier/services-packages')),
+  inquiries: lazy(() => import('@/pages/supplier/inquiries')),
+  leads: lazy(() => import('@/pages/supplier/leads')),
+  promo: lazy(() => import('@/pages/supplier/promo')),
+  verification: lazy(() => import('@/pages/supplier/verification')),
+  dashboard: lazy(() => import('@/pages/supplier/overview')),
+  recognition: lazy(() => import('@/pages/supplier/recognition')),
+  plan: lazy(() => import('@/pages/supplier/plan')),
 }
 
 /** The business's own Facebook Page or website, opened in a new tab like on the public profile. */
@@ -92,9 +83,9 @@ function AddRow({ icon, label, onClick }: { icon: ReactNode; label: string; onCl
 export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string }) {
   const { active } = useActiveBusiness()
   const TabPage = tab ? TAB_PAGES[tab] : undefined
-  const outlet = TabPage ? <TabPage /> : null
+  const outlet = TabPage ? <Suspense fallback={<SkeletonPanel label="Loading…" lines={4} />}><TabPage /></Suspense> : null
   const { pathname } = usePageUrl()
-  // This page's title is set after the tab's own, so it names the tab too.
+  // The title names the open tab; the tab pages set none.
   const tabName = tab === 'photos' ? 'Photos' : tab && TABS.find((entry) => entry.path === `/${tab}`)?.label
   usePageTitle([tabName, active?.name ?? 'Business profile'].filter(Boolean).join(' · '))
   const business = useBusiness(active?.id)

@@ -8,7 +8,6 @@ import { PromoEditor } from '@/components/supplier/promo/promo-editor'
 import { TemplateDialog } from '@/components/supplier/promo/template-dialog'
 import { TemplateLibrary } from '@/components/supplier/promo/template-library'
 import { useActiveBusiness } from '@/hooks/use-active-business'
-import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { getDesigns, getStudio, promoKeys, type GoTo } from '@/lib/supplier/promo-api'
@@ -20,7 +19,6 @@ import { tabClass } from '@/components/profile/tab-class'
  * Not `edit`: the profile around this tab opens its own edit dialog on that parameter.
  */
 export function SupplierPromoPage() {
-  usePageTitle('Promo Studio')
   const { active } = useActiveBusiness()
   const [params, setParams] = useSearchParams()
   const businessId = active?.id ?? ''

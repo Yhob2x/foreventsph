@@ -19,8 +19,10 @@ use App\Models\ModerationAction;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Services\Moderation\ModerationActionService;
 use App\Support\Audit\AuditLogger;
+use App\Support\LocalDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -253,6 +255,14 @@ class AccountController extends Controller
             // (EventRequest::booted) instead of staying visible to suppliers until the purge 30 days later.
             $user->eventRequests()->whereIn('status', EventRequestStatus::LIVE)->lockForUpdate()->get()
                 ->each(fn (EventRequest $request) => $request->forceFill(['status' => EventRequestStatus::Cancelled])->save());
+            // The purge takes their plans along, so people they shared one with hear it while they can still open it.
+            $last = LocalDate::now()->addDays(30)->format('F j, Y');
+            foreach (EventPlan::query()->where('owner_user_id', $user->id)->with(['members' => fn ($q) => $q->accepted()->with('user')])->get() as $plan) {
+                foreach ($plan->members as $member) {
+                    InAppNotice::toUser($member->user, 'event_plan.owner_leaving', 'A shared plan will be deleted',
+                        "The owner of \"{$plan->title}\" is closing their account. The plan is deleted on {$last}. Save what you need before then.", "/account/plans/{$plan->ulid}");
+                }
+            }
             $this->audit->record('account.deletion_requested', $user, $user);
         });
 

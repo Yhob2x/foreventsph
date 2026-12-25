@@ -39,7 +39,7 @@ const subscriptionSchema = z.object({
   id: z.string(), plan: planRef, status: z.enum(['pending_payment', 'active', 'past_due', 'cancelled', 'expired']),
   billing_interval: z.enum(['monthly', 'annual']), price_amount: money.nullable(),
   current_period_start: z.string().nullable(), current_period_end: z.string().nullable(), grace_ends_at: z.string().nullable(),
-  cancel_at_period_end: z.boolean(), granted: z.boolean(),
+  cancel_at_period_end: z.boolean(), granted: z.boolean(), ended_at: z.string().nullable().default(null),
   supplier: z.object({ name: z.string(), slug: z.string(), id: z.string() }).optional(),
 })
 const placementSchema = z.object({
@@ -88,8 +88,9 @@ export const rejectPayment = (paymentId: string, reason: string) => send(api.pos
 export const refundPayment = (paymentId: string, input: { amount: string; reason: string; idempotency_key: string }) =>
   send(api.post(`/admin/payments/${id(paymentId)}/refund`, input), one(paymentSchema))
 
-export const listSubscriptions = (q: string, page = 1) =>
-  send(api.get('/admin/subscriptions', { params: { q: q || undefined, status: 'current', page } }), z.object({ data: z.array(subscriptionSchema), meta }))
+export type SubscriptionFilter = 'current' | 'all'
+export const listSubscriptions = (status: SubscriptionFilter, q = '', page = 1) =>
+  send(api.get('/admin/subscriptions', { params: { q: q || undefined, status, page } }), z.object({ data: z.array(subscriptionSchema), meta }))
 export const extendSubscription = (subscriptionId: string, days: number, reason: string) =>
   send(api.post(`/admin/subscriptions/${id(subscriptionId)}/extend`, { days, reason }), one(subscriptionSchema))
 export const changeSubscription = (subscriptionId: string, planCode: string, reason: string) =>

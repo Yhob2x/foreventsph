@@ -130,6 +130,18 @@ class AdminSupplierMessageApiTest extends TestCase
         Notification::assertSentToTimes($owner, SupplierMessage::class, 1);
     }
 
+    public function test_an_admin_can_send_ten_messages_an_hour_and_a_refused_one_does_not_count(): void
+    {
+        Notification::fake();
+        $this->supplier(['verification_status' => VerificationStatus::Verified], User::factory()->create());
+        $send = fn (string $subject) => $this->actingAs($this->admin)->postJson('/api/v1/admin/supplier-messages', ['audience' => 'verified', 'subject' => $subject, 'body' => 'Hello there']);
+        $send('')->assertUnprocessable();
+        foreach (range(1, 10) as $i) {
+            $send("Notice {$i}")->assertStatus(202);
+        }
+        $send('Notice 11')->assertStatus(429);
+    }
+
     public function test_one_supplier_audience_reaches_only_that_supplier(): void
     {
         Notification::fake();

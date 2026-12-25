@@ -6,7 +6,7 @@ import { ApiError } from '@/lib/api'
 import * as adminApi from '@/lib/admin/event-requests-api'
 import * as eventRequests from '@/lib/public/event-requests'
 import type { MyEventRequest } from '@/lib/public/event-requests'
-import { getPlan } from '@/lib/event-plans'
+import { getPlan, getPlanRecommendations } from '@/lib/event-plans'
 import { createPlan, PLAN_ID } from '../fixtures/event-plan'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -15,9 +15,9 @@ vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<
 vi.mock('@/lib/system/health', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/system/health')>()), fetchHealth: vi.fn(() => new Promise(() => {})) }))
 vi.mock('@/lib/public/event-requests', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/public/event-requests')>()),
-  listMyEventRequests: vi.fn(), createEventRequest: vi.fn(), cancelEventRequest: vi.fn(),
+  listMyEventRequests: vi.fn(async () => ({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })), createEventRequest: vi.fn(), cancelEventRequest: vi.fn(),
 }))
-vi.mock('@/lib/event-plans', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/event-plans')>()), getPlan: vi.fn() }))
+vi.mock('@/lib/event-plans', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/event-plans')>()), getPlan: vi.fn(), getPlanRecommendations: vi.fn(async () => ({ data: [], open_categories: [] })) }))
 vi.mock('@/lib/admin/event-requests-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/event-requests-api')>()),
   listAdminEventRequests: vi.fn(), getAdminEventRequest: vi.fn(), decideEventRequest: vi.fn(),
@@ -89,6 +89,24 @@ describe('Plan an event form', () => {
     expect(screen.queryByText(/notified|sent to suppliers|booked/i)).toBeNull()
     expect(screen.getByText(/We do not send emails yet/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View your requests' })).toHaveAttribute('href', '/account/event-requests')
+  })
+
+  it('ticks the first five services the plan still needs', async () => {
+    vi.mocked(getPlan).mockResolvedValue(createPlan())
+    vi.mocked(getPlanRecommendations).mockResolvedValueOnce({ data: [], open_categories: ['photography', 'catering', 'a', 'b', 'c', 'd'].map((slug) => ({ slug, name: slug })) })
+    renderRoute(`/account/event-requests/new?plan=${PLAN_ID}`)
+    expect(await screen.findByRole('checkbox', { name: 'Photography' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Catering' })).toBeChecked()
+    expect(screen.getByText('Your plan still needs 6 services. The first 5 are ticked; send another request for the rest.')).toBeInTheDocument()
+  })
+
+  it('does not tick a service that a live request from the plan already asked for', async () => {
+    vi.mocked(getPlan).mockResolvedValue(createPlan())
+    vi.mocked(getPlanRecommendations).mockResolvedValueOnce({ data: [], open_categories: ['photography', 'catering'].map((slug) => ({ slug, name: slug })) })
+    vi.mocked(eventRequests.listMyEventRequests).mockResolvedValueOnce({ data: [row({ status: 'open', categories: [{ slug: 'catering', name: 'Catering' }] }), row({ id: 'r2', status: 'cancelled', categories: [{ slug: 'photography', name: 'Photography' }] })], meta })
+    renderRoute(`/account/event-requests/new?plan=${PLAN_ID}`)
+    expect(await screen.findByRole('checkbox', { name: 'Photography' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Catering' })).not.toBeChecked()
   })
 
   it('fills the form from an event plan and links the request to it', async () => {

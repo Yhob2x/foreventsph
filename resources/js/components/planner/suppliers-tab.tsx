@@ -27,7 +27,12 @@ function MessageButton({ plan, supplier }: { plan: Plan; supplier: PublicSupplie
   // The plan has the short card; the form needs the full profile.
   const full = useQuery({ queryKey: discoveryKeys.detail(supplier.slug), queryFn: () => getSupplier(supplier.slug), enabled: open })
   // The server links an inquiry to a plan for customer accounts only, and refuses one to your own business.
-  if (!supplier.contact.messenger_url || !me?.roles.includes('customer') || me.suppliers.some((own) => own.slug === supplier.slug)) return null
+  const reason = !me ? null
+    : me.suppliers.some((own) => own.slug === supplier.slug) ? 'This is your own business, so there is no Message button.'
+      : !supplier.contact.messenger_url ? 'This supplier has no Messenger yet, so you cannot message them from here.'
+        : !me.roles.includes('customer') ? 'Only customer accounts can message suppliers from a plan.' : null
+  if (reason) return <p className="w-full text-sm text-muted-foreground">{reason}</p>
+  if (!me) return null
   return (
     <>
       <Button type="button" className="h-11" aria-busy={open && full.isFetching} onClick={() => { if (open && full.isError) void full.refetch(); setOpen(true) }}>

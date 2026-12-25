@@ -13,7 +13,6 @@ import { Label } from '@/components/ui/label'
 import { useBusiness } from '@/hooks/use-business'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
-import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey } from '@/lib/supplier/api'
@@ -50,7 +49,6 @@ const STATUS_TONE: Record<string, string> = {
 const emptyEvidence = (): EvidenceInput => ({ type: 'business_document', file: null, url: '', note: '' })
 
 export function SupplierVerificationPage() {
-  usePageTitle('Business verification')
   const { active } = useActiveBusiness()
   const client = useQueryClient()
   const [note, setNote] = useState('')

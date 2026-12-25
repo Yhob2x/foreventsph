@@ -14,6 +14,7 @@ use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -148,6 +149,9 @@ class EventPlanService
         DB::transaction(function () use ($plan, $owner, $publications): void {
             EventPlan::query()->whereKey($plan->id)->lockForUpdate()->firstOrFail();
             $publications->unpublish($plan, $owner);
+            foreach ($plan->members()->accepted()->with('user')->get() as $member) {
+                InAppNotice::toUser($member->user, 'event_plan.deleted', 'A shared plan was deleted', "The owner deleted \"{$plan->title}\", so you can no longer open it.", '/account/plans');
+            }
             $plan->delete();
         });
     }

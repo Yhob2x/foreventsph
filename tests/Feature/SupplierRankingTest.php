@@ -152,6 +152,11 @@ class SupplierRankingTest extends TestCase
         $this->views($doubled, '2026-11-30', 500); // two months ago: not counted
 
         $this->assertSame([$tripled->slug, $doubled->slug], $this->slugs('/rankings/rising'));
+
+        // Views from a paid place do not lift anyone (BR-251).
+        DB::table('supplier_daily_stats')->where('supplier_id', $tripled->id)->where('stat_date', '2027-01-01')->update(['featured_views' => 15]);
+        SupplierRankingService::forgetCached();
+        $this->assertSame([$doubled->slug], $this->slugs('/rankings/rising'));
     }
 
     public function test_most_viewed_ranks_without_sending_view_counts(): void

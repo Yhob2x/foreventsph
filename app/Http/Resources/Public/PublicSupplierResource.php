@@ -94,7 +94,7 @@ class PublicSupplierResource extends JsonResource
                 'price_to' => $package->price_to,
                 'min_guests' => $package->min_guests,
                 'max_guests' => $package->max_guests,
-                'inclusions' => $package->inclusions,
+                'inclusions' => $package->inclusions ?? [],
                 // The linked service's unit, so a menu reads "per head" only when the supplier priced it so (WP-2.13).
                 'price_unit' => $package->service?->is_active ? $package->service->price_unit?->value : null,
                 'specs' => OfferingSpecs::labeled($package->specs, $package->supplier_category_id, $definitions->get(CategoryAttributeScope::Package->value, collect())),

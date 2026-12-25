@@ -24,4 +24,9 @@ describe('prepareImage', () => {
     expect(result.name).toBe('IMG_0001.jpg')
     expect(result.type).toBe('image/jpeg')
   })
+
+  it('says what to do when the photo cannot be read', async () => {
+    heicTo.mockRejectedValueOnce(new Error('ERR_LIBHEIF format not supported'))
+    await expect(prepareImage(new File(['broken'], 'IMG_0002.HEIC'))).rejects.toThrow('Save it as JPEG')
+  })
 })

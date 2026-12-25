@@ -8,7 +8,6 @@ import { AddBusiness } from '@/components/supplier/add-business'
 import { ProposalEditor } from '@/components/supplier/proposal-editor'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
-import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { keepPreviousOf } from '@/lib/keep-previous'
@@ -45,7 +44,6 @@ const PRIVACY = 'Customer contact details are shared only if the customer choose
 
 /** Supplier lead inbox (WP-3.2, UI_UX_GUIDELINES §11): list with status filters, detail beside it (stacked on mobile). */
 export function SupplierLeadsPage() {
-  usePageTitle('Leads')
   const { active, businesses } = useActiveBusiness()
   const client = useQueryClient()
   const [filter, setFilter] = useState<Filter>('all')

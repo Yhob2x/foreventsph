@@ -93,8 +93,13 @@ return Application::configure(basePath: dirname(__DIR__))
                 return back();
             }
             // Branded pages instead of the stock ones; with APP_DEBUG on, developers keep the full error page.
-            if (in_array($status, [403, 500, 503], true) && (! config('app.debug') || $status !== 500)) {
-                return Inertia::render('error', ['status' => $status])->toResponse($request)->setStatusCode($status);
+            if (in_array($status, [403, 429, 500, 503], true) && (! config('app.debug') || $status !== 500)) {
+                $page = Inertia::render('error', ['status' => $status])->toResponse($request)->setStatusCode($status);
+                if ($response->headers->has('Retry-After')) {
+                    $page->headers->set('Retry-After', $response->headers->get('Retry-After'));
+                }
+
+                return $page;
             }
 
             return $response;

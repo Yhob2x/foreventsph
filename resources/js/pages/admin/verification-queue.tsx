@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { Link } from '@inertiajs/react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass, textareaClass } from '@/components/admin/control-class'
 import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
@@ -17,7 +18,7 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDateTime, humanize } from '@/lib/admin/format'
 import {
-  adminVerificationKey, decideVerification, deleteVerificationEvidence, downloadVerificationEvidence, getVerification, listVerifications,
+  adminVerificationKey, decideVerification, deleteVerificationEvidence, downloadVerificationEvidence, getVerification, listVerifications, publicationReviewUrl,
 } from '@/lib/admin/review-api'
 import { cn } from '@/lib/utils'
 
@@ -148,6 +149,7 @@ export function AdminVerificationQueuePage() {
                   </p>
                 )}
                 {!record.is_latest && <p className="mt-3 text-sm font-medium">This is an earlier submission. Only the newest one can be decided.</p>}
+                {record.supplier.id && <p className="mt-3 text-sm"><Link href={publicationReviewUrl(record.supplier.id)} className="inline-flex min-h-11 items-center text-brand-strong underline">Open the profile review</Link></p>}
                 {record.previous_id && <Button variant="outline" className="mt-3 h-11" onClick={() => go({ open: record.previous_id! })}>See the earlier submission</Button>}
               </div>
               <div className="grid gap-3">

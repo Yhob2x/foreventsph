@@ -143,7 +143,7 @@ describe('supplier dashboard insights per plan (audit R9)', () => {
       limits: { portfolio_photos: 12, service_areas: 1, analytics_level: level, featured_eligible: false }, ...extra,
     })
     vi.mocked(fetchBilling).mockResolvedValue({
-      current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, payments: [], can_manage: true, payment_instructions: 'GCash',
+      current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plan_held: false, payments: [], can_manage: true, payment_instructions: 'GCash',
       plans: [plan('free', 'basic', { is_default: true, is_current: true }), plan('pro', 'standard'), plan('premium', 'advanced')],
     } satisfies Billing)
     vi.mocked(getSupplierStats).mockResolvedValue(stats({
@@ -191,9 +191,19 @@ describe('recording profile views and Messenger opens (WP-2.8)', () => {
     renderRoute('/suppliers/bloom-studio')
 
     expect(await screen.findByRole('heading', { name: 'Bloom Studio' })).toBeInTheDocument()
-    await waitFor(() => expect(recordProfileView).toHaveBeenCalledWith('bloom-studio'))
+    await waitFor(() => expect(recordProfileView).toHaveBeenCalledWith('bloom-studio', false))
     expect(recordProfileView).toHaveBeenCalledTimes(1)
     expect(recordContactClick).not.toHaveBeenCalled()
+  })
+
+  it('marks a view that came from a paid place', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(null)
+    vi.mocked(discovery.getSupplier).mockResolvedValue(publicSupplier)
+    renderRoute('/suppliers/bloom-studio?ref=featured')
+    await waitFor(() => expect(recordProfileView).toHaveBeenCalledWith('bloom-studio', true))
+    // Out of the address, so a copied link does not count as paid; and still one view.
+    await waitFor(() => expect(window.location.search).toBe(''))
+    expect(recordProfileView).toHaveBeenCalledTimes(1)
   })
 
   it('records a Messenger open when the inquiry opens Messenger and when the link is used', async () => {

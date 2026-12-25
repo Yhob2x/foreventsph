@@ -45,7 +45,7 @@ const payment = (overrides: Partial<Payment> = {}): Payment => ({
   created_at: '2026-12-20T02:00:00+00:00', confirmed_at: null, ...overrides,
 })
 const data = (overrides: Partial<Billing> = {}): Billing => ({
-  current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plans: [free, pro, premium],
+  current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plan_held: false, plans: [free, pro, premium],
   payment_instructions: 'GCash 09XX XXX XXXX\n  Name: Test Payee', payments: [], can_manage: true, ...overrides,
 })
 
@@ -329,6 +329,19 @@ describe('Plan tab (WP-4.2)', () => {
     expect(await screen.findByText('Given by foreventsPh')).toBeInTheDocument()
     expect(screen.getByText('Renew by December 27, 2026')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel plan' })).not.toBeInTheDocument()
+  })
+
+  it('says the plan stays on while a payment is checked, and what withdrawing it does', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      pending_payment: payment(),
+      plan_held: true,
+      current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'past_due', billing_interval: 'monthly', price_amount: '199.00', current_period_start: null, current_period_end: '2026-12-20T15:59:59+00:00', grace_ends_at: '2026-12-21T15:59:59+00:00', cancel_at_period_end: false, granted: false },
+    }))
+    renderRoute('/supplier/test-supplier/plan')
+    expect(await screen.findByText('Your plan stays on while foreventsPh checks your payment.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }))
+    expect(screen.getByText(/Your plan ends now if you withdraw/)).toBeInTheDocument()
+    expect(screen.queryByText(/Renew by/)).not.toBeInTheDocument()
   })
 
   it('does not ask to renew a plan that is off sale', async () => {

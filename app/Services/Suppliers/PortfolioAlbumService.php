@@ -74,6 +74,7 @@ final class PortfolioAlbumService
             }
             if ($usageBefore !== null) {
                 $this->portfolio->assertCapsAllow($locked, $usageBefore, $capField);
+                $this->portfolio->applyPhotoCap($locked); // slots this frees go to the next photos the plan hid
             }
             // A new category without new tags keeps only the tags that still apply.
             if (($tags !== null || in_array('supplier_category_id', $dirty, true)) && $this->syncTags($locked, $album, $tags)) {
@@ -99,6 +100,7 @@ final class PortfolioAlbumService
             $album->items()->update(['portfolio_album_id' => null]);
             $album->forceFill(['cover_portfolio_item_id' => null])->save();
             $album->delete();
+            $this->portfolio->applyPhotoCap($locked); // photos of a linked album use the portfolio slots again
             $this->audit->record('supplier.portfolio.album.deleted', $user, $album, changes: ['fields' => ['deleted_at']]);
         });
     }

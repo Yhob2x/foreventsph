@@ -27,6 +27,9 @@ class SubscriptionController extends Controller
         $query = SupplierSubscription::query()->with(['plan', 'supplier'])->where('status', '!=', 'pending_payment');
         if (($data['status'] ?? 'current') === 'current') {
             $query->current();
+        } else {
+            // Without checkouts that were never confirmed. Someone asking why a plan ended looks for the newest first.
+            $query->whereNotNull('started_at')->latest('id');
         }
         if (($q = trim($data['q'] ?? '')) !== '') {
             $query->whereHas('supplier', fn ($s) => $s->where('name', 'like', '%'.addcslashes($q, '%_\\').'%'));

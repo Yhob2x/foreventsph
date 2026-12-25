@@ -63,6 +63,8 @@ const billingSchema = z.object({
   current: subscriptionSchema.nullable(),
   current_plan: planRef,
   pending_payment: paymentSchema.nullable(),
+  /** The paid period is over and the plan stays on until the waiting payment is checked. */
+  plan_held: z.boolean(),
   plans: z.array(offerSchema),
   payment_instructions: z.string().nullable(),
   payments: z.array(paymentSchema),

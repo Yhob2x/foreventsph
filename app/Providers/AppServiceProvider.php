@@ -116,6 +116,11 @@ class AppServiceProvider extends ServiceProvider
                 ->after(fn ($response) => $response->isSuccessful()));
         }
 
+        // Email from an admin to suppliers: a stolen session must not reach everyone again and again. Only sent ones count.
+        RateLimiter::for('supplier-messages', fn (Request $request) => Limit::perHour(10)
+            ->by('supplier-messages:'.self::limiterKey((string) $request->user()?->id))
+            ->after(fn ($response) => $response->isSuccessful()));
+
         RateLimiter::for('favorites', fn (Request $request) => Limit::perMinute(60)
             ->by('favorites:'.self::limiterKey((string) ($request->user()?->id ?: VisitorAddress::of($request)))));
 

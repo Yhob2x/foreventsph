@@ -247,11 +247,17 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   useEffect(() => {
     if (!query.data || viewRecorded.current === slug) return
     viewRecorded.current = slug
-    void recordProfileView(slug)
-    // Came through a shared link: counted privately for the supplier's "Your shares" (owner request 2026-12-24).
     const ref = params.get('ref')
+    void recordProfileView(slug, ref === 'featured')
+    if (ref === 'featured') {
+      // Out of the address once counted: a copied link is not a visit from the paid place.
+      const next = new URLSearchParams(params)
+      next.delete('ref')
+      setParams(next, { replace: true })
+    }
+    // Came through a shared link: counted privately for the supplier's "Your shares" (owner request 2026-12-24).
     if (isShareRef(ref)) void recordShareVisit(slug, ref)
-  }, [query.data, slug, params])
+  }, [query.data, slug, params, setParams])
 
   // Back from sign-in with ?save=1 (guest tapped Save): save once, then drop the param.
   const me = useMe()

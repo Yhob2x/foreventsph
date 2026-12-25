@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Supplier;
 use App\Enums\BillingInterval;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Billing\PaymentResource;
 use App\Http\Resources\Billing\SubscriptionResource;
@@ -35,15 +36,19 @@ class BillingController extends Controller
             ->with('limits.feature')->orderBy('sort_order')->orderBy('id')->get();
         $payments = SubscriptionPayment::query()->where('supplier_id', $supplier->id)->with('subscription.plan')->latest('id')->limit(20)->get();
         $instructions = SubscriptionService::paymentInstructions();
+        $canManage = Gate::allows('billing', $supplier);
+        $resource = fn (SubscriptionPayment $payment) => tap(new PaymentResource($payment), fn (PaymentResource $r) => $r->showReference = $canManage);
 
         return response()->json(['data' => [
             'current' => $current ? new SubscriptionResource($current) : null,
             'current_plan' => ['code' => $currentPlan->code, 'name' => $currentPlan->name],
-            'pending_payment' => ($pending = $payments->firstWhere('status', PaymentStatus::Pending)) ? new PaymentResource($pending) : null,
+            // The paid period is over and the plan is on only until foreventsPh has checked the payment that waits.
+            'plan_held' => $current?->status === SubscriptionStatus::PastDue && $current->heldByPayment($current->grace_ends_at),
+            'pending_payment' => ($pending = $payments->firstWhere('status', PaymentStatus::Pending)) ? $resource($pending) : null,
             'plans' => $plans->map(fn (SubscriptionPlan $plan) => self::offer($plan, $currentPlan->id === $plan->id))->values(),
             'payment_instructions' => $instructions === '' ? null : $instructions,
-            'payments' => PaymentResource::collection($payments),
-            'can_manage' => Gate::allows('billing', $supplier),
+            'payments' => $payments->map($resource)->values(),
+            'can_manage' => $canManage,
         ]]);
     }
 

@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useBusinessSaved, useEntitlements } from '@/hooks/use-business'
 import { useMe } from '@/hooks/use-me'
-import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { keepPreviousOf } from '@/lib/keep-previous'
 import { resendVerificationEmail } from '@/lib/auth/api'
@@ -317,7 +316,6 @@ function RecognitionSummary({ businessId, slug }: { businessId: string; slug: st
 
 /** Supplier overview: status, what needs attention, last-30-days numbers (WP-2.8) and plan limits. */
 export function SupplierOverviewPage() {
-  usePageTitle('Supplier dashboard')
   const { data: me } = useMe()
   // The business chosen in the profile (slug or ?business=), not simply the first one.
   const { active: business } = useActiveBusiness()

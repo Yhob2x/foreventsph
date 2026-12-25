@@ -15,12 +15,14 @@ import { usePageUrl } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import type { Me } from '@/lib/auth/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { eventPlanKeys, getPlan, type Plan } from '@/lib/event-plans'
+import { eventPlanKeys, getPlan, getPlanRecommendations, type Plan } from '@/lib/event-plans'
 import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount } from '@/lib/format/price'
-import { createEventRequest, myEventRequestsKey } from '@/lib/public/event-requests'
+import { createEventRequest, listMyEventRequests, myEventRequestsKey } from '@/lib/public/event-requests'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 const MAX_SERVICES = 5
+/** Mirrors App\Enums\EventRequestStatus::LIVE. */
+const LIVE = ['submitted', 'matching', 'open']
 const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const labelClass = 'block text-sm font-medium'
 
@@ -35,20 +37,31 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
   const planId = usePageUrl().searchParams.get('plan')
   const plan = useQuery({ queryKey: eventPlanKeys.plan(planId ?? ''), queryFn: () => getPlan(planId!), enabled: !!me && planId !== null })
 
-  if (!me || (planId !== null && plan.isPending)) return <MeStatus title="Plan an event" loading={<SkeletonForm label="Loading…" fields={6} />} />
-  return <NewRequest key={me.id} me={me} consent={consent} plan={plan.data?.role === 'viewer' ? undefined : plan.data} planFailed={plan.isError} />
+  // The services the plan still needs are ticked, so nobody has to find them again. Without an answer the list starts empty.
+  const open = useQuery({ queryKey: eventPlanKeys.recommendations(planId ?? ''), queryFn: () => getPlanRecommendations(planId!), enabled: !!me && planId !== null, retry: false, staleTime: 0 })
+  // Services already asked for in a live request from this plan are not ticked again.
+  const sent = useQuery({ queryKey: [...myEventRequestsKey, 'plan', planId ?? '', 1], queryFn: () => listMyEventRequests(1, planId!), enabled: !!me && planId !== null, retry: false, staleTime: 0 })
+  // The ticks are set once, so an older answer from the plan pages must not set them (staleTime 0 asks again on every visit).
+  // Never back to true after that: a later refetch would replace the form, or the answer after sending, by the shapes.
+  const refreshing = !open.isFetchedAfterMount || !sent.isFetchedAfterMount
+
+  if (!me || (planId !== null && (plan.isPending || refreshing))) return <MeStatus title="Plan an event" loading={<SkeletonForm label="Loading…" fields={6} />} />
+  const usable = plan.data?.role === 'viewer' ? undefined : plan.data
+  const asked = new Set(sent.data?.data.filter((request) => LIVE.includes(request.status)).flatMap((request) => request.categories.map((category) => category.slug)))
+  const needed = usable && !open.isError && !sent.isError ? (open.data?.open_categories ?? []).filter((category) => !asked.has(category.slug)) : []
+  return <NewRequest key={me.id} me={me} consent={consent} plan={usable} needed={needed} planFailed={plan.isError} />
 }
 
 /** What the plan says that helps a supplier answer; the person reads and changes it before sending. */
 const planNotes = (plan: Plan) => [plan.theme && `Theme: ${plan.theme}`, plan.style && `Style: ${plan.style}`, plan.setting && `Setting: ${SETTING_LABEL[plan.setting]}`].filter(Boolean).join('\n')
 
-function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: string | null; plan?: Plan; planFailed: boolean }) {
+function NewRequest({ me, consent, plan, needed, planFailed }: { me: Me; consent?: string | null; plan?: Plan; /** Services the plan has no supplier for and has not asked for yet. */ needed: { slug: string; name: string }[]; planFailed: boolean }) {
   const client = useQueryClient()
   const isCustomer = me.roles.includes('customer')
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, enabled: isCustomer })
   const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, enabled: isCustomer })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, enabled: isCustomer })
-  const [services, setServices] = useState<string[]>([])
+  const [services, setServices] = useState<string[]>(() => needed.slice(0, MAX_SERVICES).map((service) => service.slug))
   const [dirty, setDirty] = useState(false)
   const create = useMutation({
     mutationFn: createEventRequest,
@@ -113,6 +126,7 @@ function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: strin
       <form onSubmit={submit} onChange={() => setDirty(true)} className="mt-8 grid gap-5">
         <fieldset>
           <legend className={labelClass}>Services you need * <span className="font-normal text-muted-foreground">(up to {MAX_SERVICES})</span></legend>
+          {needed.length > 0 && <p className="mt-1 text-sm text-muted-foreground">{needed.length > MAX_SERVICES ? `Your plan still needs ${needed.length} services. The first ${MAX_SERVICES} are ticked; send another request for the rest.` : 'The services your plan still needs are ticked.'}</p>}
           {categories.isPending && <p role="status" className="sr-only">Loading services…</p>}
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {categories.isPending && Array.from({ length: 10 }, (_, i) => <div key={i} aria-hidden="true" className="skeleton h-11 rounded-md" />)}

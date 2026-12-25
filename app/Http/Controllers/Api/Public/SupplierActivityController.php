@@ -15,7 +15,8 @@ use Illuminate\Validation\Rule;
  * Count a public profile view or a Messenger open for the supplier dashboard (WP-2.8, BR-270,
  * BR-272): at most one per visitor, per supplier, per kind, per day, using the same keyed daily
  * visitor hash as photo views. Members of the supplier, platform admins and detectable bots are
- * not counted. Profile views feed views_30d: the "Most viewed" search sort and rankings list.
+ * not counted. Profile views that did not come from a paid place feed views_30d: the "Most viewed"
+ * search sort and rankings list.
  * Share visits (`?ref=share-…`) are counted the same way, as kind `share`.
  */
 class SupplierActivityController extends Controller
@@ -24,7 +25,10 @@ class SupplierActivityController extends Controller
 
     public function view(Request $request, Supplier $supplier): Response
     {
-        return $this->record($request, $supplier, 'view', 'profile_views');
+        // `ref=featured`: opened from a paid place. Counted for the supplier like any view, left out of rankings (BR-251).
+        $featured = ($request->validate(['ref' => ['sometimes', Rule::in(['featured'])]])['ref'] ?? null) !== null;
+
+        return $this->record($request, $supplier, 'view', 'profile_views', $featured);
     }
 
     public function contact(Request $request, Supplier $supplier): Response
@@ -40,7 +44,7 @@ class SupplierActivityController extends Controller
         return $this->record($request, $supplier, 'share', 'share_visits');
     }
 
-    private function record(Request $request, Supplier $supplier, string $kind, string $column): Response
+    private function record(Request $request, Supplier $supplier, string $kind, string $column, bool $featured = false): Response
     {
         abort_unless(Supplier::query()->publiclyEligible()->whereKey($supplier->id)->exists(), 404);
         $user = $request->user('sanctum');
@@ -52,12 +56,15 @@ class SupplierActivityController extends Controller
         $today = LocalDate::today();
         $hash = VisitorCounter::hash($request, $user, $today);
 
-        DB::transaction(function () use ($supplier, $kind, $column, $hash, $today) {
+        DB::transaction(function () use ($supplier, $kind, $column, $featured, $hash, $today) {
             $inserted = DB::table('supplier_profile_views')->insertOrIgnore([
                 'supplier_id' => $supplier->id, 'kind' => $kind, 'visitor_hash' => $hash, 'viewed_on' => $today, 'created_at' => now(),
             ]);
             if ($inserted === 1) {
                 VisitorCounter::incrementDaily($supplier->id, $column, $today);
+                if ($featured) {
+                    VisitorCounter::incrementDaily($supplier->id, 'featured_views', $today);
+                }
             }
         });
 

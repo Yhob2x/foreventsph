@@ -32,6 +32,8 @@ describe('featured strip above supplier results', () => {
     expect(within(strip).getByText('Sponsored')).toBeInTheDocument()
     expect(within(strip).getByRole('heading', { name: 'Bloom Studio' })).toBeInTheDocument()
     expect(featured.getFeatured).toHaveBeenCalledWith('photography', 'kabankalan-city')
+    // Only the paid card marks its visits, so they stay out of the rankings.
+    expect(screen.getAllByRole('link', { name: 'Bloom Studio' }).map((link) => link.getAttribute('href'))).toEqual(['/suppliers/bloom-studio?ref=featured', '/suppliers/bloom-studio'])
     // Bloom also keeps its organic place, after Alpha, as the API ordered them.
     expect(organicNames()).toEqual(['Alpha Studio', 'Bloom Studio'])
   })

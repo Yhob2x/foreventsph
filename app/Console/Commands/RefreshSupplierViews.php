@@ -24,7 +24,7 @@ class RefreshSupplierViews extends Command
         $views = DB::table('supplier_daily_stats')
             ->whereBetween('stat_date', [$today->copy()->subDays(29)->toDateString(), $today->toDateString()])
             ->groupBy('supplier_id')
-            ->selectRaw('supplier_id, SUM(profile_views) AS total')
+            ->selectRaw('supplier_id, SUM(profile_views) - SUM(featured_views) AS total')
             ->pluck('total', 'supplier_id');
         $rates = ResponseRate::bySupplier(now()->subDays(ResponseRate::WINDOW_DAYS));
 

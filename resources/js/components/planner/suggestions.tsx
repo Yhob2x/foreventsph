@@ -44,7 +44,7 @@ export function SuggestionGroup({ suggestions, sponsored, pick }: Pick<Group, 's
               <li key={supplier.slug} className="flex min-w-0 flex-col justify-between rounded-lg border border-border bg-white p-4">
                 <div>
                   <p className="mb-2 w-fit rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold">{label}</p>
-                  <SupplierLine supplier={supplier} />
+                  <SupplierLine supplier={supplier} featured />
                 </div>
                 {button(supplier)}
               </li>

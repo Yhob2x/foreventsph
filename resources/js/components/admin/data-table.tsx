@@ -9,7 +9,7 @@ export type Column = { label: string; align?: 'right'; srOnly?: boolean }
  */
 export function DataTable({ caption, columns, children }: { caption: string; columns: Column[]; children: ReactNode }) {
   return (
-    <div className="md:overflow-x-auto md:rounded-lg md:border md:border-border">
+    <div className="min-w-0 md:overflow-x-auto md:rounded-lg md:border md:border-border">
       <table role="table" className="w-full text-sm max-md:block">
         <caption className="sr-only">{caption}</caption>
         <thead role="rowgroup" className="bg-muted text-left max-md:sr-only">

@@ -182,7 +182,7 @@ function DeleteAccount({ me }: { me: Me }) {
       ) : (
         <>
           <p className="text-muted-foreground">
-            You are signed out and cannot sign in again. Your account details are erased after 30 days. Suppliers keep inquiries and messages you already sent them until 12 months after the event.
+            You are signed out and cannot sign in again. Your account details and your event plans are erased after 30 days, also for the people you share a plan with. Suppliers keep inquiries and messages you already sent them until 12 months after the event.
           </p>
           <div>
             <Button type="button" variant="destructive" className="h-11 px-6" onClick={() => setOpen(true)}>

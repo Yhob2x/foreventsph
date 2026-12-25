@@ -181,6 +181,10 @@ final class PortfolioService
                         $this->makeFilesPublic($item->load('mediaAsset'));
                     }
                 }
+                if (array_intersect(['visibility', 'portfolio_album_id'], $dirty) !== []) {
+                    $this->applyPhotoCap($locked); // a slot this frees goes to the next photo the plan hid
+                    $item->refresh();
+                }
                 $this->audit->record('supplier.portfolio.updated', $user, $item, changes: ['fields' => $dirty]);
             }
 
@@ -207,6 +211,7 @@ final class PortfolioService
             foreach ($ids as $index => $ulid) {
                 $items[$ulid]->forceFill(['sort_order' => $index])->save();
             }
+            $this->applyPhotoCap($locked); // over the limit, the order decides which photos show
             $this->audit->record('supplier.portfolio.reordered', $user, $locked, changes: ['count' => count($ids)]);
         });
     }
@@ -225,6 +230,7 @@ final class PortfolioService
             $this->clearCovers($item);
             $item->delete();
             $asset?->delete();
+            $this->applyPhotoCap($locked); // the slot it frees goes to the next photo the plan hid
             $this->completeness->refresh($locked);
 
             if ($asset !== null) {
@@ -240,7 +246,7 @@ final class PortfolioService
     }
 
     /**
-     * After the plan changes (§10.4, WP-4.2): in sort order, the photos that fit each cap (portfolio photos, and
+     * After the plan or the photos change (§10.4, WP-4.2): in sort order, the photos that fit each cap (portfolio photos, and
      * catalog item photos in service-linked albums) are visible and the rest of the visible ones become
      * hidden_by_plan. Nothing is deleted; plan-hidden photos come back when the limit allows. Call inside the
      * transaction, after locking the supplier row.

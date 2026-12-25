@@ -98,6 +98,22 @@ class SupplierStatsApiTest extends TestCase
         $this->assertSame(3, (int) DB::table('supplier_daily_stats')->where('supplier_id', $supplier->id)->sum('profile_views'));
     }
 
+    /** BR-251: a paid place never changes a ranking. */
+    public function test_a_view_from_a_paid_place_counts_for_the_supplier_but_not_in_most_viewed(): void
+    {
+        $supplier = $this->publicSupplier();
+        $url = "/api/v1/suppliers/{$supplier->slug}/views";
+        $browser = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip])->withHeader('User-Agent', 'Mozilla/5.0 Browser A');
+        $browser('198.51.100.1')->postJson($url, ['ref' => 'featured'])->assertNoContent();
+        $browser('198.51.100.1')->postJson($url, ['ref' => 'featured'])->assertNoContent();
+        $browser('198.51.100.2')->postJson($url)->assertNoContent();
+        $browser('198.51.100.3')->postJson($url, ['ref' => 'other'])->assertUnprocessable();
+
+        $this->assertSame([2, 1], [$this->today($supplier, 'profile_views'), $this->today($supplier, 'featured_views')]);
+        $this->artisan('suppliers:refresh-views')->assertSuccessful();
+        $this->assertSame(1, (int) $supplier->fresh()->views_30d);
+    }
+
     public function test_view_and_contact_are_deduplicated_separately(): void
     {
         $supplier = $this->publicSupplier();

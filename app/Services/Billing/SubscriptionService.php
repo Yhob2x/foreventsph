@@ -153,9 +153,13 @@ class SubscriptionService
             $current = self::current($locked);
             $now = now();
 
-            if ($subscription->isCurrent()) {
-                // Renewal: the new period follows the current one (P4-5).
-                $start = $subscription->current_period_end ?? $now;
+            $renewal = $subscription->isCurrent();
+            if ($renewal) {
+                // Renewal: the new period follows the current one (P4-5). After grace only our own check kept the plan on, so
+                // the paid time starts now: a late check must not use it up.
+                $end = $subscription->current_period_end ?? $now;
+                $graceEnd = $subscription->grace_ends_at ?? $end->copy()->addDays(self::graceDays());
+                $start = $graceEnd->isPast() || $this->periodEnd($end, $subscription->billing_interval)->isPast() ? $now : $end;
                 $subscription->forceFill([
                     'status' => SubscriptionStatus::Active,
                     'current_period_end' => $this->periodEnd($start, $subscription->billing_interval),
@@ -203,8 +207,8 @@ class SubscriptionService
             $this->audit->record('payment.confirmed', $admin, $payment, reason: $note, changes: ['period_end' => $subscription->current_period_end->toIso8601String()]);
             $plan = $subscription->plan()->value('name');
             InAppNotice::toSupplier($locked, 'payment_confirmed', 'Payment confirmed', "Your {$plan} plan is active until {$subscription->current_period_end->timezone('Asia/Manila')->format('F j, Y')}.", 'plan');
-            if ($start === $now) {
-                $this->promo->leadBack($locked); // a new plan, not a renewal
+            if (! $renewal) {
+                $this->promo->leadBack($locked);
             }
 
             return $payment;
@@ -222,7 +226,11 @@ class SubscriptionService
             $payment->forceFill(['status' => PaymentStatus::Failed, 'status_reason' => $reason, 'confirmed_by_user_id' => $admin->id])->save();
             $this->closePendingSubscription($payment);
             $this->audit->record('payment.rejected', $admin, $payment, reason: $reason);
-            InAppNotice::toSupplier($locked, 'payment_rejected', 'Payment not confirmed', "We could not confirm your payment: {$reason}", 'plan');
+            $current = self::current($locked);
+            // The plan may have been on only because this payment was waiting, so say how long is left to send another.
+            $left = $current?->status === SubscriptionStatus::PastDue && $current->grace_ends_at?->isFuture()
+                ? "Send a payment by {$current->grace_ends_at->timezone('Asia/Manila')->format('F j, Y')} to keep your plan. " : '';
+            InAppNotice::toSupplier($locked, 'payment_rejected', 'Payment not confirmed', $left === '' ? "We could not confirm your payment: {$reason}" : "We could not confirm your payment. {$left}Reason: {$reason}", 'plan');
 
             return $payment;
         });
@@ -232,7 +240,7 @@ class SubscriptionService
     public function refund(SubscriptionPayment $payment, User $admin, string $amount, string $reason, string $key): SubscriptionPayment
     {
         return DB::transaction(function () use ($payment, $admin, $amount, $reason, $key) {
-            $this->lock($payment->supplier);
+            $locked = $this->lock($payment->supplier);
             $payment = SubscriptionPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
             if (PaymentTransaction::query()->where('idempotency_key', "refund:{$key}")->exists()) {
                 return $payment; // The same refund sent twice is recorded once.
@@ -266,6 +274,10 @@ class SubscriptionService
                 'idempotency_key' => "refund:{$key}",
             ]);
             $this->audit->record('payment.refunded', $admin, $payment, reason: $reason, changes: ['amount' => $amount]);
+            if (! $locked->trashed()) {
+                $sum = '₱'.($asked % 100 === 0 ? number_format($asked / 100) : number_format($asked / 100, 2));
+                InAppNotice::toSupplier($locked, 'payment_refunded', 'Refund recorded', "foreventsPh recorded a refund of {$sum}. A refund does not end your plan by itself. Reason: {$reason}", 'plan');
+            }
 
             return $payment;
         });
@@ -345,7 +357,8 @@ class SubscriptionService
 
     /**
      * Moves a business to another paid plan at once, until the same end date and without payment. The old row stays
-     * as it was sold, so its payments keep their plan; the new one ends without a grace period, like every given plan.
+     * as it was sold, so its payments keep their plan. A business that paid stays a paying one: the new plan has its own
+     * price, so the period ends with grace and can be renewed. A given plan stays given and ends without grace.
      */
     public function change(SupplierSubscription $subscription, SubscriptionPlan $plan, User $admin, string $reason): SupplierSubscription
     {
@@ -366,8 +379,16 @@ class SubscriptionService
             if ($locked->subscriptions()->whereHas('payments', fn ($q) => $q->where('status', PaymentStatus::Pending))->exists()) {
                 throw new ApiException(409, 'PAYMENT_PENDING', 'This business has a payment waiting. Confirm or reject it first.');
             }
+            $price = $old->billing_interval === BillingInterval::Annual ? $plan->price_annual : $plan->price_monthly;
+            if (! $old->isGranted() && (float) $price <= 0) {
+                $period = $old->billing_interval === BillingInterval::Annual ? 'year' : 'month';
+                throw ValidationException::withMessages(['plan_code' => "This business pays by the {$period}, and {$plan->name} has no price per {$period}. Add that price to the plan first."]);
+            }
             $old->forceFill(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => now()])->save();
             $new = $this->give($locked, $plan, $admin, $old->current_period_end);
+            if (! $old->isGranted()) {
+                $new->forceFill(['billing_interval' => $old->billing_interval, 'price_amount' => $price, 'granted_by_user_id' => null, 'cancel_at_period_end' => $old->cancel_at_period_end])->save();
+            }
             $this->audit->record('subscription.replaced', $admin, $old, reason: $reason, changes: ['by' => $new->ulid, 'plan' => $plan->code]);
             $this->planChanged($locked);
             InAppNotice::toSupplier($locked, 'subscription_granted', "Your plan is now {$plan->name}", "foreventsPh changed your plan to {$plan->name} until {$new->current_period_end->timezone('Asia/Manila')->format('F j, Y')}. Photos and service areas over its limits are hidden, not deleted.", 'plan');
@@ -416,10 +437,11 @@ class SubscriptionService
                 $locked = $this->lock($subscription->supplier);
                 $subscription = SupplierSubscription::query()->whereKey($id)->lockForUpdate()->firstOrFail();
                 $grace = self::graceDays();
+                $held = $subscription->heldByPayment($subscription->grace_ends_at ?? $subscription->current_period_end->copy()->addDays($grace));
                 if ($subscription->status === SubscriptionStatus::Active && $subscription->current_period_end <= $now) {
                     if ($subscription->cancel_at_period_end) {
                         $subscription->forceFill(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => $now])->save();
-                    } elseif ($subscription->isGranted() || $grace === 0) {
+                    } elseif ($subscription->isGranted() || ($grace === 0 && ! $held)) {
                         $subscription->forceFill(['status' => SubscriptionStatus::Expired, 'expired_at' => $now])->save();
                     } else {
                         $subscription->forceFill(['status' => SubscriptionStatus::PastDue, 'grace_ends_at' => $subscription->current_period_end->copy()->addDays($grace)])->save();
@@ -431,8 +453,9 @@ class SubscriptionService
                         InAppNotice::toSupplier(
                             $locked,
                             'subscription_past_due',
-                            $renewable ? 'Your plan needs renewal' : 'Your plan is ending',
+                            $held ? 'We are checking your payment' : ($renewable ? 'Your plan needs renewal' : 'Your plan is ending'),
                             match (true) {
+                                $held => 'Your paid period is over, but your plan stays on until foreventsPh has checked the payment you sent.',
                                 $renewable => "Renew by {$ends} to keep your plan. After that your business moves to the Free plan.",
                                 $payable => "This plan is no longer on sale. On {$ends} your business moves to the Free plan, or choose another plan before then.",
                                 default => "Payments are not open right now. On {$ends} your business moves to the Free plan.",
@@ -442,7 +465,7 @@ class SubscriptionService
 
                         return 1;
                     }
-                } elseif ($subscription->status === SubscriptionStatus::PastDue && $subscription->grace_ends_at <= $now) {
+                } elseif ($subscription->status === SubscriptionStatus::PastDue && $subscription->grace_ends_at <= $now && ! $held) {
                     $subscription->forceFill(['status' => SubscriptionStatus::Expired, 'expired_at' => $now])->save();
                 } else {
                     return 0;

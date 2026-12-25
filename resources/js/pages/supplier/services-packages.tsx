@@ -35,7 +35,6 @@ import {
   type SupplierPackage,
   type SupplierService,
 } from '@/lib/supplier/api'
-import { usePageTitle } from '@/hooks/use-page-title'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { confirmDiscard } from '@/lib/unsaved'
 
@@ -76,7 +75,6 @@ const GUEST_CATEGORIES = ['event-coordinators', 'event-styling-florists']
 const selectClass = `h-11 ${inputClass}`
 /** Supplier-owned service catalogue and packages (M10). */
 export function SupplierServicesPackagesPage() {
-  usePageTitle('Services and packages')
   const { active } = useActiveBusiness()
   const queryClient = useQueryClient()
   const business = useBusiness(active?.id)

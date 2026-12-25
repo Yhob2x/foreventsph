@@ -35,12 +35,18 @@ export function InquiryThread({ thread, summary, otherName, defaultOpen = false 
         {open ? 'Hide messages' : summary.total > 0 ? `Messages (${summary.total})` : 'Messages'}
         {!open && summary.unread > 0 && <span className="ml-2 rounded-full bg-brand-subtle px-2 text-xs font-semibold text-brand-strong">{summary.unread} new</span>}
       </Button>
-      <div id={id} hidden={!open}>{opened && <OpenThread thread={thread} unread={summary.unread} otherName={otherName} />}</div>
+      <div id={id} hidden={!open}>{opened && <OpenThread thread={thread} shown={open} unread={summary.unread} otherName={otherName} />}</div>
     </div>
   )
 }
 
-function OpenThread({ thread, unread, otherName }: { thread: ThreadRef; unread: number; otherName: string }) {
+/** Says aloud that an answer came in while the thread is open; `latest` is the newest message from the other side. */
+function NewMessageNotice({ latest, otherName }: { latest?: InquiryMessage; otherName: string }) {
+  const [first] = useState(latest?.id)
+  return <p role="status" className="sr-only">{latest && latest.id !== first ? `New message from ${otherName}, ${formatWhen(latest.created_at)}` : ''}</p>
+}
+
+function OpenThread({ thread, shown, unread, otherName }: { thread: ThreadRef; /** False while hidden. */ shown: boolean; unread: number; otherName: string }) {
   const client = useQueryClient()
   const hintId = useId()
   const [body, setBody] = useState('')
@@ -55,6 +61,8 @@ function OpenThread({ thread, unread, otherName }: { thread: ThreadRef; unread: 
       return page
     },
     initialPageParam: 1,
+    // An answer shows without closing and opening the thread. A page in the background does not ask.
+    refetchInterval: shown ? 30_000 : false,
     getNextPageParam: ({ meta }) => (meta.current_page < meta.last_page ? meta.current_page + 1 : undefined),
   })
   const refresh = () => Promise.all([
@@ -83,6 +91,7 @@ function OpenThread({ thread, unread, otherName }: { thread: ThreadRef; unread: 
 
   return (
     <section aria-label={`Messages with ${otherName}`} className="mt-4 rounded-lg border border-border p-4">
+      <NewMessageNotice latest={messages.filter((message) => message.from !== thread.side).at(-1)} otherName={otherName} />
       {query.hasNextPage && (
         <Button type="button" variant="ghost" className="mb-3 h-11 px-4" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
           {query.isFetchingNextPage ? 'Loading…' : 'Show earlier messages'}

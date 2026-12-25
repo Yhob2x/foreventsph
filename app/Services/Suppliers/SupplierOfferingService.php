@@ -22,6 +22,7 @@ final class SupplierOfferingService
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly ProfileCompleteness $completeness,
+        private readonly PortfolioService $portfolio,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -95,6 +96,7 @@ final class SupplierOfferingService
             }
             $this->audit->record('supplier.service.deleted', $user, $service, changes: ['fields' => ['deleted_at']]);
             $service->delete();
+            $this->portfolio->applyPhotoCap($supplier); // photos of its albums use the portfolio slots again
             $this->refreshCompleteness($supplier);
         });
     }

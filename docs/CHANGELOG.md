@@ -2,6 +2,34 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Fair billing, paid places and small fixes from the audit (WP-7.2)
+
+**Plans and payments**
+- **A payment that waits keeps the plan.** When a business sends its payment before the end of the grace days, the plan stays on until an admin confirms or rejects it. Confirmed after the grace days, the paid time starts on that day, so a late check costs the business nothing. The plan page says when withdrawing the payment ends the plan, and a rejection during the grace days says until when to pay again.
+- **A changed plan stays a paid plan.** When a super admin moves a paying business to another plan, the period still ends with grace days and can be renewed, at the price of the new plan. A given plan stays given. A plan without a price for the same period (month or year) is refused.
+- The business is told in the app when a refund is recorded. A refund still does not end the plan.
+- Team members who are not the owner see payments without the receipt number.
+- Admins can list ended plans too (**Payments**, Subscriptions, **Show**: All).
+
+**Paid places**
+- A place sold for a category or town shows before general places, so they no longer push it out.
+- Three places are allowed at the same moment. Places that follow each other no longer count as three.
+- Profile views from a paid place count on the supplier's dashboard, but not in "Most viewed" or "Rising" (BR-251). The mark leaves the address once counted, so a copied link counts as a normal visit.
+
+**Suppliers**
+- On a plan with a photo limit, hiding or deleting a photo shows the next one the plan had hidden, and the order decides which photos show. The same happens when an album is deleted, or linked to a service. Sorting works above 100 photos. **Move to first** puts a photo in front in one step.
+- An iPhone photo that cannot be read says to save it as JPEG. An inquiry without any contact details says so. The profile tabs load only when they are opened.
+
+**Customers and planner**
+- A request made from a plan has the services the plan still needs ticked, up to five, without those already asked for in an open request.
+- People who share a plan are told when its owner deletes it, or closes their account; they then have 30 days to save what they need.
+- An open message thread shows new messages by itself, and screen readers say so. A plan says why a supplier has no **Message** button.
+
+**Admins**
+- Verification review links to the profile review. A search for a business that fails says so. Each admin can send ten messages to suppliers an hour. "Too many requests" is a page in our own design. **Payments** no longer scrolls sideways on tablets and small laptops.
+
+API: `plan_held` on `GET /billing`; `ref: featured` on `POST /suppliers/{slug}/views`; `ended_at` on subscriptions; `payer_reference` is `null` for members who are not the owner. **After pulling:** `php artisan migrate` (one new column, `supplier_daily_stats.featured_views`; no data changes), then `npm run build`.
+
 ## 2026-12-25 - Launch fixes from the independent audit (WP-7.1)
 
 **Customers**

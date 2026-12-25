@@ -12,10 +12,13 @@ use App\Models\SubscriptionFeature;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
+use App\Models\SupplierCategory;
+use App\Models\SupplierService;
 use App\Models\SupplierSubscription;
 use App\Models\User;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
+use App\Services\Suppliers\PortfolioService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -221,6 +224,8 @@ class BillingApiTest extends TestCase
         $refund('300.00', 'refund-key-000002')->assertUnprocessable();
         $refund('299.00', 'refund-key-000003')->assertOk()->assertJsonPath('data.status', 'refunded');
         $this->assertSame(['charge' => 1, 'refund' => 2], PaymentTransaction::query()->get()->countBy(fn ($t) => $t->transaction_type->value)->all());
+        $this->assertSame(['foreventsPh recorded a refund of ₱299. A refund does not end your plan by itself. Reason: Supplier asked', 'foreventsPh recorded a refund of ₱100. A refund does not end your plan by itself. Reason: Supplier asked'],
+            $this->owner->notifications()->get()->where('data.type', 'payment_refunded')->pluck('data.body')->sortDesc()->values()->all());
         // A refund does not end the plan by itself.
         $this->assertSame('active', SupplierSubscription::sole()->status->value);
     }
@@ -258,6 +263,27 @@ class BillingApiTest extends TestCase
         $this->actingAs($this->admin)->postJson('/api/v1/admin/subscriptions/grant', ['supplier' => $this->supplier->slug, 'plan_code' => 'premium', 'days' => 30, 'reason' => 'Launch partner'])->assertCreated()
             ->assertJsonPath('data.granted', true)->assertJsonPath('data.cancel_at_period_end', false);
         $this->assertSame(15, $this->visible());
+    }
+
+    public function test_a_slot_freed_by_the_supplier_shows_the_next_hidden_photo_and_the_order_decides_which_show(): void
+    {
+        $this->confirmed('premium');
+        $photos = collect(range(0, 13))->map(fn ($i) => $this->publicPhoto($this->supplier, ['sort_order' => $i]));
+        app(SubscriptionService::class)->end(SupplierSubscription::sole(), $this->admin, 'Test');
+        $hidden = fn () => $this->supplier->portfolioItems()->where('visibility', 'hidden_by_plan')->orderBy('sort_order')->pluck('id')->all();
+        $this->assertSame($photos->slice(12)->pluck('id')->all(), $hidden());
+
+        // The last photo moved to the front shows; the one it pushes over the limit does not.
+        $order = $photos->pluck('ulid')->all();
+        array_unshift($order, array_pop($order));
+        $this->actingAs($this->owner)->patchJson($this->url('portfolio/reorder'), ['items' => $order])->assertSuccessful();
+        $this->assertSame([$photos[11]->id, $photos[12]->id], $hidden());
+
+        $this->actingAs($this->owner)->deleteJson($this->url("portfolio/{$photos[0]->ulid}"))->assertSuccessful();
+        $this->assertSame([$photos[12]->id], $hidden());
+        $this->actingAs($this->owner)->patchJson($this->url("portfolio/{$photos[1]->ulid}"), ['visibility' => 'hidden'])->assertOk()->assertJsonPath('data.visibility', 'hidden');
+        $this->assertSame([], $hidden());
+        $this->assertSame(12, $this->visible());
     }
 
     /** BR-062 for service areas (integrity audit O-04): hidden, not deleted, and back with the plan. */
@@ -393,7 +419,9 @@ class BillingApiTest extends TestCase
         }
 
         $this->actingAs($this->admin)->postJson($url, $body)->assertCreated()
-            ->assertJsonPath('data.plan.code', 'premium')->assertJsonPath('data.status', 'active')->assertJsonPath('data.granted', true)
+            ->assertJsonPath('data.plan.code', 'premium')->assertJsonPath('data.status', 'active')
+            // It was a paid plan, so it stays one: renewable at the new plan's price.
+            ->assertJsonPath('data.granted', false)->assertJsonPath('data.price_amount', '399.00')->assertJsonPath('data.billing_interval', 'monthly')
             ->assertJsonPath('data.current_period_end', $old->current_period_end->toIso8601String());
         $this->actingAs($this->owner)->getJson($this->url('entitlements'))->assertJsonPath('data.plan.code', 'premium');
         $this->assertSame('cancelled', $old->fresh()->status->value);
@@ -401,6 +429,168 @@ class BillingApiTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'subscription.replaced', 'reason' => 'Free upgrade']);
 
         $this->actingAs($this->admin)->postJson($url, $body)->assertConflict()->assertJsonPath('error.code', 'SUBSCRIPTION_NOT_CURRENT');
+
+        // The period ends with grace, and a payment extends it instead of starting over.
+        $new = SupplierSubscription::query()->current()->sole();
+        $this->travelTo($new->current_period_end->copy()->addMinute());
+        app(SubscriptionService::class)->advance();
+        $this->assertSame('past_due', $new->fresh()->status->value);
+        $this->confirmed('premium');
+        $this->assertSame($new->current_period_end->copy()->addMonthNoOverflow()->toDateString(), $new->fresh()->current_period_end->toDateString());
+    }
+
+    public function test_changing_a_given_plan_keeps_it_a_given_plan(): void
+    {
+        $given = app(SubscriptionService::class)->grant($this->supplier, SubscriptionPlan::where('code', 'pro')->sole(), $this->admin, 30, 'Launch partner');
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/subscriptions/{$given->ulid}/change", ['plan_code' => 'premium', 'reason' => 'Free upgrade'])
+            ->assertCreated()->assertJsonPath('data.granted', true)->assertJsonPath('data.price_amount', '0.00');
+    }
+
+    public function test_a_payment_sent_before_the_plan_lapses_keeps_it_until_an_admin_answers(): void
+    {
+        $this->confirmed('pro');
+        $billing = app(SubscriptionService::class);
+        $plan = fn () => (new EntitlementService)->planFor($this->supplier)->code;
+        $this->travelTo(SupplierSubscription::sole()->current_period_end->copy()->addMinute());
+        $billing->advance();
+        $graceEnd = SupplierSubscription::sole()->grace_ends_at;
+        $this->travelTo($graceEnd->copy()->subHour());
+        $payment = $this->checkout('pro', ['idempotency_key' => 'sent-within-grace-01'])->assertCreated()->json('data.id');
+
+        $this->travelTo($graceEnd->copy()->addDays(3));
+        $billing->advance();
+        $this->assertSame(['past_due', 'pro'], [SupplierSubscription::sole()->status->value, $plan()]);
+
+        // Refused: the plan ends on the next run. A payment sent only now does not bring it back by itself.
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$payment}/reject", ['reason' => 'No such reference'])->assertOk();
+        $this->assertSame('free', $plan());
+        $this->checkout('pro', ['payer_reference' => 'GC-77777', 'idempotency_key' => 'sent-after-grace-001'])->assertCreated();
+        $this->assertSame('free', $plan());
+        $billing->advance();
+        $this->assertSame('expired', SupplierSubscription::oldest('id')->first()->status->value);
+    }
+
+    public function test_a_team_member_sees_the_payment_without_the_receipt_number_of_the_owner(): void
+    {
+        $this->checkout('pro')->assertCreated();
+        $editor = $this->memberOf($this->supplier);
+        $this->supplier->members()->updateExistingPivot($editor->id, ['role' => SupplierMemberRole::Editor->value]);
+        $editor->assignRole('supplier');
+        $this->actingAs($editor)->getJson($this->url('billing'))->assertOk()->assertJsonPath('data.can_manage', false)
+            ->assertJsonPath('data.pending_payment.payer_reference', null)->assertJsonPath('data.payments.0.payer_reference', null);
+        $this->assertNotNull($this->actingAs($this->owner)->getJson($this->url('billing'))->json('data.payments.0.payer_reference'));
+    }
+
+    public function test_the_admin_finds_ended_plans_but_no_checkout_that_was_never_confirmed(): void
+    {
+        $this->confirmed('pro');
+        app(SubscriptionService::class)->end(SupplierSubscription::sole(), $this->admin, 'Test');
+        $this->checkout('premium', ['idempotency_key' => 'never-confirmed-0001'])->assertCreated();
+        app(SubscriptionService::class)->reject(SubscriptionPayment::latest('id')->first(), $this->admin, 'No such reference');
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/subscriptions')->assertOk()->assertJsonCount(0, 'data');
+        $all = $this->getJson('/api/v1/admin/subscriptions?status=all')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.status', 'expired');
+        $this->assertNotNull($all->json('data.0.ended_at'));
+    }
+
+    public function test_without_grace_days_a_waiting_payment_still_keeps_the_plan(): void
+    {
+        PlatformSetting::forceCreate(['setting_key' => SubscriptionService::GRACE_KEY, 'value' => '0', 'value_type' => 'integer']);
+        $this->confirmed('pro');
+        $end = SupplierSubscription::sole()->current_period_end;
+        $this->travelTo($end->copy()->subDay());
+        $this->checkout('pro', ['idempotency_key' => 'sent-before-the-end-1'])->assertCreated();
+        $this->travelTo($end->copy()->addDay());
+        app(SubscriptionService::class)->advance();
+        app(SubscriptionService::class)->advance();
+
+        $this->assertSame('past_due', SupplierSubscription::sole()->status->value);
+        $this->assertSame('pro', (new EntitlementService)->planFor($this->supplier)->code);
+        $notice = $this->owner->notifications()->get()->firstWhere('data.type', 'subscription_past_due')->data;
+        $this->assertSame('We are checking your payment', $notice['title']);
+    }
+
+    public function test_a_payment_confirmed_long_after_the_period_gives_the_full_paid_time_from_now(): void
+    {
+        $this->confirmed('pro');
+        $end = SupplierSubscription::sole()->current_period_end;
+        $this->travelTo($end->copy()->subDay());
+        $id = $this->checkout('pro', ['idempotency_key' => 'sent-before-the-end-2'])->assertCreated()->json('data.id');
+        $this->travelTo($end->copy()->addDays(40));
+        app(SubscriptionService::class)->advance();
+        $this->assertTrue($this->actingAs($this->owner)->getJson($this->url('billing'))->assertOk()->json('data.plan_held'));
+
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$id}/confirm")->assertOk();
+        app(SubscriptionService::class)->advance();
+        $subscription = SupplierSubscription::sole();
+        $this->assertSame('active', $subscription->status->value);
+        $this->assertTrue($subscription->current_period_end->equalTo(now()->startOfSecond()->addMonthNoOverflow()));
+        $this->assertSame('pro', (new EntitlementService)->planFor($this->supplier)->code);
+        $this->assertFalse($this->actingAs($this->owner)->getJson($this->url('billing'))->json('data.plan_held'));
+    }
+
+    public function test_a_payment_confirmed_during_grace_continues_from_the_end_of_the_paid_period(): void
+    {
+        $this->confirmed('pro');
+        $end = SupplierSubscription::sole()->current_period_end;
+        $this->travelTo($end->copy()->addDays(2));
+        app(SubscriptionService::class)->advance();
+        $id = $this->checkout('pro', ['idempotency_key' => 'sent-during-grace-1'])->assertCreated()->json('data.id');
+        $this->travelTo($end->copy()->addDays(5));
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$id}/confirm")->assertOk();
+        $this->assertTrue(SupplierSubscription::sole()->current_period_end->equalTo($end->copy()->addMonthNoOverflow()));
+    }
+
+    public function test_a_payment_rejected_during_grace_says_until_when_to_pay_again(): void
+    {
+        $this->confirmed('pro');
+        $end = SupplierSubscription::sole()->current_period_end;
+        $this->travelTo($end->copy()->subDay());
+        $this->checkout('pro', ['idempotency_key' => 'sent-before-the-end-3'])->assertCreated();
+        $this->travelTo($end->copy()->addDays(2));
+        app(SubscriptionService::class)->advance();
+        app(SubscriptionService::class)->reject(SubscriptionPayment::latest('id')->first(), $this->admin, 'No such reference');
+
+        $by = $end->copy()->addDays(7)->timezone('Asia/Manila')->format('F j, Y');
+        $this->assertSame("We could not confirm your payment. Send a payment by {$by} to keep your plan. Reason: No such reference", $this->owner->notifications()->get()->firstWhere('data.type', 'payment_rejected')->data['body']);
+    }
+
+    public function test_a_paid_year_is_not_changed_to_a_plan_without_a_yearly_price(): void
+    {
+        SubscriptionPlan::where('code', 'pro')->update(['price_annual' => '1990.00']);
+        SubscriptionPlan::where('code', 'premium')->update(['price_annual' => null]);
+        $id = $this->checkout('pro', ['billing_interval' => 'annual'])->assertCreated()->json('data.id');
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$id}/confirm")->assertOk();
+        $url = '/api/v1/admin/subscriptions/'.SupplierSubscription::sole()->ulid.'/change';
+        $this->postJson($url, ['plan_code' => 'premium', 'reason' => 'Upgrade'])->assertUnprocessable();
+        $this->assertSame('active', SupplierSubscription::sole()->status->value);
+
+        SubscriptionPlan::where('code', 'premium')->update(['price_annual' => '3990.00']);
+        $this->postJson($url, ['plan_code' => 'premium', 'reason' => 'Upgrade'])->assertCreated()->assertJsonPath('data.granted', false)->assertJsonPath('data.price_amount', '3990.00');
+    }
+
+    public function test_the_photo_limit_is_applied_again_when_an_album_or_its_service_changes(): void
+    {
+        $photos = collect(range(0, 13))->map(fn ($i) => $this->publicPhoto($this->supplier, ['sort_order' => $i]));
+        app(PortfolioService::class)->applyPhotoCap($this->supplier);
+        $this->assertSame(12, $this->visible());
+        $category = SupplierCategory::query()->firstOr(fn () => SupplierCategory::factory()->create())->id;
+        $service = fn (): string => SupplierService::query()->forceCreate(['supplier_id' => $this->supplier->id, 'name' => 'Backdrops', 'is_active' => true, 'supplier_category_id' => $category])->ulid;
+        $linked = $service();
+        $this->actingAs($this->owner);
+        $album = $this->postJson($this->url('albums'), ['title' => 'Backdrops'])->assertCreated()->json('data.id');
+        $photos->take(5)->each(fn ($photo) => $this->patchJson($this->url("portfolio/{$photo->ulid}"), ['album' => $album])->assertOk());
+
+        // Photos of a linked album use the catalog slots, so the two the plan hid fit again.
+        $this->patchJson($this->url("albums/{$album}"), ['service' => $linked])->assertOk();
+        $this->assertSame(14, $this->visible());
+        $this->deleteJson($this->url("services/{$linked}"))->assertNoContent();
+        $this->assertSame(12, $this->visible());
+
+        $this->patchJson($this->url("albums/{$album}"), ['service' => $service()])->assertOk();
+        $this->assertSame(14, $this->visible());
+        $this->deleteJson($this->url("albums/{$album}"))->assertNoContent();
+        $this->assertSame(12, $this->visible());
     }
 
     public function test_a_plan_is_not_changed_while_a_payment_waits_or_after_the_paid_period(): void

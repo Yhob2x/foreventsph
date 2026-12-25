@@ -209,7 +209,7 @@
 | BR-225 | An upgrade takes effect immediately after payment is confirmed. (§10.4) | [C]/[R] | Service | 4 |
 | BR-226 | Renewals are monthly or annual; annual prices and discounts are [TBD] OD-04. | [C] / [TBD] | Service | 4 |
 | BR-227 | A failed payment moves the subscription to `past_due` with a grace period (default 7 days, configurable); entitlements continue during grace. (§10.4) | [R] | Service, Job | 4 |
-| BR-228 | When grace ends unpaid, the subscription becomes `expired` and the supplier falls back to the default plan; BR-062 applies. | [R] | Job | 4 |
+| BR-228 | When grace ends unpaid, the subscription becomes `expired` and the supplier falls back to the default plan; BR-062 applies. A payment sent before that moment and not yet checked keeps the plan until an admin confirms or rejects it; confirmed after grace, the new period starts on that day. | [R] | Job | 4 |
 | BR-229 | Cancellation keeps the subscription active until the end of the paid period, then it expires. | [R] (§10.4) | Service, Job | 4 |
 | BR-230 | Refunds are recorded in `subscription_payments` / `payment_transactions` with reason and admin. | [R] (§10.4) | Service, DB | 4 |
 | BR-231 | Admin adjustments (manual extension, comp plan) require a reason and are audited. | [R] (§10.4, §13) | Policy, Service | 4 |

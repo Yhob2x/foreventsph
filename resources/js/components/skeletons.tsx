@@ -20,7 +20,7 @@ export function Updating({ busy, className, children }: { busy: boolean; classNa
   return (
     <>
       <p role="status" className="sr-only">{busy ? 'Updating…' : ''}</p>
-      <div aria-busy={busy} inert={busy} className={cn('transition-opacity duration-150', busy && 'opacity-50', className)}>{children}</div>
+      <div aria-busy={busy} inert={busy} className={cn('min-w-0 transition-opacity duration-150', busy && 'opacity-50', className)}>{children}</div>
     </>
   )
 }

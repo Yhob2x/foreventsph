@@ -513,7 +513,7 @@ class SupplierRankingService
         } else {
             $month = LocalDate::now()->startOfMonth();
             $views = fn ($from, $to) => DB::table('supplier_daily_stats')->whereColumn('supplier_daily_stats.supplier_id', 'suppliers.id')
-                ->whereBetween('stat_date', [$from->toDateString(), $to->toDateString()])->selectRaw('coalesce(sum(profile_views), 0)');
+                ->whereBetween('stat_date', [$from->toDateString(), $to->toDateString()])->selectRaw('coalesce(sum(profile_views) - sum(featured_views), 0)');
             $query->where('suppliers.published_at', '<=', now()->subDays(self::RISING_MIN_DAYS))
                 ->selectSub($views($month, $month->copy()->endOfMonth()), 'this_month')
                 ->selectSub($views($month->copy()->subMonth(), $month->copy()->subMonth()->endOfMonth()), 'last_month');

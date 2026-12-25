@@ -114,18 +114,44 @@ class FeaturedPlacementApiTest extends TestCase
         $this->place($supplier)->assertCreated();
         $this->place($supplier, ['starts_at' => now()->addDays(10)->toIso8601String(), 'ends_at' => now()->addDays(12)->toIso8601String()])->assertCreated();
         $long = ['starts_at' => now()->toIso8601String(), 'ends_at' => now()->addDays(20)->toIso8601String()];
-        $this->place($this->premium($this->publicSupplier()), $long)->assertCreated();
+        foreach (range(1, 2) as $i) {
+            $this->place($this->premium($this->publicSupplier()), $long)->assertCreated();
+        }
         $waiting = $this->premium($this->publicSupplier());
         $this->place($waiting, $long)->assertUnprocessable();
 
         app(SupplierProfileService::class)->delete($supplier, $this->admin);
-        $this->actingAs($this->admin)->getJson('/api/v1/admin/featured')->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson('/api/v1/admin/featured?status=all')->assertOk()->assertJsonCount(3, 'data')->assertJsonFragment(['name' => $supplier->name]);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/featured')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/admin/featured?status=all')->assertOk()->assertJsonCount(4, 'data')->assertJsonFragment(['name' => $supplier->name]);
         $this->assertSame(['The business was deleted.'], AuditLog::where('action', 'featured.ended')->pluck('reason')->unique()->all());
         $this->assertSame(2, AuditLog::where('action', 'featured.ended')->count());
         // Both places, now and in 10 days, are free again.
         $this->place($waiting, $long)->assertCreated();
-        $this->place($this->premium($this->publicSupplier()), $long)->assertCreated();
+        $this->place($this->premium($this->publicSupplier()), $long)->assertUnprocessable();
+    }
+
+    public function test_places_that_follow_each_other_use_one_of_the_three_slots(): void
+    {
+        $this->freezeSecond();
+        $window = fn (int $from, int $to) => ['starts_at' => now()->addDays($from)->toIso8601String(), 'ends_at' => now()->addDays($to)->toIso8601String()];
+        foreach ([[0, 5], [5, 10], [10, 15], [0, 15]] as [$from, $to]) {
+            $this->place($this->premium($this->publicSupplier()), $window($from, $to))->assertCreated();
+        }
+        $this->place($this->premium($this->publicSupplier()), $window(0, 15))->assertCreated(); // third at every moment
+        $this->place($this->premium($this->publicSupplier()), $window(4, 6))->assertUnprocessable();
+        $this->place($this->premium($this->publicSupplier()), $window(15, 20))->assertCreated();
+    }
+
+    public function test_a_place_sold_for_a_search_shows_there_even_when_general_places_fill_the_row(): void
+    {
+        foreach (range(1, 3) as $i) {
+            $this->place($this->premium($this->publicSupplier()), ['starts_at' => now()->subDay()->toIso8601String()])->assertCreated();
+        }
+        $sold = $this->premium($this->publicSupplier());
+        $this->place($sold, ['category' => 'photography'])->assertCreated();
+
+        $this->getJson('/api/v1/featured?category=photography')->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('data.0.supplier.slug', $sold->slug);
+        $this->assertNotContains($sold->slug, $this->getJson('/api/v1/featured')->json('data.*.supplier.slug'));
     }
 
     public function test_a_deleted_business_never_takes_a_public_place_even_with_an_open_placement(): void

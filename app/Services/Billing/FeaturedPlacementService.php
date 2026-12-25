@@ -47,7 +47,10 @@ class FeaturedPlacementService
             if ($overlapping->contains('supplier_id', $locked->id)) {
                 throw ValidationException::withMessages(['starts_at' => 'This business is already featured here at that time.']);
             }
-            if ($overlapping->count() >= FeaturedPlacement::MAX) {
+            // Only places that run at the same moment share the slots: two that follow each other use one.
+            $most = $overlapping->map(fn (FeaturedPlacement $p) => $p->starts_at->max($starts))->push($starts)
+                ->max(fn (CarbonInterface $at) => $overlapping->filter(fn (FeaturedPlacement $p) => $p->starts_at <= $at && $p->ends_at > $at)->count());
+            if ($most >= FeaturedPlacement::MAX) {
                 throw ValidationException::withMessages(['starts_at' => 'All '.FeaturedPlacement::MAX.' featured places here are taken at that time.']);
             }
             $placement = FeaturedPlacement::query()->forceCreate([
@@ -70,7 +73,7 @@ class FeaturedPlacementService
                 "{$locked->name} is shown above the normal results {$this->describe($placement)}, labeled {$label->value}. It needs a public profile and a plan with featured placement for all of that time. Your place in the normal results does not change.", 'plan');
 
             return $placement;
-        });
+        }, 3); // Two admins booking the same free window can deadlock on the overlap check: the loser tries again.
     }
 
     /** @param  bool  $tell  false when the business itself is going away */
@@ -107,7 +110,8 @@ class FeaturedPlacementService
 
     /**
      * Live placements for a search: scoped to the filters (no category filter = only placements without a category;
-     * same for place). Businesses that stopped being public or eligible are skipped.
+     * same for place). Places sold for exactly this search come first, so general ones never push them out.
+     * Businesses that stopped being public or eligible are skipped.
      *
      * @return Collection<int, FeaturedPlacement>
      */
@@ -120,6 +124,7 @@ class FeaturedPlacementService
             // search, or a supplier in a town it does not serve.
             ->whereHas('supplier', fn ($q) => $q->publiclyEligible()
                 ->matchingDiscovery(array_filter(['category' => $category?->slug, 'location' => $location?->slug])))->with('supplier')
+            ->orderByRaw('(case when supplier_category_id is null then 0 else 1 end) + (case when location_id is null then 0 else 1 end) desc')
             ->orderBy('starts_at')->orderBy('id')->get()
             ->unique('supplier_id');
         $this->entitlements->preload($placements->pluck('supplier_id')->all());

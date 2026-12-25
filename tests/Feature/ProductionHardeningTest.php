@@ -69,7 +69,9 @@ class ProductionHardeningTest extends TestCase
         Route::middleware('web')->get('/_test/forbidden', fn () => abort(403));
         Route::middleware('web')->get('/_test/broken', fn () => throw new \RuntimeException('boom'));
         Route::middleware('web')->get('/_test/down', fn () => abort(503));
+        Route::middleware('web')->get('/_test/busy', fn () => abort(429, headers: ['Retry-After' => '30']));
 
+        $this->get('/_test/busy')->assertStatus(429)->assertHeader('Retry-After', '30')->assertInertia(fn (Assert $page) => $page->component('error')->where('status', 429));
         $this->get('/_test/forbidden')->assertForbidden()->assertInertia(fn (Assert $page) => $page->component('error')->where('status', 403));
         $this->get('/_test/broken')->assertStatus(500)->assertInertia(fn (Assert $page) => $page->component('error')->where('status', 500));
         $this->get('/_test/down')->assertStatus(503)->assertInertia(fn (Assert $page) => $page->component('error')->where('status', 503));

@@ -331,6 +331,19 @@ describe('supplier portfolio', () => {
     expect(down).toHaveFocus()
   })
 
+  it('moves a photo to the first place in one request, and says why one is not shown', async () => {
+    const user = userEvent.setup()
+    const ids = ['01jphoto0000000000000000002', '01jphoto0000000000000000003']
+    portfolio.getPortfolio.mockResolvedValue([photo, { ...photo, id: ids[0], caption: 'Second' }, { ...photo, id: ids[1], caption: 'Third', visibility: 'hidden_by_plan' }])
+    renderRoute('/supplier/test-supplier/photos')
+    expect(await screen.findByText(/Over your plan's limit/)).toBeInTheDocument()
+    const first = screen.getByRole('button', { name: 'Move to first: Third' })
+    await user.click(first)
+    expect(portfolio.reorderPortfolio).toHaveBeenCalledWith(businessId, [ids[1], photo.id, ids[0]])
+    expect(await screen.findByText('Third moved to position 1 of 3.')).toBeInTheDocument()
+    expect(first).toHaveFocus()
+  })
+
   it('drops an event type and a tag that are no longer offered when an album is edited', async () => {
     const user = userEvent.setup()
     portfolio.getAlbums.mockResolvedValue([{ ...album, event_type: 'closed-type', tags: ['style:gone'] }])

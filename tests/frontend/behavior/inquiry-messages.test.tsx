@@ -77,6 +77,7 @@ describe('Inquiry messages, customer side (WP-2.6)', () => {
     listMessages.mockResolvedValue(page([message('m3', 'supplier', 'Are you still there?')]))
     await user.click(screen.getByRole('button', { name: /^Messages/ }))
     expect(await screen.findByText('Are you still there?')).toBeInTheDocument()
+    expect(screen.getByText(/^New message from Bloom Studio/)).toHaveAttribute('role', 'status')
     expect(screen.getByLabelText('Write a message')).toHaveValue('Half a reply')
   })
 

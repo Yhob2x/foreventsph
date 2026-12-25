@@ -101,6 +101,10 @@ test('E2E-20 (WP-6.2 to 6.7) event organizer: starter lists, event day, payments
   await page.getByRole('link', { name: 'Ask for proposals' }).click()
   await expect(page.getByLabel(/Event date/)).toHaveValue(date)
   await expect(page.getByLabel(/Guests/)).toHaveValue('80')
+  // Services the plan still needs are ticked, up to the most one request takes: make room for the fixture supplier's.
+  const services = page.getByRole('group', { name: /Services you need/ }).getByRole('checkbox')
+  await expect(services.and(page.locator(':checked'))).toHaveCount(5)
+  await services.and(page.locator(':checked')).first().uncheck()
   await page.getByRole('checkbox', { name: 'Photography' }).check()
   await page.getByRole('checkbox', { name: /I agree/ }).check()
   await page.getByRole('button', { name: 'Send request' }).click()

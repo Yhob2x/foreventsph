@@ -9,7 +9,6 @@ import { SkeletonCards, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { mayLeave } from '@/hooks/use-leave-warning'
-import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { keepPreviousOf } from '@/lib/keep-previous'
@@ -17,6 +16,8 @@ import { peso } from '@/lib/format/price'
 import { getInquiries, inquiriesKey, moveInquiryToInbox, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
 
 const noContact = (item: SupplierInquiry) => item.contact.hidden ? 'Hidden while your business is suspended' : 'Not provided'
+/** A guest may leave only a name; the form then sends them on to Messenger. */
+const onlyAName = (item: SupplierInquiry) => !item.contact.hidden && !item.contact.email && !item.contact.mobile && !item.thread
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
   new: 'New',
   viewed: 'Viewed',
@@ -50,7 +51,6 @@ const chip = (on: boolean) => `inline-flex h-11 items-center rounded-full border
 
 /** Supplier inbox for direct inquiries (WP-1.10), with status filter and paging (WP-2.3a) and messages (WP-2.6). */
 export function SupplierInquiriesPage() {
-  usePageTitle('Inquiries')
   const { active } = useActiveBusiness()
   const client = useQueryClient()
   const [filter, setFilter] = useState<Filter>('all')
@@ -230,7 +230,7 @@ export function SupplierInquiriesPage() {
                     </div>
                   ) : item.thread
                     ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only} />
-                    : <p className="mt-4 text-sm text-muted-foreground">Sent without an account, so reply by phone, email or Messenger. It does not affect your response rate.</p>}
+                    : <p className="mt-4 text-sm text-muted-foreground">{onlyAName(item) ? 'Sent without an account or contact details, so you cannot reply from here. The customer may write to you in Messenger.' : 'Sent without an account, so reply by phone, email or Messenger.'} It does not affect your response rate.</p>}
                   {item.thread?.can_send && (
                     <p className="mt-3 text-sm text-muted-foreground">Only a reply in Messages counts toward your response rate. If you answered in Messenger or by phone, send a short reply here too. Do it before you close the inquiry.</p>
                   )}

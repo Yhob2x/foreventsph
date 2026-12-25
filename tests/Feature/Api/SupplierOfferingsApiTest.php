@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
+use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\AuditLog;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
@@ -186,6 +187,14 @@ class SupplierOfferingsApiTest extends TestCase
 
         $this->deleteJson($this->url('packages/'.$first))->assertNoContent();
         $this->assertNull($this->supplier->fresh()->min_package_price);
+    }
+
+    public function test_a_package_saved_without_inclusions_keeps_the_public_page_open(): void
+    {
+        $package = $this->actingAs($this->owner)->postJson($this->url('packages'), ['name' => 'Package A', 'category' => 'photography', 'price_type' => 'fixed', 'price_from' => '15000.00'])->assertCreated()->json('data.id');
+        $this->patchJson($this->url('packages/'.$package), ['inclusions' => null])->assertOk();
+        $resource = (new PublicSupplierResource($this->supplier->fresh()->load('packages.category', 'packages.service', 'categories')))->resolve();
+        $this->assertSame([], json_decode(json_encode($resource['packages']), true)[0]['inclusions']);
     }
 
     public function test_on_request_package_has_no_numeric_price_and_is_not_in_minimum_price(): void

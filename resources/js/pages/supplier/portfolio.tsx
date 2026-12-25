@@ -26,7 +26,6 @@ import {
   uploadPortfolioImage, type PortfolioItem, type PortfolioItemChanges,
 } from '@/lib/supplier/portfolio-api'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
-import { usePageTitle } from '@/hooks/use-page-title'
 import { canUploadImage, IMAGE_ACCEPT, imagesNotAdded, isHeicFile, prepareImage } from '@/lib/supplier/prepare-image'
 import { cn } from '@/lib/utils'
 
@@ -40,7 +39,6 @@ type Upload = { file: File; preview: string | null; status: 'waiting' | 'uploadi
 const STATUS_TEXT: Record<Upload['status'], string> = { waiting: 'Waiting', uploading: 'Uploading…', done: 'Uploaded', failed: 'Failed' }
 
 export function SupplierPortfolioPage() {
-  usePageTitle('Portfolio')
   const { active } = useActiveBusiness()
   const decisions = useBusiness(active?.id).data?.decisions ?? []
   const queryClient = useQueryClient()
@@ -178,12 +176,11 @@ export function SupplierPortfolioPage() {
     )
   }
 
-  function move(item: PortfolioItem, direction: -1 | 1) {
+  function move(item: PortfolioItem, target: number) {
     const index = items.findIndex((candidate) => candidate.id === item.id)
-    const next = [...items]
-    const target = index + direction
-    if (reorder.isPending || target < 0 || target >= next.length) return
-    ;[next[index], next[target]] = [next[target], next[index]]
+    if (reorder.isPending || index === target || target < 0 || target >= items.length) return
+    const next = items.filter((entry) => entry !== items[index])
+    next.splice(target, 0, items[index])
     reorder.mutate(next.map((entry) => entry.id), { onSuccess: () => setMoved(`${itemName(item, index)} moved to position ${target + 1} of ${items.length}.`) })
   }
 
@@ -300,6 +297,9 @@ export function SupplierPortfolioPage() {
                     <span className="text-xs text-muted-foreground">{item.type === 'video_link' ? 'Video link' : `${item.processing_status === 'ready' ? 'Ready' : item.processing_status === 'failed' ? 'Failed' : 'Processing'} · ${formatBytes(item.size_bytes)}`}</span>
                     <span className="text-xs capitalize text-muted-foreground">{item.visibility.replaceAll('_', ' ')}</span>
                   </div>
+                  {item.visibility === 'hidden_by_plan' && item.moderation_status !== 'removed' && (
+                    <p className="rounded-md bg-muted px-2 py-1 text-xs">Over your plan's limit, so customers do not see it. Move it up to show it instead of the last one, or hide or delete another photo.</p>
+                  )}
                   {/* An admin removed it (WP-2.11, M33). It stays private and still uses a slot until deleted. */}
                   {item.moderation_status === 'removed' && (
                     <div className="rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive">
@@ -346,8 +346,9 @@ export function SupplierPortfolioPage() {
                   <div className="flex items-center justify-between gap-1">
                     {/* aria-disabled, not disabled: that would drop the keyboard focus on every move. */}
                     <div className="flex gap-1">
-                      <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(item, -1)} aria-label={`Move ${itemName(item, index)} up`}><ArrowUpIcon aria-hidden="true" /></Button>
-                      <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === items.length - 1 || reorder.isPending} onClick={() => move(item, 1)} aria-label={`Move ${itemName(item, index)} down`}><ArrowDownIcon aria-hidden="true" /></Button>
+                      <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(item, index - 1)} aria-label={`Move ${itemName(item, index)} up`}><ArrowUpIcon aria-hidden="true" /></Button>
+                      <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === items.length - 1 || reorder.isPending} onClick={() => move(item, index + 1)} aria-label={`Move ${itemName(item, index)} down`}><ArrowDownIcon aria-hidden="true" /></Button>
+                      <Button type="button" variant="ghost" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(item, 0)}>Move to first<span className="sr-only">: {itemName(item, index)}</span></Button>
                     </div>
                     <Button type="button" variant="ghost" className={`${control} text-destructive hover:bg-destructive/10 hover:text-destructive`} onClick={() => { remove.reset(); setDeleting(item) }}>Delete</Button>
                   </div>

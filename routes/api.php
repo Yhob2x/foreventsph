@@ -430,7 +430,7 @@ Route::prefix('v1')
                 // Email to suppliers (WP-2.7a).
                 Route::get('/supplier-messages/suppliers', [AdminSupplierMessageController::class, 'suppliers'])->name('supplier-messages.suppliers');
                 Route::get('/supplier-messages/count', [AdminSupplierMessageController::class, 'count'])->name('supplier-messages.count');
-                Route::post('/supplier-messages', [AdminSupplierMessageController::class, 'store'])->name('supplier-messages.store');
+                Route::post('/supplier-messages', [AdminSupplierMessageController::class, 'store'])->middleware('throttle:supplier-messages')->name('supplier-messages.store');
                 // "Best of foreventsPh" picks (WP-2.4).
                 Route::post('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'store'])->name('portfolio.curate');
                 Route::delete('/portfolio/{item:ulid}/curate', [AdminPortfolioCurationController::class, 'destroy'])->name('portfolio.uncurate');

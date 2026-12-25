@@ -5,7 +5,6 @@ import { RankingsCard } from '@/components/supplier/rankings-card'
 import { BadgesSection, LevelSection } from '@/components/supplier/recognition-section'
 import { SkeletonPanel } from '@/components/skeletons'
 import { useActiveBusiness } from '@/hooks/use-active-business'
-import { usePageTitle } from '@/hooks/use-page-title'
 import { getSupplierRankings, supplierRankingsKey } from '@/lib/supplier/rankings-api'
 
 const link = 'inline-flex min-h-11 items-center text-brand-strong underline'
@@ -40,7 +39,6 @@ function YourShares({ businessId, slug }: { businessId: string; slug: string }) 
 
 /** Recognition tab: level, rankings, badges, private activity and shares, one column on phones. */
 export function SupplierRecognitionPage() {
-  usePageTitle('Recognition')
   const { active: business } = useActiveBusiness()
   if (!business) return null
   return (

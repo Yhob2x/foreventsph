@@ -1,3 +1,5 @@
+import { ApiError } from '@/lib/api'
+
 const HEIC_NAME = /\.(heic|heif)$/i
 
 /** Windows browsers often report HEIC files with an empty type, so the extension counts too. */
@@ -13,7 +15,9 @@ export async function prepareImage(file: File): Promise<File> {
   if (!isHeicFile(file)) return file
   // The build without eval, which the Content-Security-Policy blocks (SecurityHeaders).
   const { heicTo } = await import('heic-to/csp')
+    .catch(() => { throw new ApiError({ status: null, code: 'NETWORK_ERROR', message: 'The converter for HEIC photos could not load. Check your connection and try again.' }) })
   const jpeg = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.9 })
+    .catch(() => { throw new ApiError({ status: null, code: 'IMAGE_NOT_READ', message: 'We could not open this HEIC photo. Save it as JPEG, then choose it again.' }) })
   return new File([jpeg], file.name.replace(HEIC_NAME, '') + '.jpg', { type: 'image/jpeg' })
 }
 

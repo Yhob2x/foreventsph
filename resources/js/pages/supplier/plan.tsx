@@ -10,7 +10,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
-import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { cn } from '@/lib/utils'
@@ -49,7 +48,8 @@ function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Re
       {sub && (
         <ul className="mt-1 grid gap-1 text-sm text-muted-foreground">
           {sub.granted && <li>Given by foreventsPh</li>}
-          {sub.status === 'past_due' && sub.grace_ends_at ? <li className="font-medium text-foreground">{renewable ? 'Renew by' : 'Ends on'} {manilaDate(sub.grace_ends_at)}</li>
+          {billing.plan_held ? <li className="font-medium text-foreground">Your plan stays on while foreventsPh checks your payment.</li>
+            : sub.status === 'past_due' && sub.grace_ends_at ? <li className="font-medium text-foreground">{renewable ? 'Renew by' : 'Ends on'} {manilaDate(sub.grace_ends_at)}</li>
             : sub.current_period_end && <li>{sub.cancel_at_period_end ? 'Ends on' : sub.granted ? 'Active until' : 'Paid until'} {manilaDate(sub.current_period_end)}</li>}
         </ul>
       )}
@@ -158,6 +158,7 @@ function ConfirmButton({ label, question, confirmLabel, dismissLabel = 'Keep it'
 
 function PlanBody({ businessId, billing }: { businessId: string; billing: Billing }) {
   const queryClient = useQueryClient()
+  const [openedAt] = useState(() => new Date())
   const [choosing, setChoosing] = useState<PlanOffer | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const [note, setNote] = useState('')
@@ -205,7 +206,7 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
           </dl>
           {owner && (
             <div className="mt-4">
-              <ConfirmButton label="Withdraw" question="Withdraw this payment? foreventsPh will not check it. If you already sent the money, keep it." confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => { clear(); withdraw.mutate(pending.id) }} />
+              <ConfirmButton label="Withdraw" question={`Withdraw this payment? foreventsPh will not check it. If you already sent the money, keep it.${billing.plan_held && sub?.grace_ends_at && new Date(sub.grace_ends_at) < openedAt ? ' Your plan ends now if you withdraw.' : ''}`} confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => { clear(); withdraw.mutate(pending.id) }} />
             </div>
           )}
         </section>
@@ -280,7 +281,6 @@ function PlanBody({ businessId, billing }: { businessId: string; billing: Billin
 
 /** The Plan tab (WP-4.2): current plan, offered plans, manual payment and history. Members see it; only the owner acts. */
 export function SupplierPlanPage() {
-  usePageTitle('Plan')
   const { active } = useActiveBusiness()
   const query = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active })
   if (!active) return <AddBusiness />

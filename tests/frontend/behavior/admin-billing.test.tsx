@@ -41,7 +41,7 @@ const payment = (id: string, status: billing.AdminPayment['status']): billing.Ad
 })
 const subscription: billing.AdminSubscription = {
   id: '01jsub00000000000000000001', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00',
-  current_period_start: '2026-12-01T00:00:00Z', current_period_end: '2027-01-01T00:00:00Z', grace_ends_at: null, cancel_at_period_end: false, granted: false,
+  current_period_start: '2026-12-01T00:00:00Z', current_period_end: '2027-01-01T00:00:00Z', grace_ends_at: null, cancel_at_period_end: false, granted: false, ended_at: null,
   supplier: { name: shop.name, slug: shop.slug, id: shop.id },
 }
 const page = <T,>(data: T[]) => ({ data, meta: { current_page: 1, last_page: 1, per_page: 50, total: data.length } })
@@ -245,6 +245,17 @@ describe('admin payments', () => {
 })
 
 describe('admin subscriptions', () => {
+  it('lists ended plans on request, without actions on them', async () => {
+    const user = userEvent.setup()
+    renderRoute('/admin/payments')
+    await screen.findByRole('button', { name: 'Extend Bloom Studio' })
+    api.listSubscriptions.mockResolvedValue(page([{ ...subscription, status: 'expired', ended_at: '2026-12-22T02:00:00Z' }]))
+    await user.selectOptions(screen.getByLabelText('Show'), 'all')
+    expect(await screen.findByText('Ended 22 Dec 2026')).toBeInTheDocument()
+    expect(api.listSubscriptions).toHaveBeenLastCalledWith('all', '', 1)
+    expect(screen.queryByRole('button', { name: 'Extend Bloom Studio' })).toBeNull()
+  })
+
   it('extends a plan by days with a reason', async () => {
     const user = userEvent.setup()
     api.extendSubscription.mockResolvedValue({ ...subscription, current_period_end: '2027-01-15T00:00:00Z' })

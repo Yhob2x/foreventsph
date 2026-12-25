@@ -20,7 +20,7 @@ import { toApiError, type ApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
 import {
   adminPaymentsKey, adminPlansKey, adminSubscriptionsKey, changeSubscription, confirmPayment, endSubscription, extendSubscription, getPlans, grantSubscription,
-  listPayments, listSubscriptions, METHOD_LABEL, peso, refundPayment, rejectPayment, type AdminPayment, type AdminSubscription, type PaymentFilter,
+  listPayments, listSubscriptions, METHOD_LABEL, peso, refundPayment, rejectPayment, type AdminPayment, type AdminSubscription, type PaymentFilter, type SubscriptionFilter,
 } from '@/lib/admin/billing'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { cn } from '@/lib/utils'
@@ -222,7 +222,7 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
         key={open?.action === 'refund' ? open.key : 'none'}
         open={open?.action === 'refund'}
         title="Refund payment"
-        description={<>{who}Send the money back first, then record it here. The plan is not ended by a refund; use End now for that.</>}
+        description={<>{who}Send the money back first, then record it here. The supplier is told. A refund does not end the plan; use End now for that.</>}
         fieldLabel={open ? `Amount (₱, at most ${peso(remaining(open.payment))})` : 'Amount'}
         min={0.01}
         max={open ? Number(remaining(open.payment)) : 0}
@@ -284,13 +284,15 @@ function GrantForm({ onDone }: { onDone: (message: string) => void }) {
   )
 }
 
+const isCurrent = (subscription: AdminSubscription) => subscription.status === 'active' || subscription.status === 'past_due'
 type SubscriptionAction = 'extend' | 'change' | 'end'
 
 function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
   const client = useQueryClient()
   const [q, setQ] = useState('')
+  const [status, setStatus] = useState<SubscriptionFilter>('current')
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: [...adminSubscriptionsKey, q, page], queryFn: () => listSubscriptions(q, page), placeholderData: keepPreviousData })
+  const query = useQuery({ queryKey: [...adminSubscriptionsKey, status, q, page], queryFn: () => listSubscriptions(status, q, page), placeholderData: keepPreviousData })
   const plans = useQuery({ queryKey: adminPlansKey, queryFn: getPlans, enabled: canAdjust })
   const others = (subscription: AdminSubscription) => plans.data?.plans.filter((plan) => !plan.is_default && plan.is_active && plan.code !== subscription.plan.code) ?? []
   const [open, setOpen] = useState<{ subscription: AdminSubscription; action: SubscriptionAction } | null>(null)
@@ -320,15 +322,21 @@ function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
       <form role="search" onSubmit={(event) => { event.preventDefault(); setQ(String(new FormData(event.currentTarget).get('q') ?? '').trim()); setPage(1) }}>
         <FilterBar>
           <FilterField label="Business name"><Input name="q" type="search" maxLength={100} defaultValue={q} /></FilterField>
+          <FilterField label="Show">
+            <select value={status} onChange={(event) => { setStatus(event.target.value as SubscriptionFilter); setPage(1) }} className={controlClass}>
+              <option value="current">Current plans</option>
+              <option value="all">All, with ended plans</option>
+            </select>
+          </FilterField>
           <Button type="submit" variant="outline" className="h-11">Search</Button>
         </FilterBar>
       </form>
       {isFirstLoad(query) && <SkeletonTable label="Loading subscriptions…" columns={canAdjust ? SUB_COLUMNS : SUB_COLUMNS.slice(0, -1)} rows={3} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? 'No current subscription for this name.' : 'No business is on a paid plan yet.'}</EmptyState>}
+      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? (status === 'all' ? 'No subscription for this name.' : 'No current subscription for this name.') : 'No business is on a paid plan yet.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
         <Updating busy={query.isPlaceholderData}>
-          <DataTable caption="Current subscriptions" columns={canAdjust ? SUB_COLUMNS : SUB_COLUMNS.slice(0, -1)}>
+          <DataTable caption={status === 'all' ? 'All subscriptions' : 'Current subscriptions'} columns={canAdjust ? SUB_COLUMNS : SUB_COLUMNS.slice(0, -1)}>
             {query.data.data.map((subscription) => {
               const name = subscription.supplier?.name ?? 'Business'
               return (
@@ -338,16 +346,16 @@ function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
                   <Cell label="Status">
                     <span className="grid gap-1">
                       <StatusPill status={subscription.status === 'past_due' ? 'pending' : subscription.status} label={humanize(subscription.status)} />
-                      {subscription.cancel_at_period_end && <span className="text-muted-foreground">Ends at period end</span>}
+                      {isCurrent(subscription) && subscription.cancel_at_period_end && <span className="text-muted-foreground">Ends at period end</span>}
                     </span>
                   </Cell>
-                  <Cell label="Period ends">{formatDate(subscription.current_period_end)}{subscription.grace_ends_at && <span className="block text-muted-foreground">Grace to {formatDate(subscription.grace_ends_at)}</span>}</Cell>
+                  <Cell label="Period ends">{subscription.current_period_end ? formatDate(subscription.current_period_end) : '—'}{subscription.ended_at && <span className="block text-muted-foreground">Ended {formatDate(subscription.ended_at)}</span>}{isCurrent(subscription) && subscription.grace_ends_at && <span className="block text-muted-foreground">Grace to {formatDate(subscription.grace_ends_at)}</span>}</Cell>
                   <Cell label="Given by admin">{subscription.granted ? 'Yes' : 'No'}</Cell>
-                  {canAdjust && <ActionsCell>
+                  {canAdjust && <ActionsCell>{isCurrent(subscription) && <>
                     {others(subscription).length > 0 && <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'change')} aria-label={`Change plan of ${name}`}>Change plan</Button>}
                     <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'extend')} aria-label={`Extend ${name}`}>Extend</Button>
                     <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => start(subscription, 'end')} aria-label={`End plan of ${name} now`}>End now</Button>
-                  </ActionsCell>}
+                  </>}</ActionsCell>}
                 </Row>
               )
             })}

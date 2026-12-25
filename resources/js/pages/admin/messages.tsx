@@ -140,6 +140,7 @@ export function AdminMessagesPage() {
               <>
                 <FormField id="supplier-search" label="Find supplier" hint="Type at least 2 letters of the business name." value={query}
                   onChange={(e) => setQuery(e.target.value)} error={fieldError('supplier')} />
+                {matches.isError && <FormAlert error={toApiError(matches.error)} onRetry={() => void matches.refetch()} />}
                 {matches.data && matches.data.length === 0 && <p role="status" className="text-sm text-muted-foreground">No supplier matches.</p>}
                 {matches.data && matches.data.length > 0 && (
                   <ul className="grid gap-1">

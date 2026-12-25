@@ -184,6 +184,27 @@ class EventPlanSecurityTest extends TestCase
         $this->actingAs($this->user('customer', 'late@example.test'))->postJson("/api/v1/event-plan-invites/{$late}/accept")->assertGone();
     }
 
+    public function test_people_in_a_plan_hear_that_it_is_going_away(): void
+    {
+        $friend = $this->user('customer', 'friend@example.test');
+        $notices = fn (string $type) => $friend->notifications()->get()->where('data.type', $type);
+        foreach (['Garden party', 'Beach party'] as $title) {
+            $plan = $this->plan(['title' => $title]);
+            $token = $this->invite($plan, 'friend@example.test');
+            $this->actingAs($friend)->postJson("/api/v1/event-plan-invites/{$token}/accept")->assertOk();
+        }
+        $this->invite($plan, 'never@example.test'); // a pending invite has nobody to tell
+
+        $this->actingAs($this->customer)->deleteJson($this->on(EventPlan::where('title', 'Garden party')->sole()))->assertNoContent();
+        $this->assertSame('The owner deleted "Garden party", so you can no longer open it.', $notices('event_plan.deleted')->sole()->data['body']);
+
+        $this->travelTo('2026-12-24 04:00:00');
+        $this->actingAs($this->customer)->deleteJson('/api/v1/me', ['confirm' => true])->assertNoContent();
+        $body = $notices('event_plan.owner_leaving')->sole()->data['body'];
+        $this->assertSame('The owner of "Beach party" is closing their account. The plan is deleted on January 23, 2027. Save what you need before then.', $body);
+        $this->actingAs($friend)->getJson($this->on($plan))->assertOk();
+    }
+
     public function test_a_viewer_does_not_learn_about_inquiries_from_the_activity_list(): void
     {
         $plan = $this->plan();

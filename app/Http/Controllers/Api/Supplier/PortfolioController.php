@@ -105,7 +105,8 @@ class PortfolioController extends Controller
     {
         Gate::authorize('update', $supplier);
         $data = $request->validate([
-            'items' => ['required', 'array', 'min:1', 'max:100'],
+            // Every photo is sent, so this must stay above the most a business can keep (twice its plan's photo limits).
+            'items' => ['required', 'array', 'min:1', 'max:1000'],
             'items.*' => ['required', 'string', 'size:26', 'distinct'],
         ]);
         $this->portfolio->reorder($supplier, $request->user(), $data['items']);

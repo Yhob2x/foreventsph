@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Enums\BillingInterval;
+use App\Enums\PaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Models\Concerns\HasPublicUlid;
 use App\Services\Billing\SubscriptionService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -59,6 +61,7 @@ class SupplierSubscription extends Model
     /**
      * Whether the plan still applies at this moment, by date: the same end `SubscriptionService::advance()`
      * applies, so a plan lapses on time even when the hourly scheduler did not run.
+     * A payment sent before that end keeps the plan until an admin answers it.
      */
     public function grantsPlanNow(?int $graceDays = null): bool
     {
@@ -70,7 +73,14 @@ class SupplierSubscription extends Model
             $end = $end->copy()->addDays($graceDays ?? SubscriptionService::graceDays());
         }
 
-        return $end === null || $end->isFuture();
+        return $end === null || $end->isFuture() || $this->heldByPayment($end);
+    }
+
+    /** Whether the business sent a payment by `$end` that nobody has checked yet: our delay must not end its plan. */
+    public function heldByPayment(CarbonInterface $end): bool
+    {
+        return ! $this->cancel_at_period_end && ! $this->isGranted()
+            && SubscriptionPayment::query()->where('supplier_id', $this->supplier_id)->where('status', PaymentStatus::Pending)->where('created_at', '<=', $end)->exists();
     }
 
     /** @return BelongsTo<Supplier, $this> */

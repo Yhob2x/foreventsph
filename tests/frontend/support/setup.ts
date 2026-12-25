@@ -44,7 +44,7 @@ vi.mock('@/lib/supplier/billing', async (importOriginal) => {
   const free = { code: 'free', name: 'Free', description: null, price_monthly: '0.00', price_annual: null, is_default: true, is_current: true, offered: false, limits: { portfolio_photos: 12, service_areas: 1, analytics_level: 'basic', featured_eligible: false } }
   return {
     ...actual,
-    fetchBilling: vi.fn(async () => ({ current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plans: [free], payment_instructions: null, payments: [], can_manage: true })),
+    fetchBilling: vi.fn(async () => ({ current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plan_held: false, plans: [free], payment_instructions: null, payments: [], can_manage: true })),
     checkout: vi.fn(), withdrawPayment: vi.fn(), cancelPlan: vi.fn(), resumePlan: vi.fn(),
   }
 })

@@ -127,7 +127,7 @@ function FeaturedStrip({ items }: { items: Awaited<ReturnType<typeof getFeatured
         {items.map(({ label, supplier }) => (
           <li key={supplier.slug} className="grid gap-2">
             <span className="w-fit rounded-full border border-foreground px-2 py-0.5 text-xs font-semibold">{label}</span>
-            <SupplierCard supplier={supplier} level={4} />
+            <SupplierCard supplier={supplier} level={4} featured />
           </li>
         ))}
       </ul>

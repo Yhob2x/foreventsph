@@ -7,8 +7,8 @@ import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import type { PublicSupplier } from '@/lib/public/discovery'
 
 /** A supplier inside a plan: logo, name, town, price and a strip of their work, with what the plan says about them below. */
-export function SupplierLine({ supplier, photos = true, children }: { supplier: PublicSupplier; photos?: boolean; children?: ReactNode }) {
-  const profile = `/suppliers/${supplier.slug}`
+export function SupplierLine({ supplier, photos = true, featured = false, children }: { supplier: PublicSupplier; photos?: boolean; /** A paid place. */ featured?: boolean; children?: ReactNode }) {
+  const profile = `/suppliers/${supplier.slug}${featured ? '?ref=featured' : ''}`
   const town = supplier.base_location?.name ?? supplier.service_areas[0]?.name
   return (
     <div className="min-w-0">
