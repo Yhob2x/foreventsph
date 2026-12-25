@@ -136,6 +136,8 @@ describe('Plan tab (WP-4.2)', () => {
     expect(second[1].idempotency_key).toBe(first[1].idempotency_key)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await screen.findByText('Payment details sent. foreventsPh checks them and tells you when your plan starts.')).toBeInTheDocument()
+    // The message is above the plans; the focus must not go back to the button far below it.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Current plan: Free' })).toHaveFocus())
   })
 
   it('offers no checkout while payment instructions are not set', async () => {

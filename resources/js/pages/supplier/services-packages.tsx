@@ -131,7 +131,7 @@ export function SupplierServicesPackagesPage() {
 
   // Opened again before the list reloads, an item must show what was just saved.
   const replaceSaved = <T extends { id: string }>(queryKey: readonly unknown[], saved: T) =>
-    queryClient.setQueryData<T[]>(queryKey, (list) => list?.map((item) => (item.id === saved.id ? saved : item)))
+    queryClient.setQueryData<T[]>(queryKey, (list) => list?.some((item) => item.id === saved.id) ? list.map((item) => (item.id === saved.id ? saved : item)) : list && [...list, saved])
 
   const serviceSave = useMutation({
     mutationFn: (input: ServiceInput) => editingService

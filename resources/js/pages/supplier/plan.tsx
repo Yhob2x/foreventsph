@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckIcon } from 'dafyn'
-import { useId, useRef, useState, type FormEvent, type Ref } from 'react'
+import { useId, useRef, useState, type FormEvent, type Ref, type RefObject } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { PlanRowList, PlanTable } from '@/components/supplier/plan-compare'
@@ -44,7 +44,7 @@ function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Re
   const renewable = billing.payment_instructions && plan?.offered
   return (
     <section aria-labelledby="current-plan-heading">
-      <h3 ref={headingRef} tabIndex={-1} id="current-plan-heading" className="text-lg font-medium outline-none">Current plan: {billing.current_plan.name}</h3>
+      <h3 ref={headingRef} tabIndex={-1} id="current-plan-heading" className="scroll-mt-24 text-lg font-medium outline-none">Current plan: {billing.current_plan.name}</h3>
       {sub && (
         <ul className="mt-1 grid gap-1 text-sm text-muted-foreground">
           {sub.granted && <li>Given by foreventsPh</li>}
@@ -63,15 +63,16 @@ function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Re
   )
 }
 
-function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSent }: { businessId: string; plan: PlanOffer; current: Subscription | null; instructions: string; onClose: () => void; onSent: () => void }) {
+function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSent, headingRef }: { businessId: string; plan: PlanOffer; current: Subscription | null; instructions: string; onClose: () => void; onSent: () => void; headingRef: RefObject<HTMLHeadingElement | null> }) {
   // One key per open dialog: a retry or double submit returns the same payment instead of a second one.
   const [key] = useState(() => crypto.randomUUID())
   const [interval, setBillingInterval] = useState(() => startInterval(plan, current))
   const [method, setMethod] = useState<CheckoutBody['method']>('gcash_manual')
   const [reference, setReference] = useState('')
+  const sent = useRef(false)
   const submit = useMutation({
     mutationFn: () => checkout(businessId, { plan_code: plan.code, billing_interval: interval, method, payer_reference: reference.trim(), idempotency_key: key }),
-    onSuccess: () => { onSent() },
+    onSuccess: () => { sent.current = true; onSent() },
   })
   const renewal = isRenewal(plan, interval, current)
   // A renewal keeps the price the supplier subscribed at.
@@ -82,7 +83,8 @@ function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSe
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      {/* Once sent, the focus and the page move to the message above the plans, not back to the button that opened this. */}
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={(event) => { if (sent.current) { event.preventDefault(); headingRef.current?.focus() } }}>
         <DialogHeader>
           <DialogTitle>{renewal ? 'Renew' : 'Pay for'} {plan.name}</DialogTitle>
           <DialogDescription>
@@ -189,7 +191,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
     <div className="grid gap-10">
       <div>
         <CurrentPlan billing={billing} headingRef={heading} />
-        <p role="status" className="text-sm font-medium">{note}</p>
+        <p role="status" className="mt-4 text-sm font-medium empty:mt-0">{note}</p>
       </div>
       {!owner && <p className="text-sm text-muted-foreground">Only the owner can change the plan.</p>}
       <FormAlert error={actionError ? withFieldMessage(actionError) : null} />
@@ -273,7 +275,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
       )}
 
       {choosing && billing.payment_instructions && (
-        <CheckoutDialog businessId={businessId} plan={choosing} current={sub} instructions={billing.payment_instructions} onClose={() => setChoosing(null)}
+        <CheckoutDialog businessId={businessId} plan={choosing} current={sub} instructions={billing.payment_instructions} onClose={() => setChoosing(null)} headingRef={heading}
           onSent={() => { setChoosing(null); void done('Payment details sent. foreventsPh checks them and tells you when your plan starts.')() }} />
       )}
     </div>

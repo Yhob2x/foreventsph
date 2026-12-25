@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownIcon, ArrowUpIcon } from 'dafyn'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { fieldClass } from '@/components/supplier/field-class'
 import { AlbumCreditsDialog } from '@/components/supplier/album-credits-dialog'
@@ -39,7 +39,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
   const albumsQuery = useQuery({ queryKey: albumsKey(businessId), queryFn: () => getAlbums(businessId) })
   const albums = albumsQuery.data ?? []
   // `start` is the form as it was opened, to notice unsaved changes.
-  const [editing, setEditing] = useState<{ album: PortfolioAlbum | null; form: AlbumInput; start: AlbumInput } | null>(null)
+  const [editing, setEditing] = useState<{ album: PortfolioAlbum | null; form: AlbumInput; start: AlbumInput; created?: boolean } | null>(null)
   const [deleting, setDeleting] = useState<PortfolioAlbum | null>(null)
   const [crediting, setCrediting] = useState<PortfolioAlbum | null>(null)
   const refresh = async () => {
@@ -52,8 +52,8 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
     onSuccess: (saved, { album, form }) => {
       // Opened again before the list reloads, the album must show what was just saved.
       queryClient.setQueryData<PortfolioAlbum[]>(albumsKey(businessId), (list) => list?.map((item) => (item.id === saved.id ? saved : item)))
-      setEditing(album ? null : { album: saved, form, start: form })
-      toast(album ? 'Album saved.' : 'Album saved. Now choose its photos.')
+      setEditing(album ? null : { album: saved, form, start: form, created: true })
+      if (album) toast('Album saved.')
     },
     onSettled: () => void refresh(), // not awaited: the save is over, so Cancel must work while the lists reload
   })
@@ -71,6 +71,10 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
       : emptyForm
     setEditing({ album, form, start: form })
   }
+
+  // The photos of a new album are at the top, above the Save button that was just pressed.
+  const dialogTop = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (editing?.created) dialogTop.current?.focus() }, [editing?.created])
 
   const dirty = !!editing && comparable(editing.form) !== comparable(editing.start)
   useLeaveWarning(dirty)
@@ -129,9 +133,9 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
 
       <Dialog open={!!editing} onOpenChange={(isOpen) => { if (!isOpen) close() }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
+          <DialogHeader ref={dialogTop} tabIndex={-1} className="scroll-mt-4 outline-none">
             <DialogTitle>{editing?.album ? 'Edit album' : 'New album'}</DialogTitle>
-            <DialogDescription>{editing?.album ? 'Choose its photos, then edit the details.' : 'Name the album, save it, then choose its photos.'}</DialogDescription>
+            <DialogDescription>{editing?.created ? 'Album saved. Now choose its photos.' : editing?.album ? 'Choose its photos, then edit the details.' : 'Name the album, save it, then choose its photos.'}</DialogDescription>
           </DialogHeader>
           {editing?.album && <AlbumPhotoPicker businessId={businessId} album={editing.album} albums={albums} items={items} />}
           {editing && (

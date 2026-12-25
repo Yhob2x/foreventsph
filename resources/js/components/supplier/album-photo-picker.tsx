@@ -25,7 +25,7 @@ export function AlbumPhotoPicker({ businessId, album, albums, items }: { busines
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">No photos yet. Upload them in “Add portfolio photos” first.</p>
       ) : (
-        <div role="group" aria-labelledby="album-photos-label" className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+        <div role="group" aria-labelledby="album-photos-label" className="grid max-h-72 auto-rows-max grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
           {items.map((item, index) => {
             const on = item.album === album.id
             const elsewhere = !on ? titleOf(item.album) : undefined

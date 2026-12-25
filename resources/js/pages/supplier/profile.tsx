@@ -109,8 +109,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const [chosenSection, setEditAt] = useState<string | null>(null)
   const editAt = chosenSection ?? params.get('edit')
   const [unsaved] = useState(() => new Set<string>())
-  // The details of a category load on their own; the dialog waits for them, or it could not open at that section.
-  const startsAtDetails = !!active && !!editAt?.startsWith('attributes-')
+  // The details of a category load on their own; the dialog waits for them when it opens there or below, or they would push that section away.
+  const startsAtDetails = !!active && (!!editAt?.startsWith('attributes-') || editAt === 'service-areas' || editAt === 'event-types')
   const details = useQuery({ queryKey: attributesKey(active?.id ?? ''), queryFn: () => getAttributes(active!.id), enabled: startsAtDetails })
   const waitsForDetails = startsAtDetails && !details.isFetched
   const closeEdit = () => {

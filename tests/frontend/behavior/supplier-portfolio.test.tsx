@@ -288,6 +288,8 @@ describe('supplier portfolio', () => {
     // The new album stays open as "Edit album" with its photo picker (UX audit 2026-12-24).
     const edit = await screen.findByRole('dialog', { name: 'Edit album' })
     expect(within(edit).getByRole('group', { name: /Photos in this album/ })).toBeInTheDocument()
+    // The photos are above the Save button that was pressed, so the dialog goes back to its top.
+    expect(within(edit).getByText('Album saved. Now choose its photos.').parentElement).toHaveFocus()
   })
 
   it('Cancel closes a just saved album while the lists still reload', async () => {
