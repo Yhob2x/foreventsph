@@ -186,12 +186,12 @@ function FeaturedStrip({ items }: { items: Awaited<ReturnType<typeof getFeatured
   return (
     <section aria-labelledby="featured-heading" className="mb-8 rounded-xl border border-border p-4 sm:p-5">
       <h3 id="featured-heading" className="font-bold">Featured suppliers</h3>
-      <p className="pb-4 text-sm text-muted-foreground">Paid placement on a foreventsPh plan. The results below keep their usual order.</p>
+      <p className="pb-4 text-sm text-muted-foreground">Paid placement. The results below keep their usual order.</p>
       <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map(({ label, supplier }) => (
+        {items.map(({ label, place, supplier }) => (
           <li key={supplier.slug} className="grid gap-2">
             <span className="w-fit rounded-full border border-foreground px-2 py-0.5 text-xs font-semibold">{label}</span>
-            <SupplierCard supplier={supplier} level={4} featured />
+            <SupplierCard supplier={supplier} level={4} place={place} />
           </li>
         ))}
       </ul>

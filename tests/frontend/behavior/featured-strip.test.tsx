@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe('featured strip above supplier results', () => {
   it('shows labeled featured suppliers for the current filters and leaves organic results as they are', async () => {
-    vi.mocked(featured.getFeatured).mockResolvedValue([{ label: 'Sponsored', supplier: bloom }])
+    vi.mocked(featured.getFeatured).mockResolvedValue([{ label: 'Sponsored', place: '01JPLACE', supplier: bloom }])
     renderRoute('/?view=suppliers&category=photography&location=kabankalan-city')
 
     const strip = await screen.findByRole('region', { name: 'Featured suppliers' })
@@ -33,7 +33,7 @@ describe('featured strip above supplier results', () => {
     expect(within(strip).getByRole('heading', { name: 'Bloom Studio' })).toBeInTheDocument()
     expect(featured.getFeatured).toHaveBeenCalledWith({ category: 'photography', location: 'kabankalan-city' })
     // Only the paid card marks its visits, so they stay out of the rankings.
-    expect(screen.getAllByRole('link', { name: 'Bloom Studio' }).map((link) => link.getAttribute('href'))).toEqual(['/suppliers/bloom-studio?ref=featured', '/suppliers/bloom-studio'])
+    expect(screen.getAllByRole('link', { name: 'Bloom Studio' }).map((link) => link.getAttribute('href'))).toEqual(['/suppliers/bloom-studio?ref=featured&place=01JPLACE', '/suppliers/bloom-studio'])
     // Bloom also keeps its organic place, after Alpha, as the API ordered them.
     expect(organicNames()).toEqual(['Alpha Studio', 'Bloom Studio'])
   })

@@ -263,11 +263,12 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     if (!query.data || viewRecorded.current === slug) return
     viewRecorded.current = slug
     const ref = params.get('ref')
-    void recordProfileView(slug, ref === 'featured')
+    void recordProfileView(slug, ref === 'featured' ? params.get('place') ?? '' : undefined)
     if (ref === 'featured') {
       // Out of the address once counted: a copied link is not a visit from the paid place.
       const next = new URLSearchParams(params)
       next.delete('ref')
+      next.delete('place')
       setParams(next, { replace: true })
     }
     // Came through a shared link: counted privately for the supplier's "Your shares" (owner request 2026-12-24).

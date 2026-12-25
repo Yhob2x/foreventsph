@@ -191,7 +191,7 @@ describe('recording profile views and Messenger opens (WP-2.8)', () => {
     renderRoute('/suppliers/bloom-studio')
 
     expect(await screen.findByRole('heading', { name: 'Bloom Studio' })).toBeInTheDocument()
-    await waitFor(() => expect(recordProfileView).toHaveBeenCalledWith('bloom-studio', false))
+    await waitFor(() => expect(recordProfileView).toHaveBeenCalledWith('bloom-studio', undefined))
     expect(recordProfileView).toHaveBeenCalledTimes(1)
     expect(recordContactClick).not.toHaveBeenCalled()
   })
@@ -199,8 +199,8 @@ describe('recording profile views and Messenger opens (WP-2.8)', () => {
   it('marks a view that came from a paid place', async () => {
     vi.mocked(authApi.fetchMe).mockResolvedValue(null)
     vi.mocked(discovery.getSupplier).mockResolvedValue(publicSupplier)
-    renderRoute('/suppliers/bloom-studio?ref=featured')
-    await waitFor(() => expect(recordProfileView).toHaveBeenCalledWith('bloom-studio', true))
+    renderRoute('/suppliers/bloom-studio?ref=featured&place=01JPLACE')
+    await waitFor(() => expect(recordProfileView).toHaveBeenCalledWith('bloom-studio', '01JPLACE'))
     // Out of the address, so a copied link does not count as paid; and still one view.
     await waitFor(() => expect(window.location.search).toBe(''))
     expect(recordProfileView).toHaveBeenCalledTimes(1)

@@ -69,11 +69,11 @@ describe('Plan tab (WP-4.2)', () => {
     expect(screen.getByText('foreventsPh confirms each payment by hand after checking your reference number.')).toBeInTheDocument()
     expect(within(proCard).getByText('Portfolio photos: 50')).toBeInTheDocument()
     expect(within(proCard).getByText('Dashboard history: 90 days')).toBeInTheDocument()
-    expect(within(proCard).getByText('Can have a featured place (paid separately)').closest('li')).toHaveTextContent('Not included: Can have a featured place (paid separately)')
+    expect(within(proCard).getByText('Can buy featured weeks (paid separately)').closest('li')).toHaveTextContent('Not included: Can buy featured weeks (paid separately)')
     const premiumCard = screen.getByRole('heading', { name: 'Premium' }).closest('li')!
     expect(within(premiumCard).getByText('Portfolio photos: Unlimited')).toBeInTheDocument()
     expect(screen.queryByText(/Service areas/)).not.toBeInTheDocument()
-    expect(within(premiumCard).getByText('Can have a featured place (paid separately)').closest('li')).not.toHaveTextContent('Not included')
+    expect(within(premiumCard).getByText('Can buy featured weeks (paid separately)').closest('li')).not.toHaveTextContent('Not included')
     expect(within(premiumCard).queryByText(/per year/)).not.toBeInTheDocument()
     expect(screen.getByText('Your current plan')).toBeInTheDocument()
   })

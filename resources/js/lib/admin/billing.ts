@@ -19,12 +19,16 @@ const catalogueSchema = z.object({
   data: z.object({
     plans: z.array(planSchema),
     features: z.array(featureSchema),
-    settings: z.object({ payment_instructions: z.string().nullable(), subscription_grace_days: z.number() }),
+    settings: z.object({ payment_instructions: z.string().nullable(), subscription_grace_days: z.number(), featured_week_price: money, featured_week_min_businesses: z.number() }),
   }),
 })
 
+const nameSlug = z.object({ name: z.string(), slug: z.string() })
+const weekState = z.enum(['waiting', 'rebook', 'booked', 'running', 'ended', 'closed'])
 const paymentSchema = z.object({
-  id: z.string(), plan: planRef, billing_interval: z.enum(['monthly', 'annual']), amount: money,
+  // A payment is for a plan or for a featured week (WP-4.9); the other one is null.
+  id: z.string(), plan: planRef.nullable(), billing_interval: z.enum(['monthly', 'annual']).nullable(),
+  week: z.object({ category: nameSlug, location: nameSlug, starts_on: z.string(), ends_on: z.string(), state: weekState, refund_requested: z.boolean(), suggested_refund: money }).nullable(), amount: money,
   status: z.enum(['pending', 'confirmed', 'failed', 'refunded', 'partially_refunded', 'void']),
   method: z.enum(['gcash_manual', 'bank_transfer_manual']), payer_reference: z.string().nullable(),
   period_start: z.string().nullable(), period_end: z.string().nullable(),
@@ -37,7 +41,7 @@ const paymentSchema = z.object({
   /** When the plan ends if a full refund takes the time back; null when it cannot. */
   take_back_ends_at: z.string().nullable(),
 })
-const incomeSchema = z.object({ month: z.string(), paid: money, refunded: money, total: money })
+const incomeSchema = z.object({ month: z.string(), paid: money, refunded: money, total: money, featured: money })
 const subscriptionSchema = z.object({
   id: z.string(), plan: planRef, status: z.enum(['pending_payment', 'active', 'past_due', 'cancelled', 'expired']),
   billing_interval: z.enum(['monthly', 'annual']), price_amount: money.nullable(),
@@ -50,6 +54,8 @@ const placementSchema = z.object({
   category: z.object({ name: z.string(), slug: z.string() }).nullable(), location: z.object({ name: z.string(), slug: z.string() }).nullable(),
   starts_at: z.string(), ends_at: z.string(), label: z.enum(['Featured', 'Sponsored']),
   payment_reference: z.string().nullable(),
+  /** Where a week bought by the supplier stands; null for a place given by an admin. */
+  week: weekState.nullable(),
   // Only in the list: false when the public list leaves the business out, whatever the dates.
   showing: z.boolean().optional(),
 })
@@ -61,7 +67,7 @@ export type PlanFeature = z.infer<typeof featureSchema>
 export type AdminPayment = z.infer<typeof paymentSchema>
 export type AdminSubscription = z.infer<typeof subscriptionSchema>
 export type FeaturedPlacement = z.infer<typeof placementSchema>
-export type PaymentFilter = 'pending' | 'confirmed' | 'failed' | 'refunded' | 'all'
+export type PaymentFilter = 'pending' | 'confirmed' | 'failed' | 'refunded' | 'refund_asked' | 'all'
 export type PlanInput = Partial<{ name: string; description: string | null; price_monthly: string; price_annual: string | null; is_public: boolean; is_active: boolean; limits: Record<string, string> }>
 
 export const adminPlansKey = ['admin', 'plans'] as const
@@ -81,7 +87,7 @@ const id = encodeURIComponent
 
 export const getPlans = () => send(api.get('/admin/plans'), catalogueSchema).then((body) => body.data)
 export const updatePlan = (code: string, input: PlanInput) => send(api.patch(`/admin/plans/${id(code)}`, input), catalogueSchema).then((body) => body.data)
-export const updateBillingSettings = (input: { payment_instructions?: string; subscription_grace_days?: number }) =>
+export const updateBillingSettings = (input: { payment_instructions?: string; subscription_grace_days?: number; featured_week_price?: string; featured_week_min_businesses?: number }) =>
   send(api.patch('/admin/billing-settings', input), catalogueSchema).then((body) => body.data)
 
 export const listPayments = (status: PaymentFilter, q = '', page = 1) => send(api.get('/admin/payments', { params: { status, q: q || undefined, page } }), z.object({ data: z.array(paymentSchema), meta }))

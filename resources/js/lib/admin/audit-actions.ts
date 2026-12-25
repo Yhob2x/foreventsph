@@ -50,6 +50,8 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'event_request.submitted': 'Event request sent',
   'featured.created': 'Featured place scheduled',
   'featured.ended': 'Featured place ended',
+  'featured.moved': 'Featured week moved',
+  'featured.refund_requested': 'Refund of a featured week asked',
   'inquiry_message.removed': 'Inquiry message removed',
   'lead.contact_shared': 'Customer contact shared',
   'lead.declined': 'Lead declined',

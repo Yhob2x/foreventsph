@@ -64,6 +64,13 @@ vi.mock('@/lib/supplier/billing', async (importOriginal) => {
   }
 })
 
+// Featured weeks (WP-4.9): payments closed and nothing bought, so the Plan page shows no section unless a test sets it.
+vi.mock('@/lib/supplier/featured-weeks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supplier/featured-weeks')>()),
+  getFeaturedWeeks: vi.fn(async () => ({ price: '199.00', min_businesses: 8, open: false, on_plan: false, public: true, categories: [], towns: [], weeks: [] })),
+  getWeekChoices: vi.fn(), bookWeek: vi.fn(), moveWeek: vi.fn(), askWeekRefund: vi.fn(),
+}))
+
 installBackToClose()
 
 // Pro tools (WP-4.8): nothing saved and not in the plan, unless a test sets it.

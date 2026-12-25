@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
 import { supplierSchema } from '@/lib/public/discovery'
 
-const featuredSchema = z.object({ data: z.array(z.object({ label: z.enum(['Featured', 'Sponsored']), supplier: supplierSchema })) })
+const featuredSchema = z.object({ data: z.array(z.object({ label: z.enum(['Featured', 'Sponsored']), place: z.string(), supplier: supplierSchema })) })
 export type FeaturedSupplier = z.infer<typeof featuredSchema>['data'][number]
 
 /** Labeled featured businesses for a supplier search (WP-4.4), apart from organic results. Own module so tests can stub it once. */

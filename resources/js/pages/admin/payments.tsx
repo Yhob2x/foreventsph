@@ -28,14 +28,18 @@ import { useListParams } from '@/lib/admin/use-list-params'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { toast } from '@/lib/toast'
 
-const FILTERS = [['pending', 'Pending'], ['confirmed', 'Confirmed'], ['failed', 'Rejected'], ['refunded', 'Refunded'], ['all', 'All']] as const satisfies (readonly [PaymentFilter, string])[]
+const FILTERS = [['pending', 'Pending'], ['confirmed', 'Confirmed'], ['failed', 'Rejected'], ['refunded', 'Refunded'], ['refund_asked', 'Refund asked'], ['all', 'All']] as const satisfies (readonly [PaymentFilter, string])[]
 const SUB_FILTERS = [['current', 'Current plans'], ['all', 'All, with ended plans']] as const satisfies (readonly [SubscriptionFilter, string])[]
 const PAYMENT_STATUS: Record<AdminPayment['status'], string> = {
   pending: 'Pending', confirmed: 'Confirmed', failed: 'Rejected', refunded: 'Refunded', partially_refunded: 'Partly refunded', void: 'Withdrawn',
 }
-const PAYMENT_COLUMNS = [{ label: 'Business' }, { label: 'Plan' }, { label: 'Amount', align: 'right' as const }, { label: 'Method' }, { label: 'Reference' }, { label: 'Submitted' }, { label: 'Status' }, { label: 'Actions', srOnly: true }]
+const PAYMENT_COLUMNS = [{ label: 'Business' }, { label: 'For' }, { label: 'Amount', align: 'right' as const }, { label: 'Method' }, { label: 'Reference' }, { label: 'Submitted' }, { label: 'Status' }, { label: 'Actions', srOnly: true }]
 const SUB_COLUMNS = [{ label: 'Business' }, { label: 'Plan' }, { label: 'Status' }, { label: 'Period ends' }, { label: 'Given by admin' }, { label: 'Actions', srOnly: true }]
 const cents = (value: string | null) => Math.round(Number(value ?? 0) * 100)
+const WEEK_STATE: Record<NonNullable<AdminPayment['week']>['state'], string> = {
+  waiting: 'Place held', rebook: 'Not booked: supplier chooses another week or a refund', booked: 'Booked', running: 'Showing now', ended: 'Over', closed: 'Place not used',
+}
+const bought = (payment: AdminPayment) => (payment.week ? 'featured week' : payment.plan?.name ?? 'plan')
 const remaining = (payment: AdminPayment) => String((cents(payment.amount) - cents(payment.refunded_amount)) / 100)
 
 /** Warns that this reference may be claimed twice. Never blocks: two banks can give the same reference. */
@@ -135,7 +139,7 @@ function PaymentsSection({ canAdjust }: SectionProps) {
           : refundPayment(target.payment.id, { amount: amount ?? '', reason: text, idempotency_key: target.key, take_back: takeBack }),
     onSuccess: (payment, { target }) => {
       setOpen(null)
-      toast(`${target.action === 'confirm' ? 'Confirmed' : target.action === 'reject' ? 'Rejected' : 'Refunded'} the ${payment.plan.name} payment from ${payment.supplier.name}.`)
+      toast(`${target.action === 'confirm' ? 'Confirmed' : target.action === 'reject' ? 'Rejected' : 'Refunded'} the ${bought(payment)} payment from ${payment.supplier.name}.`)
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: adminPaymentsKey })
@@ -149,7 +153,8 @@ function PaymentsSection({ canAdjust }: SectionProps) {
     setOpenedAt(Date.now())
   }
   const takeBackEnds = open?.payment.take_back_ends_at
-  const who = open && <span className="mb-1 block font-medium text-foreground">{open.payment.supplier.name} · {open.payment.plan.name} · {peso(open.payment.amount)}</span>
+  const week = open?.payment.week
+  const who = open && <span className="mb-1 block font-medium text-foreground">{open.payment.supplier.name} · {bought(open.payment)} · {peso(open.payment.amount)}</span>
 
   return (
     // The list below waits for the first answer here: its length is unknown, so it would jump.
@@ -164,11 +169,21 @@ function PaymentsSection({ canAdjust }: SectionProps) {
       {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState action={q ? <Button variant="outline" className="h-11" onClick={() => filter({ q: '' })}>Clear the search</Button> : undefined}>{q ? `No payments match “${q}” with this status.` : status === 'pending' ? 'No payments waiting for review.' : 'No payments with this status.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
         <Updating busy={query.isPlaceholderData}>
-          <DataTable caption="Plan payments" columns={PAYMENT_COLUMNS}>
+          <DataTable caption="Payments" columns={PAYMENT_COLUMNS}>
             {query.data.data.map((payment) => (
               <Row key={payment.id}>
                 <RowHeader>{business(payment.supplier.id, payment.supplier.name)}</RowHeader>
-                <Cell label="Plan">{payment.plan.name} · {payment.billing_interval === 'annual' ? 'Annual' : 'Monthly'}</Cell>
+                <Cell label="For">
+                  {payment.week ? (
+                    <span className="grid gap-0.5">
+                      <span>Featured week</span>
+                      <span>{payment.week.category.name}, {payment.week.location.name}</span>
+                      <span className="text-muted-foreground">{formatDate(payment.week.starts_on)} – {formatDate(payment.week.ends_on)}</span>
+                      <span className="text-muted-foreground">{WEEK_STATE[payment.week.state]}</span>
+                      {payment.week.refund_requested && <span className="font-medium">Refund asked</span>}
+                    </span>
+                  ) : `${payment.plan?.name} · ${payment.billing_interval === 'annual' ? 'Annual' : 'Monthly'}`}
+                </Cell>
                 <Cell label="Amount" align="right">{peso(payment.amount)}{payment.refunded_amount && cents(payment.refunded_amount) > 0 && <span className="block text-muted-foreground">Refunded {peso(payment.refunded_amount)}</span>}</Cell>
                 <Cell label="Method">{METHOD_LABEL[payment.method]}</Cell>
                 <Cell label="Reference">
@@ -208,7 +223,7 @@ function PaymentsSection({ canAdjust }: SectionProps) {
       <ReasonDialog
         open={open?.action === 'confirm' || open?.action === 'reject'}
         title={open?.action === 'reject' ? 'Reject payment' : 'Confirm payment'}
-        description={<>{who}{open?.action === 'reject' ? 'The supplier sees this reason and can pay again.' : 'The plan starts or renews and the supplier is told. Only admins see the note.'}
+        description={<>{who}{open?.action === 'reject' ? 'The supplier sees this reason and can pay again.' : `${!week ? 'The plan starts or renews' : week.state === 'waiting' ? 'The week is booked' : 'The week has already started, so the supplier chooses another week or a refund'}${week && week.state !== 'waiting' ? '. The supplier' : ' and the supplier'} is told. Only admins see the note.`}
           {open?.action === 'confirm' && open.payment.same_reference.length > 0 && (
             <span className="mt-3 block"><SameReference payments={open.payment.same_reference} />Confirm only if this money arrived separately.</span>
           )}</>}
@@ -226,12 +241,12 @@ function PaymentsSection({ canAdjust }: SectionProps) {
         key={open?.action === 'refund' ? open.key : 'none'}
         open={open?.action === 'refund'}
         title="Refund payment"
-        description={<>{who}Send the money back first, then record it here. The supplier is told. {takeBackEnds ? 'The plan stays as it is unless you take the time back.' : 'A refund does not end the plan; use End now for that.'}</>}
+        description={<>{who}Send the money back first, then record it here. The supplier is told. {week ? (week.state === 'booked' ? 'Refund the full amount to cancel this week.' : Number(week.suggested_refund) > 0 ? 'The amount below is what the supplier lost.' : 'This week ran or is running: a refund does not end it.') : takeBackEnds ? 'The plan stays as it is unless you take the time back.' : 'A refund does not end the plan; use End now for that.'}</>}
         fieldLabel={open ? `Amount (₱, at most ${peso(remaining(open.payment))})` : 'Amount'}
         min={0.01}
         max={open ? Number(remaining(open.payment)) : 0}
         step="0.01"
-        initial={open ? remaining(open.payment) : ''}
+        initial={!open ? '' : week && Number(week.suggested_refund) > 0 ? String(Number(week.suggested_refund)) : remaining(open.payment)}
         confirmLabel="Record refund"
         destructive
         pending={act.isPending}
@@ -418,7 +433,7 @@ function SubscriptionsSection({ canAdjust }: SectionProps) {
   )
 }
 
-const INCOME_COLUMNS = [{ label: 'Month' }, { label: 'Paid', align: 'right' as const }, { label: 'Refunded', align: 'right' as const }, { label: 'Total', align: 'right' as const }]
+const INCOME_COLUMNS = [{ label: 'Month' }, { label: 'Paid', align: 'right' as const }, { label: 'Refunded', align: 'right' as const }, { label: 'Total', align: 'right' as const }, { label: 'From featured weeks', align: 'right' as const }]
 const monthName = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 /** Confirmed payments minus refunds per Manila month (WP-4.7). */
@@ -428,18 +443,19 @@ function IncomeSection() {
     <section aria-labelledby="income-heading" className="grid grid-cols-1 gap-4">
       <div>
         <h2 id="income-heading" className="text-lg font-semibold">Income per month</h2>
-        <p className="text-sm text-muted-foreground">Plan payments only. Not a tax document.</p>
+        <p className="text-sm text-muted-foreground">Plans and featured weeks. Not a tax document.</p>
       </div>
       {query.isPending && <SkeletonTable label="Loading income…" columns={INCOME_COLUMNS} rows={3} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {query.data && query.data.length > 0 && (
         <DataTable caption="Income per month" columns={INCOME_COLUMNS}>
-          {query.data.map(({ month, paid, refunded, total }) => (
+          {query.data.map(({ month, paid, refunded, total, featured }) => (
             <Row key={month}>
               <RowHeader>{monthName.format(new Date(`${month}-01T00:00:00Z`))}</RowHeader>
               <Cell label="Paid" align="right">{peso(paid)}</Cell>
               <Cell label="Refunded" align="right">{peso(refunded)}</Cell>
               <Cell label="Total" align="right">{peso(total)}</Cell>
+              <Cell label="From featured weeks" align="right">{peso(featured)}</Cell>
             </Row>
           ))}
         </DataTable>

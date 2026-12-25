@@ -190,8 +190,10 @@ Need an invoice? [how to ask]`
 function PaymentsSetup({ settings, onSaved }: { settings: PlanCatalogue['settings']; onSaved: (data: PlanCatalogue) => void }) {
   const [instructions, setInstructions] = useState(settings.payment_instructions ?? '')
   const [grace, setGrace] = useState(String(settings.subscription_grace_days))
+  const [weekPrice, setWeekPrice] = useState(settings.featured_week_price)
+  const [minBusinesses, setMinBusinesses] = useState(String(settings.featured_week_min_businesses))
   const save = useMutation({
-    mutationFn: () => updateBillingSettings({ payment_instructions: instructions, subscription_grace_days: Number(grace) }),
+    mutationFn: () => updateBillingSettings({ payment_instructions: instructions, subscription_grace_days: Number(grace), featured_week_price: weekPrice, featured_week_min_businesses: Number(minBusinesses) }),
     onSuccess: onSaved,
   })
   return (
@@ -207,6 +209,16 @@ function PaymentsSetup({ settings, onSaved }: { settings: PlanCatalogue['setting
           <span className="font-medium">Grace days after a missed renewal</span>
           <Input type="number" inputMode="numeric" min={0} max={60} step={1} required value={grace} onChange={(event) => setGrace(event.target.value)} />
         </label>
+        <div className="grid items-end gap-4 sm:grid-cols-2">
+          <label className={field}>
+            <span className="font-medium">Price of a featured week (₱)</span>
+            <Input type="number" inputMode="decimal" min={1} max={99999.99} step="0.01" required value={weekPrice} onChange={(event) => setWeekPrice(event.target.value)} />
+          </label>
+          <label className={field}>
+            <span className="font-medium">Businesses a category and town need before weeks are sold</span>
+            <Input type="number" inputMode="numeric" min={1} max={1000} step={1} required value={minBusinesses} onChange={(event) => setMinBusinesses(event.target.value)} />
+          </label>
+        </div>
         <FormAlert error={save.isError ? withFieldMessage(save.error) : null} />
         <div><Button type="submit" size="lg" className="h-11" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save payments setup'}</Button></div>
       </form>

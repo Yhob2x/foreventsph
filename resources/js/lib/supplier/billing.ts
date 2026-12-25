@@ -21,10 +21,27 @@ const subscriptionSchema = z.object({
   trial: z.boolean().optional(),
 })
 
-const paymentSchema = z.object({
+const nameSlug = z.object({ name: z.string(), slug: z.string() })
+
+/** A featured week the business bought (WP-4.9). `rebook`: it did not run, so another week or a refund. */
+export const weekSchema = z.object({
   id: z.string(),
-  plan: planRef,
-  billing_interval: z.string(),
+  payment_id: z.string(),
+  category: nameSlug,
+  location: nameSlug,
+  starts_on: z.string(),
+  ends_on: z.string(),
+  state: z.enum(['waiting', 'rebook', 'booked', 'running', 'ended', 'closed']),
+  profile_views: z.number(),
+  refund_requested: z.boolean(),
+})
+
+export const paymentSchema = z.object({
+  id: z.string(),
+  /** Null for a featured week, which has `week` instead. */
+  plan: planRef.nullable(),
+  billing_interval: z.string().nullable(),
+  week: weekSchema.nullish(),
   amount: money,
   status: z.string(),
   method: z.string(),
@@ -99,7 +116,7 @@ export const STATS_DAYS: Record<string, number[]> = { basic: [30], standard: [30
 
 const base = (businessId: string) => `/supplier/businesses/${encodeURIComponent(businessId)}/billing`
 
-async function call<T>(request: Promise<{ data: unknown }>, schema: z.ZodType<T>): Promise<T> {
+export async function call<T>(request: Promise<{ data: unknown }>, schema: z.ZodType<T>): Promise<T> {
   try {
     return z.object({ data: schema }).parse((await request).data).data
   } catch (error) {
@@ -158,7 +175,7 @@ export function planRows(limits: PlanOffer['limits']): PlanRow[] {
     { group: 'know_what_works', label: 'Top work and inquiries per package', value: limits.analytics_level !== 'basic' },
     { group: 'know_what_works', label: 'Download daily numbers (CSV)', value: limits.analytics_level === 'advanced' },
     // The plan only makes it possible; the place itself is its own purchase (BR-252, BR-256).
-    { group: 'other', label: 'Can have a featured place (paid separately)', value: limits.featured_eligible },
+    { group: 'other', label: 'Can buy featured weeks (paid separately)', value: limits.featured_eligible },
     ...featureRow('other', 'Matched leads', limits.leads_matching),
   ]
 }

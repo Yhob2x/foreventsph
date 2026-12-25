@@ -16,17 +16,17 @@ const button = 'flex h-11 w-full items-center justify-center rounded-full border
  * Supplier card, Behance "People" pattern (WP-2.3): four of their photos, a large round logo, name,
  * town, badges, real totals (each hidden at 0; display only, never ranking) and a Message button that
  * opens the inquiry form in place. Without Messenger, and on your own business, the button opens the profile instead.
- * `level` is the name's heading level, one below the heading above the cards. `featured`: a paid place, so the
- * profile view it brings is left out of the rankings.
+ * `level` is the name's heading level, one below the heading above the cards. `place`: the paid place it
+ * is shown in, so the profile view it brings is counted for that place and left out of the rankings.
  */
-export function SupplierCard({ supplier, level = 2, featured = false }: { supplier: PublicSupplier; level?: 2 | 3 | 4; featured?: boolean }) {
+export function SupplierCard({ supplier, level = 2, place }: { supplier: PublicSupplier; level?: 2 | 3 | 4; place?: string }) {
   const Heading = `h${level}` as const
   // The API refuses an inquiry to your own business.
   const own = useMe().data?.suppliers.some((s) => s.slug === supplier.slug) ?? false
   const [messageOpen, setMessageOpen] = useState(false)
   // The list payload has no services or packages; the form gets the full profile when opened.
   const full = useQuery({ queryKey: discoveryKeys.detail(supplier.slug), queryFn: () => getSupplier(supplier.slug), enabled: messageOpen })
-  const profile = `/suppliers/${supplier.slug}${featured ? '?ref=featured' : ''}`
+  const profile = `/suppliers/${supplier.slug}${place ? `?ref=featured&place=${place}` : ''}`
   // A second click after a failed load tries again.
   const openMessage = () => {
     if (messageOpen && full.isError) void full.refetch()

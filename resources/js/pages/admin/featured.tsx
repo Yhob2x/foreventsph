@@ -128,7 +128,8 @@ export function AdminFeaturedPage() {
                 <RowHeader>
                   <span className="grid gap-1">
                     <a href={`/suppliers/${placement.supplier.slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{placement.supplier.name}</a>
-                    {placement.showing === false
+                    {placement.week && <span className="text-xs font-normal text-muted-foreground">Bought by the supplier</span>}
+                    {placement.week === 'waiting' ? <StatusPill status="pending" label="Waiting for payment check" /> : placement.showing === false
                       ? <><StatusPill status="inactive" label="Not showing" /><span className="text-xs font-normal text-muted-foreground">Plan ended, business not public, or it left this category or place.</span></>
                       : new Date(placement.starts_at).getTime() <= now ? <StatusPill status="active" label="Live" /> : <StatusPill status="pending" label="Upcoming" />}
                   </span>
@@ -139,7 +140,7 @@ export function AdminFeaturedPage() {
                 <Cell label="Label">{placement.label}</Cell>
                 <Cell label="Payment">{placement.payment_reference ?? 'None recorded'}</Cell>
                 <ActionsCell>
-                  <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => { end.reset(); setEnding(placement) }} aria-label={`End featured place of ${placement.supplier.name}`}>End</Button>
+                  {placement.week === 'waiting' ? <a href="/admin/payments" className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">Open payments</a> : <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => { end.reset(); setEnding(placement) }} aria-label={`End featured place of ${placement.supplier.name}`}>End</Button>}
                 </ActionsCell>
               </Row>
             ))}
@@ -149,7 +150,7 @@ export function AdminFeaturedPage() {
       <ReasonDialog
         open={ending !== null}
         title="End featured place"
-        description={ending ? `${ending.supplier.name} leaves the featured strip now. Their normal results do not change. They are told, and they read this reason.` : ''}
+        description={ending ? `${ending.supplier.name} leaves the featured strip now. Their normal results do not change. They are told, and they read this reason.${ending.week === 'booked' ? ' They paid for this week, so they can choose another one or ask for a refund.' : ending.week ? ' They paid for this week: refund the days they lose on the Payments page.' : ''}` : ''}
         label="Reason"
         maxLength={500}
         confirmLabel="End now"

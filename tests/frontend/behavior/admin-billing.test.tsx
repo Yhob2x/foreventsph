@@ -33,12 +33,12 @@ const catalogue: billing.PlanCatalogue = {
     { key: 'analytics.level', name: 'Analytics level', type: 'enum', allowed_values: ['basic', 'standard', 'advanced'] },
     { key: 'featured.eligible', name: 'Eligible for featured placement', type: 'boolean', allowed_values: null },
   ],
-  settings: { payment_instructions: null, subscription_grace_days: 7 },
+  settings: { payment_instructions: null, subscription_grace_days: 7, featured_week_price: '199.00', featured_week_min_businesses: 8 },
 }
 const shop = { name: 'Bloom Studio', slug: 'bloom-studio', id: '01jsupp0000000000000000001' }
 const payment = (id: string, status: billing.AdminPayment['status']): billing.AdminPayment => ({
   id, plan: { code: 'pro', name: 'Pro' }, billing_interval: 'monthly', amount: '199.00', status, method: 'gcash_manual', payer_reference: 'GC-12345',
-  period_start: null, period_end: null, reject_reason: null, refunded_amount: '0.00', refund_reason: null, created_at: '2026-12-20T02:00:00Z', confirmed_at: null, supplier: shop, same_reference: [], take_back_ends_at: null,
+  period_start: null, period_end: null, reject_reason: null, refunded_amount: '0.00', refund_reason: null, created_at: '2026-12-20T02:00:00Z', confirmed_at: null, supplier: shop, same_reference: [], take_back_ends_at: null, week: null,
 })
 const subscription: billing.AdminSubscription = {
   id: '01jsub00000000000000000001', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00',
@@ -144,8 +144,11 @@ describe('admin plans', () => {
     const box = await screen.findByLabelText('Payment instructions')
     expect(box).toHaveValue('')
     await user.type(box, 'GCash 0917 000 0000')
+    const fill = async (label: string, value: string) => { await user.clear(screen.getByLabelText(label)); await user.type(screen.getByLabelText(label), value) }
+    await fill('Price of a featured week (₱)', '249.5')
+    await fill('Businesses a category and town need before weeks are sold', '5')
     await user.click(screen.getByRole('button', { name: 'Save payments setup' }))
-    expect(api.updateBillingSettings).toHaveBeenCalledWith({ payment_instructions: 'GCash 0917 000 0000', subscription_grace_days: 7 })
+    expect(api.updateBillingSettings).toHaveBeenCalledWith({ payment_instructions: 'GCash 0917 000 0000', subscription_grace_days: 7, featured_week_price: '249.5', featured_week_min_businesses: 5 })
   })
 
   it('shows a starting text for the instructions without ever saving it', async () => {
@@ -156,7 +159,7 @@ describe('admin plans', () => {
     expect(box).toHaveAttribute('placeholder', expect.stringContaining('Send the exact amount shown to [business name].\nGCash: [number]'))
     expect(box).toHaveAttribute('placeholder', expect.stringContaining('Need an invoice? [how to ask]'))
     await user.click(screen.getByRole('button', { name: 'Save payments setup' }))
-    expect(api.updateBillingSettings).toHaveBeenCalledWith({ payment_instructions: '', subscription_grace_days: 7 })
+    expect(api.updateBillingSettings).toHaveBeenCalledWith({ payment_instructions: '', subscription_grace_days: 7, featured_week_price: '199.00', featured_week_min_businesses: 8 })
   })
 })
 
@@ -343,13 +346,55 @@ describe('taking time back with a refund (WP-4.7)', () => {
   })
 })
 
+describe('featured week payments (WP-4.9)', () => {
+  const week = (state: NonNullable<billing.AdminPayment['week']>['state'], suggested = '0.00', asked = false) => ({
+    category: { name: 'Photography', slug: 'photography' }, location: { name: 'Kabankalan City', slug: 'kabankalan-city' },
+    starts_on: '2027-01-11', ends_on: '2027-01-17', state, refund_requested: asked, suggested_refund: suggested,
+  })
+  const bought = (status: billing.AdminPayment['status'], details: ReturnType<typeof week>): billing.AdminPayment => ({ ...payment('01jpay00000000000000000003', status), plan: null, billing_interval: null, week: details })
+
+  it('names the week in the row, before confirming and after it', async () => {
+    api.listPayments.mockResolvedValue(page([bought('pending', week('waiting'))]))
+    api.confirmPayment.mockResolvedValue(bought('confirmed', week('booked')))
+    renderRoute('/admin/payments')
+    const row = (await screen.findByText('Photography, Kabankalan City')).closest('tr')!
+    expect(row).toHaveTextContent('11 Jan 2027 – 17 Jan 2027')
+    expect(row).toHaveTextContent('Place held')
+    const user = userEvent.setup()
+    await user.click(within(row).getByRole('button', { name: 'Confirm payment from Bloom Studio' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('The week is booked and the supplier is told. Only admins see the note.')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm payment' }))
+    expect(await screen.findByText('Confirmed the featured week payment from Bloom Studio.')).toBeInTheDocument()
+  })
+
+  it('says before confirming that a started week needs another choice', async () => {
+    api.listPayments.mockResolvedValue(page([bought('pending', week('rebook', '199.00'))]))
+    renderRoute('/admin/payments')
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Confirm payment from Bloom Studio' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('The week has already started, so the supplier chooses another week or a refund. The supplier is told.')
+  })
+
+  it('starts the refund at the days lost, lists asked refunds and never offers plan time back', async () => {
+    api.listPayments.mockResolvedValue(page([bought('confirmed', week('ended', '113.71', true))]))
+    renderRoute('/admin/payments?status=refund_asked')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Refund payment from Bloom Studio' }))
+    expect(api.listPayments).toHaveBeenCalledWith('refund_asked', '', 1)
+    const dialog = await screen.findByRole('dialog', { name: 'Refund payment' })
+    expect(within(dialog).getByLabelText('Amount (₱, at most ₱199)')).toHaveValue(113.71)
+    expect(dialog).toHaveTextContent('The amount below is what the supplier lost.')
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+})
+
 describe('income per month (WP-4.7)', () => {
   it('lists paid, refunded and total, and loads again after a refund', async () => {
-    api.getPaymentSummary.mockResolvedValue([{ month: '2029-06', paid: '0.00', refunded: '399.00', total: '-399.00' }, { month: '2029-05', paid: '798.00', refunded: '0.00', total: '798.00' }])
+    api.getPaymentSummary.mockResolvedValue([{ month: '2029-06', paid: '0.00', refunded: '399.00', total: '-399.00', featured: '0.00' }, { month: '2029-05', paid: '798.00', refunded: '0.00', total: '798.00', featured: '199.00' }])
     renderRoute('/admin/payments')
     const table = await screen.findByRole('table', { name: 'Income per month' })
-    expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['June 2029₱0₱399-₱399', 'May 2029₱798₱0₱798'])
-    expect(screen.getByText('Plan payments only. Not a tax document.')).toBeInTheDocument()
+    expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['June 2029₱0₱399-₱399₱0', 'May 2029₱798₱0₱798₱199'])
+    expect(screen.getByText('Plans and featured weeks. Not a tax document.')).toBeInTheDocument()
 
     const user = userEvent.setup()
     api.confirmPayment.mockResolvedValue(payment('01jpay00000000000000000001', 'confirmed'))
@@ -364,7 +409,7 @@ describe('income per month (WP-4.7)', () => {
     const section = (await screen.findByRole('heading', { name: 'Income per month' })).closest('section')!
     expect(await within(section).findByText('Income failed.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirm payment from Bloom Studio' })).toBeEnabled()
-    api.getPaymentSummary.mockResolvedValue([{ month: '2029-05', paid: '798.00', refunded: '0.00', total: '798.00' }])
+    api.getPaymentSummary.mockResolvedValue([{ month: '2029-05', paid: '798.00', refunded: '0.00', total: '798.00', featured: '0.00' }])
     await userEvent.setup().click(within(section).getByRole('button', { name: /try again|retry/i }))
     expect(await within(section).findByRole('table')).toBeInTheDocument()
   })
@@ -429,8 +474,21 @@ describe('admin subscriptions', () => {
 describe('admin featured', () => {
   const placement: billing.FeaturedPlacement = {
     id: '01jfeat00000000000000000001', supplier: { name: shop.name, slug: shop.slug }, category: { name: 'Photography', slug: 'photography' }, location: null,
-    starts_at: '2026-12-24T02:00:00Z', ends_at: '2026-12-31T02:00:00Z', label: 'Featured', payment_reference: 'GC-777',
+    starts_at: '2026-12-24T02:00:00Z', ends_at: '2026-12-31T02:00:00Z', label: 'Featured', payment_reference: 'GC-777', week: null,
   }
+
+  it('marks a week the supplier bought, and leaves a waiting one to the payments', async () => {
+    vi.mocked(taxonomy.listTaxonomy).mockResolvedValue([])
+    vi.mocked(taxonomy.listAdminLocations).mockResolvedValue([])
+    api.listFeatured.mockResolvedValue([{ ...placement, week: 'booked', showing: true }, { ...placement, id: '01jfeat00000000000000000002', week: 'waiting', showing: false }])
+    renderRoute('/admin/featured')
+    expect(await screen.findAllByText('Bought by the supplier')).toHaveLength(2)
+    expect(screen.getByText('Waiting for payment check')).toBeInTheDocument()
+    expect(screen.queryByText('Not showing')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open payments' })).toHaveAttribute('href', '/admin/payments')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'End featured place of Bloom Studio' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('They paid for this week, so they can choose another one or ask for a refund.')
+  })
 
   it('says when a live placement does not show', async () => {
     vi.mocked(taxonomy.listTaxonomy).mockResolvedValue([])

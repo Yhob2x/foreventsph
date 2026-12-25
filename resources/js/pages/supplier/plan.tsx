@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckIcon } from 'dafyn'
-import { useId, useRef, useState, type FormEvent, type Ref, type RefObject } from 'react'
+import { useRef, useState, type FormEvent, type Ref, type RefObject } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { ConfirmButton } from '@/components/supplier/confirm-button'
+import { FeaturedWeeks } from '@/components/supplier/featured-weeks'
+import { PaymentFields } from '@/components/supplier/payment-fields'
 import { PlanGroups, PlanRowList, PlanTable } from '@/components/supplier/plan-compare'
 import { TrialButton } from '@/components/supplier/trial-button'
 import { SkeletonCards } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useStartTrial } from '@/hooks/use-start-trial'
 import { toApiError } from '@/lib/api'
@@ -114,24 +115,7 @@ function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSe
             </fieldset>
           )}
           <p className="text-sm">Amount to pay: <span className="font-semibold tabular-nums">{pesoExact(priceOf(interval))}</span></p>
-          <section aria-labelledby="instructions-heading">
-            <h4 id="instructions-heading" className="text-sm font-medium">How to pay</h4>
-            <p className="mt-1 rounded-md bg-muted px-4 py-3 text-sm whitespace-pre-wrap break-words">{instructions}</p>
-          </section>
-          <fieldset className="grid gap-1">
-            <legend className="mb-1 text-sm font-medium">You paid with</legend>
-            {(['gcash_manual', 'bank_transfer_manual'] as const).map((value) => (
-              <label key={value} className="flex min-h-11 items-center gap-3">
-                <input type="radio" name="method" value={value} checked={method === value} onChange={() => setMethod(value)} className="size-5 accent-primary" />
-                {METHOD_LABEL[value]}
-              </label>
-            ))}
-          </fieldset>
-          <div className="grid gap-2">
-            <Label htmlFor="payer-reference">Reference number</Label>
-            <Input id="payer-reference" required minLength={4} maxLength={100} autoComplete="off" value={reference} onChange={(e) => setReference(e.target.value)} />
-            <p className="text-sm text-muted-foreground">From your GCash or bank receipt. Send the money first, then fill this in.</p>
-          </div>
+          <PaymentFields instructions={instructions} method={method} onMethod={setMethod} reference={reference} onReference={setReference} />
           <FormAlert error={submit.isError ? withFieldMessage(submit.error) : null} />
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" size="lg" onClick={onClose}>Close</Button>
@@ -140,23 +124,6 @@ function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSe
         </form>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** A confirm step for an action that changes the plan. */
-function ConfirmButton({ label, question, confirmLabel, dismissLabel = 'Keep it', onConfirm, pending }: { label: string; question: string; confirmLabel: string; dismissLabel?: string; onConfirm: () => void; pending: boolean }) {
-  // null until first opened: the button takes the focus back after "Keep it", but not when the page loads.
-  const [asking, setAsking] = useState<boolean | null>(null)
-  const questionId = useId()
-  if (!asking) return <Button type="button" variant="outline" size="lg" autoFocus={asking === false} onClick={() => setAsking(true)}>{label}</Button>
-  return (
-    <div role="group" aria-label={label} className="grid gap-3 rounded-md border border-border p-4">
-      <p id={questionId} className="text-sm">{question}</p>
-      <div className="flex flex-wrap gap-3">
-        <Button type="button" size="lg" disabled={pending} onClick={onConfirm}>{confirmLabel}</Button>
-        <Button type="button" variant="outline" size="lg" autoFocus aria-describedby={questionId} onClick={() => setAsking(false)}>{dismissLabel}</Button>
-      </div>
-    </div>
   )
 }
 
@@ -204,7 +171,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
         <section aria-labelledby="pending-heading" className="rounded-lg border border-border p-5">
           <h3 id="pending-heading" className="font-semibold">Waiting for confirmation</h3>
           <dl className="mt-2 grid gap-1 text-sm">
-            <div><dt className="inline text-muted-foreground">Plan: </dt><dd className="inline">{pending.plan.name}</dd></div>
+            <div><dt className="inline text-muted-foreground">Plan: </dt><dd className="inline">{pending.plan?.name}</dd></div>
             <div><dt className="inline text-muted-foreground">Amount: </dt><dd className="inline tabular-nums">{pesoExact(pending.amount)}</dd></div>
             <div><dt className="inline text-muted-foreground">Paid with: </dt><dd className="inline">{METHOD_LABEL[pending.method] ?? pending.method}</dd></div>
             {pending.payer_reference && <div><dt className="inline text-muted-foreground">Reference: </dt><dd className="inline">{pending.payer_reference}</dd></div>}
@@ -261,6 +228,8 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
         {compare && <PlanTable plans={billing.plans} className="mt-8 hidden md:table" />}
       </section>
 
+      <FeaturedWeeks businessId={businessId} billing={billing} suspended={suspended} />
+
       {billing.payments.length > 0 && (
         <section aria-labelledby="payments-heading">
           <h3 id="payments-heading" className="text-lg font-medium">Payment history</h3>
@@ -268,7 +237,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
             {billing.payments.map((payment) => (
               <li key={payment.id} className="py-3 text-sm">
                 <p className="flex flex-wrap justify-between gap-2">
-                  <span className="font-medium">{payment.plan.name} · {pesoExact(payment.amount)}</span>
+                  <span className="font-medium">{payment.week ? `Featured week: ${payment.week.category.name}, ${payment.week.location.name}` : payment.plan?.name} · {pesoExact(payment.amount)}</span>
                   <span>{PAYMENT_STATUS_LABEL[payment.status] ?? payment.status}</span>
                 </p>
                 <p className="text-muted-foreground">{manilaDate(payment.created_at)} · {METHOD_LABEL[payment.method] ?? payment.method}</p>

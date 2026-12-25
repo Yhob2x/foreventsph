@@ -269,6 +269,7 @@ class FeaturedWeekService
     {
         return [
             'id' => $placement->ulid,
+            'payment_id' => $placement->payment->ulid,
             'category' => ['name' => $placement->category->name, 'slug' => $placement->category->slug],
             'location' => ['name' => $placement->location->name, 'slug' => $placement->location->slug],
             'starts_on' => self::date($placement->starts_at),
