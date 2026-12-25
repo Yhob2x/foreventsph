@@ -3,7 +3,8 @@ import { signIn, stubExternal, type Role, test } from './support/browser'
 
 // Loading, empty and failure states (UI_UX_GUIDELINES §14): shapes show while data loads, never stay, and do not move the page.
 
-const slow = (page: Page, url = '**/api/v1/**', ms = 400) => page.route(url, async (route) => {
+const slow = (page: Page, url = '**/api/v1/**', ms = 400, after?: Promise<void>) => page.route(url, async (route) => {
+  await after
   await new Promise((resolve) => setTimeout(resolve, ms))
   await route.continue().catch(() => {}) // the page may have moved on
 })
@@ -20,7 +21,10 @@ for (const [role, path] of PAGES) {
   test(`slow network: ${role} ${path} shows shapes, then content that does not jump`, async ({ page }) => {
     await stubExternal(page)
     await signIn(page, role)
-    await slow(page)
+    // Answers wait until the shapes were seen: on a busy machine a fixed delay can be over before goto returns.
+    let seen = () => {}
+    const shapesSeen = new Promise<void>((resolve) => { seen = resolve })
+    await slow(page, undefined, undefined, shapesSeen)
     await page.addInitScript(() => {
       const w = window as unknown as { cls: number }
       w.cls = 0
@@ -31,6 +35,7 @@ for (const [role, path] of PAGES) {
     await page.goto(path)
     await expect(shapes(page).first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    seen()
     await expect(shapes(page)).toHaveCount(0)
     await page.waitForLoadState('networkidle')
     await expect(shapes(page)).toHaveCount(0)
