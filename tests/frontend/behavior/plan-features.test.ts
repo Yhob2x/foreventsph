@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planFeatures } from '@/lib/supplier/billing'
+import { planFeatures, planRows } from '@/lib/supplier/billing'
 
 // Synthetic limits for tests only.
 const base = { portfolio_photos: 12, service_areas: 1, analytics_level: 'basic', featured_eligible: false }
@@ -14,5 +14,9 @@ describe('planFeatures', () => {
   it('leaves out a limit the plan has no value for', () => {
     const lines = planFeatures(base)
     expect(lines.some((line) => line.startsWith('Catalog item photos'))).toBe(false)
+  })
+
+  it('leaves out service areas: one province already covers all its towns', () => {
+    expect(planRows(base).map((row) => row.label)).not.toContain('Service areas')
   })
 })

@@ -41,10 +41,12 @@ function change(value: number, previous: number, days: number) {
   return `${percent > 0 ? 'Up' : 'Down'} ${Math.abs(percent)}% from ${before} in the previous ${days} days`
 }
 
+const LEVELS = ['basic', 'standard', 'advanced']
+
 /** The offered plan that unlocks an analytics level: only while paid plans are offered, the same source as UpgradeBand. */
 function planWith(billing: Billing | undefined, level: string) {
   if (!billing?.payment_instructions) return undefined
-  return billing.plans.find((plan) => !plan.is_default && plan.limits.analytics_level === level)?.name
+  return billing.plans.find((plan) => !plan.is_default && LEVELS.indexOf(plan.limits.analytics_level) >= LEVELS.indexOf(level))?.name
 }
 
 const PERIOD_LABEL: Record<number, string> = { 30: '30 days', 90: '90 days', 365: '1 year' }

@@ -576,7 +576,7 @@ test('E2E-14 a Free supplier makes, saves and downloads a free promo, and only p
 
   await page.goto('/supplier/sample-studio/promo')
   const premium = await openTemplate(page, 'Grand Hall')
-  await expect(premium.getByRole('heading', { name: 'This Pro template is included with Pro and Premium' })).toBeVisible()
+  await expect(premium.getByRole('heading', { name: 'This Pro template is included with Pro' })).toBeVisible()
   await expect(premium.getByRole('button', { name: 'Use this template' })).toHaveCount(0)
   await premium.getByRole('button', { name: 'See plans' }).click()
   await expect(page).toHaveURL(/\/supplier\/sample-studio\/plan/)

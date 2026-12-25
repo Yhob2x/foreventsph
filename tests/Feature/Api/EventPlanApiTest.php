@@ -530,7 +530,7 @@ class EventPlanApiTest extends TestCase
         $before = $this->getJson($url)->assertOk()->assertJsonPath('data.0.sponsored', [])->json('data.0.suggestions');
 
         $admin = $this->user('admin', 'a@example.test');
-        app(SubscriptionService::class)->grant($paid, SubscriptionPlan::where('code', 'premium')->sole(), $admin, 30, 'Test plan');
+        app(SubscriptionService::class)->grant($paid, SubscriptionPlan::where('code', 'pro')->sole(), $admin, 30, 'Test plan');
         $this->actingAs($admin)->postJson('/api/v1/admin/featured', ['supplier' => $paid->slug, 'starts_at' => now()->subMinute()->toIso8601String(), 'ends_at' => now()->addDay()->toIso8601String(), 'reason' => 'Test place', 'no_payment' => true])->assertSuccessful();
 
         $after = $this->actingAs($this->customer)->getJson($url)->assertOk()->assertJsonPath('data.0.sponsored.0.supplier.name', 'Paid Studio')->assertJsonPath('data.0.sponsored.0.label', 'Featured')->json('data.0.suggestions');

@@ -166,6 +166,6 @@ class CatalogPhotoCapApiTest extends TestCase
 
         // Paid plans are not offered until an admin turns them on; read their offer directly.
         $pro = BillingController::offer(SubscriptionPlan::where('code', 'pro')->with('limits.feature')->sole(), false)['limits'];
-        $this->assertSame([30, 2], [$pro['catalog_photos'], $pro['team_members']]);
+        $this->assertSame([60, 5], [$pro['catalog_photos'], $pro['team_members']]);
     }
 }

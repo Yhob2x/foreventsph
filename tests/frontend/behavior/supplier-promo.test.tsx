@@ -80,7 +80,7 @@ beforeEach(() => {
 describe('Promo Studio library', () => {
   it('groups templates and filters them by tier, category and search', async () => {
     const user = open()
-    expect(await screen.findByText('Your Free plan includes 2 free templates. Pro templates, included with Pro and Premium, can be previewed.')).toBeInTheDocument()
+    expect(await screen.findByText('Your Free plan includes 2 free templates. Pro templates, included with Pro, can be previewed.')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Editorial' })).getByRole('button', { name: /Luxury cover.*Pro$/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Free' }))
@@ -118,7 +118,7 @@ describe('Promo Studio template preview', () => {
     await user.click(await screen.findByRole('button', { name: /Luxury cover/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Luxury cover' })
     expect(search()).toBe('?template=prem1')
-    expect(await within(dialog).findByText('This Pro template is included with Pro and Premium')).toBeInTheDocument()
+    expect(await within(dialog).findByText('This Pro template is included with Pro')).toBeInTheDocument()
     expect(await within(dialog).findByRole('img', { name: 'Luxury cover with your business details' })).toHaveAttribute('src', 'blob:preview')
     expect(within(dialog).getByText('1 Pro template in the library today')).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: /Use this template|Save|Download/ })).not.toBeInTheDocument()
@@ -131,7 +131,7 @@ describe('Promo Studio template preview', () => {
 
   it('does not open the editor for a premium template by address', async () => {
     open('?template=prem1&new=1')
-    expect(await screen.findByText('This Pro template is included with Pro and Premium')).toBeInTheDocument()
+    expect(await screen.findByText('This Pro template is included with Pro')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
   })
 
@@ -271,7 +271,7 @@ describe('Promo Studio saved designs', () => {
     server.getDesigns.mockResolvedValue([locked])
     server.getDesign.mockResolvedValue(locked)
     const user = open('?view=designs')
-    expect(await screen.findByText('This design uses a Pro template, included with Pro and Premium. It is kept for you.')).toBeInTheDocument()
+    expect(await screen.findByText('This design uses a Pro template, included with Pro. It is kept for you.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'My designs (1)' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Download|Open/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'I want Pro templates: My promo' })).toBeInTheDocument()

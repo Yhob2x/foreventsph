@@ -126,13 +126,13 @@ const limitRow = (label: string, value: number | null | undefined): PlanRow[] =>
 
 /**
  * What a plan gives and does not give: only differences the server enforces (StatsController decides the analytics rows).
- * The team size is left out: suppliers have no Team page (owner 2026-12-25).
+ * The team size is left out: suppliers have no Team page (owner 2026-12-25). Service areas too: one province already
+ * covers all its towns.
  */
 export function planRows(limits: PlanOffer['limits']): PlanRow[] {
   return [
     ...limitRow('Portfolio photos', limits.portfolio_photos),
     ...limitRow('Catalog item photos', limits.catalog_photos),
-    ...limitRow('Service areas', limits.service_areas),
     { label: 'Dashboard history', value: HISTORY[limits.analytics_level] ?? HISTORY.basic },
     { label: 'Top work and inquiries per package', value: limits.analytics_level !== 'basic' },
     { label: 'Download daily numbers (CSV)', value: limits.analytics_level === 'advanced' },

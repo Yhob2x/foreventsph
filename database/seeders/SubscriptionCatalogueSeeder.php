@@ -36,16 +36,11 @@ class SubscriptionCatalogueSeeder extends Seeder
     ];
 
     /**
-     * WP-4.1 seeds (§10.2, owner 2026-12-23); photos 12/30/60, annual prices, catalog photos 10/30/60 and team members 1/2/5 owner 2026-12-24. Admins edit them. Not offered until turned on.
-     * Both include the premium promo templates (WP-2.15, owner 2026-12-23).
+     * Pro is the only paid plan (WP-4.7, owner 2026-12-25; it took the limits of the retired Premium). Admins edit the
+     * values. Not offered until turned on.
      */
     public const PAID_PLANS = [
-        ['code' => 'pro', 'name' => 'Pro', 'price_monthly' => 199, 'price_annual' => 1990, 'sort_order' => 20, 'limits' => [
-            'portfolio.max_photos' => '30', 'service_areas.max' => '10', 'analytics.level' => 'standard',
-            'featured.eligible' => 'false', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
-            'catalog.max_photos' => '30', 'team.max_members' => '2',
-        ]],
-        ['code' => 'premium', 'name' => 'Premium', 'price_monthly' => 399, 'price_annual' => 3990, 'sort_order' => 30, 'limits' => [
+        ['code' => 'pro', 'name' => 'Pro', 'price_monthly' => 399, 'price_annual' => 3990, 'sort_order' => 20, 'limits' => [
             'portfolio.max_photos' => '60', 'service_areas.max' => 'unlimited', 'analytics.level' => 'advanced',
             'featured.eligible' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
             'catalog.max_photos' => '60', 'team.max_members' => '5',

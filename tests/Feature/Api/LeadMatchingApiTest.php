@@ -152,15 +152,15 @@ class LeadMatchingApiTest extends TestCase
         $this->setting(LeadMatchingService::PER_CATEGORY_KEY, 1);
         $this->supplier('Better Profile', ['completeness_score' => 90]);
         $paying = $this->supplier('Paying Supplier', ['completeness_score' => 10]);
-        $premium = SubscriptionPlan::firstOrCreate(['code' => 'premium'], ['name' => 'Premium', 'price_monthly' => 399, 'is_default' => false, 'is_active' => true, 'is_public' => true, 'sort_order' => 30]);
-        $limit = SubscriptionLimit::updateOrCreate(['subscription_plan_id' => $premium->id, 'subscription_feature_id' => SubscriptionFeature::where('feature_key', 'leads.matching')->value('id')], ['value' => 'true']);
-        $this->app->scoped(EntitlementService::class, fn () => new class($paying->id, $premium) extends EntitlementService
+        $pro = SubscriptionPlan::firstOrCreate(['code' => 'pro'], ['name' => 'Pro', 'price_monthly' => 399, 'is_default' => false, 'is_active' => true, 'is_public' => true, 'sort_order' => 30]);
+        $limit = SubscriptionLimit::updateOrCreate(['subscription_plan_id' => $pro->id, 'subscription_feature_id' => SubscriptionFeature::where('feature_key', 'leads.matching')->value('id')], ['value' => 'true']);
+        $this->app->scoped(EntitlementService::class, fn () => new class($paying->id, $pro) extends EntitlementService
         {
-            public function __construct(private int $payingId, private SubscriptionPlan $premium) {}
+            public function __construct(private int $payingId, private SubscriptionPlan $pro) {}
 
             public function planFor(Supplier $supplier): SubscriptionPlan
             {
-                return $supplier->id === $this->payingId ? $this->premium : parent::planFor($supplier);
+                return $supplier->id === $this->payingId ? $this->pro : parent::planFor($supplier);
             }
         });
 

@@ -44,14 +44,14 @@ export function UpgradeAction({ businessId, templateId, checkoutUrl, about, vari
         </Button>
       )}
       <p ref={note} tabIndex={-1} role="status" className="text-sm outline-none empty:hidden">
-        {noted ? `Pro templates are not open yet. When your Pro or Premium plan starts, a notification brings you back to ${ask.data ? 'this template' : 'Promo Studio'}.` : ''}
+        {noted ? `Pro templates are not open yet. When your Pro plan starts, a notification brings you back to ${ask.data ? 'this template' : 'Promo Studio'}.` : ''}
       </p>
       {ask.isError && !checkoutUrl && <FormAlert error={toApiError(ask.error)} />}
     </div>
   )
 }
 
-/** Why a Pro template (tier key 'premium', included with Pro and Premium) cannot be used yet, and what it really adds: counted from the library, never invented. */
+/** Why a Pro template (tier key 'premium', included with Pro) cannot be used yet, and what it really adds: counted from the library, never invented. */
 export function PremiumPanel({ businessId, templateId, access }: { businessId: string; templateId: string; access: PromoStudio['access'] }) {
   const heading = useId()
   const templates = useQuery({ queryKey: promoKeys.templates(businessId), queryFn: () => getTemplates(businessId) })
@@ -69,7 +69,7 @@ export function PremiumPanel({ businessId, templateId, access }: { businessId: s
   return (
     <section aria-labelledby={heading} className="rounded-lg border border-border bg-muted p-5">
       <GemIcon aria-hidden="true" className="size-7 text-brand" />
-      <h3 id={heading} className="mt-3 text-lg font-semibold">This Pro template is included with Pro and Premium</h3>
+      <h3 id={heading} className="mt-3 text-lg font-semibold">This Pro template is included with Pro</h3>
       <p className="mt-1 text-sm text-muted-foreground">
         {access.ended_at ? `Your paid plan ended on ${formatDate(access.ended_at)}.` : `Your ${access.plan.name} plan does not include it.`} You can look at it with your own details. The preview has a watermark.
       </p>

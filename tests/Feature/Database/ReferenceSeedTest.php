@@ -45,18 +45,19 @@ class ReferenceSeedTest extends TestCase
         $this->assertSame(0, Supplier::count());
     }
 
-    public function test_free_is_the_default_and_paid_plans_are_seeded_but_not_offered(): void
+    public function test_a_new_database_offers_free_and_pro(): void
     {
         $this->seed(DatabaseSeeder::class);
 
         $plan = SubscriptionPlan::where('is_default', true)->sole();
         $this->assertSame('free', $plan->code);
         $this->assertSame('0.00', $plan->price_monthly);
-        // WP-4.1 seeds (§10.2): not offered to suppliers until an admin turns them on (P4-1).
-        $this->assertSame(['pro' => '199.00', 'premium' => '399.00'], SubscriptionPlan::where('is_default', false)->orderBy('sort_order')->pluck('price_monthly', 'code')->all());
-        $this->assertSame(0, SubscriptionPlan::where('is_default', false)->where('is_public', true)->count());
+        // Two plans (owner 2026-12-25). Pro is not offered until an admin turns it on (P4-1).
+        $this->assertSame(['free', 'pro'], SubscriptionPlan::orderBy('sort_order')->pluck('code')->all());
+        $pro = SubscriptionPlan::where('code', 'pro')->sole();
+        $this->assertSame(['399.00', '3990.00', true, false], [$pro->price_monthly, $pro->price_annual, $pro->is_active, $pro->is_public]);
 
-        $limits = SubscriptionLimit::with('feature')->where('subscription_plan_id', $plan->id)->get()
+        $limits = fn (SubscriptionPlan $plan): array => SubscriptionLimit::with('feature')->where('subscription_plan_id', $plan->id)->get()
             ->mapWithKeys(fn ($l) => [$l->feature->feature_key => $l->value])->sortKeys()->all();
 
         $this->assertSame([
@@ -68,10 +69,17 @@ class ReferenceSeedTest extends TestCase
             'promo.premium_templates' => 'false',
             'service_areas.max' => '3',
             'team.max_members' => '1',
-        ], $limits);
-        foreach (['pro', 'premium'] as $code) {
-            $this->assertSame('true', SubscriptionPlan::where('code', $code)->sole()->limits()->whereRelation('feature', 'feature_key', 'promo.premium_templates')->value('value'), $code);
-        }
+        ], $limits($plan));
+        $this->assertSame([
+            'analytics.level' => 'advanced',
+            'catalog.max_photos' => '60',
+            'featured.eligible' => 'true',
+            'leads.matching' => 'true',
+            'portfolio.max_photos' => '60',
+            'promo.premium_templates' => 'true',
+            'service_areas.max' => 'unlimited',
+            'team.max_members' => '5',
+        ], $limits($pro));
     }
 
     public function test_admin_cannot_manage_settings_or_admins_but_super_admin_can(): void

@@ -144,7 +144,7 @@ describe('supplier dashboard insights per plan (audit R9)', () => {
     })
     vi.mocked(fetchBilling).mockResolvedValue({
       current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plan_held: false, payments: [], can_manage: true, payment_instructions: 'GCash',
-      plans: [plan('free', 'basic', { is_default: true, is_current: true }), plan('pro', 'standard'), plan('premium', 'advanced')],
+      plans: [plan('free', 'basic', { is_default: true, is_current: true }), plan('pro', 'advanced')],
     } satisfies Billing)
     vi.mocked(getSupplierStats).mockResolvedValue(stats({
       level: 'basic', previous: null, top_work: null, inquiries_by_package: null, current: { ...empty, profile_views: 6 }, daily: days([[6, 0]]),
@@ -152,7 +152,7 @@ describe('supplier dashboard insights per plan (audit R9)', () => {
     renderRoute('/supplier/test-supplier/dashboard')
 
     expect(await screen.findByText('Comparison with the previous period, top work and inquiries per package: Available with Pro')).toBeInTheDocument()
-    expect(screen.getByText('Download of your daily numbers (CSV): Available with Premium')).toBeInTheDocument()
+    expect(screen.getByText('Download of your daily numbers (CSV): Available with Pro')).toBeInTheDocument()
   })
 
   it('hides the change when the previous period is 0 and shows top work and inquiries per package', async () => {

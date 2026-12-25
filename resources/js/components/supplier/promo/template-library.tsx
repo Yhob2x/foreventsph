@@ -24,7 +24,7 @@ function accessLine({ premium, plan, ended_at, unlocked_by_ranking: ranked }: Pr
   const count = `${free} free ${free === 1 ? 'template' : 'templates'}`
   return ended_at
     ? `Your paid plan ended on ${formatDate(ended_at)}. You can use ${count}. Saved Pro designs are kept, and Pro templates can be previewed.`
-    : `Your ${plan.name} plan includes ${count}. Pro templates, included with Pro and Premium, can be previewed.`
+    : `Your ${plan.name} plan includes ${count}. Pro templates, included with Pro, can be previewed.`
 }
 
 function matches(template: PromoTemplate, words: string[]) {

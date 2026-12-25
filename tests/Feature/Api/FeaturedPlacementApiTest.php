@@ -33,14 +33,14 @@ class FeaturedPlacementApiTest extends TestCase
         $this->admin->assignRole('admin');
     }
 
-    public function test_only_premium_published_businesses_are_featured_and_organic_order_is_unchanged(): void
+    public function test_only_paying_published_businesses_are_featured_and_organic_order_is_unchanged(): void
     {
         $first = $this->publicSupplier(attributes: ['name' => 'Alpha Studio', 'completeness_score' => 90]);
         $paying = $this->publicSupplier(attributes: ['name' => 'Zeta Studio', 'completeness_score' => 10]);
         $organic = $this->getJson('/api/v1/suppliers')->assertOk()->json('data.*.name');
 
         $this->place($paying)->assertUnprocessable(); // Free plan: not eligible.
-        $this->premium($paying);
+        $this->onPro($paying);
         $this->place($paying, ['label' => 'Sponsored'])->assertCreated()->assertJsonPath('data.label', 'Sponsored');
         $this->place($paying)->assertUnprocessable(); // Already featured here at that time.
 
@@ -57,7 +57,7 @@ class FeaturedPlacementApiTest extends TestCase
 
     public function test_placements_follow_the_search_scope_and_at_most_three_share_a_place(): void
     {
-        $scoped = $this->premium($this->publicSupplier());
+        $scoped = $this->onPro($this->publicSupplier());
         $photography = SupplierCategory::where('slug', 'photography')->sole();
         $this->place($scoped, ['category' => 'photography'])->assertCreated();
         $this->getJson('/api/v1/featured')->assertJsonCount(0, 'data');
@@ -65,9 +65,9 @@ class FeaturedPlacementApiTest extends TestCase
         $this->getJson('/api/v1/featured?category=no-such-category')->assertOk()->assertJsonCount(0, 'data');
 
         foreach (range(1, 2) as $i) {
-            $this->place($this->premium($this->publicSupplier()), ['category' => 'photography'])->assertCreated();
+            $this->place($this->onPro($this->publicSupplier()), ['category' => 'photography'])->assertCreated();
         }
-        $this->place($this->premium($this->publicSupplier()), ['category' => 'photography'])->assertUnprocessable();
+        $this->place($this->onPro($this->publicSupplier()), ['category' => 'photography'])->assertUnprocessable();
         $this->getJson("/api/v1/featured?category={$photography->slug}")->assertJsonCount(3, 'data');
 
         $placement = $this->actingAs($this->admin)->getJson('/api/v1/admin/featured')->assertOk()->json('data.0.id');
@@ -77,8 +77,8 @@ class FeaturedPlacementApiTest extends TestCase
 
     public function test_a_placement_without_a_category_shows_only_on_searches_the_business_matches(): void
     {
-        $photographer = $this->premium($this->publicSupplier());
-        $caterer = $this->premium($this->publicSupplier());
+        $photographer = $this->onPro($this->publicSupplier());
+        $caterer = $this->onPro($this->publicSupplier());
         $caterer->categories()->sync([SupplierCategory::where('slug', 'catering')->sole()->id => ['is_primary' => true, 'sort_order' => 0]]);
         $this->place($photographer)->assertCreated();
         $this->place($caterer)->assertCreated();
@@ -90,7 +90,7 @@ class FeaturedPlacementApiTest extends TestCase
 
     public function test_times_with_a_manila_offset_are_stored_as_the_same_instant(): void
     {
-        $supplier = $this->premium($this->publicSupplier());
+        $supplier = $this->onPro($this->publicSupplier());
         $start = now()->subMinutes(5)->setTimezone('Asia/Manila');
         $this->place($supplier, ['starts_at' => $start->format('Y-m-d\\TH:i:sP'), 'ends_at' => $start->copy()->addDay()->format('Y-m-d\\TH:i:sP')])->assertCreated()
             ->assertJsonPath('data.starts_at', $start->copy()->utc()->toIso8601String());
@@ -100,7 +100,7 @@ class FeaturedPlacementApiTest extends TestCase
     public function test_ending_in_the_second_it_starts_keeps_a_valid_window(): void
     {
         $this->travelTo(now()->startOfSecond());
-        $id = $this->place($this->premium($this->publicSupplier()), ['starts_at' => now()->toIso8601String()])->assertCreated()->json('data.id');
+        $id = $this->place($this->onPro($this->publicSupplier()), ['starts_at' => now()->toIso8601String()])->assertCreated()->json('data.id');
         $this->travelTo(now()->addMilliseconds(600));
         $this->postJson("/api/v1/admin/featured/{$id}/end", ['reason' => 'Test ended'])->assertOk();
         $placement = FeaturedPlacement::query()->sole();
@@ -110,14 +110,14 @@ class FeaturedPlacementApiTest extends TestCase
     public function test_a_deleted_business_ends_its_placements_frees_them_and_keeps_the_admin_list_open(): void
     {
         $this->freezeSecond();
-        $supplier = $this->premium($this->publicSupplier());
+        $supplier = $this->onPro($this->publicSupplier());
         $this->place($supplier)->assertCreated();
         $this->place($supplier, ['starts_at' => now()->addDays(10)->toIso8601String(), 'ends_at' => now()->addDays(12)->toIso8601String()])->assertCreated();
         $long = ['starts_at' => now()->toIso8601String(), 'ends_at' => now()->addDays(20)->toIso8601String()];
         foreach (range(1, 2) as $i) {
-            $this->place($this->premium($this->publicSupplier()), $long)->assertCreated();
+            $this->place($this->onPro($this->publicSupplier()), $long)->assertCreated();
         }
-        $waiting = $this->premium($this->publicSupplier());
+        $waiting = $this->onPro($this->publicSupplier());
         $this->place($waiting, $long)->assertUnprocessable();
 
         app(SupplierProfileService::class)->delete($supplier, $this->admin);
@@ -127,7 +127,7 @@ class FeaturedPlacementApiTest extends TestCase
         $this->assertSame(2, AuditLog::where('action', 'featured.ended')->count());
         // Both places, now and in 10 days, are free again.
         $this->place($waiting, $long)->assertCreated();
-        $this->place($this->premium($this->publicSupplier()), $long)->assertUnprocessable();
+        $this->place($this->onPro($this->publicSupplier()), $long)->assertUnprocessable();
     }
 
     public function test_places_that_follow_each_other_use_one_of_the_three_slots(): void
@@ -135,19 +135,19 @@ class FeaturedPlacementApiTest extends TestCase
         $this->freezeSecond();
         $window = fn (int $from, int $to) => ['starts_at' => now()->addDays($from)->toIso8601String(), 'ends_at' => now()->addDays($to)->toIso8601String()];
         foreach ([[0, 5], [5, 10], [10, 15], [0, 15]] as [$from, $to]) {
-            $this->place($this->premium($this->publicSupplier()), $window($from, $to))->assertCreated();
+            $this->place($this->onPro($this->publicSupplier()), $window($from, $to))->assertCreated();
         }
-        $this->place($this->premium($this->publicSupplier()), $window(0, 15))->assertCreated(); // third at every moment
-        $this->place($this->premium($this->publicSupplier()), $window(4, 6))->assertUnprocessable();
-        $this->place($this->premium($this->publicSupplier()), $window(15, 20))->assertCreated();
+        $this->place($this->onPro($this->publicSupplier()), $window(0, 15))->assertCreated(); // third at every moment
+        $this->place($this->onPro($this->publicSupplier()), $window(4, 6))->assertUnprocessable();
+        $this->place($this->onPro($this->publicSupplier()), $window(15, 20))->assertCreated();
     }
 
     public function test_a_place_sold_for_a_search_shows_there_even_when_general_places_fill_the_row(): void
     {
         foreach (range(1, 3) as $i) {
-            $this->place($this->premium($this->publicSupplier()), ['starts_at' => now()->subDay()->toIso8601String()])->assertCreated();
+            $this->place($this->onPro($this->publicSupplier()), ['starts_at' => now()->subDay()->toIso8601String()])->assertCreated();
         }
-        $sold = $this->premium($this->publicSupplier());
+        $sold = $this->onPro($this->publicSupplier());
         $this->place($sold, ['category' => 'photography'])->assertCreated();
 
         $this->getJson('/api/v1/featured?category=photography')->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('data.0.supplier.slug', $sold->slug);
@@ -156,7 +156,7 @@ class FeaturedPlacementApiTest extends TestCase
 
     public function test_a_deleted_business_never_takes_a_public_place_even_with_an_open_placement(): void
     {
-        $gone = $this->premium($this->publicSupplier());
+        $gone = $this->onPro($this->publicSupplier());
         $this->place($gone)->assertCreated();
         $gone->delete();
 
@@ -168,10 +168,10 @@ class FeaturedPlacementApiTest extends TestCase
 
     public function test_the_admin_list_tells_which_placements_do_not_show_without_a_query_per_row(): void
     {
-        $shown = $this->premium($this->publicSupplier());
-        $lostPlan = $this->premium($this->publicSupplier());
-        $offline = $this->premium($this->publicSupplier());
-        $movedOn = $this->premium($this->publicSupplier());
+        $shown = $this->onPro($this->publicSupplier());
+        $lostPlan = $this->onPro($this->publicSupplier());
+        $offline = $this->onPro($this->publicSupplier());
+        $movedOn = $this->onPro($this->publicSupplier());
         $this->place($shown, ['category' => 'photography'])->assertCreated();
         $this->place($movedOn, ['category' => 'photography'])->assertCreated();
         $this->place($lostPlan)->assertCreated();
@@ -193,13 +193,13 @@ class FeaturedPlacementApiTest extends TestCase
             return count(DB::getQueryLog());
         };
         $before = $queries();
-        $this->place($this->premium($this->publicSupplier()))->assertCreated();
+        $this->place($this->onPro($this->publicSupplier()))->assertCreated();
         $this->assertSame($before, $queries());
     }
 
     public function test_a_place_needs_a_reason_and_a_payment_reference_or_an_explicit_no_payment(): void
     {
-        $supplier = $this->premium($this->publicSupplier());
+        $supplier = $this->onPro($this->publicSupplier());
         $this->place($supplier, ['reason' => ''])->assertUnprocessable()->assertJsonValidationErrors('reason', 'error.details');
         $this->place($supplier, ['no_payment' => false])->assertUnprocessable()->assertJsonValidationErrors('payment_reference', 'error.details');
         $this->place($supplier, ['payment_reference' => 'GC-12345'])->assertUnprocessable()->assertJsonValidationErrors('payment_reference', 'error.details');
@@ -216,7 +216,7 @@ class FeaturedPlacementApiTest extends TestCase
     public function test_the_business_is_told_when_it_is_featured_and_why_a_place_ended(): void
     {
         $this->travelTo('2026-12-24 04:00:00');
-        $supplier = $this->premium($this->publicSupplier(attributes: ['name' => 'Alpha Studio']));
+        $supplier = $this->onPro($this->publicSupplier(attributes: ['name' => 'Alpha Studio']));
         $member = $this->memberOf($supplier);
         $live = $this->place($supplier, ['category' => 'photography', 'reason' => 'Private admin note'])->assertCreated()->json('data.id');
         $later = $this->place($supplier, ['starts_at' => now()->addDays(10)->toIso8601String(), 'ends_at' => now()->addDays(12)->toIso8601String()])->assertCreated()->json('data.id');
@@ -237,9 +237,9 @@ class FeaturedPlacementApiTest extends TestCase
         $this->assertSame(2, AuditLog::where('action', 'featured.ended')->whereNotNull('reason')->count());
     }
 
-    private function premium(Supplier $supplier): Supplier
+    private function onPro(Supplier $supplier): Supplier
     {
-        app(SubscriptionService::class)->grant($supplier, SubscriptionPlan::where('code', 'premium')->sole(), $this->admin, 30, 'Test plan');
+        app(SubscriptionService::class)->grant($supplier, SubscriptionPlan::where('code', 'pro')->sole(), $this->admin, 30, 'Test plan');
 
         return $supplier;
     }

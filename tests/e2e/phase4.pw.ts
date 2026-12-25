@@ -4,7 +4,7 @@ import { signIn, stubExternal, test } from './support/browser'
 // Phase 4 browser checks E2E-11 and E2E-12 (DEVELOPMENT_ROADMAP): manual payment, then a labeled featured place.
 // Each browser project has its own paying business (support/fixtures.php), so parallel runs never share it.
 
-test('E2E-11 and E2E-12 a supplier pays for Premium, an admin confirms it, then features the business', async ({ page }) => {
+test('E2E-11 and E2E-12 a supplier pays for Pro, an admin confirms it, then features the business', async ({ page }) => {
   const project = test.info().project.name
   const name = project === 'desktop' ? 'Sample Lights Desktop' : 'Sample Lights Phone'
   const slug = `billing-${project}`
@@ -13,8 +13,8 @@ test('E2E-11 and E2E-12 a supplier pays for Premium, an admin confirms it, then 
   // E2E-11: the owner sends the payment reference from the Plan tab.
   await signIn(page, 'payer')
   await page.goto(`/supplier/${slug}/plan`)
-  await page.getByRole('button', { name: 'Choose Premium' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Pay for Premium' })
+  await page.getByRole('button', { name: 'Choose Pro' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Pay for Pro' })
   await expect(dialog.getByText('Test only: send to GCash')).toBeVisible()
   await dialog.getByLabel('Reference number').fill(`E2E-${project}-0001`)
   await dialog.getByRole('button', { name: 'Send payment details' }).click()
@@ -25,7 +25,7 @@ test('E2E-11 and E2E-12 a supplier pays for Premium, an admin confirms it, then 
   await page.goto('/admin/payments')
   await page.getByRole('button', { name: `Confirm payment from ${name}` }).click()
   await page.getByRole('dialog').getByRole('button', { name: /^Confirm/ }).click()
-  await expect(page.getByText(`Confirmed the Premium payment from ${name}.`)).toBeVisible()
+  await expect(page.getByText(`Confirmed the Pro payment from ${name}.`)).toBeVisible()
 
   // The plan is active for the owner.
   await signIn(page, 'payer')
@@ -65,7 +65,7 @@ test('E2E-11 and E2E-12 a supplier pays for Premium, an admin confirms it, then 
   const ending = page.getByRole('dialog', { name: 'End plan now' })
   await ending.getByLabel('Reason').fill('Browser test')
   await ending.getByRole('button', { name: 'End plan now' }).click()
-  await expect(page.getByText(`Ended the Premium plan of ${name}.`)).toBeVisible()
+  await expect(page.getByText(`Ended the Pro plan of ${name}.`)).toBeVisible()
   await page.getByRole('button', { name: 'Give a plan' }).click()
   const give = page.getByRole('form', { name: 'Give a plan' })
   await give.getByLabel('Find business').fill(name)
@@ -73,12 +73,4 @@ test('E2E-11 and E2E-12 a supplier pays for Premium, an admin confirms it, then 
   await give.getByLabel('Reason').fill('Friend')
   await give.getByRole('button', { name: 'Give plan' }).click()
   await expect(page.getByText(`Gave Pro to ${name}.`)).toBeVisible()
-
-  // And moves it from Pro to Premium in one step.
-  await page.getByRole('button', { name: `Change plan of ${name}` }).click()
-  const changing = page.getByRole('dialog', { name: 'Change plan' })
-  await expect(changing.getByLabel('New plan')).toHaveValue('premium')
-  await changing.getByLabel('Reason').fill('Browser test')
-  await changing.getByRole('button', { name: 'Change plan' }).click()
-  await expect(page.getByText(new RegExp(`^Changed ${name} to Premium until`))).toBeVisible()
 })

@@ -72,7 +72,7 @@ describe('Plan tab (WP-4.2)', () => {
     expect(within(proCard).getByText('Can have a featured place (paid separately)').closest('li')).toHaveTextContent('Not included: Can have a featured place (paid separately)')
     const premiumCard = screen.getByRole('heading', { name: 'Premium' }).closest('li')!
     expect(within(premiumCard).getByText('Portfolio photos: Unlimited')).toBeInTheDocument()
-    expect(within(premiumCard).getByText('Service areas: Unlimited')).toBeInTheDocument()
+    expect(screen.queryByText(/Service areas/)).not.toBeInTheDocument()
     expect(within(premiumCard).getByText('Can have a featured place (paid separately)').closest('li')).not.toHaveTextContent('Not included')
     expect(within(premiumCard).queryByText(/per year/)).not.toBeInTheDocument()
     expect(screen.getByText('Your current plan')).toBeInTheDocument()
@@ -374,8 +374,8 @@ describe('dashboard upgrade band and period (WP-4.2)', () => {
 
     const band = (await screen.findByRole('heading', { name: 'More with a paid plan' })).closest('section')!
     expect(within(band).getByText(/Portfolio photos: 50 · Dashboard history: 90 days/)).toBeInTheDocument()
-    // Pro has the same service areas as Free: not listed as a difference.
-    expect(within(band).getAllByText(/Service areas/)).toHaveLength(1)
+    // One province already covers all its towns, so service areas are no difference.
+    expect(within(band).queryByText(/Service areas/)).not.toBeInTheDocument()
     // Three differences are enough here; the Plan tab lists them all.
     expect(within(band).getByText(/ · plus \d+ more benefits?$/)).toBeInTheDocument()
     expect(within(band).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')

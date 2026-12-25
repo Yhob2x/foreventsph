@@ -122,9 +122,9 @@ foreach (PromoTemplate::all() as $template) {
     app(PromoStudioService::class)->sample($template);
 }
 $admin = $user('admin@example.test', 'Test Admin', 'super_admin');
-// Rival Studio has Premium with the premium promo templates, Sample Studio stays on Free (E2E-14, E2E-15).
-$premium = SubscriptionPlan::where('code', 'premium')->sole();
-app(SubscriptionService::class)->grant($rival, $premium, $admin, 365, 'Browser tests');
+// Rival Studio has Pro with the premium promo templates, Sample Studio stays on Free (E2E-14, E2E-15).
+$pro = SubscriptionPlan::where('code', 'pro')->sole();
+app(SubscriptionService::class)->grant($rival, $pro, $admin, 365, 'Browser tests');
 $users = ['supplier' => $owner, 'rival' => $rivalOwner, 'admin' => $admin];
 // One customer per browser project, so parallel runs do not share saved suppliers or appreciations.
 foreach (['desktop', 'phone'] as $project) {
@@ -136,7 +136,7 @@ foreach (['desktop', 'phone'] as $project) {
     $newcomer = Supplier::factory()->create(['slug' => "newcomer-{$project}", 'name' => $project === 'desktop' ? 'Sample Kitchen' : 'Sample Pavilion', 'tagline' => null, 'description' => null, 'base_location_id' => null]);
     $users["newcomer-{$project}"] = $user("newcomer-{$project}@example.test", "Test Newcomer {$project}", 'supplier');
     $newcomer->members()->attach($users["newcomer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
-    // E2E-11/12: a published business that buys Premium and gets featured; one per project.
+    // E2E-11/12: a published business that buys Pro and gets featured; one per project.
     $payer = $supplier(['slug' => "billing-{$project}", 'name' => $project === 'desktop' ? 'Sample Lights Desktop' : 'Sample Lights Phone'], true);
     $users["payer-{$project}"] = $user("payer-{$project}@example.test", "Test Payer {$project}", 'supplier');
     $payer->members()->attach($users["payer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
@@ -165,8 +165,8 @@ foreach (['desktop', 'phone'] as $project) {
     $users["suspended-{$project}"] = $user("suspended-{$project}@example.test", "Test Suspended {$project}", 'customer');
 }
 
-// Paid plans offered and payment instructions entered (E2E-11). Clearly synthetic, never a real account.
-SubscriptionPlan::whereIn('code', ['pro', 'premium'])->update(['is_public' => true]);
+// Pro offered and payment instructions entered (E2E-11). Clearly synthetic, never a real account.
+SubscriptionPlan::where('code', 'pro')->update(['is_public' => true]);
 PlatformSetting::query()->updateOrCreate(['setting_key' => 'payment_instructions'], ['value' => 'Test only: send to GCash 0000 000 0000 (not a real account).', 'value_type' => 'string']);
 
 // A signed-in session per role, stored like a real sign-in, and its cookie as the browser would hold it.
