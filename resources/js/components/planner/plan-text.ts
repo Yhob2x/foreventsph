@@ -58,7 +58,7 @@ const ACTIVITY: Record<string, string> = {
   'members.invited': 'invited someone', 'members.joined': 'joined the plan', 'members.left': 'left the plan', 'members.removed': 'removed someone from the plan',
   'members.invite_cancelled': 'cancelled an invite', 'members.role_changed': 'changed what someone may do',
   'publication.submitted': 'sent the plan for review', 'publication.unlisted': 'shared the plan by link', 'publication.unpublished': 'stopped sharing the plan',
-  'guests.added': 'added guests', 'guests.removed': 'removed guests', 'guests.imported': 'imported guests:', 'guests.cleared': 'deleted the guest list',
+  'guests.added': 'added guests', 'guests.removed': 'removed guests', 'guests.imported': 'imported guests', 'guests.cleared': 'deleted the guest list',
   'suppliers.added': 'added', 'suppliers.replaced': 'replaced a supplier with', 'suppliers.removed': 'removed', 'suppliers.updated': 'changed the notes on', 'suppliers.contacted': 'contacted',
 }
 const VERB: Record<string, string> = { added: 'added', updated: 'changed', completed: 'completed', reopened: 'reopened', removed: 'removed' }
@@ -70,6 +70,7 @@ export function activityText({ action, subject, by }: Plan['activities'][number]
   const what = ACTIVITY[action]
     ?? (LIST_NOUN[group] && VERB[verb] ? `${VERB[verb]} ${group === 'inspirations' && !subject ? 'a photo' : LIST_NOUN[group]}` : undefined)
     ?? (group === 'suppliers' && verb in SUPPLIER_STATUS_LABEL ? `marked as ${SUPPLIER_STATUS_LABEL[verb as PlanSupplierStatus].toLowerCase()}:` : 'changed the plan')
+  if (action === 'guests.imported' && subject) return `${who} imported ${subject} ${subject === '1' ? 'guest' : 'guests'}`
   return subject ? `${who} ${what} "${subject}"` : `${who} ${what}`
 }
 

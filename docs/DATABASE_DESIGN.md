@@ -1534,6 +1534,14 @@ Migration `2026_12_25_200000_create_event_planner_tables`. The columns are in th
 | `event_plan_template_versions` | Fixed snapshots and their review | `(template, version)` | `consented_at` records the owner's agreement; `reviewed_by_user_id`, `review_reason` the decision |
 | `event_plan_template_views` | One view per visitor, plan and day | `(template, visitor_hash)` | Keyed daily hash, pruned after 2 days |
 | `event_plan_template_daily_views` | Views per day for the report | `(template, day)` | — |
+| `event_plan_run_sheet_items` | Program of the event day (WP-6.3) | `ulid` | Times without a date; `is_next_day` for what happens after midnight |
+| `event_plan_payments` | Payments people wrote down (WP-6.3) | `ulid` | CHECK on the amount. Stays when its budget item is deleted |
+| `event_plan_guests` | Private guest list (WP-6.4) | `ulid` | `seats` 1–50, `reply`, `attended_at`. No phone or email column on purpose |
+| `event_plan_documents` | Private files (WP-6.5) | `ulid` | The file is on the private disk under a random path. `forceDeleted` of the plan erases its folder |
+| `event_plan_starters` | Starter lists an admin changed (WP-6.7) | `event_type_id` | JSON. No row: the lists in `EventPlanStarter` are used |
+| `proposal_portfolio_items` | Photos a supplier shows in a proposal (WP-6.6) | `(proposal, photo)` | References; read through `publicWork()`, so a photo taken down disappears |
+
+Columns added by WP-6.2, 6.3 and 6.6: `event_plans.venue_name`, `is_budget_flexible`, `style`, `setting`, `colors`; `event_plan_tasks.priority`; `event_plan_budget_items.quoted_amount`; `event_requests.event_plan_id` (set null when the plan goes; suppliers never see it); `supplier_proposals.exclusions`, `availability`.
 
 New columns: `content_reports.event_plan_template_id` (a fourth report target), `supplier_inquiries.event_plan_id` (which plan an inquiry was sent from; suppliers never see it), `users.plan_publishing_suspended_at`.
 
@@ -1615,7 +1623,7 @@ All seed values are **hypotheses** until the owner approves them. Production see
 |---|---|---|
 | `RoleSeeder` | `customer`, `supplier`, `admin`, `super_admin` + permissions | §3.1. Permission list from `USER_ROLES_PERMISSIONS.md` [TBD] |
 | `SupplierCategorySeeder` | Photography, Videography, Catering, Venues, Event Styling & Florists, Event Coordinators, Hair & Makeup, Sounds & Lights, Hosts & Entertainment, Cakes & Desserts | §1.5 [R]. Admin-editable afterwards |
-| `EventTypeSeeder` | Wedding, Birthday, Debut, Christening, Anniversary, Corporate, Other | §1.5 |
+| `EventTypeSeeder` | Wedding, Birthday, Debut, Christening, Anniversary, Graduation, Corporate, Other | §1.5 |
 | `LocationSeeder` | **Negros Island provinces only [C]:** the region row(s) containing them, **Negros Occidental** and **Negros Oriental**, and all their cities and municipalities. Barangays are **not** seeded initially [R] (not needed for matching; avoids precise-location data). **Kabankalan City is the only `is_active = 1` city at launch.** Other Negros rows are seeded inactive and activated by an admin when the validation gate (§20.4) is met. | **Philippine Standard Geographic Code (PSGC)** published by the Philippine Statistics Authority. The **dataset release and the data steward are [TBD]**. The seeder reads a versioned CSV committed to the repository (`database/seeders/data/psgc-negros-<release>.csv`) and records `psgc_release`. No codes are hand-typed. **No nationwide seeding.** The schema stays generic, but rows outside Negros are not planned. Note: the regional grouping of Negros provinces has changed in recent law (creation of the Negros Island Region), so the region row must come from the PSGC release in use, not from assumptions. |
 | `ConsentTextSeeder` | Draft v1 wording for `inquiry.share_with_supplier`, `event_request.share_with_matched_suppliers`, `account.terms_privacy` | Drafts only. **Legal review required before real users** (OD-11) |
 | `PlatformSettingSeeder` | `lead_max_suppliers_per_category=5`, `lead_budget_tolerance=1.20`, `matching_require_verified=true`, `subscription_grace_days=7`, rate-limit values | §8.3, §8.4, §10.4 defaults. OD-15 |

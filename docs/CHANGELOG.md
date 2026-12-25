@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Event organizer (WP-6.2 to WP-6.7, ADR-0009)
+
+- **Every event type:** weddings, birthdays, debuts, christenings, anniversaries, graduations (new), corporate and other events each start with their own checklist, dates and budget lines. A plan can also note its venue, style, setting, colors and the services it needs, or start empty.
+- **Event day:** a program with times, places and the person in charge, also past midnight. A published plan shows the times and titles only.
+- **Budget:** quoted amounts and payments people write down. The payment status and what is still to pay follow from them. foreventsPh takes and checks no payments.
+- **Guests:** a private list with seats, replies, food needs, tables and arrivals, and CSV import that names the wrong rows. We never message guests.
+- **Documents:** quotations, contracts and receipts on the private disk (PDF, JPG, PNG, WebP, DOCX, XLSX; 10 MB each, 100 MB per plan). Every download is authorized and audited. No virus scan.
+- **Proposals in the plan:** ask for proposals with the plan's details filled in, compare them and save a supplier to the plan. Suppliers do not learn about the plan. Proposals can now say what is not included, whether the supplier is free on the date, and show up to six photos of their work.
+- **People:** "Can manage" lets somebody invite and remove editors and viewers. Only the owner makes administrators, shares or deletes the plan.
+- **Admin:** Event types → **Starter lists** changes what new plans of a type start with, or puts the standard lists back.
+- One independent review found 1 high (a wrong sentence in ADR-0009), 3 medium and 6 lower points; all are fixed. Results and limits: `docs/qa/EVENT_ORGANIZER_COMPLETION.md`.
+- **After pulling:** `php artisan migrate` (six additive migrations), `php artisan db:seed --class=EventTypeSeeder` (adds Graduation), `npm run build`. Backups must include `storage/app/private`.
+
 ## 2026-12-25 - Event planner, Discover Event Plans and "Use this plan" (WP-6.1, ADR-0008)
 
 - **My plans:** customers plan a wedding with a checklist, budget, suppliers, inspiration board and timeline, alone or with people they invite as editor or viewer. Only a title is needed to start. Dates follow the event date until someone sets them.

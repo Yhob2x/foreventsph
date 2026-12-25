@@ -163,7 +163,14 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP | Work package | Modules | Status | Depends on |
 |---|---|---|---|---|
 | WP-6.1 | Event planner: plans, checklist, budget, suppliers and recommendations, inspiration, timeline, collaborators; publishing with admin review; Discover Event Plans; "Use this plan"; admin moderation, report and CSV | M34, M35, M36 | **Done (2026-12-25)**; owner check passed, notes in `progress/HANDOFF.md` step 0z; evidence in `docs/qa/EVENT_PLANNER_COMPLETION.md` | WP-2.1, WP-2.6, WP-2.11 |
-| WP-6.2 | More event types (debut, birthday, corporate): add their starter lists | M34 | Not started | Real use of the wedding planner |
+| WP-6.2 | Plans for every event type with their own starter lists; venue, style, setting, colors and services; new event type Graduation | M34 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.1 |
+| WP-6.3 | Event-day program, task priority, quoted amounts and recorded payments | M34 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.1 |
+| WP-6.4 | Private guest list with replies, seats, arrivals and CSV import | M34 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.1 |
+| WP-6.5 | Private documents | M34 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.1 |
+| WP-6.6 | Event requests and proposals inside a plan; exclusions, availability and photos in a proposal | M34, WP-3.3 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.1, WP-3.4 |
+| WP-6.7 | Administrator role; starter lists admins can change; ADR-0009 | M34, M36 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.2 |
+| — | Open board of opportunities for suppliers | — | **Waits for the owner**: conflicts with OD-15, BR-155 and BR-160 (ADR-0009) | Owner decision |
+| — | Professional organizers who manage client events | — | **Design only** (ADR-0009) | Owner decision |
 
 ---
 

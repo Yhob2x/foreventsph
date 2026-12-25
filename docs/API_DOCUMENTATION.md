@@ -887,20 +887,20 @@ Also: `GET /supplier/businesses/{supplier}/stats.csv` (members; plans with advan
 
 Private plans need a signed-in, active account. A plan somebody is not in answers `404`, also to admins. Every change answers with the whole `Plan`, so totals and dates on screen match what was saved. Shapes: `app/Http/Resources/EventPlans/EventPlanResource.php` and `resources/js/lib/event-plans.ts`.
 
-**Roles.** Owner: everything. Editor: everything except people, publishing and deleting. Viewer: reads the plan without `budget.actual`, `budget.remaining`, `budget.is_overspent`, `actual_amount`, `payment_status`, `quote_notes`, the `notes` and `inquiry` of suppliers, timeline entries of kind `payment`, and the activity about spending, dates and inquiries.
+**Roles.** Owner: everything. Administrator (WP-6.7): everything except publishing, deleting and other administrators. Editor: everything except people, publishing and deleting. Viewer: reads the plan without `budget.actual`, `budget.remaining`, `budget.is_overspent`, `actual_amount`, `payment_status`, `quote_notes`, the `notes` and `inquiry` of suppliers, timeline entries of kind `payment`, and the activity about spending, dates and inquiries.
 
 | Method | Path | Who | Body or query | Success |
 |---|---|---|---|---|
 | GET | `/me/event-plans?page=` | signed in | — | summaries, 20 per page; `meta.max` is the most plans one person may own |
 | POST | `/me/event-plans` | customer | `request_key` (UUID), `title`, `event_type`; optional `theme`, `description`, `event_date`, `is_date_confirmed`, `location` (town slug), `guest_count`, `budget_total` | `201`; the same key again `200` with the same plan |
 | GET, PATCH, DELETE | `/me/event-plans/{plan}` | member; editor; owner | PATCH: the fields above, each optional | `200`; DELETE `204`, also takes the published version down |
-| POST, PATCH, DELETE | `/me/event-plans/{plan}/{list}[/{item}]` | editor | `list` = `tasks`, `budget-items`, `milestones`, `inspirations`; see below | `201`, `200` |
+| POST, PATCH, DELETE | `/me/event-plans/{plan}/{list}[/{item}]` | editor | `list` = `tasks`, `budget-items`, `milestones`, `inspirations`, `run-sheet`, `payments`; see below | `201`, `200` |
 | PUT | `/me/event-plans/{plan}/{list}/order` | editor | `ids`: every item, in the new order | `200` |
 | POST | `/me/event-plans/{plan}/suppliers` | editor | `supplier` (slug), `category`?, `replaces`? (a row of this plan) | `201` |
 | PATCH, DELETE | `/me/event-plans/{plan}/suppliers/{row}` | editor | `status`, `notes` | `200` |
 | GET | `/me/event-plans/{plan}/recommendations?category=&page=` | member | without a category: up to 3 for each of the first 4 open services | `data: [{ category, suggestions: [{ score, reasons, supplier }], more, sponsored: [{ label, supplier }] }]`, `open_categories` |
-| POST | `/me/event-plans/{plan}/invites` | owner | `email`, `role` (`editor`, `viewer`) | `201` plan and `invite_url`, shown once |
-| PATCH, DELETE | `/me/event-plans/{plan}/members/{member}` | owner | `role` | `200` |
+| POST | `/me/event-plans/{plan}/invites` | owner, administrator | `email`, `role` (`administrator` by the owner only, `editor`, `viewer`) | `201` plan and `invite_url`, shown once |
+| PATCH, DELETE | `/me/event-plans/{plan}/members/{member}` | owner; administrator for editors and viewers | `role` | `200` |
 | POST | `/me/event-plans/{plan}/leave` | member | — | `204` |
 | GET, POST, DELETE | `/me/event-plans/{plan}/publication` | owner | POST: `visibility` (`unlisted`, `public`), `creator_name`, `include_budget`, `include_suppliers`, `include_inspiration`, `cover`? (photo id), `consent`, `preview_key` (from the preview) | publication state |
 | POST | `/me/event-plans/{plan}/publication/preview` | owner | the same without `visibility` and `consent` | exactly what would be shared, and its `preview_key`; nothing is saved; `422` when a text holds contact details or a link |
@@ -908,6 +908,24 @@ Private plans need a signed-in, active account. A plan somebody is not in answer
 | POST | `/event-plan-invites/{token}/accept` | the invited, verified email | — | `{ data: { plan } }` |
 
 **Items.** Tasks: `title`, `category`, `supplier_category`, `notes`, `due_date`, `assignee` (user id of a person in the plan), `completed`. Budget items: `name`, `supplier_category`, `planned_amount`, `actual_amount`, `payment_status` (`unpaid`, `partial`, `paid`), `quote_notes`. Milestones: `title`, `kind` (`milestone`, `supplier_deadline`, `payment`, `follow_up`), `notes`, `due_date`, `is_confirmed`, `completed`. Inspirations: `photo` (id of a public photo, on create only), `title`, `group`, `notes`. Amounts have at most 2 decimals and come back as strings.
+
+**Event organizer (WP-6.2 to WP-6.7, ADR-0009)**
+
+| Method | Path | Who | Body or query | Success |
+|---|---|---|---|---|
+| GET | `/me/event-plans/{plan}/guests?q=&reply=&group=&page=` | editor | — | 50 per page, `groups` |
+| POST, PATCH, DELETE | `/me/event-plans/{plan}/guests[/{guest}]` | editor | `name`, `group_name`, `seats` (1–50), `reply` (`not_invited`, `invited`, `attending`, `maybe`, `declined`), `dietary`, `table_name`, `notes`; PATCH also `attended` | the guest and the new `totals` |
+| DELETE | `/me/event-plans/{plan}/guests` | editor | — | `totals`; the whole list is gone |
+| POST | `/me/event-plans/{plan}/guests/import` | editor | `file`: CSV up to 1 MB, first line names the columns | `201` `{ added, skipped }` and `totals`; `422` names the wrong rows and adds nothing |
+| POST | `/me/event-plans/{plan}/documents` | editor | `file` (up to 10 MB), `category` (`quotation`, `contract`, `receipt`, `venue`, `reference`, `other`), `name`?, `task`?, `budget_item`? | `201` the plan |
+| GET | `/me/event-plans/{plan}/documents/{document}` | editor | — | the file as an attachment, `no-store`; audited |
+| PATCH, DELETE | `/me/event-plans/{plan}/documents/{document}` | editor; DELETE: uploader, owner, administrator | the fields above without `file` | `200` the plan |
+| GET | `/me/event-requests?plan=` | customer | — | the caller's own requests for that plan |
+| GET, PUT, DELETE | `/admin/event-types/{type}/starter` | `taxonomy.manage` | `tasks` [{ `group`, `title`, `days_before`, `supplier_category` }] (60), `milestones` [{ `kind`, `title`, `days_before` }] (30), `budget` [{ `name`, `supplier_category` }] (40) | the lists with `is_default`, `updated_by`, `updated_at`; DELETE puts the standard lists back |
+
+A plan also takes `venue_name`, `style`, `setting` (`indoor`, `outdoor`, `both`), `colors` (up to 6, `#rrggbb`) and `is_budget_flexible`; creating also `checklist` (`full`, `services`, `empty`) and `services` (category slugs). Tasks have a `priority` (`low`, `normal`, `high`), budget items a `quoted_amount`. Payments: `description`, `amount`, `paid_on`, `budget_item`, `notes`. Run sheet: `title`, `starts_at`, `ends_at`, `is_next_day`, `responsible`, `location`, `status` (`pending`, `in_progress`, `done`), `notes`. `POST /me/event-requests` takes `plan`; the proposal body of a supplier takes `exclusions`, `availability` (`available`, `needs_confirmation`) and `photos` (up to 6 ids of public photos).
+
+Viewers do not get `payments`, `quoted_amount` or `documents`, and of the guests only the totals.
 
 **Supplier status** is the planners' own note: `suggested`, `shortlisted`, `contacted`, `quoted`, `selected`, `rejected`, `unavailable`. `selected` is not a booking and nobody is told. An inquiry sent with `event_plan` (`POST /suppliers/{slug}/inquiries`) links it to the plan and moves the supplier to `contacted`; the supplier never sees which plan it came from.
 
@@ -941,6 +959,7 @@ A report on a plan can be resolved with `hide_plan`. Admin endpoints never open 
 | 403 | `PUBLISHING_SUSPENDED` | An admin stopped this person from publishing |
 | 409 | `ALREADY_MEMBER`, `OWNER_CANNOT_LEAVE`, `PLAN_MEMBERS_FULL` (10) | People |
 | 409 | `PLAN_LIMIT_REACHED` (20 plans), `PLAN_LIST_FULL`, `PLAN_LIST_CHANGED` | Limits; an order sent for a list that changed meanwhile |
+| 409 | `PLAN_STORAGE_FULL` | The documents of a plan would take more than 100 MB |
 | 409 | `PLAN_DELETED`, `REQUEST_KEY_USED` | A `request_key` whose plan was deleted, or that copied another plan |
 | 409 | `PLAN_CHANGED` | The plan or the choices changed after the preview |
 | 409 | `PLAN_HIDDEN` | An admin took the plan down; it can come back only as public, after a review |
@@ -949,7 +968,8 @@ A report on a plan can be resolved with `hide_plan`. Admin endpoints never open 
 
 - Audit: `event_plan.published`, `.unpublished`, `.copied`, `.approved`, `.rejected`, `.hidden`, `.restored`, `.publishing_suspended`, `.publishing_allowed`, `.member_invited`, `.member_joined`, `.member_role_changed`, `.member_removed`, `.member_left`, `.analytics_exported`, `platform_setting.planner_weights_updated`. Admin decisions keep the reason and the status before and after.
 - Schedule: `event-plans:remind` every day at 08:00 Manila sends one in-app notice per person and plan for what is due within 3 days.
-- Tests: `EventPlanApiTest`, `EventPlanPublishingApiTest`, `EventPlanSecurityTest`.
+- Audit (WP-6.5, 6.7): `event_plan.document_uploaded`, `.document_downloaded`, `.document_deleted`, `.starter_changed`, `.starter_reset`.
+- Tests: `EventPlanApiTest`, `EventPlanPublishingApiTest`, `EventPlanSecurityTest`, `EventPlanOrganizerApiTest`, `EventPlanGuestApiTest`, `EventPlanDocumentApiTest`, `EventPlanProposalApiTest`, `EventPlanStarterAdminApiTest`.
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 

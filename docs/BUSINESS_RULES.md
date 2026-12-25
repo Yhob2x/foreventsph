@@ -313,11 +313,18 @@
 | BR-357 | A person counts once in a plan's copies, and once a day in its views. The creator's own do not count. | [C] | Service, DB | 6 |
 | BR-358 | Discover shows two plans of a creator before anybody's third. | [C] | Service | 6 |
 | BR-359 | Every decision on a published plan needs a written reason and is audited with the status before and after. | [C] | Service | 6 |
+| BR-360 | Guests, documents, payments and proposals of a plan are never published, and viewers do not see them (guests: totals only). Of the event-day program a published plan shows times and titles only. | [C] owner 2026-12-25, ADR-0009 | Policy, resource, snapshot | 6 |
+| BR-361 | Payments in a plan are the planners' own notes. foreventsPh takes no money and does not present them as verified. | [C] | UI | 6 |
+| BR-362 | Documents are private files without a public address. Each download is authorized and audited. The uploader, the owner and administrators of the plan may delete them. | [C] | Policy, service | 6 |
+| BR-363 | A person sees in a plan only the proposals to their own event requests. The supplier does not learn that a request belongs to a plan. | [C] | Service | 6 |
+| BR-364 | An administrator of a plan invites, changes and removes editors and viewers. Only the owner makes or removes administrators, publishes and deletes. | [C] | Policy, service | 6 |
+| BR-365 | A change to starter lists reaches new plans only. | [R] | Service | 6 |
 
 ---
 
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.3.0 | 2026-12-25 | BR-360 to BR-365 event organizer (owner request, ADR-0009) |
 | 0.2.0 | 2026-12-25 | §20 event planner (owner request, ADR-0008) |
 | 0.1.0 | 2026-12-19 | First draft from MASTER_BLUEPRINT v2.0.2: Negros-only market boundary (BR-046); contact revealed only after a customer action (BR-171); Free plan seeded in Phase 1 (BR-224); named rate limiters planned (BR-112, BR-333). |

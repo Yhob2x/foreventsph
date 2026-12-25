@@ -579,6 +579,11 @@ class EventPlanApiTest extends TestCase
             $studio = $this->supplier("Studio {$n}");
             $this->postJson($this->on($plan, '/suppliers'), ['supplier' => $studio->slug])->assertCreated();
             $this->postJson($this->on($plan, '/inspirations'), ['photo' => $this->photoOf($studio)->ulid])->assertCreated();
+            $this->postJson($this->on($plan, '/run-sheet'), ['title' => "Part {$n}", 'starts_at' => "1{$n}:00"])->assertCreated();
+            $item = $this->postJson($this->on($plan, '/budget-items'), ['name' => "Line {$n}", 'supplier_category' => 'photography'])->assertCreated()->json('data.budget.items');
+            $this->postJson($this->on($plan, '/payments'), ['description' => "Part {$n}", 'amount' => '10', 'paid_on' => '2026-12-01', 'budget_item' => end($item)['id']])->assertCreated();
+            $this->postJson($this->on($plan, '/guests'), ['name' => "Guest {$n}"])->assertCreated();
+            $plan->documents()->make()->forceFill(['uploaded_by_user_id' => $this->planMember($plan, 'editor', "editor{$n}@example.test")->id, 'category' => 'quotation', 'name' => 'Q', 'path' => "event-plans/x/{$n}/q.pdf", 'extension' => 'pdf', 'size_bytes' => 1])->save();
         };
         $add(1);
         $few = $count();

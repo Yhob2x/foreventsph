@@ -16,6 +16,8 @@ Transparency, legitimate purpose, proportionality (collect only what is needed),
 |---|---|---|
 | Customer name, email, mobile | Account, inquiries, notifications | Account lifetime + 30 days after a deletion request |
 | Event plans (WP-6.1): titles, dates, budgets, notes, email addresses of invited people | Planning an event, alone or together | While the account exists. A deleted plan and an invite nobody used: 30 days, then erased. With the account: erased 30 days after the deletion request, published versions included; copies other people made stay without the creator's name |
+| Guest lists in event plans (WP-6.4): names, group, seats, reply, food needs, table, notes. Guests are other people who have no account here | Planning an event | As long as the plan. **Open (OD-11):** whether to erase them some time after the event. The form asks for no phone numbers or emails, and an import leaves those columns out |
+| Documents in event plans (WP-6.5): quotations, contracts, receipts | Planning an event | As long as the plan; the file is erased with it. **Open (OD-11):** as above. The page asks people not to upload IDs |
 | Event details: inquiries (guests' too), their messages, event requests | Matching, proposals | 12 months after the event date (an inquiry without a date: after it was sent), then anonymized |
 | Deleted business: contact details, texts, services, packages, photo files | Public profile | 30 days after the deletion. The name and payment records stay |
 | Supplier owner contact | Account, verification, billing | Account lifetime; billing records per BIR requirements |

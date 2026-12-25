@@ -326,7 +326,7 @@ test('E2E-10 (WP-3.4) customer compares two proposals and accepts one; only that
   const row = page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
   const table = row.getByRole('table')
   await expect(table.getByRole('columnheader')).toHaveCount(2)
-  await expect(table.getByRole('rowheader')).toHaveText(['Supplier', 'Total', 'Inclusions', 'Valid until', 'Status', 'Actions'])
+  await expect(table.getByRole('rowheader')).toHaveText(['Supplier', 'Total', 'Inclusions', 'Not included', 'Free on the date', 'Valid until', 'Status', 'Actions'])
   await expect(table).toContainText('Sample Studio')
   await expect(table).toContainText('Rival Studio')
   await expect(row).not.toContainText(/\bbook/i)

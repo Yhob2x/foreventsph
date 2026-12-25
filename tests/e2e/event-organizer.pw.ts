@@ -84,6 +84,8 @@ test('E2E-20 (WP-6.2 to 6.7) event organizer: starter lists, event day, payments
   await expect(page.getByText('3 guests added.')).toBeVisible()
   await page.getByRole('checkbox', { name: 'Arrived Santos family' }).check()
   await expect(page.getByText('Santos family arrived.')).toBeVisible()
+  await page.goto(plan)
+  await expect(page.getByText('Test Copier imported 3 guests')).toBeVisible()
 
   // A contract, stored privately and downloaded again.
   await page.goto(`${plan}/documents`)
