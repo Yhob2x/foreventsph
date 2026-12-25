@@ -132,7 +132,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 
 | Limiter | Key | Limit | Routes |
 |---|---|---|---|
-| `login` | email + IP; also IP alone; also email alone | 5/min; 20/min per IP; 10 refused sign-ins (`422`)/15 min per email, from all addresses together | `POST /login` |
+| `login` | email + IP; also IP alone; also email alone | 5/min; 20/min per IP; 10 refused sign-ins (`422`)/15 min per email, from all addresses together, counted apart for each browser that admin signed in from before (cookie `admin_device`) | `POST /login` |
 | `google-sign-in` | IP | 10/min | `POST /auth/google` |
 | `password-reset` | email + IP; also IP alone | 3/15 min; 20/15 min per IP | `POST /forgot-password`, `POST /reset-password` |
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |

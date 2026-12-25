@@ -11,6 +11,7 @@ use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\EventRequestService;
 use App\Services\EventRequests\OpenJobService;
 use App\Services\Inquiries\InquiryMessageService;
+use App\Support\Auth\KnownAdminDevice;
 use App\Support\VisitorAddress;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -81,8 +82,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(5)->by('login:'.self::limiterKey(self::emailKey($request).'|'.VisitorAddress::of($request))),
             Limit::perMinute(20)->by('login-ip:'.self::limiterKey(VisitorAddress::of($request))),
-            // Wrong passwords for one account from any number of addresses. While it is reached, the right password is refused too.
-            Limit::perMinutes(15, 10)->by('login-account:'.self::limiterKey(self::emailKey($request)))
+            // Wrong passwords for one account from any number of addresses. While it is reached, the right password is refused too,
+            // except in a browser that admin signed in from before: it has its own count, so strangers cannot lock the admin out.
+            Limit::perMinutes(15, 10)->by(($device = KnownAdminDevice::keyFor($request, self::text($request, 'email'))) !== null
+                ? 'login-device:'.self::limiterKey($device)
+                : 'login-account:'.self::limiterKey(self::emailKey($request)))
                 ->after(fn ($response) => $response->getStatusCode() === 422),
         ]);
         RateLimiter::for('google-sign-in', fn (Request $request) => Limit::perMinute(10)

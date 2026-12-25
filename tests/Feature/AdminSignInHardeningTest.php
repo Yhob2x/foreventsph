@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\Auth\KnownAdminDevice;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -129,6 +130,90 @@ class AdminSignInHardeningTest extends TestCase
 
         $this->travel(15)->minutes();
         $from(13)->signIn()->assertOk();
+    }
+
+    /** Ten strangers use up the limit of the account. */
+    private function lockAccount(): void
+    {
+        foreach (range(1, 10) as $n) {
+            $this->at("203.0.113.{$n}")->signIn('wrong-password')->assertUnprocessable();
+        }
+    }
+
+    private function at(string $address): static
+    {
+        return $this->nextRequest()->withServerVariables(['REMOTE_ADDR' => $address]);
+    }
+
+    /** The cookie a browser keeps after this answer. */
+    private function device(TestResponse $response): string
+    {
+        return (string) $response->assertCookie(KnownAdminDevice::COOKIE)->getCookie(KnownAdminDevice::COOKIE)->getValue();
+    }
+
+    private function signInFrom(string $address, string $device, string $password = self::PASSWORD): TestResponse
+    {
+        $response = $this->at($address)->withCredentials()->withCookie(KnownAdminDevice::COOKIE, $device)->signIn($password);
+        $this->defaultCookies = [];
+
+        return $response;
+    }
+
+    public function test_strangers_cannot_lock_an_admin_out_of_a_browser_used_before(): void
+    {
+        $device = $this->device($this->at('198.51.100.1')->signIn());
+        $this->lockAccount();
+
+        $this->at('198.51.100.2')->signIn()->assertTooManyRequests();
+        $this->signInFrom('198.51.100.3', 'made-up')->assertTooManyRequests();
+        $this->signInFrom('198.51.100.4', $this->admin->id.'|x|y')->assertTooManyRequests();
+        $this->signInFrom('198.51.100.5', $device)->assertOk();
+    }
+
+    public function test_a_known_browser_still_needs_the_password_and_has_its_own_limit(): void
+    {
+        $device = $this->device($this->at('198.51.100.1')->signIn());
+        foreach (range(1, 10) as $n) {
+            $this->signInFrom("203.0.113.{$n}", $device, 'wrong-password')->assertUnprocessable();
+        }
+        $this->signInFrom('203.0.113.20', $device)->assertTooManyRequests();
+        // The other way round too: a stolen cookie does not lock the admin out elsewhere.
+        $this->at('198.51.100.2')->signIn()->assertOk();
+    }
+
+    public function test_a_known_browser_counts_for_its_own_admin_only(): void
+    {
+        $other = User::factory()->create(['email' => 'other@example.test', 'password' => self::PASSWORD]);
+        $other->assignRole('admin');
+        $device = $this->device($this->at('198.51.100.1')->postJson('/login', ['email' => 'other@example.test', 'password' => self::PASSWORD])->assertOk());
+        $this->lockAccount();
+
+        $this->signInFrom('198.51.100.2', $device)->assertTooManyRequests();
+    }
+
+    public function test_a_password_reset_opens_a_locked_account_on_a_new_device_and_forgets_the_old_ones(): void
+    {
+        $old = $this->device($this->at('198.51.100.1')->signIn());
+        $this->lockAccount();
+
+        $new = $this->device($this->at('198.51.100.2')->postJson('/reset-password', [
+            'token' => Password::createToken($this->admin), 'email' => 'admin@example.test',
+            'password' => 'a-brand-new-password', 'password_confirmation' => 'a-brand-new-password',
+        ])->assertOk());
+
+        $this->signInFrom('198.51.100.3', $old, 'a-brand-new-password')->assertTooManyRequests();
+        $this->signInFrom('198.51.100.4', $new, 'a-brand-new-password')->assertOk();
+    }
+
+    public function test_only_admins_get_the_device_cookie(): void
+    {
+        $this->at('198.51.100.1')->signIn('wrong-password')->assertCookieMissing(KnownAdminDevice::COOKIE);
+        $customer = User::factory()->create(['email' => 'customer@example.test']);
+        $customer->assignRole('customer');
+        $this->at('198.51.100.2')->postJson('/reset-password', [
+            'token' => Password::createToken($customer), 'email' => 'customer@example.test',
+            'password' => 'a-brand-new-password', 'password_confirmation' => 'a-brand-new-password',
+        ])->assertOk()->assertCookieMissing(KnownAdminDevice::COOKIE);
     }
 
     public function test_admin_sign_ins_and_wrong_passwords_are_in_the_audit_log(): void

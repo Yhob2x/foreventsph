@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Admins are no longer locked out by others (WP-9.4)
+
+- **Admin sign-in:** wrong passwords sent by someone else no longer keep an admin out of a browser they signed in from in the last 90 days. The password is still needed, and each known browser has its own limit of 10 wrong passwords in 15 minutes.
+- **On a new device** during such an attack, resetting the password by email lets the admin in. Browsers known before the reset are forgotten.
+- One new cookie, `admin_device`, for admins only: encrypted, and it signs nobody in. No new tables, packages or endpoints.
+
 ## 2026-12-25 - Without a connection (WP-9.3)
 
 The offline part of WP-5.3. Push notifications are not part of it.

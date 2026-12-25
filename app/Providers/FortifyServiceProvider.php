@@ -9,6 +9,7 @@ use App\Http\Resources\MeResource;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
+use App\Support\Auth\KnownAdminDevice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -39,6 +40,7 @@ class FortifyServiceProvider extends ServiceProvider
                 $user = $request->user();
                 $user->forceFill(['last_login_at' => now()])->save();
                 app(AuditLogger::class)->record('admin.signed_in', $user, $user);
+                KnownAdminDevice::remember($user);
 
                 return MeResource::make($user->load(['roles', 'suppliers']))->response();
             }
@@ -105,7 +107,7 @@ class FortifyServiceProvider extends ServiceProvider
         });
     }
 
-    /** A wrong password for an admin (SECURITY_GUIDELINES §3.12). The `login` limiter keeps it to 10 rows in 15 minutes. */
+    /** A wrong password for an admin (SECURITY_GUIDELINES §3.12). The `login` limiter keeps it to 10 rows in 15 minutes, and 10 more for each known browser. */
     private static function recordFailure(User $admin): void
     {
         $audit = app(AuditLogger::class);
