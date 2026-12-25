@@ -25,6 +25,7 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'event_plan.member_left': 'Person left a plan',
   'event_plan.member_removed': 'Person removed from a plan',
   'event_plan.member_role_changed': 'Role in a plan changed',
+  'event_plan.organizer_added': 'Organizer added to a plan',
   'event_plan.published': 'Event plan shared',
   'event_plan.publishing_allowed': 'Plan publishing allowed again',
   'event_plan.publishing_suspended': 'Plan publishing suspended',

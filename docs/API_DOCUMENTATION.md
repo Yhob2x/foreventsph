@@ -973,6 +973,29 @@ A report on a plan can be resolved with `hide_plan`. Admin endpoints never open 
 - Audit (WP-6.5, 6.7): `event_plan.document_uploaded`, `.document_downloaded`, `.document_deleted`, `.starter_changed`, `.starter_reset`.
 - Tests: `EventPlanApiTest`, `EventPlanPublishingApiTest`, `EventPlanSecurityTest`, `EventPlanOrganizerApiTest`, `EventPlanGuestApiTest`, `EventPlanDocumentApiTest`, `EventPlanProposalApiTest`, `EventPlanStarterAdminApiTest`.
 
+### 5.27 Full event packages — implemented (WP-8.2)
+
+A package that covers a whole event, and the plan a customer runs with its organizer (BR-366 to BR-372). There is no new kind of package, message or plan.
+
+| Method | Path | Access | Body / query | Success | Errors |
+|---|---|---|---|---|---|
+| GET | `/full-packages` | public | `event_type?`, `location?` (slugs), `max_price?`, `guests?`, `page?` | `200` list of 12 + `meta`: `id`, `name`, `event_type`, prices, guest range, `inclusions`, `cover`, `supplier: { slug, name, logo_url, town }`, `team` (accepted credits of the album) | `422` |
+| POST | `/me/inquiries/{inquiry}/plan` | the customer who sent it, 10 a minute | none | `200 { data: { plan } }` (plan ULID); again: the same plan | `403` the inquiry came from somebody else's plan, `404`, `409` below |
+
+| Status | Code | When |
+|---|---|---|
+| 409 | `NOT_A_FULL_PACKAGE` | The inquiry is not about a full event package |
+| 409 | `ORGANIZER_UNAVAILABLE` | The business is not public, or has no active owner account |
+| 409 | `PLAN_HAS_ORGANIZER` | The plan already has another organizer |
+| 409 | `PLAN_MEMBERS_FULL`, `PLAN_LIMIT_REACHED` | No room in the plan, or for another plan |
+
+- `POST` / `PATCH /supplier/businesses/{supplier}/packages`: `full_event` (event type slug or null) and `album` (ULID of an album of the business, required with `full_event`). The answer has `full_event`, `album` and `missing`, a list of what the package needs to show in Full packages.
+- `GET /suppliers/{slug}`: each package has `id`, `full_event` (name or null) and `album` (ULID of a visible album, or null).
+- `POST /suppliers/{slug}/inquiries`: optional `package` (ULID) next to `interest`; both must name the same active package.
+- `GET /me/inquiries`: `full_package: { name, plan, can_start }` or null. The supplier's inquiries have `full_package: { name, plan }`; `plan` only while that member can open it.
+- `GET /me/event-plans?clients=1`: only events the caller's business runs for clients, the next event first. `meta.clients` counts them. Each plan has `organizer_name` and `next_task`.
+- Audit: `event_plan.organizer_added`. Tests: `FullPackagesApiTest`.
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.

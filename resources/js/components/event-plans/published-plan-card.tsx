@@ -37,9 +37,9 @@ export function PublishedPlanCard({ plan, level = 3 }: { plan: Card; level?: 2 |
   )
 }
 
-export function SkeletonPlans({ count = 8 }: { count?: number }) {
+export function SkeletonPlans({ count = 8, label = 'Loading event plans…' }: { count?: number; label?: string }) {
   return (
-    <Loading label="Loading event plans…" className={planGridClass}>
+    <Loading label={label} className={planGridClass}>
       {Array.from({ length: count }, (_, i) => <div key={i}><SkeletonImage className="rounded-xl" /><SkeletonText lines={3} className="mt-3 gap-1" /></div>)}
     </Loading>
   )

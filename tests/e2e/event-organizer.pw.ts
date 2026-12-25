@@ -167,3 +167,77 @@ test('E2E-20 (WP-6.2 to 6.7) event organizer: starter lists, event day, payments
   await page.getByRole('dialog').getByRole('button', { name: 'Use standard lists' }).click()
   await expect(page.getByText('The standard lists are back.')).toBeVisible()
 })
+
+// WP-8.2: an organizer offers a whole event, a customer compares it with their own plan, asks, and both run the event together.
+test('E2E-21 (WP-8.2) full event package: offer, compare with a plan, ask, start the event, client events', async ({ page }) => {
+  test.setTimeout(120_000)
+  const project = test.info().project.name
+  const organizer = `Sample Organizer ${project}`
+  const offer = `Complete wedding ${project}`
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), page.url()).toBeLessThanOrEqual(0)
+  await stubExternal(page)
+
+  await signIn(page, 'organizer')
+  await page.goto(`/supplier/whole-event-${project}/services`)
+  await page.getByRole('button', { name: 'Add package' }).click()
+  const form = page.getByRole('dialog', { name: 'Add package' })
+  await form.getByLabel('Package name').fill(offer)
+  await form.getByLabel('Does it cover a whole event?').selectOption('wedding')
+  await form.getByLabel('Album of an event like this').selectOption({ label: `Whole event ${project}` })
+  await form.getByLabel('Pricing method').selectOption('fixed')
+  await form.getByLabel('Price (₱)').fill('150,000')
+  await form.getByLabel("What's included (one item per line)").fill('Venue styling\nFood for 100 guests')
+  await form.getByRole('button', { name: 'Save package' }).click()
+  await expect(page.getByText('It shows in Full packages.')).toBeVisible()
+
+  // The customer starts a plan of their own first, with one cost.
+  await signIn(page, 'client')
+  await page.goto('/account/plans')
+  const made = await page.evaluate(async () => {
+    const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': token }
+    const plan = await (await fetch('/api/v1/me/event-plans', { method: 'POST', headers, body: JSON.stringify({ request_key: crypto.randomUUID(), title: 'Our wedding', event_type: 'wedding', location: 'kabankalan-city', checklist: 'empty' }) })).json()
+    await fetch(`/api/v1/me/event-plans/${plan.data.id}/budget-items`, { method: 'POST', headers, body: JSON.stringify({ name: 'Catering', planned_amount: '170000' }) })
+    return plan.data.id as string
+  })
+  await page.goto(`/account/plans/${made}/budget`)
+  await page.getByRole('button', { name: 'Compare with full packages' }).click()
+  await page.getByLabel('Package to compare').selectOption({ label: `${offer} by ${organizer}, ₱150,000` })
+  await expect(page.getByText('The package is ₱20,000 less than your own plan')).toBeVisible()
+  await page.getByRole('checkbox', { name: /Catering/ }).uncheck()
+  await expect(page.getByText('The package is ₱150,000 more than your own plan')).toBeVisible()
+  await fits()
+
+  // The package on its own page, and on the profile it opens.
+  await page.goto('/full-packages')
+  await fits()
+  await page.getByRole('link', { name: offer }).click()
+  const offers = page.getByRole('dialog', { name: 'Packages and services' })
+  await expect(offers.getByText('Covers the whole event: Wedding')).toBeVisible()
+  await fits()
+  await offers.getByRole('button', { name: `Send inquiry about ${offer}` }).click()
+  const inquiry = page.getByRole('dialog', { name: `Message ${organizer}` })
+  await expect(inquiry.getByLabel('Service or package (optional)')).toHaveValue(`package:${offer}`)
+  await inquiry.getByRole('checkbox').check()
+  await inquiry.getByRole('button', { name: 'Save and open Messenger' }).click()
+  await expect(page.getByRole('heading', { name: 'Your inquiry has been saved' })).toBeVisible()
+
+  await page.goto('/account/inquiries')
+  await page.getByRole('button', { name: 'Start the event' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Start the event' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Wedding with ${organizer}` })).toBeVisible()
+  const event = new URL(page.url()).pathname
+  await fits()
+
+  // The organizer finds it among their client events and can work in it.
+  await signIn(page, 'organizer')
+  await page.goto('/account/plans')
+  await page.getByRole('button', { name: 'Client events (1)' }).click()
+  await page.getByRole('link', { name: `Wedding with ${organizer}` }).click()
+  await expect(page).toHaveURL(new RegExp(event))
+  await page.goto(`${event}/checklist`)
+  await expect(page.getByText('Food for 100 guests')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add task' }).first()).toBeVisible()
+  // The customer's own plan stays private.
+  expect((await page.request.get(`/api/v1/me/event-plans/${made}`, own)).status()).toBe(404)
+})

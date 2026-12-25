@@ -17,6 +17,8 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { specsFor } from '@/lib/supplier/attribute-fields'
 import { attributesKey, getAttributes, type Specs } from '@/lib/supplier/attributes-api'
+import { albumsKey, getAlbums } from '@/lib/supplier/portfolio-api'
+import { listEventTypes, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount, packagePrice, servicePrice } from '@/lib/format/price'
 import {
   businessKey,
@@ -50,6 +52,8 @@ type ServiceForm = {
 type PackageForm = {
   category: string
   service: string
+  full_event: string
+  album: string
   name: string
   description: string
   price_type: PackageInput['price_type']
@@ -65,7 +69,7 @@ const emptyService: ServiceForm = {
   category: '', name: '', description: '', price_from: '', price_to: '', price_unit: '', specs: {},
 }
 const emptyPackage: PackageForm = {
-  category: '', service: '', name: '', description: '', price_type: 'starting_at',
+  category: '', service: '', full_event: '', album: '', name: '', description: '', price_type: 'starting_at',
   price_from: '', price_to: '', min_guests: '', max_guests: '', inclusions: '', specs: {},
 }
 
@@ -95,6 +99,9 @@ export function SupplierServicesPackagesPage() {
     queryFn: () => getAttributes(active!.id),
     enabled: !!active?.id,
   })
+  // For a package that covers a whole event (WP-8.2).
+  const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes })
+  const albums = useQuery({ queryKey: albumsKey(active?.id ?? ''), queryFn: () => getAlbums(active!.id), enabled: !!active?.id })
   const definitionsFor = (scope: 'service_attributes' | 'package_attributes', category: string) =>
     details.data?.find((item) => item.slug === category)?.[scope] ?? []
 
@@ -211,6 +218,8 @@ export function SupplierServicesPackagesPage() {
     startPackage(item, {
       category: item.category?.slug ?? '',
       service: item.service?.id ?? '',
+      full_event: item.full_event?.slug ?? '',
+      album: item.album?.id ?? '',
       name: item.name,
       description: item.description ?? '',
       price_type: item.price_type,
@@ -240,6 +249,8 @@ export function SupplierServicesPackagesPage() {
     packageSave.mutate({
       category: packageForm.category || null,
       service: packageForm.service || null,
+      full_event: packageForm.full_event || null,
+      album: (packageForm.full_event && packageForm.album) || null,
       name: packageForm.name.trim(),
       description: packageForm.description.trim() || null,
       price_type: packageForm.price_type,
@@ -324,6 +335,9 @@ export function SupplierServicesPackagesPage() {
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{packagePrice(item)}{item.category ? ` · ${item.category.name}` : ''}{item.service ? ` · ${item.service.name}` : ''}</p>
+                    {item.full_event && (
+                      <p className="mt-1 text-sm">Covers a whole event: {item.full_event.name}. <span className="text-muted-foreground">{item.missing.length === 0 ? 'It shows in Full packages.' : `To show in Full packages it still needs ${new Intl.ListFormat('en', { type: 'conjunction' }).format(item.missing)}.`}</span></p>
+                    )}
                     {item.min_guests || item.max_guests ? <p className="mt-1 text-xs text-muted-foreground">Guests: {item.min_guests ?? 'No minimum'}–{item.max_guests ?? 'No maximum'}</p> : null}
                     {item.description && <p className="mt-2 whitespace-pre-wrap text-sm">{item.description}</p>}
                     {item.inclusions.length > 0 ? <ul className="mt-2 list-inside list-disc text-sm text-muted-foreground">{item.inclusions.map((inclusion) => <li key={inclusion}>{inclusion}</li>)}</ul> : (
@@ -449,6 +463,28 @@ export function SupplierServicesPackagesPage() {
                 </select>
                 <p className="text-xs text-muted-foreground">Priced per head? Link the per-head service, so customers see “per head”.</p>
               </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className={fieldClass}>
+                <Label htmlFor="package-full-event">Does it cover a whole event?</Label>
+                <select id="package-full-event" className={selectClass} value={packageForm.full_event} onChange={(event) => setPackageForm({ ...packageForm, full_event: event.target.value })}>
+                  <option value="">No, only a part of it</option>
+                  {editingPackage?.full_event && !eventTypes.data?.some((item) => item.slug === editingPackage.full_event!.slug) && <option value={editingPackage.full_event.slug}>Yes, {editingPackage.full_event.name}</option>}
+                  {eventTypes.data?.map((item) => <option key={item.slug} value={item.slug}>Yes, {item.name}</option>)}
+                </select>
+              </div>
+              {packageForm.full_event && (
+                <div className={fieldClass}>
+                  <Label htmlFor="package-album">Album of an event like this</Label>
+                  <select id="package-album" required className={selectClass} value={packageForm.album} onChange={(event) => setPackageForm({ ...packageForm, album: event.target.value })}>
+                    <option value="">Choose an album</option>
+                    {albums.data?.map((item) => <option key={item.id} value={item.id}>{item.title}{item.visibility === 'hidden' ? ' (hidden)' : ''}</option>)}
+                  </select>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground sm:col-span-2">{packageForm.full_event
+                ? albums.data?.length === 0 ? 'You have no albums yet. Make one under Manage photos and credit the suppliers who worked with you.' : 'You are in charge of all suppliers, for your one price. Customers see the photos of this album and the suppliers it credits. We tell those suppliers.'
+                : 'Choose Yes when you organize everything and bring the suppliers. Verified businesses then also show in Full packages.'}</p>
             </div>
             <div className={fieldClass}>
               <Label htmlFor="package-description">Description (optional)</Label>

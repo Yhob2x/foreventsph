@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
@@ -219,6 +220,15 @@ export function SupplierInquiriesPage() {
                     <h4 className="text-sm font-medium">Message</h4>
                     <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{item.message || <span className="text-muted-foreground">No message. See the event details above.</span>}</p>
                   </div>
+
+                  {item.full_package && (
+                    <div className="mt-4 rounded-md bg-brand-subtle p-4 text-sm">
+                      <p className="font-semibold">Full event package: {item.full_package.name}</p>
+                      {item.full_package.plan
+                        ? <Button asChild className="mt-3 h-11"><Link href={`/account/plans/${item.full_package.plan}`}>Open the event</Link></Button>
+                        : <p className="mt-1">When you both agree, ask the customer to open Inquiries in their account and choose Start the event. Then you can run the event with them here.</p>}
+                    </div>
+                  )}
 
                   {item.status === 'closed' && item.outcome && (
                     <p className="mt-3 text-sm text-muted-foreground">Outcome: {OUTCOME_LABEL[item.outcome]}</p>

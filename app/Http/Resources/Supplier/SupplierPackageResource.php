@@ -12,7 +12,7 @@ class SupplierPackageResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        $this->loadMissing(['category', 'service']);
+        $this->loadMissing(['category', 'service', 'fullEventType', 'album', 'supplier']);
 
         return [
             'id' => $this->ulid,
@@ -26,6 +26,10 @@ class SupplierPackageResource extends JsonResource
                 'id' => $this->service->ulid,
                 'name' => $this->service->name,
             ],
+            'full_event' => $this->fullEventType === null ? null : ['slug' => $this->fullEventType->slug, 'name' => $this->fullEventType->name],
+            'album' => $this->album === null ? null : ['id' => $this->album->ulid, 'title' => $this->album->title],
+            // What a full event package still lacks for the Full packages page.
+            'missing' => $this->resource->missingForFullPackages(),
             'price_type' => $this->price_type->value,
             'price_from' => $this->price_from,
             'price_to' => $this->price_to,

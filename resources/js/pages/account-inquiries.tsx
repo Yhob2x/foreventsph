@@ -1,6 +1,7 @@
-import { Link } from '@inertiajs/react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Link, router } from '@inertiajs/react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { InquiryThread } from '@/components/inquiry-thread'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
@@ -10,8 +11,9 @@ import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { useSearchParams } from '@/hooks/use-search-params'
+import { eventPlanKeys } from '@/lib/event-plans'
 import type { MyInquiry } from '@/lib/public/my-inquiries'
-import { listMyInquiries, myInquiriesKey } from '@/lib/public/my-inquiries'
+import { listMyInquiries, myInquiriesKey, startOrganizerPlan } from '@/lib/public/my-inquiries'
 import { SkeletonRows, Updating } from '@/components/skeletons'
 
 // Never implies a booking or that the supplier wrote back (MASTER_BLUEPRINT §9.1.6): statuses are the supplier's own marks.
@@ -79,6 +81,37 @@ export function AccountInquiriesPage() {
   )
 }
 
+/** A full event package (WP-8.2): when both agree, the customer opens a shared plan with the organizer. */
+function FullPackage({ inquiry, name }: { inquiry: MyInquiry; name: string }) {
+  const client = useQueryClient()
+  const [asking, setAsking] = useState(false)
+  const start = useMutation({
+    mutationFn: () => startOrganizerPlan(inquiry.id),
+    onSuccess: (plan) => {
+      void client.invalidateQueries({ queryKey: myInquiriesKey })
+      void client.invalidateQueries({ queryKey: eventPlanKeys.mine })
+      router.visit(`/account/plans/${plan}`)
+    },
+  })
+  const offer = inquiry.full_package!
+  return (
+    <div className="mt-3 rounded-lg bg-muted p-4 text-sm sm:ml-16">
+      <p className="font-semibold">{offer.name}</p>
+      {offer.plan ? <Button asChild className="mt-3 h-11 px-5"><Link href={`/account/plans/${offer.plan}`}>Open the event</Link></Button>
+        : offer.can_start && <>
+          <p className="mt-1 text-muted-foreground">Agreed with {name}? Start the event to plan it together here. This is not a booking or a payment.</p>
+          <Button type="button" className="mt-3 h-11 px-5" disabled={start.isPending} onClick={() => setAsking(true)}>{start.isPending ? 'Starting…' : 'Start the event'}</Button>
+        </>}
+      {start.isError && <div className="mt-3"><FormAlert error={toApiError(start.error)} /></div>}
+      <ConfirmDialog
+        open={asking} isSafe title={`Start the event with ${name}?`} confirmLabel="Start the event" dismissLabel="Not yet"
+        description={`${name} will see and can change everything in this plan, also the guests, budget and documents. The plan stays yours, and you can remove them at any time under People.`}
+        onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); start.mutate() }}
+      />
+    </div>
+  )
+}
+
 function InquiryRow({ inquiry, openThread }: { inquiry: MyInquiry; openThread: boolean }) {
   const name = inquiry.supplier.name ?? 'Supplier'
   const eventDate = formatDate(inquiry.event_date)
@@ -101,6 +134,7 @@ function InquiryRow({ inquiry, openThread }: { inquiry: MyInquiry; openThread: b
       </div>
       <span className="shrink-0 rounded-full border border-border px-3 py-1 text-sm">{STATUS_LABEL[inquiry.status]}</span>
       </div>
+      {inquiry.full_package && (inquiry.full_package.plan || inquiry.full_package.can_start) && <FullPackage inquiry={inquiry} name={name} />}
       {inquiry.thread && <InquiryThread thread={{ side: 'customer', inquiry: inquiry.id }} summary={inquiry.thread} otherName={name} defaultOpen={openThread} />}
     </li>
   )

@@ -57,6 +57,18 @@ class SupplierInquiry extends Model
         return $this->belongsTo(User::class, 'customer_user_id');
     }
 
+    /** The plan it was sent from, or that was started from it. @return BelongsTo<EventPlan, $this> */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(EventPlan::class, 'event_plan_id');
+    }
+
+    /** The package the customer asked about. @return BelongsTo<SupplierPackage, $this> */
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(SupplierPackage::class, 'supplier_package_id')->withTrashed();
+    }
+
     /** @return HasMany<InquiryMessage, $this> */
     public function messages(): HasMany
     {

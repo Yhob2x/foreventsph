@@ -1,6 +1,7 @@
 import { CalendarDaysIcon, PlusIcon, ReceiptIcon, WalletIcon, WarningIcon } from 'dafyn'
 import { Link } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
+import { ComparePackages } from '@/components/planner/compare-packages'
 import { ItemDialog } from '@/components/planner/item-dialog'
 import { manilaToday } from '@/components/planner/event-form'
 import { budgetParts, OPEN_TILE, PAYMENT_LABEL, planDate } from '@/components/planner/plan-text'
@@ -118,6 +119,7 @@ function Payments({ plan, change }: PlanTabProps) {
 
 export function BudgetTab({ plan, canEdit, change }: PlanTabProps) {
   const [open, setOpen] = useState<PlanBudgetItem | 'new' | null>(null)
+  const [comparing, setComparing] = useState(false)
   const { budget } = plan
   const share = (amount: string | null) => { const percent = Math.round((Number(amount ?? 0) / Number(plan.budget_total ?? 0)) * 100); return Number.isFinite(percent) && percent > 0 ? ` (${percent}% of the budget)` : '' }
   const isEmpty = (item: PlanBudgetItem) => !item.planned_amount && !item.quoted_amount && !item.actual_amount && !item.paid_amount && !item.quote_notes && (item.payment_status ?? 'unpaid') === 'unpaid'
@@ -127,9 +129,12 @@ export function BudgetTab({ plan, canEdit, change }: PlanTabProps) {
 
   return (
     <div>
-      <TabHeader title="Budget" text="Your own amounts in Philippine pesos. Suppliers do not see them.">
+      <TabHeader title="Budget" text={plan.organizer_name ? `Amounts in Philippine pesos. ${plan.organizer_name} organizes this event and sees them too; other suppliers do not.` : 'Your own amounts in Philippine pesos. Suppliers do not see them.'}>
+        {/* An event that already has an organizer has nothing to compare. */}
+        {!plan.organizer_name && <Button type="button" variant="outline" size="lg" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>{comparing ? 'Close comparison' : 'Compare with full packages'}</Button>}
         {canEdit && <Button type="button" size="lg" onClick={() => setOpen('new')}><PlusIcon aria-hidden="true" /> Add item</Button>}
       </TabHeader>
+      {comparing && !plan.organizer_name && <ComparePackages plan={plan} />}
       <div className="mt-6 rounded-lg border border-border p-4 sm:p-6">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-5">
         <Total label="Total budget" value={plan.budget_total} />

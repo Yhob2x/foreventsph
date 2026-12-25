@@ -35,11 +35,11 @@ vi.mock('@/lib/supplier/attributes-api', async (importOriginal) => {
 })
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
-  return { ...actual, listCategories: vi.fn(async () => []), listEventTypes: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
+  return { ...actual, listCategories: vi.fn(async () => []), listEventTypes: vi.fn(async () => [{ slug: 'wedding', name: 'Wedding' }]), listLocations: vi.fn(async () => []) }
 })
 vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
-  return { ...actual, getPortfolio: vi.fn(async () => []) }
+  return { ...actual, getPortfolio: vi.fn(async () => []), getAlbums: vi.fn(async () => []) }
 })
 
 const auth = vi.mocked(authApi)
@@ -104,6 +104,7 @@ beforeEach(() => {
     description: null,
     category: { slug: 'photography', name: 'Photography' },
     service: null,
+    full_event: null, album: null, missing: [],
     price_type: 'on_request',
     price_from: null,
     price_to: null,
@@ -192,7 +193,7 @@ describe('supplier services and packages', () => {
     const user = userEvent.setup()
     const saved = {
       id: '01jpackage000000000000000003', name: 'Big day', description: null, category: { slug: 'photography', name: 'Photography' }, service: null,
-      price_type: 'on_request' as const, price_from: null, price_to: null, min_guests: null, max_guests: 120, inclusions: ['Coverage'], specs: null,
+      full_event: null, album: null, missing: [], price_type: 'on_request' as const, price_from: null, price_to: null, min_guests: null, max_guests: 120, inclusions: ['Coverage'], specs: null,
       is_active: true, sort_order: 0, created_at: null, updated_at: null,
     }
     supplier.getPackages.mockResolvedValue([saved])
@@ -231,6 +232,8 @@ describe('supplier services and packages', () => {
     await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, {
       category: 'photography',
       service: null,
+      full_event: null,
+      album: null,
       name: 'Wedding package',
       description: null,
       price_type: 'on_request',
@@ -246,7 +249,7 @@ describe('supplier services and packages', () => {
     const user = userEvent.setup()
     supplier.getPackages.mockResolvedValue([{
       id: '01jpackage000000000000000002', name: 'Gold', description: null, category: { slug: 'photography', name: 'Photography' }, service: null,
-      price_type: 'fixed', price_from: '50000.00', price_to: null, min_guests: null, max_guests: null, inclusions: [], specs: null,
+      full_event: null, album: null, missing: [], price_type: 'fixed', price_from: '50000.00', price_to: null, min_guests: null, max_guests: null, inclusions: [], specs: null,
       is_active: true, sort_order: 0, created_at: null, updated_at: null,
     }])
     renderRoute('/supplier/test-supplier/services')

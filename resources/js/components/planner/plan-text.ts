@@ -55,7 +55,7 @@ export const certainty = (date: PlanMilestone) => date.is_confirmed ? 'Confirmed
 const LIST_NOUN: Record<string, string> = { tasks: 'the task', 'budget-items': 'the budget item', milestones: 'the date', 'run-sheet': 'the event day entry', payments: 'the payment', documents: 'the document', inspirations: 'the idea' }
 const ACTIVITY: Record<string, string> = {
   'plan.created': 'made this plan', 'plan.copied': 'copied the shared plan', 'plan.updated': 'changed the plan details', 'plan.date_changed': 'changed the event date',
-  'members.invited': 'invited someone', 'members.joined': 'joined the plan', 'members.left': 'left the plan', 'members.removed': 'removed someone from the plan',
+  'members.invited': 'invited someone', 'members.joined': 'joined the plan', 'members.organizer_added': 'started the event with', 'members.left': 'left the plan', 'members.removed': 'removed someone from the plan',
   'members.invite_cancelled': 'cancelled an invite', 'members.role_changed': 'changed what someone may do',
   'publication.submitted': 'sent the plan for review', 'publication.public': 'made the plan public', 'publication.unlisted': 'shared the plan by link', 'publication.unpublished': 'stopped sharing the plan',
   'guests.added': 'added guests', 'guests.removed': 'removed guests', 'guests.imported': 'imported guests', 'guests.cleared': 'deleted the guest list',

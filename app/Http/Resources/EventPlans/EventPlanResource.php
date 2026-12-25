@@ -39,7 +39,7 @@ use Illuminate\Support\Collection;
 class EventPlanResource extends JsonResource
 {
     public const WITH = [
-        'eventType', 'location', 'owner', 'members.user', 'tasks.supplierCategory', 'tasks.assignee', 'budgetItems.supplierCategory',
+        'eventType', 'location', 'owner', 'organizer', 'members.user', 'tasks.supplierCategory', 'tasks.assignee', 'budgetItems.supplierCategory',
         'milestones', 'runSheetItems', 'payments', 'documents.uploader', 'planSuppliers.supplierCategory', 'inspirations.supplierCategory', 'template', 'sourceTemplate',
     ];
 
@@ -126,7 +126,7 @@ class EventPlanResource extends JsonResource
     }
 
     /**
-     * What a plan card shows. Needs eventType, location, owner, members, tasks and template.
+     * What a plan card shows. Needs eventType, location, owner, organizer, members, tasks and template.
      *
      * @return array<string, mixed>
      */
@@ -134,12 +134,15 @@ class EventPlanResource extends JsonResource
     {
         $done = $plan->tasks->whereNotNull('completed_at')->count();
         $total = $plan->tasks->count();
+        $next = $plan->tasks->whereNull('completed_at')->whereNotNull('due_date')->sortBy('due_date')->first();
 
         return [
             'id' => $plan->ulid,
             'title' => $plan->title,
             'role' => $role->value,
             'owner_name' => $plan->owner?->name,
+            'organizer_name' => $plan->organizer?->name,
+            'next_task' => $next === null ? null : ['title' => $next->title, 'due_date' => $next->due_date->toDateString()],
             'event_type' => ['slug' => $plan->eventType->slug, 'name' => $plan->eventType->name],
             'theme' => $plan->theme,
             'colors' => $plan->colors ?? [],

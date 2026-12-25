@@ -82,11 +82,21 @@ $rival = $supplier([
 ], true);
 // WP-2.17: the crediting businesses' photos come before Sample Studio's, so its photo stays first in the feed (E2E-06).
 $crediters = [];
+$organizers = [];
 foreach (['desktop', 'phone'] as $project) {
     $crediters[$project] = $supplier(['slug' => "collab-{$project}", 'name' => $project === 'desktop' ? 'Sample Events Desktop' : 'Sample Events Phone', 'facebook_url' => "https://www.facebook.com/example.collab.{$project}"], true);
     foreach ([0, 1] as $n) {
         $photo($crediters[$project], $n);
     }
+}
+foreach (['desktop', 'phone'] as $project) {
+    $organizers[$project] = $supplier(['slug' => "whole-event-{$project}", 'name' => "Sample Organizer {$project}", 'facebook_url' => "https://www.facebook.com/example.organizer.{$project}", 'verification_status' => 'verified'], true);
+    // Not photographers: they must not take a place in the event requests of other tests.
+    $organizers[$project]->categories()->sync([SupplierCategory::where('slug', 'event-coordinators')->value('id') => ['is_primary' => true, 'sort_order' => 0]]);
+    $photo($organizers[$project], 0);
+    $album = $organizers[$project]->portfolioAlbums()->make()->forceFill(['title' => "Whole event {$project}", 'visibility' => 'visible']);
+    $album->save();
+    $organizers[$project]->portfolioItems()->update(['portfolio_album_id' => $album->id]);
 }
 foreach ([0, 1, 2] as $n) {
     $photo($draft, $n);
@@ -137,6 +147,10 @@ foreach (['desktop', 'phone'] as $project) {
     // WP-2.17: a published business that credits Rival Studio on an event album; one per project.
     $users["crediter-{$project}"] = $user("crediter-{$project}@example.test", "Test Crediter {$project}", 'supplier');
     $crediters[$project]->members()->attach($users["crediter-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+    // E2E-21: a verified organizer with one album of a whole event, and their client.
+    $users["organizer-{$project}"] = $user("organizer-{$project}@example.test", "Test Organizer {$project}", 'supplier');
+    $users["client-{$project}"] = $user("client-{$project}@example.test", "Test Client {$project}", 'customer');
+    $organizers[$project]->members()->attach($users["organizer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
     // E2E-19: one person plans and publishes, one helps, one copies the published plan.
     foreach (['planner' => 'Test Planner', 'helper' => 'Test Helper', 'copier' => 'Test Copier'] as $role => $name) {
         $users["{$role}-{$project}"] = $user("{$role}-{$project}@example.test", $name, 'customer');

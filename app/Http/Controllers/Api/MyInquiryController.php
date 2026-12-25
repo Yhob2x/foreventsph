@@ -9,6 +9,7 @@ use App\Http\Requests\StoreInquiryMessageRequest;
 use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
+use App\Services\EventPlans\OrganizerPlanService;
 use App\Services\Inquiries\InquiryMessageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class MyInquiryController extends Controller
             ->where('customer_user_id', $request->user()->id)
             ->when($filters['inquiry'] ?? null, fn ($q, string $ulid) => $q->where('ulid', $ulid))
             ->withThread(InquiryMessageSender::Customer)
-            ->with(['eventType', 'supplier' => fn ($q) => $q->withTrashed()->with('logo')])
+            ->with(['eventType', 'package', 'plan', 'supplier' => fn ($q) => $q->withTrashed()->with('logo')])
             ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate(20);
 
@@ -51,6 +52,12 @@ class MyInquiryController extends Controller
                     'created_at' => $inquiry->created_at?->toIso8601String(),
                     'status' => $this->status($inquiry),
                     'thread' => $inquiry->threadSummary(),
+                    // A full event package (WP-8.2): the customer can start the event with its organizer, once.
+                    'full_package' => $inquiry->package?->full_event_type_id === null ? null : [
+                        'name' => $inquiry->package->name,
+                        'plan' => $started = $inquiry->plan?->organizer_supplier_id === $inquiry->supplier_id ? $inquiry->plan->ulid : null,
+                        'can_start' => $started === null && $public && ! $inquiry->is_spam_flagged && ($inquiry->plan === null || $inquiry->plan->owner_user_id === $inquiry->customer_user_id),
+                    ],
                 ];
             })->values(),
             'meta' => [
@@ -60,6 +67,12 @@ class MyInquiryController extends Controller
                 'total' => $page->total(),
             ],
         ]);
+    }
+
+    /** "Start the event" (WP-8.2): the customer lets the organizer of a full event package manage a plan of theirs. */
+    public function startPlan(Request $request, string $inquiry, OrganizerPlanService $organizers): JsonResponse
+    {
+        return response()->json(['data' => ['plan' => $organizers->start($this->own($request, $inquiry), $request->user())->ulid]]);
     }
 
     /** Messages with the supplier inside one inquiry (WP-2.6), newest first. */

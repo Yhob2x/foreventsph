@@ -3,14 +3,18 @@
 namespace App\Services\Suppliers;
 
 use App\Enums\CategoryAttributeScope;
+use App\Enums\CollaboratorStatus;
 use App\Enums\PackagePriceType;
 use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
+use App\Models\EventType;
+use App\Models\PortfolioAlbumCollaborator;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierPackage;
 use App\Models\SupplierService;
 use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\OfferingSpecs;
 use Illuminate\Support\Facades\DB;
@@ -109,7 +113,7 @@ final class SupplierOfferingService
             [$categoryId, $serviceId] = $this->resolvePackageLinks($supplier, $data);
 
             $package = new SupplierPackage;
-            $package->fill([
+            $package->fill($this->fullEvent($supplier, $data) + [
                 'supplier_category_id' => $categoryId,
                 'supplier_service_id' => $serviceId,
                 'name' => $data['name'],
@@ -126,6 +130,7 @@ final class SupplierOfferingService
             ]);
             $package->supplier()->associate($supplier);
             $package->save();
+            $this->tellCredited($supplier, $package);
 
             $this->refreshMinimumPackagePrice($supplier);
             $this->audit->record('supplier.package.created', $user, $package, changes: [
@@ -160,10 +165,18 @@ final class SupplierOfferingService
             }
             $data = $this->withSpecs(CategoryAttributeScope::Package, $data, $package->supplier_category_id);
 
+            if (array_key_exists('full_event', $data)) {
+                $data = $this->fullEvent($supplier, $data, $package) + $data;
+            }
+            unset($data['full_event'], $data['album']);
+
             $package->fill($data);
             $changed = array_keys($package->getDirty());
             if ($changed !== []) {
                 $package->save();
+                if ($package->wasChanged('portfolio_album_id')) {
+                    $this->tellCredited($supplier, $package);
+                }
                 $this->refreshMinimumPackagePrice($supplier);
                 $this->audit->record('supplier.package.updated', $user, $package, changes: ['fields' => $changed]);
                 $this->refreshCompleteness($supplier);
@@ -255,6 +268,35 @@ final class SupplierOfferingService
         }
 
         return [$category?->id, $service?->id];
+    }
+
+    /**
+     * The columns of a full event package (WP-8.2). An event type or album it already has may stay after it was closed.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{full_event_type_id: ?int, portfolio_album_id: ?int}
+     */
+    private function fullEvent(Supplier $supplier, array $data, ?SupplierPackage $current = null): array
+    {
+        if (blank($data['full_event'] ?? null)) {
+            return ['full_event_type_id' => null, 'portfolio_album_id' => null];
+        }
+        $event = EventType::query()->where('slug', $data['full_event'])
+            ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $current?->full_event_type_id))->value('id')
+            ?? throw ValidationException::withMessages(['full_event' => 'Choose an available event type.']);
+        $album = $supplier->portfolioAlbums()->where('ulid', $data['album'])->value('id')
+            ?? throw ValidationException::withMessages(['album' => 'Choose an album of this business.']);
+
+        return ['full_event_type_id' => $event, 'portfolio_album_id' => $album];
+    }
+
+    /** Their credit now shows next to something for sale, so they must know and can leave it. */
+    private function tellCredited(Supplier $supplier, SupplierPackage $package): void
+    {
+        $package->unsetRelation('album');
+        $package->album?->collaborators()->where('status', CollaboratorStatus::Accepted)->with('supplier')->get()
+            ->each(fn (PortfolioAlbumCollaborator $credit) => InAppNotice::toSupplier($credit->supplier, 'collaboration.in_full_package', 'Your credit shows in a full package',
+                "{$supplier->name} uses “{$package->album->title}”, which credits you, in the package “{$package->name}”. You can leave the credit if you do not want this.", 'portfolio'));
     }
 
     private function refreshMinimumPackagePrice(Supplier $supplier): void

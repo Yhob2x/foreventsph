@@ -33,6 +33,9 @@ const planSummarySchema = z.object({
   title: z.string(),
   role: z.enum(['owner', ...memberRoles]),
   owner_name: z.string().nullable(),
+  /** The business that runs this event for its owner (WP-8.2). */
+  organizer_name: z.string().nullable(),
+  next_task: z.object({ title: z.string(), due_date: z.string() }).nullable(),
   event_type: named,
   theme: z.string().nullable(),
   colors: z.array(z.string()),
@@ -208,7 +211,7 @@ const guestSchema = z.object({
 const guestIndexSchema = z.object({ data: z.array(guestSchema), meta: meta.extend({ per_page: z.number(), max: z.number() }), groups: z.array(z.string()) })
 /** `cover` is the first public photo in the plan. */
 const planCardSchema = planSummarySchema.extend({ cover: photoSchema.nullable() })
-const planIndexSchema = z.object({ data: z.array(planCardSchema), meta: meta.extend({ max: z.number() }) })
+const planIndexSchema = z.object({ data: z.array(planCardSchema), meta: meta.extend({ max: z.number(), /** Events this account runs for clients. */ clients: z.number() }) })
 
 const publicationSchema = z.object({
   state: publicationState,
@@ -333,7 +336,7 @@ export type PublishedPlanFilters = { q?: string; event_type?: string; location?:
 
 export const eventPlanKeys = {
   mine: ['me', 'event-plans'] as const,
-  list: (page: number) => ['me', 'event-plans', 'list', page] as const,
+  list: (page: number, clients = false) => ['me', 'event-plans', 'list', page, clients] as const,
   plan: (id: string) => ['me', 'event-plans', 'plan', id] as const,
   publication: (id: string) => ['me', 'event-plans', 'plan', id, 'publication'] as const,
   /** Under the plan's key, so a changed plan also gets fresh suggestions. */
@@ -358,7 +361,7 @@ async function call<T extends z.ZodType>(schema: T, method: 'get' | 'post' | 'pa
 const plan = async (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, data?: unknown, timeout?: number): Promise<Plan> => (await call(wrapped(planSchema), method, `/me/event-plans${path}`, data, undefined, timeout)).data
 const at = (...parts: string[]) => parts.map(part => `/${encodeURIComponent(part)}`).join('')
 
-export const listMyPlans = (page = 1) => call(planIndexSchema, 'get', '/me/event-plans', undefined, { page })
+export const listMyPlans = (page = 1, clients = false) => call(planIndexSchema, 'get', '/me/event-plans', undefined, { page, ...(clients ? { clients: 1 } : {}) })
 export const getPlan = (id: string) => plan('get', at(id))
 /** The same request_key always answers with the same plan, so a retry never makes a second one. */
 export const createPlan = (input: { request_key: string; title: string; event_type: string } & Partial<PlanDetails & PlanStart>) => plan('post', '', input)

@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDaysIcon, CheckIcon, ClipboardListIcon, ImageIcon, StoreFrontIcon, UsersIcon, WalletIcon } from 'dafyn'
+import { CalendarDaysIcon, CheckIcon, ClipboardListIcon, CrownPartyIcon, ImageIcon, StoreFrontIcon, UsersIcon, WalletIcon } from 'dafyn'
 import { CalendarPage, PlanCover } from '@/components/event-plans/plan-cover'
 import { planGridClass, PublishedPlanCard } from '@/components/event-plans/published-plan-card'
 import { Progress } from '@/components/planner/tab-header'
@@ -14,6 +14,11 @@ const STEPS = [
   ['Start with a name', 'Give your plan a name and choose the event type. Add the date, town, guests and budget now or later.'],
   ['Work through the checklist', 'Your plan starts with a checklist, a timeline and budget lines. Change, add or remove anything.'],
   ['Find and compare suppliers', 'Add suppliers that serve your town, keep private notes and send inquiries from your plan.'],
+]
+const WAYS = [
+  { icon: ClipboardListIcon, title: 'Plan it yourself', text: 'You choose each supplier and keep track of everything in one plan.', href: '/account/plans/new', label: 'Make a plan' },
+  { icon: CrownPartyIcon, title: 'Hire one organizer', text: 'One organizer brings all suppliers and takes care of the details, for one price.', href: '/full-packages', label: 'See full packages' },
+  { icon: StoreFrontIcon, title: 'Ask several suppliers', text: 'Describe your event once. Suppliers that fit send you proposals.', href: '/account/event-requests/new', label: 'Send a request' },
 ]
 const PARTS = [
   { icon: ClipboardListIcon, title: 'Checklist', text: 'Tasks by group, with dates that follow your event date.' },
@@ -71,6 +76,21 @@ export function EventPlannerPage() {
       </div>
       <ExamplePlan />
       </div>
+
+      <section aria-labelledby="ways" className="mt-16 border-t border-border pt-10">
+        <h2 id="ways" className="text-2xl font-semibold tracking-tight">Three ways to your event</h2>
+        <p className="mt-1 text-muted-foreground">Not sure? Start your own plan, then compare it with a full package in Budget.</p>
+        <ul className="mt-6 grid gap-5 md:grid-cols-3">
+          {WAYS.map(({ icon: Icon, title, text, href, label }) => (
+            <li key={title} className="relative flex flex-col rounded-lg border border-border p-5 transition-colors duration-150 hover:border-foreground/30">
+              <Icon aria-hidden="true" className="size-8 text-brand-strong" />
+              <h3 className="mt-3 text-lg font-semibold">{title}</h3>
+              <p className="mt-1 mb-3 text-muted-foreground">{text}</p>
+              <Link href={href} className="mt-auto inline-flex min-h-11 items-center font-semibold text-brand-strong underline-offset-4 after:absolute after:inset-0 after:rounded-lg hover:underline">{label}</Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section aria-labelledby="steps" className="mt-16 border-t border-border pt-10">
         <h2 id="steps" className="text-2xl font-semibold tracking-tight">How it works</h2>

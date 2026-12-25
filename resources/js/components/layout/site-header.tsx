@@ -313,6 +313,7 @@ export function SiteHeader() {
           {/* Explore is Home since WP-2.2b; phones use the search icon, which keeps the bar inside 360 px. */}
           <Link href="/" onClick={startOver} aria-current={home ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>
           <Link href="/event-planner" aria-current={['/event-planner', '/event-plans'].some((path) => pathname.startsWith(path)) ? 'page' : undefined} className={`hidden whitespace-nowrap ${isSupplier ? 'lg:inline-flex' : 'sm:inline-flex'} ${navLink}`}>Event planner</Link>
+          <Link href="/full-packages" aria-current={pathname === '/full-packages' ? 'page' : undefined} className={`hidden whitespace-nowrap xl:inline-flex ${navLink}`}>Full packages</Link>
           {/* Below lg the bar has room for one of the two: the planner, which is for customers, or About. */}
           <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`hidden ${isSupplier ? 'sm:inline-flex' : 'lg:inline-flex'} ${navLink}`}>About</Link>
         </nav>
@@ -346,6 +347,7 @@ export function SiteHeader() {
                 <Link href="/sign-in" className={menuItem}>Sign in</Link>
                 <Link href="/supplier/register" className={`${menuItem} min-[360px]:hidden`}>For suppliers</Link>
                 <Link href="/event-planner" className={menuItem}>Event planner</Link>
+                <Link href="/full-packages" className={menuItem}>Full packages</Link>
                 <Link href="/about" className={menuItem}>About foreventsPh</Link>
                 <Link href="/contact" className={menuItem}>Contact</Link>
               </HeaderMenu>

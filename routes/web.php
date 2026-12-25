@@ -34,6 +34,7 @@ Route::get('/locations/{location:slug}', [PageController::class, 'location'])->n
 Route::get('/suppliers/{supplier:slug}', [PageController::class, 'supplier'])->name('suppliers.show')->missing(PageController::movedSupplier(...));
 Route::get('/about', [PageController::class, 'about'])->name('about');
 // Event planner (WP-6.1): what it does, and the plans other people published.
+Route::get('/full-packages', [PageController::class, 'fullPackages'])->name('full-packages');
 Route::get('/event-planner', [PageController::class, 'eventPlanner'])->name('event-planner');
 Route::get('/event-plans', [PageController::class, 'eventPlans'])->name('event-plans.index');
 Route::get('/event-plans/{slug}', [PageController::class, 'eventPlan'])->name('event-plans.show');

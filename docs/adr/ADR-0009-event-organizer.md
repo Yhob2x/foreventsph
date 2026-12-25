@@ -20,21 +20,19 @@ The owner asked to grow the event planner into a complete event organizer: every
 6. **Roles:** owner, administrator ("Can manage"), editor, viewer. An administrator edits everything and looks after editors and viewers. Only the owner makes or removes an administrator, publishes, or deletes the plan. Site admins have no way into a private plan.
 7. **Starter lists** can be changed per event type by people with `taxonomy.manage`. The standard lists stay in `EventPlanStarter`; a row in `event_plan_starters` replaces them. Existing plans do not change.
 
-## Professional organizers (design only, nothing built)
+## Professional organizers (built in WP-8.2, owner approved 2026-12-25)
 
-A professional organizer is a person or business that plans events for clients. The present model already carries most of it:
+The owner approved full event packages: one organizer in charge of the whole event, for one price. The design and its rules are in `docs/superpowers/specs/2026-12-25-full-event-packages-design.md` and BR-366 to BR-372. It reuses what exists:
 
-- **A client event is an ordinary event plan.** The organizer creates it and invites the client, or the client creates it and invites the organizer as an administrator. No second kind of plan is needed.
-- **An organizer business is a supplier** in an event-planning category, with the profile, team, packages, reviews and leads that exist today.
-- What would be new: a link from a plan to the organizer's business (nullable `event_plans.supplier_id`), handing ownership to the client, a list of client events with their next dates, and rules for what remains visible to the organizer after the event.
-
-Do not add columns or roles for this before the owner approves it (CLAUDE.md rule 8).
+- **A client event is an ordinary event plan** that the client owns. The client starts it from their inquiry, and the owner of the organizer's business becomes its administrator.
+- **An organizer business is a supplier** of any category. Its offer is an ordinary package that names the event it covers and one of its albums.
+- **New columns:** `supplier_packages.full_event_type_id`, `supplier_packages.portfolio_album_id` and `event_plans.organizer_supplier_id`. No new role.
+- The organizer keeps access after the event until the client removes them, like every other member.
 
 ## Waits for the owner
 
 - **An open board of opportunities** where suppliers browse and apply. It conflicts with accepted rules: at most five suppliers per category (OD-15), fair lead rotation (BR-155, BR-160), and the consent text, which names *matched* suppliers. Requests keep going through matching until the owner changes those rules.
 - **How long guest lists and documents stay after the event** (part of OD-11). Until then they stay as long as the plan does.
-- **Professional organizers**, as designed above.
 
 ## Consequences
 

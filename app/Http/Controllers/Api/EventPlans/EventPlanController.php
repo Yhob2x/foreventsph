@@ -14,6 +14,7 @@ use App\Services\EventPlans\EventPlanPublicationService;
 use App\Services\EventPlans\EventPlanService;
 use App\Services\EventPlans\EventPlanSnapshot;
 use App\Services\EventPlans\PlanRecommendationService;
+use App\Support\LocalDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -31,8 +32,14 @@ class EventPlanController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $page = EventPlan::query()->visibleTo($user)->with(['eventType', 'location', 'owner', 'members', 'tasks', 'template', 'inspirations'])
-            ->orderByDesc('updated_at')->orderByDesc('id')->paginate(20);
+        $forClients = (bool) ($request->validate(['clients' => ['sometimes', 'boolean']])['clients'] ?? false);
+        $clients = EventPlan::query()->visibleTo($user)->forClientsOf($user);
+        $page = EventPlan::query()->visibleTo($user)->with(['eventType', 'location', 'owner', 'organizer', 'members', 'tasks', 'template', 'inspirations'])
+            // Client events can be asked for alone, the next event first: coming, without a date, past.
+            ->when($forClients,
+                fn ($q) => $q->forClientsOf($user)->orderByRaw('CASE WHEN event_date >= ? THEN 0 WHEN event_date IS NULL THEN 1 ELSE 2 END', [LocalDate::today()])->orderBy('event_date'),
+                fn ($q) => $q->orderByDesc('updated_at'))
+            ->orderByDesc('id')->paginate(20);
 
         $photos = EventPlanSnapshot::photos($page->getCollection()->flatMap->inspirations->pluck('portfolio_item_id')->filter()->unique()->all());
 
@@ -41,7 +48,7 @@ class EventPlanController extends Controller
             'data' => $page->getCollection()->map(fn (EventPlan $plan) => EventPlanResource::summary($plan, $plan->roleOf($user)) + [
                 'cover' => $plan->inspirations->map(fn (EventPlanInspiration $entry) => $photos->get($entry->portfolio_item_id))->first(fn (?array $photo) => $photo !== null),
             ])->all(),
-            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(), 'max' => EventPlanService::MAX_PLANS],
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(), 'max' => EventPlanService::MAX_PLANS, 'clients' => $clients->count()],
         ]);
     }
 

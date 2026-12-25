@@ -23,7 +23,7 @@ vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({
 }))
 
 const customer = createMe({ roles: ['customer'], suppliers: [] })
-const page = (data = [createPlanSummary()], meta = {}) => ({ data, meta: { current_page: 1, last_page: 1, total: data.length, max: 20, ...meta } })
+const page = (data = [createPlanSummary()], meta = {}) => ({ data, meta: { current_page: 1, last_page: 1, total: data.length, max: 20, clients: 0, ...meta } })
 
 beforeEach(() => {
   vi.clearAllMocks()

@@ -320,12 +320,20 @@
 | BR-363 | A person sees in a plan only the proposals to their own event requests. The supplier does not learn that a request belongs to a plan. | [C] | Service | 6 |
 | BR-364 | An administrator of a plan invites, changes and removes editors and viewers. Only the owner makes or removes administrators, publishes and deletes. | [C] | Policy, service | 6 |
 | BR-365 | A change to starter lists reaches new plans only. | [R] | Service | 6 |
+| BR-366 | A package can cover a whole event. It then names the event type and one album of the same business. Any business may offer one. | [C] owner 2026-12-25 | Service | 8 |
+| BR-367 | Full packages lists only active packages of public, verified businesses with a visible album that has a public photo. Newest first, at most two of one business before everybody else's. Paid plans do not count. | [C] | Query | 8 |
+| BR-368 | A full package shows the organizer's own price, never the prices of the suppliers in it. The suppliers shown are the accepted credits of the album; they are told when it is used, and can leave the credit. | [C] | Service, UI | 8 |
+| BR-369 | Only the customer who sent an inquiry about a full package starts the event from it, after reading that the organizer sees and changes everything in the plan. An inquiry sent from a plan uses that plan, and only its owner can let the organizer in. | [C] | Service | 8 |
+| BR-370 | The customer owns the plan. The owner of the organizer's business is an administrator of it until the customer removes them or they leave. A plan has one organizer. | [C] | Service | 8 |
+| BR-371 | Starting an event is not a booking or a payment, and the page says so. | [C] | UI | 8 |
+| BR-372 | Comparing a plan with full packages changes and sends nothing. Without a stated price it shows no total. | [C] owner 2026-12-25 | UI | 8 |
 
 ---
 
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.4.0 | 2026-12-25 | BR-366 to BR-372 full event packages (owner request, WP-8.2) |
 | 0.3.1 | 2026-12-25 | BR-031, BR-136, BR-153, BR-275 changed and BR-175 added (fixes from the independent audit) |
 | 0.3.0 | 2026-12-25 | BR-360 to BR-365 event organizer (owner request, ADR-0009) |
 | 0.2.0 | 2026-12-25 | §20 event planner (owner request, ADR-0008) |

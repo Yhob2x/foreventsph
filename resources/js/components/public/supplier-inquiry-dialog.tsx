@@ -56,8 +56,8 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
   const me = account?.roles.includes('customer') ? account : null
   // A package and a service can share a name ("Wedding"): each keeps its own option, keyed by kind.
   const offers = [
-    ...supplier.packages.map((item) => ({ key: `package:${item.name}`, kind: 'package', name: item.name, price: `${packagePrice(item)}${perHead(supplier.presentation, item)}` })),
-    ...supplier.services.map((item) => ({ key: `service:${item.name}`, kind: 'service', name: item.name, price: servicePrice(item) })),
+    ...supplier.packages.map((item) => ({ key: `package:${item.name}`, id: item.id, kind: 'package', name: item.name, price: `${packagePrice(item)}${perHead(supplier.presentation, item)}` })),
+    ...supplier.services.map((item) => ({ key: `service:${item.name}`, id: undefined, kind: 'service', name: item.name, price: servicePrice(item) })),
   ]
     .filter((item, index, all) => all.findIndex((other) => other.key === item.key) === index)
     .map((item, _, all) => ({ ...item, clash: all.some((other) => other.name === item.name && other.kind !== item.kind) }))
@@ -100,7 +100,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
         ...(value('location') ? { location: value('location') } : {}),
         ...(value('guest_count') ? { guest_count: Number(value('guest_count')) } : {}),
         ...(value('budget') ? { budget: Number(value('budget')) } : {}),
-        ...(picked ? { interest: picked.name } : {}),
+        ...(picked ? { interest: picked.name, ...(picked.id ? { package: picked.id } : {}) } : {}),
         ...(value('message') ? { message: value('message') } : {}),
         ...(plan && me ? { event_plan: plan.id } : {}),
         consent: true,
@@ -223,6 +223,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
             }}
             className="mt-6 grid gap-4">
             <p className="text-sm text-muted-foreground">Only your name is required. The more you share, the better the reply.</p>
+            {!account && supplier.packages.some((item) => item.full_event && interest === `package:${item.name}`) && <p className="rounded-lg bg-brand-subtle p-3 text-sm">Sign in before you send this if you want to run the event with this organizer in a shared plan here.</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>Your name *
                 <input name="contact_name" required minLength={2} maxLength={150} autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />

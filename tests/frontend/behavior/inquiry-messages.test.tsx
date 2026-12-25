@@ -30,7 +30,7 @@ const listMessages = vi.mocked(messagesApi.listInquiryMessages)
 const send = vi.mocked(messagesApi.sendInquiryMessage)
 const message = (id: string, from: InquiryMessage['from'], body: string | null): InquiryMessage => ({ id, from, body, removed: body === null, created_at: '2026-12-22T10:00:00+08:00' })
 const page = (data: InquiryMessage[], meta: Partial<InquiryMessagePage['meta']> = {}): InquiryMessagePage => ({ data, meta: { current_page: 1, last_page: 1, per_page: 30, total: data.length, can_send: true, ...meta } })
-const row = (thread: MyInquiry['thread'], id = 'inq1'): MyInquiry => ({ id, supplier: { name: 'Bloom Studio', slug: 'bloom-studio', logo_url: null }, event_type: 'Wedding', event_date: null, created_at: '2026-12-20T08:00:00+08:00', status: 'sent', thread })
+const row = (thread: MyInquiry['thread'], id = 'inq1'): MyInquiry => ({ id, supplier: { name: 'Bloom Studio', slug: 'bloom-studio', logo_url: null }, event_type: 'Wedding', event_date: null, created_at: '2026-12-20T08:00:00+08:00', status: 'sent', thread, full_package: null })
 const meta = { current_page: 1, last_page: 1, per_page: 20, total: 1 }
 
 describe('Inquiry messages, customer side (WP-2.6)', () => {
@@ -157,7 +157,7 @@ describe('Inquiry messages, supplier side (WP-2.6)', () => {
   const inquiry: supplierApi.SupplierInquiry = {
     id: '01jinquiry00000000000000001', contact: { name: 'Jamie Customer', email: null, mobile: null, preferred_method: null },
     event: { type: null, date: null, location: null, guest_count: null, budget: null }, message: 'Hi', status: 'new', outcome: null,
-    viewed_at: null, responded_at: null, closed_at: null, created_at: '2026-12-19T10:00:00+00:00', thread: { total: 0, unread: 0, can_send: true },
+    viewed_at: null, responded_at: null, closed_at: null, created_at: '2026-12-19T10:00:00+00:00', full_package: null, thread: { total: 0, unread: 0, can_send: true },
   }
 
   beforeEach(() => {

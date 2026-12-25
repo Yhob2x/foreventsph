@@ -40,6 +40,11 @@ class SupplierInquiryResource extends JsonResource
             'responded_at' => $inquiry->responded_at?->toISOString(),
             'closed_at' => $inquiry->closed_at?->toISOString(),
             'created_at' => $inquiry->created_at?->toISOString(),
+            // About a full event package (WP-8.2). `plan` only after the customer let this business in.
+            'full_package' => $inquiry->package?->full_event_type_id === null ? null : [
+                'name' => $inquiry->package->name,
+                'plan' => $inquiry->plan !== null && $inquiry->plan->organizer_supplier_id === $inquiry->supplier_id && $inquiry->plan->roleOf($request->user()) !== null ? $inquiry->plan->ulid : null,
+            ],
             // Messages with the customer (WP-2.6); null for a guest inquiry.
             'thread' => $inquiry->threadSummary(),
         ];

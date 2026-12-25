@@ -46,6 +46,7 @@ class SupplierInquiryController extends Controller
             'guest_count' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'budget' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'interest' => ['nullable', 'string', 'max:160'],
+            'package' => ['nullable', 'string', 'max:26'],
             'event_plan' => ['nullable', 'string', 'max:26'],
             'message' => ['nullable', 'string', 'max:5000'],
             'consent' => ['accepted'],
@@ -86,6 +87,11 @@ class SupplierInquiryController extends Controller
             if ($isService) {
                 $packageId = null; // Only the name is sent: when both have it, nobody can tell which one was meant.
             }
+        }
+        // The picked package itself: a name can be shared by a service or another package.
+        if (! empty($data['package'])) {
+            $packageId = $supplier->packages()->where('is_active', true)->where('ulid', $data['package'])->where('name', $interest)->value('id')
+                ?? throw ValidationException::withMessages(['interest' => 'Choose a service or package this supplier offers.']);
         }
         $message = trim(($interest !== '' ? "Interested in: {$interest}\n\n" : '').trim((string) ($data['message'] ?? '')));
 

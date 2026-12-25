@@ -83,6 +83,19 @@ class EventPlan extends Model
         return $this->belongsTo(User::class, 'owner_user_id')->withTrashed();
     }
 
+    /** The business that runs this event for its owner (WP-8.2). @return BelongsTo<Supplier, $this> */
+    public function organizer(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class, 'organizer_supplier_id')->withTrashed();
+    }
+
+    /** Events this user runs for clients of their business. */
+    public function scopeForClientsOf(Builder $query, User $user): void
+    {
+        $query->where('owner_user_id', '!=', $user->id)
+            ->whereHas('organizer', fn (Builder $q) => $q->whereHas('members', fn (Builder $m) => $m->whereKey($user->id)));
+    }
+
     /** @return BelongsTo<EventType, $this> */
     public function eventType(): BelongsTo
     {

@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
-import { compactCount } from '@/lib/format/count'
+import { compactCount, guestRange } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { PRICE_ON_REQUEST, packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { setAppreciated, takePendingAppreciation } from '@/lib/public/appreciations'
@@ -59,14 +59,6 @@ function SpecList({ specs }: { specs: Spec[] }) {
   )
 }
 
-/** The guest range the supplier entered for a package; null when they gave none. */
-function guestRange(min?: number | null, max?: number | null): string | null {
-  const n = (value: number) => value.toLocaleString('en-PH')
-  if (min && max) return min === max ? `For ${n(min)} guests` : `For ${n(min)} to ${n(max)} guests`
-  if (max) return `For up to ${n(max)} guests`
-  return min ? `For at least ${n(min)} guests` : null
-}
-
 const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : null
 
 /** One package or service row: name, price and details on the left, Send inquiry on the right. */
@@ -82,6 +74,23 @@ function OfferRow({ id, name, price, onInquire, children }: { id?: string; name:
         <Button variant="outline" className="shrink-0" aria-label={`Send inquiry about ${name}`} onClick={onInquire}>Send inquiry</Button>
       )}
     </li>
+  )
+}
+
+/** A package for a whole event (WP-8.2): photos of such an event, and the suppliers credited for it. */
+function WholeEvent({ supplier, pkg }: { supplier: PublicSupplier; pkg: PublicSupplier['packages'][number] }) {
+  const photos = supplier.portfolio.filter((item) => pkg.album && item.album?.id === pkg.album && item.image_url).slice(0, 4)
+  const team = supplier.albums.find((album) => album.id === pkg.album)?.collaborators ?? []
+  return (
+    <div className="mt-4 rounded-lg bg-muted p-4 text-sm">
+      <p className="font-semibold">Covers the whole event: {pkg.full_event}</p>
+      <p className="mt-1 text-muted-foreground">{supplier.name} is in charge of all suppliers. Ask who will do your event.</p>
+      {photos.length > 0 && <ul className="mt-3 grid grid-cols-4 gap-1.5">{photos.map((photo) => <li key={photo.id}><FadeImage src={photo.image_url!} srcSet={photo.srcset ?? undefined} sizes="150px" alt={photo.alt_text ?? ''} loading="lazy" decoding="async" className="aspect-square w-full rounded object-cover" /></li>)}</ul>}
+      {team.length > 0 && <>
+        <h5 className="mt-3 font-semibold">Suppliers who made the event in these photos</h5>
+        <ul className="mt-1 flex flex-wrap gap-x-4">{team.map((one) => <li key={one.id}><Link href={`/suppliers/${one.slug}`} className="inline-flex min-h-11 items-center gap-1 sm:min-h-8"><span className="font-semibold text-brand-strong underline">{one.name}</span>{one.role && <span className="text-muted-foreground">{one.role}</span>}</Link></li>)}</ul>
+      </>}
+    </div>
   )
 }
 
@@ -115,6 +124,7 @@ function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: Publi
         </ul>
       ))}
       <SpecList specs={pkg.specs} />
+      {pkg.full_event && <WholeEvent supplier={supplier} pkg={pkg} />}
     </OfferRow>
   )
   // Outside the catalog, a package linked to a listed service shows under that service (owner 2026-12-24).
@@ -667,7 +677,8 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       {offers && (
         <OffersDialog
           supplier={supplier}
-          focus={offers.focus}
+          // A link from Full packages names the package.
+          focus={offers.focus ?? (params.has('package') ? supplier.packages.findIndex((pkg) => pkg.id === params.get('package')) : null)}
           onClose={() => {
             setOffers(null)
             if (params.get('tab') === 'services') setParams({}, { replace: true })

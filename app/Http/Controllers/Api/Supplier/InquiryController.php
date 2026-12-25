@@ -199,7 +199,7 @@ class InquiryController extends Controller
     {
         return $supplier->inquiries()
             ->where('is_spam_flagged', $filtered)
-            ->with(['eventType', 'location', 'supplier'])
+            ->with(['eventType', 'location', 'supplier', 'package', 'plan.members'])
             ->withThread(InquiryMessageSender::Supplier);
     }
 }

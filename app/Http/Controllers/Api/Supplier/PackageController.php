@@ -16,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class PackageController extends Controller
 {
+    private const MESSAGES = ['album.required_with' => 'Choose the album that shows an event like this.'];
+
     public function __construct(
         private readonly SupplierOfferingService $offerings,
     ) {}
@@ -23,7 +25,7 @@ class PackageController extends Controller
     public function index(Request $request, Supplier $supplier): JsonResponse
     {
         Gate::authorize('view', $supplier);
-        $items = $supplier->packages()->with(['category', 'service'])->orderBy('sort_order')->orderBy('name')->get();
+        $items = $supplier->packages()->with(['category', 'service', 'fullEventType', 'album', 'supplier'])->orderBy('sort_order')->orderBy('name')->get();
 
         return response()->json(['data' => SupplierPackageResource::collection($items)]);
     }
@@ -34,6 +36,9 @@ class PackageController extends Controller
         $data = $request->validate([
             'category' => ['nullable', 'string', 'max:160'],
             'service' => ['nullable', 'string', 'size:26'],
+            // Full event package (WP-8.2): the event it covers, and the album with its photos and credited suppliers.
+            'full_event' => ['nullable', 'string', 'max:160'],
+            'album' => ['nullable', 'string', 'size:26', 'required_with:full_event'],
             'name' => ['required', 'string', 'min:2', 'max:150'],
             'description' => ['nullable', 'string', 'max:5000'],
             'price_type' => ['required', Rule::in(['fixed', 'starting_at', 'range', 'on_request'])],
@@ -46,7 +51,7 @@ class PackageController extends Controller
             // Category details (WP-2.13, §5.4): contents checked against the row's category by SupplierOfferingService.
             'specs' => ['sometimes', 'nullable', 'array', 'max:30'],
             'is_active' => ['sometimes', 'boolean'],
-        ]);
+        ], self::MESSAGES);
         $this->validatePackagePrice($data);
 
         $package = $this->offerings->createPackage($supplier, $request->user(), $data);
@@ -61,6 +66,8 @@ class PackageController extends Controller
         $data = $request->validate([
             'category' => ['sometimes', 'nullable', 'string', 'max:160'],
             'service' => ['sometimes', 'nullable', 'string', 'size:26'],
+            'full_event' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'album' => ['nullable', 'string', 'size:26', 'required_with:full_event'],
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:150'],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'price_type' => ['sometimes', 'required', Rule::in(['fixed', 'starting_at', 'range', 'on_request'])],
@@ -73,7 +80,7 @@ class PackageController extends Controller
             // Category details (WP-2.13, §5.4): contents checked against the row's category by SupplierOfferingService.
             'specs' => ['sometimes', 'nullable', 'array', 'max:30'],
             'is_active' => ['sometimes', 'boolean'],
-        ]);
+        ], self::MESSAGES);
         $this->validatePackagePrice(array_merge([
             'price_type' => $data['price_type'] ?? $item->price_type->value,
             'price_from' => array_key_exists('price_from', $data) ? $data['price_from'] : $item->price_from,

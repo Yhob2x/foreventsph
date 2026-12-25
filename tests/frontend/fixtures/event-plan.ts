@@ -7,7 +7,7 @@ const wedding = { slug: 'wedding', name: 'Wedding' }
 
 export function createPlanSummary(overrides: Partial<PlanCard> = {}): PlanCard {
   return {
-    id: PLAN_ID, title: 'Garden wedding', role: 'owner', owner_name: 'Bea Santos', event_type: wedding, theme: null, colors: [], cover: null,
+    id: PLAN_ID, title: 'Garden wedding', role: 'owner', owner_name: 'Bea Santos', organizer_name: null, next_task: null, event_type: wedding, theme: null, colors: [], cover: null,
     event_date: '2099-06-12', is_date_confirmed: true, days_left: 120, location: { slug: 'kabankalan-city', name: 'City of Kabankalan' },
     guest_count: 100, budget_total: '200000.00', currency: 'PHP', progress: { done: 1, total: 3, percent: 33 },
     publication: { state: 'private' }, updated_at: '2026-12-24T08:00:00+08:00', ...overrides,

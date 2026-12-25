@@ -149,6 +149,10 @@ class EventPlanMemberService
             $plan->tasks()->where('assigned_user_id', $member->user_id)->update(['assigned_user_id' => null]);
             // Links they made and nobody used yet would let people in after they are gone.
             $plan->members()->whereNull('user_id')->where('invited_by_user_id', $member->user_id)->delete();
+            // The organizer's person is gone, so the plan can have another organizer. Their staff leaving changes nothing.
+            if ($member->role === EventPlanRole::Administrator && $plan->organizer?->members()->whereKey($member->user_id)->exists()) {
+                $plan->forceFill(['organizer_supplier_id' => null])->save();
+            }
         }
         $member->delete();
     }

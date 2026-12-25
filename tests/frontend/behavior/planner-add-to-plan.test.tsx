@@ -20,7 +20,7 @@ vi.mock('@/lib/public/favorites', async (importOriginal) => ({ ...(await importO
 
 const supplier = { slug: 'bloom-studio', name: 'Bloom Studio' }
 const button = () => screen.findByRole('button', { name: 'Add to plan' })
-const page = (data = [createPlanSummary(), createPlanSummary({ id: 'other', title: 'Only viewing', role: 'viewer' })]) => ({ data, meta: { current_page: 1, last_page: 1, total: data.length, max: 20 } })
+const page = (data = [createPlanSummary(), createPlanSummary({ id: 'other', title: 'Only viewing', role: 'viewer' })]) => ({ data, meta: { current_page: 1, last_page: 1, total: data.length, max: 20, clients: 0 } })
 
 beforeEach(() => {
   vi.restoreAllMocks()

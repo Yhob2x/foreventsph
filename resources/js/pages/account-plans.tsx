@@ -8,10 +8,12 @@ import { CustomerAccessNote } from '@/components/customer-access-note'
 import { CalendarPage, EventIcon, PlanCover } from '@/components/event-plans/plan-cover'
 import { countdown, planDate, PUBLICATION_LABEL, ROLE_LABEL } from '@/components/planner/plan-text'
 import { Progress } from '@/components/planner/tab-header'
+import { tabBarClass, tabClass } from '@/components/profile/tab-class'
 import { SkeletonCards, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { eventPlanKeys, listMyPlans, type PlanCard as Card } from '@/lib/event-plans'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
@@ -37,10 +39,12 @@ function PlanCard({ plan }: { plan: Card }) {
         <li className="inline-flex items-center gap-1.5"><CalendarDaysIcon aria-hidden="true" className="size-4 shrink-0" />{plan.event_date ? planDate(plan.event_date) : 'No date yet'}</li>
         {plan.location && <li className="inline-flex items-center gap-1.5"><MapPinIcon aria-hidden="true" className="size-4 shrink-0" />{plan.location.name}</li>}
       </ul>
+      {plan.role !== 'owner' && plan.organizer_name && plan.next_task && <p className="mb-4 text-sm"><span className="text-muted-foreground">Next:</span> <span className="break-words">{plan.next_task.title}</span>, {planDate(plan.next_task.due_date)}</p>}
       <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4">
         <Progress {...plan.progress} />
         <div className="text-right text-xs text-muted-foreground">
           {plan.role !== 'owner' && <p><span className="font-semibold text-foreground">{ROLE_LABEL[plan.role]}</span>{plan.owner_name && `, ${plan.owner_name}’s plan`}</p>}
+          {plan.role === 'owner' && plan.organizer_name && <p>Organized by {plan.organizer_name}</p>}
           {plan.publication.state !== 'private' && <p>{PUBLICATION_LABEL[plan.publication.state]}</p>}
           {plan.cover && <p>Photo by {plan.cover.supplier.name}</p>}
         </div>
@@ -54,14 +58,16 @@ function PlanCard({ plan }: { plan: Card }) {
 export function AccountPlansPage() {
   usePageTitle('My plans')
   const { data: me } = useMe()
+  const [params, setParams] = useSearchParams()
+  const clients = params.get('view') === 'clients'
   const [page, setPage] = useState(1)
-  const plans = useQuery({ queryKey: eventPlanKeys.list(page), queryFn: () => listMyPlans(page), enabled: !!me, placeholderData: keepPreviousData })
+  const plans = useQuery({ queryKey: eventPlanKeys.list(page, clients), queryFn: () => listMyPlans(page, clients), enabled: !!me, placeholderData: keepPreviousData })
 
   if (!me) return <MeStatus title="My plans" loading={<SkeletonCards label="Loading your plans…" className={grid} />} />
   const result = plans.data
   const canCreate = me.roles.includes('customer')
   // The list also holds other people's plans, so the limit is only certain when every plan is on this page.
-  const isFull = !!result && result.meta.last_page === 1 && result.data.filter((plan) => plan.role === 'owner').length >= result.meta.max
+  const isFull = !!result && !clients && result.meta.last_page === 1 && result.data.filter((plan) => plan.role === 'owner').length >= result.meta.max
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-16">
@@ -74,6 +80,16 @@ export function AccountPlansPage() {
       </div>
       {isFull && <p className="mt-4 rounded-lg bg-muted p-4 text-sm">You have {result.meta.max} plans, the most one account can have. Delete one you no longer need to start another.</p>}
       {!canCreate && <CustomerAccessNote me={me} returnTo="/account/plans" subject="Event plans" />}
+      {!!result && (result.meta.clients > 0 || clients) && (
+        // Two views of one list, so links rather than tabs with panels.
+        <nav aria-label="Which plans" className={`mt-6 ${tabBarClass}`}>
+          {[false, true].map((view) => (
+            <button key={String(view)} type="button" aria-current={view === clients ? 'page' : undefined} className={tabClass(view === clients)} onClick={() => { setPage(1); setParams(view ? { view: 'clients' } : {}) }}>
+              {view ? `Client events (${result.meta.clients})` : 'All plans'}
+            </button>
+          ))}
+        </nav>
+      )}
       {plans.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(plans.error)} onRetry={() => void plans.refetch()} /></div>
       ) : !result ? (
@@ -81,8 +97,8 @@ export function AccountPlansPage() {
       ) : result.data.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
           <PlanCover className="mx-auto mb-5 h-36 max-w-sm rounded-lg" />
-          <p>{canCreate ? 'You have no plans yet.' : 'Plans that someone invites you to show here.'}</p>
-          {canCreate && (
+          <p>{clients ? 'No client events yet. They show here when a customer starts an event with your full package.' : canCreate ? 'You have no plans yet.' : 'Plans that someone invites you to show here.'}</p>
+          {canCreate && !clients && (
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <Button asChild className="h-11 px-6"><Link href="/account/plans/new">Start a plan</Link></Button>
               <Button asChild variant="outline" className="h-11 px-6"><Link href="/event-plans">See plans other people shared</Link></Button>

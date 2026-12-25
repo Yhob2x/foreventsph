@@ -20,6 +20,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   const links = <>
     <Link href="/event-planner" className={footerLink}>Event planner</Link>
     <Link href="/event-plans" className={footerLink}>Event plans</Link>
+    <Link href="/full-packages" className={footerLink}>Full packages</Link>
     <Link href="/about" className={footerLink}>About</Link>
     <Link href="/contact" className={footerLink}>Contact</Link>
     <Link href="/terms" className={footerLink}>Terms</Link>

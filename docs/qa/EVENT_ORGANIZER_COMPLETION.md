@@ -27,7 +27,7 @@
 
 - **Open board of opportunities** where suppliers browse and apply. It conflicts with OD-15 (five suppliers per category), the fair rotation of leads (BR-155, BR-160) and the consent text customers agree to.
 - **How long guest lists and documents stay** after the event (OD-11). Today: as long as the plan.
-- **Professional organizers:** designed in ADR-0009, nothing built.
+- **Professional organizers:** built later, in WP-8.2.
 
 **Not started, on purpose:** another currency than PHP, a separate start date for planning, repeating tasks, export of the guest list as a file of its own (it is in the account export), a virus scan, and budget lines made automatically from an accepted proposal.
 

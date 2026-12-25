@@ -11,7 +11,7 @@ export const test = base.extend<{ policyViolations: void }>({
   }, { auto: true }],
 })
 
-export type Role = 'guest' | 'customer' | 'leaver' | 'suspended' | 'newcomer' | 'supplier' | 'rival' | 'admin' | 'payer' | 'crediter' | 'reviewed' | 'planner' | 'helper' | 'copier'
+export type Role = 'guest' | 'customer' | 'leaver' | 'suspended' | 'newcomer' | 'supplier' | 'rival' | 'admin' | 'payer' | 'crediter' | 'reviewed' | 'planner' | 'helper' | 'copier' | 'organizer' | 'client'
 
 /** Signs the page in as a fixture user (tests/e2e/support/fixtures.php), or out for 'guest'. */
 export async function signIn(page: Page, role: Role) {
@@ -21,7 +21,7 @@ export async function signIn(page: Page, role: Role) {
   if (role === 'guest') return
   const { cookie, sessions } = JSON.parse(process.env.E2E_SESSIONS!) as { cookie: string; sessions: Record<string, string> }
   // Each browser project has its own customers, so parallel runs never share saves or appreciations.
-  const key = ['customer', 'leaver', 'suspended', 'newcomer', 'payer', 'crediter', 'reviewed', 'planner', 'helper', 'copier'].includes(role) ? `${role}-${test.info().project.name}` : role
+  const key = ['customer', 'leaver', 'suspended', 'newcomer', 'payer', 'crediter', 'reviewed', 'planner', 'helper', 'copier', 'organizer', 'client'].includes(role) ? `${role}-${test.info().project.name}` : role
   await page.context().addCookies([{ name: cookie, value: sessions[key], url: E2E_URL, httpOnly: true, sameSite: 'Lax' }])
 }
 

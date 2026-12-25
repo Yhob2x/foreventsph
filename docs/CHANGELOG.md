@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Full event packages (WP-8.2)
+
+Owner request: a platform for people who offer a whole event and are in charge of all suppliers.
+
+- **Offer:** a package can say that it covers a whole event. The business chooses the event type and an album of such an event. The album's photos and credited suppliers show with the package, and those suppliers are told.
+- **Full packages** (`/full-packages`): packages of verified businesses, with filters for event type, town, price and guests.
+- **Compare:** Budget in a plan has **Compare with full packages**. Pick a package, tick what it covers, and see how much more or less it costs than your own plan. Nothing is saved or sent.
+- **Start the event:** after an inquiry about a full package, the customer can start a plan with the organizer. The customer owns it; the organizer can manage it until the customer removes them.
+- **Client events:** My plans shows an organizer the events they run for clients, the next event first.
+- The Event planner page explains the three ways: plan it yourself, hire one organizer, or ask several suppliers.
+- An inquiry now keeps the exact package that was picked, also when a service has the same name.
+- One additive migration: `2026_12_26_100000_add_full_event_packages`.
+
 ## 2026-12-25 - Public event plans go live at once (WP-7.3)
 
 Owner decision; it replaces the review before publishing in BR-353 and ADR-0008 §4.

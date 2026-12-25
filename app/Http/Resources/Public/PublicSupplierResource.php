@@ -85,6 +85,10 @@ class PublicSupplierResource extends JsonResource
                 'cover' => $this->serviceCover($service->id, $albums),
             ])->values()),
             'packages' => $this->whenLoaded('packages', fn () => $supplier->packages->map(fn ($package) => [
+                'id' => $package->ulid,
+                // A package for a whole event (WP-8.2), with the visible album that has its photos and credited suppliers.
+                'full_event' => $package->fullEventType?->is_active ? $package->fullEventType->name : null,
+                'album' => $albums?->first(fn (array $album) => $album['_model']->id === $package->portfolio_album_id)['id'] ?? null,
                 'name' => $package->name,
                 'description' => $package->description,
                 'category' => $package->category ? ['slug' => $package->category->slug, 'name' => $package->category->name] : null,

@@ -96,7 +96,7 @@ class SupplierDiscoveryController extends Controller
             'services' => fn ($q) => $q->where('is_active', true)->whereHas('category', fn ($category) => $category->where('is_active', true))
                 ->orderBy('sort_order')->orderBy('name')->with(['category' => fn ($category) => $category->where('is_active', true)]),
             'packages' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('name')->with([
-                'category' => fn ($category) => $category->where('is_active', true), 'service',
+                'category' => fn ($category) => $category->where('is_active', true), 'service', 'fullEventType',
             ]),
             'portfolioItems' => fn ($q) => $q->publicWork()->orderBy('sort_order')->orderBy('id')
                 ->with(['mediaAsset' => fn ($media) => $media->where('processing_status', MediaProcessingStatus::Ready)->where('visibility', 'public')]),

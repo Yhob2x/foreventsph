@@ -49,6 +49,7 @@ use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\ContentReportController;
 use App\Http\Controllers\Api\Public\EventPlanTemplateController;
 use App\Http\Controllers\Api\Public\FeaturedController;
+use App\Http\Controllers\Api\Public\FullPackageController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
 use App\Http\Controllers\Api\Public\SpotlightController;
@@ -126,6 +127,7 @@ Route::prefix('v1')
         Route::post('/suppliers/{supplier:slug}/contact-clicks', [SupplierActivityController::class, 'contact'])->middleware('throttle:contact-clicks')->name('suppliers.contact-clicks.store');
         // Visits through a shared link (?ref=share-…); private count, same de-duplication as profile views.
         Route::post('/suppliers/{supplier:slug}/share-visits', [SupplierActivityController::class, 'share'])->middleware('throttle:views')->name('suppliers.share-visits.store');
+        Route::get('/full-packages', [FullPackageController::class, 'index'])->name('full-packages.index');
         Route::post('/suppliers/{supplier:slug}/inquiries', [SupplierInquiryController::class, 'store'])
             ->middleware('throttle:inquiries')->name('suppliers.inquiries.store');
         // Content reports (WP-2.11): guests or signed-in users, publicly visible targets only.
@@ -148,6 +150,7 @@ Route::prefix('v1')
             Route::get('/me/export', [AccountController::class, 'export'])->name('me.export');
             Route::get('/me/inquiries', [MyInquiryController::class, 'index'])->name('me.inquiries.index');
             // Inquiry messages (WP-2.6): the linked customer only.
+            Route::post('/me/inquiries/{inquiry}/plan', [MyInquiryController::class, 'startPlan'])->middleware('throttle:10,1')->name('me.inquiries.plan.store');
             Route::get('/me/inquiries/{inquiry}/messages', [MyInquiryController::class, 'messages'])->name('me.inquiries.messages.index');
             Route::post('/me/inquiries/{inquiry}/messages', [MyInquiryController::class, 'sendMessage'])->middleware('throttle:inquiry-messages')->name('me.inquiries.messages.store');
             Route::get('/me/notifications', [MyNotificationController::class, 'index'])->name('me.notifications.index');

@@ -80,6 +80,15 @@ class PageController extends Controller
         ]);
     }
 
+    public function fullPackages(): Response
+    {
+        return Inertia::render('public/full-packages')->withViewData('meta', [
+            'title' => 'Full event packages | foreventsPh',
+            'description' => 'Hire one organizer for your whole event in Negros. One price, one person in charge of all suppliers.',
+            'url' => url('/full-packages'),
+        ]);
+    }
+
     public function eventPlanner(): Response
     {
         return Inertia::render('public/event-planner')->withViewData('meta', [

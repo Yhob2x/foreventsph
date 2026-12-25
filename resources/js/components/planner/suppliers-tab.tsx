@@ -20,7 +20,7 @@ import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/di
 const MAX_COMPARE = 4
 
 /** Opens the marketplace's own inquiry form with the event details filled in. Nothing is sent before the person sends it. */
-function MessageButton({ plan, supplier }: { plan: Plan; supplier: PublicSupplier }) {
+export function MessageButton({ plan, supplier, interest }: { plan: Plan; supplier: Pick<PublicSupplier, 'slug' | 'name'> & Partial<Pick<PublicSupplier, 'contact'>>; interest?: string }) {
   const client = useQueryClient()
   const { data: me } = useMe()
   const [open, setOpen] = useState(false)
@@ -29,7 +29,7 @@ function MessageButton({ plan, supplier }: { plan: Plan; supplier: PublicSupplie
   // The server links an inquiry to a plan for customer accounts only, and refuses one to your own business.
   const reason = !me ? null
     : me.suppliers.some((own) => own.slug === supplier.slug) ? 'This is your own business, so there is no Message button.'
-      : !supplier.contact.messenger_url ? 'This supplier has no Messenger yet, so you cannot message them from here.'
+      : supplier.contact && !supplier.contact.messenger_url ? 'This supplier has no Messenger yet, so you cannot message them from here.'
         : !me.roles.includes('customer') ? 'Only customer accounts can message suppliers from a plan.' : null
   if (reason) return <p className="w-full text-sm text-muted-foreground">{reason}</p>
   if (!me) return null
@@ -39,7 +39,7 @@ function MessageButton({ plan, supplier }: { plan: Plan; supplier: PublicSupplie
         {open && full.isFetching ? 'Opening…' : 'Message'}{' '}<span className="sr-only">{supplier.name}</span>
       </Button>
       {open && full.isError && !full.isFetching && <p role="alert" className="w-full text-sm text-destructive">The message form could not be opened. Try again.</p>}
-      {open && full.data && <SupplierInquiryDialog supplier={full.data} plan={plan} onClose={() => { setOpen(false); void client.invalidateQueries({ queryKey: eventPlanKeys.plan(plan.id) }) }} />}
+      {open && full.data && <SupplierInquiryDialog supplier={full.data} plan={plan} interest={interest} onClose={() => { setOpen(false); void client.invalidateQueries({ queryKey: eventPlanKeys.plan(plan.id) }) }} />}
     </>
   )
 }

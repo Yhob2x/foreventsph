@@ -99,6 +99,8 @@ const inquirySchema = z.object({
   closed_at: z.string().nullable(),
   created_at: z.string().nullable(),
   thread: threadSummarySchema,
+  /** About a full event package (WP-8.2); `plan` once the customer started the event with this business. */
+  full_package: z.object({ name: z.string(), plan: z.string().nullable() }).nullable(),
 })
 
 const inquiryPageSchema = z.object({
@@ -176,6 +178,11 @@ const packageSchema = z.object({
   description: z.string().nullable(),
   category: z.object({ slug: z.string(), name: z.string() }).nullable(),
   service: z.object({ id: z.string().length(26), name: z.string() }).nullable(),
+  /** The event a full event package covers (WP-8.2), with the album that shows one. */
+  full_event: z.object({ slug: z.string(), name: z.string() }).nullable(),
+  album: z.object({ id: z.string(), title: z.string() }).nullable(),
+  /** What it still needs to show in Full packages. */
+  missing: z.array(z.string()),
   price_type: z.enum(['fixed', 'starting_at', 'range', 'on_request']),
   price_from: z.string().nullable(),
   price_to: z.string().nullable(),
@@ -241,6 +248,9 @@ export type ServiceInput = {
 export type PackageInput = {
   category: string | null
   service: string | null
+  /** Slug of the event it covers whole; then `album` is needed. */
+  full_event: string | null
+  album: string | null
   name: string
   description: string | null
   price_type: 'fixed' | 'starting_at' | 'range' | 'on_request'

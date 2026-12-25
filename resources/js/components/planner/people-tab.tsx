@@ -93,6 +93,7 @@ export function PeopleTab({ plan, canEdit, change }: PlanTabProps) {
   return (
     <div>
       <TabHeader title="People" text={manages ? 'Plan together with family, friends or your coordinator.' : 'Only the owner and people who can manage this plan can invite or remove people.'} />
+      {plan.organizer_name && <p className="mt-4 rounded-lg bg-brand-subtle p-4 text-sm">{plan.organizer_name} organizes this event{isOwner ? '. They can see and change everything in the plan. Remove their person below to stop that.' : ' for its owner.'}</p>}
       <ul className="mt-6 divide-y divide-border border-y border-border">
         {plan.people.map((person) => (
           <li key={person.id ?? 'owner'} className="flex flex-wrap items-center gap-3 py-3">

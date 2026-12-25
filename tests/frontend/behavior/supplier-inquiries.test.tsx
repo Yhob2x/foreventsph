@@ -40,6 +40,7 @@ const inquiry: supplierApi.SupplierInquiry = {
   closed_at: null,
   created_at: '2026-12-19T10:00:00+00:00',
   thread: null,
+  full_package: null,
 }
 
 beforeEach(() => {

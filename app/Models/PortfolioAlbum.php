@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AlbumLayout;
 use App\Enums\AlbumVisibility;
 use App\Enums\CollaboratorStatus;
+use App\Enums\PortfolioItemType;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +41,12 @@ class PortfolioAlbum extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PortfolioItem::class);
+    }
+
+    /** Photos anyone may see, in order; the supplier is checked by the caller. @return HasMany<PortfolioItem, $this> */
+    public function publicPhotos(): HasMany
+    {
+        return $this->items()->publicWork()->where('item_type', PortfolioItemType::Image)->orderBy('sort_order')->orderBy('id');
     }
 
     /** @return BelongsTo<EventType, $this> */

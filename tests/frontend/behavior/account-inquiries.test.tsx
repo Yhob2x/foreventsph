@@ -32,6 +32,7 @@ const row = (overrides: Partial<MyInquiry> = {}): MyInquiry => ({
   created_at: '2026-12-20T08:00:00+08:00',
   status: 'sent',
   thread: { total: 0, unread: 0, can_send: true },
+  full_package: null,
   ...overrides,
 })
 
