@@ -164,7 +164,7 @@ describe('Proposals', () => {
     expect(plans.addPlanSupplier).toHaveBeenCalledWith(PLAN_ID, { supplier: 'flash-co', category: 'photography' })
     expect(await screen.findByText('In your plan')).toBeInTheDocument()
     expect(listMyEventRequests).toHaveBeenCalledWith(1, PLAN_ID)
-    expect(screen.getByRole('link', { name: 'Ask for proposals' })).toHaveAttribute('href', `/account/event-requests/new?plan=${PLAN_ID}`)
+    expect(screen.getByRole('link', { name: 'Ask for offers' })).toHaveAttribute('href', `/account/event-requests/new?plan=${PLAN_ID}`)
     expect(screen.getByText(/A request keeps the date you sent it with/)).toBeInTheDocument()
   })
 

@@ -57,7 +57,7 @@ const row = (overrides: Partial<MyEventRequest> = {}): MyEventRequest => ({
   ...overrides,
 })
 
-describe('Plan an event form', () => {
+describe('Ask for offers form', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
@@ -66,7 +66,7 @@ describe('Plan an event form', () => {
   it('sends the chosen services and shows the honest success copy', async () => {
     vi.mocked(eventRequests.createEventRequest).mockResolvedValue(row())
     renderRoute('/account/event-requests/new')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Plan an event' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ask for offers' })).toBeInTheDocument()
     expect(await screen.findByText('I agree that foreventsPh will share my event details with matching suppliers.')).toBeInTheDocument()
     // Only towns and cities are offered, not provinces.
     expect(screen.queryByRole('option', { name: 'Negros Occidental' })).toBeNull()
@@ -140,6 +140,28 @@ describe('Plan an event form', () => {
     expect(await screen.findByRole('link', { name: 'Back to your plan' })).toHaveAttribute('href', `/account/plans/${PLAN_ID}/proposals`)
   })
 
+  it('asks for a service before sending, and keeps everything typed when the server refuses a field', async () => {
+    vi.mocked(eventRequests.createEventRequest).mockRejectedValue(new ApiError({ message: 'Check the form.', status: 422, code: 'VALIDATION_FAILED', details: { event_date: ['Choose a later date.'] } }))
+    renderRoute('/account/event-requests/new')
+    const catering = await screen.findByRole('checkbox', { name: 'Catering' })
+    await userEvent.selectOptions(screen.getByLabelText(/Event type/), 'birthday')
+    await userEvent.type(screen.getByLabelText(/Event date/), '2027-02-14')
+    await userEvent.selectOptions(screen.getByLabelText(/Town or city/), 'kabankalan-city')
+    await userEvent.type(screen.getByLabelText(/Guests/), '100')
+    await userEvent.click(screen.getByRole('checkbox', { name: /I agree/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }))
+    expect(eventRequests.createEventRequest).not.toHaveBeenCalled()
+    expect(catering).toBeInvalid()
+
+    await userEvent.click(catering)
+    expect(screen.getByText('1 of 5 chosen.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }))
+    expect(await screen.findByText('Choose a later date.')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Event date/)).toHaveFocus()
+    expect(screen.getByLabelText(/Guests/)).toHaveValue(100)
+    expect(catering).toBeChecked()
+  })
+
   it('tells supplier accounts that requests are for customers', async () => {
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['supplier'] }))
     renderRoute('/account/event-requests/new')
@@ -201,23 +223,26 @@ describe('Event requests list', () => {
     vi.mocked(eventRequests.listMyEventRequests).mockResolvedValue({ data: [], meta: { ...meta, total: 0 } })
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['supplier', 'customer'] }))
     const { unmount } = renderRoute('/account/event-requests')
-    await userEvent.click(await screen.findByLabelText('Account menu'))
-    expect(screen.getByRole('link', { name: 'Event requests' })).toHaveAttribute('href', '/account/event-requests')
+    const button = await screen.findByLabelText('Account menu')
+    await userEvent.click(button)
+    expect(within(button.parentElement!).getByRole('link', { name: 'Event requests' })).toHaveAttribute('href', '/account/event-requests')
     unmount()
 
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe())
     renderRoute('/account/event-requests')
     expect(await screen.findByRole('link', { name: 'Sign in as a customer' })).toHaveAttribute('href', '/sign-in?redirect=%2Faccount%2Fevent-requests')
-    await userEvent.click(await screen.findByLabelText('Account menu'))
-    expect(screen.queryByRole('link', { name: 'Event requests' })).toBeNull()
+    const supplierButton = await screen.findByLabelText('Account menu')
+    await userEvent.click(supplierButton)
+    expect(within(supplierButton.parentElement!).queryByRole('link', { name: 'Event requests' })).toBeNull()
   })
 
   it('avatar menu has Event requests', async () => {
     vi.mocked(eventRequests.listMyEventRequests).mockResolvedValue({ data: [], meta: { ...meta, total: 0 } })
     renderRoute('/account/event-requests')
     expect(await screen.findByText("You haven't sent any event requests yet.")).toBeInTheDocument()
-    await userEvent.click(await screen.findByLabelText('Account menu'))
-    expect(screen.getByRole('link', { name: 'Event requests' })).toHaveAttribute('href', '/account/event-requests')
+    const button = await screen.findByLabelText('Account menu')
+    await userEvent.click(button)
+    expect(within(button.parentElement!).getByRole('link', { name: 'Event requests' })).toHaveAttribute('href', '/account/event-requests')
   })
 })
 

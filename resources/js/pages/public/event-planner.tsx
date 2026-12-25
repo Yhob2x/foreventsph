@@ -18,7 +18,7 @@ const STEPS = [
 const WAYS = [
   { icon: ClipboardListIcon, title: 'Plan it yourself', text: 'You choose each supplier and keep track of everything in one plan.', href: '/account/plans/new', label: 'Make a plan' },
   { icon: CrownPartyIcon, title: 'Hire one organizer', text: 'One organizer brings all suppliers and takes care of the details, for one price.', href: '/full-packages', label: 'See full packages' },
-  { icon: StoreFrontIcon, title: 'Ask several suppliers', text: 'Describe your event once. Suppliers that fit send you proposals.', href: '/account/event-requests/new', label: 'Send a request' },
+  { icon: StoreFrontIcon, title: 'Ask several suppliers', text: 'Describe your event once. Suppliers that fit send you proposals.', href: '/account/event-requests/new', label: 'Ask for offers' },
 ]
 const PARTS = [
   { icon: ClipboardListIcon, title: 'Checklist', text: 'Tasks by group, with dates that follow your event date.' },

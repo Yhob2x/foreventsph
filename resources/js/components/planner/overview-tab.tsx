@@ -19,7 +19,7 @@ import { peso } from '@/lib/format/price'
 
 const ROWS = 5
 const ACTIONS: [tab: string, label: string, icon: DafynIcon][] = [
-  ['suppliers', 'Add a supplier', StoreFrontIcon], ['proposals', 'Ask for proposals', MailOpenIcon], ['guests', 'Add guests', UsersIcon], ['documents', 'Add a document', FileTextIcon], ['people', 'Invite someone', UserPlusIcon],
+  ['suppliers', 'Add a supplier', StoreFrontIcon], ['proposals', 'Ask for offers', MailOpenIcon], ['guests', 'Add guests', UsersIcon], ['documents', 'Add a document', FileTextIcon], ['people', 'Invite someone', UserPlusIcon],
 ]
 
 function Block({ title, href, link, className, children }: { title: string; href?: string; link?: string; className?: string; children: ReactNode }) {
