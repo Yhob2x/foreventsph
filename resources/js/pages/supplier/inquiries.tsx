@@ -132,13 +132,32 @@ export function SupplierInquiriesPage() {
   }, [active?.id, client, held, openId, query.data])
   const choose = (next: Filter) => {
     if (!mayLeave()) return
+    setOpenId(null)
     setFilter(next)
     setPage(1)
   }
+  const goTo = (next: number) => {
+    if (!mayLeave()) return
+    setOpenId(null)
+    setPage(next)
+  }
+  // Reading or answering changes the status, so a refreshed "New" list no longer holds the open inquiry.
+  // It stays in its place until it is closed; otherwise the reply being typed would disappear with it.
+  const place = query.data?.data.findIndex((row) => row.id === openId) ?? -1
+  const [lastOpen, setLastOpen] = useState<{ item: SupplierInquiry; place: number } | null>(null)
+  const openItem = query.data?.data[place]
+  if (openItem && openItem !== lastOpen?.item) setLastOpen({ item: openItem, place })
+  const left = !openItem && !!query.data && !query.isPlaceholderData && lastOpen?.item.id === openId ? lastOpen : null
+  const leftQuery = useQuery({
+    queryKey: [...inquiriesKey(active?.id ?? ''), { inquiry: left?.item.id }],
+    queryFn: () => getInquiries(active!.id, { inquiry: left!.item.id }),
+    enabled: !!active?.id && !!left,
+  })
 
   if (!active) return <AddBusiness />
 
-  const inquiries = query.data?.data ?? []
+  const listed = query.data?.data ?? []
+  const inquiries = left ? [...listed.slice(0, left.place), leftQuery.data?.data[0] ?? left.item, ...listed.slice(left.place)] : listed
   const { current_page: current, last_page: last } = query.data?.meta ?? { current_page: 1, last_page: 1 }
   const updating = query.isPlaceholderData
 
@@ -191,7 +210,7 @@ export function SupplierInquiriesPage() {
                       className="flex w-full items-start gap-3 rounded-lg p-4 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
                       {item.status === 'new' && <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full bg-brand" />}
                       <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
                           <span className={item.status === 'new' ? 'font-bold' : 'font-semibold'}>{item.contact.name}</span>
                           <span className="text-sm text-muted-foreground">{[item.event.type, item.event.date && date(item.event.date)].filter(Boolean).join(' · ')}</span>
                         </span>
@@ -271,7 +290,7 @@ export function SupplierInquiriesPage() {
                     </fieldset>
                   )}
 
-                  {item.status !== 'closed' && !isClosing && !held && (
+                  {item.status !== 'closed' && !isClosing && !held && active.status !== 'suspended' && (
                     <div className="mt-5 flex flex-wrap justify-end gap-3">
                       {/* The sender is not told, and it leaves the response rate alone. */}
                       <Button type="button" variant="ghost" className="h-11" disabled={busy.has(item.id)} onClick={() => setSpam(item)}>Close as spam</Button>
@@ -280,7 +299,7 @@ export function SupplierInquiriesPage() {
                           {busy.has(item.id) ? 'Updating…' : 'Mark as responded'}
                         </Button>
                       )}
-                      <Button type="button" className="h-11" disabled={busy.has(item.id)} onClick={() => setClosing({ id: item.id, replied: false })}>Close</Button>
+                      <Button type="button" variant="outline" className="h-11" disabled={busy.has(item.id)} onClick={() => setClosing({ id: item.id, replied: false })}>Close inquiry</Button>
                     </div>
                   )}
                   </div>}
@@ -293,9 +312,9 @@ export function SupplierInquiriesPage() {
       </div>
       {last > 1 && (
         <nav aria-label="Inquiry pages" className="mt-6 flex items-center justify-between gap-3">
-          <Button type="button" variant="outline" className="h-11" disabled={current <= 1 || query.isFetching} onClick={() => { if (mayLeave()) setPage(current - 1) }}>Previous</Button>
+          <Button type="button" variant="outline" className="h-11" disabled={current <= 1 || query.isFetching} onClick={() => goTo(current - 1)}>Previous</Button>
           <span className="text-sm text-muted-foreground">Page {current} of {last}</span>
-          <Button type="button" variant="outline" className="h-11" disabled={current >= last || query.isFetching} onClick={() => { if (mayLeave()) setPage(current + 1) }}>Next</Button>
+          <Button type="button" variant="outline" className="h-11" disabled={current >= last || query.isFetching} onClick={() => goTo(current + 1)}>Next</Button>
         </nav>
       )}
       {updateError != null && <div className="mt-4"><FormAlert error={toApiError(updateError)} /></div>}

@@ -15,9 +15,9 @@ function Badge({ place }: { place: RankPlace }) {
   const [note, setNote] = useState('')
   const snippet = badgeSnippet(place)
   return (
-    <details className="group">
+    <details className="group/badge">
       <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium hover:text-foreground [&::-webkit-details-marker]:hidden">
-        Add a badge to your website<ChevronDownIcon aria-hidden="true" className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        Add a badge to your website<ChevronDownIcon aria-hidden="true" className="size-4 transition-transform group-open/badge:rotate-180 motion-reduce:transition-none" />
       </summary>
       <div className="grid gap-2 pt-1">
         <img src={place.badge.image_url} alt="" height={52} className="h-[52px] w-fit" />
@@ -35,20 +35,26 @@ function Badge({ place }: { place: RankPlace }) {
 function Place({ place }: { place: RankPlace }) {
   const [note, setNote] = useState('')
   return (
-    <li className="grid gap-3 p-4">
+    <li className="p-4">
       <div>
         <Link href={place.url} className="font-medium hover:underline">#{place.rank} in {place.title}</Link>
         <p className="text-xs text-muted-foreground">Ranked · {place.period}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" className="h-11 rounded-full"><a href={`${place.image_url}${place.image_url.includes('?') ? '&' : '?'}download=1`} download>Download image</a></Button>
-        <Button variant="outline" className="h-11 rounded-full" onClick={async () => setNote((await copyToClipboard(place.share_url)) ? 'Link copied' : 'Copy failed')}>Copy link</Button>
-        <Button asChild variant="outline" className="h-11 rounded-full">
-          <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(place.share_url)}`} target="_blank" rel="noopener noreferrer">Share on Facebook</a>
-        </Button>
-      </div>
-      {note && <p role="status" className="text-sm">{note}</p>}
-      <Badge place={place} />
+      {/* Closed at first: with many ranks, the same buttons under each one hid the ranks themselves. */}
+      <details className="group">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium text-brand-strong [&::-webkit-details-marker]:hidden">
+          Share<span className="sr-only">: #{place.rank} in {place.title}</span><ChevronDownIcon aria-hidden="true" className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div className="flex flex-wrap gap-2 pt-1 pb-2">
+          <Button asChild variant="outline" className="h-11 rounded-full"><a href={`${place.image_url}${place.image_url.includes('?') ? '&' : '?'}download=1`} download>Download image</a></Button>
+          <Button variant="outline" className="h-11 rounded-full" onClick={async () => setNote((await copyToClipboard(place.share_url)) ? 'Link copied' : 'Copy failed')}>Copy link</Button>
+          <Button asChild variant="outline" className="h-11 rounded-full">
+            <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(place.share_url)}`} target="_blank" rel="noopener noreferrer">Share on Facebook</a>
+          </Button>
+        </div>
+        {note && <p role="status" className="text-sm">{note}</p>}
+        <Badge place={place} />
+      </details>
     </li>
   )
 }

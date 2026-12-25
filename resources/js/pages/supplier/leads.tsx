@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonCards, SkeletonText, Updating } from '@/components/skeletons'
 import { chipClass as chip } from '@/components/ui/chip'
@@ -14,6 +15,7 @@ import { useActiveBusiness } from '@/hooks/use-active-business'
 import { mayLeave } from '@/hooks/use-leave-warning'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { threadKey } from '@/lib/inquiry-messages'
 import { keepPreviousOf } from '@/lib/keep-previous'
 import { declineLead, getLead, getLeads, LEAD_DECLINE_REASONS, leadsKey, type LeadDeclineReason, type SupplierLead } from '@/lib/supplier/api'
@@ -94,6 +96,10 @@ function LeadInbox() {
     queryFn: () => getLead(active!.id, selectedId!),
     enabled: !!active?.id && !!selectedId,
   })
+  // Wide screens show details beside the list, so start with the first lead there. A new one stays unopened:
+  // opening it marks it viewed.
+  const first = list.isPlaceholderData ? undefined : list.data?.data[0]
+  if (!selectedId && first && first.status !== 'delivered' && window.matchMedia?.('(min-width: 1024px)').matches) setSelectedId(first.id)
   const listed = list.data?.data.find((item) => item.id === selectedId)
   // Opening marks a new lead viewed on the server; refresh the list so its badge follows.
   useEffect(() => {
@@ -116,7 +122,8 @@ function LeadInbox() {
   // Choosing another lead or filter closes an open proposal and a message being written, so both ask first (mayLeave).
   const open = (id: string) => {
     if (id !== selectedId && !mayLeave()) return
-    setSelectedId(id)
+    // The box is hidden on phones until a lead is chosen; it must show before it can take the focus.
+    flushSync(() => setSelectedId(id))
     const box = detailBox.current
     const top = box?.getBoundingClientRect().top ?? 0
     if (!box || (top >= 0 && top < window.innerHeight / 2)) return
@@ -194,7 +201,7 @@ function LeadInbox() {
           </ul>
           </Updating>
 
-          <section ref={detailBox} tabIndex={-1} aria-label="Lead details" className="scroll-mt-20 rounded-lg outline-none border border-border p-5">
+          <section ref={detailBox} tabIndex={-1} aria-label="Lead details" className={cn('scroll-mt-20 rounded-lg border border-border p-5 outline-none', !selectedId && 'hidden lg:block')}>
             {!lead ? (
               detail.isError ? <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />
                 : selectedId ? <Loading label="Loading lead…"><div className="skeleton h-7 w-3/5 rounded" /><SkeletonText lines={6} className="mt-4 gap-3" /></Loading>

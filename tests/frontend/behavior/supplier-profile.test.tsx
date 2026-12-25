@@ -462,6 +462,17 @@ describe('supplier business profile', () => {
     expect(view.router.state.location.pathname).toBe('/supplier/test-supplier')
   })
 
+  it('opens the logo dialog from a link', async () => {
+    renderRoute('/supplier/test-supplier?edit=logo')
+    expect(await screen.findByRole('dialog', { name: 'Logo and cover photo' })).toBeInTheDocument()
+  })
+
+  it('does not say "1 left" in the checklist once the profile is complete', async () => {
+    supplier.getBusiness.mockResolvedValue(createBusiness({ completeness: { score: 100, missing: [{ key: 'attributes', label: 'Add details for Catering' }] } }))
+    renderRoute('/supplier/test-supplier')
+    expect(await screen.findByText('Profile complete. 1 optional detail left')).toBeInTheDocument()
+  })
+
   it('does not offer deletion to staff', async () => {
     const user = userEvent.setup()
     supplier.getBusiness.mockResolvedValue(createBusiness({ role: 'staff' }))

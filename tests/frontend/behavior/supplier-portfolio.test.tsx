@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
+import { currentToast, dismissToast } from '@/lib/toast'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApi from '@/lib/supplier/api'
 import * as billingApi from '@/lib/supplier/billing'
@@ -98,6 +99,7 @@ const album: portfolioApi.PortfolioAlbum = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  dismissToast()
   // jsdom has no object URLs; the page uses them for previews.
   URL.createObjectURL = vi.fn((file: Blob | MediaSource) => `blob:${(file as File).name}`)
   URL.revokeObjectURL = vi.fn()
@@ -168,7 +170,7 @@ describe('supplier portfolio', () => {
     await user.click(screen.getByRole('button', { name: 'Upload photo' }))
 
     await waitFor(() => expect(portfolio.uploadPortfolioImage).toHaveBeenCalledWith(
-      businessId, file, 'Garden wedding', 'Wedding reception under a canopy', true,
+      businessId, file, 'Garden wedding', 'Wedding reception under a canopy', true, expect.any(Function),
     ))
   })
 
@@ -187,7 +189,7 @@ describe('supplier portfolio', () => {
     await user.click(screen.getByRole('button', { name: 'Upload 2 photos' }))
     expect(await screen.findByText(/Failed: Server error/)).toBeInTheDocument()
 
-    await user.click(await screen.findByRole('button', { name: 'Upload photo' }))
+    await user.click(await screen.findByRole('button', { name: 'Try c.jpg again' }))
     await waitFor(() => expect(portfolio.uploadPortfolioImage.mock.calls.map((call) => call[1])).toEqual([a, c, c]))
   })
 
@@ -286,6 +288,8 @@ describe('supplier portfolio', () => {
     // The new album stays open as "Edit album" with its photo picker (UX audit 2026-12-24).
     const edit = await screen.findByRole('dialog', { name: 'Edit album' })
     expect(within(edit).getByRole('group', { name: /Photos in this album/ })).toBeInTheDocument()
+    // The photos are above the Save button that was pressed, so the dialog goes back to its top.
+    expect(within(edit).getByText('Album saved. Now choose its photos.').parentElement).toHaveFocus()
   })
 
   it('Cancel closes a just saved album while the lists still reload', async () => {
@@ -326,7 +330,7 @@ describe('supplier portfolio', () => {
     const down = await screen.findByRole('button', { name: 'Move Garden wedding down' })
     expect(screen.getByRole('button', { name: 'Move Photo 2 up' })).toBeInTheDocument()
     await user.click(down)
-    expect(await screen.findByText('Garden wedding moved to position 2 of 2.')).toBeInTheDocument()
+    await waitFor(() => expect(currentToast()?.message).toBe('Garden wedding moved to position 2 of 2.'))
     expect(portfolio.reorderPortfolio).toHaveBeenCalledWith(businessId, ['01jphoto0000000000000000002', photo.id])
     expect(down).toHaveFocus()
   })
@@ -340,15 +344,59 @@ describe('supplier portfolio', () => {
     const first = screen.getByRole('button', { name: 'Move to first: Third' })
     await user.click(first)
     expect(portfolio.reorderPortfolio).toHaveBeenCalledWith(businessId, [ids[1], photo.id, ids[0]])
-    expect(await screen.findByText('Third moved to position 1 of 3.')).toBeInTheDocument()
+    await waitFor(() => expect(currentToast()?.message).toBe('Third moved to position 1 of 3.'))
     expect(first).toHaveFocus()
+  })
+
+  describe('photo order', () => {
+    const second = { ...photo, id: '01jphoto0000000000000000002', caption: 'Second' }
+    const third = { ...photo, id: '01jphoto0000000000000000003', caption: 'Third' }
+    const places = () => within(screen.getByRole('list', { name: 'Photo order' })).getAllByRole('button').map((button) => button.getAttribute('aria-label')!.split(',')[0])
+
+    beforeEach(() => portfolio.getPortfolio.mockResolvedValue([photo, second, third]))
+
+    it('moves the focused photo with the arrow keys', async () => {
+      const user = userEvent.setup()
+      renderRoute('/supplier/test-supplier/photos')
+      await user.click(await screen.findByRole('button', { name: 'Change order' }))
+      screen.getByRole('button', { name: /^Garden wedding, place 1 of 3/ }).focus()
+      await user.keyboard('{ArrowRight}')
+      expect(portfolio.reorderPortfolio).toHaveBeenCalledWith(businessId, [second.id, photo.id, third.id])
+    })
+
+    it('saves the order after a photo is dragged, and only then', async () => {
+      const user = userEvent.setup()
+      renderRoute('/supplier/test-supplier/photos')
+      await user.click(await screen.findByRole('button', { name: 'Change order' }))
+      const list = screen.getByRole('list', { name: 'Photo order' })
+      const dragged = screen.getByRole('button', { name: /^Garden wedding, place 1/ })
+      dragged.setPointerCapture = vi.fn()
+      // jsdom has no layout: the pointer is over the third place.
+      document.elementFromPoint = () => list.querySelector('[data-place="2"]')
+      fireEvent.pointerDown(dragged, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 10, clientY: 200 })
+      fireEvent.pointerMove(dragged, { pointerId: 1, clientX: 300, clientY: 200 })
+      expect(portfolio.reorderPortfolio).not.toHaveBeenCalled()
+      fireEvent.pointerUp(dragged, { pointerId: 1 })
+      await waitFor(() => expect(portfolio.reorderPortfolio).toHaveBeenCalledWith(businessId, [second.id, third.id, photo.id]))
+    })
+
+    it('puts the old order back and says so when saving fails', async () => {
+      const user = userEvent.setup()
+      portfolio.reorderPortfolio.mockRejectedValue(new ApiError({ message: 'Server error.', status: 500, code: 'HTTP_ERROR' }))
+      renderRoute('/supplier/test-supplier/photos')
+      await user.click(await screen.findByRole('button', { name: 'Change order' }))
+      screen.getByRole('button', { name: /^Third, place 3/ }).focus()
+      await user.keyboard('{ArrowLeft}')
+      await waitFor(() => expect(currentToast()?.tone).toBe('error'))
+      await waitFor(() => expect(places()).toEqual(['Garden wedding', 'Second', 'Third']))
+    })
   })
 
   it('drops an event type and a tag that are no longer offered when an album is edited', async () => {
     const user = userEvent.setup()
     portfolio.getAlbums.mockResolvedValue([{ ...album, event_type: 'closed-type', tags: ['style:gone'] }])
     renderRoute('/supplier/test-supplier/photos')
-    await user.click(await screen.findByRole('button', { name: 'Edit album' }))
+    await user.click(await screen.findByRole('button', { name: /^Edit album/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit album' })
     await within(dialog).findByRole('option', { name: 'Wedding' })
     await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
@@ -356,7 +404,7 @@ describe('supplier portfolio', () => {
 
     // What the form dropped by itself is no change by the user: Cancel does not ask.
     const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    await user.click(await screen.findByRole('button', { name: 'Edit album' }))
+    await user.click(await screen.findByRole('button', { name: /^Edit album/ }))
     const again = await screen.findByRole('dialog', { name: 'Edit album' })
     await user.click(within(again).getByRole('button', { name: 'Cancel' }))
     expect(ask).not.toHaveBeenCalled()
@@ -387,7 +435,7 @@ describe('supplier portfolio', () => {
     await user.selectOptions(selects[1], second.id)
     await waitFor(() => expect(portfolio.updatePortfolioItem).toHaveBeenCalledWith(businessId, '01jphoto0000000000000000002', { album: second.id }))
 
-    await user.click(within(list).getAllByRole('button', { name: 'Edit album' })[0])
+    await user.click(within(list).getAllByRole('button', { name: /^Edit album/ })[0])
     const dialog = await screen.findByRole('dialog', { name: 'Edit album' })
     await user.selectOptions(within(dialog).getByLabelText('Cover photo'), photo.id)
     await user.click(within(dialog).getByRole('button', { name: 'Save album' }))
@@ -405,7 +453,7 @@ describe('supplier portfolio', () => {
     })
     renderRoute('/supplier/test-supplier/photos')
 
-    await user.click(await screen.findByRole('button', { name: 'Edit album' }))
+    await user.click(await screen.findByRole('button', { name: /^Edit album/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit album' })
     expect(within(dialog).getByLabelText('Cover photo')).toHaveValue(photo.id)
     await user.click(within(dialog).getByRole('button', { name: 'Garden wedding' }))

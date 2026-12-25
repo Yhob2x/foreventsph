@@ -30,8 +30,11 @@ export const EDIT_SECTION: Record<string, string> = {
   event_types: 'event-types',
 }
 
-/** Where the supplier fixes a missing completeness item: a tab, the edit dialog, or the Work tab (logo). */
-export function missingItemTab(key: string) {
+/** Where the supplier fixes a missing completeness item: a tab, or a section of the edit dialogs on the Work tab. */
+export function missingItemTab({ categories }: Business, key: string) {
+  const main = categories.find((category) => category.is_primary) ?? categories[0]
+  if (key === 'attributes' && main) return `?edit=attributes-${main.slug}`
+  if (key === 'logo') return '?edit=logo'
   if (key === 'photos') return '/photos'
   if (key === 'offerings') return '/services'
   return EDIT_SECTION[key] ? `?edit=${EDIT_SECTION[key]}` : ''
@@ -46,21 +49,22 @@ export const missingItems = ({ role, completeness }: Business) => completeness.m
 
 /** What the supplier can do now, most urgent first. Built from recorded data only. Submitting a draft is the dashboard's Go live card. */
 export function nextSteps(business: Business, counts: { inquiries: number; leads: number; photos: number }): NextStep[] {
+  // A suspended business cannot be edited or write to customers (BR-049), so no step would work. OfflineBanner says so, with the reason.
+  if (business.status === 'suspended') return []
   const steps: NextStep[] = []
   if (counts.inquiries > 0) steps.push({ key: 'inquiries', title: plural(counts.inquiries, 'new inquiry', 'new inquiries'), text: 'Reply soon while the customer is still choosing.', tab: '/inquiries' })
   if (counts.leads > 0) steps.push({ key: 'leads', title: plural(counts.leads, 'new lead', 'new leads'), text: 'Customers planning an event that fits your services.', tab: '/leads' })
-  // A suspended business cannot be edited (BR-049), so no other step would work.
-  // The dashboard shows a decision with its reason above these steps; older ones have none.
-  const explained = business.decisions.some((decision) => decision.type === `business_${business.status}`)
-  if (business.status === 'suspended') return explained ? steps : [{ key: 'suspended', title: 'Your business is suspended', text: 'Customers cannot see it and it cannot be edited. Contact foreventsPh support.' }, ...steps]
 
   const { score } = business.completeness
   const missing = missingItems(business)
   if (counts.photos === 0) steps.push({ key: 'photos', title: 'Add photos of your work', text: 'Customers choose suppliers by their photos.', tab: '/photos' })
-  if (missing.length > 0) steps.push({ key: 'profile', title: `Complete your profile (${score}% done)`, text: `Next: ${missing[0].label}.`, tab: missingItemTab(missing[0].key) })
+  if (missing.length > 0) steps.push({
+    key: 'profile', title: score < 100 ? `Complete your profile (${score}% done)` : missing[0].label, tab: missingItemTab(business, missing[0].key),
+    // At 100% only details outside the score are left (ProfileCompleteness).
+    text: score < 100 ? `Next: ${missing[0].label}.` : 'Optional. Your profile is complete; details help customers compare.',
+  })
 
   if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'An admin checks it before it is published. You can keep editing.' })
-  if (business.status === 'unpublished' && !explained) steps.push({ key: 'publish', title: 'Your profile is offline', text: 'foreventsPh took it offline. Only an admin can publish it again; contact foreventsPh support.' })
 
   // Only the owner can send evidence (SupplierVerificationService::submit), so an editor gets the news without a link.
   const owner = business.role === 'owner'

@@ -8,7 +8,7 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { attributesKey, getAttributes, replaceAttributes, type AttributeDefinition, type AttributeValue, type CategoryDetails, type Specs } from '@/lib/supplier/attributes-api'
 import { businessKey, type Business } from '@/lib/supplier/api'
-import { chip } from '@/lib/supplier/attribute-fields'
+import { chipClass as chip } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
 import { useReportUnsaved } from '@/lib/unsaved'
 

@@ -7,6 +7,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { InfoRow, Masonry, ProfileLayout, ProfileNav } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
 import { ProfileChecklist } from '@/components/profile/profile-checklist'
+import { OfflineBanner } from '@/components/supplier/offline-banner'
 import { PlanBadge } from '@/components/supplier/plan-compare'
 import { PublishCard } from '@/components/supplier/publish-card'
 import { FadeImage } from '@/components/public/fade-image'
@@ -29,7 +30,8 @@ import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
-import { businessStatusLabel, EDIT_SECTION, missingItems, missingItemTab } from '@/lib/supplier/status'
+import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
+import { businessStatusLabel, missingItems, missingItemTab } from '@/lib/supplier/status'
 import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
@@ -68,11 +70,11 @@ function OutLink({ url }: { url: string }) {
 
 function AddRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
-    <InfoRow icon={icon}>
-      <button type="button" onClick={onClick} className="text-left text-muted-foreground hover:text-brand-strong hover:underline">
-        {label}
+    <li>
+      <button type="button" onClick={onClick} className="flex min-h-11 w-full items-center gap-3 text-left text-sm text-muted-foreground hover:text-brand-strong hover:underline sm:min-h-8 [&_svg]:size-4">
+        <span aria-hidden="true">{icon}</span>{label}
       </button>
-    </InfoRow>
+    </li>
   )
 }
 
@@ -107,12 +109,15 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const [chosenSection, setEditAt] = useState<string | null>(null)
   const editAt = chosenSection ?? params.get('edit')
   const [unsaved] = useState(() => new Set<string>())
+  // The details of a category load on their own; the dialog waits for them when it opens there or below, or they would push that section away.
+  const startsAtDetails = !!active && (!!editAt?.startsWith('attributes-') || editAt === 'service-areas' || editAt === 'event-types')
+  const details = useQuery({ queryKey: attributesKey(active?.id ?? ''), queryFn: () => getAttributes(active!.id), enabled: startsAtDetails })
+  const waitsForDetails = startsAtDetails && !details.isFetched
   const closeEdit = () => {
     if (unsaved.size > 0 && !confirmDiscard()) return
     setEditAt(null)
     if (params.has('edit')) setParams({}, { replace: true })
   }
-  const [imagesOpen, setImagesOpen] = useState(false)
   const { isPending: meLoading } = useMe()
   // The share card dialog: for one work, or for the whole profile (no photo).
   const [sharing, setSharing] = useState<{ photo?: string } | null>(null)
@@ -158,6 +163,10 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const web = data.website_url
   const items = portfolio.data ?? []
   const published = data.status === 'published'
+  // The server refuses every change, so do not offer any (OfflineBanner and the view-only note say why).
+  const locked = data.status === 'suspended' || !!active.read_only
+  // These tabs only hold forms and edit buttons, so they are switched off as a whole.
+  const TabBox = locked && (tab === 'photos' || tab === 'services') ? 'fieldset' : 'div'
   // The empty Work state has its own primary "Add photos"; keep one primary button on screen.
   const noPhotos = !outlet && portfolio.isSuccess && items.length === 0
 
@@ -169,13 +178,13 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         </p>
       )}
       <p className="mt-2 text-sm text-muted-foreground">{businessStatusLabel(data.status)}</p>
-      {data.decisions.some((decision) => decision.type === `business_${data.status}`) && <Link href={`/supplier/${data.slug}/dashboard`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-strong underline">See the reason</Link>}
+      {data.status === 'rejected' && data.decisions.some((decision) => decision.type === 'business_rejected') && <Link href={`/supplier/${data.slug}/dashboard`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-strong underline">See the reason</Link>}
       <ul className="mt-5 grid gap-1">
-        {data.tagline ? <InfoRow icon={<QuoteIcon />}>{data.tagline}</InfoRow> : <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
-        {main ? <InfoRow icon={<TagIcon />}>{main.name}</InfoRow> : <AddRow icon={<TagIcon />} label="Add main category" onClick={() => edit('categories')} />}
+        {data.tagline ? <InfoRow icon={<QuoteIcon />}>{data.tagline}</InfoRow> : !locked && <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
+        {main ? <InfoRow icon={<TagIcon />}>{main.name}</InfoRow> : !locked && <AddRow icon={<TagIcon />} label="Add main category" onClick={() => edit('categories')} />}
         {data.base_location ? (
           <InfoRow icon={<MapPinIcon />}>{data.base_location.name}</InfoRow>
-        ) : (
+        ) : !locked && (
           <AddRow icon={<MapPinIcon />} label="Add base location" onClick={() => edit('contact')} />
         )}
         {data.service_areas.length ? (
@@ -185,22 +194,22 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               <span className="block text-muted-foreground">Hidden by your plan: {data.service_areas.filter((a) => a.hidden_by_plan).map((a) => a.name).join(', ')}</span>
             )}
           </InfoRow>
-        ) : (
+        ) : !locked && (
           <AddRow icon={<NavigationArrowIcon />} label="Add service areas" onClick={() => edit('service-areas')} />
         )}
         {data.facebook_url ? (
           <InfoRow icon={<ChatIcon />}><OutLink url={data.facebook_url} /></InfoRow>
-        ) : data.role === 'owner' && ( // BR-030
+        ) : !locked && data.role === 'owner' && ( // BR-030
           <AddRow icon={<ChatIcon />} label="Add Facebook Page (required)" onClick={() => edit('contact')} />
         )}
         {web ? (
           <InfoRow icon={<GlobeIcon />}><OutLink url={web} /></InfoRow>
-        ) : data.role === 'owner' && (
+        ) : !locked && data.role === 'owner' && (
           <AddRow icon={<GlobeIcon />} label="Add website" onClick={() => edit('contact')} />
         )}
       </ul>
-      <div className="mt-6 grid gap-3">
-        <Button size="lg" variant={noPhotos ? 'outline' : 'default'} className="w-full" onClick={() => edit('details')}>Edit profile info</Button>
+      <div className="mt-6 grid gap-3 empty:hidden">
+        {!locked && <Button size="lg" variant={noPhotos ? 'outline' : 'default'} className="w-full" onClick={() => edit('details')}>Edit profile info</Button>}
         {published && (
           <>
             <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setSharing({})}><ShareIcon aria-hidden="true" /> Share profile</Button>
@@ -210,13 +219,13 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           </>
         )}
       </div>
-      {data.verification_status !== 'verified' && data.verification_status !== 'pending' && (
+      {!locked && data.verification_status !== 'verified' && data.verification_status !== 'pending' && (
         <section aria-labelledby="verify-card" className="mt-6 rounded-lg border border-border p-5">
           <ShieldCheckIcon aria-hidden="true" className="size-8 text-brand" />
           <h2 id="verify-card" className="mt-3 font-semibold">Get the Verified badge</h2>
           <p className="mt-1 text-sm text-muted-foreground">Show customers your business is real. An admin reviews your documents.</p>
           {data.role === 'owner' ? (
-            <Button asChild variant="outline" className="mt-4 w-full">
+            <Button asChild variant="outline" size="lg" className="mt-4 w-full">
               <Link href={`/supplier/${data.slug}/verification`}>{data.verification_status === 'not_submitted' ? 'Start verification' : 'Send more proof'}</Link>
             </Button>
           ) : <p className="mt-3 text-sm">Only the owner can send documents.</p>}
@@ -228,12 +237,13 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
 
   return (
     <>
+      <OfflineBanner business={data} onDashboard={tab === 'dashboard'} />
       <ProfileLayout
         name={data.name}
         compact={!!outlet}
         bannerUrl={data.cover?.url}
-        bannerAction={outlet ? undefined :
-          <button type="button" onClick={() => setImagesOpen(true)} className="flex items-center gap-3 rounded-full bg-foreground/90 px-5 py-3 text-left text-white hover:bg-foreground">
+        bannerAction={outlet || locked ? undefined :
+          <button type="button" onClick={() => edit('logo')} className="flex items-center gap-3 rounded-full bg-foreground/90 px-5 py-3 text-left text-white hover:bg-foreground">
             <ImagePlusIcon aria-hidden="true" className="size-5 shrink-0" />
             <span>
               <span className="block text-sm font-semibold">{data.cover?.url ? 'Change cover photo' : 'Upload a cover photo'}</span>
@@ -242,8 +252,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           </button>
         }
         avatarUrl={data.logo?.url}
-        avatarAction={
-          <button type="button" onClick={() => setImagesOpen(true)} aria-label="Change logo" className="flex size-10 items-center justify-center rounded-full border-2 border-white bg-primary text-white hover:bg-brand-hover">
+        avatarAction={locked ? undefined :
+          <button type="button" onClick={() => edit('logo')} aria-label="Change logo" className="flex size-10 items-center justify-center rounded-full border-2 border-white bg-primary text-white hover:bg-brand-hover">
             <CameraIcon aria-hidden="true" className="size-5" />
           </button>
         }
@@ -271,7 +281,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
 
         {outlet ? (
           // Tab pages keep their own layout; drop their page padding inside the profile column.
-          <div className="pt-6 [&>div]:mx-0 [&>div]:max-w-none [&>div]:px-0 [&>div]:py-0 sm:[&>div]:px-0">{outlet}</div>
+          <TabBox {...(TabBox === 'fieldset' && { disabled: true })} className="min-w-0 pt-6 [&>div]:mx-0 [&>div]:max-w-none [&>div]:px-0 [&>div]:py-0 sm:[&>div]:px-0">{outlet}</TabBox>
         ) : (
         <section className="pt-6">
             {/* Publishing lives with the work, not only in Verification (audit 2026-12-24 §2). */}
@@ -286,13 +296,15 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
                 <UploadIcon aria-hidden="true" className="size-12 text-brand" />
                 <h3 className="mt-4 text-xl font-semibold">Upload your first photos</h3>
                 <p className="mt-2 max-w-md text-muted-foreground">Show your best event work. Customers choose suppliers by their photos.</p>
-                <Button size="lg" className="mt-6" onClick={() => router.visit(`/supplier/${data.slug}/photos`)}>Add photos</Button>
+                {!locked && <Button size="lg" className="mt-6" onClick={() => router.visit(`/supplier/${data.slug}/photos`)}>Add photos</Button>}
               </div>
             ) : (
               <>
-                <div className="mb-5 flex justify-end">
-                  <Button asChild variant="outline"><Link href={`/supplier/${data.slug}/photos`}>Add or manage photos</Link></Button>
-                </div>
+                {!locked && (
+                  <div className="mb-5 flex justify-end">
+                    <Button asChild variant="outline" size="lg"><Link href={`/supplier/${data.slug}/photos`}>Add or manage photos</Link></Button>
+                  </div>
+                )}
                 <Masonry>
                   {items.map((item) => {
                     const image = item.image.card ?? item.image.thumb
@@ -325,14 +337,18 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       </ProfileLayout>
 
       {/* Only on the profile itself: over a work tab it would cover the forms and buttons (the Dashboard lists the next steps). */}
-      {!outlet && <div className="px-4 pb-8 empty:hidden sm:px-6 lg:p-0"><ProfileChecklist
+      {!outlet && !locked && <div className="px-4 pb-8 empty:hidden sm:px-6 lg:p-0"><ProfileChecklist
         completeness={{ ...data.completeness, missing: missingItems(data) }}
-        onItem={(key) => key === 'attributes' && main ? edit(`attributes-${main.slug}`) : key === 'logo' ? setImagesOpen(true) : EDIT_SECTION[key] ? edit(EDIT_SECTION[key]) : router.visit(`/supplier/${data.slug}${missingItemTab(key)}`)}
+        onItem={(key) => {
+          const to = missingItemTab(data, key)
+          if (to.startsWith('?edit=')) edit(to.slice(6))
+          else router.visit(`/supplier/${data.slug}${to}`)
+        }}
       /></div>}
 
       {sharing && <ShareCardDialog slug={data.slug} photo={sharing.photo} onClose={() => setSharing(null)} />}
 
-      <Dialog open={imagesOpen} onOpenChange={setImagesOpen}>
+      <Dialog open={editAt === 'logo'} onOpenChange={(open) => !open && closeEdit()}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Logo and cover photo</DialogTitle>
@@ -342,7 +358,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         </DialogContent>
       </Dialog>
 
-      <Dialog open={editAt !== null} onOpenChange={(open) => !open && closeEdit()}>
+      <Dialog open={editAt !== null && editAt !== 'logo' && !waitsForDetails} onOpenChange={(open) => !open && closeEdit()}>
         <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl" onOpenAutoFocus={startAtSection}>
           <UnsavedContext value={unsaved}>
           {/* Sticky, so the title and Close stay reachable when the dialog opens scrolled to a section. */}

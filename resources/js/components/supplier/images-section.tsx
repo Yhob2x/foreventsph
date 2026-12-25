@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type ChangeEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
-import { SectionCard } from '@/components/supplier/section-card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useBusinessSaved } from '@/hooks/use-business'
@@ -43,11 +42,12 @@ export function ImagesSection({ business }: { business: Business }) {
   }
 
   return (
-    <SectionCard id="images" title="Logo and cover photo" description="JPEG, PNG, WebP or HEIC, up to 50 MB. We compress it automatically. Uploading a new image replaces the old one.">
+    <div>
+      <p className="mb-4 text-sm text-muted-foreground">JPEG, PNG, WebP or HEIC, up to 50 MB. We compress it automatically. Uploading a new image replaces the old one.</p>
       <FormAlert error={mutation.isError ? withFieldMessage(mutation.error) : null} />
       {refused && <p role="alert" className="mb-3 text-sm text-destructive">{imagesNotAdded([refused])}</p>}
-      <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1 size-4" />
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="size-5 shrink-0 accent-primary" />
         <span>I own these images or have permission to use them.</span>
       </label>
       <div className="mt-6 grid gap-6 sm:grid-cols-2">
@@ -66,6 +66,6 @@ export function ImagesSection({ business }: { business: Business }) {
         })}
       </div>
       {mutation.isPending && <p role="status" aria-live="polite" className="mt-4 text-sm text-muted-foreground">Uploading {LABELS[mutation.variables.kind].title.toLowerCase()}…</p>}
-    </SectionCard>
+    </div>
   )
 }
