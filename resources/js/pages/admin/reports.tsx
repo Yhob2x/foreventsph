@@ -5,11 +5,13 @@ import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
 import { SkeletonCards, Updating } from '@/components/skeletons'
+import { QueueSearch } from '@/components/admin/queue-search'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { useSearchParams } from '@/hooks/use-search-params'
 import { isFirstLoad } from '@/lib/keep-previous'
 import { toApiError } from '@/lib/api'
 import { adminEventPlansKey, adminEventPlanUrl } from '@/lib/admin/event-plans-api'
@@ -101,9 +103,13 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
 export function AdminReportsPage() {
   usePageTitle('Reports')
   const client = useQueryClient()
-  const [status, setStatus] = useState<ReportStatus>('open')
-  const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: [...adminReportsKey, status, page], queryFn: () => listReports(status, page), placeholderData: keepPreviousData })
+  const [params, setParams] = useSearchParams()
+  const status = (params.get('status') ?? 'open') as ReportStatus
+  const q = params.get('q') ?? ''
+  const page = Number(params.get('page')) || 1
+  // Without a search the key is the one of useAdminQueues, so the data is shared.
+  const filters: Parameters<typeof listReports> = q ? [status, page, q] : [status, page]
+  const query = useQuery({ queryKey: [...adminReportsKey, ...filters], queryFn: () => listReports(...filters), placeholderData: keepPreviousData })
   const [pending, setPending] = useState<{ report: AdminReport; decision: ReportDecision } | null>(null)
   const [done, setDone] = useState('')
   const decide = useMutation({
@@ -117,14 +123,25 @@ export function AdminReportsPage() {
       void client.invalidateQueries({ queryKey: adminEventPlansKey })
     },
   })
+  /** A page adds a history entry, so Back works; a filter replaces it and starts at page 1. */
+  const go = (changes: Record<string, string>, options?: { replace: boolean }) => {
+    const next = new URLSearchParams(params)
+    Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)))
+    setParams(next, options)
+    setDone('')
+  }
+  const filter = (key: string, value: string) => go({ [key]: value, page: '' }, { replace: true })
   const target = pending?.report.target
   const affected = target?.event_plan ? target.event_plan.title : target?.supplier && (target.message?.from === 'customer' ? `Customer's message to ${target.supplier.name}` : target.supplier.name)
 
   return (
     <AdminPage title="Reports" intro="Photos, profiles, event plans and inquiry messages people reported. Reporter emails are for admins only; never share them with the supplier, the creator or the sender.">
       <FilterBar>
+        <FilterField label="Search by business or plan name">
+          <QueueSearch value={q} onSearch={(text) => filter('q', text)} />
+        </FilterField>
         <FilterField label="Status">
-          <select value={status} onChange={(event) => { setStatus(event.target.value as ReportStatus); setPage(1); setDone('') }} className={controlClass}>
+          <select value={status} onChange={(event) => filter('status', event.target.value)} className={controlClass}>
             {STATUSES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </FilterField>
@@ -132,7 +149,7 @@ export function AdminReportsPage() {
       <Notice>{done}</Notice>
       {isFirstLoad(query) && <SkeletonCards label="Loading reports…" className="xl:grid-cols-2" lines={4} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{status === 'open' ? 'No open reports.' : 'No reports with this status.'}</EmptyState>}
+      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? 'No reports with this status match that name.' : status === 'open' ? 'No open reports.' : 'No reports with this status.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
         <Updating busy={query.isPlaceholderData}>
           <ul className="grid gap-4 xl:grid-cols-2">
@@ -142,7 +159,7 @@ export function AdminReportsPage() {
           </ul>
         </Updating>
       )}
-      {query.data && <Pagination meta={query.data.meta} page={page} noun={['report', 'reports']} onPage={setPage} />}
+      {query.data && <Pagination meta={query.data.meta} page={page} noun={['report', 'reports']} onPage={(next) => go({ page: String(next) })} />}
       <ReasonDialog
         open={pending !== null}
         title={pending ? DECISION[pending.decision].title : ''}

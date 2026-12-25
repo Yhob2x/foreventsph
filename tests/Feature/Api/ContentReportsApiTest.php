@@ -160,6 +160,26 @@ class ContentReportsApiTest extends TestCase
         $this->actingAs($this->admin)->getJson('/api/v1/admin/reports?status=bogus')->assertUnprocessable();
     }
 
+    public function test_admin_finds_reports_by_business_name(): void
+    {
+        $lens = $this->publicSupplier();
+        $lens->update(['name' => 'Lens Studio']);
+        $other = $this->publicSupplier();
+        $other->update(['name' => 'Bloom Studio']);
+        foreach ([$lens, $other] as $index => $supplier) {
+            $this->report(['target_type' => 'supplier', 'target' => $supplier->slug, 'reason' => 'fraud'], "203.0.113.2{$index}")->assertStatus(202);
+        }
+        // Still found after the business is deleted.
+        $lens->delete();
+        $found = fn (string $q, string $status = 'open') => $this->actingAs($this->admin)
+            ->getJson('/api/v1/admin/reports?'.http_build_query(['q' => $q, 'status' => $status]))->assertOk();
+
+        $found('lens')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.target.supplier.name', 'Lens Studio');
+        $found('studio')->assertJsonPath('meta.total', 2);
+        $found('studio', 'dismissed')->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/admin/reports?q='.str_repeat('a', 101))->assertUnprocessable();
+    }
+
     public function test_resolved_reports_stay_newest_first(): void
     {
         $supplier = $this->publicSupplier();

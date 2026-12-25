@@ -22,7 +22,6 @@ import { reviewRequestsKey } from '@/lib/admin/review-requests-api'
 import { adminUsersKey, changeUserStatus, getUser, listUsers, USER_ROLE_LABEL, type AdminUser, type AdminUserDetail } from '@/lib/admin/users-api'
 
 const COLUMNS = [{ label: 'Name' }, { label: 'Role' }, { label: 'Status' }, { label: 'Joined' }, { label: 'Last sign-in' }, { label: 'Actions', srOnly: true }]
-const NO_FILTERS = { q: '', role: '', status: '', page: 1 }
 const roles = (user: AdminUser) => user.roles.map((role) => USER_ROLE_LABEL[role] ?? role).join(', ') || '—'
 const statusLabel = (status: AdminUser['status']) => (status === 'deactivated' ? 'Deleted by user' : humanize(status))
 /** Lists mask personal data (UI_UX_GUIDELINES §12); the audited View dialog shows the full address. */
@@ -89,10 +88,10 @@ function UserDetails({ user, onChange }: { user: AdminUserDetail; onChange: () =
 export function AdminUsersPage() {
   usePageTitle('Users')
   const client = useQueryClient()
-  // "?q=" comes from a review request (O-05).
-  const [params] = useSearchParams()
-  const [text, setText] = useState(params.get('q') ?? '')
-  const [filters, setFilters] = useState({ ...NO_FILTERS, q: params.get('q') ?? '' })
+  // In the address, so Back and a reload keep them. "?q=" also comes from a review request (O-05).
+  const [params, setParams] = useSearchParams()
+  const filters = { q: params.get('q') ?? '', role: params.get('role') ?? '', status: params.get('status') ?? '', page: Number(params.get('page')) || 1 }
+  const [text, setText] = useState(filters.q)
   const [selected, setSelected] = useState<AdminUser | null>(null)
   // Fixed when the dialog opens: a refresh after a conflict must not turn "Suspend" into "Reinstate".
   const [deciding, setDeciding] = useState<'suspend' | 'reinstate' | null>(null)
@@ -103,7 +102,14 @@ export function AdminUsersPage() {
     queryKey: [...adminUsersKey, 'detail', selected?.id], queryFn: () => getUser(selected!.id), enabled: !!selected,
     staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false,
   })
-  const filter = (next: Partial<typeof NO_FILTERS>) => { setFilters((current) => ({ ...current, page: 1, ...next })); setDone('') }
+  /** A page adds a history entry; a filter replaces it and starts at page 1. */
+  const filter = (next: Partial<typeof filters>) => {
+    const { page, ...rest } = { ...filters, page: 1, ...next }
+    const address = new URLSearchParams(Object.entries(rest).filter(([, value]) => value))
+    if (page > 1) address.set('page', String(page))
+    setParams(address, { replace: next.page === undefined })
+    setDone('')
+  }
   const filtered = !!(filters.q || filters.role || filters.status)
   const user = details.data
   const suspending = deciding === 'suspend'
@@ -149,7 +155,7 @@ export function AdminUsersPage() {
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {!query.isPlaceholderData && query.data?.data.length === 0 && (
         filtered
-          ? <EmptyState action={<Button variant="outline" onClick={() => { setText(''); filter(NO_FILTERS) }}>Clear filters</Button>}>No users match these filters.</EmptyState>
+          ? <EmptyState action={<Button variant="outline" onClick={() => { setText(''); filter({ q: '', role: '', status: '' }) }}>Clear filters</Button>}>No users match these filters.</EmptyState>
           : <EmptyState>No users yet.</EmptyState>
       )}
       {query.data && query.data.data.length > 0 && (

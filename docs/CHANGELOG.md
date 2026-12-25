@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Smoother admin review (WP-8.5)
+
+- **Reports** has a search by business or event plan name. It also finds a deleted business.
+- **Reports** and **Users** keep their search, filters and page after Back or a reload.
+- A downloaded evidence file is named after the business and opens by its type, for example `bloom-studio-evidence.pdf`. Before, every file was saved as `business-evidence` without a type.
+- The counts next to the review pages refresh every minute while the admin area is open.
+- `GET /admin/reports` takes `q`. No new tables.
+
 ## 2026-12-25 - Compare saved suppliers (WP-8.4)
 
 - **Saved suppliers** has **Compare**: tick two to four suppliers and see them side by side, without an event plan. The ticks stay after a look at a profile.

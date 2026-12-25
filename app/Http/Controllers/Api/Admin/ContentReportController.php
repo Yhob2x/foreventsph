@@ -22,6 +22,7 @@ class ContentReportController extends Controller
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::enum(ContentReportStatus::class)],
+            'q' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
         $status = $filters['status'] ?? ContentReportStatus::Open->value;
@@ -29,6 +30,13 @@ class ContentReportController extends Controller
         $direction = $status === ContentReportStatus::Open->value ? 'asc' : 'desc';
         $page = ContentReport::query()
             ->where('status', $status)
+            // The business of the report, also a deleted one. An event plan has none, so its title counts.
+            ->when($filters['q'] ?? null, function ($query, string $q) {
+                $like = '%'.addcslashes($q, '%_\\').'%';
+                $query->where(fn ($query) => $query
+                    ->whereHas('supplier', fn ($supplier) => $supplier->withTrashed()->where('name', 'like', $like))
+                    ->orWhereHas('eventPlanTemplate', fn ($plan) => $plan->where('title', 'like', $like)));
+            })
             ->with(['supplier' => fn ($q) => $q->withTrashed(), 'portfolioItem' => fn ($q) => $q->withTrashed()->with('mediaAsset'), 'inquiryMessage' => fn ($q) => $q->withTrashed(), 'eventPlanTemplate'])
             ->orderBy('created_at', $direction)->orderBy('id', $direction)->paginate(20);
 
