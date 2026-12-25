@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Fair billing, two plans (WP-4.7)
+
+Owner decisions 2026-12-25 (OD-04, OD-05, BR-233). Design: `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`.
+
+- **Two plans:** Free, and Pro at ₱399 a month or ₱3,990 a year with every limit Premium had. Premium is no longer offered; a business that has it keeps it until its end date.
+- **No lost days:** a payment always adds its full month or year after the time the business already has, paid or given. Before, changing the plan or the period dropped the days left.
+- **Refunds:** a super admin who refunds the latest payment in full can take back the time it paid for. The supplier is told.
+- **Payments** shows confirmed payments minus refunds per month.
+- **Promo templates by ranking** open only for the top 3 of a list with at least 20 suppliers. Before, any top 10 rank was enough. Designs already made stay.
+- The plan comparison no longer lists service areas.
+- Migration `2026_12_27_100000_make_pro_the_only_paid_plan` changes only plan values an admin has not edited. API: `GET /admin/payments/summary`, `take_back` on refunds, `take_back_ends_at` on admin payments.
+
 ## 2026-12-25 - Second sign-in step for super admins (WP-9.6)
 
 Owner decision 2026-12-25. It replaces the password-only decision of 2026-12-22 for super admins; plain admins still sign in with a password only.

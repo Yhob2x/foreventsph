@@ -33,6 +33,27 @@ test('E2E-11 and E2E-12 a supplier pays for Pro, an admin confirms it, then feat
   await expect(page.getByText(/Paid until/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pay to renew' })).toBeVisible()
 
+  // Paying for a year now loses no days: the year is added after the month already paid (BR-233).
+  await page.getByRole('button', { name: 'Pay to renew' }).click()
+  await page.getByRole('radio', { name: /^1 year/ }).check()
+  const year = page.getByRole('dialog', { name: 'Pay for Pro' })
+  await expect(year.getByText(/^You keep the time you have\. The new 1 year is added after /)).toBeVisible()
+  await year.getByLabel('Reference number').fill(`E2E-${project}-0002`)
+  await year.getByRole('button', { name: 'Send payment details' }).click()
+  await expect(page.getByText('Waiting for confirmation').first()).toBeVisible()
+
+  await signIn(page, 'admin')
+  await page.goto('/admin/payments')
+  await page.getByRole('button', { name: `Confirm payment from ${name}` }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Confirm/ }).click()
+  await expect(page.getByText(`Confirmed the Pro payment from ${name}.`)).toBeVisible()
+
+  await signIn(page, 'payer')
+  await page.goto(`/supplier/${slug}/plan`)
+  const paidUntil = (await page.getByText(/^Paid until /).innerText()).replace('Paid until ', '')
+  // A year and at least most of a month: more than 390 days away.
+  expect(Date.parse(paidUntil) - Date.now()).toBeGreaterThan(390 * 24 * 3600_000)
+
   // E2E-12: the admin schedules a labeled place; guests see it above the results, which keep their order.
   await signIn(page, 'admin')
   await page.goto('/admin/featured')

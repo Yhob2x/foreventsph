@@ -59,7 +59,7 @@
 | BR-042 | Deactivating a category, event type or location never deletes supplier assignments; it only removes the term from public filters, pages and new selections. | [R]† — preserves data, consistent with §10.4 "nothing is deleted" | Service | 1 |
 | BR-043 | Taxonomy slugs are stable; a rename keeps the slug or creates a redirect. | [R]† — same reasoning as FR-02, protects shared links and SEO | DB (unique index), Service | 1 |
 | BR-044 | A supplier may hold several categories and several service areas. | [R] (FR-03) | DB (pivot tables) | 1 |
-| BR-045 | The number of service areas cannot exceed the entitlement `service_areas.max` (seeds: Free 3, Pro 10, Premium unlimited). | [R] (§10.2) | Validation, Service (EntitlementService) | 1 (Free plan only — BR-224) |
+| BR-045 | The number of service areas cannot exceed the entitlement `service_areas.max` (seeds: Free 3, Pro unlimited). | [R] (§10.2) | Validation, Service (EntitlementService) | 1 (Free plan only — BR-224) |
 | BR-046 | **Market boundary:** only locations on Negros Island (Negros Occidental and Negros Oriental) may be created or activated. At launch only **Kabankalan City** is active. Another Negros city or municipality is activated only after the §20.4 validation gate and the owner's decision on order (OD-19). Locations outside Negros are out of scope. | [C] (§1.3, owner decision 2026-12-19) | Validation, Service, Process | 1 |
 | BR-047 | A business holds at most **5 categories**; the first one is its primary category. (WP-1.4 proposal) | [R] | Validation (`SupplierProfileService`) | 1 |
 | BR-048 | One account manages at most **5 businesses**; adding a business needs a verified email. (WP-1.4 proposal) | [R] | Service | 1 |
@@ -70,7 +70,7 @@
 
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
-| BR-060 | A supplier cannot hold more portfolio items than its entitlement `portfolio.max_photos` (seeds: Free 6, Pro 12, Premium 20). Count every non-deleted item, including `hidden` and `hidden_by_plan`, so hiding cannot bypass storage limits. | [R] (FR-04, §10.2; adopted WP-1.6) | Validation, Service | 1 |
+| BR-060 | A supplier cannot hold more portfolio items than its entitlement `portfolio.max_photos` (seeds: Free 12, Pro 60). Count every non-deleted item, including `hidden` and `hidden_by_plan`, so hiding cannot bypass storage limits. | [R] (FR-04, §10.2; adopted WP-1.6) | Validation, Service | 1 |
 | BR-061 | The limit check runs in a database transaction with a row lock on the supplier, so parallel uploads cannot exceed the limit. (§15) | [R] | DB (transaction + `lockForUpdate`), Service | 1 |
 | BR-062 | On downgrade or expiry over the limit **nothing is deleted**: excess items become `hidden_by_plan`, the lowest-ordered visible items stay visible, and hidden items return automatically on upgrade. (§10.4) The same holds for service areas over `service_areas.max` (owner decision O-04, 2026-12-24): hidden ones do not count for search, matching, rankings or the public profile. Open places stay first, then the base town, then the order they were added; removing one brings the next back. | [R] | Service, Job | 4 (logic may ship with Phase 1 entitlements) |
 | BR-063 | Accepted files: JPEG, PNG, WebP; ≤ 50 MB; MIME detected from content, not extension; maximum 100 megapixels total. (§15; WP-1.6, changed 2026-12-20) | [R] | Validation | 1 |
@@ -210,19 +210,19 @@
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
 | BR-220 | Plans, prices, features and limits live in MySQL and are editable by super admins (BR-237); nothing about plans is hard-coded in UI or business logic. (§10.1, FR-10) | [C] | Service, DB | 1 (tables) / 4 (admin editor) |
-| BR-221 | Seed values: Free ₱0 / 6 photos, Pro ₱199 / 12, Premium ₱399 / 20 per month — hypotheses, not constants. Only Free is seeded in Phase 1; Pro and Premium are seeded in Phase 4. Final values OD-04, OD-05. (§2.3, §10.1) | [C] hypothesis / [R] phasing | DB (seeders) | 1 (Free) / 4 (paid) |
+| BR-221 | Two plans (owner decision 2026-12-25): Free ₱0 / 12 photos and Pro ₱399 a month / 60 photos. They are seed values, not constants. Premium is retired: it is not offered and not deleted, and a business that has it keeps it until its end date. (§2.3, §10.1) | [C] | DB (seeders) | 1 (Free) / 4 (paid) |
 | BR-222 | Exactly one plan is flagged `is_default` (Free). (§10.3) | [R] | DB, Service | 1 (seed) |
 | BR-223 | Entitlements resolve from the supplier's active or grace-period subscription, otherwise from the default plan. In Phases 1–3 no subscriptions exist, so every supplier resolves to Free. (§10.3) | [R] | Service (EntitlementService) | 1 (default only) / 4 |
 | BR-224 | The plan, feature and limit tables are created in **Phase 1** with only the default **Free** plan seeded, so portfolio and service-area limits (BR-045, BR-060) are enforced from day one through `EntitlementService`. Paid plans, the admin plan editor, subscriptions and payments arrive in Phase 4. (§10.1) | [R] | DB (migrations, seed), Service | 1 |
 | BR-225 | An upgrade takes effect immediately after payment is confirmed. (§10.4) | [C]/[R] | Service | 4 |
-| BR-226 | Renewals are monthly or annual; annual prices and discounts are [TBD] OD-04. | [C] / [TBD] | Service | 4 |
+| BR-226 | A payment is for one month or one year. A year of Pro costs ₱3,990, the price of 10 months (owner decision 2026-12-25). Nothing renews by itself. | [C] | Service | 4 |
 | BR-227 | A failed payment moves the subscription to `past_due` with a grace period (default 7 days, configurable); entitlements continue during grace. (§10.4) | [R] | Service, Job | 4 |
 | BR-228 | When grace ends unpaid, the subscription becomes `expired` and the supplier falls back to the default plan; BR-062 applies. A payment sent before that moment and not yet checked keeps the plan until an admin confirms or rejects it; confirmed after grace, the new period starts on that day. | [R] | Job | 4 |
 | BR-229 | Cancellation keeps the subscription active until the end of the paid period, then it expires. | [R] (§10.4) | Service, Job | 4 |
 | BR-230 | Refunds are recorded in `subscription_payments` / `payment_transactions` with reason and admin. | [R] (§10.4) | Service, DB | 4 |
 | BR-231 | Admin adjustments (manual extension, comp plan) require a reason and are audited. | [R] (§10.4, §13) | Policy, Service | 4 |
 | BR-232 | Phase 4 starts with manual payment confirmation by an admin (e.g. GCash or bank-transfer reference) before any gateway (OD-06). A payment reference can be confirmed only once. | [R] / [TBD] OD-06 | DB (unique reference), Service | 4 |
-| BR-233 | Proration on mid-period upgrade or downgrade, and how a price change affects a running period, are [TBD, new]. | [TBD, new] | — | 4 |
+| BR-233 | **No lost days** (owner decision 2026-12-25). (1) A confirmed payment always adds its full month or year after the time the business already has, paid or given; changing between monthly and yearly works the same way. (2) Without time left, the plan starts on confirmation; a renewal during the grace days continues from the end of the paid period. (3) A price change never touches a running period. A renewal of the same period without a gap keeps its price; otherwise the current price applies. (4) A super admin who refunds the latest payment in full can take back the time it paid for; time from before that payment stays, and the supplier is told. If a second paid plan is ever offered, (1) must be decided again. | [C] | Service | 4 |
 | BR-234 | Tax treatment of subscription fees is [TBD] (OD-04/OD-05). | [TBD] | — | 4 |
 | BR-235 | No plan affects verification (BR-026), organic ranking (BR-092) or the availability of direct inquiries (BR-110). | [R]/[C] | Service | 4 |
 | BR-236 | Monetization does not start before the §20.4 validation gate and owner approval of pricing and terms. | [C] (§18) | Process | 4 |

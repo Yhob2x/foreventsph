@@ -88,7 +88,7 @@ Photography, Videography, Catering, Venues, Event Styling & Florists, Event Coor
 ### 2.1 Revenue streams
 | Stream | When | Status |
 |---|---|---|
-| Supplier subscriptions (Free / Pro / Premium) | Phase 4 | [C] hypothesis |
+| Supplier subscriptions (Free / Pro) | Phase 4 | [C] hypothesis |
 | Featured placements | Phase 4 | [C] |
 | Lead credits / qualified lead fees | Only after lead quality is proven | [C] deferred |
 | Premium supplier tools | Phase 4–5 | [C] |
@@ -106,11 +106,10 @@ Photography, Videography, Catering, Venues, Event Styling & Florists, Event Coor
 ### 2.3 Initial subscription hypotheses [C], to be validated
 | Plan | Monthly | Portfolio photos |
 |---|---:|---:|
-| Free | ₱0 | 6 |
-| Pro | ₱199 | 12 |
-| Premium | ₱399 | 20 |
+| Free | ₱0 | 12 |
+| Pro | ₱399 (₱3,990 a year) | 60 |
 
-These values are **seed data, not constants**. Annual prices, discounts, feature lists and tax treatment are [TBD] (OD-04, OD-05).
+Owner decision 2026-12-25: two plans. Premium is retired; a business that has it keeps it until its end date. These values are **seed data, not constants**. Tax treatment is [TBD] (BR-234).
 
 ---
 
@@ -370,13 +369,13 @@ Search → profile view → contact click or inquiry → supplier response → p
 **Phasing [R]:** the plan, feature and limit tables are created in **Phase 1** with only the default **Free** plan seeded, so portfolio limits (FR-04) are enforced from day one through `EntitlementService`. Paid plans, the admin plan editor, subscriptions and payments arrive in Phase 4.
 
 ### 10.2 Initial features [R] (values are seeds)
-| Feature key | Type | Free | Pro | Premium |
-|---|---|---:|---:|---:|
-| `portfolio.max_photos` | integer | 6 | 12 | 20 |
-| `service_areas.max` | integer | 3 | 10 | unlimited |
-| `analytics.level` | enum | basic | standard | advanced |
-| `featured.eligible` | boolean | no | no | yes |
-| `leads.matching` | boolean | yes [R] | yes | yes |
+| Feature key | Type | Free | Pro |
+|---|---|---:|---:|
+| `portfolio.max_photos` | integer | 12 | 60 |
+| `service_areas.max` | integer | 3 | unlimited |
+| `analytics.level` | enum | basic | advanced |
+| `featured.eligible` | boolean | no | yes |
+| `leads.matching` | boolean | yes [R] | yes |
 
 Direct inquiries are not a plan feature: they are open on every plan (§2.2). The key `inquiries.direct` was removed on 2026-12-25 (O-13).
 
@@ -586,8 +585,8 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 | OD-01 | Production domain(s) (e.g. app/api subdomains) | Sanctum cookies, CORS, SEO, email | Local only |
 | OD-02 | **Approved 2026-12-19:** supplier submits flexible evidence that demonstrates the business is real and actively operating; an administrator manually reviews and accepts or rejects it. No government ID or personal identity document is required or collected. | Phase 1 verification | Flexible business-activity evidence; manual admin review |
 | OD-03 | Guest inquiry and Messenger handoff | Phase 1 | Yes. No customer email/OTP verification. Customer submits an inquiry form; ForeventsPH stores it, copies a formatted message to clipboard, then opens the supplier's Messenger link. Customer manually pastes and sends. Consent, rate limits and spam controls apply. |
-| OD-04 | Final plan prices, annual pricing, discounts | Phase 4 | Seeds ₱0 / ₱199 / ₱399 (monthly) |
-| OD-05 | Final plan feature matrix (§10.2) | Phase 4 | Seeds as listed |
+| OD-04 | **Approved 2026-12-25:** Free ₱0 and Pro ₱399 a month or ₱3,990 a year. No other discounts. | Phase 4 | As approved |
+| OD-05 | **Approved 2026-12-25:** two plans, as in §10.2 and `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. | Phase 4 | As approved |
 | OD-06 | Payment gateway (e.g. PayMongo, Xendit) or manual payments first | Phase 4 | Manual confirmation first |
 | OD-07 | Featured placement positions, labeling and pricing | Phase 4 | Labeled "Featured", never mixed with organic ranking |
 | OD-08 | SEO rendering for public pages (prerender vs SSR) | Phase 1 public pages | Prerender public routes at build/deploy |

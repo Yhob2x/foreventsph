@@ -347,15 +347,16 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 ### PHASE 4 — Monetization *(only after the §20.4 validation gate and owner decisions OD-04–OD-07)*
 
 #### M26 Subscription plans, features, limits
-- REQ-M26-01 Super admins edit plans, prices, features and limits without code changes; paid plans (Pro, Premium) are seeded in this phase — the tables and the Free plan already exist from Phase 1. Refs FR-10, §10.1.
+- REQ-M26-01 Super admins edit plans, prices, features and limits without code changes; the paid plan (Pro) is seeded in this phase — the tables and the Free plan already exist from Phase 1. Refs FR-10, §10.1.
 - REQ-M26-02 `EntitlementService` resolves limits from the active or grace-period subscription, else the default plan. Refs §10.3.
-- **US-M26-01** *Given* a super admin changes Pro `portfolio.max_photos` from 12 to 15, *then* Pro suppliers can upload up to 15 without a deployment, and the change is audited.
+- **US-M26-01** *Given* a super admin changes Pro `portfolio.max_photos` from 60 to 80, *then* Pro suppliers can upload up to 80 without a deployment, and the change is audited.
 
 #### M27 Supplier subscriptions, billing, payment history
 - REQ-M27-01 Upgrade, renewal, failed payment (`past_due`, grace 7 days configurable), expiry, cancellation (active until period end), refunds and admin adjustments per §10.4. Refs BR-220–BR-236.
 - REQ-M27-02 Manual payment confirmation by an admin first; gateway **OD-06**. Refs §10.4.
-- **US-M27-01** *Given* a Premium supplier with 20 visible photos expires to Free (6), *then* 14 items become `hidden_by_plan` (the 6 lowest-ordered visible stay), none are deleted, and all 20 return on re-upgrade.
+- **US-M27-01** *Given* a Pro supplier with 60 visible photos expires to Free (12), *then* 48 items become `hidden_by_plan` (the 12 lowest-ordered visible stay), none are deleted, and all 60 return on re-upgrade.
 - **US-M27-02** *Given* an admin confirms the same payment reference twice, *then* only one payment is recorded.
+- **US-M27-03** *Given* I have 20 days of Pro left and pay for a year, *when* an admin confirms it, *then* my plan ends one year and 20 days from now (BR-233).
 
 #### M28 Featured placements
 - REQ-M28-01 Featured slots are labeled "Featured" or "Sponsored", separate from organic results, and change neither organic order nor popularity signals. Positions and pricing **OD-07**. Refs §2.2, §7.4, BR-250–BR-255.
