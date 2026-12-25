@@ -167,7 +167,7 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
                     aria-invalid={(i === 0 && !!servicesError) || undefined}
                     aria-describedby={servicesError ? 'services-error' : undefined}
                     onChange={() => setServices(checked ? services.filter((slug) => slug !== category.slug) : [...services, category.slug])}
-                    className="size-4 shrink-0 accent-primary outline-none"
+                    className="size-4 shrink-0 scroll-mt-24 accent-primary outline-none"
                   />
                   <span className="min-w-0 break-words">{category.name}</span>
                 </label>

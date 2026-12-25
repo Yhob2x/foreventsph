@@ -42,9 +42,16 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
   // The bar follows the page, so a search or sort made far down starts at the top of the new results.
   // Only for choices made here: Back keeps the place it returns to.
   const startRef = useRef<HTMLDivElement>(null)
+  const beside = () => !!panelRef.current && getComputedStyle(panelRef.current).position === 'sticky'
   const showFromTop = () => {
     const top = startRef.current?.getBoundingClientRect().top ?? 0
     if (top < 0) window.scrollTo({ top: Math.max(0, window.scrollY + top - 72), behavior: scrollBehavior() })
+  }
+
+  /** On phones the panel stands above the results, so a new search or tab would change them out of sight. */
+  const showResults = () => {
+    if (!beside()) setFiltersOpen(false)
+    showFromTop()
   }
 
   return (
@@ -72,14 +79,14 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
           so work starts higher on the screen (UX_UI_AUDIT G-17). It is a plain div, so no meaning is lost.
         */}
         <div className="contents sm:order-first sm:flex sm:h-12 sm:w-full sm:items-center sm:gap-2 sm:rounded-full sm:border sm:border-border sm:bg-white sm:pr-1 sm:pl-4 sm:has-[input:focus]:border-ring md:order-none md:w-auto md:flex-1">
-          <form role="search" aria-label="Search foreventsPh" onSubmit={(event) => { state.search(event); showFromTop() }} className="order-first w-full sm:order-none sm:h-full sm:w-auto sm:min-w-0 sm:flex-1">
+          <form role="search" aria-label="Search foreventsPh" onSubmit={(event) => { state.search(event); showResults() }} className="order-first w-full sm:order-none sm:h-full sm:w-auto sm:min-w-0 sm:flex-1">
             <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
             <div className="flex h-12 w-full min-w-0 items-center gap-2 rounded-full border border-border bg-white px-4 has-[input:focus]:border-ring sm:h-full sm:border-0 sm:bg-transparent sm:px-0">
               <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
             </div>
           </form>
-          <RadioGroup.Root aria-label="Show" value={view} onValueChange={(next) => { state.showView(next as typeof view); showFromTop() }} className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted p-1 sm:flex-none sm:bg-transparent sm:p-0">
+          <RadioGroup.Root aria-label="Show" value={view} onValueChange={(next) => { state.showView(next as typeof view); showResults() }} className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted p-1 sm:flex-none sm:bg-transparent sm:p-0">
             {(['work', 'suppliers'] as const).map((option) => (
               <RadioGroup.Item
                 key={option}
@@ -116,9 +123,9 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
               onChange={(changes) => {
                 setParams(withParams(changes))
                 // Beside the results the panel stays in view; above them (phones) it must not move under the finger.
-                if (panelRef.current && getComputedStyle(panelRef.current).position === 'sticky') showFromTop()
+                if (beside()) showFromTop()
               }}
-              onClose={closeFilters}
+              onClose={() => { closeFilters(); showFromTop() }}
             />
           </aside>
         )}

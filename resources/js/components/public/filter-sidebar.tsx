@@ -6,6 +6,7 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { toApiError } from '@/lib/api'
 import { discoveryKeys, getCategory } from '@/lib/public/discovery'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { cn } from '@/lib/utils'
 
 export type SidebarValues = { category: string; location: string; event: string; max_price: string; verified: string; guests: string; attr: string }
 /** All discovery filters, Suppliers sort included. */
@@ -174,8 +175,10 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
           Verified suppliers only
         </label>
       </Section>
-      {/* Below lg the panel sits above the results and fills the screen. */}
-      <Button type="button" className="mt-4 h-11 w-full lg:hidden" onClick={onClose}>Show results</Button>
+      {/* Below lg the panel sits above the results and fills the screen, so the way to them stays in view. Home (nothing locked) has a fixed bar of links below it. */}
+      <div className={cn('sticky z-10 bg-white py-3 lg:hidden', locked.length === 0 ? 'bottom-11' : 'bottom-0')}>
+        <Button type="button" className="h-11 w-full" onClick={onClose}>Show results</Button>
+      </div>
     </div>
   )
 }

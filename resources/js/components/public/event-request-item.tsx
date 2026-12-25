@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
@@ -58,7 +59,7 @@ export function EventRequestItem({ request, consent, busy, onCancel, extra }: { 
         </p>
         <p className="text-sm text-muted-foreground">Sent {formatDate(request.created_at)}</p>
         {request.can_cancel && request.unmatched_categories.length > 0 && (
-          <p className="mt-1 text-sm">We couldn't find a matching supplier for {request.unmatched_categories.join(' and ')} yet. Our team can see your request and may follow up.</p>
+          <p className="mt-1 text-sm">We couldn't find a matching supplier for {request.unmatched_categories.join(' and ')} yet. Our team can see your request and may follow up. <Link href="/?view=suppliers" className="font-semibold text-brand-strong underline">Look for suppliers yourself</Link></p>
         )}
         {request.open_to_applications && (
           <p className="flex flex-wrap items-center gap-x-3 text-sm">
