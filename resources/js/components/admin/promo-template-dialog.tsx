@@ -18,7 +18,7 @@ const TEXT_LABEL = { headline: 'Headline', subline: 'Subline', body: 'Body text'
 
 const blank = (options: PromoOptions): PromoSettings => ({
   name: '', description: '', tier: 'free', purpose: options.purposes[0]?.key ?? '', composition: options.compositions[0]?.key ?? '', collection: null, categories: [],
-  look: { paper: '#FFFFFF', ink: '#20231D', muted: '#5F6368', accent: '#0057FF', soft: '#EEF3FF', font: options.fonts[0]?.key ?? '' },
+  look: { paper: '#FFFFFF', ink: '#20231D', muted: '#5F6368', accent: '#0F766E', soft: '#E7F3F1', font: options.fonts[0]?.key ?? '' },
   copy: {}, ratios: options.ratios.map((ratio) => ratio.key), formats: [...options.formats],
   available_from: null, available_until: null, repeats_yearly: false, sort_order: 0,
 })

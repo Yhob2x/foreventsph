@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type PointerEvent } from 'react'
 
 export type TrendPoint = { date: string; value: number }
 
@@ -34,32 +34,36 @@ export function DailyTrend({ label, unit, points }: { label: string; unit: strin
   const summary = `${total.toLocaleString('en-PH')} ${unit} in ${points.length} days. Busiest day: ${day(busiest.date)} with ${max.toLocaleString('en-PH')}.`
   const shown = hover === null ? null : points[hover]
 
+  const read = ({ currentTarget, clientX }: PointerEvent<SVGSVGElement>) => {
+    const { left, width } = currentTarget.getBoundingClientRect()
+    setHover(Math.min(points.length - 1, Math.max(0, Math.round(((clientX - left) / width) * (points.length - 1)))))
+  }
+
   return (
     <figure className="rounded-md border border-border p-4">
       <figcaption className="text-sm font-medium">{label} per day</figcaption>
       <p id={summaryId} className="mt-1 text-sm text-muted-foreground">{summary}</p>
-      <p aria-hidden="true" className="mt-2 h-5 text-sm tabular-nums">
+      <p aria-hidden="true" className="mt-2 h-5 text-right text-sm tabular-nums">
         {shown ? `${day(shown.date)}: ${shown.value.toLocaleString('en-PH')} ${unit}` : ''}
       </p>
       <div className="relative">
-        <span aria-hidden="true" className="absolute top-0 left-0 text-xs text-muted-foreground tabular-nums">{max.toLocaleString('en-PH')}</span>
+        <span aria-hidden="true" className="absolute -top-5 left-0 text-xs text-muted-foreground tabular-nums">{max.toLocaleString('en-PH')}</span>
         <svg
           role="img"
           aria-labelledby={summaryId}
           viewBox={`0 0 ${W} ${H}`}
           preserveAspectRatio="none"
-          className="h-24 w-full overflow-visible"
-          onMouseLeave={() => setHover(null)}
+          className="h-24 w-full touch-pan-y overflow-visible"
+          // A finger or mouse anywhere over the chart reads the nearest day.
+          onPointerDown={(event) => read(event)}
+          onPointerMove={(event) => read(event)}
+          onPointerLeave={() => setHover(null)}
         >
           <line x1="0" x2={W} y1={H} y2={H} className="stroke-border" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           {shown && hover !== null && (
             <line x1={hover * step} x2={hover * step} y1="0" y2={H} className="stroke-muted-foreground" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           )}
           <path d={path} fill="none" className="stroke-brand" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          {/* Hit areas wider than the line: one column per day. */}
-          {points.map((point, i) => (
-            <rect key={point.date} x={i * step - step / 2} y="0" width={Math.max(step, 1)} height={H} fill="transparent" onMouseEnter={() => setHover(i)} />
-          ))}
         </svg>
         <div aria-hidden="true" className="mt-1 flex justify-between text-xs text-muted-foreground">
           <span>{day(points[0].date)}</span>
@@ -67,7 +71,7 @@ export function DailyTrend({ label, unit, points }: { label: string; unit: strin
         </div>
       </div>
       <details className="mt-2 text-sm">
-        <summary className="cursor-pointer text-muted-foreground">Show days with {unit}</summary>
+        <summary className="cursor-pointer py-3 text-muted-foreground">Show days with {unit}</summary>
         <table className="mt-2 w-full text-left tabular-nums">
           <thead><tr><th scope="col" className="font-medium">Day</th><th scope="col" className="text-right font-medium">{label}</th></tr></thead>
           <tbody>
