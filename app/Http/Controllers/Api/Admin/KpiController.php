@@ -139,7 +139,7 @@ class KpiController extends Controller
         ];
     }
 
-    /** §20.2 discovery: search_logs (kept 90 days) and profile views. Search → profile click-through is not tracked. */
+    /** §20.2 discovery: search_logs (kept 90 days) and profile views. What a search leads to is in SearchInsightsController. */
     private function discovery(Carbon $since, Carbon $until): array
     {
         $logs = fn () => DB::table('search_logs as s')->whereBetween('s.searched_on', self::dates($since, $until));

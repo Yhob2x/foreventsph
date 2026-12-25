@@ -185,6 +185,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.5 | Ready for search engines at launch: one setting, sitemap, business facts on profiles; closed until the owner approves | M31 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z17) | WP-9.4 |
 | WP-9.6 | Second sign-in step for super admins: authenticator app codes and recovery codes | M08 | **Done (2026-12-25)**; owner check open (`progress/HANDOFF.md` step 0z18) | WP-9.5 |
 | WP-9.7 | Last small audit items: no leads to a business nobody can answer for, contact details written in words, unchecked guest contacts, open services in copied plans | M18, M21, M34 | **Done (2026-12-25)**; owner check open (`progress/HANDOFF.md` step 0z19) | WP-9.6 |
+| WP-9.8 | Search that understands and helps: spelling, suggestions, alternatives, fair order, search words and search report for admins | M02, M25 | **Done (2026-12-25)** on `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z20) | WP-9.5 |
 
 ---
 

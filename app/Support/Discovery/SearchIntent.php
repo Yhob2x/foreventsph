@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
 
 /**
  * What a search asks for, in the customer's own words: a business by name, what it offers (a category or a
- * declared detail), an event it serves and a place it serves.
+ * declared detail), an event it serves and a place it serves. Everyday, Filipino and other words for them come from
+ * the dictionary admins manage (SearchDictionary); spelling is SearchQuery's work.
  *
  * - A business name wins when a name holds every word and at least one word means nothing else.
  * - What is offered decides; the event then only describes it ("birthday photographer").
@@ -20,33 +21,18 @@ use Illuminate\Support\Collection;
  */
 final class SearchIntent
 {
-    /** Phrases people write in more than one way. */
-    private const PHRASES = [
-        'make up' => 'makeup', 'make-up' => 'makeup', 'hmua' => 'makeup', 'hair stylist' => 'hair makeup', 'hairstylist' => 'hair makeup', 'hairdresser' => 'hair makeup',
-        'photobooth' => 'photo booth', 'photo-booth' => 'photo booth', '18th birthday' => 'debut',
-        'events place' => 'venue', 'event place' => 'venue', 'kiddie' => 'kids',
-    ];
-
-    /** The word a customer types => the word our category and event names use. */
-    private const SAME_AS = [
-        'food' => 'catering', 'pagkain' => 'catering', 'pagkaon' => 'catering', 'kaon' => 'catering', 'handa' => 'catering', 'handaan' => 'catering',
-        'flower' => 'florist', 'bulaklak' => 'florist', 'bulak' => 'florist', 'decorator' => 'styling', 'decoration' => 'styling', 'decor' => 'styling', 'dekorasyon' => 'styling',
-        'planner' => 'coordinator', 'organizer' => 'coordinator', 'organiser' => 'coordinator',
-        'litratista' => 'photographer', 'litrato' => 'photographer', 'cinematographer' => 'videographer',
-        'mua' => 'makeup', 'giveaway' => 'souvenir', 'kakanin' => 'dessert',
-        'kasal' => 'wedding', 'kasalan' => 'wedding', 'kaarawan' => 'birthday', 'bertdey' => 'birthday', 'bday' => 'birthday',
-        'binyag' => 'christening', 'bunyag' => 'christening', 'baptism' => 'christening', 'baptismal' => 'christening', 'binyagan' => 'christening', 'debutante' => 'debut',
-    ];
-
     /** Words that say nothing about which supplier is meant. */
-    private const FILLER = ['a', 'an', 'and', 'at', 'by', 'day', 'for', 'from', 'full', 'in', 'my', 'near', 'of', 'on', 'or', 'over', 'per', 'the', 'to', 'up', 'with',
+    public const FILLER = ['a', 'an', 'and', 'at', 'by', 'day', 'for', 'from', 'full', 'in', 'my', 'near', 'of', 'on', 'or', 'over', 'per', 'the', 'to', 'up', 'with',
         'ng', 'sa', 'para', 'ang', 'event', 'guest', 'party', 'room', 'service', 'supplier', 'city', 'municipality', 'province',
         'affordable', 'best', 'cheap', 'good', 'package', 'price', 'rate'];
 
     /** Words around an event or a budget: "kids birthday", "intimate church wedding", "for 100 pax". They may still be part of a business name. */
     private const DESCRIBING = ['budget', 'under', 'below', 'pax', 'find', 'hire', 'looking', 'need', 'i', 'me', 'we',
         'kid', 'child', 'children', 'boy', 'girl', 'adult', '1st', '7th', 'first', 'church', 'civil', 'beach', 'garden', 'intimate', 'simple', 'small', 'big', 'grand',
-        'theme', 'themed', 'reception', 'celebration', 'idea'];
+        'theme', 'themed', 'reception', 'celebration', 'idea',
+        // Whole sentences: "someone who takes pictures", "naghahanap ako ng photographer".
+        'someone', 'somebody', 'anyone', 'person', 'people', 'who', 'that', 'which', 'can', 'do', 'does', 'make', 'take', 'want', 'get', 'have', 'is', 'are', 'be', 'it', 'our', 'us', 'your', 'please', 'help', 'there', 'some', 'any', 'where',
+        'sino', 'saan', 'ako', 'ko', 'kami', 'namin', 'natin', 'may', 'meron', 'mga', 'na', 'si', 'ni', 'gusto', 'kailangan', 'hanap', 'naghahanap', 'pang', 'pangita', 'diin', 'nga', 'kag'];
 
     /**
      * @param  list<string>  $nameWords  set when the search is a business name: every word it must hold
@@ -55,6 +41,9 @@ final class SearchIntent
      * @param  list<int>  $events
      * @param  list<int>  $places
      * @param  list<string>  $unknown  words with no meaning here, to look up in the suppliers' own text
+     * @param  list<int>  $corrected  those of $categories found only through a corrected spelling
+     * @param  list<int>  $implied  those of $categories found only through a synonym
+     * @param  list<string>  $placeWords  the words that name $places
      */
     private function __construct(
         public readonly array $nameWords = [],
@@ -63,14 +52,18 @@ final class SearchIntent
         public readonly array $events = [],
         public readonly array $places = [],
         public readonly array $unknown = [],
+        public readonly array $corrected = [],
+        public readonly array $implied = [],
+        public readonly array $placeWords = [],
     ) {}
 
-    public static function parse(string $search): self
+    /** @param list<string> $correctedWords words of $search whose spelling was corrected (SearchQuery) */
+    public static function parse(string $search, array $correctedWords = []): self
     {
-        $typed = self::words($search);
-        $words = self::words(strtr(mb_strtolower($search), self::PHRASES));
-        $said = $words;
-        $words = array_values(array_unique([...$words, ...array_filter(array_map(fn (string $w): ?string => self::SAME_AS[$w] ?? null, $words))]));
+        $typed = array_values(array_unique(SearchText::tokens($search)));
+        [$said, $synonyms, $explained] = SearchDictionary::read(SearchText::tokens($search));
+        $said = array_values(array_unique($said));
+        $words = array_values(array_unique([...$said, ...$synonyms]));
 
         [$events, $eventWords] = self::events($words);
         [$places, $placeWords] = self::places($words);
@@ -83,7 +76,7 @@ final class SearchIntent
             $categories = array_values(array_filter($categories, fn (int $id): bool => in_array($id, $otherwise, true) || in_array($id, $detailCategories, true)));
         }
 
-        $known = [...$eventWords, ...$placeWords, ...$detailWords, ...$categoryWords, ...self::FILLER, ...array_keys(self::SAME_AS)];
+        $known = [...$eventWords, ...$placeWords, ...$detailWords, ...$categoryWords, ...self::FILLER, ...$explained];
         $unknown = array_values(array_filter(array_diff($words, $known), fn (string $w): bool => ! ctype_digit($w)));
         // Only when no offer is named: one "Lens Photo Studio" must not hide the other photographers from "photo studio".
         if ($unknown !== [] && $categories === [] && $details === [] && Supplier::query()->publiclyEligible()->where(fn (Builder $q) => self::nameHolds($q, $typed))->exists()) {
@@ -92,7 +85,21 @@ final class SearchIntent
 
         $unknown = array_values(array_diff($unknown, self::DESCRIBING));
 
-        return new self([], $categories, $details, $categories === [] && $details === [] ? $events : [], $places, $unknown);
+        [$named] = self::categories(array_values(array_diff($said, $correctedWords)));
+        [$spoken] = self::categories($said);
+
+        return new self([], $categories, $details, $categories === [] && $details === [] ? $events : [], $places, $unknown,
+            corrected: array_values(array_intersect($categories, array_diff($spoken, $named))),
+            implied: array_values(array_diff($categories, $spoken)),
+            placeWords: $placeWords);
+    }
+
+    /** Whether these words name a category, a detail, an event type or a place by themselves, without the dictionary. */
+    public static function understands(string $text): bool
+    {
+        $words = self::words($text);
+
+        return self::categories($words)[0] !== [] || self::events($words)[0] !== [] || self::places($words)[0] !== [] || self::details($words, [], [])[0] !== [];
     }
 
     /** @param Builder<Supplier> $query */
@@ -146,7 +153,7 @@ final class SearchIntent
      *
      * @param  Builder<Supplier>  $query
      */
-    private static function textHolds(Builder $query, string $text, bool $namesOnly = false): void
+    public static function textHolds(Builder $query, string $text, bool $namesOnly = false): void
     {
         $text = trim(self::escape($text));
         if ($text === '') {
@@ -159,11 +166,17 @@ final class SearchIntent
             ->when(! $namesOnly, fn (Builder $q) => $q->orWhere('suppliers.tagline', 'like', $like)->orWhere('suppliers.description', 'like', $like))
             ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)
                 ->where(fn (Builder $w) => $w->where('supplier_services.name', 'like', $like)
-                    ->when(! $namesOnly, fn (Builder $d) => $d->orWhere('supplier_services.description', 'like', $like))));
+                    ->when(! $namesOnly, fn (Builder $d) => $d->orWhere('supplier_services.description', 'like', $like))))
+            ->orWhereHas('packages', fn (Builder $p) => $p->where('is_active', true)->where('supplier_packages.name', 'like', $like))
+            // What their public photos and albums say (WP-9.8).
+            ->when(! $namesOnly, fn (Builder $q) => $q
+                ->orWhereHas('portfolioItems', fn (Builder $i) => $i->where('caption', 'like', $like)->publicWork())
+                ->orWhereHas('portfolioAlbums', fn (Builder $a) => $a->where('visibility', 'visible')->where('title', 'like', $like)
+                    ->whereHas('items', fn (Builder $i) => $i->publicWork())));
     }
 
     /** % and _ typed by a visitor are not wildcards. (SQLite has no default escape character; harmless there.) */
-    private static function escape(string $text): string
+    public static function escape(string $text): string
     {
         return str_replace(['%', '_'], '', $text);
     }
@@ -297,11 +310,9 @@ final class SearchIntent
             : (string) preg_replace('/(?<=.{4})(ment|ing|ist|ion|er|or|al|y|e)$/u', '', $word);
     }
 
-    /** Whole lower-case words without a plural s. @return list<string> */
+    /** @return list<string> */
     private static function words(string $text): array
     {
-        $words = preg_split('/[^\p{L}\p{N}]+/u', str_replace('-', '', mb_strtolower($text)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-
-        return array_values(array_unique(array_map(fn (string $word): string => mb_strlen($word) > 3 ? (string) preg_replace('/s$/', '', $word) : $word, $words)));
+        return array_values(array_unique(SearchText::tokens($text)));
     }
 }

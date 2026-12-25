@@ -109,7 +109,7 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
   it('clears search and filters first, then the category, so an empty category is no dead end', async () => {
     vi.mocked(discovery.listSuppliers).mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1, per_page: 12, total: 0 } } as never)
     const { router } = renderRoute('/?view=suppliers&category=photography&verified=1')
-    const clear = () => screen.findAllByRole('link', { name: /^Clear filters$/ })
+    const clear = () => screen.findAllByRole('link', { name: 'Clear search and filters' })
     await userEvent.click((await clear())[0])
     await waitFor(() => expect(router.state.location.search).toBe('?view=suppliers&category=photography'))
     await userEvent.click((await clear())[0])

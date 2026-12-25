@@ -28,7 +28,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: Hom
   const area = useServiceAreaName()
   usePublicSeo('', `Discover local event suppliers, explore their portfolios, and compare services for your celebration in ${area}.`)
   const state = useDiscoveryState()
-  const { view, category, q, activeFilters, workSort, href, clearHref, params } = state
+  const { view, category, q, activeFilters, workSort, href, params } = state
   // Signed-in users with topics see "For you" first (WP-2.1); any search or filter shows matches from everyone.
   const { data: me, isPending: meLoading } = useMe()
   const interests = me?.interests ?? []
@@ -60,7 +60,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: Hom
           ) : withWork.length > 0 && (
             <ScrollRow as="nav" label="Filter by category" className="-mr-4 flex gap-2 py-1 pr-4 pl-1 sm:mr-0 sm:pr-0">
               {interests.length > 0 && view === 'work' && (
-                <Link href={href({ category: '', feed: '', q: '', location: '', event: '', max_price: '', verified: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
+                <Link href={href({ category: '', feed: '', q: '', location: '', event: '', max_price: '', verified: '', packages: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
               )}
               <Link
                 href={href({ category: '', feed: interests.length > 0 && view === 'work' ? 'all' : '' })}
@@ -99,6 +99,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: Hom
                 )}
               </div>
               <WorkGrid
+                state={state}
                 feed={feed}
                 empty={forYou ? (
                   <EmptyPanel title="No work in your topics yet.">
@@ -107,11 +108,6 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: Hom
                       <Button asChild><Link href="/?feed=all">See all work</Link></Button>
                       <Button asChild variant="outline"><Link href="/topics">Change topics</Link></Button>
                     </div>
-                  </EmptyPanel>
-                ) : q || activeFilters > 0 ? (
-                  <EmptyPanel title="No work matches your search.">
-                    <p className="mt-2 text-muted-foreground">Try other words, or remove a filter.</p>
-                    <Button asChild variant="outline" className="mt-5 h-11"><Link href={clearHref}>Clear search and filters</Link></Button>
                   </EmptyPanel>
                 ) : (
                   <EmptyPanel title="No published work here yet.">

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Public;
 
 use App\Http\Controllers\Controller;
+use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Support\Analytics\VisitorCounter;
 use App\Support\LocalDate;
@@ -26,9 +27,10 @@ class SupplierActivityController extends Controller
     public function view(Request $request, Supplier $supplier): Response
     {
         // `ref=featured`: opened from a paid place. Counted for the supplier like any view, left out of rankings (BR-251).
-        $featured = ($request->validate(['ref' => ['sometimes', Rule::in(['featured'])]])['ref'] ?? null) !== null;
+        // `search`: the search whose results led here (WP-9.8), counted for search insights only.
+        $data = $request->validate(['ref' => ['sometimes', Rule::in(['featured'])], 'search' => ['sometimes', 'string', 'max:26']]);
 
-        return $this->record($request, $supplier, 'view', 'profile_views', $featured);
+        return $this->record($request, $supplier, 'view', 'profile_views', isset($data['ref']), $data['search'] ?? null);
     }
 
     public function contact(Request $request, Supplier $supplier): Response
@@ -44,7 +46,7 @@ class SupplierActivityController extends Controller
         return $this->record($request, $supplier, 'share', 'share_visits');
     }
 
-    private function record(Request $request, Supplier $supplier, string $kind, string $column, bool $featured = false): Response
+    private function record(Request $request, Supplier $supplier, string $kind, string $column, bool $featured = false, ?string $search = null): Response
     {
         abort_unless(Supplier::query()->publiclyEligible()->whereKey($supplier->id)->exists(), 404);
         $user = $request->user('sanctum');
@@ -53,6 +55,7 @@ class SupplierActivityController extends Controller
             return response()->noContent();
         }
 
+        SearchLog::credit($search, 'profile_clicks');
         $today = LocalDate::today();
         $hash = VisitorCounter::hash($request, $user, $today);
 

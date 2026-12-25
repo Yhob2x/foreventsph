@@ -6,6 +6,8 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { FeedCard } from '@/components/public/feed-card'
 import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
 import { PhotoViewer } from '@/components/public/on-demand'
+import { SearchBox } from '@/components/public/search-box'
+import { NoResults, RelatedSearches, SearchNotice } from '@/components/public/search-notes'
 import { SupplierCard } from '@/components/public/supplier-card'
 import { ScrollRow } from '@/components/public/scroll-row'
 import { SupplierResults } from '@/components/public/supplier-results'
@@ -18,6 +20,7 @@ import { toApiError } from '@/lib/api'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
 import { getBestOf } from '@/lib/public/best-of'
 import { getFeatured } from '@/lib/public/featured'
+import { rememberResults } from '@/lib/public/search-session'
 import { getSpotlight } from '@/lib/public/spotlight'
 import { feedItems, type FeedItem, type FeedPage } from '@/lib/public/feed'
 import { peso } from '@/lib/format/price'
@@ -27,17 +30,19 @@ import { cn } from '@/lib/utils'
 
 /** What the Filter button hides on a closed panel, each removable. The page's own fixed filter is not listed. */
 function ActiveFilters({ state }: { state: DiscoveryState }) {
-  const { filters, locked, activeFilters, setParams, withParams } = state
+  const { q, filters, locked, activeFilters, setParams, withParams } = state
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, enabled: !!filters.location && !locked.location })
   const events = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, enabled: !!filters.event })
-  if (activeFilters === 0) return null
+  if (activeFilters === 0 && !q) return null
   const name = (list: { slug: string; name: string }[] | undefined, slug: string) => list?.find((item) => item.slug === slug)?.name ?? slug.replaceAll('-', ' ')
   const details = filters.attr?.split(',').length ?? 0
   const chips = ([
+    ['q', q && `“${q}”`],
     ['location', filters.location && !locked.location && `Serves ${name(locations.data, filters.location)}`],
     ['event', filters.event && name(events.data, filters.event)],
     ['max_price', filters.max_price && `Up to ${peso(filters.max_price)}`],
     ['verified', filters.verified && (filters.verified === '1' ? 'Verified' : 'Not verified')],
+    ['packages', filters.packages && 'With packages'],
     ['guests', filters.guests && `${Number(filters.guests).toLocaleString('en-PH')} guests`],
     ['attr', details > 0 && `${details} ${details === 1 ? 'detail' : 'details'}`],
   ] as const).flatMap(([key, label]) => (label ? [{ key, label }] : []))
@@ -45,8 +50,8 @@ function ActiveFilters({ state }: { state: DiscoveryState }) {
     <ul aria-label="Filters in use" className="flex flex-wrap gap-2 pb-4">
       {chips.map(({ key, label }) => (
         <li key={key}>
-          <button type="button" aria-label={`Remove filter: ${label}`} onClick={() => setParams(withParams({ [key]: '' }))} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-subtle px-4 text-sm font-semibold text-brand-strong hover:bg-brand/15 sm:min-h-9">
-            {label}<CloseIcon aria-hidden="true" className="size-4" />
+          <button type="button" aria-label={key === 'q' ? `Remove search: ${q}` : `Remove filter: ${label}`} onClick={() => setParams(withParams({ [key]: '' }))} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-subtle px-4 text-sm font-semibold text-brand-strong hover:bg-brand/15 sm:min-h-9">
+            <span className="max-w-60 truncate">{label}</span><CloseIcon aria-hidden="true" className="size-4 shrink-0" />
           </button>
         </li>
       ))}
@@ -85,6 +90,11 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
     showFromTop()
   }
 
+  const search = (text: string) => {
+    state.search(text)
+    showResults()
+  }
+
   return (
     <>
       <div ref={startRef} />
@@ -110,11 +120,10 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
           so work starts higher on the screen (UX_UI_AUDIT G-17). It is a plain div, so no meaning is lost.
         */}
         <div className="contents sm:order-first sm:flex sm:h-12 sm:w-full sm:items-center sm:gap-2 sm:rounded-full sm:border sm:border-border sm:bg-white sm:pr-1 sm:pl-4 sm:has-[input:focus]:border-ring md:order-none md:w-auto md:flex-1">
-          <form role="search" aria-label="Search foreventsPh" onSubmit={(event) => { state.search(event); showResults() }} className="order-first w-full sm:order-none sm:h-full sm:w-auto sm:min-w-0 sm:flex-1">
-            <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
+          <form role="search" aria-label="Search foreventsPh" onSubmit={(event) => { event.preventDefault(); search(String(new FormData(event.currentTarget).get('q') ?? '')) }} className="relative order-first w-full sm:order-none sm:h-full sm:w-auto sm:min-w-0 sm:flex-1">
             <div className="flex h-12 w-full min-w-0 items-center gap-2 rounded-full border border-border bg-white px-4 has-[input:focus]:border-ring sm:h-full sm:border-0 sm:bg-transparent sm:px-0">
               <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
+              <SearchBox key={rawQ} id="home-search" label="Search work and suppliers" defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" onSearch={search} categoryHref={state.categoryHref} className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
             </div>
           </form>
           <RadioGroup.Root aria-label="Show" value={view} onValueChange={(next) => { state.showView(next as typeof view); showResults() }} className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted p-1 sm:flex-none sm:bg-transparent sm:p-0">
@@ -222,8 +231,8 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
   const unfiltered = !state.q && state.activeFilters === 0
   // The strips above the list load beside it and show together with it, so they never push it down later.
   // A strip that fails or hangs holds a loaded list back for a moment only.
-  const { category, location } = state.supplierFilters
-  const featured = useQuery({ queryKey: ['public-featured', category ?? '', location ?? ''], queryFn: () => getFeatured(category, location), placeholderData: keepPreviousData })
+  const { category, location, q, exact } = state.supplierFilters
+  const featured = useQuery({ queryKey: ['public-featured', category ?? '', location ?? '', q ?? '', exact ?? ''], queryFn: () => getFeatured({ category, location, q, exact }), placeholderData: keepPreviousData })
   const spotlight = useQuery({ queryKey: ['public-spotlight'], queryFn: getSpotlight, enabled: unfiltered })
   const [waited, setWaited] = useState(false)
   const loaded = !!suppliers.data
@@ -233,6 +242,10 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
     return () => clearTimeout(timer)
   }, [loaded])
   const updating = suppliers.isPlaceholderData
+  const info = updating ? undefined : suppliers.data?.meta.search
+  useEffect(() => {
+    if (info?.id && suppliers.data) rememberResults(info.id, suppliers.data.data.map((supplier) => supplier.slug))
+  }, [info?.id, suppliers.data])
   return (
     <section aria-labelledby="suppliers-heading" className="pb-16">
       <h2 id="suppliers-heading" className="sr-only">Suppliers</h2>
@@ -244,17 +257,19 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
         empty
       ) : (
         <Updating busy={updating}>
+          <SearchNotice state={state} info={info} />
           {unfiltered && <SpotlightStrip items={spotlight.data ?? []} />}
           <FeaturedStrip items={featured.data ?? []} />
           <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total === 1 ? '1 supplier' : `${suppliers.data.meta.total} suppliers`} found</p>
           <SupplierResults
             result={suppliers.data}
-            clearHref={state.clearHref}
+            empty={<NoResults state={state} title="No suppliers found" />}
             onPage={(page) => {
               state.setParams(state.withParams({ page: String(page) }))
               window.scrollTo({ top: 0, behavior: scrollBehavior() })
             }}
           />
+          <RelatedSearches state={state} info={info} />
         </Updating>
       )}
     </section>
@@ -312,8 +327,8 @@ export function BestOfRow() {
   )
 }
 
-/** Work tab grid with endless scroll and the photo viewer (WP-2.2c). The caller renders the empty state. */
-export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode }) {
+/** Work tab grid with endless scroll and the photo viewer (WP-2.2c). The caller says what an area without any work shows. */
+export function WorkGrid({ state, feed, empty }: { state: DiscoveryState; feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode }) {
   const items = feedItems(feed.data?.pages)
   const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), feed.hasNextPage && !feed.isPlaceholderData && !feed.isFetchingNextPage && !feed.isFetchNextPageError, feed.data?.pages.length ?? 0)
   // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
@@ -322,12 +337,19 @@ export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<Infinit
 
   // A search with nothing found has no results to keep on screen while the next one loads.
   const updating = feed.isPlaceholderData
+  // The first page says how the search was read.
+  const info = updating ? undefined : feed.data?.pages[0]?.meta.search
+  useEffect(() => {
+    if (info?.id && feed.data) rememberResults(info.id, feedItems(feed.data.pages).map((item) => item.supplier.slug))
+  }, [info?.id, feed.data])
   if (feed.isPending || (updating && items.length === 0)) return <SkeletonPortfolio />
   if (feed.isError && !feed.data) return <div className="py-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.refetch()} /></div>
-  if (items.length === 0) return empty
+  if (items.length === 0) return state.q || state.activeFilters > 0 ? <><SearchNotice state={state} info={info} /><NoResults state={state} title="No work matches your search." /></> : empty
 
   return (
     <>
+      <SearchNotice state={state} info={info} />
+      {info && <p role="status" className="pb-4 text-sm text-muted-foreground">{info.total === 1 ? '1 photo' : `${info.total.toLocaleString('en-PH')} photos`} found</p>}
       <Updating busy={updating} className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         {/* The first row (5 columns at most) loads at once, the rest when it comes near (UI_UX_GUIDELINES §19). */}
         {items.map((item, index) => <FeedCard key={item.id} item={item} eager={index < 5} first={index < 2} onOpen={() => setOpenId(item.id)} />)}
@@ -354,6 +376,7 @@ export function WorkGrid({ feed, empty }: { feed: UseInfiniteQueryResult<Infinit
           </Button>
         </div>
       )}
+      {!feed.hasNextPage && <RelatedSearches state={state} info={info} />}
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { Link } from '@inertiajs/react'
 import { AdminPage } from '@/components/admin/admin-page'
+import { ratioDetail, ReportSection, ReportTable } from '@/components/admin/report'
 import { NOT_ENOUGH, StatTile } from '@/components/admin/stat-tile'
 import { StatusChips } from '@/components/admin/status-chips'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -10,41 +11,9 @@ import { toApiError } from '@/lib/api'
 import { formatDate, percent } from '@/lib/admin/format'
 import { adminKpisKey, getKpis, type AdminKpis } from '@/lib/admin/kpis-api'
 import { useListParams } from '@/lib/admin/use-list-params'
-import { cn } from '@/lib/utils'
 
-/** Table columns that hold counts, right-aligned like their cells. */
-const NUMBER_COLUMNS = new Set(['Suppliers', 'Inquiries', 'Event requests', 'Searches', 'Profile views'])
+const COUNTS = ['Suppliers', 'Inquiries', 'Event requests', 'Searches', 'Profile views']
 const number = (value: number) => value.toLocaleString('en-PH')
-const of = (ratio: { numerator: number; denominator: number }) => ratio.denominator > 0 ? `${number(ratio.numerator)} of ${number(ratio.denominator)}` : undefined
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="grid min-w-0 gap-4 border-t border-border pt-6">
-      <h2 id={id} className="text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
-  )
-}
-
-/** A small table, or "Not enough data" when it has no rows. */
-function Table({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
-  return (
-    <div className="h-fit min-w-0 overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
-        <caption className="px-4 py-3 text-left font-medium">{caption}</caption>
-        <thead className="bg-muted text-left"><tr>{head.map((cell) => <th key={cell} scope="col" className={cn('px-4 py-2 font-medium', NUMBER_COLUMNS.has(cell) && 'text-right')}>{cell}</th>)}</tr></thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={i} className="border-t border-border hover:bg-accent/50">
-              {row.map((cell, j) => <td key={j} className={typeof cell === 'number' ? 'px-4 py-2 text-right tabular-nums' : 'px-4 py-2'}>{typeof cell === 'number' ? number(cell) : cell}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">{NOT_ENOUGH}</p>}
-    </div>
-  )
-}
 
 function Report({ data }: { data: AdminKpis }) {
   const { supply, demand, discovery } = data
@@ -52,51 +21,51 @@ function Report({ data }: { data: AdminKpis }) {
 
   return (
     <>
-      <Section id="supply-heading" title="Supply">
+      <ReportSection id="supply-heading" title="Supply">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile label="Published suppliers" value={supply.published} detail="Now" />
-          <StatTile label="Verified share" value={percent(supply.verified_share.value)} detail={of(supply.verified_share)} />
+          <StatTile label="Verified share" value={percent(supply.verified_share.value)} detail={ratioDetail(supply.verified_share)} />
           <StatTile label="Median profile completeness" value={supply.median_completeness.value === null ? null : `${supply.median_completeness.value}%`} />
           <StatTile label="Median registration → publication" value={median(supply.median_days_to_publication.value, 'days')} detail={supply.median_days_to_publication.sample > 0 ? `${supply.median_days_to_publication.sample} published in this period` : undefined} />
         </dl>
-        <Table caption="Published suppliers per category and base town" head={['Category', 'Town', 'Suppliers']}
+        <ReportTable counts={COUNTS} caption="Published suppliers per category and base town" head={['Category', 'Town', 'Suppliers']}
           rows={supply.by_category_area.map((row) => [row.category, row.area ?? '—', row.suppliers])} />
-      </Section>
+      </ReportSection>
 
-      <Section id="demand-heading" title="Demand and lead quality">
+      <ReportSection id="demand-heading" title="Demand and lead quality">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile label="Inquiries" value={demand.inquiries} detail="Spam excluded" />
           <StatTile label="Event requests" value={demand.event_requests} />
           <StatTile label="Matched suppliers per request" value={demand.matched_suppliers_per_request.value}
             detail={demand.matched_suppliers_per_request.requests > 0 ? `Across ${number(demand.matched_suppliers_per_request.requests)} matched requests` : undefined} />
           <StatTile label="Supplier response rate" value={percent(demand.response_rate.value)}
-            detail={demand.response_rate.value === null ? `Shown from ${demand.response_rate.min_sample} inquiries and leads, guests left out; ${number(demand.response_rate.denominator)} so far` : of(demand.response_rate)} />
+            detail={demand.response_rate.value === null ? `Shown from ${demand.response_rate.min_sample} inquiries and leads, guests left out; ${number(demand.response_rate.denominator)} so far` : ratioDetail(demand.response_rate)} />
           <StatTile label="Median first response" value={median(demand.median_first_response_hours.value, 'hours')}
             detail={demand.median_first_response_hours.sample > 0 ? `${number(demand.median_first_response_hours.sample)} responses` : undefined} />
-          <StatTile label="Proposal acceptance" value={percent(demand.proposal_acceptance.value)} detail={of(demand.proposal_acceptance)} />
+          <StatTile label="Proposal acceptance" value={percent(demand.proposal_acceptance.value)} detail={ratioDetail(demand.proposal_acceptance)} />
           <StatTile label="Self-reported bookings" value={demand.self_reported_bookings} detail="Reported by suppliers, not confirmed" />
-          <StatTile label="Spam or invalid" value={percent(demand.spam_rate.value)} detail={of(demand.spam_rate)} />
-          <StatTile label="Profile view → inquiry" value={percent(demand.profile_to_inquiry.value)} detail={of(demand.profile_to_inquiry)} />
+          <StatTile label="Spam or invalid" value={percent(demand.spam_rate.value)} detail={ratioDetail(demand.spam_rate)} />
+          <StatTile label="Profile view → inquiry" value={percent(demand.profile_to_inquiry.value)} detail={ratioDetail(demand.profile_to_inquiry)} />
         </dl>
-        <Table caption="Per month" head={['Month', 'Inquiries', 'Event requests']}
+        <ReportTable counts={COUNTS} caption="Per month" head={['Month', 'Inquiries', 'Event requests']}
           rows={demand.by_month.map((row) => [row.month, row.inquiries, row.event_requests])} />
-      </Section>
+      </ReportSection>
 
-      <Section id="discovery-heading" title="Discovery">
+      <ReportSection id="discovery-heading" title="Discovery">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile label="Searches" value={discovery.searches} detail="First page of a search or filter" />
           <StatTile label="Searches with no results" value={discovery.zero_result_searches} />
           <StatTile label="Visits from shared links" value={discovery.share_visits} detail="Opened through a supplier's or admin's shared link; one per visitor a day" />
         </dl>
-        <p className="text-sm text-muted-foreground">Search → profile click-through is not measured: searches are stored without any visitor link.</p>
+        <p className="text-sm text-muted-foreground">What a search leads to is in the <Link href="/admin/search" className="font-semibold text-brand-strong underline">Search report</Link>.</p>
         <div className="grid gap-3 lg:grid-cols-2">
-          <Table caption="Top search terms" head={['Term', 'Searches']} rows={discovery.top_terms.map((row) => [row.label, row.searches])} />
-          <Table caption="Top categories" head={['Category', 'Searches']} rows={discovery.top_categories.map((row) => [row.label, row.searches])} />
-          <Table caption="Top locations" head={['Location', 'Searches']} rows={discovery.top_locations.map((row) => [row.label, row.searches])} />
-          <Table caption="Most viewed suppliers" head={['Supplier', 'Profile views']}
+          <ReportTable counts={COUNTS} caption="Top search terms" head={['Term', 'Searches']} rows={discovery.top_terms.map((row) => [row.label, row.searches])} />
+          <ReportTable counts={COUNTS} caption="Top categories" head={['Category', 'Searches']} rows={discovery.top_categories.map((row) => [row.label, row.searches])} />
+          <ReportTable counts={COUNTS} caption="Top locations" head={['Location', 'Searches']} rows={discovery.top_locations.map((row) => [row.label, row.searches])} />
+          <ReportTable counts={COUNTS} caption="Most viewed suppliers" head={['Supplier', 'Profile views']}
             rows={discovery.most_viewed_suppliers.map((row) => [row.name, row.views])} />
         </div>
-      </Section>
+      </ReportSection>
     </>
   )
 }

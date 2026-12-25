@@ -9,8 +9,9 @@ use App\Models\Location;
 use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Services\Discovery\SearchGuide;
 use App\Support\Discovery\AttributeFilter;
-use App\Support\Discovery\SearchIntent;
+use App\Support\Discovery\SearchQuery;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -19,69 +20,51 @@ class SupplierDiscoveryController extends Controller
     /** `most_viewed` (WP-3.5, BR-096/BR-271): `views_30d`, refreshed nightly by `suppliers:refresh-views`. */
     private const SORTS = ['relevance', 'newest', 'price_low', 'price_high', 'most_viewed'];
 
-    public function index(Request $request)
+    /** The filters every supplier search takes; `q` and filters always work together. @return array<string, list<mixed>> */
+    public static function filterRules(): array
     {
-        $filters = $request->validate([
+        return [
             'q' => ['sometimes', 'string', 'min:2', 'max:100'],
+            // "Search instead for …" (WP-9.8): the words as typed, without spelling corrections.
+            'exact' => ['sometimes', 'boolean'],
             'category' => ['sometimes', 'string', 'max:160'],
             'location' => ['sometimes', 'string', 'max:160'],
             'event' => ['sometimes', 'string', 'max:160'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
+            'packages' => ['sometimes', 'boolean'],
             'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
             'attr' => ['sometimes', 'string', 'max:500'],
-            'sort' => ['sometimes', Rule::in(self::SORTS)],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
-            'page' => ['sometimes', 'integer', 'min:1'],
-        ]);
+        ];
+    }
 
-        $results = $this->results($filters);
-        // Admin search insights (WP-3.5): first page only, never the next pages of the same search.
-        if ((int) ($filters['page'] ?? 1) === 1) {
-            SearchLog::record('suppliers', $filters, fn () => $results->resource->total());
-        }
-
-        return $results;
+    public function index(Request $request)
+    {
+        return $this->results($this->filters($request), logged: true);
     }
 
     public function byCategory(Request $request, SupplierCategory $category)
     {
         abort_unless($category->is_active, 404);
-        $filters = $request->validate([
-            'q' => ['sometimes', 'string', 'min:2', 'max:100'],
-            'location' => ['sometimes', 'string', 'max:160'],
-            'event' => ['sometimes', 'string', 'max:160'],
-            'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
-            'verified' => ['sometimes', 'boolean'],
-            'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
-            'attr' => ['sometimes', 'string', 'max:500'],
-            'sort' => ['sometimes', Rule::in(self::SORTS)],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
-            'page' => ['sometimes', 'integer', 'min:1'],
-        ]);
-        $filters['category'] = $category->slug;
 
-        return $this->results($filters);
+        return $this->results([...$this->filters($request), 'category' => $category->slug]);
     }
 
     public function byLocation(Request $request, Location $location)
     {
         abort_unless($location->is_active, 404);
-        $filters = $request->validate([
-            'q' => ['sometimes', 'string', 'min:2', 'max:100'],
-            'category' => ['sometimes', 'string', 'max:160'],
-            'event' => ['sometimes', 'string', 'max:160'],
-            'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
-            'verified' => ['sometimes', 'boolean'],
-            'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
-            'attr' => ['sometimes', 'string', 'max:500'],
+
+        return $this->results([...$this->filters($request), 'location' => $location->slug]);
+    }
+
+    private function filters(Request $request): array
+    {
+        return $request->validate([
+            ...self::filterRules(),
             'sort' => ['sometimes', Rule::in(self::SORTS)],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
-        $filters['location'] = $location->slug;
-
-        return $this->results($filters);
     }
 
     public function show(Supplier $supplier): PublicSupplierResource
@@ -112,8 +95,9 @@ class SupplierDiscoveryController extends Controller
         return new PublicSupplierResource($supplier);
     }
 
-    private function results(array $filters)
+    private function results(array $filters, bool $logged = false)
     {
+        $started = hrtime(true);
         $query = Supplier::query()->publiclyEligible();
 
         // Category details need exactly one category (WP-2.12, §6).
@@ -121,9 +105,10 @@ class SupplierDiscoveryController extends Controller
         $filters['attributes'] = $parsed['supplier'];
         // Album tags on the supplier list: suppliers with a visible album carrying the tag (WP-2.13).
         $filters['album_attributes'] = $parsed['album'];
+        $search = trim((string) ($filters['q'] ?? '')) === '' ? null : SearchQuery::resolve($filters['q'], (bool) ($filters['exact'] ?? false));
+        $filters['search'] = $search;
         $query->matchingDiscovery($filters);
 
-        $term = trim((string) ($filters['q'] ?? ''));
         $sort = $filters['sort'] ?? 'relevance';
         if ($sort === 'newest') {
             $query->orderByDesc('published_at')->orderByDesc('id');
@@ -141,20 +126,8 @@ class SupplierDiscoveryController extends Controller
                 $categoryId = empty($filters['category']) ? null : SupplierCategory::query()->where('slug', $filters['category'])->value('id');
                 $query->orderByRaw('CASE WHEN '.Supplier::guestsMatchSql($categoryId).' THEN 0 ELSE 1 END', [(int) $filters['guests'], (int) $filters['guests']]);
             }
-            // Text relevance (BR-091): a name that starts with the search, then the category it names.
-            if ($term !== '') {
-                $query->orderByRaw('CASE WHEN suppliers.name LIKE ? THEN 0 ELSE 1 END', [$term.'%']);
-                if ($named = SearchIntent::parse($term)->categories) {
-                    $query->orderByRaw('CASE WHEN EXISTS (SELECT 1 FROM supplier_category_assignments sca WHERE sca.supplier_id = suppliers.id AND sca.supplier_category_id IN ('.implode(',', array_fill(0, count($named), '?')).')) THEN 0 ELSE 1 END', $named);
-                }
-            }
-            $query->orderByDesc('completeness_score')
-                ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 1 ELSE 0 END DESC")
-                // §7.4 step 5: response rate is null until its sample reaches the minimum (BR-275). "No data" ranks
-                // as a neutral 0.5 (WP-3.6; owner approved 2026-12-23), so a measured low rate
-                // never outranks a new supplier; with no supplier over the minimum this line changes nothing.
-                ->orderByRaw('COALESCE(response_rate, 0.5) DESC')
-                ->orderByDesc('last_activity_at')->orderBy('name');
+            $search?->orderByRelevance($query); // BR-091
+            SearchQuery::orderByFairness($query);
         }
 
         // The page is chosen first and the card counts are read for its suppliers only: in one query, MySQL counted
@@ -162,6 +135,10 @@ class SupplierDiscoveryController extends Controller
         $page = $query->paginate((int) ($filters['per_page'] ?? 12), ['suppliers.id'])->withQueryString();
         $cards = Supplier::query()->whereKey($page->modelKeys())->withPublicCard()->get()->keyBy('id');
 
-        return PublicSupplierResource::collection($page->setCollection($page->getCollection()->map(fn (Supplier $s) => $cards->get($s->id))->filter()->values()));
+        // Search insights (WP-3.5, WP-9.8): first page only, never the next pages of the same search.
+        $log = $logged && $page->currentPage() === 1 ? SearchLog::record('suppliers', $filters, fn () => $page->total(), $search, $started) : null;
+
+        return PublicSupplierResource::collection($page->setCollection($page->getCollection()->map(fn (Supplier $s) => $cards->get($s->id))->filter()->values()))
+            ->additional($search === null ? [] : ['meta' => ['search' => app(SearchGuide::class)->describe($search, $log, $page->total())]]);
     }
 }

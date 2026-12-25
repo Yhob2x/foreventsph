@@ -23,6 +23,8 @@ use App\Http\Controllers\Api\Admin\PortfolioModerationController as AdminPortfol
 use App\Http\Controllers\Api\Admin\PromoCollectionController as AdminPromoCollectionController;
 use App\Http\Controllers\Api\Admin\PromoTemplateController as AdminPromoTemplateController;
 use App\Http\Controllers\Api\Admin\ReviewRequestController as AdminReviewRequestController;
+use App\Http\Controllers\Api\Admin\SearchInsightsController as AdminSearchInsightsController;
+use App\Http\Controllers\Api\Admin\SearchTermController as AdminSearchTermController;
 use App\Http\Controllers\Api\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierRankingController as AdminSupplierRankingController;
@@ -53,6 +55,7 @@ use App\Http\Controllers\Api\Public\FeaturedController;
 use App\Http\Controllers\Api\Public\FullPackageController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
+use App\Http\Controllers\Api\Public\SearchController;
 use App\Http\Controllers\Api\Public\SpotlightController;
 use App\Http\Controllers\Api\Public\SupplierActivityController;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
@@ -119,6 +122,9 @@ Route::prefix('v1')
         Route::get('/suppliers', [SupplierDiscoveryController::class, 'index'])->name('suppliers.index');
         // Labeled featured businesses (WP-4.4), shown apart from organic results.
         Route::get('/featured', FeaturedController::class)->name('featured');
+        // Help around the search box (WP-9.8).
+        Route::get('/search/suggestions', [SearchController::class, 'suggestions'])->middleware('throttle:search-suggestions')->name('search.suggestions');
+        Route::get('/search/alternatives', [SearchController::class, 'alternatives'])->name('search.alternatives');
         Route::get('/spotlight', SpotlightController::class)->name('spotlight');
         Route::get('/portfolio', PortfolioFeedController::class)->name('portfolio.feed');
         Route::post('/portfolio/{item:ulid}/views', PortfolioViewController::class)->middleware('throttle:views')->name('portfolio.views.store');
@@ -393,6 +399,12 @@ Route::prefix('v1')
                 Route::put('/event-types/{eventType:slug}/starter', [EventPlanStarterController::class, 'update'])->name('event-types.starter.update');
                 Route::delete('/event-types/{eventType:slug}/starter', [EventPlanStarterController::class, 'destroy'])->name('event-types.starter.destroy');
 
+                // The search dictionary (WP-9.8).
+                Route::get('/search-terms', [AdminSearchTermController::class, 'index'])->name('search-terms.index');
+                Route::post('/search-terms', [AdminSearchTermController::class, 'store'])->name('search-terms.store');
+                Route::patch('/search-terms/{searchTerm}', [AdminSearchTermController::class, 'update'])->name('search-terms.update');
+                Route::delete('/search-terms/{searchTerm}', [AdminSearchTermController::class, 'destroy'])->name('search-terms.destroy');
+
                 Route::get('/locations', [AdminLocationController::class, 'index'])->name('locations.index');
                 Route::patch('/locations/{location:slug}', [AdminLocationController::class, 'update'])->name('locations.update');
             });
@@ -556,6 +568,7 @@ Route::prefix('v1')
             ->middleware(['auth:sanctum', 'active', 'can:analytics.platform'])
             ->group(function () {
                 Route::get('/kpis', AdminKpiController::class)->name('kpis');
+                Route::get('/search-insights', AdminSearchInsightsController::class)->name('search-insights');
             });
 
         Route::prefix('admin')->name('admin.')

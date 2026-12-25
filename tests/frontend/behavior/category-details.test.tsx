@@ -64,7 +64,7 @@ const category = (over: Record<string, unknown> = {}) => discovery.categorySchem
   ...over,
 })
 
-const empty: SidebarValues = { category: '', location: '', event: '', max_price: '', verified: '', guests: '', attr: '' }
+const empty: SidebarValues = { category: '', location: '', event: '', max_price: '', verified: '', packages: '', guests: '', attr: '' }
 
 describe('Details editor (WP-2.12)', () => {
   const details: CategoryDetails[] = [{

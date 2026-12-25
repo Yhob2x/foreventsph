@@ -1,7 +1,7 @@
 import { installBackToClose } from '@/hooks/use-back-to-close'
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 import { dismissToast } from '@/lib/toast'
 
 afterEach(() => {
@@ -26,6 +26,16 @@ vi.mock('@inertiajs/react', () => import('./inertia'))
 vi.mock('@/lib/public/best-of', () => ({ getBestOf: vi.fn(async () => ({ data: [], meta: { next_cursor: null, per_page: 12 } })) }))
 // Featured places (WP-4.4): none unless a test sets some, so other discovery tests see only organic results.
 vi.mock('@/lib/public/featured', () => ({ getFeatured: vi.fn(async () => []) }))
+
+// Search help (WP-9.8): no suggestions and no alternatives unless a test sets some.
+vi.mock('@/lib/public/search', () => ({
+  getSuggestions: vi.fn(async () => ({ terms: [], categories: [], suppliers: [], popular: [] })),
+  getAlternatives: vi.fn(async () => ({ relaxed: null, query: {}, total: 0, suppliers: [], related_categories: [] })),
+}))
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.removeItem('foreventsph.last-search')
+})
 
 // Dashboard counters (WP-2.8): recording is a silent no-op and the dashboard sees no numbers unless a test sets some.
 vi.mock('@/lib/public/supplier-activity', () => ({ recordProfileView: vi.fn(async () => {}), recordContactClick: vi.fn(async () => {}) }))

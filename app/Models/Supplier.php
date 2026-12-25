@@ -6,7 +6,7 @@ use App\Enums\CollaboratorStatus;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\Concerns\HasPublicUlid;
-use App\Support\Discovery\SearchIntent;
+use App\Support\Discovery\SearchQuery;
 use Database\Factories\SupplierFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -135,7 +135,8 @@ class Supplier extends Model
     /**
      * Discovery filters shared by the supplier list and the portfolio feed (WP-2.2b):
      * category, location (a province includes its towns), event, verified, max_price, q, and since WP-2.12
-     * `attributes` (resolved by AttributeFilter) and `guests`; since WP-2.13 `album_attributes` (album tags).
+     * `attributes` (resolved by AttributeFilter) and `guests`; since WP-2.13 `album_attributes` (album tags); since
+     * WP-9.8 `packages`, and `search` (`q` already resolved by SearchQuery) or `exact` for the words as typed.
      * WHERE conditions only; ranking stays with the caller.
      */
     public function scopeMatchingDiscovery(Builder $query, array $filters): void
@@ -205,10 +206,15 @@ class Supplier extends Model
             $query->whereRaw('('.self::guestsMatchSql($categoryId).' OR NOT '.self::guestsDataSql($categoryId).')', [$guests, $guests]);
         }
 
-        $term = trim((string) ($filters['q'] ?? ''));
-        if ($term !== '') {
-            SearchIntent::parse($term)->apply($query, $term);
+        if (! empty($filters['packages'])) {
+            $query->whereHas('packages', fn (Builder $q) => $q->where('is_active', true));
         }
+
+        $search = $filters['search'] ?? null;
+        if ($search === null && trim((string) ($filters['q'] ?? '')) !== '') {
+            $search = SearchQuery::resolve($filters['q'], (bool) ($filters['exact'] ?? false));
+        }
+        $search?->apply($query);
     }
 
     public function scopeWithPublicCard(Builder $query): void

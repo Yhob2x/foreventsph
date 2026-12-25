@@ -8,7 +8,9 @@ use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\PortfolioItem;
 use App\Models\SearchLog;
 use App\Models\Supplier;
+use App\Services\Discovery\SearchGuide;
 use App\Support\Discovery\AttributeFilter;
+use App\Support\Discovery\SearchQuery;
 use App\Support\Media\ImageSrcset;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -26,21 +28,15 @@ class PortfolioFeedController extends Controller
 {
     public function __invoke(Request $request): JsonResponse
     {
+        $started = hrtime(true);
         $filters = $request->validate([
-            'category' => ['sometimes', 'string', 'max:160'],
             // Comma-separated slugs: the signed-in user's "For you" interests (WP-2.1).
             'categories' => ['sometimes', 'string', 'max:2000'],
             // "More Like This" in the photo viewer leaves out the supplier being viewed (WP-2.2).
             'exclude_supplier' => ['sometimes', 'string', 'max:160'],
             // Home search and Filter panel (WP-2.2b): same rules as GET /suppliers; a photo matches when its supplier does, except `event` (per photo, WP-2.10).
-            'q' => ['sometimes', 'string', 'min:2', 'max:100'],
-            'location' => ['sometimes', 'string', 'max:160'],
-            'event' => ['sometimes', 'string', 'max:160'],
-            'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
-            'verified' => ['sometimes', 'boolean'],
-            // Category details and guests (WP-2.12, §6): supplier-level, like the other supplier filters; `attr` needs `category`.
-            'guests' => ['sometimes', 'integer', 'min:1', 'max:65535'],
-            'attr' => ['sometimes', 'string', 'max:500'],
+            // `guests` and `attr` too (WP-2.12, §6); `attr` needs `category`.
+            ...SupplierDiscoveryController::filterRules(),
             // Visitor-chosen order (owner decision 2026-12-21, Behance's sort menu). The default stays newest first.
             'sort' => ['sometimes', 'string', 'in:newest,appreciated,viewed'],
             // "Best of foreventsPh" (WP-2.4): admin picks only, newest pick first. Never changes the default order.
@@ -50,6 +46,8 @@ class PortfolioFeedController extends Controller
         ]);
         $parsed = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
         $filters['attributes'] = $parsed['supplier'];
+        $search = trim((string) ($filters['q'] ?? '')) === '' ? null : SearchQuery::resolve($filters['q'], (bool) ($filters['exact'] ?? false));
+        $filters['search'] = $search;
         $curated = $request->boolean('curated');
         $sort = $curated ? 'newest' : ($filters['sort'] ?? 'newest');
 
@@ -60,7 +58,7 @@ class PortfolioFeedController extends Controller
             ? [$filters['category']]
             : array_slice(array_filter(explode(',', $filters['categories'] ?? '')), 0, 20);
         $supplierIds = Supplier::query()->publiclyEligible()
-            ->matchingDiscovery(Arr::only($filters, ['q', 'category', 'location', 'max_price', 'verified', 'guests', 'attributes']))
+            ->matchingDiscovery(Arr::only($filters, ['q', 'search', 'category', 'location', 'max_price', 'verified', 'packages', 'guests', 'attributes']))
             ->when(! empty($filters['exclude_supplier']), fn (Builder $q) => $q->where('slug', '!=', $filters['exclude_supplier']))
             ->when($slugs !== [], fn (Builder $q) => $q->whereHas('categories', fn (Builder $c) => $c
                 ->whereIn('supplier_categories.slug', $slugs)->where('supplier_categories.is_active', true)))
@@ -107,8 +105,10 @@ class PortfolioFeedController extends Controller
 
         // Admin search insights (WP-3.5): the first page of a visitor's search or filter only; endless-scroll
         // pages, More Like This and Best of are not searches.
+        $about = null;
         if (! isset($filters['cursor']) && ! isset($filters['exclude_supplier']) && ! $curated) {
-            SearchLog::record('work', $filters, fn () => $feed->count());
+            $log = SearchLog::record('work', $filters, fn () => $feed->count(), $search, $started);
+            $about = $search === null ? null : app(SearchGuide::class)->describe($search, $log, (int) $log?->result_count);
         }
 
         // Which of these photos the signed-in visitor appreciated: one query per page (WP-2.3).
@@ -156,7 +156,7 @@ class PortfolioFeedController extends Controller
 
         return response()->json([
             'data' => $data,
-            'meta' => ['next_cursor' => $page->nextCursor()?->encode(), 'per_page' => $page->perPage()],
+            'meta' => ['next_cursor' => $page->nextCursor()?->encode(), 'per_page' => $page->perPage(), ...($about === null ? [] : ['search' => $about])],
         ]);
     }
 
