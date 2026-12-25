@@ -245,6 +245,19 @@ class SubscriptionService
      */
     public static function endAfterTakeBack(SubscriptionPayment $payment): ?CarbonInterface
     {
+        $end = self::periodEndBefore($payment);
+        // Time from before the payment ran out meanwhile: its grace days count, as if the payment was never made.
+        // A payment that started a plan has no such time: its days start at the confirmation.
+        if ($end?->isPast() && $end->notEqualTo($payment->confirmed_at) && ! $payment->subscription->cancel_at_period_end) {
+            return $end->copy()->addDays(self::graceDays());
+        }
+
+        return $end;
+    }
+
+    /** The end of the paid or given time from before this payment, or null as in endAfterTakeBack(). */
+    private static function periodEndBefore(SubscriptionPayment $payment): ?CarbonInterface
+    {
         $end = $payment->subscription->current_period_end;
         if (! $payment->subscription->isCurrent() || $end === null || $payment->period_start === null || $payment->period_end?->toDateString() !== $end->toDateString()) {
             return null;
@@ -332,7 +345,8 @@ class SubscriptionService
             ]);
             $this->audit->record('payment.refunded', $admin, $payment, reason: $reason, changes: ['amount' => $amount] + ($ends === null ? [] : ['ends_at' => $ends->toIso8601String()]));
             if ($ends?->isFuture()) {
-                $subscription->forceFill(['current_period_end' => $ends])->save();
+                $end = self::periodEndBefore($payment);
+                $subscription->forceFill(['current_period_end' => $end] + ($end->isPast() ? ['status' => SubscriptionStatus::PastDue, 'grace_ends_at' => $ends] : []))->save();
             } elseif ($ends !== null) {
                 $this->expire($locked, $subscription, $admin, $reason);
             }

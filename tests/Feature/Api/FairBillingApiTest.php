@@ -201,6 +201,52 @@ class FairBillingApiTest extends TestCase
         $this->assertSame(['foreventsPh recorded a refund of ₱399. Your plan now ends on May 1, 2029. Reason: Supplier asked'], $this->refundNotices());
     }
 
+    public function test_a_refund_of_a_renewal_paid_in_the_grace_days_gives_those_days_back(): void
+    {
+        $this->travelTo('2029-04-01 09:30');
+        $this->confirmed('pro');
+        $this->travelTo('2029-05-03');
+        app(SubscriptionService::class)->advance();
+        $id = $this->confirmed('pro');
+        $this->assertSame('2029-05-08T09:30:00+00:00', $this->takeBackEndsAt($id));
+
+        $this->refund($id, '399', true)->assertOk();
+
+        $plan = SupplierSubscription::sole();
+        $this->assertSame(['past_due', '2029-05-01 09:30:00', '2029-05-08 09:30:00'], [$plan->status->value, $plan->current_period_end->toDateTimeString(), $plan->grace_ends_at?->toDateTimeString()]);
+        $this->assertSame('pro', (new EntitlementService)->planFor($this->supplier)->code);
+        $this->assertSame(['foreventsPh recorded a refund of ₱399. Your plan now ends on May 8, 2029. Reason: Supplier asked'], $this->refundNotices());
+
+        $this->travelTo('2029-05-09');
+        app(SubscriptionService::class)->advance();
+        $this->assertSame('expired', $plan->refresh()->status->value);
+    }
+
+    public function test_a_refund_on_the_day_the_grace_started_or_after_it_ended(): void
+    {
+        $this->travelTo('2029-04-01 09:30');
+        $this->confirmed('pro');
+        $this->travelTo('2029-05-01 11:00');
+        $id = $this->confirmed('pro');
+        $this->assertSame('2029-05-08T09:30:00+00:00', $this->takeBackEndsAt($id));
+
+        $this->travelTo('2029-05-10');
+        $this->refund($id, '399', true)->assertOk();
+        $this->assertSame('expired', SupplierSubscription::sole()->status->value);
+    }
+
+    public function test_a_refund_gives_no_grace_days_when_the_supplier_cancelled(): void
+    {
+        $this->travelTo('2029-04-01 09:30');
+        $this->confirmed('pro');
+        $this->travelTo('2029-05-03');
+        $id = $this->confirmed('pro');
+        SupplierSubscription::sole()->forceFill(['cancel_at_period_end' => true])->save();
+
+        $this->refund($id, '399', true)->assertOk();
+        $this->assertSame('expired', SupplierSubscription::sole()->status->value);
+    }
+
     public function test_a_refund_leaves_the_days_given_before_the_payment(): void
     {
         $this->travelTo('2029-04-01');

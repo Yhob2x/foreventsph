@@ -321,7 +321,11 @@ function SubscriptionsSection({ canAdjust }: SectionProps) {
         : action === 'change' ? `Changed ${name} to ${subscription.plan.name} until ${formatDate(subscription.current_period_end)}.`
           : `Ended the ${subscription.plan.name} plan of ${name}.`)
     },
-    onSettled: () => void client.invalidateQueries({ queryKey: adminSubscriptionsKey }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: adminSubscriptionsKey })
+      // A payment says when the plan would end if its time were taken back.
+      void client.invalidateQueries({ queryKey: adminPaymentsKey })
+    },
   })
   const start = (subscription: AdminSubscription, action: SubscriptionAction) => {
     act.reset()

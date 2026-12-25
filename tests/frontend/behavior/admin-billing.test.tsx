@@ -304,6 +304,18 @@ describe('taking time back with a refund (WP-4.7)', () => {
     expect(api.refundPayment).toHaveBeenCalledWith('01jpay00000000000000000002', { amount: '199', reason: 'Supplier asked', idempotency_key: expect.any(String), take_back: true })
   })
 
+  it('reads the payments again after a plan was ended, so the box is not offered with an old date', async () => {
+    const user = userEvent.setup()
+    api.endSubscription.mockResolvedValue({ ...subscription, status: 'expired' })
+    renderRoute('/admin/payments')
+    await user.click(await screen.findByRole('button', { name: 'End plan of Bloom Studio now' }))
+    const dialog = await screen.findByRole('dialog', { name: 'End plan now' })
+    await user.type(within(dialog).getByLabelText('Reason'), 'Business closed')
+    const before = api.listPayments.mock.calls.length
+    await user.click(within(dialog).getByRole('button', { name: 'End plan now' }))
+    await waitFor(() => expect(api.listPayments.mock.calls.length).toBeGreaterThan(before))
+  })
+
   it('says the plan ends today when nothing is left, and sends false once unticked', async () => {
     const { user, dialog } = await openRefund('2020-05-01T09:30:00+00:00')
     expect(box(dialog)).toHaveAccessibleDescription('The plan ends today.')
