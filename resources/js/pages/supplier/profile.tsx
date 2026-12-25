@@ -94,7 +94,9 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const TabPage = tab ? TAB_PAGES[tab] : undefined
   const outlet = TabPage ? <TabPage /> : null
   const { pathname } = usePageUrl()
-  usePageTitle(active?.name ?? 'Business profile')
+  // This page's title is set after the tab's own, so it names the tab too.
+  const tabName = tab === 'photos' ? 'Photos' : tab && TABS.find((entry) => entry.path === `/${tab}`)?.label
+  usePageTitle([tabName, active?.name ?? 'Business profile'].filter(Boolean).join(' · '))
   const business = useBusiness(active?.id)
   const entitlements = useEntitlements(active?.id)
   const portfolio = useQuery({

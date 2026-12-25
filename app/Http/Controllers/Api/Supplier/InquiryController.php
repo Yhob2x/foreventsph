@@ -33,10 +33,11 @@ class InquiryController extends Controller
         $data = $request->validate([
             'status' => ['sometimes', Rule::enum(InquiryStatus::class)],
             'inquiry' => ['sometimes', 'string', 'max:26'],
+            'filtered' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ]);
 
-        $query = $this->visibleInquiries($supplier)->latest();
+        $query = $this->visibleInquiries($supplier, (bool) ($data['filtered'] ?? false))->latest();
 
         if (isset($data['status'])) {
             $query->where('status', $data['status']);
@@ -55,6 +56,8 @@ class InquiryController extends Controller
                 'last_page' => $page->lastPage(),
                 'per_page' => $page->perPage(),
                 'total' => $page->total(),
+                // Held back by the spam check; the supplier can look and move one to the inbox.
+                'filtered' => $supplier->inquiries()->where('is_spam_flagged', true)->count(),
             ],
         ]);
     }
@@ -154,6 +157,25 @@ class InquiryController extends Controller
         return response()->json(['data' => new SupplierInquiryResource($item)]);
     }
 
+    /** The spam check was wrong: the inquiry moves to the inbox and counts like any other from now on. */
+    public function release(Request $request, Supplier $supplier, string $inquiry, AuditLogger $audit): JsonResponse
+    {
+        Gate::authorize('update', $supplier);
+        if ($supplier->status === SupplierStatus::Suspended) {
+            throw ApiException::supplierSuspended();
+        }
+
+        $item = DB::transaction(function () use ($request, $supplier, $inquiry, $audit) {
+            $item = $this->visibleInquiries($supplier, true)->where('ulid', $inquiry)->lockForUpdate()->firstOrFail();
+            $item->forceFill(['is_spam_flagged' => false])->save();
+            $audit->record('supplier_inquiry.moved_to_inbox', $request->user(), $item);
+
+            return $item;
+        });
+
+        return response()->json(['data' => new SupplierInquiryResource($item)]);
+    }
+
     /** Messages with the customer inside one inquiry (WP-2.6), newest first. */
     public function messages(Supplier $supplier, string $inquiry, InquiryMessageService $messages): JsonResponse
     {
@@ -173,10 +195,10 @@ class InquiryController extends Controller
     }
 
     /** @return HasMany<SupplierInquiry, Supplier> */
-    private function visibleInquiries(Supplier $supplier): HasMany
+    private function visibleInquiries(Supplier $supplier, bool $filtered = false): HasMany
     {
         return $supplier->inquiries()
-            ->where('is_spam_flagged', false)
+            ->where('is_spam_flagged', $filtered)
             ->with(['eventType', 'location', 'supplier'])
             ->withThread(InquiryMessageSender::Supplier);
     }

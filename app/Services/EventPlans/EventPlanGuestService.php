@@ -30,6 +30,13 @@ class EventPlanGuestService
         'table' => 'table_name', 'notes' => 'notes', 'note' => 'notes',
     ];
 
+    /** Other words for a reply in a file: what this page calls it, and what people write. */
+    private const REPLIES = [
+        'coming' => 'attending', 'yes' => 'attending', 'going' => 'attending', 'confirmed' => 'attending', 'accepted' => 'attending',
+        'not_coming' => 'declined', 'no' => 'declined', 'not_going' => 'declined', 'not_attending' => 'declined',
+        'not_invited_yet' => 'not_invited', 'invited,_no_answer' => 'invited', 'no_answer' => 'invited', 'no_answer_yet' => 'invited', 'pending' => 'invited',
+    ];
+
     public function __construct(private readonly EventPlanService $plans) {}
 
     /** @param  array<string, mixed>  $data */
@@ -177,7 +184,8 @@ class EventPlanGuestService
             foreach ($columns as $i => $column) {
                 $value = trim((string) ($cells[$i] ?? ''));
                 if ($column !== null && $value !== '') {
-                    $row[$column] = $column === 'reply' ? str_replace(' ', '_', mb_strtolower($value)) : $value;
+                    $reply = str_replace(' ', '_', mb_strtolower($value));
+                    $row[$column] = $column === 'reply' ? self::REPLIES[$reply] ?? $reply : $value;
                 }
             }
             if ($row === []) {

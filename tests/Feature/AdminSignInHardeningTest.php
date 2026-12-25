@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -128,6 +129,27 @@ class AdminSignInHardeningTest extends TestCase
 
         $this->travel(15)->minutes();
         $from(13)->signIn()->assertOk();
+    }
+
+    public function test_admin_sign_ins_and_wrong_passwords_are_in_the_audit_log(): void
+    {
+        $log = fn (): array => AuditLog::query()->where('action', 'like', 'admin.sign%')->pluck('action')->countBy()->all();
+        $this->signIn()->assertOk();
+        $this->assertSame(['admin.signed_in' => 1], $log());
+        $this->assertSame($this->admin->id, AuditLog::where('action', 'admin.signed_in')->sole()->actor_user_id);
+
+        // Not an admin, or no account at all: nothing about them is written down.
+        $customer = User::factory()->create(['email' => 'customer@example.test', 'password' => self::PASSWORD]);
+        $customer->assignRole('customer');
+        foreach (['customer@example.test', 'nobody@example.test'] as $email) {
+            $this->nextRequest()->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->postJson('/login', ['email' => $email, 'password' => 'wrong-password'])->assertUnprocessable();
+        }
+        foreach (range(1, 12) as $n) {
+            $this->nextRequest()->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$n}"])->signIn('wrong-password');
+        }
+        $this->assertEquals(['admin.signed_in' => 1, 'admin.sign_in_failed' => 10, 'admin.sign_in_failed_10_times' => 1], $log());
+        $failed = AuditLog::where('action', 'admin.sign_in_failed')->first();
+        $this->assertSame([$this->admin->id, null, null], [(int) $failed->auditable_id, $failed->actor_user_id, $failed->changes]);
     }
 
     public function test_successful_sign_ins_do_not_use_up_the_account_limit(): void

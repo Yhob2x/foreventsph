@@ -74,9 +74,8 @@ class RankingController extends Controller
             'og:url' => $share, 'og:image' => $image, 'og:image:type' => 'image/png', 'og:image:width' => 1200, 'og:image:height' => 630,
             'og:image:alt' => $heading, 'twitter:card' => 'summary_large_image',
         ])->map(fn ($value, $key) => '<meta property="'.e($key).'" content="'.e((string) $value).'">')->implode("\n    ");
-        $js = json_encode($target, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
         $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>'.e($heading).' | foreventsPh</title>'
-            .'<meta name="description" content="'.e($description).'">'."\n    {$tags}\n    <script>location.replace({$js})</script></head>"
+            .'<meta name="description" content="'.e($description).'">'."\n    {$tags}\n    <script src=\"/share-redirect.js\" defer></script></head>"
             .'<body><p><a href="'.e($target).'">'.e($heading).'</a></p></body></html>';
 
         return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);

@@ -168,6 +168,7 @@ class EventPlanService
                 return; // Saving the same photo twice changes nothing.
             }
             $item = $plan->{$relation}()->make();
+            $this->assertClock($list, $columns);
             $item->forceFill($columns + ['sort_order' => (int) $plan->{$relation}()->max('sort_order') + 1])->save();
             $this->log($plan, $actor, "{$list}.added", $this->nameOf($list, $item));
         });
@@ -179,6 +180,9 @@ class EventPlanService
         $this->change($plan, function (EventPlan $plan) use ($actor, $list, $ulid, $data): void {
             $item = $this->item($plan, $list, $ulid);
             $item->forceFill($this->itemColumns($plan, $list, $data, $item));
+            if ($item->isDirty(['starts_at', 'ends_at'])) {
+                $this->assertClock($list, $item->getAttributes());
+            }
             $action = 'updated';
             if (array_key_exists('completed', $data) && $data['completed'] !== ($item->completed_at !== null)) {
                 $action = $data['completed'] ? 'completed' : 'reopened';
@@ -384,6 +388,17 @@ class EventPlanService
         }
 
         return $columns;
+    }
+
+    /** An entry may run past midnight, but an end that would make it longer than half a day is a mistake. @param array<string, mixed> $columns */
+    private function assertClock(string $list, array $columns): void
+    {
+        if ($list !== 'run-sheet' || empty($columns['ends_at']) || $columns['ends_at'] >= $columns['starts_at']) {
+            return;
+        }
+        if (strtotime("1970-01-02 {$columns['ends_at']} UTC") - strtotime("1970-01-01 {$columns['starts_at']} UTC") > 12 * 3600) {
+            throw ValidationException::withMessages(['ends_at' => 'The end time is before the start time.']);
+        }
     }
 
     private function memberId(EventPlan $plan, string $ulid): int

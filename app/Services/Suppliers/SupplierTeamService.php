@@ -93,7 +93,7 @@ class SupplierTeamService
             ])->save();
 
             $this->audit->record($renewed ? 'supplier.team.invite_renewed' : 'supplier.team.invite_created', $owner, $supplier, changes: [
-                'email' => $email, 'role' => SupplierMemberRole::Editor->value,
+                'invite' => $invite->id, 'role' => SupplierMemberRole::Editor->value,
             ]);
 
             return [$invite, $token];
@@ -109,7 +109,7 @@ class SupplierTeamService
                 return;
             }
             $invite->forceFill(['revoked_at' => now()])->save();
-            $this->audit->record('supplier.team.invite_revoked', $owner, $supplier, changes: ['email' => $invite->email]);
+            $this->audit->record('supplier.team.invite_revoked', $owner, $supplier, changes: ['invite' => $invite->id]);
         });
     }
 
@@ -155,7 +155,7 @@ class SupplierTeamService
             }
 
             $this->audit->record('supplier.team.invite_accepted', $user, $supplier, changes: [
-                'user' => $user->ulid, 'name' => $user->name, 'role' => $invite->role->value,
+                'user' => $user->ulid, 'role' => $invite->role->value,
             ], actorRole: 'supplier');
             foreach ($this->owners($supplier) as $owner) {
                 InAppNotice::toUser($owner, 'team.member_joined', 'New team member', "{$user->name} joined {$supplier->name} as an editor.", '/supplier?'.http_build_query(['business' => $supplier->ulid]));
@@ -175,7 +175,7 @@ class SupplierTeamService
                 throw new ApiException(409, 'OWNER_CANNOT_BE_REMOVED', 'The owner cannot be removed. Transfer ownership first.');
             }
             $supplier->members()->detach($member->id);
-            $this->audit->record('supplier.team.member_removed', $owner, $supplier, changes: ['user' => $member->ulid, 'name' => $member->name]);
+            $this->audit->record('supplier.team.member_removed', $owner, $supplier, changes: ['user' => $member->ulid]);
             InAppNotice::toUser($member, 'team.member_removed', 'Removed from a team', "You no longer have access to {$supplier->name}.", '/supplier/profile');
         });
     }
@@ -190,7 +190,7 @@ class SupplierTeamService
                 throw new ApiException(409, 'LAST_OWNER', 'You are the only owner. Transfer ownership before you leave.');
             }
             $supplier->members()->detach($user->id);
-            $this->audit->record('supplier.team.member_left', $user, $supplier, changes: ['user' => $user->ulid, 'name' => $user->name], actorRole: 'supplier');
+            $this->audit->record('supplier.team.member_left', $user, $supplier, changes: ['user' => $user->ulid], actorRole: 'supplier');
         });
     }
 
@@ -217,7 +217,7 @@ class SupplierTeamService
             $supplier->members()->updateExistingPivot($owner->id, ['role' => SupplierMemberRole::Editor->value]);
 
             $this->audit->record('supplier.team.ownership_transferred', $owner, $supplier, changes: [
-                'from' => $owner->ulid, 'from_name' => $owner->name, 'to' => $target->ulid, 'to_name' => $target->name,
+                'from' => $owner->ulid, 'to' => $target->ulid,
             ]);
             InAppNotice::toSupplier($supplier, 'team.ownership_transferred', 'New owner', "{$target->name} is now the owner of {$supplier->name}.", '');
         });

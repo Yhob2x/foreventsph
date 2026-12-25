@@ -25,6 +25,7 @@ import {
   albumsKey, deletePortfolioItem, getAlbums, getPortfolio, isPublicPhoto, itemName, pollWhileProcessing, portfolioKey, reorderPortfolio, updatePortfolioItem,
   uploadPortfolioImage, type PortfolioItem, type PortfolioItemChanges,
 } from '@/lib/supplier/portfolio-api'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { canUploadImage, IMAGE_ACCEPT, imagesNotAdded, isHeicFile, prepareImage } from '@/lib/supplier/prepare-image'
 import { cn } from '@/lib/utils'
@@ -82,6 +83,7 @@ export function SupplierPortfolioPage() {
   const billingQuery = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active?.id && full })
   // A failed photo stays in the batch, so uploading again retries it.
   const waiting = uploads.filter((upload) => upload.status === 'waiting' || upload.status === 'failed')
+  useLeaveWarning(uploading || waiting.length > 0)
   // Changes wait for the fresh list, so the next move starts from the real order. A refused change reloads it too:
   // the photo may be gone in another window.
   const refresh = async () => {

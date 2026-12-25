@@ -107,6 +107,13 @@ class EventPlanGuestApiTest extends TestCase
         $this->actingAs($this->customer)->getJson('/api/v1/me/export')->assertOk()->assertJsonPath('data.event_plans.0.guests.0.name', 'SECRET Santos');
     }
 
+    public function test_a_file_may_use_the_words_of_the_page_and_everyday_ones(): void
+    {
+        $this->import("Name,Reply\nAna,Coming\nBen,YES\nCarla,Not coming\nDan,\"Invited, no answer\"\nEva,Not invited yet\nFe,Maybe\nGio,Declined\n")->assertSuccessful();
+        $this->assertSame(['Ana' => 'attending', 'Ben' => 'attending', 'Carla' => 'declined', 'Dan' => 'invited', 'Eva' => 'not_invited', 'Fe' => 'maybe', 'Gio' => 'declined'],
+            EventPlanGuest::orderBy('name')->get()->mapWithKeys(fn ($guest) => [$guest->name => $guest->reply->value])->all());
+    }
+
     public function test_a_file_from_excel_is_imported_and_a_second_time_adds_nothing(): void
     {
         $this->guest('Ben Cruz', ['group_name' => 'Groom']);

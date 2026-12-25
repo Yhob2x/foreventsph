@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\ModerationActionType;
+use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Services\Moderation\ModerationActionService;
 use App\Services\Suppliers\SupplierRecognition;
@@ -37,8 +40,6 @@ class SupplierReviewController extends Controller
             ->withCount(['services', 'packages', 'portfolioItems']);
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
-        } else {
-            $query->whereIn('status', [SupplierStatus::PendingReview, SupplierStatus::Published, SupplierStatus::Unpublished, SupplierStatus::Rejected, SupplierStatus::Suspended]);
         }
 
         if (! empty($filters['q'])) {
@@ -48,7 +49,7 @@ class SupplierReviewController extends Controller
         if (($filters['status'] ?? null) === SupplierStatus::PendingReview->value) {
             $query->oldest('submitted_at')->orderBy('id');
         } else {
-            $query->latest('submitted_at');
+            $query->latest('submitted_at')->orderByDesc('id');
         }
 
         $page = $query->paginate(20)->through(fn (Supplier $supplier) => $this->summary($supplier));
@@ -63,7 +64,7 @@ class SupplierReviewController extends Controller
 
     public function show(Request $request, string $supplier): JsonResponse
     {
-        $record = Supplier::query()->with(['baseLocation:id,name', 'categories', 'serviceAreas', 'eventTypes', 'services', 'packages', 'portfolioItems.mediaAsset', 'members'])
+        $record = Supplier::query()->with(['baseLocation:id,name', 'categories', 'serviceAreas', 'eventTypes', 'services', 'packages', 'portfolioItems.mediaAsset', 'members', 'logo', 'cover'])
             ->where('ulid', $supplier)->firstOrFail();
         $this->audit->record('supplier.publication.review_viewed', $request->user(), $record, changes: [
             'status' => $record->status->value,
@@ -76,6 +77,14 @@ class SupplierReviewController extends Controller
             'description' => $record->description,
             'tagline' => $record->tagline,
             'address_line' => $record->address_line,
+            'logo_url' => $this->imageUrl($record->logo),
+            'cover_url' => $this->imageUrl($record->cover),
+            'service_areas' => $record->serviceAreas->pluck('name'),
+            // Who is behind the business, with the way to their account (Users).
+            'members' => $record->members->map(fn (User $member) => [
+                'id' => $member->ulid, 'name' => $member->name, 'email' => $member->email,
+                'role' => $member->pivot->role->value, 'account_status' => $member->status->value,
+            ])->sortBy(fn (array $member) => $member['role'] === SupplierMemberRole::Owner->value ? 0 : 1)->values(),
             'public_email' => $record->public_email,
             'public_phone' => $record->public_phone,
             'website_url' => $record->website_url,
@@ -90,6 +99,7 @@ class SupplierReviewController extends Controller
             'portfolio' => $record->portfolioItems->map(fn ($item) => [
                 'id' => $item->ulid,
                 'thumb_url' => $item->mediaAsset?->publicVariants()['thumb']['url'] ?? $item->mediaAsset?->publicVariants()['card']['url'] ?? null,
+                'video_url' => $item->external_video_url,
                 'caption' => $item->caption,
                 'alt_text' => $item->alt_text,
                 'visibility' => $item->visibility->value,
@@ -175,6 +185,13 @@ class SupplierReviewController extends Controller
         $updated = $this->reviews->publicationDecision($record, $request->user(), $action, $data['reason'] ?? null);
 
         return response()->json(['data' => $this->summary($updated)]);
+    }
+
+    private function imageUrl(?MediaAsset $image): ?string
+    {
+        $variants = $image?->publicVariants() ?? [];
+
+        return $variants['card']['url'] ?? $variants['large']['url'] ?? $variants['thumb']['url'] ?? null;
     }
 
     private function summary(Supplier $supplier): array

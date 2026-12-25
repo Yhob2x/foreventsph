@@ -254,7 +254,7 @@ tests/frontend/{behavior,fixtures,support}/ · tests/e2e/*.pw.ts (Playwright, pl
 | 3 | `AssignRequestId` (prepended global middleware) keeps an incoming `X-Request-Id` that matches `^[A-Za-z0-9-]{8,64}$`, otherwise generates a UUID. It adds the id to the log context and to the response | `app/Http/Middleware/AssignRequestId.php` | IMPLEMENTED |
 | 4 | CORS checks preflight and actual requests against `CORS_ALLOWED_ORIGINS`. Allowed methods: GET/POST/PUT/PATCH/DELETE/OPTIONS. Credentials are allowed, `X-Request-Id` is exposed, and preflight is cached for 600 s | `config/cors.php` (Laravel `HandleCors`) | IMPLEMENTED |
 | 5 | Sanctum stateful API: requests from `SANCTUM_STATEFUL_DOMAINS` get encrypted cookies, a session and CSRF validation. A CSRF failure returns `419 CSRF_TOKEN_MISMATCH` | `$middleware->statefulApi()` in `bootstrap/app.php` | IMPLEMENTED |
-| 6 | Rate limit `throttle:api`: 60/min (`API_RATE_LIMIT_PER_MINUTE`) per user id, or per IP for guests. Over the limit: `429 RATE_LIMITED` with `Retry-After` | `routes/api.php`, `AppServiceProvider` | IMPLEMENTED. Stricter named limiters (login, register, inquiries, uploads) PLANNED Phase 1 |
+| 6 | Rate limit `throttle:api`: 300/min (`API_RATE_LIMIT_PER_MINUTE`) per user id, or per IP for guests. Over the limit: `429 RATE_LIMITED` with `Retry-After` | `routes/api.php`, `AppServiceProvider` | IMPLEMENTED. Stricter named limiters (login, register, inquiries, uploads) PLANNED Phase 1 |
 | 7 | Authentication with `auth:sanctum`; failure returns `401 UNAUTHENTICATED` | route groups | PLANNED Phase 1 |
 | 8 | Validation by Form Request; failure returns `422 VALIDATION_ERROR` with field errors in `details` | `app/Http/Requests` | PLANNED Phase 1 |
 | 9 | Authorization by Policy or Gate; failure returns `403 FORBIDDEN`. Hiding UI is never security [C] | `app/Policies` | PLANNED Phase 1 |
@@ -399,7 +399,7 @@ The values below are **placeholders only**. Real secrets live only in each machi
 | `FRONTEND_URL` | SPA origin. CORS falls back to it, and email links use it (`config('app.frontend_url')`) | `http://localhost:5173` | `https://app.{domain}` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the API; no wildcards | `http://localhost:5173` | `https://app.{domain}` |
 | `SANCTUM_STATEFUL_DOMAINS` | Hosts (with port) that get cookie/session SPA auth | `localhost:5173,127.0.0.1:5173` | `app.{domain}` |
-| `API_RATE_LIMIT_PER_MINUTE` | Budget for the default `api` limiter | `60` | `60` (tune after load tests) |
+| `API_RATE_LIMIT_PER_MINUTE` | Budget for the default `api` limiter | `300` | `300` (tune after load tests) |
 | `DB_CONNECTION` | Database driver | `mysql` | `mysql` |
 | `DB_HOST` | Database host | `127.0.0.1` | `127.0.0.1` (MySQL bound to loopback) |
 | `DB_PORT` | Database port | `3306` | `3306` |

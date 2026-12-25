@@ -59,7 +59,8 @@ class ContactShareService
                 throw new ApiException(409, 'REQUEST_NOT_OPEN', 'This event request is no longer open, so its proposals can\'t be accepted.');
             }
             // BR-188 (owner approved 2026-12-23): one accepted proposal per requested service.
-            $taken = SupplierProposal::query()->where('event_request_id', $request->id)->where('status', ProposalStatus::Accepted)
+            // A supplier that left foreventsPh does not keep the service.
+            $taken = SupplierProposal::query()->where('event_request_id', $request->id)->where('status', ProposalStatus::Accepted)->whereHas('supplier')
                 ->whereHas('lead', fn ($q) => $q->where('supplier_category_id', $lead->supplier_category_id))->exists();
             if ($taken) {
                 throw new ApiException(409, 'CATEGORY_ALREADY_ACCEPTED', 'You already accepted a proposal for this service. Only one proposal per service can be accepted.');

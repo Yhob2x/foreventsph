@@ -169,7 +169,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-6.5 | Private documents | M34 | **Done (2026-12-25)** on `main`, pushed, CI green; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.1 |
 | WP-6.6 | Event requests and proposals inside a plan; exclusions, availability and photos in a proposal | M34, WP-3.3 | **Done (2026-12-25)** on `main`, pushed, CI green; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.1, WP-3.4 |
 | WP-6.7 | Administrator role; starter lists admins can change; ADR-0009 | M34, M36 | **Done (2026-12-25)** on `main`, pushed, CI green; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.2 |
-| WP-6.8 | A visual event planner: covers, calendar page, progress ring, bars, service board and icons on every planner screen and on shared plans | M34, M35 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z3) | WP-6.7 |
+| WP-6.8 | A visual event planner: covers, calendar page, progress ring, bars, service board and icons on every planner screen and on shared plans | M34, M35 | **Done (2026-12-25)** on `main`, pushed, CI green; owner check open (`progress/HANDOFF.md` step 0z3) | WP-6.7 |
+| WP-7.1 | Launch fixes from the independent audit: share links, sign-in inside other apps, planner settings, filtered inquiries, fair counting, admin review and records | M07, M09, M12, M17, M34 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z4) | WP-6.8 |
 | — | Open board of opportunities for suppliers | — | **Waits for the owner**: conflicts with OD-15, BR-155 and BR-160 (ADR-0009) | Owner decision |
 | — | Professional organizers who manage client events | — | **Design only** (ADR-0009) | Owner decision |
 

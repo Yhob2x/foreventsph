@@ -42,7 +42,7 @@ const payment = (id: string, status: billing.AdminPayment['status']): billing.Ad
 const subscription: billing.AdminSubscription = {
   id: '01jsub00000000000000000001', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00',
   current_period_start: '2026-12-01T00:00:00Z', current_period_end: '2027-01-01T00:00:00Z', grace_ends_at: null, cancel_at_period_end: false, granted: false,
-  supplier: { name: shop.name, slug: shop.slug },
+  supplier: { name: shop.name, slug: shop.slug, id: shop.id },
 }
 const page = <T,>(data: T[]) => ({ data, meta: { current_page: 1, last_page: 1, per_page: 50, total: data.length } })
 

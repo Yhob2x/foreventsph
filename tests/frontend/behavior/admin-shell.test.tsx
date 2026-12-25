@@ -22,7 +22,7 @@ vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
 const review = vi.mocked(reviewApi)
 const detail = {
   description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-  facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [],
+  facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [], service_areas: [], members: [],
 }
 const page = (total: number, last_page = 1) => ({ data: [], meta: { current_page: 1, last_page, per_page: 20, total } })
 const supplier = {
@@ -155,6 +155,31 @@ describe('admin queues in the URL', () => {
     expect(review.getSupplierReview).toHaveBeenCalledWith(supplier.id)
   })
 
+  it('shows everything that becomes public, and links to the people behind the business', async () => {
+    review.getSupplierReview.mockResolvedValue({
+      ...supplier, ...detail, logo_url: 'https://cdn.test/logo.webp', cover_url: 'https://cdn.test/cover.webp', address_line: '12 Rizal St', service_areas: ['City of Kabankalan'],
+      services: [{ name: 'Full day', description: 'Ten hours of coverage', is_active: true }],
+      members: [{ id: '01juser0000000000000000001', name: 'Ana Reyes', email: 'ana@example.test', role: 'owner', account_status: 'suspended' }],
+      portfolio: [{ id: 'v1', thumb_url: null, video_url: 'https://youtu.be/abc', caption: 'Clip', alt_text: null, visibility: 'visible', moderation_status: 'approved', type: 'video_link', processing_status: null, variants: {}, publicly_visible: true, curated: false },
+        { id: 'p1', thumb_url: 'https://cdn.test/t.webp', caption: 'Photo', alt_text: null, visibility: 'visible', moderation_status: 'approved', type: 'image', processing_status: 'ready', variants: { large: { url: 'https://cdn.test/l.webp' } }, publicly_visible: true, curated: false }],
+    })
+    renderRoute(reviewApi.publicationReviewUrl(supplier.id))
+    expect(await screen.findByRole('img', { name: 'Logo of Bloom Studio' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Cover photo of Bloom Studio' })).toBeInTheDocument()
+    for (const text of ['12 Rizal St', 'City of Kabankalan', 'Ten hours of coverage', /Owner, account suspended/]) expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ana Reyes' })).toHaveAttribute('href', '/admin/users?q=01juser0000000000000000001')
+    expect(screen.getByRole('link', { name: 'Watch the video' })).toHaveAttribute('href', 'https://youtu.be/abc')
+    expect(screen.getByRole('link', { name: 'Photo' })).toHaveAttribute('href', 'https://cdn.test/l.webp')
+  })
+
+  it('searches every status at once', async () => {
+    review.listSuppliers.mockResolvedValue({ ...page(1), data: [{ ...supplier, status: 'suspended' }] })
+    renderRoute('/admin/publication-review?q=blo')
+    await userEvent.selectOptions(await screen.findByLabelText('Publication status'), 'all')
+    await waitFor(() => expect(review.listSuppliers).toHaveBeenLastCalledWith('all', 1, 'blo'))
+    expect((await screen.findAllByText('Suspended')).length).toBeGreaterThan(1) // the choice, and the row
+  })
+
   it('keeps the verification search and open record in the URL, and says who reads the reason', async () => {
     const user = userEvent.setup()
     const item = { id: '01jverification0000000000001', status: 'pending', submitted_at: null, evidence_count: 1, supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', publication_status: 'draft', verification_status: 'pending' } }
@@ -197,7 +222,7 @@ describe('admin decisions', () => {
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [supplier] })
     review.getSupplierReview.mockResolvedValue({
       ...supplier, description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [],
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [], service_areas: [], members: [],
     })
     review.decideSupplier.mockResolvedValue({ ...supplier, status: 'rejected' })
     renderRoute('/admin/publication-review')
@@ -221,7 +246,7 @@ describe('admin decisions', () => {
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [{ ...supplier, status: 'unpublished' }] })
     review.getSupplierReview.mockResolvedValue({
       ...supplier, status: 'unpublished', description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [],
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [], service_areas: [], members: [],
     })
     review.decideSupplier.mockResolvedValue({ ...supplier, status: 'published' })
     renderRoute('/admin/publication-review')
@@ -237,7 +262,7 @@ describe('admin decisions', () => {
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [{ ...supplier, status: 'published' }] })
     review.getSupplierReview.mockResolvedValue({
       ...supplier, status: 'published', description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
-      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], shared_contacts: [],
+      facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], shared_contacts: [], service_areas: [], members: [],
       badges: [
         { key: 'verified', label: 'Verified', description: 'Checked.', earned: true, revoked: false, revocable: false },
         { key: 'complete_profile', label: 'Complete profile', description: 'Filled in.', earned: true, revoked: false, revocable: true },

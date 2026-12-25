@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\EventRequestStatus;
+use App\Enums\LeadDistributionStatus;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Models\AuditLog;
@@ -279,6 +280,23 @@ class LeadMatchingApiTest extends TestCase
         $this->assertSame(['Capped'], $this->recipients($this->submit()));
     }
 
+    public function test_requests_cancelled_before_an_answer_do_not_use_up_the_monthly_cap(): void
+    {
+        $this->setting(LeadMatchingService::MONTHLY_CAP_KEY, 1);
+        $this->supplier('Capped');
+        $cancel = fn (EventRequest $request) => $request->forceFill(['status' => EventRequestStatus::Cancelled])->save();
+
+        $cancelled = $this->submit();
+        $cancel($cancelled);
+        $next = $this->submit();
+        $this->assertSame(['Capped'], $this->recipients($next));
+
+        // The supplier answered this one, so it counts, cancelled or not.
+        LeadDistribution::where('event_request_id', $next->id)->update(['declined_at' => now()]);
+        $cancel($next);
+        $this->assertSame([], $this->recipients($this->submit()));
+    }
+
     public function test_a_customer_never_gets_their_own_request_as_a_lead(): void
     {
         $this->setting(LeadMatchingService::PER_CATEGORY_KEY, 3);
@@ -361,6 +379,23 @@ class LeadMatchingApiTest extends TestCase
         $this->expectException(UniqueConstraintViolationException::class);
         $duplicate = LeadDistribution::where('event_request_id', $request->id)->first()->replicate(['ulid']);
         $duplicate->save();
+    }
+
+    public function test_running_again_replaces_suppliers_that_declined_and_never_asks_them_again(): void
+    {
+        foreach (range(1, 7) as $n) {
+            $this->supplier("Photo {$n}");
+        }
+        $request = $this->submit();
+        $first = LeadDistribution::where('event_request_id', $request->id)->get();
+        $this->assertCount(5, $first);
+        $first->take(3)->each(fn (LeadDistribution $lead) => $lead->forceFill(['status' => LeadDistributionStatus::Declined, 'declined_at' => now()])->save());
+
+        $this->assertSame(2, app(LeadMatchingService::class)->match($request)); // only two others exist
+        $this->assertSame(0, app(LeadMatchingService::class)->match($request));
+        $leads = LeadDistribution::where('event_request_id', $request->id)->pluck('supplier_id');
+        $this->assertCount(7, $leads->unique());
+        $this->assertCount(7, $leads);
     }
 
     /** O-12: only requests whose matching did not finish; one that ran and found nobody gets no late leads. */

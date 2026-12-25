@@ -57,7 +57,10 @@ class SharePreviewTest extends TestCase
         $this->assertStringContainsString("<meta property=\"og:image\" content=\"https://foreventsph.test/share/suppliers/{$supplier->slug}/card?photo={$photo->ulid}&amp;template=", $html);
         $this->assertStringNotContainsString('large.webp', $html);
         $this->assertStringContainsString('<meta property="og:image:alt" content="Couple under trees">', $html);
-        $this->assertStringContainsString("https://foreventsph.test/suppliers/{$supplier->slug}#photo-{$photo->ulid}", $html);
+        // The content security policy refuses inline scripts: the redirect is a file that opens the page's first link.
+        $this->assertStringContainsString("<a href=\"https://foreventsph.test/suppliers/{$supplier->slug}#photo-{$photo->ulid}\">", $html);
+        $this->assertSame(['<script src="/share-redirect.js" defer>'], preg_match_all('/<script[^>]*>/', $html, $scripts) ? $scripts[0] : []);
+        $this->assertFileExists(public_path('share-redirect.js'));
         $this->assertStringContainsString("<meta property=\"og:url\" content=\"https://foreventsph.test/share/suppliers/{$supplier->slug}?photo={$photo->ulid}\">", $html);
         $this->assertStringNotContainsString('<Studio>', $html);
 

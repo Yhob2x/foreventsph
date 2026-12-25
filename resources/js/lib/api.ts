@@ -12,6 +12,9 @@ import type { ApiErrorEnvelope } from '@/types/api'
 /** Same-origin JSON endpoints of this Laravel app (ADR-0007). */
 export const API_BASE = '/api/v1'
 
+/** For requests with a photo or file: 50 MB takes minutes on mobile data. */
+export const UPLOAD_TIMEOUT = 300_000
+
 export const api = axios.create({
   baseURL: API_BASE,
   withCredentials: true,

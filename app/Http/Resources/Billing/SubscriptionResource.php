@@ -23,7 +23,7 @@ class SubscriptionResource extends JsonResource
             'cancel_at_period_end' => $this->cancel_at_period_end,
             'granted' => $this->isGranted(),
             // Admin lists only (loaded there).
-            'supplier' => $this->whenLoaded('supplier', fn () => ['name' => $this->supplier->name, 'slug' => $this->supplier->slug]),
+            'supplier' => $this->whenLoaded('supplier', fn () => ['name' => $this->supplier->name, 'slug' => $this->supplier->slug, 'id' => $this->supplier->ulid]),
         ];
     }
 }

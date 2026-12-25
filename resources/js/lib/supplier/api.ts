@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { api, toApiError } from '@/lib/api'
+import { api, toApiError, UPLOAD_TIMEOUT } from '@/lib/api'
 import { decisionSchema } from '@/lib/moderation'
 import { threadSummarySchema } from '@/lib/inquiry-thread-summary'
 
@@ -106,6 +106,8 @@ const inquiryPageSchema = z.object({
     last_page: z.number().int(),
     per_page: z.number().int(),
     total: z.number().int(),
+    /** Held back by the spam check, whatever the filter. */
+    filtered: z.number().int().optional(),
   }),
 })
 
@@ -305,13 +307,17 @@ export async function deleteService(id: string, serviceId: string) {
   }
 }
 
-export async function getInquiries(id: string, filters: { status?: SupplierInquiry['status']; page?: number; inquiry?: string } = {}): Promise<SupplierInquiryPage> {
+export async function getInquiries(id: string, filters: { status?: SupplierInquiry['status']; page?: number; inquiry?: string; filtered?: boolean } = {}): Promise<SupplierInquiryPage> {
   try {
-    return inquiryPageSchema.parse((await api.get(`${base(id)}/inquiries`, { params: { inquiry: filters.inquiry, status: filters.status, page: filters.page && filters.page > 1 ? filters.page : undefined } })).data)
+    return inquiryPageSchema.parse((await api.get(`${base(id)}/inquiries`, { params: { inquiry: filters.inquiry, filtered: filters.filtered ? 1 : undefined, status: filters.status, page: filters.page && filters.page > 1 ? filters.page : undefined } })).data)
   } catch (error) {
     throw toApiError(error)
   }
 }
+
+/** Moves an inquiry the spam check held back into the inbox. */
+export const moveInquiryToInbox = (id: string, inquiryId: string) =>
+  call(() => api.post(`${base(id)}/inquiries/${encodeURIComponent(inquiryId)}/inbox`), inquirySchema)
 
 export const updateInquiryStatus = (
   id: string,
@@ -361,5 +367,5 @@ export async function uploadBusinessImage(id: string, kind: 'logo' | 'cover', fi
   const body = new FormData()
   body.append('image', file)
   body.append('rights_attested', rightsAttested ? '1' : '0')
-  return call(() => api.post(`${base(id)}/${kind}`, body, { timeout: 60_000 }), businessSchema)
+  return call(() => api.post(`${base(id)}/${kind}`, body, { timeout: UPLOAD_TIMEOUT }), businessSchema)
 }

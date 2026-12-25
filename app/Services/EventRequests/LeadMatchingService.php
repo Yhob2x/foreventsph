@@ -92,6 +92,8 @@ class LeadMatchingService
         $existing = $locked->leadDistributions()->get();
         $holding = $existing->pluck('supplier_id')->flip()->all();
         $perCategory = $existing->countBy('supplier_category_id')->all();
+        // Whoever declined frees the place for another supplier, and is never asked again.
+        $declined = $existing->where('status', LeadDistributionStatus::Declined)->countBy('supplier_category_id')->all();
 
         $evaluated = $locked->categories->mapWithKeys(fn (SupplierCategory $category) => [$category->id => $this->candidates($locked, $category)]);
         $ids = $evaluated->flatMap(fn (array $pair) => $pair[0]->pluck('id'))->unique()->values();
@@ -135,7 +137,7 @@ class LeadMatchingService
                 $held = $leadFor->get($category->id.':'.$supplierId);
                 $row($category->id, $supplierId, $held ? null : $reason, leadId: $held?->id);
             }
-            $slots = $limits['suppliers_per_category'] - ($perCategory[$category->id] ?? 0);
+            $slots = $limits['suppliers_per_category'] - ($perCategory[$category->id] ?? 0) + ($declined[$category->id] ?? 0);
             foreach ($this->rank($eligible, $lastWeek, $locked) as $position => $supplier) {
                 $criteria = $this->criteria($supplier, $locked) + ['leads_last_7_days' => $lastWeek[$supplier->id] ?? 0];
                 if ($held = $leadFor->get($category->id.':'.$supplier->id)) {
@@ -301,9 +303,14 @@ class LeadMatchingService
     /** @return array<int, int> leads per supplier id since the given time */
     private function leadCounts(Collection $ids, \DateTimeInterface $since): array
     {
-        // Leads from requests an admin marked spam do not use up the cap (fake requests must not block real leads).
+        // Leads from requests an admin marked spam, or that the customer cancelled before this supplier answered, do not
+        // use up the cap: sending and cancelling requests must not shut a rival out.
         return LeadDistribution::query()->whereIn('supplier_id', $ids)->where('distributed_at', '>=', $since)
             ->whereNotIn('event_request_id', EventRequest::query()->select('id')->where('status', EventRequestStatus::RejectedSpam))
+            ->where(fn ($lead) => $lead->whereNotNull('declined_at')
+                ->orWhereExists(fn ($proposal) => $proposal->selectRaw('1')->from('supplier_proposals')
+                    ->whereColumn('supplier_proposals.lead_distribution_id', 'lead_distributions.id')->whereNotNull('sent_at'))
+                ->orWhereNotIn('event_request_id', EventRequest::query()->select('id')->where('status', EventRequestStatus::Cancelled)))
             ->groupBy('supplier_id')->selectRaw('supplier_id, COUNT(*) AS leads')->pluck('leads', 'supplier_id')
             ->map(fn ($count) => (int) $count)->all();
     }

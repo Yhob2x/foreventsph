@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { isFirstLoad } from '@/lib/keep-previous'
+import { publicationReviewUrl } from '@/lib/admin/review-api'
 import { toApiError, type ApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
 import {
@@ -49,7 +50,8 @@ function SameReference({ payments }: { payments: AdminPayment['same_reference'] 
     </span>
   )
 }
-const business = (slug: string, name: string) => <a href={`/suppliers/${slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{name}</a>
+/** The review page exists for every business, also a suspended one. */
+const business = (id: string, name: string) => <a href={publicationReviewUrl(id)} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{name}</a>
 
 type FieldsProps = {
   title: string; description: ReactNode; fieldLabel: string; min?: number; max?: number; step?: string; /** Choices instead of a number. */ options?: { value: string; label: string }[]; initial: string; confirmLabel: string
@@ -161,7 +163,7 @@ function PaymentsSection({ canAdjust, onDone }: SectionProps) {
           <DataTable caption="Plan payments" columns={PAYMENT_COLUMNS}>
             {query.data.data.map((payment) => (
               <Row key={payment.id}>
-                <RowHeader>{business(payment.supplier.slug, payment.supplier.name)}</RowHeader>
+                <RowHeader>{business(payment.supplier.id, payment.supplier.name)}</RowHeader>
                 <Cell label="Plan">{payment.plan.name} · {payment.billing_interval === 'annual' ? 'Annual' : 'Monthly'}</Cell>
                 <Cell label="Amount" align="right">{peso(payment.amount)}{payment.refunded_amount && cents(payment.refunded_amount) > 0 && <span className="block text-muted-foreground">Refunded {peso(payment.refunded_amount)}</span>}</Cell>
                 <Cell label="Method">{METHOD_LABEL[payment.method]}</Cell>
@@ -331,7 +333,7 @@ function SubscriptionsSection({ canAdjust, onDone }: SectionProps) {
               const name = subscription.supplier?.name ?? 'Business'
               return (
                 <Row key={subscription.id}>
-                  <RowHeader>{subscription.supplier ? business(subscription.supplier.slug, name) : name}</RowHeader>
+                  <RowHeader>{subscription.supplier ? business(subscription.supplier.id, name) : name}</RowHeader>
                   <Cell label="Plan">{subscription.plan.name}</Cell>
                   <Cell label="Status">
                     <span className="grid gap-1">

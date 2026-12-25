@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { api, toApiError } from '@/lib/api'
+import { api, toApiError, UPLOAD_TIMEOUT } from '@/lib/api'
 
 const evidenceSchema = z.object({
   id: z.string(),
@@ -61,7 +61,7 @@ export async function submitSupplierVerification(businessId: string, note: strin
     return z.object({ data: verificationRecordSchema }).parse((await api.post(
       '/supplier/businesses/' + encodeURIComponent(businessId) + '/verification', form,
       // Up to 50 MB on a slow phone connection.
-      { timeout: 300_000 },
+      { timeout: UPLOAD_TIMEOUT },
     )).data).data
   } catch (error) {
     throw toApiError(error)

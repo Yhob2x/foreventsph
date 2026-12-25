@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { CheckIcon, CopyIcon } from 'dafyn'
+import { Button } from '@/components/ui/button'
 import { env } from '@/lib/env'
+import { isInAppBrowser } from '@/lib/in-app-browser'
+import { copyToClipboard } from '@/lib/public/share'
 
 type GoogleId = {
   initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void
@@ -59,5 +63,26 @@ export function GoogleSignInButton({ onCredential }: { onCredential: (credential
       </p>
     )
   }
-  return <div ref={ref} className="min-h-11" />
+  return (
+    <div className="grid gap-4">
+      {isInAppBrowser() && <OpenInBrowserNote />}
+      <div ref={ref} className="min-h-11" />
+    </div>
+  )
+}
+
+/** Shown above the button, which stays: the check of the browser's name can be wrong. */
+function OpenInBrowserNote() {
+  const [copied, setCopied] = useState<boolean | null>(null)
+  return (
+    <div className="rounded-lg border border-border bg-muted p-4 text-left text-sm">
+      <p className="font-semibold">Open this page in Chrome or Safari to sign in</p>
+      <p className="mt-1 text-muted-foreground">Google does not allow signing in inside apps like Messenger and Facebook. Use “Open in browser” in this app's menu, or copy the link and paste it in your browser.</p>
+      <Button type="button" variant="outline" className="mt-3 h-11" onClick={() => void copyToClipboard(window.location.href).then(setCopied)}>
+        {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />} {copied ? 'Link copied' : 'Copy link'}
+      </Button>
+      <p role="status" className="sr-only">{copied ? 'Link copied.' : ''}</p>
+      {copied === false && <p role="alert" className="mt-2 break-all select-all">{window.location.href}</p>}
+    </div>
+  )
 }

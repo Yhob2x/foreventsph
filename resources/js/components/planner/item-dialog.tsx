@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { toApiError, type ApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount } from '@/lib/format/price'
+import { confirmDiscard } from '@/lib/unsaved'
 
 export type ItemField = {
   name: string
@@ -64,23 +65,37 @@ export function ItemDialog({ title, description, fields, isNew, submitLabel = 'S
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    event.stopPropagation() // a dialog opened from another form
-    const form = new FormData(event.currentTarget)
+  /** What the boxes hold now: all that are filled in, or only those the person changed. */
+  function read(changedOnly: boolean) {
+    const form = new FormData(formRef.current!)
     const values: ItemValues = {}
     for (const field of fields) {
       const text = String(form.get(field.name) ?? '').trim()
       const value = field.type === 'checkbox' ? form.has(field.name) : field.type === 'amount' ? cleanAmount(text) : text || null
       const before = field.type === 'checkbox' ? field.value === true : boxValue(field) || null
-      if (isNew ? value !== null : value !== before) values[field.name] = value
+      if (changedOnly ? value !== before : value !== null) values[field.name] = value
     }
+    return values
+  }
+
+  /** Escape, a tap outside and Cancel: ask before typed text is lost. */
+  function close() {
+    if (busy) return
+    // A list without a saved choice shows its first option; that is not something the person typed.
+    const typed = Object.keys(read(true)).some((name) => !fields.some((field) => field.name === name && field.type === 'select' && !field.value))
+    if (!typed || confirmDiscard()) onClose()
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    event.stopPropagation() // a dialog opened from another form
+    const values = read(!isNew)
     if (!isNew && Object.keys(values).length === 0) return onClose()
     void run(() => onSubmit(values))
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
+    <Dialog open onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg">{title}</DialogTitle>
@@ -121,7 +136,7 @@ export function ItemDialog({ title, description, fields, isNew, submitLabel = 'S
               <Button type="button" variant="ghost" size="lg" className="text-destructive" disabled={busy} onClick={() => setAsking(true)}>{deleteLabel}</Button>
             ))}
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <Button type="button" variant="outline" size="lg" disabled={busy} onClick={onClose}>Cancel</Button>
+              <Button type="button" variant="outline" size="lg" disabled={busy} onClick={close}>Cancel</Button>
               <Button type="submit" size="lg" disabled={busy}>{busy ? 'Saving…' : submitLabel}</Button>
             </div>
           </DialogFooter>

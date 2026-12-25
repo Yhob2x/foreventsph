@@ -68,6 +68,29 @@ describe('Inquiry messages, customer side (WP-2.6)', () => {
     await waitFor(() => expect(box).toHaveValue(''))
   })
 
+  it('asks for new messages each time the thread is shown again, and keeps the text being written', async () => {
+    const user = userEvent.setup()
+    renderRoute('/account/inquiries')
+    await user.click(await screen.findByRole('button', { name: /Messages \(2\)/ }))
+    await user.type(await screen.findByLabelText('Write a message'), 'Half a reply')
+    await user.click(screen.getByRole('button', { name: 'Hide messages' }))
+    listMessages.mockResolvedValue(page([message('m3', 'supplier', 'Are you still there?')]))
+    await user.click(screen.getByRole('button', { name: /^Messages/ }))
+    expect(await screen.findByText('Are you still there?')).toBeInTheDocument()
+    expect(screen.getByLabelText('Write a message')).toHaveValue('Half a reply')
+  })
+
+  it('asks before "Show all" throws away a message being written', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const user = userEvent.setup()
+    renderRoute('/account/inquiries?inquiry=inq1')
+    await user.type(await screen.findByLabelText('Write a message'), 'Half a reply')
+    await user.click(screen.getByRole('button', { name: 'Show all inquiries' }))
+    expect(ask).toHaveBeenCalledOnce()
+    expect(screen.getByLabelText('Write a message')).toHaveValue('Half a reply')
+    ask.mockRestore()
+  })
+
   it('a notification link shows that inquiry with its messages open, then the full list', async () => {
     const user = userEvent.setup()
     renderRoute('/account/inquiries?inquiry=inq1')
@@ -165,6 +188,17 @@ describe('Inquiry messages, supplier side (WP-2.6)', () => {
     await user.type(screen.getByLabelText('Write a message'), 'Hello Jamie')
     await user.click(screen.getByRole('button', { name: 'Send message' }))
     await waitFor(() => expect(send).toHaveBeenCalledWith({ side: 'supplier', business: '01jfake0000000000000000001', inquiry: inquiry.id }, 'Hello Jamie'))
+  })
+
+  it('keeps an unsent reply when the messages are hidden', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/inquiries')
+    await user.click(await screen.findByRole('button', { name: /Jamie Customer/ }))
+    await user.click(screen.getByRole('button', { name: 'Messages' }))
+    await user.type(await screen.findByLabelText('Write a message'), 'Half a reply')
+    await user.click(screen.getByRole('button', { name: /Hide messages|Messages/ }))
+    await user.click(screen.getByRole('button', { name: /Messages/ }))
+    expect(screen.getByLabelText('Write a message')).toHaveValue('Half a reply')
   })
 
   it('a notification link narrows the inbox to that inquiry', async () => {

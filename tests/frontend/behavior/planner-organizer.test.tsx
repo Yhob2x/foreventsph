@@ -167,6 +167,48 @@ describe('Proposals', () => {
     expect(screen.getByRole('link', { name: 'Ask for proposals' })).toHaveAttribute('href', `/account/event-requests/new?plan=${PLAN_ID}`)
     expect(screen.getByText(/A request keeps the date you sent it with/)).toBeInTheDocument()
   })
+
+  it('an accepted proposal becomes the selected supplier with its price in the budget', async () => {
+    vi.mocked(listMyProposals).mockResolvedValue([{ ...proposal, status: 'accepted' }])
+    const row = { ...createPlanSupplier(), id: 's9', supplier: { ...createPlanSupplier().supplier!, slug: 'flash-co', name: 'Flash Co' } }
+    const empty = createPlan({ suppliers: [{ ...row, status: 'quoted' }] })
+    const line = { id: 'b9', name: 'Photos', supplier_category: { slug: 'photography', name: 'Photography' }, planned_amount: '12000.00', quoted_amount: null }
+    const plan = { ...empty, budget: { ...empty.budget, items: [line] } }
+    vi.mocked(plans.getPlan).mockResolvedValue(plan)
+    const chosen = { ...plan, suppliers: [{ ...row, status: 'selected' as const }] }
+    vi.mocked(plans.updatePlanSupplier).mockResolvedValue(chosen)
+    vi.mocked(plans.updatePlanItem).mockResolvedValue(chosen)
+    renderRoute(`${base}/proposals`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Save to plan Flash Co' }))
+    await waitFor(() => expect(plans.updatePlanItem).toHaveBeenCalledWith(PLAN_ID, 'budget-items', 'b9', { quoted_amount: '15000.00' }))
+    expect(plans.updatePlanSupplier).toHaveBeenCalledWith(PLAN_ID, 's9', { status: 'selected' })
+    expect(plans.addPlanItem).not.toHaveBeenCalled()
+    expect(await screen.findByText('In your plan')).toBeInTheDocument()
+    expect(screen.getByText('Flash Co is selected in your plan, with the price in your budget.')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['keeps a price that was already in the budget, and says so', '9000.00'],
+    ['does not select the supplier when the price could not be saved', null],
+  ])('an accepted proposal %s', async (_name, quoted) => {
+    vi.mocked(listMyProposals).mockResolvedValue([{ ...proposal, status: 'accepted' }])
+    const row = { ...createPlanSupplier(), id: 's9', supplier: { ...createPlanSupplier().supplier!, slug: 'flash-co', name: 'Flash Co' } }
+    const empty = createPlan({ suppliers: [{ ...row, status: 'quoted' }] })
+    const plan = { ...empty, budget: { ...empty.budget, items: [{ id: 'b9', name: 'Photos', supplier_category: { slug: 'photography', name: 'Photography' }, planned_amount: '12000.00', quoted_amount: quoted }] } }
+    vi.mocked(plans.getPlan).mockResolvedValue(plan)
+    vi.mocked(plans.updatePlanSupplier).mockResolvedValue({ ...plan, suppliers: [{ ...row, status: 'selected' }] })
+    vi.mocked(plans.updatePlanItem).mockRejectedValue(new ApiError({ message: 'The server did not answer.', status: 500, code: 'server_error' }))
+    renderRoute(`${base}/proposals`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Save to plan Flash Co' }))
+    if (quoted) {
+      expect(await screen.findByText('Flash Co is selected in your plan. Your budget keeps the price that was already there.')).toBeInTheDocument()
+      expect(plans.updatePlanItem).not.toHaveBeenCalled()
+    } else {
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(plans.updatePlanSupplier).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Save to plan Flash Co' })).toBeEnabled()
+    }
+  })
 })
 
 describe('Payments', () => {

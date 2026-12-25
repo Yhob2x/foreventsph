@@ -6,6 +6,7 @@ use App\Enums\LocationType;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
+use App\Models\ContentReport;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
@@ -235,6 +236,37 @@ class SupplierVerificationApiTest extends TestCase
 
         $save($this->owner, ['facebook_url' => 'https://www.facebook.com/another.page'])->assertJsonPath('data.verification_status', 'pending');
         $this->assertSame(3, $this->supplier->verifications()->count());
+    }
+
+    public function test_a_public_business_without_the_badge_that_takes_another_name_is_reported_to_the_admins(): void
+    {
+        $save = fn (array $data) => $this->actingAs($this->owner)->patchJson($this->supplierUrl(), $data)->assertOk();
+        $reports = fn () => $this->actingAs($this->admin)->getJson($this->adminUrl('/reports'))->assertOk()->json('data');
+        $this->supplier->forceFill(['name' => 'Plain Events', 'facebook_url' => 'https://www.facebook.com/plain.events', 'status' => SupplierStatus::Draft])->save();
+        Supplier::factory()->create(['name' => 'Bloom  Studio']);
+
+        // Not public yet: the publication review sees the name.
+        $save(['name' => 'Plain Event Services']);
+        $this->supplier->forceFill(['status' => SupplierStatus::Published])->save();
+        $save(['name' => 'PLAIN event  services', 'tagline' => 'Everything for your day']);
+        $this->assertSame([], $reports());
+
+        $save(['name' => 'Bloom Studio', 'facebook_url' => 'https://www.facebook.com/not.bloom']);
+        [$report] = $reports();
+        $this->assertSame(['impersonation', null, 'Bloom Studio'], [$report['reason'], $report['reporter_email'], $report['target']['supplier']['name']]);
+        foreach (['Other businesses with this name: Bloom  Studio', 'Before: “PLAIN event  services”, https://www.facebook.com/plain.events', 'Now: “Bloom Studio”, https://www.facebook.com/not.bloom'] as $line) {
+            $this->assertStringContainsString($line, $report['details']);
+        }
+        $this->assertSame(SupplierStatus::Published, $this->supplier->fresh()->status);
+
+        // Renaming again adds to the open report; after an admin closed it, the next change opens another.
+        $save(['name' => 'Harmless Name']);
+        $this->assertCount(1, $reports());
+        $this->assertStringEndsWith("Then: “Bloom Studio”, https://www.facebook.com/not.bloom\nNow: “Harmless Name”, https://www.facebook.com/not.bloom", $reports()[0]['details']);
+        $this->postJson($this->adminUrl('/reports/'.$report['id'].'/dismiss'), ['note' => 'Owner explained it'])->assertOk();
+        $save(['name' => 'Bloom Studio']);
+        $this->assertCount(1, $reports());
+        $this->assertSame(2, ContentReport::count());
     }
 
     public function test_admins_see_other_businesses_with_the_same_page_or_phone(): void

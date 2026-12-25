@@ -280,6 +280,7 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
                 Route::get('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'show'])->name('inquiries.show');
                 Route::patch('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');
+                Route::post('/{supplier:ulid}/inquiries/{inquiry}/inbox', [InquiryController::class, 'release'])->name('inquiries.release');
                 Route::get('/{supplier:ulid}/inquiries/{inquiry}/messages', [InquiryController::class, 'messages'])->name('inquiries.messages.index');
                 Route::post('/{supplier:ulid}/inquiries/{inquiry}/messages', [InquiryController::class, 'sendMessage'])->middleware('throttle:inquiry-messages')->name('inquiries.messages.store');
                 // Lead inbox (WP-3.2): limited fields, no customer contact (§8.5).

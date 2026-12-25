@@ -10,9 +10,10 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/auth/api')>()
   return { ...actual, fetchMe: vi.fn(), logout: vi.fn() }
 })
+vi.mock('@/lib/inquiry-messages', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/inquiry-messages')>()), listInquiryMessages: vi.fn(async () => ({ data: [], meta: { current_page: 1, last_page: 1, per_page: 30, total: 0, can_send: true } })) }))
 vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
-  return { ...actual, getBusiness: vi.fn(async () => (await import('../fixtures/business')).createBusiness()), getEntitlements: vi.fn(async () => (await import('../fixtures/business')).createEntitlements()), getInquiries: vi.fn(), updateInquiryStatus: vi.fn() }
+  return { ...actual, getBusiness: vi.fn(async () => (await import('../fixtures/business')).createBusiness()), getEntitlements: vi.fn(async () => (await import('../fixtures/business')).createEntitlements()), getInquiries: vi.fn(), updateInquiryStatus: vi.fn(), moveInquiryToInbox: vi.fn() }
 })
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
@@ -87,6 +88,52 @@ describe('supplier inquiry inbox', () => {
     expect(screen.queryByText('No inquiries yet')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Show all inquiries' }))
     expect(await screen.findByRole('button', { name: /Jamie Customer/ })).toBeInTheDocument()
+  })
+
+  it('shows inquiries the spam check held back, and moves one to the inbox', async () => {
+    supplier.getInquiries.mockResolvedValue({ data: [inquiry], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1, filtered: 1 } })
+    supplier.moveInquiryToInbox.mockResolvedValue(inquiry)
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/inquiries')
+    await user.click(await screen.findByRole('button', { name: 'Filtered (1)' }))
+    await waitFor(() => expect(supplier.getInquiries).toHaveBeenLastCalledWith(businessId, { status: undefined, page: 1, filtered: true }))
+    await openRow(user)
+    expect(supplier.updateInquiryStatus).not.toHaveBeenCalled() // reading it tells the sender nothing
+    expect(screen.queryByRole('button', { name: 'Close as spam' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Move to inbox' }))
+    await waitFor(() => expect(supplier.moveInquiryToInbox).toHaveBeenCalledWith(businessId, inquiry.id))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true'))
+  })
+
+  it('goes back to the first page of the inbox after moving one there', async () => {
+    supplier.getInquiries.mockImplementation(async (_id, query) => ({ data: [inquiry], meta: { current_page: (query as { page?: number }).page ?? 1, last_page: 2, per_page: 20, total: 21, filtered: 21 } }))
+    supplier.moveInquiryToInbox.mockResolvedValue(inquiry)
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/inquiries')
+    await user.click(await screen.findByRole('button', { name: 'Filtered (21)' }))
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByText('Page 2 of 2')
+    await openRow(user)
+    await user.click(screen.getByRole('button', { name: 'Move to inbox' }))
+    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('asks before closing a row that holds a message being written', async () => {
+    supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'viewed', thread: { total: 0, unread: 0, can_send: true } }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/inquiries')
+    await openRow(user)
+    await user.click(screen.getByRole('button', { name: 'Messages' }))
+    await user.type(await screen.findByLabelText('Write a message'), 'We are free')
+    await openRow(user)
+    expect(ask).toHaveBeenCalledOnce()
+    expect(screen.getByLabelText('Write a message')).toHaveValue('We are free')
+    ask.mockReturnValue(true)
+    await openRow(user)
+    expect(screen.queryByLabelText('Write a message')).not.toBeInTheDocument()
+    ask.mockRestore()
   })
 
   it('does not mark an inquiry viewed again', async () => {

@@ -30,6 +30,15 @@ test('E2E-02 services, photos and limits open as tabs inside the profile', async
   await expect(page.getByText(/3 of 12/)).toBeVisible()
 })
 
+test('a shared address goes on to the profile, and its town has a page (WP-7.1)', async ({ page }) => {
+  await open(page, 'guest', '/share/suppliers/sample-studio-0')
+  await expect(page).toHaveURL(/\/suppliers\/sample-studio-0$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Sample Studio' })).toBeVisible()
+  const town = page.getByRole('link', { name: 'City of Kabankalan' }).filter({ visible: true }).first()
+  await town.click()
+  await expect(page.getByRole('heading', { level: 1, name: /Suppliers serving City of Kabankalan/ })).toBeVisible()
+})
+
 test('E2E-03 supplier can reach verification and the admin can reach the review queues', async ({ page }) => {
   await open(page, 'supplier', '/supplier/sample-studio/verification')
   await expect(page.getByRole('heading', { level: 2, name: /verification/i }).first()).toBeVisible()

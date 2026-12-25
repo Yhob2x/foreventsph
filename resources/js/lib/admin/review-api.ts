@@ -31,13 +31,15 @@ const supplierDetailSchema = supplierItemSchema.extend({
   description: z.string().nullable(), tagline: z.string().nullable(), address_line: z.string().nullable(),
   public_email: z.string().nullable(), public_phone: z.string().nullable(), website_url: z.string().nullable(),
   facebook_url: z.string().nullable(), instagram_url: z.string().nullable(), tiktok_url: z.string().nullable(),
+  logo_url: z.string().nullish(), cover_url: z.string().nullish(), service_areas: z.array(z.string()).default([]),
+  members: z.array(z.object({ id: z.string(), name: z.string(), email: z.string(), role: z.string(), account_status: z.string() })).default([]),
   shared_contacts: z.array(sharedContactSchema).default([]),
   event_types: z.array(z.string()),
   services: z.array(z.object({ name: z.string(), description: z.string().nullable(), is_active: z.boolean() })),
   packages: z.array(z.object({ name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
   // Badges with their rule; an admin may remove the revocable ones (recognition audit R-2, D-7).
   badges: z.array(z.object({ key: z.string(), label: z.string(), description: z.string(), earned: z.boolean(), revoked: z.boolean(), revocable: z.boolean() })).default([]),
-  portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), moderation_status: z.string().default('approved'), type: z.string().default('image'), processing_status: z.string().nullable(), variants: z.record(z.string(), z.unknown()), publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
+  portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), video_url: z.string().nullish(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), moderation_status: z.string().default('approved'), type: z.string().default('image'), processing_status: z.string().nullable(), variants: z.record(z.string(), z.object({ url: z.string().optional() })), publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
 })
 export type VerificationQueueItem = z.infer<typeof verificationItemSchema>
 export type VerificationDetail = z.infer<typeof verificationDetailSchema>
@@ -79,8 +81,9 @@ export async function downloadVerificationEvidence(url: string) {
     URL.revokeObjectURL(blobUrl)
   } catch (error) { throw toApiError(error) }
 }
+/** `status` "all": every status, drafts too. */
 export async function listSuppliers(status = 'pending_review', page = 1, q?: string) {
-  return parse(api.get('/admin/suppliers', { params: { status, page, q } }), z.object({ data: z.array(supplierItemSchema), meta: metaSchema }))
+  return parse(api.get('/admin/suppliers', { params: { status: status === 'all' ? undefined : status, page, q } }), z.object({ data: z.array(supplierItemSchema), meta: metaSchema }))
 }
 export async function getSupplierReview(id: string) {
   return (await parse(api.get('/admin/suppliers/' + encodeURIComponent(id)), z.object({ data: supplierDetailSchema }))).data

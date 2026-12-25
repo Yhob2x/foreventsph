@@ -5,8 +5,10 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
 import { SETTING_LABEL } from '@/components/event-plans/plan-labels'
+import { manilaToday } from '@/components/planner/event-form'
 import { SkeletonForm } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { usePageUrl } from '@/hooks/use-search-params'
@@ -14,14 +16,13 @@ import { toApiError } from '@/lib/api'
 import type { Me } from '@/lib/auth/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { eventPlanKeys, getPlan, type Plan } from '@/lib/event-plans'
+import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount } from '@/lib/format/price'
 import { createEventRequest, myEventRequestsKey } from '@/lib/public/event-requests'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 const MAX_SERVICES = 5
 const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const labelClass = 'block text-sm font-medium'
-const now = new Date()
-const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
 /**
  * "Plan an event" (WP-2.5): one request for several services. In Phase 2 no supplier sees it;
@@ -48,10 +49,13 @@ function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: strin
   const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, enabled: isCustomer })
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, enabled: isCustomer })
   const [services, setServices] = useState<string[]>([])
+  const [dirty, setDirty] = useState(false)
   const create = useMutation({
     mutationFn: createEventRequest,
     onSuccess: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }),
   })
+
+  useLeaveWarning(dirty && !create.isPending && !create.isSuccess)
 
   const wrap = (content: React.ReactNode) => <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">{content}</section>
 
@@ -66,7 +70,7 @@ function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: strin
     return wrap(<div role="status" className="rounded-lg border border-border bg-muted/40 p-6">
       <h1 className="text-2xl font-semibold tracking-tight">Request received</h1>
       <p className="mt-2 text-muted-foreground">We're sharing your event details with matching suppliers. They don't see your name, phone or email.</p>
-      <p className="mt-2 text-sm text-muted-foreground">You can follow its status in your account.</p>
+      <p className="mt-2 text-sm text-muted-foreground">{plan ? 'Proposals show in your plan' : 'Proposals show in your account'} and on the bell at the top. We do not send email, so come back here to read them.</p>
       <div className="mt-5 flex flex-wrap gap-3">
         <Button asChild className="h-11 px-6">{plan ? <Link href={`/account/plans/${plan.id}/proposals`}>Back to your plan</Link> : <Link href="/account/event-requests">View your requests</Link>}</Button>
         <Button asChild variant="outline" className="h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
@@ -82,13 +86,14 @@ function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: strin
     if (create.isPending || services.length === 0) return
     const form = new FormData(event.currentTarget)
     const value = (key: string) => String(form.get(key) ?? '').trim()
+    const budget = cleanAmount(value('budget_total'))
     create.mutate({
       categories: services,
       event_type: value('event_type'),
       event_date: value('event_date'),
       location: value('location'),
       guest_count: Number(value('guest_count')),
-      ...(value('budget_total') ? { budget_total: Number(value('budget_total')) } : {}),
+      ...(budget ? { budget_total: Number(budget) } : {}),
       ...(value('notes') ? { notes: value('notes') } : {}),
       consent: true,
       ...(plan ? { plan: plan.id } : {}),
@@ -105,7 +110,7 @@ function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: strin
     ) : !consent ? (
       <p role="alert" className="mt-8 text-destructive">Event requests are temporarily unavailable. Please try again later.</p>
     ) : (
-      <form onSubmit={submit} className="mt-8 grid gap-5">
+      <form onSubmit={submit} onChange={() => setDirty(true)} className="mt-8 grid gap-5">
         <fieldset>
           <legend className={labelClass}>Services you need * <span className="font-normal text-muted-foreground">(up to {MAX_SERVICES})</span></legend>
           {categories.isPending && <p role="status" className="sr-only">Loading services…</p>}
@@ -136,7 +141,7 @@ function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: strin
             </select>
           </label>
           <label className={labelClass}>Event date *
-            <input name="event_date" type="date" required min={today} defaultValue={plan?.event_date ?? undefined} className={fieldClass} />
+            <input name="event_date" type="date" required min={manilaToday()} defaultValue={plan?.event_date ?? undefined} className={fieldClass} />
           </label>
           <label className={labelClass}>Town or city *
             <select name="location" key={`town-${towns.length}`} required defaultValue={plan?.location?.slug ?? ''} className={fieldClass}>
@@ -148,7 +153,7 @@ function NewRequest({ me, consent, plan, planFailed }: { me: Me; consent?: strin
             <input name="guest_count" type="number" required min="1" max="65535" defaultValue={plan?.guest_count ?? undefined} className={fieldClass} />
           </label>
           <label className={labelClass}>Total budget in PHP (optional)
-            <input name="budget_total" type="number" min="0" step="0.01" defaultValue={plan?.budget_total ?? undefined} className={fieldClass} />
+            <input name="budget_total" type="text" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} maxLength={20} placeholder="For example 250,000" defaultValue={plan?.budget_total?.replace(/\.00$/, '')} className={fieldClass} />
           </label>
         </div>
         <label className={labelClass}>Notes (optional)

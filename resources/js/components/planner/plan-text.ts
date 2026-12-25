@@ -104,7 +104,7 @@ export function budgetParts({ budget, budget_total }: Plan, canEdit: boolean): P
 export function guestParts(guests: Plan['guests']): Part[] {
   const part = (label: string, value: number, color: string): Part => ({ label, value, text: value.toLocaleString('en-PH'), color })
   return [
-    part('Coming', guests.attending, 'bg-brand'), part('Maybe', guests.maybe, 'bg-chart-3'), part('No answer yet', guests.waiting, 'bg-input'),
+    part('Coming', guests.attending, 'bg-brand'), part('Maybe', guests.maybe, 'bg-chart-3'), part('No answer yet', guests.waiting, 'bg-skeleton'),
     part('Not invited yet', guests.not_invited, 'bg-muted'), part('Not coming', guests.declined, 'bg-chart-5'),
   ]
 }

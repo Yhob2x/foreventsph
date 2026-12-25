@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { api, ensureCsrfCookie, toApiError } from '@/lib/api'
+import { api, ensureCsrfCookie, toApiError, UPLOAD_TIMEOUT } from '@/lib/api'
 import { supplierSchema } from '@/lib/public/discovery'
 
 /** Event planner (WP-6.1, API_DOCUMENTATION §5.26). Private plans, publishing, invites and published plans. */
@@ -347,15 +347,15 @@ export const eventPlanKeys = {
 const wrapped = <T extends z.ZodType>(schema: T) => z.object({ data: schema })
 const nothing = z.unknown()
 
-async function call<T extends z.ZodType>(schema: T, method: 'get' | 'post' | 'patch' | 'put' | 'delete', url: string, data?: unknown, params?: unknown): Promise<z.output<T>> {
+async function call<T extends z.ZodType>(schema: T, method: 'get' | 'post' | 'patch' | 'put' | 'delete', url: string, data?: unknown, params?: unknown, timeout?: number): Promise<z.output<T>> {
   try {
     if (method !== 'get') await ensureCsrfCookie()
-    return schema.parse((await api.request({ method, url, data, params })).data)
+    return schema.parse((await api.request({ method, url, data, params, timeout })).data)
   } catch (error) {
     throw toApiError(error)
   }
 }
-const plan = async (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, data?: unknown): Promise<Plan> => (await call(wrapped(planSchema), method, `/me/event-plans${path}`, data)).data
+const plan = async (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, data?: unknown, timeout?: number): Promise<Plan> => (await call(wrapped(planSchema), method, `/me/event-plans${path}`, data, undefined, timeout)).data
 const at = (...parts: string[]) => parts.map(part => `/${encodeURIComponent(part)}`).join('')
 
 export const listMyPlans = (page = 1) => call(planIndexSchema, 'get', '/me/event-plans', undefined, { page })
@@ -382,14 +382,14 @@ export const clearPlanGuests = async (id: string) => (await call(withTotals, 'de
 export const importPlanGuests = (id: string, file: File) => {
   const body = new FormData()
   body.append('file', file)
-  return call(withTotals.extend({ data: z.object({ added: z.number(), skipped: z.number() }) }), 'post', `/me/event-plans${at(id)}/guests/import`, body)
+  return call(withTotals.extend({ data: z.object({ added: z.number(), skipped: z.number() }) }), 'post', `/me/event-plans${at(id)}/guests/import`, body, undefined, UPLOAD_TIMEOUT)
 }
 
 export const addPlanDocument = (id: string, file: File, input: PlanDocumentInput) => {
   const body = new FormData()
   body.append('file', file)
   for (const [name, value] of Object.entries(input)) if (value) body.append(name, value)
-  return plan('post', at(id, 'documents'), body)
+  return plan('post', at(id, 'documents'), body, UPLOAD_TIMEOUT)
 }
 export const updatePlanDocument = (id: string, document: string, input: PlanDocumentInput) => plan('patch', at(id, 'documents', document), input)
 export const removePlanDocument = (id: string, document: string) => plan('delete', at(id, 'documents', document))

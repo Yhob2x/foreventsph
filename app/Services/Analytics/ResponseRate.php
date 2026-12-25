@@ -76,12 +76,17 @@ final class ResponseRate
     private static function leads(Carbon $since, ?Carbon $until)
     {
         // A withdrawn proposal was still sent: the supplier did respond. Leads from a request an admin marked
-        // spam are left out, so fake requests cannot lower a rival's rate.
+        // spam are left out, and so are leads the customer cancelled before any answer (the supplier can no longer
+        // answer those), so fake requests cannot lower a rival's rate.
+        $proposal = 'EXISTS (SELECT 1 FROM supplier_proposals p WHERE p.lead_distribution_id = lead_distributions.id'
+            .' AND p.sent_at IS NOT NULL AND p.deleted_at IS NULL)';
+
         return DB::query()->fromSub(DB::table('lead_distributions')
             ->whereNotIn('event_request_id', DB::table('event_requests')->select('id')->where('status', EventRequestStatus::RejectedSpam->value))
+            ->where(fn ($q) => $q->whereNotNull('declined_at')->orWhereRaw($proposal)
+                ->orWhereNotIn('event_request_id', DB::table('event_requests')->select('id')->where('status', EventRequestStatus::Cancelled->value)))
             ->where('distributed_at', '>=', $since)
             ->when($until, fn ($q) => $q->where('distributed_at', '<=', $until))
-            ->selectRaw('supplier_id, CASE WHEN EXISTS (SELECT 1 FROM supplier_proposals p WHERE p.lead_distribution_id = lead_distributions.id'
-                .' AND p.sent_at IS NOT NULL AND p.deleted_at IS NULL) THEN 1 ELSE 0 END AS responded'), 'l');
+            ->selectRaw("supplier_id, CASE WHEN {$proposal} THEN 1 ELSE 0 END AS responded"), 'l');
     }
 }

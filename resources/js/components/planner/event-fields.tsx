@@ -30,7 +30,7 @@ export function PrivateFields({ idPrefix, defaults, errors = {} }: { idPrefix: s
 }
 
 /** Date, town, guests and budget of an event, all optional: the new plan, plan settings and "Use this plan" share them. */
-export function EventFields({ idPrefix, defaults, errors = {} }: { idPrefix: string; defaults?: Partial<EventFieldValues>; errors?: FieldErrors }) {
+export function EventFields({ idPrefix, defaults, town, errors = {} }: { idPrefix: string; defaults?: Partial<EventFieldValues>; /** The saved town: always a choice, also while the list loads, fails, or no longer has it. */ town?: { slug: string; name: string } | null; errors?: FieldErrors }) {
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
   const towns = (locations.data ?? []).filter((item) => item.type === 'city' || item.type === 'municipality')
   const today = manilaToday()
@@ -47,6 +47,7 @@ export function EventFields({ idPrefix, defaults, errors = {} }: { idPrefix: str
           // The key: options arrive after the first render, and only then can the saved town be selected.
           <select {...props} key={towns.length} name="location" defaultValue={defaults?.location ?? ''}>
             <option value="">{locations.isPending ? 'Loading…' : 'Not decided yet'}</option>
+            {town && !towns.some((item) => item.slug === town.slug) && <option value={town.slug}>{town.name}</option>}
             {towns.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select>
         )}

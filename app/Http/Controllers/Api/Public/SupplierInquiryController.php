@@ -76,11 +76,15 @@ class SupplierInquiryController extends Controller
 
         // The service or package the customer picked must be one this supplier lists publicly.
         $interest = trim((string) ($data['interest'] ?? ''));
+        $packageId = null;
         if ($interest !== '') {
-            $offered = $supplier->services()->where('is_active', true)->pluck('name')
-                ->merge($supplier->packages()->where('is_active', true)->pluck('name'));
-            if (! $offered->contains($interest)) {
+            $isService = $supplier->services()->where('is_active', true)->pluck('name')->contains($interest);
+            $packageId = $supplier->packages()->where('is_active', true)->pluck('name', 'id')->search($interest) ?: null;
+            if (! $isService && $packageId === null) {
                 throw ValidationException::withMessages(['interest' => 'Choose a service or package this supplier offers.']);
+            }
+            if ($isService) {
+                $packageId = null; // Only the name is sent: when both have it, nobody can tell which one was meant.
             }
         }
         $message = trim(($interest !== '' ? "Interested in: {$interest}\n\n" : '').trim((string) ($data['message'] ?? '')));
@@ -106,13 +110,14 @@ class SupplierInquiryController extends Controller
         $isSpam = $spamScore >= 60;
         $ipHash = hash_hmac('sha256', VisitorAddress::of($request), (string) config('app.key'));
 
-        $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $ipHash, $spamScore, $isSpam, $customerId, $plan, $plans, $user) {
+        $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $ipHash, $spamScore, $isSpam, $customerId, $plan, $plans, $user, $packageId) {
             $this->assertUnderLimits($supplier, $data, $ipHash);
             $inquiry = new SupplierInquiry;
             $inquiry->forceFill([
                 'supplier_id' => $supplier->id,
                 'customer_user_id' => $customerId,
                 'event_plan_id' => $plan?->id,
+                'supplier_package_id' => $packageId,
                 'contact_name' => trim($data['contact_name']),
                 'contact_email' => isset($data['contact_email']) ? mb_strtolower(trim($data['contact_email'])) : null,
                 'contact_mobile' => isset($data['contact_mobile']) ? trim($data['contact_mobile']) : null,

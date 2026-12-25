@@ -156,6 +156,12 @@ class ContactShareApiTest extends TestCase
         $this->accept($second)->assertStatus(409)->assertJsonPath('error.code', 'CATEGORY_ALREADY_ACCEPTED');
         $this->assertSame(ProposalStatus::Viewed, $second->fresh()->status);
         $this->assertNull($this->contactSeenBy($this->rival, $this->rivalOwner));
+
+        // The accepted supplier leaves foreventsPh: the service is free again.
+        $this->mine->delete();
+        $this->actingAs($this->customer)->getJson("/api/v1/me/proposals/{$second->ulid}")->assertOk()->assertJsonPath('data.can_accept', true);
+        $this->getJson("/api/v1/me/event-requests/{$this->request->ulid}/proposals")->assertOk()->assertJsonPath('data.0.can_accept', true);
+        $this->accept($second)->assertOk();
     }
 
     public function test_br_187_supplier_cannot_withdraw_an_accepted_proposal(): void

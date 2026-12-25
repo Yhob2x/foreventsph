@@ -32,7 +32,7 @@ class MyProposalController extends Controller
         $proposals = $this->proposals->forCustomer($request->user())->where('event_request_id', $eventRequest->id)
             ->orderByDesc('sent_at')->orderByDesc('id')->limit(100)->get();
         // One query for the categories that already have an accepted proposal, instead of one per proposal.
-        $accepted = SupplierProposal::query()->where('supplier_proposals.event_request_id', $eventRequest->id)->where('supplier_proposals.status', ProposalStatus::Accepted)
+        $accepted = SupplierProposal::query()->where('supplier_proposals.event_request_id', $eventRequest->id)->where('supplier_proposals.status', ProposalStatus::Accepted)->whereHas('supplier')
             ->join('lead_distributions', 'lead_distributions.id', '=', 'supplier_proposals.lead_distribution_id')
             ->pluck('lead_distributions.supplier_category_id')->all();
         $listed = Supplier::query()->publiclyEligible()->whereKey($proposals->pluck('supplier_id')->unique())->pluck('id')->all();

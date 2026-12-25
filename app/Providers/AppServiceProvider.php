@@ -67,10 +67,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Default API budget: per signed-in user, otherwise per IP address.
         RateLimiter::for('api', function (Request $request) {
-            // Guests share an address behind a mobile carrier or a venue's Wi-Fi, so they get a wider limit.
+            // One page load is 8 to 10 requests, and several phones can share one account at guest check-in.
             // Sign-in, inquiries, reports and uploads keep their own strict limits.
             return ($user = $request->user())
-                ? Limit::perMinute((int) config('app.api_rate_limit', 60))->by($user->id)
+                ? Limit::perMinute((int) config('app.api_rate_limit', 300))->by($user->id)
                 : Limit::perMinute((int) config('app.api_guest_rate_limit', 300))->by(VisitorAddress::of($request));
         });
 

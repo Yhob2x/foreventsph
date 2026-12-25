@@ -70,6 +70,23 @@ class SupplierInquiryApiTest extends TestCase
         return '/api/v1/supplier/businesses/'.$this->supplier->ulid.'/inquiries'.$suffix;
     }
 
+    public function test_a_filtered_inquiry_can_be_read_and_moved_to_the_inbox(): void
+    {
+        $spam = $this->createInquiry();
+        $spam->forceFill(['is_spam_flagged' => true])->save();
+        $viewer = User::factory()->create();
+        $viewer->assignRole('supplier');
+
+        $this->actingAs($viewer)->postJson($this->url("/{$spam->ulid}/inbox"))->assertStatus(404);
+        $this->actingAs($this->owner)->getJson($this->url('?filtered=1'))->assertOk()->assertJsonPath('data.*.id', [$spam->ulid])
+            ->assertJsonMissingPath('data.0.spam_score');
+        $this->patchJson($this->url("/{$spam->ulid}"), ['status' => 'viewed'])->assertNotFound(); // not before it is in the inbox
+        $this->postJson($this->url("/{$spam->ulid}/inbox"))->assertOk()->assertJsonPath('data.status', 'new');
+        $this->postJson($this->url("/{$spam->ulid}/inbox"))->assertNotFound();
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.*.id', [$spam->ulid])->assertJsonPath('meta.filtered', 0);
+        $this->assertSame(1, AuditLog::where('action', 'supplier_inquiry.moved_to_inbox')->count());
+    }
+
     public function test_supplier_inbox_lists_unverified_non_spam_inquiries_and_omits_internal_fields(): void
     {
         $verified = $this->createInquiry();
@@ -85,6 +102,7 @@ class SupplierInquiryApiTest extends TestCase
         $this->assertStringContainsString($verified->ulid, $json);
         $this->assertStringContainsString($unverified->ulid, $json);
         $this->assertStringNotContainsString($spam->ulid, $json);
+        $response->assertJsonPath('meta.filtered', 1);
         $this->assertStringNotContainsString('ip_hash', $json);
         $this->assertStringNotContainsString(str_repeat('a', 64), $json);
     }

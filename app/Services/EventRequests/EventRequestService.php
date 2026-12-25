@@ -81,13 +81,19 @@ class EventRequestService
         return $this->transition($request, $customer, EventRequestStatus::Cancelled, 'event_request.cancelled');
     }
 
-    /** Admin follow-up outcome: `closed` (handled) or `rejected_spam` (BR-136). The note stays admin-only. */
+    /**
+     * Admin follow-up outcome: `closed` (handled) or `rejected_spam` (BR-136). The note stays admin-only.
+     * A request its customer cancelled can still be marked as spam: a pattern of fake requests must stay on record.
+     */
     public function decide(EventRequest $request, User $admin, EventRequestStatus $to, string $note): EventRequest
     {
         return DB::transaction(function () use ($request, $admin, $to, $note) {
+            $cancelled = $request->fresh()?->status === EventRequestStatus::Cancelled;
             $decided = $this->transition($request, $admin, $to, 'event_request.'.$to->value, $note);
-            // A spam rejection reads as closed, as on the customer's own list (WP-2.5).
-            $this->notifyCustomer($decided, 'event_request.closed', 'Event request closed', 'Your event request was closed.');
+            // A spam rejection reads as closed, as on the customer's own list (WP-2.5). A cancelled one needs no notice.
+            if (! $cancelled) {
+                $this->notifyCustomer($decided, 'event_request.closed', 'Event request closed', 'Your event request was closed.');
+            }
 
             return $decided;
         });
@@ -122,7 +128,8 @@ class EventRequestService
     {
         return DB::transaction(function () use ($request, $actor, $to, $action, $note) {
             $locked = EventRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
-            if (! $locked->status->isLive()) {
+            $spamAfterCancel = $to === EventRequestStatus::RejectedSpam && $locked->status === EventRequestStatus::Cancelled;
+            if (! $locked->status->isLive() && ! $spamAfterCancel) {
                 throw new ApiException(409, 'EVENT_REQUEST_NOT_OPEN', 'This request is no longer open.');
             }
             $before = $locked->status->value;

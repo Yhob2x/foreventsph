@@ -63,7 +63,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
   const form = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const [step, setStep] = useState(0)
-  const [eventType, setEventType] = useState(eventTypes[0]?.slug)
+  const [eventType, setEventType] = useState('') // nothing chosen in advance: the checklist follows this choice
   const services = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   const [review, setReview] = useState<[label: string, value: string, step: number][]>([])
   // One key for this form: a second try after a lost answer opens the plan that was already made.
@@ -178,7 +178,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
             <div className="mt-2 grid grid-cols-2 gap-3 min-[420px]:grid-cols-3 sm:grid-cols-4">
               {eventTypes.map((type) => (
                 <label key={type.slug} className={tileClass}>
-                  <input type="radio" name="event_type" value={type.slug} checked={eventType === type.slug} onChange={() => setEventType(type.slug)} aria-invalid={!!errors.event_type} aria-describedby={errors.event_type ? 'new-event_type-error' : undefined} className="sr-only" />
+                  <input type="radio" name="event_type" required value={type.slug} checked={eventType === type.slug} onChange={() => setEventType(type.slug)} aria-invalid={!!errors.event_type} aria-describedby={errors.event_type ? 'new-event_type-error' : undefined} className="sr-only" />
                   <EventIcon type={type.slug} className="size-8 text-brand-strong" />{type.name}
                 </label>
               ))}

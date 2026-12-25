@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { api, toApiError } from '@/lib/api'
+import { api, toApiError, UPLOAD_TIMEOUT } from '@/lib/api'
 
 const variantSchema = z.object({
   disk: z.string(), path: z.string(), url: z.string(), width: z.number(), height: z.number(), mime_type: z.string(),
@@ -55,7 +55,7 @@ export async function uploadPortfolioImage(id: string, file: File, caption: stri
   body.append('caption', caption)
   body.append('alt_text', altText)
   body.append('rights_attested', rightsAttested ? '1' : '0')
-  return call(() => api.post(base(id), body, { timeout: 60_000 }), itemSchema)
+  return call(() => api.post(base(id), body, { timeout: UPLOAD_TIMEOUT }), itemSchema)
 }
 export const updatePortfolioItem = (id: string, itemId: string, input: PortfolioItemChanges) =>
   call(() => api.patch(`${base(id)}/${encodeURIComponent(itemId)}`, input), itemSchema)

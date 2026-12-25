@@ -6,7 +6,9 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
 use App\Http\Resources\MeResource;
+use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -36,6 +38,7 @@ class FortifyServiceProvider extends ServiceProvider
             {
                 $user = $request->user();
                 $user->forceFill(['last_login_at' => now()])->save();
+                app(AuditLogger::class)->record('admin.signed_in', $user, $user);
 
                 return MeResource::make($user->load(['roles', 'suppliers']))->response();
             }
@@ -77,6 +80,10 @@ class FortifyServiceProvider extends ServiceProvider
             $user = User::where('email', $email)->first();
             // The database ignores accents when it compares; the typed email must match exactly.
             if ($user === null || mb_strtolower($user->email) !== $email || ! Hash::check($request->string('password')->toString(), (string) $user->password)) {
+                if ($user?->isAdmin()) {
+                    self::recordFailure($user);
+                }
+
                 return null;
             }
             // Suppliers sign in with Google only (ADR-0004).
@@ -96,5 +103,17 @@ class FortifyServiceProvider extends ServiceProvider
 
             return $user;
         });
+    }
+
+    /** A wrong password for an admin (SECURITY_GUIDELINES §3.12). The `login` limiter keeps it to 10 rows in 15 minutes. */
+    private static function recordFailure(User $admin): void
+    {
+        $audit = app(AuditLogger::class);
+        $audit->record('admin.sign_in_failed', null, $admin);
+        $recent = fn (string $action) => AuditLog::query()->where('action', $action)->where('auditable_type', $admin->getMorphClass())
+            ->where('auditable_id', $admin->id)->where('created_at', '>', now()->subMinutes(15));
+        if ($recent('admin.sign_in_failed')->count() >= 10 && ! $recent('admin.sign_in_failed_10_times')->exists()) {
+            $audit->record('admin.sign_in_failed_10_times', null, $admin);
+        }
     }
 }

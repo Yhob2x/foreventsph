@@ -35,10 +35,10 @@ class MonthlyRankingApiTest extends TestCase
         $this->travelTo(Carbon::parse('2027-01-10 04:00:00', 'UTC'));
     }
 
-    /** Appreciations by new users at a UTC time. */
+    /** Appreciations by verified accounts older than 7 days at a UTC time. */
     private function appreciate(PortfolioItem $item, int $count, string $utc = '2026-12-15 04:00:00'): void
     {
-        foreach (User::factory()->count($count)->create() as $user) {
+        foreach (User::factory()->count($count)->create(['created_at' => '2026-10-01 00:00:00']) as $user) {
             DB::table('portfolio_appreciations')->insert(['user_id' => $user->id, 'portfolio_item_id' => $item->id, 'created_at' => $utc, 'updated_at' => $utc]);
         }
     }
@@ -76,6 +76,23 @@ class MonthlyRankingApiTest extends TestCase
         $this->appreciate($none, 1, '2026-11-10 04:00:00'); // only appreciated in another month
 
         $this->assertSame([[1, $a->ulid, 5], [2, $b->ulid, 4], [3, $early->ulid, 2], [4, $late->ulid, 2]], $this->ranks());
+    }
+
+    public function test_new_or_unverified_accounts_the_own_team_and_left_out_suppliers_do_not_count(): void
+    {
+        $supplier = $this->publicSupplier();
+        $supplier->forceFill(['public_email' => 'Shop@example.test'])->save();
+        $photo = $this->publicPhoto($supplier);
+        $this->appreciate($photo, 5);
+        [$new, $unverified, $member, $page] = DB::table('portfolio_appreciations')->orderBy('id')->limit(4)->pluck('user_id')->all();
+        User::whereKey($new)->update(['created_at' => '2026-12-10 04:00:00']); // 5 days old at the time
+        User::whereKey($unverified)->update(['email_verified_at' => null]);
+        $supplier->members()->attach($member, ['role' => 'staff']);
+        User::whereKey($page)->update(['email' => 'shop@example.test']);
+        $this->assertSame([[1, $photo->ulid, 1]], $this->ranks());
+
+        $supplier->forceFill(['rankings_excluded_at' => now()])->save();
+        $this->assertSame([], $this->ranks());
     }
 
     public function test_appreciations_by_suspended_or_deleting_accounts_are_not_counted(): void

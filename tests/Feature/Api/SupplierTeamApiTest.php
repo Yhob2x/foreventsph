@@ -239,7 +239,9 @@ class SupplierTeamApiTest extends TestCase
         $this->assertSame(SupplierMemberRole::Editor, $this->supplier->members()->whereKey($this->owner->id)->first()->pivot->role);
         $log = AuditLog::where('action', 'supplier.team.ownership_transferred')->sole();
         $this->assertSame($this->owner->id, $log->actor_user_id);
-        $this->assertEquals(['from' => $this->owner->ulid, 'from_name' => $this->owner->name, 'to' => $editor->ulid, 'to_name' => $editor->name], $log->changes);
+        $this->assertEquals(['from' => $this->owner->ulid, 'to' => $editor->ulid], $log->changes, 'ids only');
+        $this->actingAs($editor)->getJson($this->url('team/activity'))->assertOk()
+            ->assertJsonPath('data.0.details.from_name', $this->owner->name)->assertJsonPath('data.0.details.to_name', $editor->name);
         $this->assertSame(1, $this->owner->notifications()->where('data->type', 'team.ownership_transferred')->count());
 
         // The previous owner is now an editor and lost billing.
@@ -255,6 +257,26 @@ class SupplierTeamApiTest extends TestCase
             ->assertUnprocessable();
         $this->assertSame(SupplierMemberRole::Editor, $this->supplier->members()->whereKey($editor->id)->first()->pivot->role);
         $this->assertSame(SupplierMemberRole::Owner, $this->supplier->members()->whereKey($this->owner->id)->first()->pivot->role);
+    }
+
+    public function test_no_name_or_email_of_a_former_member_is_left_after_their_account_is_erased(): void
+    {
+        $token = $this->tokenFor('ana.reyes@example.com');
+        $ana = $this->googleUser('ana.reyes@example.com');
+        $ana->forceFill(['name' => 'Ana Reyes'])->save();
+        $this->actingAs($ana)->postJson("/api/v1/supplier-invites/{$token}/accept")->assertOk();
+        $this->actingAs($this->owner)->deleteJson($this->url("team/members/{$ana->ulid}"))->assertNoContent();
+        $this->tokenFor('ana.reyes@example.com'); // invited again, never accepted
+
+        $ana->forceFill(['status' => UserStatus::Deactivated, 'deletion_requested_at' => now()->subDays(31)])->save();
+        $this->artisan('account:purge-deleted')->assertSuccessful();
+
+        $this->assertSame(0, SupplierInvite::count());
+        $audit = AuditLog::all()->toJson();
+        $this->assertStringNotContainsStringIgnoringCase('ana.reyes', $audit);
+        $this->assertStringNotContainsStringIgnoringCase('Ana Reyes', $audit);
+        $this->actingAs($this->owner)->getJson($this->url('team/activity'))->assertOk()
+            ->assertJsonPath('data.0.details.email', null)->assertJsonPath('data.1.details.name', 'Deleted user');
     }
 
     public function test_activity_log_is_scoped_to_the_business(): void

@@ -14,6 +14,7 @@ use App\Models\InquiryMessage;
 use App\Models\ModerationAction;
 use App\Models\PortfolioItem;
 use App\Models\SupplierInquiry;
+use App\Models\SupplierInvite;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Console\Command;
@@ -72,6 +73,8 @@ class PurgeDeletedAccounts extends Command
                         // Decisions about the account go with it; a review the user asked for a business stays, without who asked.
                         ModerationAction::query()->where('user_id', $user->id)->delete();
                         ModerationAction::query()->where('appealed_by_user_id', $user->id)->update(['appealed_by_user_id' => null]);
+                        // Team invites hold the person's email.
+                        SupplierInvite::query()->where('accepted_by_user_id', $user->id)->orWhere('email', mb_strtolower($user->email))->delete();
                         $user->notifications()->delete();
                         $user->syncRoles([]);
                         $user->forceFill([

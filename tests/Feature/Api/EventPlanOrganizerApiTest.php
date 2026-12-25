@@ -72,6 +72,16 @@ class EventPlanOrganizerApiTest extends TestCase
             ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['budget_item']]]);
     }
 
+    public function test_an_entry_cannot_end_before_it_starts_but_may_pass_midnight(): void
+    {
+        $plan = $this->plan();
+        $party = $this->add($plan, 'run-sheet', ['title' => 'Party', 'starts_at' => '22:00', 'ends_at' => '01:00']);
+        $wrong = fn ($response) => $response->assertUnprocessable()->assertJsonPath('error.details.ends_at.0', 'The end time is before the start time.');
+        $wrong($this->postJson($this->on($plan, '/run-sheet'), ['title' => 'Lunch', 'starts_at' => '14:00', 'ends_at' => '13:00']));
+        $wrong($this->patchJson($this->on($plan, "/run-sheet/{$party}"), ['starts_at' => '02:00']));
+        $this->patchJson($this->on($plan, "/run-sheet/{$party}"), ['ends_at' => '23:00'])->assertOk();
+    }
+
     public function test_the_event_day_is_in_the_order_of_the_clock(): void
     {
         $plan = $this->plan();

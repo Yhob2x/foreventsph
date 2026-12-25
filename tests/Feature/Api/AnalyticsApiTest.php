@@ -185,6 +185,23 @@ class AnalyticsApiTest extends TestCase
         $this->assertSame(['sample' => 1, 'responded' => 0], $rates[$supplier->id]);
     }
 
+    public function test_requests_cancelled_before_an_answer_do_not_lower_the_response_rate(): void
+    {
+        $supplier = $this->supplier('Rate Studio');
+        $requests = array_map(fn (int $month) => $this->submit(['event_date' => now()->addMonths($month)->toDateString()]), [2, 3, 4]);
+        $leads = LeadDistribution::where('supplier_id', $supplier->id)->orderBy('id')->get();
+        $this->proposal($leads[1], ['status' => 'sent', 'sent_at' => now()]);
+        foreach ($requests as $request) {
+            $request->forceFill(['status' => EventRequestStatus::Cancelled])->save();
+        }
+
+        $rate = fn (): ?array => ResponseRate::bySupplier(now()->subDays(ResponseRate::WINDOW_DAYS))[$supplier->id] ?? null;
+        $this->assertSame(['sample' => 1, 'responded' => 1], $rate());
+        // A refusal before the cancellation keeps counting as it did.
+        $leads[2]->forceFill(['declined_at' => now()])->save();
+        $this->assertSame(['sample' => 2, 'responded' => 1], $rate());
+    }
+
     public function test_relevance_uses_response_rate_only_once_the_sample_is_met(): void
     {
         $quiet = $this->supplier('Quiet Studio', ['last_activity_at' => now()->subDays(5)]);

@@ -26,6 +26,7 @@ test('E2E-19 (WP-6.1) event planner: plan, invite, publish, approve, copy, custo
   await signIn(page, 'planner')
   await page.goto('/account/plans/new')
   await page.getByLabel('Name your plan').fill(title)
+  await page.locator('label').filter({ has: page.locator('input[name="event_type"][value="wedding"]') }).click()
   await page.getByRole('button', { name: 'Next' }).click()
   const year = new Date().getFullYear() + 1
   await page.getByLabel(/date/i).first().fill(`${year}-06-20`)

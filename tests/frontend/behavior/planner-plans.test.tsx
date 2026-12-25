@@ -84,6 +84,7 @@ describe('New plan', () => {
     const view = renderRoute(path)
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Name your plan'), 'Garden wedding')
+    await user.click(screen.getByRole('radio', { name: 'Wedding' }))
     return { ...view, user }
   }
 
@@ -99,6 +100,14 @@ describe('New plan', () => {
     renderRoute('/account/plans/new')
     await userEvent.click(await screen.findByRole('button', { name: 'Next' }))
     expect(screen.getByText('Step 1 of 5')).toBeInTheDocument()
+  })
+
+  it('chooses no event type in advance and asks for one', async () => {
+    renderRoute('/account/plans/new')
+    await userEvent.type(await screen.findByLabelText('Name your plan'), 'Party')
+    screen.getAllByRole('radio').filter((radio) => radio.getAttribute('name') === 'event_type').forEach((radio) => expect(radio).not.toBeChecked())
+    await userEvent.click(screen.getByRole('button', { name: 'Create plan now' }))
+    expect(plans.createPlan).not.toHaveBeenCalled()
   })
 
   it('keeps what was typed between steps and after an error, and retries with the same key', async () => {

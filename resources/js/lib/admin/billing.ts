@@ -40,7 +40,7 @@ const subscriptionSchema = z.object({
   billing_interval: z.enum(['monthly', 'annual']), price_amount: money.nullable(),
   current_period_start: z.string().nullable(), current_period_end: z.string().nullable(), grace_ends_at: z.string().nullable(),
   cancel_at_period_end: z.boolean(), granted: z.boolean(),
-  supplier: z.object({ name: z.string(), slug: z.string() }).optional(),
+  supplier: z.object({ name: z.string(), slug: z.string(), id: z.string() }).optional(),
 })
 const placementSchema = z.object({
   id: z.string(), supplier: z.object({ name: z.string(), slug: z.string() }),

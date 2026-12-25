@@ -5,6 +5,7 @@ import { InquiryThread } from '@/components/inquiry-thread'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { Button } from '@/components/ui/button'
+import { mayLeave } from '@/hooks/use-leave-warning'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
@@ -46,7 +47,7 @@ export function AccountInquiriesPage() {
     <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Inquiries</h1>
       <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list.</p>
-      {only && <Button variant="outline" className="mt-4 h-11 px-5" onClick={() => setParams({})}>Show all inquiries</Button>}
+      {only && <Button variant="outline" className="mt-4 h-11 px-5" onClick={() => { if (mayLeave()) setParams({}) }}>Show all inquiries</Button>}
       {inquiries.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(inquiries.error)} onRetry={() => void inquiries.refetch()} /></div>
       ) : !result ? (
@@ -67,9 +68,9 @@ export function AccountInquiriesPage() {
           </Updating>
           {result.meta.last_page > 1 && (
             <nav aria-label="Inquiry pages" className="mt-6 flex items-center justify-between gap-4">
-              <Button variant="outline" className="h-11 px-5" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+              <Button variant="outline" className="h-11 px-5" disabled={page <= 1} onClick={() => { if (mayLeave()) setPage(page - 1) }}>Previous</Button>
               <span className="text-sm text-muted-foreground">Page {result.meta.current_page} of {result.meta.last_page}</span>
-              <Button variant="outline" className="h-11 px-5" disabled={page >= result.meta.last_page} onClick={() => setPage(page + 1)}>Next</Button>
+              <Button variant="outline" className="h-11 px-5" disabled={page >= result.meta.last_page} onClick={() => { if (mayLeave()) setPage(page + 1) }}>Next</Button>
             </nav>
           )}
         </>

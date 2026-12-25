@@ -75,16 +75,18 @@ describe('Plan an event form', () => {
     await userEvent.type(screen.getByLabelText(/Event date/), '2027-02-14')
     await userEvent.selectOptions(screen.getByLabelText(/Town or city/), 'kabankalan-city')
     await userEvent.type(screen.getByLabelText(/Guests/), '100')
+    await userEvent.type(screen.getByLabelText(/Total budget/), '250,000')
     await userEvent.click(screen.getByRole('checkbox', { name: /I agree/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Send request' }))
 
     await waitFor(() => expect(eventRequests.createEventRequest).toHaveBeenCalled())
     expect(vi.mocked(eventRequests.createEventRequest).mock.calls[0][0]).toEqual({
       categories: ['catering', 'photography'], event_type: 'birthday', event_date: '2027-02-14',
-      location: 'kabankalan-city', guest_count: 100, consent: true,
+      location: 'kabankalan-city', guest_count: 100, budget_total: 250000, consent: true,
     })
     expect(await screen.findByRole('heading', { name: 'Request received' })).toBeInTheDocument()
     expect(screen.getByText("We're sharing your event details with matching suppliers. They don't see your name, phone or email.")).toBeInTheDocument()
+    expect(screen.getByText(/We do not send email, so come back here/)).toBeInTheDocument()
     expect(screen.queryByText(/notified|sent to suppliers|booked/i)).toBeNull()
     expect(screen.getByRole('link', { name: 'View your requests' })).toHaveAttribute('href', '/account/event-requests')
   })

@@ -4,6 +4,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { ReportDialog } from '@/components/public/report-dialog'
 import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toApiError } from '@/lib/api'
 import { listInquiryMessages, MESSAGE_MAX_LENGTH, sendInquiryMessage, threadKey, threadListKey, type InquiryMessage, type ThreadRef } from '@/lib/inquiry-messages'
 import type { ThreadSummary } from '@/lib/inquiry-thread-summary'
@@ -17,15 +18,24 @@ type Props = { thread: ThreadRef; summary: NonNullable<ThreadSummary>; /** Who i
 /** Messages inside one inquiry (WP-2.6), the same for the customer and the supplier. Loads only when opened. */
 export function InquiryThread({ thread, summary, otherName, defaultOpen = false }: Props) {
   const [open, setOpen] = useState(defaultOpen)
+  // Once opened it stays in the page while hidden, so a message being written is kept.
+  const [opened, setOpened] = useState(defaultOpen)
   const id = useId()
+  const client = useQueryClient()
+  const toggle = () => {
+    // It stayed in the page while hidden, so new messages are asked for when it is shown again.
+    if (!open && opened) void client.invalidateQueries({ queryKey: threadKey(thread) })
+    setOpen(!open)
+    setOpened(true)
+  }
 
   return (
     <div className="mt-4">
-      <Button type="button" variant="outline" className="h-11 px-4" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <Button type="button" variant="outline" className="h-11 px-4" aria-expanded={open} aria-controls={id} onClick={toggle}>
         {open ? 'Hide messages' : summary.total > 0 ? `Messages (${summary.total})` : 'Messages'}
         {!open && summary.unread > 0 && <span className="ml-2 rounded-full bg-brand-subtle px-2 text-xs font-semibold text-brand-strong">{summary.unread} new</span>}
       </Button>
-      <div id={id} hidden={!open}>{open && <OpenThread thread={thread} unread={summary.unread} otherName={otherName} />}</div>
+      <div id={id} hidden={!open}>{opened && <OpenThread thread={thread} unread={summary.unread} otherName={otherName} />}</div>
     </div>
   )
 }
@@ -34,6 +44,7 @@ function OpenThread({ thread, unread, otherName }: { thread: ThreadRef; unread: 
   const client = useQueryClient()
   const hintId = useId()
   const [body, setBody] = useState('')
+  useLeaveWarning(body.trim() !== '')
   const [reporting, setReporting] = useState<InquiryMessage | null>(null)
   const query = useInfiniteQuery({
     queryKey: threadKey(thread),

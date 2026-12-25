@@ -6,6 +6,7 @@ use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\AuditLog;
+use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\User;
@@ -55,6 +56,30 @@ class SupplierRecognitionApiTest extends TestCase
                 'moderation_status' => 'approved', 'rights_attested_at' => now(),
             ]);
         }
+    }
+
+    public function test_an_admin_sees_everything_that_becomes_public_and_who_is_behind_it(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $logo = MediaAsset::forceCreate([
+            'ulid' => (string) Str::ulid(), 'supplier_id' => $this->supplier->id, 'collection' => 'logo', 'disk' => 'local', 'path' => 'x/original.jpg', 'visibility' => 'public',
+            'mime_type' => 'image/jpeg', 'size_bytes' => 10, 'checksum_sha256' => str_repeat('a', 64), 'processing_status' => 'ready',
+            'variants' => ['card' => ['disk' => 'public', 'path' => 'x/card.webp', 'width' => 10, 'height' => 10, 'mime_type' => 'image/webp']],
+        ]);
+        $this->set(['logo_media_asset_id' => $logo->id, 'address_line' => '12 Rizal St']);
+        $this->works(1);
+
+        $data = $this->actingAs($admin)->getJson('/api/v1/admin/suppliers/'.$this->supplier->ulid)->assertOk()
+            ->assertJsonPath('data.address_line', '12 Rizal St')->assertJsonPath('data.cover_url', null)->assertJsonPath('data.service_areas', [])
+            ->assertJsonPath('data.portfolio.0.video_url', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+            ->assertJsonPath('data.members.0', ['id' => $this->owner->ulid, 'name' => $this->owner->name, 'email' => $this->owner->email, 'role' => 'owner', 'account_status' => 'active'])
+            ->json('data');
+        $this->assertStringEndsWith('x/card.webp', $data['logo_url']);
+
+        // Search in every status, drafts too.
+        $this->set(['status' => SupplierStatus::Draft]);
+        $this->getJson('/api/v1/admin/suppliers?q='.urlencode($this->supplier->name))->assertOk()->assertJsonPath('data.*.id', [$this->supplier->ulid]);
     }
 
     public function test_a_draft_is_a_newcomer_with_no_badges_and_is_told_to_publish(): void

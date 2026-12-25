@@ -201,7 +201,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
         {spamBlocked ? (
           <div role="alert" className="mt-6 rounded-lg border border-border bg-muted/40 p-4">
             <h3 className="font-semibold">Message blocked by spam protection</h3>
-            <p className="mt-2 text-sm text-muted-foreground">Your inquiry was saved but was not forwarded to the supplier because it triggered automated spam screening. Remove repeated text or links, then send it again.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Your inquiry went to the supplier's filtered list, and they were not told about it, because it looked like spam. Remove repeated text or links, then send it again.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button type="button" className="h-11 px-5" onClick={() => setSpamBlocked(false)}>Edit message</Button>
               <Button type="button" variant="outline" className="h-11 px-5" onClick={onClose}>Close</Button>

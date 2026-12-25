@@ -103,7 +103,7 @@
 
   /* Lines & focus */
   --border: #e8e8e8;
-  --input: #d6d6d6;
+  --input: #8c8c8c;                 /* field outlines, 3.36:1 against white */
   --ring: #0f766e;                  /* focus ring, 5.47:1 against white */
 
   --radius: 0.5rem;                 /* 8px base radius; cards use rounded (4px), buttons rounded-full */

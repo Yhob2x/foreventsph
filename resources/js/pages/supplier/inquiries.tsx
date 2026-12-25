@@ -8,12 +8,13 @@ import { newInquiriesKey } from '@/components/supplier/new-counts'
 import { SkeletonCards, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useActiveBusiness } from '@/hooks/use-active-business'
+import { mayLeave } from '@/hooks/use-leave-warning'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { keepPreviousOf } from '@/lib/keep-previous'
 import { peso } from '@/lib/format/price'
-import { getInquiries, inquiriesKey, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
+import { getInquiries, inquiriesKey, moveInquiryToInbox, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
 
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
   new: 'New',
@@ -39,7 +40,7 @@ const CLOSE_OUTCOMES: Outcome[] = ['booked', 'not_booked', 'no_response']
 
 const money = (value: string | null) => peso(value) ?? 'Not specified'
 
-type Filter = SupplierInquiry['status'] | 'all'
+type Filter = SupplierInquiry['status'] | 'all' | 'filtered'
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   ...(Object.entries(STATUS_LABEL) as [SupplierInquiry['status'], string][]).map(([key, label]) => ({ key, label })),
@@ -53,18 +54,20 @@ export function SupplierInquiriesPage() {
   const client = useQueryClient()
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(1)
-  const status = filter === 'all' ? undefined : filter
+  const held = filter === 'filtered'
+  const status = filter === 'all' || filter === 'filtered' ? undefined : filter
   const [params, setParams] = useSearchParams()
   const only = params.get('inquiry') ?? undefined // a message notification links to one inquiry
   const showAll = () => {
+    if (!mayLeave()) return
     const next = new URLSearchParams(params)
     next.delete('inquiry')
     setParams(next)
   }
-  const listKey = [...inquiriesKey(active?.id ?? ''), only ? { inquiry: only } : { status, page }]
+  const listKey = [...inquiriesKey(active?.id ?? ''), only ? { inquiry: only } : { status, page, ...(held && { filtered: true }) }]
   const query = useQuery({
     queryKey: listKey,
-    queryFn: () => getInquiries(active!.id, only ? { inquiry: only } : { status, page }),
+    queryFn: () => getInquiries(active!.id, only ? { inquiry: only } : { status, page, ...(held && { filtered: true }) }),
     enabled: !!active?.id,
     placeholderData: keepPreviousOf(inquiriesKey(active?.id ?? '')),
   })
@@ -98,13 +101,23 @@ export function SupplierInquiriesPage() {
       return client.invalidateQueries({ queryKey: inquiriesKey(active!.id) })
     },
   })
+  const release = useMutation({
+    mutationFn: (id: string) => moveInquiryToInbox(active!.id, id),
+    onMutate: () => setUpdateError(null),
+    onSuccess: () => {
+      setFilter('all')
+      setPage(1)
+    },
+    onError: setUpdateError,
+    onSettled: () => client.invalidateQueries({ queryKey: inquiriesKey(active!.id) }),
+  })
   // One inquiry open at a time, so the inbox stays a short list (owner feedback 2026-12-24). A notification link opens its inquiry.
   const [openId, setOpenId] = useState<string | null>(only ?? null)
   // Opening a new inquiry marks it viewed (subscription audit R8): the supplier now sees every detail. Sent once per visit.
   const marked = useRef<Set<string>>(new Set())
   useEffect(() => {
     const item = query.data?.data.find((row) => row.id === openId)
-    if (!active?.id || !item || item.status !== 'new' || marked.current.has(item.id)) return
+    if (!active?.id || !item || held || item.status !== 'new' || marked.current.has(item.id)) return
     marked.current.add(item.id)
     const key = listKey
     void updateInquiryStatus(active.id, item.id, 'viewed').then(() => {
@@ -114,8 +127,9 @@ export function SupplierInquiriesPage() {
     }, () => marked.current.delete(item.id))
     // listKey changes with the data it names; openId and query.data are the triggers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.id, client, openId, query.data])
+  }, [active?.id, client, held, openId, query.data])
   const choose = (next: Filter) => {
+    if (!mayLeave()) return
     setFilter(next)
     setPage(1)
   }
@@ -142,7 +156,11 @@ export function SupplierInquiriesPage() {
             {item.label}
           </button>
         ))}
+        {(held || (query.data?.meta.filtered ?? 0) > 0) && (
+          <button type="button" aria-pressed={held} onClick={() => choose('filtered')} className={chip(held)}>Filtered ({query.data?.meta.filtered ?? 0})</button>
+        )}
       </div>}
+      {held && <p className="mt-3 text-sm text-muted-foreground">These looked like spam, so we did not tell you about them. If one is from a real customer, move it to your inbox. The customer was asked to send it again, so check for a second one.</p>}
 
       <div className="mt-6">
         {!query.data && query.isError ? (
@@ -153,9 +171,9 @@ export function SupplierInquiriesPage() {
           <p className="rounded-lg border border-border p-5 sm:p-6">This inquiry is no longer available.</p>
         ) : inquiries.length === 0 ? (
           <div className="rounded-lg border border-border p-5 sm:p-6">
-            <h3 className="text-lg font-medium">{filter === 'all' ? 'No inquiries yet' : `No ${STATUS_LABEL[filter].toLowerCase()} inquiries`}</h3>
+            <h3 className="text-lg font-medium">{filter === 'all' ? 'No inquiries yet' : filter === 'filtered' ? 'No filtered inquiries' : `No ${STATUS_LABEL[filter].toLowerCase()} inquiries`}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              {filter === 'all' ? 'When a customer sends an inquiry, it appears here.' : 'Inquiries with this status appear here.'}
+              {filter === 'all' ? 'When a customer sends an inquiry, it appears here.' : held ? 'Inquiries that look like spam appear here.' : 'Inquiries with this status appear here.'}
             </p>
           </div>
         ) : (
@@ -167,7 +185,7 @@ export function SupplierInquiriesPage() {
               return (
                 <li key={`${item.id}${only ?? ''}`} className={`min-w-0 rounded-lg border ${open ? 'border-foreground/30' : 'border-border'}`}>
                   <h3>
-                    <button type="button" aria-expanded={open} aria-controls={`inquiry-${item.id}`} onClick={() => setOpenId(open ? null : item.id)}
+                    <button type="button" aria-expanded={open} aria-controls={`inquiry-${item.id}`} onClick={() => { if (mayLeave()) setOpenId(open ? null : item.id) }}
                       className="flex w-full items-start gap-3 rounded-lg p-4 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
                       {item.status === 'new' && <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full bg-brand" />}
                       <span className="min-w-0 flex-1">
@@ -205,7 +223,11 @@ export function SupplierInquiriesPage() {
                     <p className="mt-3 text-sm text-muted-foreground">Outcome: {OUTCOME_LABEL[item.outcome]}</p>
                   )}
 
-                  {item.thread
+                  {held ? (
+                    <div className="mt-5 flex justify-end">
+                      <Button type="button" className="h-11" disabled={release.isPending} onClick={() => release.mutate(item.id)}>{release.isPending ? 'Moving…' : 'Move to inbox'}</Button>
+                    </div>
+                  ) : item.thread
                     ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only} />
                     : <p className="mt-4 text-sm text-muted-foreground">Sent without an account, so reply by phone, email or Messenger. It does not affect your response rate.</p>}
                   {item.thread?.can_send && (
@@ -238,7 +260,7 @@ export function SupplierInquiriesPage() {
                     </fieldset>
                   )}
 
-                  {item.status !== 'closed' && !isClosing && (
+                  {item.status !== 'closed' && !isClosing && !held && (
                     <div className="mt-5 flex flex-wrap justify-end gap-3">
                       {/* The sender is not told, and it leaves the response rate alone. */}
                       <Button type="button" variant="ghost" className="h-11" disabled={busy.has(item.id)} onClick={() => setSpam(item)}>Close as spam</Button>
@@ -260,9 +282,9 @@ export function SupplierInquiriesPage() {
       </div>
       {last > 1 && (
         <nav aria-label="Inquiry pages" className="mt-6 flex items-center justify-between gap-3">
-          <Button type="button" variant="outline" className="h-11" disabled={current <= 1 || query.isFetching} onClick={() => setPage(current - 1)}>Previous</Button>
+          <Button type="button" variant="outline" className="h-11" disabled={current <= 1 || query.isFetching} onClick={() => { if (mayLeave()) setPage(current - 1) }}>Previous</Button>
           <span className="text-sm text-muted-foreground">Page {current} of {last}</span>
-          <Button type="button" variant="outline" className="h-11" disabled={current >= last || query.isFetching} onClick={() => setPage(current + 1)}>Next</Button>
+          <Button type="button" variant="outline" className="h-11" disabled={current >= last || query.isFetching} onClick={() => { if (mayLeave()) setPage(current + 1) }}>Next</Button>
         </nav>
       )}
       {updateError != null && <div className="mt-4"><FormAlert error={toApiError(updateError)} /></div>}

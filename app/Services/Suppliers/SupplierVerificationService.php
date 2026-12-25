@@ -2,6 +2,9 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\ContentReportReason;
+use App\Enums\ContentReportStatus;
+use App\Enums\ContentReportTarget;
 use App\Enums\MediaCollection;
 use App\Enums\MediaVisibility;
 use App\Enums\ModerationActionType;
@@ -9,6 +12,7 @@ use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Exceptions\ApiException;
+use App\Models\ContentReport;
 use App\Models\MediaAsset;
 use App\Models\Supplier;
 use App\Models\SupplierVerification;
@@ -29,6 +33,9 @@ final class SupplierVerificationService
 {
     /** BR-292. */
     public const EVIDENCE_RETENTION_DAYS = 90;
+
+    /** How the details of a report made by reportIdentityChange() begin. */
+    private const IDENTITY_CHECK = 'Automatic check:';
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -135,20 +142,22 @@ final class SupplierVerificationService
 
     /**
      * O-01 (owner decision 2026-12-24): the badge vouches for a name and a Facebook Page, so a verified business that
-     * changes either goes back to review. Call it inside the transaction that locked and saved $supplier.
+     * changes either goes back to review; a public business without the badge is reported to the admins. Call it inside the transaction that locked and saved $supplier.
      *
      * @param  array{name: string, facebook_url: ?string}  $verifiedAs  the values before the edit
      */
     public function recheckAfterEdit(Supplier $supplier, User $user, array $verifiedAs): void
     {
-        if ($supplier->verification_status !== VerificationStatus::Verified) {
-            return;
-        }
         $changed = array_keys(array_filter([
             'name' => self::sameName($verifiedAs['name']) !== self::sameName($supplier->name),
             'Facebook Page' => self::samePage($verifiedAs['facebook_url']) !== self::samePage($supplier->facebook_url),
         ]));
         if ($changed === []) {
+            return;
+        }
+        if ($supplier->verification_status !== VerificationStatus::Verified) {
+            $this->reportIdentityChange($supplier, $verifiedAs);
+
             return;
         }
 
@@ -167,7 +176,44 @@ final class SupplierVerificationService
 
         $this->audit->record('supplier.verification.recheck', $user, $record, changes: ['fields' => $changed]);
         InAppNotice::toSupplier($supplier, 'verification.pending', 'Verification is being checked again',
-            "{$user->name} changed the ".implode(' and the ', $changed)." of {$supplier->name}. The Verified badge is hidden until an admin approves the change.", 'verification');
+            "{$user->name} changed the ".implode(' and the ', $changed)." of {$supplier->name}. The Verified badge is hidden, and new event request leads may stop, until an admin approves the change.", 'verification');
+    }
+
+    /**
+     * A public business without the badge that takes another name or Page stays public, and an admin finds it under
+     * Reports: it may be posing as someone else. One open report per business; a further change is added to it.
+     *
+     * @param  array{name: string, facebook_url: ?string}  $before
+     */
+    private function reportIdentityChange(Supplier $supplier, array $before): void
+    {
+        if ($supplier->status !== SupplierStatus::Published) {
+            return;
+        }
+        $describe = fn (string $name, ?string $page) => "“{$name}”, ".($page ?? 'no Facebook Page');
+        $now = $describe($supplier->name, $supplier->facebook_url);
+        $open = ContentReport::query()->where('target_type', ContentReportTarget::Supplier)->where('supplier_id', $supplier->id)
+            ->where('status', ContentReportStatus::Open)->where('details', 'like', self::IDENTITY_CHECK.'%')->first();
+        if ($open !== null) {
+            // A long list of changes keeps its beginning, and always ends with what the profile says now.
+            $open->forceFill(['details' => Str::limit(Str::beforeLast($open->details, "\nNow: "), 1000)."\nThen: ".Str::afterLast($open->details, "\nNow: ")."\nNow: {$now}"])->save();
+
+            return;
+        }
+        // Spaces and letter case do not make another name; INSTR also finds "Bloom Studio Bacolod" for "Bloom Studio".
+        $needle = str_replace(' ', '', self::sameName($supplier->name));
+        $alike = mb_strlen($needle) < 4 ? collect() : Supplier::query()->whereKeyNot($supplier->id)
+            ->whereRaw("INSTR(REPLACE(LOWER(name), ' ', ''), ?) > 0", [$needle])->orderBy('id')->limit(5)->pluck('name');
+
+        (new ContentReport)->forceFill([
+            'target_type' => ContentReportTarget::Supplier,
+            'supplier_id' => $supplier->id,
+            'reason' => ContentReportReason::Impersonation,
+            'status' => ContentReportStatus::Open,
+            'details' => self::IDENTITY_CHECK.' this public business changed who it says it is. Check that it is not posing as another business.'
+                .($alike->isEmpty() ? '' : "\nOther businesses with this name: ".$alike->join(', '))
+                ."\nBefore: ".$describe($before['name'], $before['facebook_url'])."\nNow: {$now}",
+        ])->save();
     }
 
     /**

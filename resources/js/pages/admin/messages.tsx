@@ -7,6 +7,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError, type ApiError } from '@/lib/api'
 import { countRecipients, searchSuppliers, sendSupplierMessage, type MessageAudience } from '@/lib/admin/messages-api'
@@ -36,6 +37,7 @@ export function AdminMessagesPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   const [sent, setSent] = useState<number | null>(null)
+  useLeaveWarning(!busy && (subject.trim() !== '' || body.trim() !== ''))
   const confirmRef = useRef<HTMLButtonElement>(null)
   const changeRef = useRef<HTMLButtonElement>(null)
 

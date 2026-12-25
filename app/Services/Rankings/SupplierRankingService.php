@@ -350,6 +350,23 @@ class SupplierRankingService
         return $this->fair(DB::table('favorites as act')->where('act.created_at', '>=', $since), 'act.supplier_id');
     }
 
+    /** Rows of `act` by accounts that may decide a public ranking; needs `users as u` and `suppliers as s` joined. */
+    public static function fairAccounts(QueryBuilder $query): void
+    {
+        $query->whereNotNull('u.email_verified_at')
+            // Suspended accounts and accounts waiting for deletion do not decide a public ranking.
+            ->where('u.status', UserStatus::Active->value)->whereNull('u.deletion_requested_at')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('supplier_users as su')
+                ->whereColumn('su.supplier_id', 's.id')->whereColumn('su.user_id', 'act.user_id'))
+            ->where(fn ($q) => $q->whereNull('s.public_email')->orWhereRaw('LOWER(s.public_email) <> LOWER(u.email)'));
+    }
+
+    /** @param  object{account_created_at: ?string, created_at: string}  $row  both in UTC */
+    public static function accountWasOldEnough(object $row): bool
+    {
+        return strtotime($row->account_created_at ?? 'now') + self::FAIR_ACCOUNT_DAYS * 86400 <= strtotime($row->created_at);
+    }
+
     /**
      * Only active accounts (not suspended, no pending deletion) with a verified email that were at least 7 days old at the time; never the business's own team
      * (any role, invited or accepted) or an account using the business's public email; at most one per account,
@@ -365,18 +382,13 @@ class SupplierRankingService
         $activity = $rows->join('users as u', 'u.id', '=', 'act.user_id')
             ->join('suppliers as s', 's.id', '=', $supplierColumn)
             ->whereNull('s.deleted_at')
-            ->whereNotNull('u.email_verified_at')
-            // Suspended accounts and accounts waiting for deletion do not decide a public ranking.
-            ->where('u.status', UserStatus::Active->value)->whereNull('u.deletion_requested_at')
-            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('supplier_users as su')
-                ->whereColumn('su.supplier_id', $supplierColumn)->whereColumn('su.user_id', 'act.user_id'))
-            ->where(fn ($q) => $q->whereNull('s.public_email')->orWhereRaw('LOWER(s.public_email) <> LOWER(u.email)'))
+            ->tap(self::fairAccounts(...))
             ->orderBy('act.created_at')->orderBy('act.id')
             ->get(["{$supplierColumn} as supplier_id", 'act.user_id', 'act.created_at', 'u.created_at as account_created_at']);
 
         $counted = $seen = $suppliersInWeek = $weekOfHour = [];
         foreach ($activity as $row) {
-            if (strtotime($row->account_created_at ?? 'now') + self::FAIR_ACCOUNT_DAYS * 86400 > strtotime($row->created_at)) { // both in UTC
+            if (! self::accountWasOldEnough($row)) {
                 continue;
             }
             $week = $weekOfHour[substr($row->created_at, 0, 13)] ??= Carbon::parse($row->created_at)->tz(LocalDate::TIMEZONE)->startOfWeek(Carbon::MONDAY)->toDateString();

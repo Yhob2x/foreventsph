@@ -32,7 +32,7 @@ Decision tags: **[C]** confirmed by owner · **[R]** recommended · **[TBD]** op
 | `--muted` → `bg-muted` | `#F8F9F5` | Secondary surfaces, sidebars, input wells | — |
 | `--muted-foreground` → `text-muted-foreground` | `#646961` | Secondary text, helper text, metadata | 5.62:1 on white · ≥ 4.5:1 on muted |
 | `--border` → `border-border` | `#E8EBE4` | Dividers, card outlines | decorative |
-| `--input` → `border-input` | `#D9DDD3` | Form control borders | paired with label + focus ring |
+| `--input` → `border-input` | `#8C8C8C` | Form control borders | 3.36:1 on white |
 | `--brand` → `bg-brand` / `text-brand` | `#0F766E` | Brand teal: primary buttons, selected tiles, links, focus ring | 5.47:1 on white; white text on it 5.47:1 |
 | `--brand-hover` → `bg-brand-hover` | `#115E59` | Hover/pressed teal fills | 7.58:1 white text on it |
 | `--brand-strong` → `text-brand-strong` | `#115E59` | Teal text and links where extra contrast helps, wordmark "Ph" | 7.58:1 on white |

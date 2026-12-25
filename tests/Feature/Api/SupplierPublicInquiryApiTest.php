@@ -7,6 +7,9 @@ use App\Models\ConsentText;
 use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Models\SupplierInquiry;
+use App\Models\SupplierPackage;
+use App\Models\SupplierService;
 use App\Models\User;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\SupplierCategorySeeder;
@@ -65,6 +68,17 @@ class SupplierPublicInquiryApiTest extends TestCase
             'status' => 'new',
             'is_spam_flagged' => false,
         ]);
+    }
+
+    public function test_the_chosen_package_is_saved_unless_a_service_has_the_same_name(): void
+    {
+        $package = SupplierPackage::forceCreate(['supplier_id' => $this->supplier->id, 'name' => 'Wedding coverage']);
+        SupplierPackage::forceCreate(['supplier_id' => $this->supplier->id, 'name' => 'Photo booth']);
+        SupplierService::forceCreate(['supplier_id' => $this->supplier->id, 'supplier_category_id' => $this->supplier->categories()->value('supplier_categories.id'), 'name' => 'Photo booth']);
+        foreach (['Wedding coverage' => $package->id, 'Photo booth' => null] as $interest => $id) {
+            $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload(['interest' => $interest]))->assertCreated();
+            $this->assertSame($id, SupplierInquiry::latest('id')->first()->supplier_package_id);
+        }
     }
 
     public function test_a_member_cannot_send_an_inquiry_to_their_own_business(): void

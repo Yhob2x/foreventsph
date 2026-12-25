@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useBusiness } from '@/hooks/use-business'
 import { useActiveBusiness } from '@/hooks/use-active-business'
+import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
@@ -70,6 +71,7 @@ export function SupplierVerificationPage() {
     mutationFn: () => submitSupplierVerification(active!.id, note, evidence),
     onSuccess: () => { setNote(''); setEvidence([emptyEvidence()]); setLocalError(null); refresh() },
   })
+  useLeaveWarning(note.trim() !== '' || evidence.some((item) => item.file || item.url?.trim() || item.note?.trim()))
   const profile = useBusiness(active?.id).data
 
   function updateEvidence(index: number, changes: Partial<EvidenceInput>) {

@@ -13,7 +13,7 @@ import { SkeletonRows } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { toApiError } from '@/lib/api'
-import { addPlanSupplier, updatePlanSupplier } from '@/lib/event-plans'
+import { addPlanItem, addPlanSupplier, updatePlanItem, updatePlanSupplier } from '@/lib/event-plans'
 import { cancelEventRequest, listMyEventRequests, myEventRequestsKey } from '@/lib/public/event-requests'
 import type { MyProposal } from '@/lib/public/proposals'
 
@@ -31,16 +31,29 @@ export function ProposalsTab({ plan, change, contactConsent }: PlanTabProps) {
   const cancel = useMutation({ mutationFn: cancelEventRequest, onSettled: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }) })
   const ask = `/account/event-requests/new?plan=${plan.id}`
 
-  const keep = (proposal: MyProposal) => change.apply(async () => {
-    const current = plan.suppliers.find((row) => row.supplier?.slug === proposal.supplier.slug)
-    const row = current ?? (await addPlanSupplier(plan.id, { supplier: proposal.supplier.slug, category: proposal.category?.slug })).suppliers.find((entry) => entry.supplier?.slug === proposal.supplier.slug)
-    return updatePlanSupplier(plan.id, row!.id, { status: 'quoted' })
-  }, `${proposal.supplier.name} is in your plan as quoted.`)
+  const keep = (proposal: MyProposal) => {
+    const { name, slug } = proposal.supplier
+    const accepted = proposal.status === 'accepted'
+    let priced = true
+    return change.apply(async () => {
+      const inPlan = plan.suppliers.some((row) => row.supplier?.slug === slug)
+      const current = inPlan ? plan : await addPlanSupplier(plan.id, { supplier: slug, category: proposal.category?.slug })
+      if (accepted) {
+        // The price goes first: "selected" takes the button away, so a price that failed can still be saved again.
+        const line = current.budget.items.find((item) => item.supplier_category && item.supplier_category.slug === proposal.category?.slug)
+        // A price someone already wrote there is left alone.
+        priced = !line?.quoted_amount || Number(line.quoted_amount) === Number(proposal.total_amount)
+        if (!line) await addPlanItem(plan.id, 'budget-items', { name: proposal.category?.name ?? proposal.title, supplier_category: proposal.category?.slug ?? null, quoted_amount: proposal.total_amount })
+        else if (!line.quoted_amount) await updatePlanItem(plan.id, 'budget-items', line.id, { quoted_amount: proposal.total_amount })
+      }
+      return updatePlanSupplier(plan.id, current.suppliers.find((row) => row.supplier?.slug === slug)!.id, { status: accepted ? 'selected' : 'quoted' })
+    }, () => !accepted ? `${name} is in your plan as quoted.` : priced ? `${name} is selected in your plan, with the price in your budget.` : `${name} is selected in your plan. Your budget keeps the price that was already there.`)
+  }
 
   /** Already there and further along: nothing to save. */
   const saveButton = (proposal: MyProposal) => {
     const row = plan.suppliers.find((entry) => entry.supplier?.slug === proposal.supplier.slug)
-    if (row && (row.status === 'quoted' || row.status === 'selected')) return <p className="text-sm text-muted-foreground">In your plan</p>
+    if (row && (row.status === 'selected' || (row.status === 'quoted' && proposal.status !== 'accepted'))) return <p className="text-sm text-muted-foreground">In your plan</p>
     if (!proposal.supplier.listed) return null
     return <Button type="button" variant="outline" className="h-11" disabled={change.busy} onClick={() => void keep(proposal)}>Save to plan{' '}<span className="sr-only">{proposal.supplier.name}</span></Button>
   }

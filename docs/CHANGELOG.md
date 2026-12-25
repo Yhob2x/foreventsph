@@ -2,6 +2,42 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Launch fixes from the independent audit (WP-7.1)
+
+**Customers**
+- Share links open the profile or ranking again instead of stopping on a page with one link.
+- Inside Messenger, Facebook and Instagram, the sign-in page says how to open it in Chrome or Safari and copies the link; Google refuses to sign people in there.
+- The request form uses Manila's date, takes a budget with commas and asks before typed text is lost. After sending, it says where proposals appear and that we send no email.
+- When an accepted supplier leaves foreventsPh, another proposal for that service can be accepted.
+- Town names on a profile lead to the page of that town.
+
+**Event planner**
+- Settings keeps the saved town when the list of towns does not load, sends only what this person changed, and can change the event type. A new plan starts with no event type chosen.
+- **Save to plan** on an accepted proposal sets the supplier to Selected and writes the price in the budget, unless a quote is already there.
+- Dialogs ask before typed text is lost. A program entry cannot end before it starts, but may pass midnight. Guest files may say "Coming", "Yes" or "Not coming".
+
+**Suppliers**
+- **Filtered inquiries:** what the spam check held back can be read and moved to the inbox. Reading it tells the sender nothing.
+- The package a customer picked is saved, so "inquiries per package" counts it.
+- Requests a customer cancelled before the supplier answered no longer count for the monthly lead cap or the response rate.
+- Uploads get five minutes instead of the short general limit. Unsaved photos, verification files and replies are kept or asked about before they are lost. Each profile tab has its own page title.
+
+**Matching and rankings**
+- Matching that runs again gives the place of a supplier that declined to another one. Nobody is asked twice.
+- Best of the month counts appreciations by the same account rules as the supplier rankings, and leaves out suppliers an admin took out of the rankings.
+
+**Admins**
+- Publication review shows the logo, cover, address, service areas, descriptions, video links, large photos and the people behind the business, with a link to their account. It can search **All** statuses and **Draft**.
+- A published business without the badge that changes its name or Facebook Page appears in Reports for a check.
+- Sign-ins of admins, failed ones too, are in the audit log. Team changes in the audit log keep ids instead of names and emails.
+- A cancelled event request can still be marked as spam. Payments link to the review page, which exists for suspended businesses too.
+
+**Every page**
+- A page that fails shows a way on instead of an empty screen, and a page left open during a release reloads itself once. Screen readers hear the name of the new page. Input borders have more contrast.
+- Signed-in people get 300 API requests a minute instead of 60. An `.env` with `API_RATE_LIMIT_PER_MINUTE=60` keeps the old number until it is changed.
+
+API: new `POST /supplier/businesses/{supplier}/inquiries/{inquiry}/inbox`, `?filtered=1` and `meta.filtered` on the inquiry list; more fields on `GET /admin/suppliers/{supplier}`; `GET /admin/suppliers` without a status now includes drafts. No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - A visual event planner (WP-6.8)
 
 - **Every plan has a picture:** a supplier's photo from its inspiration board, with credit, or paper flags in the event's own colors. The date shows as a calendar page.

@@ -76,7 +76,7 @@ return [
     */
     'identifier_hash_key' => env('IDENTIFIER_HASH_KEY', ''),
 
-    'api_rate_limit' => (int) env('API_RATE_LIMIT_PER_MINUTE', 60),
+    'api_rate_limit' => (int) env('API_RATE_LIMIT_PER_MINUTE', 300),
     'api_guest_rate_limit' => (int) env('API_GUEST_RATE_LIMIT_PER_MINUTE', 300),
 
     /*

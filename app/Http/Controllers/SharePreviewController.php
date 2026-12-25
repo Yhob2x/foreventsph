@@ -60,7 +60,7 @@ class SharePreviewController extends Controller
     <title>{$this->e($title)}</title>
     <meta name="description" content="{$this->e($description)}">
     {$tags}
-    <script>location.replace({$this->js($target)})</script>
+    <script src="/share-redirect.js" defer></script>
 </head>
 <body>
     <p><a href="{$this->e($target)}">Open {$this->e($data['name'])} on foreventsPh</a></p>
@@ -69,11 +69,6 @@ class SharePreviewController extends Controller
 HTML;
 
         return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
-    }
-
-    private function js(string $value): string
-    {
-        return json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
     }
 
     private function e(?string $value): string

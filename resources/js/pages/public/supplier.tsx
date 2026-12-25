@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ChevronRightIcon, ClockIcon, EyeIcon, FlagIcon, GlobeIcon, MapIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon, ThumbsUpIcon, UsersIcon } from 'dafyn'
 import { Link } from '@inertiajs/react'
 import { Tabs } from 'radix-ui'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { AddToPlanButton } from '@/components/planner/add-to-plan-button'
 import { InfoRow, ProfileLayout } from '@/components/profile/profile-layout'
@@ -342,6 +342,10 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     : loose
   const viewerPhotos = viewerItems.map(toViewer)
 
+  // Only a place the business serves has an open page of its own.
+  const place = ({ slug, name }: { slug: string; name: string }) => supplier.service_areas.some((area) => area.slug === slug)
+    ? <Link href={`/locations/${encodeURIComponent(slug)}`} className="text-brand-strong hover:underline">{name}</Link> : name
+
   const side = (
     <>
       {supplier.verification_status === 'verified' && (
@@ -367,7 +371,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       )}
       <ul className="mt-5 grid gap-1">
         {supplier.categories.length > 0 && <InfoRow icon={<TagIcon />}>{supplier.categories.map((c) => c.name).join(', ')}</InfoRow>}
-        {supplier.base_location && <InfoRow icon={<MapPinIcon />}>{supplier.base_location.name}</InfoRow>}
+        {supplier.base_location && <InfoRow icon={<MapPinIcon />}>{place(supplier.base_location)}</InfoRow>}
         {capacity > 0 && <InfoRow icon={<UsersIcon />}>Up to {capacity.toLocaleString('en-PH')} guests</InfoRow>}
         {mapUrl && (
           <InfoRow icon={<MapIcon />}>
@@ -381,7 +385,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
           <InfoRow icon={<CalendarHeartIcon />}>Events: {supplier.event_types.map((e) => e.name).join(' · ')}</InfoRow>
         )}
         {supplier.service_areas.length > 0 && (
-          <InfoRow icon={<NavigationArrowIcon />}>Serves {supplier.service_areas.map((a) => a.name).join(', ')}</InfoRow>
+          <InfoRow icon={<NavigationArrowIcon />}>Serves {supplier.service_areas.map((area, i) => <Fragment key={area.slug}>{i > 0 && ', '}{place(area)}</Fragment>)}</InfoRow>
         )}
         {web && (
           <InfoRow icon={<GlobeIcon />}>

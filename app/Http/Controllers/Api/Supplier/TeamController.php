@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -121,6 +122,7 @@ class TeamController extends Controller
                     ->whereIn('auditable_id', SupplierSubscription::query()->select('id')->where('supplier_id', $supplier->id))))
             ->latest('id')
             ->paginate(20);
+        $details = $this->details(collect($page->items())->filter(fn (AuditLog $log) => str_starts_with($log->action, 'supplier.team.')));
 
         return response()->json([
             'data' => collect($page->items())->map(fn (AuditLog $log) => [
@@ -130,11 +132,29 @@ class TeamController extends Controller
                 'actor' => str_starts_with($log->action, 'supplier.team.') || in_array($log->action, ['payment.submitted', 'payment.withdrawn', 'subscription.cancel_requested', 'subscription.resumed'], true)
                     ? $log->actor?->name : 'foreventsPh',
                 // Team entries carry only names, emails the owner typed and roles; billing details stay in the Plan tab.
-                'details' => str_starts_with($log->action, 'supplier.team.') ? $log->changes : null,
+                'details' => $details[$log->id] ?? null,
                 'created_at' => $log->created_at?->toIso8601String(),
             ]),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
         ]);
+    }
+
+    /**
+     * The log keeps ids only, so erasing an account leaves no name or email behind; names are read here, while they exist.
+     *
+     * @param  Collection<int, AuditLog>  $logs
+     * @return array<int, array<string, mixed>> keyed by log id
+     */
+    private function details(Collection $logs): array
+    {
+        $changes = $logs->mapWithKeys(fn (AuditLog $log) => [$log->id => $log->changes ?? []]);
+        $names = User::withTrashed()->whereIn('ulid', $changes->flatMap(fn (array $c) => [$c['user'] ?? null, $c['from'] ?? null, $c['to'] ?? null])->filter())->pluck('name', 'ulid');
+        $emails = SupplierInvite::query()->whereKey($changes->pluck('invite')->filter())->pluck('email', 'id');
+
+        return $changes->map(fn (array $c) => $c
+            + (isset($c['invite']) ? ['email' => $emails[$c['invite']] ?? null] : [])
+            + (isset($c['user']) ? ['name' => $names[$c['user']] ?? null] : [])
+            + (isset($c['from'], $c['to']) ? ['from_name' => $names[$c['from']] ?? null, 'to_name' => $names[$c['to']] ?? null] : []))->all();
     }
 
     /** @return array<string, mixed> */

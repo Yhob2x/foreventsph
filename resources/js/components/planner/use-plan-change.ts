@@ -14,7 +14,7 @@ export type PlanChange = {
   /** For dialogs: throws, so the dialog can show the error beside its fields. */
   save: (run: Change['run'], done: Change['done']) => Promise<Plan>
   /** For buttons and checkboxes: a failure shows in ChangeStatus. */
-  apply: (run: Change['run'], done: string) => Promise<void>
+  apply: (run: Change['run'], done: Change['done']) => Promise<void>
 }
 
 /** Every change answers with the whole plan. One at a time, so an earlier answer never replaces a later one. */

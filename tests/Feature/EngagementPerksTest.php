@@ -144,7 +144,8 @@ class EngagementPerksTest extends TestCase
     {
         [$a, $b] = $this->ranked();
         // A plain share link still goes to the list.
-        $this->get("/rankings/top/share/{$a->slug}")->assertOk()->assertSee('location.replace("'.url('/rankings/top').'")', false);
+        $this->get("/rankings/top/share/{$a->slug}")->assertOk()
+            ->assertSee('<script src="/share-redirect.js" defer></script>', false)->assertSee('<a href="'.url('/rankings/top').'">', false);
         $this->get("/rankings/top/share/{$a->slug}?category=photography&ref=share-rank")->assertOk()
             ->assertSee('<a href="'.e(url("/suppliers/{$a->slug}").'?ref=share-rank&list=top&category=photography').'">', false)
             ->assertSee('<meta property="og:url" content="'.e(url("/rankings/top/share/{$a->slug}").'?category=photography&ref=share-rank').'">', false);
@@ -197,7 +198,7 @@ class EngagementPerksTest extends TestCase
     {
         [$a, $b] = $this->ranked();
         $photo = $this->publicPhoto($b);
-        DB::table('portfolio_appreciations')->insert(['user_id' => User::factory()->create()->id, 'portfolio_item_id' => $photo->id,
+        DB::table('portfolio_appreciations')->insert(['user_id' => User::factory()->create(['created_at' => '2026-10-01 00:00:00'])->id, 'portfolio_item_id' => $photo->id,
             'created_at' => Carbon::parse('2026-12-10 04:00:00'), 'updated_at' => Carbon::parse('2026-12-10 04:00:00')]);
         $admin = User::factory()->create();
         $admin->assignRole('admin');

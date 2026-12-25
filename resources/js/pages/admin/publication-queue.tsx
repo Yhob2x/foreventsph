@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { Link } from '@inertiajs/react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
@@ -37,7 +38,7 @@ const COLUMNS = [
   { label: 'Verification' }, { label: 'Submitted' }, { label: 'Actions', srOnly: true },
 ]
 
-function Facts({ title, items }: { title: string; items: (string | null)[] }) {
+function Facts({ title, items }: { title: string; items: ReactNode[] }) {
   const shown = items.filter(Boolean)
   return (
     <div className="text-sm">
@@ -48,6 +49,9 @@ function Facts({ title, items }: { title: string; items: (string | null)[] }) {
     </div>
   )
 }
+
+/** A service or package with its public text. */
+const offer = (title: string, description: string | null) => <>{title}{description && <span className="mb-1 block whitespace-pre-line text-muted-foreground">{description}</span>}</>
 
 /** One supplier's submission: everything an admin needs to decide, with the decision at the end. */
 function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; busy: boolean; onAct: (action: Action) => void }) {
@@ -93,6 +97,12 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   return (
     <div className="grid gap-6 rounded-lg border border-border p-4 sm:p-6">
       <div>
+        {(data.cover_url || data.logo_url) && (
+          <div className="mb-4 flex flex-wrap items-end gap-4">
+            {data.logo_url && <figure><img src={data.logo_url} alt={`Logo of ${data.name}`} className="size-24 rounded border border-border object-cover" /><figcaption className="mt-1 text-xs text-muted-foreground">Logo</figcaption></figure>}
+            {data.cover_url && <figure className="min-w-0"><img src={data.cover_url} alt={`Cover photo of ${data.name}`} className="h-24 max-w-full rounded border border-border object-cover" /><figcaption className="mt-1 text-xs text-muted-foreground">Cover photo</figcaption></figure>}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <h2 ref={heading} tabIndex={-1} className="mr-1 text-xl font-semibold outline-none">{data.name}</h2>
           {hidden ? <StatusPill status="pending" label="Published, not visible" /> : <StatusPill status={data.status} />}
@@ -109,6 +119,12 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
       <div className="grid gap-5 border-t border-border pt-5 sm:grid-cols-2 xl:grid-cols-3">
         <Facts title="Categories" items={data.categories} />
         <Facts title="Event types" items={data.event_types} />
+        <Facts title="Address" items={[data.address_line]} />
+        <Facts title="Service areas" items={data.service_areas} />
+        <Facts title="People" items={data.members.map((member) => <>
+          <Link href={`/admin/users?q=${encodeURIComponent(member.id)}`} className="inline-flex min-h-11 items-center text-brand-strong underline md:min-h-6">{member.name}</Link>
+          <span className="block text-muted-foreground">{humanize(member.role)}{member.account_status !== 'active' && `, account ${humanize(member.account_status).toLowerCase()}`} · <span className="break-all">{member.email}</span></span>
+        </>)} />
         <div className="text-sm">
           <h3 className="font-semibold">Contact and links</h3>
           <p className="mt-1 break-words">{data.public_email || 'No public email'}</p>
@@ -119,8 +135,8 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
             </p>
           )}
         </div>
-        <Facts title={`Services (${data.services.length})`} items={data.services.map((service) => `${service.name}${service.is_active ? '' : ' (inactive)'}`)} />
-        <Facts title={`Packages (${data.packages.length})`} items={data.packages.map((item) => `${item.name} · ${packagePrice(item)}`)} />
+        <Facts title={`Services (${data.services.length})`} items={data.services.map((service) => offer(`${service.name}${service.is_active ? '' : ' (inactive)'}`, service.description))} />
+        <Facts title={`Packages (${data.packages.length})`} items={data.packages.map((item) => offer(`${item.name} · ${packagePrice(item)}`, item.description))} />
       </div>
 
       <div className="border-t border-border pt-5">
@@ -133,10 +149,13 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
                 {asked && photo.id === asked && <p className="mb-1 font-semibold">Review requested</p>}
                 <div className="aspect-[4/3] overflow-hidden rounded bg-muted">
                   {photo.thumb_url
-                    ? <img src={photo.thumb_url} alt={photo.alt_text ?? photo.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="size-full object-cover" />
+                    ? <a href={photo.variants.large?.url ?? photo.thumb_url} target="_blank" rel="noreferrer" className="block size-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" title="Open the large photo">
+                        <img src={photo.thumb_url} alt={photo.alt_text ?? photo.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="size-full object-cover" />
+                      </a>
                     : <span className="flex size-full items-center justify-center text-xs text-muted-foreground">{photo.moderation_status === 'removed' ? 'Removed' : photo.type === 'video_link' ? 'Video' : photo.processing_status === 'failed' ? 'Processing failed' : photo.processing_status === 'ready' ? 'No preview' : 'Processing'}</span>}
                 </div>
-                <p className="mt-1.5 truncate text-muted-foreground">{photo.caption || 'No caption'}</p>
+                <p className="mt-1.5 break-words text-muted-foreground">{photo.caption || 'No caption'}</p>
+                {photo.video_url && <a href={photo.video_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-brand-strong underline md:min-h-6">Watch the video</a>}
                 {photo.visibility !== 'visible' && <StatusPill status={photo.visibility} />}
                 {photo.id && photo.publicly_visible && (
                   <Button size="sm" variant={photo.curated ? 'default' : 'outline'} className="mt-2 h-11 w-full px-2 md:h-8" aria-pressed={photo.curated}
@@ -289,6 +308,8 @@ export function AdminPublicationQueuePage() {
             <FilterField label="Publication status">
               <select value={status} onChange={(event) => filter('status', event.target.value)} className={controlClass}>
                 <option value="pending_review">Pending review</option>
+                <option value="all">All</option>
+                <option value="draft">Draft</option>
                 <option value="published">Published</option>
                 <option value="unpublished">Unpublished</option>
                 <option value="rejected">Rejected</option>
@@ -298,13 +319,14 @@ export function AdminPublicationQueuePage() {
           </FilterBar>
           {isFirstLoad(query) && <SkeletonTable label="Loading suppliers…" columns={COLUMNS} />}
           {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-          {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? 'No suppliers with this status match that name.' : status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
+          {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? (status === 'all' ? 'No suppliers match that name.' : 'No suppliers with this status match that name. Choose All to search every status.') : status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
           {query.data && query.data.data.length > 0 && (
             <Updating busy={query.isPlaceholderData}>
               <DataTable caption="Suppliers" columns={COLUMNS}>
                 {query.data.data.map((item) => (
                   <Row key={item.id}>
                     <RowHeader>{item.name}<span className="block text-xs font-normal text-muted-foreground">{item.slug}</span>
+                      {status === 'all' && <StatusPill status={item.status} />}
                       {item.missing_for_visibility.length > 0 && <span className="block text-xs font-normal text-warning">Published, not visible: needs {item.missing_for_visibility.join(', ')}</span>}
                     </RowHeader>
                     <Cell label="Category"><span className="max-md:text-right">{item.categories.join(', ') || 'None'}</span></Cell>

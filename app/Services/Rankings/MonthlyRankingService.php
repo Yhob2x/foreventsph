@@ -80,25 +80,18 @@ class MonthlyRankingService
     public function live(string $month, array $excluded = []): array
     {
         [$start, $end] = self::bounds($month);
-        // Only active accounts count: suspended ones and accounts waiting for deletion do not decide a public ranking.
-        $counts = DB::table('portfolio_appreciations')
-            ->join('users', 'users.id', '=', 'portfolio_appreciations.user_id')
-            ->where('users.status', UserStatus::Active->value)->whereNull('users.deletion_requested_at')
-            ->where('portfolio_appreciations.created_at', '>=', $start)->where('portfolio_appreciations.created_at', '<', $end)
-            ->groupBy('portfolio_appreciations.portfolio_item_id')
-            ->selectRaw('portfolio_appreciations.portfolio_item_id, count(*) as month_appreciations, max(portfolio_appreciations.created_at) as month_last_at');
-
+        $counts = $this->countedAppreciations($start, $end);
         // shortcut: ranks every appreciated photo of the month in PHP; fine at Negros scale, move the per-supplier cap into SQL if months reach many thousands.
         $items = $this->withDisplay(PortfolioItem::query())
             ->publiclyVisible()
             ->where('item_type', PortfolioItemType::Image)
-            ->joinSub($counts, 'month_counts', 'month_counts.portfolio_item_id', '=', 'portfolio_items.id')
+            ->whereRelation('supplier', 'rankings_excluded_at', null)
+            ->whereIntegerInRaw('portfolio_items.id', array_keys($counts))
             ->whereNotIn('portfolio_items.id', $excluded)
-            ->select('portfolio_items.*', 'month_counts.month_appreciations', 'month_counts.month_last_at')
-            ->orderByDesc('month_counts.month_appreciations')
-            ->orderBy('month_counts.month_last_at')
-            ->orderBy('portfolio_items.id')
-            ->get();
+            ->get()
+            ->each(fn (PortfolioItem $item) => $item->month_appreciations = $counts[$item->id]['count'])
+            ->sortBy(fn (PortfolioItem $item) => [-$counts[$item->id]['count'], $counts[$item->id]['last_at'], $item->id])
+            ->values();
 
         return [
             'entries' => $this->places($items, self::PER_SUPPLIER, self::SIZE),
@@ -108,6 +101,33 @@ class MonthlyRankingService
                 ->map(fn (Collection $group) => ['category' => $group->first()->supplier->categories->first(), 'entries' => $this->places($group, 1, self::CATEGORY_SIZE)])
                 ->filter(fn (array $list) => $list['entries']->count() === self::CATEGORY_SIZE)),
         ];
+    }
+
+    /**
+     * Appreciations of the month that decide a public list, per photo. The same fairness as the supplier ranking:
+     * active accounts with a verified email, at least 7 days old at the time, and never the business's own team or public email.
+     *
+     * @return array<int, array{count: int, last_at: string}>
+     */
+    private function countedAppreciations(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $rows = DB::table('portfolio_appreciations as act')
+            ->join('users as u', 'u.id', '=', 'act.user_id')
+            ->join('portfolio_items as i', 'i.id', '=', 'act.portfolio_item_id')
+            ->join('suppliers as s', 's.id', '=', 'i.supplier_id')
+            ->where('act.created_at', '>=', $start)->where('act.created_at', '<', $end)
+            ->tap(SupplierRankingService::fairAccounts(...))
+            ->orderBy('act.created_at')
+            ->get(['act.portfolio_item_id', 'act.created_at', 'u.created_at as account_created_at']);
+
+        $counts = [];
+        foreach ($rows as $row) {
+            if (SupplierRankingService::accountWasOldEnough($row)) {
+                $counts[$row->portfolio_item_id] = ['count' => ($counts[$row->portfolio_item_id]['count'] ?? 0) + 1, 'last_at' => $row->created_at];
+            }
+        }
+
+        return $counts;
     }
 
     /**

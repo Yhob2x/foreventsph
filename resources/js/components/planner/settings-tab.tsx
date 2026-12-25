@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -11,15 +11,21 @@ import { Button } from '@/components/ui/button'
 import { leaveFreely, useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toApiError } from '@/lib/api'
 import { deletePlan, eventPlanKeys, updatePlan, type PlanDetails } from '@/lib/event-plans'
+import { listEventTypes, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 export function SettingsTab({ plan, change }: PlanTabProps) {
   const client = useQueryClient()
   const [asking, setAsking] = useState(false)
-  const current: Omit<PlanDetails, 'event_type'> = {
-    title: plan.title, theme: plan.theme, style: plan.style, setting: plan.setting, colors: plan.colors, description: plan.description, event_date: plan.event_date, is_date_confirmed: plan.is_date_confirmed,
+  // What the form shows: its values when it opened, then what was saved. Compared with these, a save sends only what
+  // this person changed, also when someone else changed the plan meanwhile.
+  const [shown, setShown] = useState<PlanDetails>(() => ({
+    event_type: plan.event_type.slug, title: plan.title, theme: plan.theme, style: plan.style, setting: plan.setting, colors: plan.colors, description: plan.description, event_date: plan.event_date, is_date_confirmed: plan.is_date_confirmed,
     location: plan.location?.slug ?? null, guest_count: plan.guest_count, budget_total: plan.budget_total?.replace(/\.00$/, '') ?? null,
     venue_name: plan.venue_name, is_budget_flexible: plan.is_budget_flexible,
-  }
+  }))
+  const [town] = useState(plan.location)
+  const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes })
+  const types = eventTypes.data ?? []
   const save = useMutation({ mutationFn: (input: Partial<PlanDetails>) => change.save(() => updatePlan(plan.id, input), 'Plan saved.') })
   const remove = useMutation({
     mutationFn: () => deletePlan(plan.id),
@@ -41,21 +47,28 @@ export function SettingsTab({ plan, change }: PlanTabProps) {
     if (save.isPending) return
     const form = new FormData(event.currentTarget)
     const text = (key: string) => String(form.get(key) ?? '').trim() || null
-    const next = { title: text('title') ?? '', description: text('description'), ...readEventFields(form), ...readPrivateFields(form), ...readStyleFields(form) }
-    // Only what changed, so someone else's edit of another box is kept.
-    const input = Object.fromEntries(Object.entries(next).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(current[key as keyof typeof current])))
-    save.mutate(input, { onSuccess: () => setDirty(false) })
+    const next: PlanDetails = { title: text('title') ?? '', event_type: text('event_type') ?? shown.event_type, description: text('description'), ...readEventFields(form), ...readPrivateFields(form), ...readStyleFields(form) }
+    const input = Object.fromEntries(Object.entries(next).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(shown[key as keyof PlanDetails])))
+    save.mutate(input, { onSuccess: () => { setShown(next); setDirty(false) } })
   }
 
   return (
     <div className="max-w-2xl">
       <TabHeader title="Plan settings" text={`${plan.event_type.name}. Changing the event date also moves the estimated dates in your checklist and timeline.`} />
       <form ref={formRef} onSubmit={submit} onChange={() => setDirty(true)} className="mt-6 grid gap-5">
-        <Field id="plan-title" label="Plan name" error={errors.title}>{(props) => <input {...props} name="title" required minLength={2} maxLength={150} defaultValue={plan.title} />}</Field>
-        <EventFields idPrefix="plan" defaults={current} errors={errors} />
-        <PrivateFields idPrefix="plan" defaults={current} errors={errors} />
-        <StyleFields idPrefix="plan" eventType={plan.event_type.slug} defaults={current} errors={errors} onEdit={() => setDirty(true)} />
-        <Field id="plan-description" label="Description (optional)" error={errors.description}>{(props) => <textarea {...props} name="description" rows={4} maxLength={2000} defaultValue={plan.description ?? ''} />}</Field>
+        <Field id="plan-title" label="Plan name" error={errors.title}>{(props) => <input {...props} name="title" required minLength={2} maxLength={150} defaultValue={shown.title} />}</Field>
+        <Field id="plan-event_type" label="Event type" hint="Your checklist, budget and suppliers stay as they are." error={errors.event_type}>
+          {(props) => (
+            <select {...props} key={types.length} name="event_type" defaultValue={shown.event_type}>
+              {!types.some((type) => type.slug === plan.event_type.slug) && <option value={plan.event_type.slug}>{plan.event_type.name}</option>}
+              {types.map((type) => <option key={type.slug} value={type.slug}>{type.name}</option>)}
+            </select>
+          )}
+        </Field>
+        <EventFields idPrefix="plan" defaults={shown} town={town} errors={errors} />
+        <PrivateFields idPrefix="plan" defaults={shown} errors={errors} />
+        <StyleFields idPrefix="plan" eventType={plan.event_type.slug} defaults={shown} errors={errors} onEdit={() => setDirty(true)} />
+        <Field id="plan-description" label="Description (optional)" error={errors.description}>{(props) => <textarea {...props} name="description" rows={4} maxLength={2000} defaultValue={shown.description ?? ''} />}</Field>
         {error && Object.keys(errors).length === 0 && <FormAlert error={error} />}
         <div><Button type="submit" size="lg" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save changes'}</Button></div>
       </form>
