@@ -93,7 +93,7 @@ Owner decisions are in section 8 of the audit. In addition:
 
 ## 8. Commits
 
-Branch `ux-fresh-eye`, based on `main` at `b54ddf9` (WP-8.5). Every commit starts with `WP-9.1:`. List them with `git log --no-merges main..ux-fresh-eye`; see the files with `git diff --stat main..ux-fresh-eye`.
+Branch `ux-fresh-eye`, based on `main` after WP-8.5. Every commit starts with `WP-9.1:`. List them with `git log --no-merges main..ux-fresh-eye`; see the files with `git diff --stat main..ux-fresh-eye`.
 
 | Commit | Subject |
 |---|---|
