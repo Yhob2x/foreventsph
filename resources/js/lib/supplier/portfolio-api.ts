@@ -49,13 +49,15 @@ async function call<T>(run: () => Promise<{ data: unknown }>, schema: z.ZodType<
 }
 export const portfolioKey = (id: string) => ['supplier', 'business', id, 'portfolio'] as const
 export const getPortfolio = (id: string) => call(() => api.get(base(id)), z.array(itemSchema))
-export async function uploadPortfolioImage(id: string, file: File, caption: string, altText: string, rightsAttested: boolean) {
+export async function uploadPortfolioImage(id: string, file: File, caption: string, altText: string, rightsAttested: boolean, onProgress?: (percent: number) => void) {
   const body = new FormData()
   body.append('image', file)
   body.append('caption', caption)
   body.append('alt_text', altText)
   body.append('rights_attested', rightsAttested ? '1' : '0')
-  return call(() => api.post(base(id), body, { timeout: UPLOAD_TIMEOUT }), itemSchema)
+  return call(() => api.post(base(id), body, {
+    timeout: UPLOAD_TIMEOUT, onUploadProgress: ({ progress }) => { if (progress !== undefined) onProgress?.(Math.round(progress * 100)) },
+  }), itemSchema)
 }
 export const updatePortfolioItem = (id: string, itemId: string, input: PortfolioItemChanges) =>
   call(() => api.patch(`${base(id)}/${encodeURIComponent(itemId)}`, input), itemSchema)

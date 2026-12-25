@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowDownIcon, ArrowUpIcon } from 'dafyn'
 import { useEffect, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { fieldClass } from '@/components/supplier/field-class'
@@ -13,14 +14,15 @@ import { Label } from '@/components/ui/label'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey, getBusiness, getServices, servicesKey } from '@/lib/supplier/api'
-import { chip } from '@/lib/supplier/attribute-fields'
+import { chipClass as chip } from '@/components/ui/chip'
 import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
 import {
-  albumsKey, createAlbum, deleteAlbum, getAlbums, isPublicPhoto, portfolioKey, reorderAlbums, updateAlbum,
+  albumsKey, createAlbum, deleteAlbum, getAlbums, isPublicPhoto, itemName, portfolioKey, reorderAlbums, updateAlbum,
   type AlbumInput, type PortfolioAlbum, type PortfolioItem,
 } from '@/lib/supplier/portfolio-api'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
+import { toast } from '@/lib/toast'
 import { confirmDiscard } from '@/lib/unsaved'
 
 export const selectClass = `h-11 ${fieldClass}`
@@ -51,12 +53,13 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
       // Opened again before the list reloads, the album must show what was just saved.
       queryClient.setQueryData<PortfolioAlbum[]>(albumsKey(businessId), (list) => list?.map((item) => (item.id === saved.id ? saved : item)))
       setEditing(album ? null : { album: saved, form, start: form })
+      toast(album ? 'Album saved.' : 'Album saved. Now choose its photos.')
     },
     onSettled: () => void refresh(), // not awaited: the save is over, so Cancel must work while the lists reload
   })
   const remove = useMutation({
     mutationFn: (albumId: string) => deleteAlbum(businessId, albumId),
-    onSuccess: () => setDeleting(null),
+    onSuccess: () => { setDeleting(null); toast('Album deleted. Its photos stay in your portfolio.') },
     onSettled: refresh,
   })
   const reorder = useMutation({ mutationFn: (ids: string[]) => reorderAlbums(businessId, ids), onSettled: refresh })
@@ -105,19 +108,19 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
       ) : (
         <ul aria-label="Albums" className="grid gap-3">
           {albums.map((album, index) => (
-            <li key={album.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{album.title}</p>
+            <li key={album.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3">
+              <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+                <p className="font-medium break-words">{album.title}</p>
                 <p className="text-xs text-muted-foreground">
                   {[`${album.items_count} ${album.items_count === 1 ? 'item' : 'items'}`, formatMonth(album.event_month), album.visibility === 'hidden' ? 'Hidden' : null].filter(Boolean).join(' · ')}
                 </p>
               </div>
               {/* aria-disabled, not disabled: that would drop the keyboard focus on every move. */}
-              <Button type="button" variant="outline" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)} aria-label={`Move ${album.title} up`}>↑</Button>
-              <Button type="button" variant="outline" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === albums.length - 1 || reorder.isPending} onClick={() => move(index, 1)} aria-label={`Move ${album.title} down`}>↓</Button>
-              <Button type="button" variant="outline" className={control} onClick={() => open(album)}>Edit album</Button>
-              <Button type="button" variant="outline" className={control} onClick={() => setCrediting(album)}>Credits</Button>
-              <Button type="button" variant="destructive" className={control} onClick={() => { remove.reset(); setDeleting(album) }}>Delete</Button>
+              <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)} aria-label={`Move ${album.title} up`}><ArrowUpIcon aria-hidden="true" /></Button>
+              <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === albums.length - 1 || reorder.isPending} onClick={() => move(index, 1)} aria-label={`Move ${album.title} down`}><ArrowDownIcon aria-hidden="true" /></Button>
+              <Button type="button" variant="outline" className={control} aria-label={`Edit album ${album.title}`} onClick={() => open(album)}>Edit album</Button>
+              <Button type="button" variant="ghost" className={control} aria-label={`Credits for ${album.title}`} onClick={() => setCrediting(album)}>Credits</Button>
+              <Button type="button" variant="ghost" className={`${control} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete album ${album.title}`} onClick={() => { remove.reset(); setDeleting(album) }}>Delete</Button>
             </li>
           ))}
         </ul>
@@ -216,6 +219,8 @@ function AlbumForm({ businessId, form, onChange, onClean, coverChoices, onSubmit
     const others = field.value_type === 'single' ? form.tags.filter((t) => !t.startsWith(`${field.key}:`)) : form.tags.filter((t) => t !== tag)
     set('tags', on ? others : [...others, tag])
   }
+  const coverPhoto = coverChoices?.find((item) => item.id === form.cover) ?? coverChoices?.[0]
+  const cover = coverPhoto?.image.thumb?.url ?? coverPhoto?.image.card?.url
   const orNull = (value: string) => value === '' ? null : value
 
   return (
@@ -284,15 +289,18 @@ function AlbumForm({ businessId, form, onChange, onClean, coverChoices, onSubmit
         {coverChoices && (
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="album-cover">Cover photo</Label>
-            <select id="album-cover" className={selectClass} value={form.cover ?? ''} onChange={(event) => set('cover', orNull(event.target.value))}>
-              <option value="">First photo in the album</option>
-              {coverChoices.map((item, index) => <option key={item.id} value={item.id}>{item.caption || item.alt_text || `Photo ${index + 1}`}</option>)}
-            </select>
+            <div className="flex items-center gap-3">
+              {cover && <img src={cover} alt="" className="size-16 shrink-0 rounded object-cover" />}
+              <select id="album-cover" className={selectClass} value={form.cover ?? ''} onChange={(event) => set('cover', orNull(event.target.value))}>
+                <option value="">First photo in the album</option>
+                {coverChoices.map((item, index) => <option key={item.id} value={item.id}>{itemName(item, index)}</option>)}
+              </select>
+            </div>
           </div>
         )}
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={form.visibility === 'visible'} onChange={(event) => set('visibility', event.target.checked ? 'visible' : 'hidden')} />
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <input type="checkbox" className="size-5 accent-primary" checked={form.visibility === 'visible'} onChange={(event) => set('visibility', event.target.checked ? 'visible' : 'hidden')} />
         Show this album on my public profile
       </label>
       {error && <FormAlert error={error} />}

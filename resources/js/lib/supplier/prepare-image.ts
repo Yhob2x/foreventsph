@@ -23,8 +23,18 @@ export async function prepareImage(file: File): Promise<File> {
 
 const MAX_BYTES = 50 * 1024 * 1024
 
+const isImage = (file: File) => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || isHeicFile(file)
 /** Checked before an upload starts; the server checks again. */
-export const canUploadImage = (file: File) => (['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || isHeicFile(file)) && file.size <= MAX_BYTES
-export const imagesNotAdded = (files: File[]) => `Not added: ${files.map((file) => file.name).join(', ')}. Choose JPEG, PNG, WebP or HEIC images of 50 MB or smaller.`
+export const canUploadImage = (file: File) => isImage(file) && file.size <= MAX_BYTES
+/** Which files were left out and why: the wrong kind, or too large. */
+export function imagesNotAdded(files: File[]) {
+  const names = (list: File[]) => list.map((file) => file.name).join(', ')
+  const large = files.filter(isImage)
+  const other = files.filter((file) => !isImage(file))
+  return [
+    other.length > 0 && `Not added: ${names(other)}. Choose JPEG, PNG, WebP or HEIC images.`,
+    large.length > 0 && `Too large: ${names(large)}. Each photo can be up to 50 MB.`,
+  ].filter(Boolean).join(' ')
+}
 
 export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'

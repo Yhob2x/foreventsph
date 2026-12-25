@@ -1,12 +1,13 @@
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownIcon, ArrowUpIcon, PlayIcon, UploadIcon } from 'dafyn'
+import { ArrowDownIcon, ArrowUpIcon, DragIcon, PlayIcon, UploadIcon } from 'dafyn'
 import { useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { CollaborationsSection } from '@/components/supplier/collaborations-section'
 import { PortfolioAlbums, selectClass } from '@/components/supplier/portfolio-albums'
+import { PhotoOrder } from '@/components/supplier/photo-order'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SectionCard } from '@/components/supplier/section-card'
 import { VideoLinkDialog } from '@/components/supplier/video-link-dialog'
@@ -27,6 +28,7 @@ import {
 } from '@/lib/supplier/portfolio-api'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { canUploadImage, IMAGE_ACCEPT, imagesNotAdded, isHeicFile, prepareImage } from '@/lib/supplier/prepare-image'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 const formatBytes = (bytes: number) => bytes < 1024 * 1024
@@ -35,7 +37,7 @@ const formatBytes = (bytes: number) => bytes < 1024 * 1024
 const control = 'h-11 min-w-11'
 
 /** `preview` is a temporary browser link to the chosen file; null when the browser cannot show it (HEIC). */
-type Upload = { file: File; preview: string | null; status: 'waiting' | 'uploading' | 'done' | 'failed'; error?: string }
+type Upload = { file: File; preview: string | null; status: 'waiting' | 'uploading' | 'done' | 'failed'; /** Percent sent to the server. */ progress?: number; error?: string }
 const STATUS_TEXT: Record<Upload['status'], string> = { waiting: 'Waiting', uploading: 'Uploading…', done: 'Uploaded', failed: 'Failed' }
 
 export function SupplierPortfolioPage() {
@@ -55,7 +57,7 @@ export function SupplierPortfolioPage() {
   const [deleting, setDeleting] = useState<PortfolioItem | null>(null)
   const [videoOpen, setVideoOpen] = useState(false)
   const [sharing, setSharing] = useState<string | null>(null)
-  const [moved, setMoved] = useState('')
+  const [arranging, setArranging] = useState(false)
   const itemsQuery = useQuery({
     queryKey: portfolioKey(active?.id ?? ''),
     queryFn: () => getPortfolio(active!.id),
@@ -81,7 +83,9 @@ export function SupplierPortfolioPage() {
   const billingQuery = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active?.id && full })
   // A failed photo stays in the batch, so uploading again retries it.
   const waiting = uploads.filter((upload) => upload.status === 'waiting' || upload.status === 'failed')
-  useLeaveWarning(uploading || waiting.length > 0)
+  const edited = editing && items.find((item) => item.id === editing.id)
+  const detailsDirty = !!edited && (editing.caption !== (edited.caption ?? '') || editing.alt !== (edited.alt_text ?? ''))
+  useLeaveWarning(uploading || waiting.length > 0 || detailsDirty)
   // Changes wait for the fresh list, so the next move starts from the real order. A refused change reloads it too:
   // the photo may be gone in another window.
   const refresh = async () => {
@@ -96,11 +100,24 @@ export function SupplierPortfolioPage() {
   })
   const remove = useMutation({
     mutationFn: (itemId: string) => deletePortfolioItem(active!.id, itemId),
-    onSuccess: () => setDeleting(null),
+    onSuccess: () => { setDeleting(null); toast('Photo deleted.') },
     onSettled: refresh,
   })
+  // The new order shows at once; a refused one goes back to how it was.
   const reorder = useMutation({
-    mutationFn: (ids: string[]) => reorderPortfolio(active!.id, ids),
+    mutationFn: ({ next }: { next: PortfolioItem[]; note: string }) => reorderPortfolio(active!.id, next.map((entry) => entry.id)),
+    onMutate: async ({ next }) => {
+      const key = portfolioKey(active!.id)
+      await queryClient.cancelQueries({ queryKey: key })
+      const before = queryClient.getQueryData<PortfolioItem[]>(key)
+      queryClient.setQueryData(key, next)
+      return before
+    },
+    onSuccess: (_done, { note }) => toast(note),
+    onError: (error, _next, before) => {
+      queryClient.setQueryData(portfolioKey(active!.id), before)
+      toast(`The order was not saved. ${withFieldMessage(error).message}`, { tone: 'error' })
+    },
     onSettled: refresh,
   })
   // Per-card busy state: only the card being changed waits.
@@ -127,44 +144,44 @@ export function SupplierPortfolioPage() {
     setUploads((all) => [...all.filter((upload) => upload.status !== 'done'), ...fresh])
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (waiting.length === 0) { setLocalError('Choose an image to upload.'); return }
+  async function uploadBatch(batch: Upload[]) {
+    if (batch.length === 0) { setLocalError('Choose an image to upload.'); return }
     if (!rightsAttested) { setLocalError('Confirm that you own or may use this work and have consent from the people shown to publish it.'); return }
-    if (typeof max === 'number' && used + waiting.length > max) {
+    if (typeof max === 'number' && used + batch.length > max) {
       setLocalError(`Your plan allows ${max} photos. You can add ${Math.max(0, max - used)} more.`)
       return
     }
     setLocalError(null)
     setUploaded(0)
     setUploading(true)
-    let failed = 0
-    for (const upload of waiting) {
-      setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'uploading', error: undefined } : entry)))
+    const change = (file: File, changes: Partial<Upload>) => setUploads((all) => all.map((entry) => (entry.file === file ? { ...entry, ...changes } : entry)))
+    let done = 0
+    for (const { file } of batch) {
+      change(file, { status: 'uploading', progress: 0, error: undefined })
       try {
-        await uploadPortfolioImage(active!.id, await prepareImage(upload.file), caption.trim(), altText.trim(), rightsAttested)
-        setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'done' } : entry)))
+        await uploadPortfolioImage(active!.id, await prepareImage(file), caption.trim(), altText.trim(), rightsAttested, (progress) => change(file, { progress }))
+        change(file, { status: 'done' })
+        done += 1
       } catch (error) {
-        failed += 1
         // The server takes 10 uploads a minute: keep the rest ready instead of failing them one by one.
         if (toApiError(error).status === 429) {
-          setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'waiting' } : entry)))
+          change(file, { status: 'waiting' })
           setLocalError('You can upload 10 photos a minute. Wait a minute, then upload the rest.')
           break
         }
-        setUploads((all) => all.map((entry) => (entry.file === upload.file ? { ...entry, status: 'failed', error: withFieldMessage(error).message } : entry)))
+        change(file, { status: 'failed', error: withFieldMessage(error).message })
       }
     }
     setUploading(false)
-    if (failed === 0) {
+    setUploaded(done)
+    if (done === waiting.length) {
       // They are in "Your photos" now; a second copy here would only push that list down.
       setUploads([])
-      setUploaded(waiting.length)
       setCaption('')
       setAltText('')
       setRightsAttested(false)
     }
-    refresh()
+    void refresh()
   }
 
   function saveDetails(event: FormEvent<HTMLFormElement>, item: PortfolioItem) {
@@ -172,7 +189,7 @@ export function SupplierPortfolioPage() {
     if (!editing) return
     update.mutate(
       { item, changes: { caption: editing.caption.trim() || null, alt_text: editing.alt.trim() || null } },
-      { onSuccess: () => setEditing(null) },
+      { onSuccess: () => { setEditing(null); toast('Photo details saved.') } },
     )
   }
 
@@ -181,13 +198,13 @@ export function SupplierPortfolioPage() {
     if (reorder.isPending || index === target || target < 0 || target >= items.length) return
     const next = items.filter((entry) => entry !== items[index])
     next.splice(target, 0, items[index])
-    reorder.mutate(next.map((entry) => entry.id), { onSuccess: () => setMoved(`${itemName(item, index)} moved to position ${target + 1} of ${items.length}.`) })
+    reorder.mutate({ next, note: `${itemName(item, index)} moved to position ${target + 1} of ${items.length}.` })
   }
 
   if (!active) return <AddBusiness />
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">Manage photos</h2>
         <p className="mt-1 text-sm text-muted-foreground">Show your best work. Only the web copies are public; your original files stay private.</p>
@@ -207,7 +224,7 @@ export function SupplierPortfolioPage() {
           </div>
         )}
         <p className="mb-5 text-xs text-muted-foreground">Video links count toward this limit too. Photos you hide do not count.</p>
-        <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
+        <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void uploadBatch(waiting) }}>
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-image">Image files</Label>
             {/* The real file input lies invisibly over the whole area, so tap, keyboard and screen readers work as usual. */}
@@ -235,8 +252,17 @@ export function SupplierPortfolioPage() {
                     <span className={upload.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}>
                       {STATUS_TEXT[upload.status]}{upload.error ? `: ${upload.error}` : ''}
                     </span>
+                    {upload.status === 'uploading' && (
+                      <span aria-hidden="true" className="flex items-center gap-2 tabular-nums">
+                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${upload.progress ?? 0}%` }} /></span>
+                        {upload.progress ?? 0}%
+                      </span>
+                    )}
+                    {!uploading && upload.status === 'failed' && (
+                      <Button type="button" variant="outline" className="h-11 px-3 md:h-8" aria-label={`Try ${upload.file.name} again`} onClick={() => void uploadBatch([upload])}>Try again</Button>
+                    )}
                     {!uploading && upload.status !== 'done' && (
-                      <Button type="button" variant="outline" className="h-11 md:h-8" aria-label={`Do not upload ${upload.file.name}`} onClick={() => setUploads((all) => all.filter((entry) => entry !== upload))}>Remove</Button>
+                      <Button type="button" variant="ghost" className="h-11 px-3 md:h-8" aria-label={`Do not upload ${upload.file.name}`} onClick={() => setUploads((all) => all.filter((entry) => entry !== upload))}>Remove</Button>
                     )}
                   </li>
                 ))}
@@ -252,8 +278,8 @@ export function SupplierPortfolioPage() {
             <Input id="portfolio-alt" maxLength={300} value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="e.g. Long table with white flowers and candles" />
             <p className="text-xs text-muted-foreground">The description helps blind customers and search. Caption and description apply to every photo in this batch. Edit each photo below afterwards.</p>
           </div>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-1" />
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
             <span>I own or have permission to use these images, and I have consent from the people shown (for example, clients in before-and-after photos and identifiable guests) to publish them.</span>
           </label>
           <p role="status" className="text-sm empty:hidden">
@@ -279,12 +305,21 @@ export function SupplierPortfolioPage() {
 
       <PortfolioAlbums businessId={active.id} items={items} />
 
-      <SectionCard id="portfolio-gallery" title="Your photos" description="Reorder photos, update visibility or remove an item. Pending images appear after processing finishes.">
-        {itemsQuery.isPending ? <SkeletonPhotos label="Loading portfolio…" className="grid gap-x-4 gap-y-8 sm:grid-cols-2 xl:grid-cols-3" /> : !itemsQuery.data ? <FormAlert error={toApiError(itemsQuery.error)} onRetry={() => void itemsQuery.refetch()} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No portfolio photos yet.</p> : (
-          <div className="grid gap-x-4 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
+      <SectionCard id="portfolio-gallery" title="Your photos" description="Customers see your photos in this order. Put your best work first.">
+        {itemsQuery.isPending ? <SkeletonPhotos label="Loading portfolio…" className="grid gap-x-4 gap-y-8 sm:grid-cols-2 xl:grid-cols-3" /> : !itemsQuery.data ? <FormAlert error={toApiError(itemsQuery.error)} onRetry={() => void itemsQuery.refetch()} /> : items.length === 0 ? <p className="text-sm text-muted-foreground">No photos yet. <a href="#portfolio-upload-heading" className="font-semibold text-brand-strong underline">Add your first photos</a> above.</p> : (
+          <>
+          {items.length > 1 && (
+            <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Button type="button" variant={arranging ? 'default' : 'outline'} className="h-11" onClick={() => setArranging(!arranging)}>{arranging ? 'Done' : <><DragIcon aria-hidden="true" /> Change order</>}</Button>
+              {arranging && <p className="text-sm text-muted-foreground">Drag a photo by its handle to a new place. Each move is saved right away.</p>}
+            </div>
+          )}
+          {arranging && items.length > 1 ? <PhotoOrder items={items} busy={reorder.isPending} onMove={move} /> : (
+          <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2 sm:gap-y-8 xl:grid-cols-3">
             {items.map((item, index) => (
-              <article key={item.id}>
-                <div className="aspect-[4/3] overflow-hidden rounded-lg bg-muted">
+              // On phones a small photo beside its name, so a long list stays short.
+              <article key={item.id} className="grid grid-cols-[6rem_minmax(0,1fr)] content-start gap-3 border-t border-border pt-6 first:border-0 first:pt-0 sm:grid-cols-1 sm:border-0 sm:pt-0">
+                <div className="aspect-[4/3] self-start overflow-hidden rounded-lg bg-muted">
                   {item.type === 'video_link' ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2 bg-foreground text-sm text-white">
                       <PlayIcon aria-hidden="true" className="size-8" />
@@ -292,11 +327,14 @@ export function SupplierPortfolioPage() {
                     </div>
                   ) : item.image.card?.url ? <FadeImage key={item.image.card.url} src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.moderation_status === 'removed' ? 'Removed' : item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
                 </div>
-                <div className="grid gap-3 pt-3">
+                <div className="grid content-start gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">{item.type === 'video_link' ? 'Video link' : `${item.processing_status === 'ready' ? 'Ready' : item.processing_status === 'failed' ? 'Failed' : 'Processing'} · ${formatBytes(item.size_bytes)}`}</span>
                     <span className="text-xs capitalize text-muted-foreground">{item.visibility.replaceAll('_', ' ')}</span>
                   </div>
+                  {editing?.id !== item.id && <p className="line-clamp-2 text-sm font-medium break-words">{item.caption || item.alt_text || (item.type === 'video_link' ? 'Untitled video' : 'Untitled photo')}</p>}
+                </div>
+                <div className="col-span-full grid gap-3">
                   {item.visibility === 'hidden_by_plan' && item.moderation_status !== 'removed' && (
                     <p className="rounded-md bg-muted px-2 py-1 text-xs">Over your plan's limit, so customers do not see it. Move it up to show it instead of the last one, or hide or delete another photo.</p>
                   )}
@@ -310,7 +348,7 @@ export function SupplierPortfolioPage() {
                       <p>Deleting it frees the slot and ends any review.</p>
                     </div>
                   )}
-                  {editing?.id === item.id ? (
+                  {editing?.id === item.id && (
                     <form className="grid gap-2" onSubmit={(event) => saveDetails(event, item)}>
                       <Label htmlFor={`caption-${item.id}`}>Caption</Label>
                       <Input id={`caption-${item.id}`} maxLength={300} value={editing.caption} onChange={(event) => setEditing({ ...editing, caption: event.target.value })} />
@@ -321,9 +359,8 @@ export function SupplierPortfolioPage() {
                         <Button type="button" variant="outline" className={control} onClick={() => setEditing(null)}>Cancel</Button>
                       </div>
                     </form>
-                  ) : (
-                    <p className="line-clamp-2 text-sm font-medium">{item.caption || item.alt_text || (item.type === 'video_link' ? 'Untitled video' : 'Untitled photo')}</p>
                   )}
+                  {update.isError && update.variables.item.id === item.id && <FormAlert error={withFieldMessage(update.error)} />}
                   {albums.length > 0 && (
                     <div className="grid gap-1">
                       <Label htmlFor={`album-${item.id}`}>Album</Label>
@@ -356,10 +393,9 @@ export function SupplierPortfolioPage() {
               </article>
             ))}
           </div>
+          )}
+          </>
         )}
-        <p role="status" className="sr-only">{moved}</p>
-        {update.isError && <div className="mt-4"><FormAlert error={withFieldMessage(update.error)} /></div>}
-        {reorder.isError && <div className="mt-4"><FormAlert error={withFieldMessage(reorder.error)} /></div>}
       </SectionCard>
 
       <VideoLinkDialog businessId={active.id} open={videoOpen} onOpenChange={setVideoOpen} onAdded={refresh} />
