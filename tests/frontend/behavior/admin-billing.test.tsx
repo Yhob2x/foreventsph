@@ -13,8 +13,8 @@ vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<
 vi.mock('@/lib/admin/billing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/billing')>()),
   getPlans: vi.fn(), updatePlan: vi.fn(), updateBillingSettings: vi.fn(),
-  listPayments: vi.fn(), confirmPayment: vi.fn(), rejectPayment: vi.fn(), refundPayment: vi.fn(),
-  listSubscriptions: vi.fn(), extendSubscription: vi.fn(), endSubscription: vi.fn(), grantSubscription: vi.fn(),
+  listPayments: vi.fn(), confirmPayment: vi.fn(), rejectPayment: vi.fn(), refundPayment: vi.fn(), getPaymentSummary: vi.fn(),
+  listSubscriptions: vi.fn(), extendSubscription: vi.fn(), endSubscription: vi.fn(), grantSubscription: vi.fn(), changeSubscription: vi.fn(),
   listFeatured: vi.fn(), createFeatured: vi.fn(), endFeatured: vi.fn(),
 }))
 vi.mock('@/lib/admin/messages-api', () => ({ searchSuppliers: vi.fn().mockResolvedValue([{ id: '01jsupp0000000000000000001', slug: 'bloom-studio', name: 'Bloom Studio' }]) }))
@@ -38,7 +38,7 @@ const catalogue: billing.PlanCatalogue = {
 const shop = { name: 'Bloom Studio', slug: 'bloom-studio', id: '01jsupp0000000000000000001' }
 const payment = (id: string, status: billing.AdminPayment['status']): billing.AdminPayment => ({
   id, plan: { code: 'pro', name: 'Pro' }, billing_interval: 'monthly', amount: '199.00', status, method: 'gcash_manual', payer_reference: 'GC-12345',
-  period_start: null, period_end: null, reject_reason: null, refunded_amount: '0.00', refund_reason: null, created_at: '2026-12-20T02:00:00Z', confirmed_at: null, supplier: shop, same_reference: [],
+  period_start: null, period_end: null, reject_reason: null, refunded_amount: '0.00', refund_reason: null, created_at: '2026-12-20T02:00:00Z', confirmed_at: null, supplier: shop, same_reference: [], take_back_ends_at: null,
 })
 const subscription: billing.AdminSubscription = {
   id: '01jsub00000000000000000001', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'monthly', price_amount: '199.00',
@@ -55,6 +55,7 @@ beforeEach(() => {
   api.listPayments.mockResolvedValue(page([payment('01jpay00000000000000000001', 'pending'), payment('01jpay00000000000000000002', 'confirmed')]))
   api.listSubscriptions.mockResolvedValue(page([subscription]))
   api.listFeatured.mockResolvedValue([])
+  api.getPaymentSummary.mockResolvedValue([])
 })
 
 describe('admin plans', () => {
@@ -145,6 +146,17 @@ describe('admin plans', () => {
     await user.type(box, 'GCash 0917 000 0000')
     await user.click(screen.getByRole('button', { name: 'Save payments setup' }))
     expect(api.updateBillingSettings).toHaveBeenCalledWith({ payment_instructions: 'GCash 0917 000 0000', subscription_grace_days: 7 })
+  })
+
+  it('shows a starting text for the instructions without ever saving it', async () => {
+    const user = userEvent.setup()
+    api.updateBillingSettings.mockResolvedValue(catalogue)
+    renderRoute('/admin/plans')
+    const box = await screen.findByLabelText('Payment instructions')
+    expect(box).toHaveAttribute('placeholder', expect.stringContaining('Send the exact amount shown to [business name].\nGCash: [number]'))
+    expect(box).toHaveAttribute('placeholder', expect.stringContaining('Need an invoice? [how to ask]'))
+    await user.click(screen.getByRole('button', { name: 'Save payments setup' }))
+    expect(api.updateBillingSettings).toHaveBeenCalledWith({ payment_instructions: '', subscription_grace_days: 7 })
   })
 })
 
@@ -259,7 +271,7 @@ describe('admin payments', () => {
     await waitFor(() => expect(api.refundPayment).toHaveBeenCalledTimes(2))
 
     const [first, second] = api.refundPayment.mock.calls
-    expect(first[1]).toEqual({ amount: '100', reason: 'Paid twice by mistake.', idempotency_key: expect.any(String) })
+    expect(first[1]).toEqual({ amount: '100', reason: 'Paid twice by mistake.', idempotency_key: expect.any(String), take_back: false })
     expect(second[1].idempotency_key).toBe(first[1].idempotency_key)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
@@ -272,7 +284,92 @@ describe('admin payments', () => {
   })
 })
 
+describe('taking time back with a refund (WP-4.7)', () => {
+  const openRefund = async (takeBackEndsAt: string | null) => {
+    const user = userEvent.setup()
+    api.listPayments.mockResolvedValue(page([{ ...payment('01jpay00000000000000000002', 'confirmed'), take_back_ends_at: takeBackEndsAt }]))
+    api.refundPayment.mockResolvedValue(payment('01jpay00000000000000000002', 'refunded'))
+    renderRoute('/admin/payments')
+    await user.click(await screen.findByRole('button', { name: 'Refund payment from Bloom Studio' }))
+    return { user, dialog: await screen.findByRole('dialog', { name: 'Refund payment' }) }
+  }
+  const box = (dialog: HTMLElement) => within(dialog).queryByRole('checkbox', { name: 'Take back the time it paid for' })
+
+  it('offers it ticked for the full amount, and says when the plan then ends', async () => {
+    const { user, dialog } = await openRefund('2099-05-01T09:30:00+00:00')
+    expect(box(dialog)).toBeChecked()
+    expect(box(dialog)).toHaveAccessibleDescription('The plan then ends on 1 May 2099.')
+    await user.type(within(dialog).getByLabelText('Reason'), 'Supplier asked')
+    await user.click(within(dialog).getByRole('button', { name: 'Record refund' }))
+    expect(api.refundPayment).toHaveBeenCalledWith('01jpay00000000000000000002', { amount: '199', reason: 'Supplier asked', idempotency_key: expect.any(String), take_back: true })
+  })
+
+  it('says the plan ends today when nothing is left, and sends false once unticked', async () => {
+    const { user, dialog } = await openRefund('2020-05-01T09:30:00+00:00')
+    expect(box(dialog)).toHaveAccessibleDescription('The plan ends today.')
+    await user.click(box(dialog)!)
+    await user.type(within(dialog).getByLabelText('Reason'), 'Supplier asked')
+    await user.click(within(dialog).getByRole('button', { name: 'Record refund' }))
+    expect(api.refundPayment.mock.calls[0][1].take_back).toBe(false)
+  })
+
+  it('takes no time back for a smaller amount', async () => {
+    const { user, dialog } = await openRefund('2099-05-01T09:30:00+00:00')
+    const amount = within(dialog).getByLabelText(/Amount/)
+    await user.clear(amount)
+    await user.type(amount, '100')
+    expect(box(dialog)).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Reason'), 'Supplier asked')
+    await user.click(within(dialog).getByRole('button', { name: 'Record refund' }))
+    expect(api.refundPayment.mock.calls[0][1]).toMatchObject({ amount: '100', take_back: false })
+  })
+
+  it('does not offer it when the time cannot be taken back', async () => {
+    const { dialog } = await openRefund(null)
+    expect(box(dialog)).not.toBeInTheDocument()
+    expect(dialog).toHaveTextContent('A refund does not end the plan; use End now for that.')
+  })
+})
+
+describe('income per month (WP-4.7)', () => {
+  it('lists paid, refunded and total, and loads again after a refund', async () => {
+    api.getPaymentSummary.mockResolvedValue([{ month: '2029-06', paid: '0.00', refunded: '399.00', total: '-399.00' }, { month: '2029-05', paid: '798.00', refunded: '0.00', total: '798.00' }])
+    renderRoute('/admin/payments')
+    const table = await screen.findByRole('table', { name: 'Income per month' })
+    expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['June 2029₱0₱399-₱399', 'May 2029₱798₱0₱798'])
+    expect(screen.getByText('Plan payments only. Not a tax document.')).toBeInTheDocument()
+
+    const user = userEvent.setup()
+    api.confirmPayment.mockResolvedValue(payment('01jpay00000000000000000001', 'confirmed'))
+    await user.click(screen.getByRole('button', { name: 'Confirm payment from Bloom Studio' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm payment' }))
+    await waitFor(() => expect(api.getPaymentSummary).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows its own error with a retry and leaves the payments usable', async () => {
+    api.getPaymentSummary.mockRejectedValueOnce(new ApiError({ message: 'Income failed.', status: 500, code: 'SERVER_ERROR' }))
+    renderRoute('/admin/payments')
+    const section = (await screen.findByRole('heading', { name: 'Income per month' })).closest('section')!
+    expect(await within(section).findByText('Income failed.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm payment from Bloom Studio' })).toBeEnabled()
+    api.getPaymentSummary.mockResolvedValue([{ month: '2029-05', paid: '798.00', refunded: '0.00', total: '798.00' }])
+    await userEvent.setup().click(within(section).getByRole('button', { name: /try again|retry/i }))
+    expect(await within(section).findByRole('table')).toBeInTheDocument()
+  })
+})
+
 describe('admin subscriptions', () => {
+  it('offers a change only to another active plan: none for Pro, Pro for a business still on Premium', async () => {
+    const premium = { ...catalogue.plans[1], code: 'premium', name: 'Premium', is_active: false }
+    api.getPlans.mockResolvedValue({ ...catalogue, plans: [...catalogue.plans, premium] })
+    api.listSubscriptions.mockResolvedValue(page([subscription, { ...subscription, id: '01jsub00000000000000000002', plan: { code: 'premium', name: 'Premium' }, supplier: { ...shop, name: 'Second Studio' } }]))
+    renderRoute('/admin/payments')
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Change plan of Second Studio' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Change plan' })
+    expect(within(dialog).getAllByRole('option').map((option) => option.textContent)).toEqual(['Pro'])
+    expect(screen.queryByRole('button', { name: 'Change plan of Bloom Studio', hidden: true })).not.toBeInTheDocument()
+  })
+
   it('lists ended plans on request, without actions on them', async () => {
     const user = userEvent.setup()
     renderRoute('/admin/payments')

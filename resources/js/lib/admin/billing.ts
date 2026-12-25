@@ -34,7 +34,10 @@ const paymentSchema = z.object({
   notes: z.string().nullable().optional(),
   // Only in the list: other payments with the same method and reference, a possible double claim.
   same_reference: z.array(z.object({ supplier: z.string(), status: z.enum(['pending', 'confirmed', 'refunded', 'partially_refunded']), created_at: z.string() })).default([]),
+  /** When the plan ends if a full refund takes the time back; null when it cannot. */
+  take_back_ends_at: z.string().nullable(),
 })
+const incomeSchema = z.object({ month: z.string(), paid: money, refunded: money, total: money })
 const subscriptionSchema = z.object({
   id: z.string(), plan: planRef, status: z.enum(['pending_payment', 'active', 'past_due', 'cancelled', 'expired']),
   billing_interval: z.enum(['monthly', 'annual']), price_amount: money.nullable(),
@@ -85,8 +88,12 @@ export const listPayments = (status: PaymentFilter, q = '', page = 1) => send(ap
 export const confirmPayment = (paymentId: string, note: string) => send(api.post(`/admin/payments/${id(paymentId)}/confirm`, { note: note || null }), one(paymentSchema))
 export const rejectPayment = (paymentId: string, reason: string) => send(api.post(`/admin/payments/${id(paymentId)}/reject`, { reason }), one(paymentSchema))
 /** `idempotency_key` comes from the open refund dialog, so a retry after a lost response is recorded once. */
-export const refundPayment = (paymentId: string, input: { amount: string; reason: string; idempotency_key: string }) =>
+export const refundPayment = (paymentId: string, input: { amount: string; reason: string; idempotency_key: string; take_back: boolean }) =>
   send(api.post(`/admin/payments/${id(paymentId)}/refund`, input), one(paymentSchema))
+
+/** Under the payments key, so confirming and refunding refresh it. */
+export const adminIncomeKey = [...adminPaymentsKey, 'summary'] as const
+export const getPaymentSummary = () => send(api.get('/admin/payments/summary'), one(z.array(incomeSchema)))
 
 export type SubscriptionFilter = 'current' | 'all'
 export const listSubscriptions = (status: SubscriptionFilter, q = '', page = 1) =>

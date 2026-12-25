@@ -181,6 +181,12 @@ function PlanCard({ plan, features, open, onToggle, onSaved }: PlanCardProps) {
   )
 }
 
+/** Only a hint in the empty field: the owner writes the real details, and an untouched field stays empty. */
+const INSTRUCTIONS_START = `Send the exact amount shown to [business name].
+GCash: [number] · Bank: [bank, account name, account number]
+Then enter the reference number here. We check payments within one working day and tell you in foreventsPh.
+Need an invoice? [how to ask]`
+
 function PaymentsSetup({ settings, onSaved }: { settings: PlanCatalogue['settings']; onSaved: (data: PlanCatalogue) => void }) {
   const [instructions, setInstructions] = useState(settings.payment_instructions ?? '')
   const [grace, setGrace] = useState(String(settings.subscription_grace_days))
@@ -195,7 +201,7 @@ function PaymentsSetup({ settings, onSaved }: { settings: PlanCatalogue['setting
         <div className={field}>
           <label htmlFor="payment-instructions" className="font-medium">Payment instructions</label>
           <span id="instructions-hint" className="text-muted-foreground">Your GCash or bank details. Suppliers cannot pay without them.</span>
-          <textarea id="payment-instructions" value={instructions} maxLength={2000} rows={4} aria-describedby="instructions-hint" onChange={(event) => setInstructions(event.target.value)} className={textareaClass} />
+          <textarea id="payment-instructions" value={instructions} maxLength={2000} rows={6} placeholder={INSTRUCTIONS_START} aria-describedby="instructions-hint" onChange={(event) => setInstructions(event.target.value)} className={textareaClass} />
         </div>
         <label className={`${field} sm:w-52`}>
           <span className="font-medium">Grace days after a missed renewal</span>

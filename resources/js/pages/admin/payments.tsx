@@ -21,7 +21,7 @@ import { publicationReviewUrl } from '@/lib/admin/review-api'
 import { toApiError, type ApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
 import {
-  adminPaymentsKey, adminPlansKey, adminSubscriptionsKey, changeSubscription, confirmPayment, endSubscription, extendSubscription, getPlans, grantSubscription,
+  adminIncomeKey, adminPaymentsKey, adminPlansKey, adminSubscriptionsKey, changeSubscription, confirmPayment, endSubscription, extendSubscription, getPaymentSummary, getPlans, grantSubscription,
   listPayments, listSubscriptions, METHOD_LABEL, peso, refundPayment, rejectPayment, type AdminPayment, type AdminSubscription, type PaymentFilter, type SubscriptionFilter,
 } from '@/lib/admin/billing'
 import { useListParams } from '@/lib/admin/use-list-params'
@@ -53,18 +53,22 @@ const business = (id: string, name: string) => <a href={publicationReviewUrl(id)
 
 type FieldsProps = {
   title: string; description: ReactNode; fieldLabel: string; min?: number; max?: number; step?: string; /** Choices instead of a number. */ options?: { value: string; label: string }[]; initial: string; confirmLabel: string
-  destructive?: boolean; pending: boolean; error: ApiError | null; onConfirm: (value: string, reason: string) => void; onClose: () => void
+  destructive?: boolean; pending: boolean; error: ApiError | null; onConfirm: (value: string, reason: string, ticked: boolean) => void; onClose: () => void
+  /** A box under the value, ticked at first. Shown, and counted as ticked, only for the values it applies to. */
+  tick?: { label: string; hint: string; applies: (value: string) => boolean }
 }
 
 /** A number or a choice, and a reason, all required (refund amount, extra days, another plan). */
-function FieldsForm({ title, description, fieldLabel, min = 0, max = Infinity, step, options, initial, confirmLabel, destructive, pending, error, onConfirm, onClose }: FieldsProps) {
+function FieldsForm({ title, description, fieldLabel, min = 0, max = Infinity, step, options, initial, confirmLabel, destructive, pending, error, onConfirm, onClose, tick }: FieldsProps) {
   const id = useId()
   const [value, setValue] = useState(initial)
   const [reason, setReason] = useState('')
+  const [ticked, setTicked] = useState(true)
+  const tickable = !!tick?.applies(value)
   const missing = reason.trim().length < MIN_REASON || value === '' || (!options && (Number(value) < min || Number(value) > max))
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!missing) onConfirm(value, reason.trim())
+    if (!missing) onConfirm(value, reason.trim(), tickable && ticked)
   }
   return (
     <form onSubmit={submit} className="grid gap-4">
@@ -82,6 +86,15 @@ function FieldsForm({ title, description, fieldLabel, min = 0, max = Infinity, s
           <Input id={`${id}-n`} type="number" inputMode="decimal" min={min} max={max} step={step} required value={value} onChange={(event) => setValue(event.target.value)} />
         )}
       </div>
+      {tick && tickable && (
+        <div className="text-sm">
+          <label className="flex min-h-11 items-center gap-3 font-medium">
+            <input type="checkbox" checked={ticked} onChange={(event) => setTicked(event.target.checked)} aria-describedby={`${id}-tick`} className="size-5 accent-primary" />
+            {tick.label}
+          </label>
+          <p id={`${id}-tick`} className="text-muted-foreground">{tick.hint}</p>
+        </div>
+      )}
       <div className="grid gap-1.5 text-sm">
         <label htmlFor={`${id}-r`} className="font-medium">Reason</label>
         <textarea id={`${id}-r`} value={reason} onChange={(event) => setReason(event.target.value)} aria-describedby={`${id}-hint`} required minLength={MIN_REASON} maxLength={255} rows={3} className={textareaClass} />
@@ -116,10 +129,10 @@ function PaymentsSection({ canAdjust }: SectionProps) {
   const query = useQuery({ queryKey: [...adminPaymentsKey, status, q, page], queryFn: () => listPayments(status, q, page), placeholderData: keepPreviousData })
   const [open, setOpen] = useState<PaymentAction | null>(null)
   const act = useMutation({
-    mutationFn: ({ target, text, amount }: { target: PaymentAction; text: string; amount?: string }) =>
+    mutationFn: ({ target, text, amount, takeBack = false }: { target: PaymentAction; text: string; amount?: string; takeBack?: boolean }) =>
       target.action === 'confirm' ? confirmPayment(target.payment.id, text)
         : target.action === 'reject' ? rejectPayment(target.payment.id, text)
-          : refundPayment(target.payment.id, { amount: amount ?? '', reason: text, idempotency_key: target.key }),
+          : refundPayment(target.payment.id, { amount: amount ?? '', reason: text, idempotency_key: target.key, take_back: takeBack }),
     onSuccess: (payment, { target }) => {
       setOpen(null)
       toast(`${target.action === 'confirm' ? 'Confirmed' : target.action === 'reject' ? 'Rejected' : 'Refunded'} the ${payment.plan.name} payment from ${payment.supplier.name}.`)
@@ -129,10 +142,13 @@ function PaymentsSection({ canAdjust }: SectionProps) {
       void client.invalidateQueries({ queryKey: adminSubscriptionsKey })
     },
   })
+  const [openedAt, setOpenedAt] = useState(0)
   const start = (target: PaymentAction) => {
     act.reset()
     setOpen(target)
+    setOpenedAt(Date.now())
   }
+  const takeBackEnds = open?.payment.take_back_ends_at
   const who = open && <span className="mb-1 block font-medium text-foreground">{open.payment.supplier.name} · {open.payment.plan.name} · {peso(open.payment.amount)}</span>
 
   return (
@@ -210,7 +226,7 @@ function PaymentsSection({ canAdjust }: SectionProps) {
         key={open?.action === 'refund' ? open.key : 'none'}
         open={open?.action === 'refund'}
         title="Refund payment"
-        description={<>{who}Send the money back first, then record it here. The supplier is told. A refund does not end the plan; use End now for that.</>}
+        description={<>{who}Send the money back first, then record it here. The supplier is told. {takeBackEnds ? 'The plan stays as it is unless you take the time back.' : 'A refund does not end the plan; use End now for that.'}</>}
         fieldLabel={open ? `Amount (₱, at most ${peso(remaining(open.payment))})` : 'Amount'}
         min={0.01}
         max={open ? Number(remaining(open.payment)) : 0}
@@ -220,7 +236,12 @@ function PaymentsSection({ canAdjust }: SectionProps) {
         destructive
         pending={act.isPending}
         error={act.isError ? withFieldMessage(act.error) : null}
-        onConfirm={(amount, text) => open && act.mutate({ target: open, text, amount })}
+        tick={open && takeBackEnds ? {
+          label: 'Take back the time it paid for',
+          hint: Date.parse(takeBackEnds) > openedAt ? `The plan then ends on ${formatDate(takeBackEnds)}.` : 'The plan ends today.',
+          applies: (amount) => cents(amount) === cents(remaining(open.payment)),
+        } : undefined}
+        onConfirm={(amount, text, takeBack) => open && act.mutate({ target: open, text, amount, takeBack })}
         onClose={() => setOpen(null)}
       />
     </section>
@@ -393,6 +414,36 @@ function SubscriptionsSection({ canAdjust }: SectionProps) {
   )
 }
 
+const INCOME_COLUMNS = [{ label: 'Month' }, { label: 'Paid', align: 'right' as const }, { label: 'Refunded', align: 'right' as const }, { label: 'Total', align: 'right' as const }]
+const monthName = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/** Confirmed payments minus refunds per Manila month (WP-4.7). */
+function IncomeSection() {
+  const query = useQuery({ queryKey: adminIncomeKey, queryFn: getPaymentSummary })
+  return (
+    <section aria-labelledby="income-heading" className="grid grid-cols-1 gap-4">
+      <div>
+        <h2 id="income-heading" className="text-lg font-semibold">Income per month</h2>
+        <p className="text-sm text-muted-foreground">Plan payments only. Not a tax document.</p>
+      </div>
+      {query.isPending && <SkeletonTable label="Loading income…" columns={INCOME_COLUMNS} rows={3} />}
+      {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
+      {query.data && query.data.length > 0 && (
+        <DataTable caption="Income per month" columns={INCOME_COLUMNS}>
+          {query.data.map(({ month, paid, refunded, total }) => (
+            <Row key={month}>
+              <RowHeader>{monthName.format(new Date(`${month}-01T00:00:00Z`))}</RowHeader>
+              <Cell label="Paid" align="right">{peso(paid)}</Cell>
+              <Cell label="Refunded" align="right">{peso(refunded)}</Cell>
+              <Cell label="Total" align="right">{peso(total)}</Cell>
+            </Row>
+          ))}
+        </DataTable>
+      )}
+    </section>
+  )
+}
+
 /** Manual payments (WP-4.2, OD-06) and current subscriptions. Every action is audited. */
 export function AdminPaymentsPage() {
   usePageTitle('Payments')
@@ -404,7 +455,10 @@ export function AdminPaymentsPage() {
       actions={canAdjust && <Button size="lg" variant="outline" onClick={() => setGiving(true)}>Give a plan</Button>}
     >
       <PaymentsSection canAdjust={canAdjust} />
-      <SubscriptionsSection canAdjust={canAdjust} />
+      <div className="grid grid-cols-1 gap-8">
+        <SubscriptionsSection canAdjust={canAdjust} />
+        <IncomeSection />
+      </div>
       <Dialog open={giving} onOpenChange={setGiving}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"><GrantForm onDone={() => setGiving(false)} /></DialogContent>
       </Dialog>
