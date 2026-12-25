@@ -55,24 +55,7 @@ class ProposalService
             $this->assertValidity($data['valid_until'], $request);
             $photos = $this->ownPhotos($supplier, $data['photos'] ?? []);
 
-            $items = [];
-            $total = 0;
-            foreach (array_values($data['items']) as $i => $item) {
-                $quantity = self::hundredths((string) $item['quantity']);
-                $price = self::hundredths((string) $item['unit_price']);
-                $line = intdiv($quantity * $price + 50, 100); // half-up to whole centavos
-                $total += $line;
-                $items[] = [
-                    'description' => $item['description'],
-                    'quantity' => self::decimal($quantity),
-                    'unit_price' => self::decimal($price),
-                    'line_total' => self::decimal($line),
-                    'sort_order' => $i,
-                ];
-            }
-            if ($total > self::MAX_TOTAL_CENTS) {
-                throw ValidationException::withMessages(['items' => 'The total is too large.']);
-            }
+            [$items, $total] = self::priced($data['items'], 'items');
 
             $isNew = $proposal === null;
             $proposal ??= (new SupplierProposal)->forceFill([
@@ -89,7 +72,7 @@ class ProposalService
                 'availability' => $data['availability'] ?? null,
                 'valid_until' => $data['valid_until'],
                 'terms_note' => $data['terms_note'] ?? null,
-                'total_amount' => self::decimal($total),
+                'total_amount' => $total,
             ])->save();
             $proposal->items()->delete();
             $proposal->items()->createMany($items);
@@ -312,6 +295,36 @@ class ProposalService
     }
 
     /** "12.5" → 1250. Input is validated as a non-negative number with at most 2 decimals. */
+    /**
+     * Lines with their totals, and the sum: whole centavos, each line rounded half-up (BR-183). Quotations use it too.
+     *
+     * @param  array<int, array{description: string, quantity: int|float|string, unit_price: int|float|string}>  $lines
+     * @return array{0: list<array{description: string, quantity: string, unit_price: string, line_total: string, sort_order: int}>, 1: string}
+     */
+    public static function priced(array $lines, string $field): array
+    {
+        $items = [];
+        $total = 0;
+        foreach (array_values($lines) as $i => $item) {
+            $quantity = self::hundredths((string) $item['quantity']);
+            $price = self::hundredths((string) $item['unit_price']);
+            $line = intdiv($quantity * $price + 50, 100);
+            $total += $line;
+            $items[] = [
+                'description' => $item['description'],
+                'quantity' => self::decimal($quantity),
+                'unit_price' => self::decimal($price),
+                'line_total' => self::decimal($line),
+                'sort_order' => $i,
+            ];
+        }
+        if ($total > self::MAX_TOTAL_CENTS) {
+            throw ValidationException::withMessages([$field => 'The total is too large.']);
+        }
+
+        return [$items, self::decimal($total)];
+    }
+
     private static function hundredths(string $value): int
     {
         [$whole, $fraction] = array_pad(explode('.', ltrim($value, '+'), 2), 2, '');

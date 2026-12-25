@@ -61,9 +61,9 @@ class ApiException extends RuntimeException
     }
 
     /** A premium promo template needs a plan with `promo.premium_templates` (WP-2.15). */
-    public static function premiumRequired(): self
+    public static function premiumRequired(string $message = 'This is a premium template. You can preview it, but saving and downloading need premium access.'): self
     {
-        return new self(403, 'PREMIUM_REQUIRED', 'This is a premium template. You can preview it, but saving and downloading need premium access.');
+        return new self(403, 'PREMIUM_REQUIRED', $message);
     }
 
     /** An editor changed something only the owner may change; the message says what. */

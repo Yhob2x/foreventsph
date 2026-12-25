@@ -183,6 +183,27 @@ final class CardCanvas
         return ['lines' => $lines, 'size' => $size];
     }
 
+    /** The whole text at one size over as many lines as it needs; a word wider than the line is split. @return list<string> */
+    public function lines(string $text, float $width, float $size, CardFont $font): array
+    {
+        $words = [];
+        foreach (explode(' ', $text) as $word) {
+            while (mb_strlen($word) > 1 && $this->width($word, $size, $font) > $width) {
+                // The longest start that fits, found by halving: measuring is slow.
+                [$length, $tooLong] = [1, mb_strlen($word)];
+                while ($tooLong - $length > 1) {
+                    $middle = intdiv($length + $tooLong, 2);
+                    $this->width(mb_substr($word, 0, $middle), $size, $font) > $width ? $tooLong = $middle : $length = $middle;
+                }
+                $words[] = mb_substr($word, 0, $length);
+                $word = mb_substr($word, $length);
+            }
+            $words[] = $word;
+        }
+
+        return $this->wrap($words, $width, $size, $font);
+    }
+
     /** The text in slanted rows over the whole picture, light with a dark edge so it shows on any background. */
     public function watermark(string $text): void
     {

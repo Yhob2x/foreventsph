@@ -26,7 +26,8 @@ class FairBillingApiTest extends TestCase
 
     private const PRO = [
         'analytics.level' => 'advanced', 'catalog.max_photos' => '60', 'featured.eligible' => 'true', 'leads.matching' => 'true',
-        'portfolio.max_photos' => '60', 'promo.premium_templates' => 'true', 'service_areas.max' => 'unlimited', 'team.max_members' => '5',
+        'portfolio.max_photos' => '60', 'promo.premium_templates' => 'true',
+        'quotations.branded' => 'true', 'replies.saved' => 'true', 'service_areas.max' => 'unlimited', 'team.max_members' => '5',
     ];
 
     private const OLD_PRO = [

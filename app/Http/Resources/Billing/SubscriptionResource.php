@@ -22,6 +22,7 @@ class SubscriptionResource extends JsonResource
             'grace_ends_at' => $this->grace_ends_at?->toIso8601String(),
             'cancel_at_period_end' => $this->cancel_at_period_end,
             'granted' => $this->isGranted(),
+            'trial' => $this->isTrial(),
             'ended_at' => ($this->expired_at ?? $this->cancelled_at)?->toIso8601String(),
             // Admin lists only (loaded there).
             'supplier' => $this->whenLoaded('supplier', fn () => ['name' => $this->supplier->name, 'slug' => $this->supplier->slug, 'id' => $this->supplier->ulid]),

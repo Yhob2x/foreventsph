@@ -78,7 +78,9 @@ use App\Http\Controllers\Api\Supplier\PortfolioController;
 use App\Http\Controllers\Api\Supplier\PromoDesignController;
 use App\Http\Controllers\Api\Supplier\PromoTemplateController;
 use App\Http\Controllers\Api\Supplier\ProposalController;
+use App\Http\Controllers\Api\Supplier\QuotationController;
 use App\Http\Controllers\Api\Supplier\RecognitionController;
+use App\Http\Controllers\Api\Supplier\SavedReplyController;
 use App\Http\Controllers\Api\Supplier\ServiceController;
 use App\Http\Controllers\Api\Supplier\StatsController;
 use App\Http\Controllers\Api\Supplier\SupplierRankingController;
@@ -289,6 +291,8 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/billing', [BillingController::class, 'show'])->name('billing.show');
                 Route::post('/{supplier:ulid}/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
                 Route::post('/{supplier:ulid}/billing/payments/{payment}/withdraw', [BillingController::class, 'withdraw'])->name('billing.withdraw');
+                Route::post('/{supplier:ulid}/billing/trial', [BillingController::class, 'trial'])->middleware('throttle:10,1')->name('billing.trial');
+                Route::post('/{supplier:ulid}/billing/pro-window', [BillingController::class, 'proWindow'])->name('billing.pro-window');
                 Route::post('/{supplier:ulid}/billing/cancel', [BillingController::class, 'cancel'])->name('billing.cancel');
                 Route::post('/{supplier:ulid}/billing/resume', [BillingController::class, 'resume'])->name('billing.resume');
                 Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
@@ -324,6 +328,23 @@ Route::prefix('v1')
                     Route::delete('/designs/{design}', [PromoDesignController::class, 'destroy'])->name('designs.destroy');
                     Route::get('/designs/{design}/preview', [PromoDesignController::class, 'preview'])->withoutMiddleware('throttle:api')->middleware('throttle:promo-images')->name('designs.preview');
                     Route::post('/designs/{design}/export', [PromoDesignController::class, 'export'])->middleware('throttle:promo-renders')->name('designs.export');
+                });
+                // Saved replies and quotations (WP-4.8): the plan is checked on the server.
+                Route::prefix('/{supplier:ulid}/replies')->name('replies.')->group(function () {
+                    Route::get('/', [SavedReplyController::class, 'index'])->name('index');
+                    Route::post('/', [SavedReplyController::class, 'store'])->name('store');
+                    Route::patch('/{reply}', [SavedReplyController::class, 'update'])->name('update');
+                    Route::delete('/{reply}', [SavedReplyController::class, 'destroy'])->name('destroy');
+                });
+                Route::prefix('/{supplier:ulid}/quotations')->name('quotations.')->group(function () {
+                    Route::get('/', [QuotationController::class, 'index'])->name('index');
+                    Route::get('/start', [QuotationController::class, 'start'])->name('start');
+                    Route::post('/', [QuotationController::class, 'store'])->name('store');
+                    Route::post('/preview', [QuotationController::class, 'draft'])->middleware('throttle:promo-renders')->name('draft');
+                    Route::patch('/{quotation}', [QuotationController::class, 'update'])->name('update');
+                    Route::delete('/{quotation}', [QuotationController::class, 'destroy'])->name('destroy');
+                    Route::get('/{quotation}/preview', [QuotationController::class, 'preview'])->withoutMiddleware('throttle:api')->middleware('throttle:promo-images')->name('preview');
+                    Route::post('/{quotation}/export', [QuotationController::class, 'export'])->middleware('throttle:promo-renders')->name('export');
                 });
                 Route::get('/{supplier:ulid}/services', [ServiceController::class, 'index'])->name('services.index');
                 Route::post('/{supplier:ulid}/services', [ServiceController::class, 'store'])->name('services.store');

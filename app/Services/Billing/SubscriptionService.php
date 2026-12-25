@@ -22,6 +22,7 @@ use App\Services\Promo\PromoStudioService;
 use App\Services\Suppliers\PortfolioService;
 use App\Support\Audit\AuditLogger;
 use Carbon\CarbonInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -34,6 +35,8 @@ class SubscriptionService
     public const INSTRUCTIONS_KEY = 'payment_instructions';
 
     public const GRACE_KEY = 'subscription_grace_days';
+
+    public const TRIAL_KEY = 'subscription_trial_days';
 
     private const BACK_ON_FREE = 'Your business is back on the Free plan. Nothing is deleted: photos and service areas over its limits are hidden.';
 
@@ -52,6 +55,58 @@ class SubscriptionService
     public static function graceDays(): int
     {
         return max(0, (int) PlatformSetting::valueOf(self::GRACE_KEY, 7));
+    }
+
+    public static function trialDays(): int
+    {
+        return max(1, (int) PlatformSetting::valueOf(self::TRIAL_KEY, 14));
+    }
+
+    /** The paid plan suppliers can choose now, or null while none is on sale or payments are closed. */
+    public static function offeredPlan(): ?SubscriptionPlan
+    {
+        return self::paymentInstructions() === '' ? null
+            : SubscriptionPlan::query()->where('is_active', true)->where('is_public', true)->where('is_default', false)->orderBy('sort_order')->orderBy('id')->first();
+    }
+
+    /**
+     * The plan this owner can try with this business, or null: published, on Free, a plan on sale, and neither the
+     * business nor the owner had a trial (WP-4.8).
+     */
+    public static function trialPlan(Supplier $supplier, User $owner): ?SubscriptionPlan
+    {
+        return $supplier->status === SupplierStatus::Published && self::current($supplier) === null && ! self::hadTrial($supplier, $owner)
+            ? self::offeredPlan() : null;
+    }
+
+    private static function hadTrial(Supplier $supplier, User $owner): bool
+    {
+        return SupplierSubscription::query()->whereNotNull('trial_user_id')
+            ->where(fn ($q) => $q->where('supplier_id', $supplier->id)->orWhere('trial_user_id', $owner->id))->exists();
+    }
+
+    /** Pro for a while without payment (WP-4.8). It ends by itself on Free; a payment meanwhile is added after it (BR-233). */
+    public function startTrial(Supplier $supplier, User $owner): SupplierSubscription
+    {
+        $used = fn () => new ApiException(409, 'TRIAL_USED', 'You already used the free trial. You can choose a plan any time.');
+        try {
+            return DB::transaction(function () use ($supplier, $owner, $used) {
+                $locked = $this->lock($supplier);
+                if (self::hadTrial($locked, $owner)) {
+                    throw $used();
+                }
+                $plan = self::trialPlan($locked, $owner)
+                    ?? throw new ApiException(409, 'TRIAL_NOT_AVAILABLE', 'The free trial is for a published business on the Free plan, while paid plans are on sale.');
+                $trial = $this->give($locked, $plan, null, now()->addDays(self::trialDays()), $owner);
+                $this->audit->record('subscription.trial_started', $owner, $trial, changes: ['plan' => $plan->code, 'ends_at' => $trial->current_period_end->toIso8601String()]);
+                $this->planChanged($locked);
+                $this->promo->leadBack($locked);
+
+                return $trial;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw $used(); // The same owner started one for another business at the same moment.
+        }
     }
 
     public static function current(Supplier $supplier): ?SupplierSubscription
@@ -392,6 +447,7 @@ class SubscriptionService
                 'current_period_end' => $end,
                 'status' => $end->isFuture() ? SubscriptionStatus::Active : $subscription->status,
                 'grace_ends_at' => $end->isFuture() ? null : $subscription->grace_ends_at,
+                'trial_reminders' => 0,
             ])->save();
             $this->audit->record('subscription.extended', $admin, $subscription, reason: $reason, changes: ['days' => $days]);
             $this->planChanged($locked);
@@ -491,7 +547,7 @@ class SubscriptionService
         }
     }
 
-    private function give(Supplier $locked, SubscriptionPlan $plan, User $admin, CarbonInterface $until): SupplierSubscription
+    private function give(Supplier $locked, SubscriptionPlan $plan, ?User $admin, CarbonInterface $until, ?User $trialOf = null): SupplierSubscription
     {
         $now = now();
 
@@ -504,7 +560,8 @@ class SubscriptionService
             'started_at' => $now,
             'current_period_start' => $now,
             'current_period_end' => $until,
-            'granted_by_user_id' => $admin->id,
+            'granted_by_user_id' => $admin?->id,
+            'trial_user_id' => $trialOf?->id,
         ]);
     }
 
@@ -512,6 +569,7 @@ class SubscriptionService
     public function advance(?CarbonInterface $now = null): int
     {
         $now ??= now();
+        $this->remindTrials($now);
         $changed = 0;
         $due = SupplierSubscription::query()
             ->where(fn ($q) => $q->where('status', SubscriptionStatus::Active)->where('current_period_end', '<=', $now))
@@ -558,13 +616,34 @@ class SubscriptionService
                 }
                 $this->audit->record("subscription.{$subscription->status->value}", null, $subscription);
                 $this->planChanged($locked);
-                InAppNotice::toSupplier($locked, 'subscription_ended', 'Your plan ended', self::BACK_ON_FREE, 'plan');
+                InAppNotice::toSupplier($locked, 'subscription_ended', $subscription->isTrial() ? 'Your free trial ended' : 'Your plan ended', self::BACK_ON_FREE, 'plan');
 
                 return 1;
             });
         }
 
         return $changed;
+    }
+
+    /** Three days before a trial ends and on its last day, each once (WP-4.8). */
+    private function remindTrials(CarbonInterface $now): void
+    {
+        $soon = SupplierSubscription::query()->where('status', SubscriptionStatus::Active)->whereNotNull('trial_user_id')
+            ->where('trial_reminders', '<', 2)->where('current_period_end', '>', $now)->where('current_period_end', '<=', $now->copy()->addDays(3));
+        foreach ($soon->clone()->pluck('id') as $id) {
+            DB::transaction(function () use ($soon, $id, $now) {
+                $trial = $soon->clone()->whereKey($id)->lockForUpdate()->with(['plan', 'supplier'])->first();
+                // A late run skips the first notice instead of sending both at once.
+                $stage = $trial?->current_period_end <= $now->copy()->addDay() ? 2 : 1;
+                if ($trial === null || $trial->trial_reminders >= $stage || $trial->supplier->trashed()) {
+                    return;
+                }
+                $trial->forceFill(['trial_reminders' => $stage])->save();
+                $end = $trial->current_period_end->timezone('Asia/Manila');
+                InAppNotice::toSupplier($trial->supplier, 'trial_ending', "Your free trial of {$trial->plan->name} ends ".($stage === 2 ? 'soon' : 'in 3 days'),
+                    "It ends on {$end->format('F j, Y')} at {$end->format('g:i A')}. Then your business is on the Free plan. Nothing is deleted, and you lose no days if you pay before then.", 'plan');
+            });
+        }
     }
 
     private function closePendingSubscription(SubscriptionPayment $payment): void

@@ -17,11 +17,13 @@ use App\Models\PortfolioAlbum;
 use App\Models\PortfolioItem;
 use App\Models\PromoDesign;
 use App\Models\ProposalItem;
+use App\Models\SavedReply;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\SupplierInvite;
 use App\Models\SupplierPackage;
 use App\Models\SupplierProposal;
+use App\Models\SupplierQuotation;
 use App\Models\SupplierService;
 use App\Models\SupplierVerification;
 use App\Models\User;
@@ -50,6 +52,9 @@ class PurgeOldPersonalData extends Command
     /** Event plans their owner deleted, and invites nobody used: days until they are erased (WP-6.1). */
     public const DELETED_PLAN_DAYS = 30;
 
+    /** Saved quotations: months after their last change (WP-4.8). */
+    public const QUOTATION_MONTHS = 12;
+
     /** What a supplier reads in place of an erased name or message. */
     public const REMOVED = 'Removed';
 
@@ -64,6 +69,7 @@ class PurgeOldPersonalData extends Command
         $steps = [
             'inquiries' => [$this->dueInquiries(), $this->eraseInquiry(...)],
             'event_requests' => [$this->dueEventRequests(), $this->eraseEventRequest(...)],
+            'quotations' => [SupplierQuotation::query()->where('updated_at', '<=', now()->subMonthsNoOverflow(self::QUOTATION_MONTHS)), fn (SupplierQuotation $quotation): bool => (bool) $quotation->delete()],
             'deleted_businesses' => [$this->dueSuppliers(), $this->eraseSupplier(...)],
             'deleted_event_plans' => [$this->dueEventPlans(), fn (EventPlan $plan): bool => EventPlanDocumentService::erase(EventPlanDocumentService::folder($plan)) && $plan->forceDelete()], // files first: tried again when that fails
             'unused_plan_invites' => [EventPlanMember::query()->whereNull('user_id')->where('expires_at', '<=', now()->subDays(self::DELETED_PLAN_DAYS)), fn (EventPlanMember $invite): bool => (bool) $invite->delete()],
@@ -129,6 +135,7 @@ class PurgeOldPersonalData extends Command
         ])->save();
         // The rows stay: reply times and reports count them.
         InquiryMessage::withTrashed()->where('supplier_inquiry_id', $inquiry->id)->update(['sender_user_id' => null, 'body' => self::REMOVED]);
+        SupplierQuotation::forgetCustomer(SupplierQuotation::query()->where('supplier_inquiry_id', $inquiry->id));
 
         return true;
     }
@@ -150,6 +157,7 @@ class PurgeOldPersonalData extends Command
         $request->leadDistributions()->update(['contact_shared_by_user_id' => null]);
         $proposals = SupplierProposal::withTrashed()->where('event_request_id', $request->id);
         ProposalItem::query()->whereIn('supplier_proposal_id', $proposals->clone()->select('id'))->update(['description' => self::REMOVED]);
+        SupplierQuotation::forgetCustomer(SupplierQuotation::query()->whereIn('supplier_proposal_id', $proposals->clone()->select('id')));
         $proposals->update(['title' => 'Proposal', 'summary' => null, 'exclusions' => null, 'terms_note' => null, 'decline_reason' => null]);
         InquiryMessage::withTrashed()->whereIn('lead_distribution_id', $request->leadDistributions()->select('id'))->update(['sender_user_id' => null, 'body' => self::REMOVED]);
 
@@ -199,6 +207,8 @@ class PurgeOldPersonalData extends Command
         SupplierService::withTrashed()->where('supplier_id', $supplier->id)->forceDelete();
         SupplierVerification::query()->where('supplier_id', $supplier->id)->where('is_disputed', false)->update(['supplier_note' => null]);
         PromoDesign::query()->where('supplier_id', $supplier->id)->delete();
+        SavedReply::query()->where('supplier_id', $supplier->id)->delete();
+        SupplierQuotation::query()->where('supplier_id', $supplier->id)->delete();
         SupplierInvite::query()->where('supplier_id', $supplier->id)->delete();
         $supplier->forceFill([
             'tagline' => null, 'description' => null, 'address_line' => null, 'show_address' => false,

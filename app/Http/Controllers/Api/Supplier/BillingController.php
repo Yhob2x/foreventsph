@@ -6,6 +6,7 @@ use App\Enums\BillingInterval;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\SubscriptionStatus;
+use App\Enums\SupplierStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Billing\PaymentResource;
 use App\Http\Resources\Billing\SubscriptionResource;
@@ -16,6 +17,7 @@ use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -24,7 +26,7 @@ class BillingController extends Controller
 {
     public function __construct(private readonly SubscriptionService $billing) {}
 
-    public function show(Supplier $supplier, EntitlementService $entitlements): JsonResponse
+    public function show(Request $request, Supplier $supplier, EntitlementService $entitlements): JsonResponse
     {
         Gate::authorize('view', $supplier);
         $current = SubscriptionService::current($supplier);
@@ -49,6 +51,10 @@ class BillingController extends Controller
             'payment_instructions' => $instructions === '' ? null : $instructions,
             'payments' => $payments->map($resource)->values(),
             'can_manage' => $canManage,
+            // Only for the owner (WP-4.8): the free trial they can start, and whether the window about the paid plan may open by itself.
+            'trial_offer' => ($plan = $canManage ? SubscriptionService::trialPlan($supplier, $request->user()) : null) ? ['plan' => $plan->name, 'days' => SubscriptionService::trialDays()] : null,
+            'pro_window' => $canManage && $supplier->pro_window_shown_at === null && $supplier->status === SupplierStatus::Published && $currentPlan->is_default
+                && SubscriptionService::offeredPlan() !== null && $supplier->inquiries()->exists(),
         ]]);
     }
 
@@ -73,6 +79,22 @@ class BillingController extends Controller
         $model = SubscriptionPayment::query()->where('ulid', $payment)->where('supplier_id', $supplier->id)->firstOrFail();
 
         return new PaymentResource($this->billing->withdraw($supplier, $model, $request->user())->load('subscription.plan'));
+    }
+
+    public function trial(Request $request, Supplier $supplier): JsonResponse
+    {
+        Gate::authorize('billing', $supplier);
+
+        return (new SubscriptionResource($this->billing->startTrial($supplier, $request->user())->load('plan')))->response()->setStatusCode(201);
+    }
+
+    /** The window about the paid plan opened by itself: once per business is enough. */
+    public function proWindow(Supplier $supplier): Response
+    {
+        Gate::authorize('billing', $supplier);
+        Supplier::query()->whereKey($supplier->id)->whereNull('pro_window_shown_at')->toBase()->update(['pro_window_shown_at' => now()]);
+
+        return response()->noContent();
     }
 
     public function cancel(Request $request, Supplier $supplier): SubscriptionResource
@@ -101,6 +123,8 @@ class BillingController extends Controller
             'featured_eligible' => $bool('featured.eligible'),
             'premium_templates' => $bool('promo.premium_templates'),
             'leads_matching' => $bool('leads.matching'),
+            'saved_replies' => $bool('replies.saved'),
+            'quotations' => $bool('quotations.branded'),
         ];
         // A missing integer limit is left out, not shown as unlimited (null).
         $integers = [

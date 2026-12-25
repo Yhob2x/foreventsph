@@ -22,6 +22,8 @@ class SubscriptionCatalogueSeeder extends Seeder
         ['promo.premium_templates', 'Premium promo templates', 'boolean', null],
         ['catalog.max_photos', 'Catalog item photos', 'integer', null],
         ['team.max_members', 'Team members', 'integer', null],
+        ['replies.saved', 'Saved replies', 'boolean', null],
+        ['quotations.branded', 'Quotations with their logo', 'boolean', null],
     ];
 
     public const FREE_LIMITS = [
@@ -33,6 +35,8 @@ class SubscriptionCatalogueSeeder extends Seeder
         'promo.premium_templates' => 'false',
         'catalog.max_photos' => '10',
         'team.max_members' => '1',
+        'replies.saved' => 'false',
+        'quotations.branded' => 'false',
     ];
 
     /**
@@ -43,7 +47,7 @@ class SubscriptionCatalogueSeeder extends Seeder
         ['code' => 'pro', 'name' => 'Pro', 'price_monthly' => 399, 'price_annual' => 3990, 'sort_order' => 20, 'limits' => [
             'portfolio.max_photos' => '60', 'service_areas.max' => 'unlimited', 'analytics.level' => 'advanced',
             'featured.eligible' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
-            'catalog.max_photos' => '60', 'team.max_members' => '5',
+            'catalog.max_photos' => '60', 'team.max_members' => '5', 'replies.saved' => 'true', 'quotations.branded' => 'true',
         ]],
     ];
 

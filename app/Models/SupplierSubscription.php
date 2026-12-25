@@ -25,7 +25,7 @@ class SupplierSubscription extends Model
     public const CURRENT = [SubscriptionStatus::Active, SubscriptionStatus::PastDue];
 
     /** The database default, so a just-created plan answers false and not null. */
-    protected $attributes = ['cancel_at_period_end' => false];
+    protected $attributes = ['cancel_at_period_end' => false, 'trial_user_id' => null, 'trial_reminders' => 0];
 
     protected function casts(): array
     {
@@ -51,6 +51,12 @@ class SupplierSubscription extends Model
     public function isCurrent(): bool
     {
         return in_array($this->status, self::CURRENT, true);
+    }
+
+    /** A free trial (WP-4.8). It has no price, so it ends without grace like a given plan. */
+    public function isTrial(): bool
+    {
+        return $this->trial_user_id !== null;
     }
 
     public function isGranted(): bool

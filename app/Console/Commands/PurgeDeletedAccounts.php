@@ -16,6 +16,8 @@ use App\Models\ModerationAction;
 use App\Models\PortfolioItem;
 use App\Models\SupplierInquiry;
 use App\Models\SupplierInvite;
+use App\Models\SupplierProposal;
+use App\Models\SupplierQuotation;
 use App\Models\User;
 use App\Services\Moderation\ContentReportService;
 use App\Support\Audit\AuditLogger;
@@ -65,6 +67,8 @@ class PurgeDeletedAccounts extends Command
                         $leads = LeadDistribution::query()->select('id')->whereIn('event_request_id', EventRequest::withTrashed()->select('id')->where('customer_user_id', $user->id));
                         ContentReport::query()->whereNotIn('status', ContentReportService::UNRESOLVED)
                             ->whereIn('inquiry_message_id', InquiryMessage::withTrashed()->select('id')->whereIn('lead_distribution_id', $leads))->update(['inquiry_message_id' => null]);
+                        // Before the offers go: the link from a quotation to its offer is lost with them (WP-4.8).
+                        SupplierQuotation::forgetCustomer(SupplierQuotation::query()->whereIn('supplier_proposal_id', SupplierProposal::withTrashed()->select('id')->whereIn('lead_distribution_id', $leads)));
                         EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
                         // Event plans go with the account, published versions included (WP-6.1). Copies other people made are
                         // theirs and stay, without this person's name or the title they gave the original.

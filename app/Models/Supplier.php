@@ -398,6 +398,18 @@ class Supplier extends Model
         return $this->hasMany(SupplierSubscription::class);
     }
 
+    /** @return HasMany<SavedReply, $this> */
+    public function savedReplies(): HasMany
+    {
+        return $this->hasMany(SavedReply::class);
+    }
+
+    /** @return HasMany<SupplierQuotation, $this> */
+    public function quotations(): HasMany
+    {
+        return $this->hasMany(SupplierQuotation::class);
+    }
+
     /** Saved Promo Studio designs (WP-2.15). @return HasMany<PromoDesign, $this> */
     public function promoDesigns(): HasMany
     {
