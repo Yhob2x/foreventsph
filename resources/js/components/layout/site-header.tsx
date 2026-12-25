@@ -245,7 +245,7 @@ function SupplierAccount() {
         <Link href="/account/inquiries" className={menuItem}>My inquiries</Link>
         {me?.roles.includes('customer') && <Link href="/account/event-requests" className={menuItem}>Event requests</Link>}
         <Link href="/account/notifications" className={menuItem}>Notifications</Link>
-        <Link href="/account" className={menuItem}>Account settings</Link>
+        <Link href="/account#settings" className={menuItem}>Account settings</Link>
         <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
       </AccountMenu>
     </>
@@ -258,14 +258,17 @@ function CustomerAccount({ name }: { name: string }) {
     <>
     <NotificationBell />
     <AccountMenu signOutTo="/" trigger={name.charAt(0).toUpperCase()}>
-      <p className="truncate px-3 py-2 font-semibold">{name}</p>
+      <Link href="/account" className="block rounded-md px-3 py-2 hover:bg-muted">
+        <span className="block truncate font-semibold">{name}</span>
+        <span className="text-sm text-muted-foreground">Your account</span>
+      </Link>
       <hr className="my-2 border-border" />
       <Link href="/account/saved" className={menuItem}>Saved</Link>
       <Link href="/account/plans" className={menuItem}>My plans</Link>
       <Link href="/account/inquiries" className={menuItem}>Inquiries</Link>
       <Link href="/account/event-requests" className={menuItem}>Event requests</Link>
       <Link href="/account/notifications" className={menuItem}>Notifications</Link>
-      <Link href="/account" className={menuItem}>Account settings</Link>
+      <Link href="/account#settings" className={menuItem}>Account settings</Link>
       <Link href="/about" className={`${menuItem} lg:hidden`}>About foreventsPh</Link>
     </AccountMenu>
     </>
