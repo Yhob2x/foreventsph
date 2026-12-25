@@ -78,6 +78,12 @@ beforeEach(() => {
 })
 
 describe('Promo Studio library', () => {
+  it('says which rank opened the Pro templates', async () => {
+    server.getStudio.mockResolvedValue(studio(true, { unlocked_by_ranking: true }))
+    open()
+    expect(await screen.findByText(/^Unlocked by your ranking: all \d+ templates are open while you hold a top 3 rank in a list of 20 or more suppliers\. Designs you make stay yours\.$/)).toBeInTheDocument()
+  })
+
   it('groups templates and filters them by tier, category and search', async () => {
     const user = open()
     expect(await screen.findByText('Your Free plan includes 2 free templates. Pro templates, included with Pro, can be previewed.')).toBeInTheDocument()

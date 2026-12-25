@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 const TIERS = [{ key: '', label: 'All' }, { key: 'free', label: 'Free' }, { key: 'premium', label: 'Pro' }]
 
 function accessLine({ premium, plan, ended_at, unlocked_by_ranking: ranked }: PromoStudio['access'], templates: PromoTemplate[]) {
-  if (ranked) return `Unlocked by your ranking: all ${templates.length} templates are open while you hold a top 10 rank. Designs you make stay yours.`
+  if (ranked) return `Unlocked by your ranking: all ${templates.length} templates are open while you hold a top 3 rank in a list of 20 or more suppliers. Designs you make stay yours.`
   if (premium) return `Your ${plan.name} plan includes all ${templates.length} templates.`
   const free = templates.filter((template) => template.tier === 'free').length
   const count = `${free} free ${free === 1 ? 'template' : 'templates'}`

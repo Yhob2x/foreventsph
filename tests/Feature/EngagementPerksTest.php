@@ -161,10 +161,13 @@ class EngagementPerksTest extends TestCase
         $this->get("/share/suppliers/{$a->slug}?ref=share-profile")->assertOk()->assertSee('<a href="'.e(url("/suppliers/{$a->slug}").'?ref=share-profile').'">', false);
     }
 
-    public function test_premium_templates_open_while_a_top_ten_rank_is_held_and_close_after(): void
+    public function test_premium_templates_open_while_a_top_three_of_twenty_is_held_and_close_after(): void
     {
-        [$a] = $this->ranked();
-        $unranked = $this->publicSupplier();
+        $suppliers = array_map(fn () => $this->publicSupplier(), range(1, 19));
+        foreach ([5, 4, 3, 2] as $i => $count) {
+            $this->appreciate($this->publicPhoto($suppliers[$i]), $count);
+        }
+        [$a, , $third, $fourth] = $suppliers;
         $template = new PromoTemplate;
         $template->forceFill([
             'name' => 'Pro design', 'description' => 'A test design.', 'tier' => 'premium', 'purpose' => 'introduction', 'composition' => 'intro_card',
@@ -174,11 +177,22 @@ class EngagementPerksTest extends TestCase
         $save = fn (Supplier $supplier) => $this->postJson("/api/v1/supplier/businesses/{$supplier->ulid}/promo/designs",
             ['ratio' => 'landscape', 'content' => ['headline' => 'Garden weddings'], 'template' => $template->ulid]);
 
+        // First of 19: the list is too short for the perk, and the rank itself stays.
         $this->actingAs($this->owner($a));
+        $this->assertSame(1, app(SupplierRankingService::class)->rankOf($a, 'top'));
+        $this->getJson("/api/v1/supplier/businesses/{$a->ulid}/promo")->assertOk()
+            ->assertJsonPath('data.access.premium', false)->assertJsonPath('data.access.unlocked_by_ranking', false);
+
+        $unranked = $this->publicSupplier(); // the 20th
+        SupplierRankingService::forgetCached();
+        $this->assertTrue(app(SupplierRankingService::class)->holdsTop($third, 3, 20));
+        $this->assertFalse(app(SupplierRankingService::class)->holdsTop($fourth, 3, 20));
         $this->getJson("/api/v1/supplier/businesses/{$a->ulid}/promo")->assertOk()
             ->assertJsonPath('data.access.premium', true)->assertJsonPath('data.access.unlocked_by_ranking', true);
         $id = $save($a)->assertCreated()->json('data.id');
 
+        $this->actingAs($this->owner($fourth));
+        $save($fourth)->assertForbidden()->assertJsonPath('error.code', 'PREMIUM_REQUIRED');
         $this->actingAs($this->owner($unranked));
         $this->getJson("/api/v1/supplier/businesses/{$unranked->ulid}/promo")->assertOk()
             ->assertJsonPath('data.access.premium', false)->assertJsonPath('data.access.unlocked_by_ranking', false);

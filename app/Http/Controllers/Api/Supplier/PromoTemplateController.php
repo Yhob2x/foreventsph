@@ -35,7 +35,7 @@ class PromoTemplateController extends Controller
         return response()->json(['data' => [
             'access' => [
                 'premium' => $this->studio->hasPremium($supplier),
-                // Open because of a top-10 rank held now, not the plan: the studio labels it "Unlocked by your ranking".
+                // Open because of a rank held now, not the plan: the studio labels it "Unlocked by your ranking".
                 'unlocked_by_ranking' => ! $this->studio->planHasPremium($supplier) && $this->studio->unlockedByRanking($supplier),
                 'plan' => ['code' => $plan->code, 'name' => $plan->name],
                 // A subscription that ran out, so the studio can say why saved premium designs are locked.

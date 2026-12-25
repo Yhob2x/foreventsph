@@ -261,6 +261,33 @@ class SupplierRankingService
      */
     public function placesOf(Supplier $supplier): array
     {
+        $places = [];
+        foreach ($this->scopesOf($supplier) as [$list, $c, $t]) {
+            $rank = $this->rankOf($supplier, $list, $c, $t);
+            if ($rank !== null) {
+                $places[] = ['list' => $list, 'rank' => $rank, 'title' => self::title($list, $c, $t), 'query' => array_filter(['category' => $c?->slug, 'town' => $t?->slug])];
+            }
+        }
+
+        return $places;
+    }
+
+    /** Whether the supplier is now in the first $rank of one of those lists that compares at least $minEligible suppliers. */
+    public function holdsTop(Supplier $supplier, int $rank, int $minEligible): bool
+    {
+        foreach ($this->scopesOf($supplier) as $scope) {
+            $list = $this->list(...$scope);
+            if ($list['eligible'] >= $minEligible && in_array($supplier->slug, array_column(array_slice($list['entries'], 0, $rank), 'slug'), true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<array{string, ?SupplierCategory, ?Location}> */
+    private function scopesOf(Supplier $supplier): array
+    {
         $category = $supplier->categories()->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order')->first();
         $town = $supplier->baseLocation !== null && $supplier->baseLocation->is_active
             && in_array($supplier->baseLocation->type, [LocationType::City, LocationType::Municipality], true) ? $supplier->baseLocation : null;
@@ -276,15 +303,7 @@ class SupplierRankingService
             $scopes[] = ['top', $category, $town];
         }
 
-        $places = [];
-        foreach ($scopes as [$list, $c, $t]) {
-            $rank = $this->rankOf($supplier, $list, $c, $t);
-            if ($rank !== null) {
-                $places[] = ['list' => $list, 'rank' => $rank, 'title' => self::title($list, $c, $t), 'query' => array_filter(['category' => $c?->slug, 'town' => $t?->slug])];
-            }
-        }
-
-        return $places;
+        return $scopes;
     }
 
     /**

@@ -33,6 +33,11 @@ final class PromoStudioService
 
     public const MAX_DESIGNS = 100;
 
+    /** Premium templates by ranking: this rank or better, in a list of at least this many suppliers (owner 2026-12-25). */
+    public const RANK_FOR_TEMPLATES = 3;
+
+    public const LIST_FOR_TEMPLATES = 20;
+
     private const PREVIEW_WIDTH = 720;
 
     private const SAMPLE_WIDTH = 540;
@@ -44,7 +49,7 @@ final class PromoStudioService
         private readonly SupplierRankingService $rankings,
     ) {}
 
-    /** The plan includes premium templates, or the supplier holds any top-10 rank right now (owner request 2026-12-24). */
+    /** The plan includes premium templates, or the supplier holds a high enough rank right now. */
     public function hasPremium(Supplier $supplier): bool
     {
         return $this->planHasPremium($supplier) || $this->unlockedByRanking($supplier);
@@ -56,7 +61,7 @@ final class PromoStudioService
     }
 
     /**
-     * Premium templates open while a top-10 rank is held, computed live: losing the rank closes them for new use, and
+     * Premium templates open while such a rank is held, computed live: losing the rank closes them for new use, and
      * designs already made are kept (locked like after a plan ends). Never touches search or rankings.
      */
     public function unlockedByRanking(Supplier $supplier): bool
@@ -64,7 +69,7 @@ final class PromoStudioService
         // Once per request (request attributes, not this object: a route keeps its controller and services between requests).
         $key = "promo.ranked.{$supplier->id}";
         if (! request()->attributes->has($key)) {
-            request()->attributes->set($key, $this->rankings->placesOf($supplier) !== []);
+            request()->attributes->set($key, $this->rankings->holdsTop($supplier, self::RANK_FOR_TEMPLATES, self::LIST_FOR_TEMPLATES));
         }
 
         return (bool) request()->attributes->get($key);

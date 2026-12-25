@@ -120,6 +120,8 @@ describe('Recognition tab', () => {
 
     expect(await screen.findByRole('link', { name: 'Recognition' })).toHaveAttribute('aria-current', 'page')
     const shares = await screen.findByRole('region', { name: 'Your shares' })
+    // A held rank does not say how long its list is, so the page states the condition only.
+    expect(screen.getByText('While you hold a top 3 rank in a list of 20 or more suppliers, premium Promo Studio templates are open to you. Designs you make stay yours.')).toBeInTheDocument()
     const order = ['Your level', 'Your rankings', 'Badges', 'Activity', 'Your shares'].map((name) => screen.getByRole('region', { name }))
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(shares).getByText('Thank you. Your shared links brought 14 visits in the last 30 days.')).toBeInTheDocument()
