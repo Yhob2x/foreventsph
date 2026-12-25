@@ -13,7 +13,7 @@ const QUEUES = [
   { to: '/admin/reports', title: 'Reports', text: 'Photos and profiles visitors reported for review.' },
   { to: '/admin/review-requests', title: 'Review requests', text: 'Suppliers who ask you to look at a decision again.' },
   { to: '/admin/event-requests', title: 'Event requests', text: 'Follow up with customers, by hand when nothing matched.' },
-  { to: '/admin/event-plans', title: 'Event plans', text: 'Plans people want to publish in Discover Event Plans.' },
+  { to: '/admin/event-plans', title: 'Event plans', text: 'Plans people share. Check new ones, and hide what should not be there.' },
   { to: '/admin/payments', title: 'Payments', text: 'Confirm or reject the plan payments suppliers sent.' },
 ]
 const SECTIONS = [

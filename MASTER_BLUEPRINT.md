@@ -229,7 +229,7 @@ A supplier appears publicly only when `status = published` and the record is not
 | M32 | PWA improvements | All | 5 |
 | M33 | Audit logs, reports, platform settings | Admin | 1–4 (incremental) |
 | M34 | Event planner: private plans with checklist, budget, suppliers, inspiration, timeline and collaborators (ADR-0008) | Customer | 6 |
-| M35 | Discover Event Plans, publishing with review, "Use this plan" | Public/Customer/Admin | 6 |
+| M35 | Discover Event Plans, publishing without prior review (admins can hide), "Use this plan" | Public/Customer/Admin | 6 |
 | M36 | Event planner report and CSV export | Admin | 6 |
 
 ---
@@ -536,7 +536,7 @@ Browser ──HTTPS──► Nginx ├─ app.<domain>  → static React build (
 | **3 Lead generation** | Matching, lead inbox, proposals, comparison, lead tracking and analytics | Matching correctness and fairness tests; lead-quality metrics |
 | **4 Monetization** | Plans, entitlements, payments (manual → gateway), featured placements, lead credits *only if validated* | Pricing and terms approved; payment idempotency tests |
 | **5 Growth** | SEO landing pages, planning guides, reviews, analytics, expansion across Negros (only), PWA | Per-feature approval |
-| **6 Event planner** (owner request 2026-12-25, moved ahead of phase 5) | Private event plans, published plans with admin review, "Use this plan", supplier recommendations inside the planner; weddings first (ADR-0008) | Security and UX audits without open critical or high findings; owner real-data check |
+| **6 Event planner** (owner request 2026-12-25, moved ahead of phase 5) | Private event plans, published plans that admins can hide, "Use this plan", supplier recommendations inside the planner; weddings first (ADR-0008) | Security and UX audits without open critical or high findings; owner real-data check |
 
 Do not build phases at the same time. Each phase is completed, tested and documented before the next one starts [C].
 

@@ -188,33 +188,54 @@ class EventPlanPublishingApiTest extends TestCase
         $this->assertSame($audits, AuditLog::count());
     }
 
-    public function test_a_public_plan_waits_for_an_admin_and_the_live_version_stays_meanwhile(): void
+    public function test_a_public_plan_is_listed_at_once_and_admins_see_the_newest_first(): void
     {
         $plan = $this->plan();
-        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.state', 'private')->assertJsonPath('data.review.status', 'pending')->assertJsonPath('data.slug', null);
+        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.state', 'public')->assertJsonPath('data.review', null)->assertJsonPath('data.live_version', 1);
         $template = EventPlanTemplate::sole();
-        $this->getJson("/api/v1/event-plans/{$template->slug}")->assertNotFound();
+        $this->getJson('/api/v1/event-plans')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'Our garden wedding');
+        $this->assertSame('public', AuditLog::query()->where('action', 'event_plan.published')->sole()->changes['visibility']);
+        $this->getJson($this->on($plan))->assertJsonPath('data.activities.0.action', 'publication.public');
+
+        $other = $this->published($this->plan(['title' => 'Beach party']), ['visibility' => 'public']);
+        $listed = fn () => $this->actingAs($this->admin)->getJson('/api/v1/admin/event-plans?status=published')->assertOk()->assertJsonPath('counts.pending', 0)->json('data.*.id');
+        $this->assertSame([$other->ulid, $template->ulid], $listed());
+        $this->travel(1)->minutes();
+        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.live_version', 2);
+        $this->travel(1)->minutes();
+        $other->touch(); // a view or a copy does the same, and must not hide a new version from admins
+        $this->assertSame([$template->ulid, $other->ulid], $listed());
+    }
+
+    public function test_a_plan_that_was_taken_down_waits_for_an_admin(): void
+    {
+        $plan = $this->plan();
+        $template = $this->published($plan, ['visibility' => 'public']);
+        $decide = fn (string $action, array $body = []) => $this->actingAs($this->admin)->postJson("/api/v1/admin/event-plans/{$template->ulid}/{$action}", $body + ['reason' => 'Checked it all']);
+        $decide('hide')->assertOk();
+        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.state', 'hidden')->assertJsonPath('data.review.status', 'pending');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/event-plans')->assertOk()->assertJsonPath('counts.pending', 1)->assertJsonPath('data.0.state', 'hidden');
+
+        // A refusal keeps it hidden, and the owner reads why.
+        $decide('reject', ['version' => 2, 'reason' => 'Please remove the ad.'])->assertOk()->assertJsonPath('data.state', 'hidden');
+        $this->actingAs($this->customer)->getJson($this->on($plan, '/publication'))->assertJsonPath('data.review.reason', 'Please remove the ad.');
         $this->getJson('/api/v1/event-plans')->assertOk()->assertJsonCount(0, 'data');
 
-        $decide = fn (string $action, array $body = []) => $this->actingAs($this->admin)->postJson("/api/v1/admin/event-plans/{$template->ulid}/{$action}", $body + ['reason' => 'Checked it all']);
-        $this->actingAs($this->admin)->getJson('/api/v1/admin/event-plans')->assertOk()->assertJsonPath('counts.pending', 1)->assertJsonPath('data.0.state', 'private');
+        $this->patchJson($this->on($plan), ['title' => 'New title'])->assertOk();
+        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.review.version', 3);
         $decide('approve')->assertUnprocessable();
-        $decide('approve', ['version' => 1])->assertOk()->assertJsonPath('data.state', 'public');
-        $decide('approve', ['version' => 1])->assertConflict();
-        $this->getJson('/api/v1/event-plans')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'Our garden wedding');
+        $decide('approve', ['version' => 2])->assertConflict();
+        $decide('approve', ['version' => 3])->assertOk()->assertJsonPath('data.state', 'public');
+        $decide('approve', ['version' => 3])->assertConflict();
+        $this->getJson('/api/v1/event-plans')->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'New title');
         $this->assertSame(1, $this->customer->notifications()->where('data', 'like', '%event_plan.approved%')->count());
 
-        // A second version: version 1 stays public until 2 is approved, and a refusal keeps it.
-        $this->actingAs($this->customer)->patchJson($this->on($plan), ['title' => 'New title'])->assertOk();
-        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.state', 'public')->assertJsonPath('data.live_version', 1);
-        $this->getJson('/api/v1/event-plans')->assertJsonPath('data.0.title', 'Our garden wedding');
-        $decide('approve', ['version' => 1])->assertConflict();
-        $decide('reject', ['version' => 2, 'reason' => 'Please remove the ad.'])->assertOk()->assertJsonPath('data.state', 'public');
-        $this->actingAs($this->customer)->getJson($this->on($plan, '/publication'))->assertJsonPath('data.review.reason', 'Please remove the ad.')->assertJsonPath('data.live_version', 1);
-
         $log = AuditLog::query()->where('action', 'event_plan.approved')->sole();
-        $this->assertSame([$this->admin->id, 'Checked it all', ['before' => 'private', 'after' => 'public']], [$log->actor_user_id, $log->reason, $log->changes['status']]);
-        $this->actingAs($this->admin)->getJson("/api/v1/admin/event-plans/{$template->ulid}")->assertOk()->assertJsonCount(2, 'data.versions')->assertJsonPath('data.history.0.action', 'event_plan.rejected');
+        $this->assertSame([$this->admin->id, 'Checked it all', ['before' => 'hidden', 'after' => 'public']], [$log->actor_user_id, $log->reason, $log->changes['status']]);
+        $this->actingAs($this->admin)->getJson("/api/v1/admin/event-plans/{$template->ulid}")->assertOk()->assertJsonCount(3, 'data.versions')->assertJsonPath('data.history.0.action', 'event_plan.approved');
+
+        // Approved again, so the next version needs nobody.
+        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.live_version', 4);
     }
 
     public function test_a_hidden_plan_is_gone_for_everyone_until_an_admin_brings_it_back(): void
@@ -387,10 +408,12 @@ class EventPlanPublishingApiTest extends TestCase
     public function test_the_same_version_sent_twice_waits_once(): void
     {
         $plan = $this->plan();
+        $template = $this->published($plan);
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/event-plans/{$template->ulid}/hide", ['reason' => 'Copied photos'])->assertOk();
         $this->publish($plan, ['visibility' => 'public'])->assertOk();
         $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.review.status', 'pending');
-        $this->assertDatabaseCount('event_plan_template_versions', 1);
+        $this->assertDatabaseCount('event_plan_template_versions', 2);
         $this->patchJson($this->on($plan), ['title' => 'Another name'])->assertOk();
-        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.review.version', 2);
+        $this->publish($plan, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.review.version', 3);
     }
 }

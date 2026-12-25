@@ -267,11 +267,9 @@ class EventPlanSecurityTest extends TestCase
     public function test_the_address_of_a_published_plan_does_not_keep_an_old_title(): void
     {
         $plan = $this->plan(['title' => 'Ana Cruz and Ben Reyes']);
-        $template = $this->published($plan, ['visibility' => 'public']);
-        $this->decide($template, 'reject', ['version' => 1, 'reason' => 'Remove the names of people'])->assertOk();
+        $this->published($plan, ['visibility' => 'public']);
         $this->actingAs($this->customer)->patchJson($this->on($plan), ['title' => 'Garden wedding'])->assertOk();
         $this->published($plan, ['visibility' => 'public']);
-        $this->decide($template, 'approve', ['version' => 2])->assertOk();
         $this->assertStringNotContainsString('ana-cruz', $this->asGuest()->getJson('/api/v1/event-plans')->assertOk()->assertJsonCount(1, 'data')->json('data.0.slug'));
     }
 
@@ -293,24 +291,19 @@ class EventPlanSecurityTest extends TestCase
         $this->publish($plan)->assertUnprocessable();
     }
 
-    public function test_nothing_goes_public_without_an_admin_and_edits_wait_too(): void
+    public function test_edits_reach_readers_only_when_the_owner_publishes_again(): void
     {
         $plan = $this->plan(['description' => 'First text']);
         $template = $this->published($plan, ['visibility' => 'public']);
         $url = "/api/v1/event-plans/{$template->slug}";
-        $this->asGuest()->getJson($url)->assertNotFound();
-        $this->get("/event-plans/{$template->slug}")->assertNotFound();
-        $this->copyPlan($template, $this->attacker)->assertNotFound();
-        $this->postJson('/api/v1/reports', ['target_type' => 'event_plan', 'target' => $template->slug, 'reason' => 'spam'])->assertNotFound();
-        $this->decide($template, 'approve', ['version' => 1])->assertOk();
 
-        // Edited, and submitted again: readers and copies keep the approved text.
-        $this->actingAs($this->customer)->patchJson($this->on($plan), ['title' => 'Swapped title', 'description' => 'Swapped text'])->assertOk();
-        $this->publish($plan, ['visibility' => 'public'])->assertOk();
+        $this->patchJson($this->on($plan), ['title' => 'Swapped title', 'description' => 'Swapped text'])->assertOk();
         $this->asGuest()->getJson($url)->assertOk()->assertJsonPath('data.description', 'First text')->assertDontSee('Swapped');
         $this->getJson('/api/v1/event-plans')->assertDontSee('Swapped');
         $this->copyPlan($template, $this->attacker)->assertCreated()->assertJsonPath('data.description', 'First text')->assertJsonPath('data.source.title', 'Our garden wedding');
-        $this->decide($template, 'approve', ['version' => 1])->assertConflict();
+
+        $this->publish($plan, ['visibility' => 'public'])->assertOk();
+        $this->asGuest()->getJson($url)->assertOk()->assertJsonPath('data.description', 'Swapped text');
     }
 
     public function test_a_plan_taken_down_cannot_be_put_back_by_its_owner(): void
@@ -351,8 +344,7 @@ class EventPlanSecurityTest extends TestCase
 
     public function test_search_treats_wildcards_and_quotes_as_text(): void
     {
-        $template = $this->published($this->plan(), ['visibility' => 'public']);
-        $this->decide($template, 'approve', ['version' => 1])->assertOk();
+        $this->published($this->plan(), ['visibility' => 'public']);
         $this->asGuest()->getJson('/api/v1/event-plans?q=garden')->assertOk()->assertJsonCount(1, 'data');
         foreach (['%', '_', '!', "' OR 1=1 --", '") OR 1=1 --'] as $q) {
             $this->getJson('/api/v1/event-plans?'.http_build_query(['q' => $q]))->assertOk()->assertJsonCount(0, 'data');
@@ -508,24 +500,28 @@ class EventPlanSecurityTest extends TestCase
         }
         $this->asGuest()->json($method, $url, $body)->assertUnauthorized();
         $this->assertSame($audits, AuditLog::count());
-        $this->assertSame('pending', EventPlanTemplateVersion::sole()->status->value);
+        $this->assertSame('unreviewed', EventPlanTemplateVersion::sole()->status->value);
         $this->assertNull($template->fresh()->hidden_at);
+        $this->assertNull($this->customer->fresh()->plan_publishing_suspended_at);
     }
 
     public function test_every_admin_decision_needs_a_reason_and_leaves_a_full_audit_row(): void
     {
-        $template = $this->published($this->plan(), ['visibility' => 'public']);
+        $plan = $this->plan();
+        $template = $this->published($plan, ['visibility' => 'public']);
+        $this->decide($template, 'hide')->assertOk();
+        $this->publish($plan, ['visibility' => 'public'])->assertOk(); // version 2 waits
         $steps = [ // action, version, audit action, status before and after
-            ['approve', 1, 'approved', 'private', 'public'],
-            ['hide', null, 'hidden', 'public', 'hidden'],
             ['restore', null, 'restored', 'hidden', 'public'],
+            ['hide', null, 'hidden', 'public', 'hidden'],
+            ['approve', 2, 'approved', 'hidden', 'public'],
             ['suspend-publishing', null, 'publishing_suspended', 'allowed', 'suspended'],
             ['allow-publishing', null, 'publishing_allowed', 'suspended', 'allowed'],
         ];
         foreach ($steps as [$action, $version, $logged, $before, $after]) {
             $this->decide($template, $action, ['reason' => '    '] + array_filter(['version' => $version]))->assertUnprocessable();
             $this->decide($template, $action, ['reason' => "Reason for {$action}"] + array_filter(['version' => $version]))->assertOk();
-            $log = AuditLog::where('action', "event_plan.{$logged}")->sole();
+            $log = AuditLog::where('action', "event_plan.{$logged}")->latest('id')->first();
             $this->assertSame([$this->admin->id, "Reason for {$action}"], [$log->actor_user_id, $log->reason]);
             $this->assertEquals(['before' => $before, 'after' => $after], $log->changes['status']);
         }
@@ -539,7 +535,7 @@ class EventPlanSecurityTest extends TestCase
         $this->planMember($plan, 'editor', 'secret-member@example.test');
         $template = $this->published($plan, ['visibility' => 'public']);
         $super = $this->user('super_admin', 'super@example.test');
-        $seen = $this->actingAs($super)->getJson("/api/v1/admin/event-plans/{$template->ulid}")->assertOk()->getContent().$this->getJson('/api/v1/admin/event-plans')->assertOk()->getContent();
+        $seen = $this->actingAs($super)->getJson("/api/v1/admin/event-plans/{$template->ulid}")->assertOk()->getContent().$this->getJson('/api/v1/admin/event-plans?status=published')->assertOk()->assertJsonCount(1, 'data')->getContent();
         foreach (['SECRET', '7777.77', 'secret-member', 'Editor Person', $plan->ulid, $plan->event_date->toDateString(), $this->customer->email] as $private) {
             $this->assertStringNotContainsString($private, $seen);
         }

@@ -38,7 +38,7 @@ function State({ state }: { state: PlanPublication }) {
       </p>
       {state.hidden_reason && <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"><span className="font-semibold text-destructive">Why it was taken down.</span> {state.hidden_reason}</p>}
       {state.live_version !== null && state.state !== 'hidden' && state.published_at && <p className="mt-1 text-sm text-muted-foreground">People see the version you shared on {planTime(state.published_at)}. Later changes to your plan are not shared until you publish again.</p>}
-      {review?.status === 'pending' && <p className="mt-3 rounded-md bg-muted p-3 text-sm"><span className="font-semibold">Waiting for review.</span> An admin checks public plans first. Sent on {planTime(review.submitted_at)}.</p>}
+      {review?.status === 'pending' && <p className="mt-3 rounded-md bg-muted p-3 text-sm"><span className="font-semibold">Waiting for review.</span> An admin checks this version first. Sent on {planTime(review.submitted_at)}.</p>}
       {review?.status === 'rejected' && <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"><span className="font-semibold text-destructive">Your last version was not approved.</span> {review.reason}</p>}
       {url && state.state !== 'hidden' && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -52,7 +52,8 @@ function State({ state }: { state: PlanPublication }) {
   )
 }
 
-function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: PlanPublication, visibility: 'unlisted' | 'public') => void }) {
+/** needsReview: an admin took the plan down, so its next version waits for an admin and cannot be shared by link. */
+function PublishForm({ plan, needsReview, onPublished }: { plan: Plan; needsReview: boolean; onPublished: (state: PlanPublication, visibility: 'unlisted' | 'public') => void }) {
   const photos = plan.inspirations.flatMap((entry) => (entry.photo ? [entry.photo] : []))
   const [choices, setChoices] = useState<PublishChoices>({ creator_name: plan.owner_name?.split(' ')[0] ?? '', include_budget: false, include_suppliers: true, include_inspiration: true, cover: null })
   const [visibility, setVisibility] = useState<'unlisted' | 'public'>('public')
@@ -161,7 +162,7 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
             <fieldset>
               <legend className={labelClass}>Who can find it?</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {([['public', 'Everyone', 'Listed in Discover Event Plans after an admin checks it.', GlobeIcon], ['unlisted', 'People with the link', 'Works right away. Anyone who gets the link can open and copy it.', LinkIcon]] as const).map(([value, label, hint, Icon]) => (
+                {([['public', 'Everyone', needsReview ? 'Listed in Discover Event Plans after an admin checks it.' : 'Listed in Discover Event Plans right away.', GlobeIcon], ['unlisted', 'People with the link', 'Works right away. Anyone who gets the link can open and copy it.', LinkIcon]] as const).map(([value, label, hint, Icon]) => (
                   <label key={value} className={tileClass}>
                     <input type="radio" name="visibility" checked={visibility === value} onChange={() => { setVisibility(value); setConsent(false) }} className="mt-0.5 size-5 shrink-0 accent-primary outline-none" />
                     <span className="min-w-0 flex-1 font-semibold">{label}<span className="block font-normal text-muted-foreground">{hint}</span></span>
@@ -175,7 +176,7 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
               <span>I agree to share this version. I know people can copy it, and copies they already made stay with them when I stop sharing.</span>
             </label>
             {refused && <FormAlert error={withFieldMessage(refused)} />}
-            <div><Button type="submit" size="lg" className="aria-disabled:opacity-50" aria-disabled={publish.isPending || preview.isPending}>{publish.isPending ? 'Sending…' : visibility === 'public' ? 'Send for review' : 'Share by link'}</Button></div>
+            <div><Button type="submit" size="lg" className="aria-disabled:opacity-50" aria-disabled={publish.isPending || preview.isPending}>{publish.isPending ? 'Sending…' : visibility === 'unlisted' ? 'Share by link' : needsReview ? 'Send for review' : 'Publish'}</Button></div>
           </form>
         </section>
       )}
@@ -218,7 +219,7 @@ export function PublishTab({ plan }: PlanTabProps) {
           )}
           {state.suspended
             ? <p className="mt-6 rounded-lg bg-muted p-4">An admin stopped you from publishing plans. <Link href="/contact" className="inline-flex min-h-11 items-center font-semibold underline">Contact us</Link> if you think this is a mistake.</p>
-            : <PublishForm key={`${state.live_version}-${state.review?.version}`} plan={plan} onPublished={(next, visibility) => show(next, visibility === 'public' ? 'Sent. We tell you when an admin has checked it.' : 'Shared. Copy the link below to send it to people.')} />}
+            : <PublishForm key={`${state.live_version}-${state.review?.version}`} plan={plan} needsReview={state.state === 'hidden'} onPublished={(next, visibility) => show(next, next.review?.status === 'pending' ? 'Sent. We tell you when an admin has checked it.' : visibility === 'public' ? 'Your plan is public. People can find it in Discover Event Plans.' : 'Shared. Copy the link below to send it to people.')} />}
         </>}
       <ConfirmDialog open={asking} {...(!live
         ? { title: 'Withdraw from review?', description: 'No admin checks this version, and it is not shared. You can send your plan again later.', confirmLabel: 'Withdraw', dismissLabel: 'Keep in review' }

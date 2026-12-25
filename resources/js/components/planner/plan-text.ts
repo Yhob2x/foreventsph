@@ -57,7 +57,7 @@ const ACTIVITY: Record<string, string> = {
   'plan.created': 'made this plan', 'plan.copied': 'copied the shared plan', 'plan.updated': 'changed the plan details', 'plan.date_changed': 'changed the event date',
   'members.invited': 'invited someone', 'members.joined': 'joined the plan', 'members.left': 'left the plan', 'members.removed': 'removed someone from the plan',
   'members.invite_cancelled': 'cancelled an invite', 'members.role_changed': 'changed what someone may do',
-  'publication.submitted': 'sent the plan for review', 'publication.unlisted': 'shared the plan by link', 'publication.unpublished': 'stopped sharing the plan',
+  'publication.submitted': 'sent the plan for review', 'publication.public': 'made the plan public', 'publication.unlisted': 'shared the plan by link', 'publication.unpublished': 'stopped sharing the plan',
   'guests.added': 'added guests', 'guests.removed': 'removed guests', 'guests.imported': 'imported guests', 'guests.cleared': 'deleted the guest list',
   'suppliers.added': 'added', 'suppliers.replaced': 'replaced a supplier with', 'suppliers.removed': 'removed', 'suppliers.updated': 'changed the notes on', 'suppliers.contacted': 'contacted',
 }

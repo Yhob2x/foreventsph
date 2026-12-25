@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Public event plans go live at once (WP-7.3)
+
+Owner decision; it replaces the review before publishing in BR-353 and ADR-0008 §4.
+
+- **Share → Everyone → Publish** puts a plan in Discover Event Plans at once. Nobody has to approve it.
+- A plan that an admin took down still needs an admin before it comes back.
+- Unchanged: texts with phone numbers, emails or links are refused, visitors can report a plan, and admins can hide a plan or stop an account from publishing.
+- Admin → Event plans opens with the newest shared plans, so admins can check them afterwards. It says when a plan waits for review.
+- A plan that was waiting for review before this change still waits. An admin can approve it, or its owner can publish it again.
+
 ## 2026-12-25 - Fair billing, paid places and small fixes from the audit (WP-7.2)
 
 **Plans and payments**

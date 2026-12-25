@@ -60,7 +60,7 @@ export function EventPlanPage({ slug }: { slug: string }) {
             {plan.location && <li className="inline-flex items-center gap-1.5"><MapPinIcon aria-hidden="true" className="size-5 shrink-0" />{plan.location.name}</li>}
           </ul>
           <p className="mt-1 break-words text-muted-foreground">Shared by {plan.creator_name}{plan.published_at && ` on ${formatDate(plan.published_at)}`}{plan.copies > 0 && ` · Used by ${plan.copies.toLocaleString('en-PH')} ${plan.copies === 1 ? 'person' : 'people'}`}</p>
-          {!plan.is_listed && <p className="mt-3 rounded-lg bg-muted px-4 py-3 text-sm">Unlisted: only people with the link can see this plan. It has not been checked by foreventsPh.</p>}
+          {!plan.is_listed && <p className="mt-3 rounded-lg bg-muted px-4 py-3 text-sm">Unlisted: only people with the link can see this plan.</p>}
         </div>
         <div className="grid w-full gap-1 sm:w-auto">
           <div className="flex flex-wrap gap-3">

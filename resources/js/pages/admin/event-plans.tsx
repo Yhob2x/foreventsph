@@ -32,8 +32,8 @@ const EMPTY: Record<EventPlanStatus, string> = {
 }
 const DECISION: Record<EventPlanDecision, { label: string; text: string; done: string; destructive?: boolean }> = {
   approve: { label: 'Approve plan', text: 'This version becomes public in Discover Event Plans, also when the plan was hidden. Your reason is kept in the audit log.', done: 'Plan approved.' },
-  reject: { label: 'Reject plan', text: 'This version is not published. The creator reads this reason, so say what to change. A version that is already live stays, and the creator can still share the plan by link: hide the plan to stop that too.', done: 'Plan rejected.', destructive: true },
-  hide: { label: 'Hide plan', text: 'Nobody can open or copy the shared plan. The creator keeps their own plan and reads this reason, so do not name who reported it.', done: 'Plan hidden.', destructive: true },
+  reject: { label: 'Reject plan', text: 'This version is not published. The creator reads this reason, so say what to change. Hide the plan if it should not be shared at all.', done: 'Plan rejected.', destructive: true },
+  hide: { label: 'Hide plan', text: 'Nobody can open or copy the shared plan. The creator keeps their own plan and needs your approval to share it again. They read this reason, so do not name who reported it.', done: 'Plan hidden.', destructive: true },
   restore: { label: 'Restore plan', text: 'The shared plan can be opened again as it was before. The creator is told. Only admins see this reason.', done: 'Plan restored.' },
   'suspend-publishing': { label: 'Suspend publishing', text: 'The creator cannot share any plan until you allow it again, and their waiting plans leave the queue. Plans that are live stay until you hide them. The creator reads this reason.', done: 'Publishing suspended for this account.', destructive: true },
   'allow-publishing': { label: 'Allow publishing', text: 'The creator can share plans again. The creator is told. Only admins see this reason.', done: 'Publishing allowed for this account.' },
@@ -41,7 +41,7 @@ const DECISION: Record<EventPlanDecision, { label: string; text: string; done: s
 const STATE_LABEL: Record<AdminEventPlanDetail['state'], string> = { public: 'Public', unlisted: 'Unlisted', private: 'Not shared', hidden: 'Hidden' }
 /** The colors of StatusPill by meaning; the label carries it. */
 const STATE_TONE: Record<AdminEventPlanDetail['state'], string> = { public: 'published', unlisted: 'open', private: 'inactive', hidden: 'removed' }
-const VERSION_LABEL: Record<string, string> = { unreviewed: 'Shared by link, no review', pending: 'Waiting for review', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' }
+const VERSION_LABEL: Record<string, string> = { unreviewed: 'Live without a review', pending: 'Waiting for review', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' }
 const COLUMNS = [
   { label: 'Plan' }, { label: 'Creator' }, { label: 'Status' }, { label: 'Views', align: 'right' as const }, { label: 'Copies', align: 'right' as const },
   { label: 'Open reports', align: 'right' as const }, { label: 'Actions', srOnly: true },
@@ -123,12 +123,12 @@ export function AdminEventPlansPage() {
   usePageTitle('Event plans')
   const client = useQueryClient()
   const [params, setParams] = useSearchParams()
-  const status = eventPlanStatuses.find((value) => value === params.get('status')) ?? 'pending'
+  const status = eventPlanStatuses.find((value) => value === params.get('status')) ?? 'published'
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
   const selected = params.get('open')
   const [done, setDone] = useState('')
   const [pending, setPending] = useState<{ id: string; title: string; version: number; decision: EventPlanDecision } | null>(null)
-  // The first view's key is the one of useAdminQueues, so the data is shared.
+  // The key of the waiting list is the one of useAdminQueues, so the data is shared.
   const query = useQuery({ queryKey: [...adminEventPlansKey, 'list', status, page], queryFn: () => listAdminEventPlans(status, page), placeholderData: keepPreviousData })
   const detail = useQuery({ queryKey: [...adminEventPlansKey, 'detail', selected], queryFn: () => getAdminEventPlan(selected!), enabled: !!selected })
   const decide = useMutation({
@@ -156,7 +156,7 @@ export function AdminEventPlansPage() {
   return (
     <AdminPage
       title="Event plans"
-      intro="Plans people want to show in Discover Event Plans need your approval. Plans shared by link only are not reviewed, but you can hide them."
+      intro="Plans go live without your approval. Check the newest here, and hide what should not be shared. A plan you hid waits for you before it can come back."
       actions={selected && <Button variant="outline" className="h-11" onClick={() => go({ open: '' })}>Back to list</Button>}
     >
       <Notice>{done}</Notice>
@@ -179,6 +179,7 @@ export function AdminEventPlansPage() {
               </select>
             </FilterField>
           </FilterBar>
+          {status !== 'pending' && !!counts?.pending && <p className="flex flex-wrap items-center gap-x-4 text-sm font-medium">{counts.pending === 1 ? '1 plan waits' : `${counts.pending} plans wait`} for your review.<Button variant="outline" className="h-11" onClick={() => go({ status: 'pending', page: '' })}>Show waiting</Button></p>}
           {isFirstLoad(query) && !query.isError && <SkeletonTable label="Loading event plans…" columns={COLUMNS} />}
           {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
           {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{EMPTY[status]}</EmptyState>}

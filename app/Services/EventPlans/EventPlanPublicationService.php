@@ -18,8 +18,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Publishing a plan and moderating what was published (WP-6.1, ADR-0008). Readers see a fixed snapshot; editing
- * the plan changes nothing until its owner publishes again. Unlisted versions go live at once, public ones after
- * an admin approves them, and until then the version that is live stays. Taking a plan down stops new copies only.
+ * the plan changes nothing until its owner publishes again. A version goes live at once (owner decision 2026-12-25).
+ * Only a plan that an admin took down waits for an admin again. Taking a plan down stops new copies only.
  * Lock order everywhere: creator, plan, template, version.
  */
 class EventPlanPublicationService
@@ -43,7 +43,8 @@ class EventPlanPublicationService
             $visibility = EventPlanVisibility::from($options['visibility']);
             $plan = EventPlan::query()->whereKey($plan->id)->lockForUpdate()->firstOrFail();
             $template = EventPlanTemplate::query()->where('event_plan_id', $plan->id)->lockForUpdate()->first();
-            if ($template?->hidden_at !== null && $visibility !== EventPlanVisibility::Public) {
+            $needsReview = $template?->hidden_at !== null;
+            if ($needsReview && $visibility !== EventPlanVisibility::Public) {
                 throw new ApiException(409, 'PLAN_HIDDEN', 'An admin took this plan down. Fix it and publish it as public, so an admin can check it again.');
             }
 
@@ -54,7 +55,7 @@ class EventPlanPublicationService
             $this->refuseContactDetails($snapshot);
 
             $latest = $template?->versions()->first();
-            if ($visibility === EventPlanVisibility::Public && $latest?->status === EventPlanVersionStatus::Pending && $latest->snapshot == $snapshot) {
+            if ($needsReview && $latest?->status === EventPlanVersionStatus::Pending && $latest->snapshot == $snapshot) {
                 return $template; // sent twice: this version is already waiting
             }
             if ($template === null) {
@@ -72,15 +73,15 @@ class EventPlanPublicationService
                 'event_plan_template_id' => $template->id,
                 'version' => (int) $template->versions()->max('version') + 1,
                 'visibility' => $visibility,
-                'status' => $visibility === EventPlanVisibility::Public ? EventPlanVersionStatus::Pending : EventPlanVersionStatus::Unreviewed,
+                'status' => $needsReview ? EventPlanVersionStatus::Pending : EventPlanVersionStatus::Unreviewed,
                 'snapshot' => $snapshot,
                 'submitted_by_user_id' => $owner->id,
                 'consented_at' => now(),
             ])->save();
-            if ($visibility === EventPlanVisibility::Unlisted) {
+            if (! $needsReview) {
                 $this->goLive($template, $version);
             }
-            $this->plans->log($plan, $owner, $visibility === EventPlanVisibility::Public ? 'publication.submitted' : 'publication.unlisted');
+            $this->plans->log($plan, $owner, 'publication.'.($needsReview ? 'submitted' : $visibility->value));
             $this->audit->record('event_plan.published', $owner, $template, changes: ['version' => $version->version, 'visibility' => $visibility->value, 'status' => $version->status->value]);
 
             return $template;
@@ -227,7 +228,7 @@ class EventPlanPublicationService
     }
 
     /**
-     * Stricter than ContactMask alone, because nobody reads an unlisted plan first: digits in other forms or with other
+     * Stricter than ContactMask alone, because nobody reads a plan before it is shared: digits in other forms or with other
      * signs between them, and links. Dates, years and round amounts are taken out first, so they are never refused.
      * shortcut: best effort. Numbers in words, "(at)", names of social accounts and rare link endings pass; reports catch those.
      */

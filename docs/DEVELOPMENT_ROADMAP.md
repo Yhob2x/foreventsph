@@ -171,7 +171,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-6.7 | Administrator role; starter lists admins can change; ADR-0009 | M34, M36 | **Done (2026-12-25)** on `main`, pushed, CI green; owner check open (`progress/HANDOFF.md` step 0z2) | WP-6.2 |
 | WP-6.8 | A visual event planner: covers, calendar page, progress ring, bars, service board and icons on every planner screen and on shared plans | M34, M35 | **Done (2026-12-25)** on `main`, pushed, CI green; owner check open (`progress/HANDOFF.md` step 0z3) | WP-6.7 |
 | WP-7.1 | Launch fixes from the independent audit: share links, sign-in inside other apps, planner settings, filtered inquiries, fair counting, admin review and records | M07, M09, M12, M17, M34 | **Done (2026-12-25)** on `main`, pushed, CI green; owner check open (`progress/HANDOFF.md` steps 0z4 and 0z5) | WP-6.8 |
-| WP-7.2 | Audit fixes that need no owner decision: waiting payments, changed plans, paid places, photo limit, plan members, small fixes | M12, M27, M28, M34 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z6) | WP-7.1 |
+| WP-7.2 | Audit fixes that need no owner decision: waiting payments, changed plans, paid places, photo limit, plan members, small fixes | M12, M27, M28, M34 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z6) | WP-7.1 |
+| WP-7.3 | Public event plans go live without an admin's approval (owner decision); admins check them afterwards | M35 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z7) | WP-6.1 |
 | — | Open board of opportunities for suppliers | — | **Waits for the owner**: conflicts with OD-15, BR-155 and BR-160 (ADR-0009) | Owner decision |
 | — | Professional organizers who manage client events | — | **Design only** (ADR-0009) | Owner decision |
 
@@ -195,7 +196,7 @@ Blueprint §17 requires "the twelve workflows in master prompt §15", but that l
 | E2E-10 | Supplier sends a proposal (contact still hidden); customer compares and accepts or chooses "Share my contact"; contact revealed to that supplier only; "not a booking" message | 3 |
 | E2E-11 | Supplier upgrades with manual payment confirmation; entitlements change; downgrade hides excess photos without deleting | 4 |
 | E2E-12 | Featured placement appears in a labeled slot without changing organic order | 4 |
-| E2E-19 | Someone plans a wedding, adds a supplier and publishes the plan; an admin approves it; another customer finds it, uses it and changes the copy, while the original stays the same | 6 |
+| E2E-19 | Someone plans a wedding, adds a supplier and publishes the plan; an admin takes it down and approves the next version; another customer finds it, uses it and changes the copy, while the original stays the same | 6 |
 
 ---
 

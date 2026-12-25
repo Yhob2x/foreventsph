@@ -32,8 +32,13 @@ class EventPlanTemplateController extends Controller
         $data = $request->validate(['status' => ['nullable', Rule::in(self::STATUSES)], 'page' => ['nullable', 'integer', 'min:1']]);
         $status = $data['status'] ?? 'pending';
         $query = $this->query($status);
-        // Whoever waits longest comes first; everything else newest first.
-        $page = ($status === 'pending' ? $query->orderBy('updated_at')->orderBy('id') : $query->orderByDesc('updated_at')->orderByDesc('id'))
+        // Whoever waits longest comes first. Shared plans: the newest version first, because admins check them after they
+        // are live, and a view or a copy must not move them. Everything else newest first.
+        $page = (match ($status) {
+            'pending' => $query->orderBy('updated_at')->orderBy('id'),
+            'published', 'unlisted' => $query->orderByDesc('live_version_id'),
+            default => $query->orderByDesc('updated_at')->orderByDesc('id'),
+        })
             ->with(['eventType', 'location', 'owner'])->withCount(['reports as open_reports' => fn (Builder $q) => $q->whereIn('status', ContentReportService::UNRESOLVED)])
             ->paginate(20);
         $cards = PublicEventPlanResource::cards($page->getCollection());

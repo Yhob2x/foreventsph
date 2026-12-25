@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { signIn, stubExternal, test } from './support/browser'
 
-// WP-6.1 end to end: one person plans and publishes, a helper joins as viewer, an admin approves, someone else copies
+// WP-6.1 end to end: one person plans and publishes, a helper joins as viewer, an admin takes it down and approves it again, someone else copies
 // the plan and changes the copy, and the original stays as it was. Each browser project has its own three people.
 
 const TABS = ['', '/checklist', '/budget', '/suppliers', '/proposals', '/recommendations', '/inspiration', '/timeline', '/event-day', '/guests', '/documents', '/people', '/publish', '/settings']
@@ -14,7 +14,7 @@ async function fits(page: Page) {
 /** Reads one amount of the Budget tab, by its label. */
 const total = (page: Page, label: string) => page.locator('dl').first().locator('div').filter({ hasText: label }).first()
 
-test('E2E-19 (WP-6.1) event planner: plan, invite, publish, approve, copy, customise', async ({ page }) => {
+test('E2E-19 (WP-6.1) event planner: plan, invite, publish, take down, approve, copy, customise', async ({ page }) => {
   test.setTimeout(120_000) // one journey of four people
   const project = test.info().project.name
   const title = `Garden wedding ${project}`
@@ -94,7 +94,7 @@ test('E2E-19 (WP-6.1) event planner: plan, invite, publish, approve, copy, custo
   await expect(page.getByText('Ask for a discount')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Add item' })).toHaveCount(0)
 
-  // The owner previews, agrees and sends a public version. Nobody finds it before an admin approves it.
+  // The owner previews, agrees and publishes. Everybody finds the plan at once, without an admin.
   await signIn(page, 'planner')
   await page.goto(`${plan}/publish`)
   await page.getByLabel('Name people see').fill('Bea')
@@ -106,21 +106,39 @@ test('E2E-19 (WP-6.1) event planner: plan, invite, publish, approve, copy, custo
   await expect(preview).not.toContainText('Ask for a discount')
   await fits(page)
   await page.getByRole('checkbox', { name: /I agree to share/ }).check()
-  await page.getByRole('button', { name: 'Send for review' }).click()
-  await expect(page.getByText('Waiting for review.')).toBeVisible()
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByText('Your plan is public. People can find it in Discover Event Plans.')).toBeVisible()
+
+  // An admin checks it afterwards: takes it down, the owner sends it again, and only then it needs an approval.
+  const decide = async (button: string, reason: string, done: string) => {
+    await page.getByRole('button', { name: button }).click()
+    await page.getByRole('dialog').getByLabel('Reason').fill(reason)
+    await page.getByRole('dialog').getByRole('button', { name: button }).click()
+    await expect(page.getByText(done)).toBeVisible()
+  }
+  await signIn(page, 'admin')
+  await page.goto('/admin/event-plans')
+  await page.getByRole('button', { name: `Open ${title}` }).click()
+  await decide('Hide plan', 'The photos are copied.', 'Plan hidden.')
   await signIn(page, 'guest')
   await page.goto(`/event-plans?q=${encodeURIComponent(title)}`)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.waitForLoadState('networkidle')
   await expect(page.getByRole('link', { name: new RegExp(title) })).toHaveCount(0)
-
+  await signIn(page, 'planner')
+  await page.goto(`${plan}/publish`)
+  await expect(page.getByText('The photos are copied.')).toBeVisible()
+  await page.getByLabel('Name people see').fill('Bea')
+  await page.getByRole('checkbox', { name: /Planned budget/ }).check()
+  await page.getByRole('button', { name: 'See what people will see' }).click()
+  await page.getByRole('checkbox', { name: /I agree to share/ }).check()
+  await page.getByRole('button', { name: 'Send for review' }).click()
+  await expect(page.getByText('Waiting for review.')).toBeVisible()
   await signIn(page, 'admin')
   await page.goto('/admin/event-plans')
+  await page.getByRole('button', { name: 'Show waiting' }).click()
   await page.getByRole('button', { name: `Open ${title}` }).click()
-  await page.getByRole('button', { name: 'Approve plan' }).click()
-  await page.getByRole('dialog').getByLabel('Reason').fill('Checked, nothing private in it.')
-  await page.getByRole('dialog').getByRole('button', { name: 'Approve plan' }).click()
-  await expect(page.getByText('Plan approved.')).toBeVisible()
+  await decide('Approve plan', 'Checked, nothing private in it.', 'Plan approved.')
 
   // Someone else finds it, reads it and makes an own copy for another date and budget.
   await signIn(page, 'copier')

@@ -243,6 +243,7 @@ describe('Roles', () => {
 
 describe('Sharing a plan', () => {
   const state: plans.PlanPublication = { state: 'private', hidden_reason: null, slug: null, live_version: null, published_at: null, review: null, copies: 0, views: 0, suspended: false }
+  const live: plans.PlanPublication = { ...state, state: 'public', slug: 'wedding-plan-abc', live_version: 1, published_at: '2026-12-25T08:00:00+08:00' }
   const preview = (key: string, overrides = {}) => ({ ...createPublishedPlan(overrides), location: null, preview_key: key })
   const open = async () => {
     renderRoute(`${base}/publish`)
@@ -255,26 +256,34 @@ describe('Sharing a plan', () => {
   })
 
   it('publishes exactly what was previewed, after a yes', async () => {
-    vi.mocked(plans.publishPlan).mockResolvedValue({ ...state, review: { version: 1, status: 'pending', submitted_at: '2026-12-25T08:00:00+08:00', reason: null } })
+    vi.mocked(plans.publishPlan).mockResolvedValue(live)
     const shown = await open()
-    await userEvent.click(within(shown).getByRole('button', { name: 'Send for review' }))
+    await userEvent.click(within(shown).getByRole('button', { name: 'Publish' }))
     expect(plans.publishPlan).not.toHaveBeenCalled()
     await userEvent.click(within(shown).getByRole('checkbox', { name: /I agree to share/ }))
-    await userEvent.click(within(shown).getByRole('button', { name: 'Send for review' }))
-    expect(await screen.findByText('Waiting for review.')).toBeInTheDocument()
+    await userEvent.click(within(shown).getByRole('button', { name: 'Publish' }))
+    expect(await screen.findByText('Your plan is public. People can find it in Discover Event Plans.')).toBeInTheDocument()
     expect(plans.publishPlan).toHaveBeenCalledWith(PLAN_ID, { creator_name: 'Bea', include_budget: false, include_suppliers: true, include_inspiration: true, cover: null, visibility: 'public', consent: true, preview_key: 'key-1' })
   })
   it('sends a double click once', async () => {
-    vi.mocked(plans.publishPlan).mockResolvedValue({ ...state, review: { version: 1, status: 'pending', submitted_at: '2026-12-25T08:00:00+08:00', reason: null } })
+    vi.mocked(plans.publishPlan).mockResolvedValue(live)
     const shown = await open()
     expect(within(shown).getByRole('heading', { name: 'Preview' })).toHaveFocus()
     await userEvent.click(within(shown).getByRole('checkbox', { name: /I agree to share/ }))
-    const form = within(shown).getByRole('button', { name: 'Send for review' }).closest('form')!
+    const form = within(shown).getByRole('button', { name: 'Publish' }).closest('form')!
     act(() => { form.requestSubmit(); form.requestSubmit() })
-    expect(await screen.findByText('Waiting for review.')).toBeInTheDocument()
+    expect(await screen.findByText('Your plan is public. People can find it in Discover Event Plans.')).toBeInTheDocument()
     expect(plans.publishPlan).toHaveBeenCalledTimes(1)
-    await userEvent.click(screen.getByRole('button', { name: 'Withdraw from review' }))
-    expect(await screen.findByRole('dialog', { name: 'Withdraw from review?' })).toBeInTheDocument()
+  })
+  it('sends a plan that was taken down for review', async () => {
+    const hidden: plans.PlanPublication = { ...state, state: 'hidden', hidden_reason: 'Copied photos' }
+    vi.mocked(plans.getPlanPublication).mockResolvedValue(hidden)
+    vi.mocked(plans.publishPlan).mockResolvedValue({ ...hidden, review: { version: 2, status: 'pending', submitted_at: '2026-12-25T08:00:00+08:00', reason: null } })
+    const shown = await open()
+    await userEvent.click(within(shown).getByRole('checkbox', { name: /I agree to share/ }))
+    await userEvent.click(within(shown).getByRole('button', { name: 'Send for review' }))
+    expect(await screen.findByText('Sent. We tell you when an admin has checked it.')).toBeInTheDocument()
+    expect(screen.getByText('Waiting for review.')).toBeInTheDocument()
   })
   it('says why an admin took the plan down', async () => {
     vi.mocked(plans.getPlanPublication).mockResolvedValue({ ...state, state: 'hidden', hidden_reason: 'Copied photos' })
@@ -292,7 +301,7 @@ describe('Sharing a plan', () => {
     vi.mocked(plans.publishPlan).mockRejectedValue(new ApiError({ message: 'Try again later.', status: 500, code: 'SERVER_ERROR' }))
     const shown = await open()
     await userEvent.click(within(shown).getByRole('checkbox', { name: /I agree to share/ }))
-    const send = within(shown).getByRole('button', { name: 'Send for review' })
+    const send = within(shown).getByRole('button', { name: 'Publish' })
     for (const times of [1, 2]) {
       await userEvent.click(send)
       await waitFor(() => expect(plans.publishPlan).toHaveBeenCalledTimes(times))
@@ -304,7 +313,7 @@ describe('Sharing a plan', () => {
     await open()
     await userEvent.click(screen.getByRole('checkbox', { name: /Planned budget/ }))
     expect(screen.queryByRole('region', { name: 'Preview' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Send for review' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument()
   })
   it('drops a preview that arrives after the choices changed', async () => {
     let answer: (value: plans.PlanPreview) => void = () => {}
@@ -322,13 +331,13 @@ describe('Sharing a plan', () => {
     const shown = await open()
     vi.mocked(plans.previewPlan).mockResolvedValue(preview('key-2', { title: 'Beach wedding' }))
     await userEvent.click(within(shown).getByRole('checkbox', { name: /I agree to share/ }))
-    await userEvent.click(within(shown).getByRole('button', { name: 'Send for review' }))
+    await userEvent.click(within(shown).getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('Beach wedding')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(message)
     const agree = screen.getByRole('checkbox', { name: /I agree to share/ })
     expect(agree).not.toBeChecked()
     await userEvent.click(agree)
-    await userEvent.click(screen.getByRole('button', { name: 'Send for review' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(plans.publishPlan).toHaveBeenLastCalledWith(PLAN_ID, expect.objectContaining({ preview_key: 'key-2' })))
   })
   it('stops sharing after asking', async () => {

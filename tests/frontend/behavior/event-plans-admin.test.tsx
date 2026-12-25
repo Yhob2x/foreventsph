@@ -47,8 +47,11 @@ describe('Admin event plans', () => {
     const { router } = renderRoute('/admin/event-plans')
     expect(await screen.findByRole('option', { name: 'Waiting for review (1)' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Event plans, 1 waiting' })).toBeInTheDocument()
+    expect(adminPlans.listAdminEventPlans).toHaveBeenCalledWith('published', 1) // what is live comes first, waiting plans one click away
+    await user.click(screen.getByRole('button', { name: 'Show waiting' }))
+    expect(router.state.location.search).toBe('?status=pending')
     await user.click(await screen.findByRole('button', { name: 'Open Garden wedding' }))
-    expect(router.state.location.search).toBe(`?open=${ID}`)
+    expect(router.state.location.search).toBe(`?status=pending&open=${ID}`)
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Garden wedding' })).toHaveFocus()
     expect(screen.getByText('You are reading version 2. It is not live.')).toBeInTheDocument()

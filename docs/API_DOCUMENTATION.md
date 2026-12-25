@@ -904,7 +904,7 @@ Private plans need a signed-in, active account. A plan somebody is not in answer
 | POST | `/me/event-plans/{plan}/invites` | owner, administrator | `email`, `role` (`administrator` by the owner only, `editor`, `viewer`) | `201` plan and `invite_url`, shown once |
 | PATCH, DELETE | `/me/event-plans/{plan}/members/{member}` | owner; administrator for editors and viewers | `role` | `200` |
 | POST | `/me/event-plans/{plan}/leave` | member | — | `204` |
-| GET, POST, DELETE | `/me/event-plans/{plan}/publication` | owner | POST: `visibility` (`unlisted`, `public`), `creator_name`, `include_budget`, `include_suppliers`, `include_inspiration`, `cover`? (photo id), `consent`, `preview_key` (from the preview) | publication state |
+| GET, POST, DELETE | `/me/event-plans/{plan}/publication` | owner | POST: `visibility` (`unlisted`, `public`), `creator_name`, `include_budget`, `include_suppliers`, `include_inspiration`, `cover`? (photo id), `consent`, `preview_key` (from the preview) | publication state. Live at once; for a plan an admin took down, only `public` is accepted (`409 PLAN_HIDDEN`) and `review.status` is `pending` until an admin decides |
 | POST | `/me/event-plans/{plan}/publication/preview` | owner | the same without `visibility` and `consent` | exactly what would be shared, and its `preview_key`; nothing is saved; `422` when a text holds contact details or a link |
 | GET | `/event-plan-invites/{token}` | anyone with the link | — | plan title, owner name, role, masked email; 404 once the link is used, expired or cancelled |
 | POST | `/event-plan-invites/{token}/accept` | the invited, verified email | — | `{ data: { plan } }` |
@@ -935,7 +935,7 @@ Viewers do not get `payments`, `quoted_amount` or `documents`, and of the guests
 
 | Method | Path | Who | Body or query | Success |
 |---|---|---|---|---|
-| GET | `/event-plans` | public | `q`, `event_type`, `location`, `max_budget`, `min_guests`, `max_guests`, `sort` (`newest`, `most_copied`), `page` | approved public plans, 12 per page; two plans per creator come before the rest |
+| GET | `/event-plans` | public | `q`, `event_type`, `location`, `max_budget`, `min_guests`, `max_guests`, `sort` (`newest`, `most_copied`), `page` | public plans, 12 per page; two plans per creator come before the rest |
 | GET | `/event-plans/{slug}` | public, unlisted with the link | — | the live snapshot |
 | POST | `/event-plans/{slug}/views` | public | — | `204`; one view per visitor and day; not the creator, admins or crawlers |
 | POST | `/event-plans/{slug}/copy` | customer | `request_key`, `title`, optional `event_date`, `location`, `guest_count`, `budget_total` | `201` the new plan; the same key again `200` |
@@ -945,7 +945,7 @@ Viewers do not get `payments`, `quoted_amount` or `documents`, and of the guests
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/admin/event-plans?status=&page=` | `pending` (longest waiting first), `published`, `unlisted`, `hidden`, `reported`, `rejected`; `counts` of pending and reported |
+| GET | `/admin/event-plans?status=&page=` | `pending` (plans taken down whose new version waits, longest waiting first), `published` and `unlisted` (newest version first), `hidden`, `reported`, `rejected`; `counts` of pending and reported |
 | GET | `/admin/event-plans/{template}` | the version to decide on, all versions, history from the audit log |
 | POST | `/admin/event-plans/{template}/{approve, reject, hide, restore, suspend-publishing, allow-publishing}` | `reason` (5–500); `version` for approve and reject, so an admin can only decide on what they read |
 | GET | `/admin/event-plan-analytics`, `/admin/event-plan-analytics.csv` | `analytics.platform`; the CSV also `data.export`. `from`, `to`, `event_type`, `location`, `category`, `publication`. A rate with nothing to divide by is `null`. The CSV has one row per plan without titles, names, notes or amounts |

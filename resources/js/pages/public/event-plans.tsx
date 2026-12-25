@@ -37,7 +37,7 @@ function filtersFrom(params: URLSearchParams): PublishedPlanFilters {
   }
 }
 
-/** "Discover Event Plans" (WP-6.1): plans people published and an admin approved. Search, filters and page live in the address. */
+/** "Discover Event Plans" (WP-6.1): plans people published. Search, filters and page live in the address. */
 export function EventPlansPage() {
   usePublicSeo('Discover event plans', 'Browse event plans other people shared, and use one as the start of your own.')
   const [params, setParams] = useSearchParams()
