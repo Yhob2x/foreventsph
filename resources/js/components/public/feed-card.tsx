@@ -56,7 +56,7 @@ export function FeedCard({ item, eager = false, first = false, onOpen }: { item:
           // Behance "Multiple Owners" (WP-2.17): the owner plus accepted credits on this photo's album.
           <CollaboratorsPopover owner={{ name: item.supplier.name, slug: item.supplier.slug, logo_url: item.supplier.logo_url }} collaborators={item.collaborators} className="min-w-0" />
         ) : (
-          <Link href={profile} className="min-w-0 truncate text-sm font-bold hover:underline">{item.supplier.name}</Link>
+          <Link href={profile} className="-my-3 min-w-0 truncate py-3 text-sm font-bold hover:underline">{item.supplier.name}</Link>
         )}
         <span className="ml-auto flex shrink-0 items-center gap-3 text-xs font-semibold text-muted-foreground">
           <Count n={item.appreciations} label="appreciations" icon={<ThumbsUpIcon aria-hidden="true" className="size-4" />} />

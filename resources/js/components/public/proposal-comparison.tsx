@@ -3,11 +3,11 @@ import { BadgeCheckIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import { AVAILABILITY_LABEL, MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
 import { Button } from '@/components/ui/button'
+import { formatDate } from '@/lib/admin/format'
 import { peso } from '@/lib/format/price'
 import { useContactActions } from '@/components/public/use-contact-actions'
 import type { MyProposal } from '@/lib/public/proposals'
 
-const formatDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
 
 /** The actions a customer has on one proposal: accept, share contact, or what was already done. */
 export function ProposalActions({ proposal, onAction }: { proposal: MyProposal; onAction: (mode: 'accept' | 'share', proposal: MyProposal) => void }) {
