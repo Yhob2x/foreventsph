@@ -72,9 +72,10 @@ function OpenThread({ thread, shown, unread, otherName, note, opening, tools }: 
     refreshLists(),
   ])
   const send = useMutation({
-    mutationFn: () => sendInquiryMessage(thread, body.trim()),
-    onSuccess: () => {
-      setBody('')
+    mutationFn: (sent: string) => sendInquiryMessage(thread, sent),
+    onSuccess: (_, sent) => {
+      // What was added while it was being sent stays.
+      setBody((now) => (now.trimStart().startsWith(sent) ? now.trimStart().slice(sent.length).trimStart() : now))
       return refresh()
     },
     // The inquiry may be closed by now, or a send that timed out here may still have arrived: show the thread as it is.
@@ -90,7 +91,7 @@ function OpenThread({ thread, shown, unread, otherName, note, opening, tools }: 
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (body.trim() && !send.isPending) send.mutate()
+    if (body.trim() && !send.isPending) send.mutate(body.trim())
   }
 
   if (query.isPending) return <div className="mt-4"><SkeletonPanel label="Loading messages…" lines={3} /></div>
@@ -132,8 +133,9 @@ function OpenThread({ thread, shown, unread, otherName, note, opening, tools }: 
           })}
         </ol>
       )}
-      {/* Outside the form: a form in one of these dialogs must not send the message. */}
-      {query.data.pages[0].meta.can_send && tools && <div className="mt-4 flex flex-wrap gap-2">{tools(insert)}</div>}
+      {/* Outside the form: a form in one of these dialogs must not send the message. Only hidden when the inquiry
+          closes, so a reply being written in the open dialog is kept. */}
+      {tools && <div hidden={!query.data.pages[0].meta.can_send} className="mt-4 flex flex-wrap gap-2">{tools(insert)}</div>}
       {query.data.pages[0].meta.can_send ? (
         <form onSubmit={submit} className="mt-4 grid gap-2">
           {note && <p className="text-sm text-muted-foreground">{note}</p>}

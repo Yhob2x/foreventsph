@@ -97,6 +97,18 @@ describe('saved replies (WP-4.8)', () => {
     expect(box).toHaveValue('Wait')
   })
 
+  it('keeps a reply that was added while the message was being sent', async () => {
+    let finish = () => {}
+    vi.mocked(messagesApi.sendInquiryMessage).mockReturnValue(new Promise((resolve) => { finish = () => resolve({} as never) }))
+    const user = userEvent.setup()
+    const box = await openMessages(user)
+    await user.type(box, 'Good day!')
+    await user.click(screen.getByRole('button', { name: 'Send message' }))
+    await user.click(await within(await openReplies(user)).findByRole('button', { name: 'Use Price' }))
+    finish()
+    await waitFor(() => expect(box).toHaveValue('Hi Ana, full coverage is ₱18,000.'))
+  })
+
   it('asks before it deletes a reply', async () => {
     const user = userEvent.setup()
     await openMessages(user)

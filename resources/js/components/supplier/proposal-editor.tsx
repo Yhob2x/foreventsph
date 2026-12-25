@@ -167,7 +167,8 @@ export function ProposalEditor({ business, lead, onSaved }: { business: { id: st
         {proposal.terms_note && <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{proposal.terms_note}</p>}
         {proposal.status === 'accepted' && <p className="mt-3 text-sm">The customer accepted this proposal. It can no longer be withdrawn.</p>}
         {proposal.status === 'declined' && <p className="mt-3 text-sm">The customer declined this proposal{proposal.decline_reason ? `: “${proposal.decline_reason}”` : '.'}</p>}
-        {['sent', 'viewed', 'accepted'].includes(proposal.status) && business.status !== 'suspended' && <div className="mt-4"><MakeQuotation business={business} from={{ proposal: proposal.id }} /></div>}
+        {/* Only hidden, so an open quotation is kept when the customer declines meanwhile. */}
+        {business.status !== 'suspended' && <div hidden={!['sent', 'viewed', 'accepted'].includes(proposal.status)} className="mt-4"><MakeQuotation business={business} from={{ proposal: proposal.id }} /></div>}
         {withdraw.isError && <div className="mt-3"><FormAlert error={toApiError(withdraw.error)} /></div>}
         <ConfirmDialog
           open={withdrawing}

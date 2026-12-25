@@ -21,6 +21,8 @@ import { peso } from '@/lib/format/price'
 import { getInquiries, inquiriesKey, moveInquiryToInbox, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
 
 const noContact = (item: SupplierInquiry) => item.contact.hidden ? 'Hidden while your business is suspended' : 'Not provided'
+/** The name to write in a reply, where there is one this business may see. */
+const nameFor = (item: SupplierInquiry) => item.contact.hidden || item.contact.erased ? null : item.contact.name
 /** A guest may leave only a name; the form then sends them on to Messenger. */
 const onlyAName = (item: SupplierInquiry) => !item.contact.hidden && !item.contact.email && !item.contact.mobile && !item.thread
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
@@ -260,7 +262,7 @@ export function SupplierInquiriesPage() {
                     </div>
                   ) : item.thread
                     ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only}
-                      tools={(insert) => <SavedReplies businessId={active.id} name={item.contact.hidden ? null : item.contact.name} onInsert={insert} />} />
+                      tools={(insert) => <SavedReplies businessId={active.id} name={nameFor(item)} onInsert={insert} />} />
                     : <p className="mt-4 text-sm text-muted-foreground">{onlyAName(item) ? 'Sent without an account or contact details, so you cannot reply from here. The customer may write to you in Messenger.' : 'Sent without an account, so reply by phone, email or Messenger. We did not check that these contact details belong to the sender.'} It does not affect your response rate.</p>}
                   {item.thread?.can_send && (
                     <p className="mt-3 text-sm text-muted-foreground">Only a reply in Messages counts toward your response rate. If you answered in Messenger or by phone, send a short reply here too. Do it before you close the inquiry.</p>
@@ -269,7 +271,7 @@ export function SupplierInquiriesPage() {
                   {!held && active.status !== 'suspended' && (
                     <div className="mt-4 flex flex-wrap gap-2">
                       {/* With messages they are beside the box to write in; a guest is answered elsewhere. */}
-                      {!item.thread && <SavedReplies businessId={active.id} name={item.contact.hidden ? null : item.contact.name} />}
+                      {!item.thread && <SavedReplies businessId={active.id} name={nameFor(item)} />}
                       <MakeQuotation business={active} from={{ inquiry: item.id }} />
                     </div>
                   )}

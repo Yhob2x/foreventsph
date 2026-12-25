@@ -25,6 +25,7 @@ class SupplierInquiryResource extends JsonResource
                 'mobile' => $hidden ? null : $inquiry->contact_mobile,
                 'preferred_method' => $inquiry->preferred_contact_method,
                 'hidden' => $hidden,
+                'erased' => $inquiry->anonymized_at !== null,
             ],
             'event' => [
                 'type' => $inquiry->eventType?->name,

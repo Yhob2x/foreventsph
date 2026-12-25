@@ -31,11 +31,17 @@ class QuotationCard
 
     public function render(Supplier $supplier, SupplierQuotation $quotation, ?GdImage $logo, bool $watermark): string
     {
-        // Drawn twice: the first time only to learn the height, on a canvas of one row.
-        $this->canvas = new CardCanvas('#FFFFFF', self::W, 1, 1);
-        $height = (int) max(self::W, ceil($this->paint($supplier, $quotation, $logo) + self::MARGIN));
-        // Twice the size smooths the text; a very long one is drawn once to stay within memory.
-        $this->canvas = new CardCanvas('#FFFFFF', self::W, $height, $height > 4000 ? 1 : 2);
+        // Drawn twice: the first time only to learn the height, on a canvas of one row. At the same scale as the
+        // picture, because text breaks into other lines at another scale. Twice the size smooths the text; a very
+        // long one is drawn at its own size to stay within memory.
+        foreach ([2, 1] as $scale) {
+            $this->canvas = new CardCanvas('#FFFFFF', self::W, 1, $scale);
+            $height = (int) max(self::W, ceil($this->paint($supplier, $quotation, $logo) + self::MARGIN));
+            if ($height <= 4000) {
+                break;
+            }
+        }
+        $this->canvas = new CardCanvas('#FFFFFF', self::W, $height, $scale);
         $this->paint($supplier, $quotation, $logo);
         if ($watermark) {
             $this->canvas->watermark('PREVIEW');
@@ -63,7 +69,8 @@ class QuotationCard
 
         $this->canvas->rect(self::MARGIN, $this->y, $right - self::MARGIN, 2, self::LINE);
         $this->y += 36;
-        $this->text(self::date(LocalDate::today()), $right, 26, CardFont::Sans, self::MUTED, 'right');
+        // The day it was last changed, so downloading it again later does not make it look new.
+        $this->text(self::date($quotation->updated_at?->timezone('Asia/Manila')->toDateString() ?? LocalDate::today()), $right, 26, CardFont::Sans, self::MUTED, 'right');
         $this->block('Quotation', self::MARGIN, 600, 52, CardFont::Serif, self::TEAL);
         $for = implode(' · ', array_filter([
             CardCanvas::clean($quotation->customer_name),

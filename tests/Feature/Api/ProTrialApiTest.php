@@ -115,6 +115,7 @@ class ProTrialApiTest extends TestCase
     {
         $this->actingAs($this->owner)->postJson($this->url('billing/trial'))->assertCreated();
         $this->supplier->savedReplies()->create(['title' => 'Hi', 'body' => 'Hello']);
+        $this->postJson($this->url('quotations'), ['lines' => [['description' => 'Coverage', 'quantity' => '1', 'unit_price' => '100']]])->assertCreated();
         for ($i = 0; $i < 13; $i++) {
             $this->publicPhoto($this->supplier);
         }
@@ -124,6 +125,7 @@ class ProTrialApiTest extends TestCase
         $trial = SupplierSubscription::sole();
         $this->assertSame(['expired', null], [$trial->status->value, $trial->grace_ends_at]);
         $this->assertSame([13, 1], [$this->supplier->portfolioItems()->count(), $this->supplier->savedReplies()->count()]);
+        $this->assertSame([1, 1], [$this->supplier->portfolioItems()->where('visibility', 'hidden_by_plan')->count(), $this->supplier->quotations()->count()]);
         $this->assertContains('Your free trial ended', $this->notices());
     }
 

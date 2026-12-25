@@ -22,7 +22,7 @@ class QuotationController extends Controller
     {
         Gate::authorize('view', $supplier);
         // At most QuotationService::MAX_SAVED, so one answer holds them all.
-        $list = $supplier->quotations()->latest('updated_at')->latest('id')->get();
+        $list = $supplier->quotations()->with('proposal.lead.eventRequest.customer')->latest('updated_at')->latest('id')->get()->each->setRelation('supplier', $supplier);
 
         return response()->json(['data' => QuotationResource::collection($list), 'meta' => ['can_use' => $this->quotations->canUse($supplier)]]);
     }

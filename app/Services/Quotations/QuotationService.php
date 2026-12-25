@@ -159,7 +159,7 @@ final class QuotationService
         $bytes = $path === null ? null : Storage::disk('public')->get($path);
         $logo = $bytes === null ? null : (@imagecreatefromstring($bytes) ?: null);
 
-        return $this->card->render($supplier, $quotation, $logo, $watermark);
+        return $this->card->render($supplier, $quotation->shown(), $logo, $watermark);
     }
 
     private function inquiry(Supplier $supplier, string $ulid): SupplierInquiry

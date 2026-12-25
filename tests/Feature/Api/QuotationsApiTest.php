@@ -125,6 +125,64 @@ class QuotationsApiTest extends TestCase
         $this->getJson($this->url("/start?inquiry={$inquiry->ulid}"))->assertOk()->assertJsonPath('data.customer_name', null)->assertDontSee('Ana Test');
     }
 
+    public function test_a_suspended_business_no_longer_sees_the_customer_in_saved_quotations(): void
+    {
+        $this->pro();
+        $quotation = $this->save();
+        $texts = $this->drawnTexts();
+        $this->get($this->url("/{$quotation->ulid}/preview"))->assertOk();
+        $this->assertContains('For Ana Test · Wedding', $texts->getArrayCopy());
+
+        $this->mine->forceFill(['status' => SupplierStatus::Suspended])->save();
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.0.customer_name', null)->assertJsonPath('data.0.note', null)->assertDontSee('Ana');
+        $texts->exchangeArray([]);
+        $this->get($this->url("/{$quotation->ulid}/preview"))->assertOk();
+        $this->assertStringNotContainsString('Ana', implode(' ', $texts->getArrayCopy()));
+        $this->assertSame('Ana Test', $quotation->refresh()->customer_name); // back when the suspension ends
+
+        // The offer's customer shared their contact and then asked to delete their account.
+        $this->mine->forceFill(['status' => SupplierStatus::Published])->save();
+        $offer = $this->sentOffer();
+        $offer->lead->forceFill(['contact_shared_at' => now()])->save();
+        $id = $this->save(['proposal' => $offer->ulid])->ulid;
+        $name = fn () => collect($this->getJson($this->url())->assertOk()->json('data'))->firstWhere('id', $id)['customer_name'];
+        $this->assertSame('Ana Test', $name());
+        $offer->eventRequest->customer->forceFill(['deletion_requested_at' => now()])->save();
+        $this->assertNull($name());
+    }
+
+    /** Every text the picture draws, in order. @return \ArrayObject<int, string> */
+    private function drawnTexts(): \ArrayObject
+    {
+        $texts = new \ArrayObject;
+        $this->app->instance(QuotationCard::class, new class($texts) extends QuotationCard
+        {
+            public function __construct(private \ArrayObject $texts) {}
+
+            protected function text(string $text, float $x, float $size, CardFont $font, string $color, string $align = 'left'): void
+            {
+                $this->texts->append($text);
+                parent::text($text, $x, $size, $font, $color, $align);
+            }
+        });
+
+        return $texts;
+    }
+
+    public function test_the_whole_text_of_a_long_quotation_fits_in_the_picture(): void
+    {
+        $this->pro();
+        $line = ['description' => 'two travel two edit session reception coverage photos Full video prenup reception travel album of reception edit edit edit edit coverage coverage edited day with travel prenup photos Negros photos session photographers prenup reception reception travel edited the session reception video ceremony edited', 'quantity' => '1', 'unit_price' => '1000'];
+        $quotation = $this->save(['lines' => array_fill(0, 9, $line)]);
+        $picture = imagecreatefromstring($this->post($this->url("/{$quotation->ulid}/export"))->assertOk()->getContent());
+        // This text takes one row more at twice the size. The margin under the last line is still empty.
+        for ($y = imagesy($picture) - 60; $y < imagesy($picture); $y += 4) {
+            for ($x = 72; $x < 700; $x += 2) {
+                $this->assertSame(0xFFFFFF, imagecolorat($picture, $x, $y) & 0xFFFFFF);
+            }
+        }
+    }
+
     public function test_an_inquiry_offer_or_quotation_of_another_business_is_404(): void
     {
         $this->pro();
@@ -265,7 +323,7 @@ class QuotationsApiTest extends TestCase
             $this->assertStringContainsString($expected, $all);
         }
         $this->assertDoesNotMatchRegularExpression('/invoice|receipt|🎉/iu', $all);
-        // Every letter of a word longer than the line is there, twice: the height is measured first.
-        $this->assertSame(1800, substr_count(str_replace(['Includes:', ' '], '', implode('', array_filter($card->words, fn ($w) => str_contains($w, 'aaaa')))), 'a'));
+        // Every letter of a word longer than the line is there, three times: the height is measured at both scales first.
+        $this->assertSame(2700, substr_count(str_replace(['Includes:', ' '], '', implode('', array_filter($card->words, fn ($w) => str_contains($w, 'aaaa')))), 'a'));
     }
 }

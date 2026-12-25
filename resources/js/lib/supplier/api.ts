@@ -83,6 +83,8 @@ const inquirySchema = z.object({
     preferred_method: z.string().nullable(),
     /** The business is suspended: name, email and mobile are left out. */
     hidden: z.boolean().optional(),
+    /** The retention period is over: the name is only a placeholder. */
+    erased: z.boolean().optional(),
   }),
   event: z.object({
     type: z.string().nullable(),

@@ -17,6 +17,9 @@ class SupplierQuotation extends Model
 {
     use HasPublicUlid;
 
+    /** What may say who the customer is. */
+    private const CUSTOMER = ['customer_name' => null, 'event_name' => null, 'note' => null];
+
     protected function casts(): array
     {
         return ['event_date' => 'date', 'valid_until' => 'date', 'lines' => 'array', 'total_amount' => 'decimal:2'];
@@ -40,9 +43,23 @@ class SupplierQuotation extends Model
         return $this->belongsTo(SupplierProposal::class, 'supplier_proposal_id');
     }
 
+    /**
+     * As the business may see it now: without the customer while it is suspended (BR-175), or after a customer who
+     * shared their contact on the offer left. Only for showing and drawing: never save the copy.
+     */
+    public function shown(): self
+    {
+        $lead = $this->supplier_proposal_id === null ? null : $this->proposal?->lead;
+        if (! $this->supplier->hidesCustomerContact() && ($lead?->contact_shared_at === null || $lead->showsContact())) {
+            return $this;
+        }
+
+        return (clone $this)->forceFill(self::CUSTOMER);
+    }
+
     /** Takes out what may say who the customer is. "Last change" stays, so the retention period does not start again. */
     public static function forgetCustomer(Builder $quotations): void
     {
-        $quotations->toBase()->update(['customer_name' => null, 'event_name' => null, 'note' => null]);
+        $quotations->toBase()->update(self::CUSTOMER);
     }
 }

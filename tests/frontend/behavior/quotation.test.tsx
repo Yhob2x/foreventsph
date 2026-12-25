@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApi from '@/lib/supplier/api'
+import { fetchBilling, startTrial } from '@/lib/supplier/billing'
 import * as quotationsApi from '@/lib/supplier/quotations'
 import type { Quotation, QuotationInput } from '@/lib/supplier/quotations'
 import { downloadBlob } from '@/lib/supplier/share-card'
@@ -98,6 +99,32 @@ describe('quotations (WP-4.8)', () => {
     expect(api.saveQuotation).not.toHaveBeenCalled()
   })
 
+  it('starts the trial from the form and keeps what was filled in', async () => {
+    api.startQuotation.mockResolvedValue({ input: started, can_use: false })
+    const free = await fetchBilling('')
+    vi.mocked(fetchBilling).mockResolvedValue({ ...free, trial_offer: { plan: 'Pro', days: 14 } })
+    vi.mocked(startTrial).mockResolvedValue({} as Awaited<ReturnType<typeof startTrial>>)
+    const user = userEvent.setup()
+    const dialog = await fromInquiry(user)
+    await user.type(within(dialog).getByLabelText('Note (optional)'), 'Deposit holds the date')
+    api.startQuotation.mockResolvedValue({ input: started, can_use: true })
+    await user.click(await within(dialog).findByRole('button', { name: 'Try Pro free for 14 days' }))
+    expect(await within(dialog).findByRole('button', { name: 'Download' })).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Note (optional)')).toHaveValue('Deposit holds the date')
+  })
+
+  it('starts from a package', async () => {
+    vi.mocked(supplierApi.getPackages).mockResolvedValue([{
+      id: '01jpack00000000000000000001', name: 'Gold', description: null, category: null, service: null, full_event: null, album: null, missing: [], price_type: 'fixed', price_from: '18000.00', price_to: null,
+      min_guests: null, max_guests: null, inclusions: [], specs: null, is_active: true, sort_order: 0, created_at: null, updated_at: null,
+    }])
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+    await user.click(await screen.findByRole('button', { name: 'Make a quotation for Gold' }))
+    await screen.findByLabelText('Quotation total')
+    expect(api.startQuotation).toHaveBeenCalledWith(ID, { package: '01jpack00000000000000000001' })
+  })
+
   it('offers Share only where the browser can share a picture', async () => {
     const user = userEvent.setup()
     expect(within(await fromInquiry(user)).queryByRole('button', { name: 'Share' })).not.toBeInTheDocument()
@@ -107,11 +134,12 @@ describe('quotations (WP-4.8)', () => {
   })
 
   it('copies a saved one for another customer without the name, event or date', async () => {
-    api.getQuotations.mockResolvedValue({ data: [saved], meta: { can_use: true } })
+    api.getQuotations.mockResolvedValue({ data: [{ ...saved, note: 'Ana, your deposit is received' }], meta: { can_use: true } })
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/services')
     await user.click(await screen.findByRole('button', { name: 'Copy the quotation for Ana for another customer' }))
     const dialog = await screen.findByRole('dialog', { name: 'Make a quotation' })
+    expect(within(dialog).getByLabelText('Note (optional)')).toHaveValue('')
     for (const label of ['Customer name (optional)', 'Event (optional)', 'Event date (optional)']) expect(within(dialog).getByLabelText(label)).toHaveValue('')
     expect(within(dialog).getByLabelText('Description')).toHaveValue('Full coverage')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))

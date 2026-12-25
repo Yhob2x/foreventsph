@@ -55,6 +55,6 @@ export const exportQuotation = (business: string, id: string) => picture(() => a
 /** Address for an <img>; it changes with every save. */
 export const quotationPreviewUrl = (business: string, quotation: Quotation) => `/api/v1${one(business, quotation.id)}/preview?v=${encodeURIComponent(quotation.updated_at ?? '')}`
 
-/** For the next customer: the same work and prices, nothing about this customer or event. */
-export const copyForNext = ({ lines, inclusions, note }: Quotation): QuotationInput =>
-  ({ customer_name: null, event_name: null, event_date: null, valid_until: null, lines, inclusions, note })
+/** For the next customer: the same work and prices, nothing about this customer or event. The note may name them, so it goes too. */
+export const copyForNext = ({ lines, inclusions }: Quotation): QuotationInput =>
+  ({ customer_name: null, event_name: null, event_date: null, valid_until: null, note: null, lines, inclusions })
