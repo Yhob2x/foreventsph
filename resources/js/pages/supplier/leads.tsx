@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonCards, SkeletonText, Updating } from '@/components/skeletons'
 import { chipClass as chip } from '@/components/ui/chip'
@@ -121,7 +122,8 @@ function LeadInbox() {
   // Choosing another lead or filter closes an open proposal and a message being written, so both ask first (mayLeave).
   const open = (id: string) => {
     if (id !== selectedId && !mayLeave()) return
-    setSelectedId(id)
+    // The box is hidden on phones until a lead is chosen; it must show before it can take the focus.
+    flushSync(() => setSelectedId(id))
     const box = detailBox.current
     const top = box?.getBoundingClientRect().top ?? 0
     if (!box || (top >= 0 && top < window.innerHeight / 2)) return

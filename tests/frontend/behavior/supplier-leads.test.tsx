@@ -72,6 +72,16 @@ describe('supplier lead inbox', () => {
     expect(await screen.findByRole('button', { name: /Catering · Birthday/ })).toHaveAttribute('aria-current', 'true')
   })
 
+  it('moves to the details of the chosen lead, which sit below the list on a phone', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/leads')
+    const details = await screen.findByRole('region', { name: 'Lead details' })
+    // jsdom has no layout: below the screen once it shows, nowhere while it is hidden.
+    details.getBoundingClientRect = () => ({ top: details.classList.contains('hidden') ? 0 : 900 }) as DOMRect
+    await user.click(await screen.findByRole('button', { name: /Photography · Birthday/ }))
+    expect(details).toHaveFocus()
+  })
+
   it('opens the first lead beside the list on a wide screen, but never a new one, which would mark it viewed', async () => {
     const wide = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes('min-width'), addEventListener: vi.fn(), removeEventListener: vi.fn() }) as never)
     supplier.getLeads.mockResolvedValue({ data: [{ ...lead, status: 'viewed' }], meta })

@@ -79,6 +79,24 @@ describe('supplier inquiry inbox', () => {
     expect(screen.queryByRole('button', { name: 'Mark as viewed' })).not.toBeInTheDocument()
   })
 
+  it('keeps the open inquiry and the reply being typed when it no longer fits the filter', async () => {
+    const user = userEvent.setup()
+    const thread = { total: 1, unread: 1, can_send: true } as supplierApi.SupplierInquiry['thread']
+    const page = (data: supplierApi.SupplierInquiry[]) => ({ data, meta: { current_page: 1, last_page: 1, per_page: 20, total: data.length } })
+    let viewed = false
+    supplier.getInquiries.mockImplementation(async (_id, query) => page(query && 'status' in query && query.status === 'new' && viewed ? [] : [{ ...inquiry, thread, status: viewed ? 'viewed' : 'new' }]))
+    supplier.updateInquiryStatus.mockImplementation(async () => { viewed = true; return { ...inquiry, status: 'viewed' } })
+    renderRoute('/supplier/test-supplier/inquiries')
+    await user.click(await screen.findByRole('button', { name: 'New' }))
+    await openRow(user)
+    await waitFor(() => expect(viewed).toBe(true))
+    // Loading the messages marks them read and refreshes the lists.
+    await user.click(screen.getByRole('button', { name: /^Messages/ }))
+    await user.type(await screen.findByLabelText('Write a message'), 'Yes, we are free')
+    await waitFor(() => expect(supplier.getInquiries).toHaveBeenCalledWith(businessId, { inquiry: inquiry.id }))
+    expect(screen.getByLabelText('Write a message')).toHaveValue('Yes, we are free')
+  })
+
   it('says that contact details are hidden while the business is suspended', async () => {
     const user = userEvent.setup()
     supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, contact: { name: 'Customer', email: null, mobile: null, preferred_method: null, hidden: true } }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
@@ -174,7 +192,7 @@ describe('supplier inquiry inbox', () => {
     supplier.getInquiries.mockResolvedValue({ data: [{ ...inquiry, status: 'viewed' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
     renderRoute('/supplier/test-supplier/inquiries')
     await openRow(user)
-    await user.click(await screen.findByRole('button', { name: 'Close' }))
+    await user.click(await screen.findByRole('button', { name: 'Close inquiry' }))
     const booked = screen.getByRole('button', { name: 'Hired' })
     await user.click(booked)
     expect(booked).toHaveAttribute('aria-pressed', 'true')
@@ -196,7 +214,7 @@ describe('supplier inquiry inbox', () => {
     expect(await screen.findByText('Outcome: Not hired')).toBeInTheDocument()
     await user.click(responded)
     expect(screen.queryByText('Outcome: Not hired')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
     // Already marked as responded, so there is nothing to ask.
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close inquiry' }))
