@@ -2,6 +2,11 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Profiles say when a supplier is not yet verified (WP-9.8)
+
+- **Owner decision:** published suppliers that are not verified stay in search results.
+- **Added:** their profile says "Not yet verified by foreventsPh" and what Verified means. Search cards do not change.
+
 ## 2026-12-25 - Back closes the photo viewer at once
 
 - **Fix:** Back pressed in the first instant after the photo viewer opened could act on the page instead of closing the viewer.

@@ -64,6 +64,21 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     expect(within(list).queryByRole('button', { name: /^Verified/ })).not.toBeInTheDocument()
   })
 
+  it.each(['not_submitted', 'pending', 'rejected'])('says a supplier is not yet verified (%s), without the reason', async (verification_status) => {
+    vi.mocked(discovery.getSupplier).mockResolvedValue({ ...supplier, verification_status })
+    renderRoute('/suppliers/bloom-studio')
+    expect(await screen.findByText('Not yet verified by foreventsPh')).toBeInTheDocument()
+    expect(screen.getByText(/^Verified means we checked proof/)).toBeInTheDocument()
+    expect(screen.queryByText('Verified business')).not.toBeInTheDocument()
+  })
+
+  it('does not say so about a verified supplier', async () => {
+    vi.mocked(discovery.getSupplier).mockResolvedValue({ ...supplier, verification_status: 'verified' })
+    renderRoute('/suppliers/bloom-studio')
+    expect(await screen.findByText('Verified business')).toBeInTheDocument()
+    expect(screen.queryByText(/Not yet verified/)).not.toBeInTheDocument()
+  })
+
   it('shows years in business and event types', async () => {
     renderRoute('/suppliers/bloom-studio')
     expect(await screen.findByText('7 years in business')).toBeInTheDocument()

@@ -407,10 +407,15 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
 
   const side = (
     <>
-      {supplier.verification_status === 'verified' && (
+      {supplier.verification_status === 'verified' ? (
         <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-success">
           <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
         </p>
+      ) : (
+        <div className="mt-2 text-sm text-muted-foreground">
+          <p>Not yet verified by foreventsPh</p>
+          <p className="text-xs">Verified means we checked proof that the business really provides event services.</p>
+        </div>
       )}
       {(supplier.badges ?? []).some((badge) => badge.key !== 'verified') && (
         <ul aria-label="Badges" className="mt-3 flex flex-wrap gap-x-1.5 gap-y-3">
