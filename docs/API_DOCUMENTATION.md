@@ -133,6 +133,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | Limiter | Key | Limit | Routes |
 |---|---|---|---|
 | `login` | email + IP; also IP alone; also email alone | 5/min; 20/min per IP; 10 refused sign-ins (`422`)/15 min per email, from all addresses together, counted apart for each browser that admin signed in from before (cookie `admin_device`) | `POST /login` |
+| `two-factor` | IP; also the account | 20/min per IP; 10 wrong codes (`422`)/15 min per account, counted apart for each known browser as in `login` | `POST /two-factor-challenge`, `POST /admin/two-factor`, `POST /admin/two-factor/confirm` (WP-9.6) |
 | `google-sign-in` | IP | 10/min | `POST /auth/google` |
 | `password-reset` | email + IP; also IP alone | 3/15 min; 20/15 min per IP | `POST /forgot-password`, `POST /reset-password` |
 | `verification-resend` | user id (IP for guests) | 6/hour | `POST /auth/email/verification-notification`, `GET /auth/email/verify/…` |
@@ -329,7 +330,8 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
 | POST | `/auth/google` | `credential` (Google ID token); `account_type?: "supplier" (default) \| "customer"` (ADR-0006). Supplier sign-up also needs `business_name`, `accept_terms: true`; customer sign-up needs `accept_terms: true` | `200` `{ data: Me }` for an existing account; `201` when a new account is created (supplier: plus a draft supplier and the `owner` membership; customer: the `customer` role only). Email verified, no password. An existing supplier signing in as customer gets the `customer` role; an existing customer signing in as supplier is asked for a business and gets the `supplier` role (REQ-M15-03). Session id regenerated | `401 GOOGLE_TOKEN_INVALID`; `422 REGISTRATION_REQUIRED` with `details: { name, email }` when the sign-up fields are missing; `422` on `details.credential` for an admin email, an email linked to another Google account, or an email that differs from an existing account's only by accents; `403 ACCOUNT_DELETED` (deactivated); `403 ACCOUNT_SUSPENDED`; `429` |
-| POST | `/login` (Fortify) | `email`, `password` | `200` `{ data: Me }`; session id regenerated. There is no "remember me": the sign-in ends with the session, or after 30 minutes without a request (then `401`). **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
+| POST | `/login` (Fortify) | `email`, `password` | `200` `{ data: Me }`; session id regenerated. With the second sign-in step on: `200` `{ two_factor: true }` and nobody is signed in yet. There is no "remember me": the sign-in ends with the session, or after 30 minutes without a request (then `401`). **Admins only**: supplier accounts get `422` "Suppliers sign in with Google." (ADR-0004) | `422` with `details.email = ["These credentials do not match our records."]`, `403 ACCOUNT_SUSPENDED`, `429` |
+| POST | `/two-factor-challenge` (Fortify) | `code` (6 digits from the app, or a recovery code) | `200` `{ data: Me }`; finishes a `/login` that answered `{ two_factor: true }`. Audit `admin.two_factor.failed` for a wrong code, `admin.two_factor.recovery_code_used` | `422` on `code`, `409 SIGN_IN_EXPIRED` (no password step in the last 5 minutes), `403 ACCOUNT_SUSPENDED`, `429` |
 | POST | `/logout` (Fortify) | — | `204`; session invalidated, CSRF token regenerated. The account's other sessions get `401` at their next request | `401` |
 | POST | `/forgot-password` (Fortify) | `email` | `202` `{ message }` — the same response whether or not the account exists | `422`, `429` |
 | POST | `/reset-password` (Fortify) | `token`, `email`, `password`, `password_confirmation` | `200` `{ message }`; audit `account.password_reset`. The account's open sessions get `401` at their next request | `422` (invalid/expired token on `email`) |
@@ -344,7 +346,12 @@ JSON, Sanctum cookie session. `/auth/google` and the email routes are under `/ap
 
 `Me` = `{ id (user ULID), name, email, email_verified, mobile_number (string|null), interests (active category slugs), roles: string[], suppliers: [{ id (supplier ULID), name, slug, status, role }] }`. Admins also get `permissions: string[]`; the key is absent for everyone else.
 
-Admin two-factor sign-in was removed on 2026-12-22 (owner decision, MASTER_BLUEPRINT §13): admins sign in with email and password only.
+**Second sign-in step (WP-9.6, BR-313).** Super admins only. Until it is set up, every `/admin/*` endpoint answers `403 TWO_FACTOR_SETUP_REQUIRED`, except the two below (`super_admin` role, limiter `two-factor`), and admin pages redirect to `/admin/two-factor`. Tested in `tests/Feature/SuperAdminTwoFactorTest.php`.
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| POST | `/admin/two-factor` | — | `200` `{ data: { secret, qr_svg } }`; a new key at every call | `401`, `403`, `422` (already on), `429` |
+| POST | `/admin/two-factor/confirm` | `code` | `200` `{ data: { recovery_codes: string[8] } }`, sent this once; the account's other sessions end; audit `admin.two_factor.enabled` | `401`, `403`, `422` on `code`, `429` |
 
 Emails link to app pages: reset → `APP_URL/reset-password?token=…&email=…`; verification → `APP_URL/verify-email?verify_url=<signed API URL>`. The page only follows a `verify_url` that starts with `{its origin}/api/v1/auth/email/verify/`.
 

@@ -165,7 +165,7 @@ class PageRoutesTest extends TestCase
     {
         $this->get('/admin/audit-logs')->assertRedirect('/admin/login?redirect=%2Fadmin%2Faudit-logs');
 
-        $admin = User::factory()->create();
+        $admin = User::factory()->withTwoFactor()->create();
         $admin->assignRole('admin');
         $this->actingAs($admin)->get('/admin/audit-logs')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/audit-logs'));
         $this->get('/admin/plans')->assertRedirect('/admin?redirect=%2Fadmin%2Fplans'); // super admins only (BR-237)

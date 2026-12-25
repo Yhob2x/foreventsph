@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
-/** Admins have no second factor, so the password sign-in itself is strict (SECURITY_GUIDELINES §3.1). */
+/** Plain admins have a password only, so that sign-in itself is strict (SECURITY_GUIDELINES §3.1). Super admins: SuperAdminTwoFactorTest. */
 class AdminSignInHardeningTest extends TestCase
 {
     use RefreshDatabase;

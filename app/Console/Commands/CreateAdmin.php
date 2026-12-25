@@ -62,7 +62,7 @@ class CreateAdmin extends Command
             return $user;
         });
 
-        $this->info("Created {$role} {$user->email}.");
+        $this->info("Created {$role} {$user->email}.".($role === 'super_admin' ? ' The first sign-in asks to set up an authenticator app.' : ''));
 
         return self::SUCCESS;
     }

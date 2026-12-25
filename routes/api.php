@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\Admin\SubscriptionController as AdminSubscriptionCo
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierRankingController as AdminSupplierRankingController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
+use App\Http\Controllers\Api\Admin\TwoFactorController as AdminTwoFactorController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
 use App\Http\Controllers\Api\Auth\AccountReviewController;
@@ -359,6 +360,12 @@ Route::prefix('v1')
                 Route::post('/{supplier:ulid}/verification', [SupplierVerificationController::class, 'store'])->middleware('throttle:uploads')->name('verification.store');
                 Route::post('/{supplier:ulid}/submit-for-review', [SupplierVerificationController::class, 'submitForReview'])->name('publication.submit');
             });
+
+        // The second sign-in step of super admins (BR-313).
+        Route::prefix('admin/two-factor')->name('admin.two-factor.')->middleware(['auth:sanctum', 'active', 'role:super_admin', 'throttle:two-factor'])->group(function () {
+            Route::post('/', [AdminTwoFactorController::class, 'store'])->name('store');
+            Route::post('/confirm', [AdminTwoFactorController::class, 'confirm'])->name('confirm');
+        });
 
         // Admin taxonomy (M13): admin and super_admin via the `taxonomy.manage` permission.
         Route::prefix('admin')->name('admin.')

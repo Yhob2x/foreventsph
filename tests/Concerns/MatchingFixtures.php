@@ -42,7 +42,7 @@ trait MatchingFixtures
 
     protected function user(string $role, string $email, string $name = 'Test User'): User
     {
-        $user = User::factory()->create(['email' => $email, 'name' => $name]);
+        $user = User::factory()->withTwoFactor()->create(['email' => $email, 'name' => $name]);
         $user->assignRole($role);
 
         return $user->fresh();
