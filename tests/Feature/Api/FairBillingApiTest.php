@@ -330,9 +330,9 @@ class FairBillingApiTest extends TestCase
         $months = $this->actingAs($plain)->getJson('/api/v1/admin/payments/summary')->assertOk()->json('data');
 
         $this->assertSame([
-            ['month' => '2029-06', 'paid' => '0.00', 'refunded' => '399.00', 'total' => '-399.00'],
-            ['month' => '2029-05', 'paid' => '798.00', 'refunded' => '0.00', 'total' => '798.00'],
-            ['month' => '2029-04', 'paid' => '0.00', 'refunded' => '0.00', 'total' => '0.00'],
+            ['month' => '2029-06', 'paid' => '0.00', 'refunded' => '399.00', 'total' => '-399.00', 'featured' => '0.00'],
+            ['month' => '2029-05', 'paid' => '798.00', 'refunded' => '0.00', 'total' => '798.00', 'featured' => '0.00'],
+            ['month' => '2029-04', 'paid' => '0.00', 'refunded' => '0.00', 'total' => '0.00', 'featured' => '0.00'],
         ], array_slice($months, 0, 3));
         $this->assertCount(12, $months);
         $this->assertSame('2028-07', $months[11]['month']);

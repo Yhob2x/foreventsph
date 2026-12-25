@@ -29,13 +29,13 @@ class FeaturedController extends Controller
         if ((isset($data['category']) && $category === null) || (isset($data['location']) && $location === null)) {
             return response()->json(['data' => []]);
         }
-        $placements = $featured->live($category, $location);
+        $placements = $featured->live($category, $location, Arr::only($data, ['q', 'exact']));
         $suppliers = Supplier::query()->whereKey($placements->pluck('supplier_id'))->publiclyEligible()
-            // A paid place never shows on a search its business does not match (WP-9.8).
-            ->matchingDiscovery(Arr::only($data, ['q', 'exact']))->withPublicCard()->get()->keyBy('id');
+            ->withPublicCard()->get()->keyBy('id');
 
         return response()->json(['data' => $placements->filter(fn (FeaturedPlacement $p) => $suppliers->has($p->supplier_id))->map(fn (FeaturedPlacement $p) => [
             'label' => $p->label->value,
+            'place' => $p->ulid,
             'supplier' => (new PublicSupplierResource($suppliers[$p->supplier_id]))->resolve($request),
         ])->values()]);
     }

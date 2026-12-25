@@ -36,7 +36,7 @@ class BillingController extends Controller
             ->where(fn ($q) => $q->where('is_active', true)->where(fn ($q) => $q->where('is_public', true)->orWhere('is_default', true)))
             ->orWhere('id', $currentPlan->id)
             ->with('limits.feature')->orderBy('sort_order')->orderBy('id')->get();
-        $payments = SubscriptionPayment::query()->where('supplier_id', $supplier->id)->with('subscription.plan')->latest('id')->limit(20)->get();
+        $payments = SubscriptionPayment::query()->where('supplier_id', $supplier->id)->with(PaymentResource::WITH)->latest('id')->limit(20)->get();
         $instructions = SubscriptionService::paymentInstructions();
         $canManage = Gate::allows('billing', $supplier);
         $resource = fn (SubscriptionPayment $payment) => tap(new PaymentResource($payment), fn (PaymentResource $r) => $r->showReference = $canManage);
@@ -46,7 +46,7 @@ class BillingController extends Controller
             'current_plan' => ['code' => $currentPlan->code, 'name' => $currentPlan->name],
             // The paid period is over and the plan is on only until foreventsPh has checked the payment that waits.
             'plan_held' => $current?->status === SubscriptionStatus::PastDue && $current->heldByPayment($current->grace_ends_at),
-            'pending_payment' => ($pending = $payments->firstWhere('status', PaymentStatus::Pending)) ? $resource($pending) : null,
+            'pending_payment' => ($pending = $payments->where('purpose', SubscriptionPayment::PURPOSE_PLAN)->firstWhere('status', PaymentStatus::Pending)) ? $resource($pending) : null,
             'plans' => $plans->map(fn (SubscriptionPlan $plan) => self::offer($plan, $currentPlan->id === $plan->id))->values(),
             'payment_instructions' => $instructions === '' ? null : $instructions,
             'payments' => $payments->map($resource)->values(),
@@ -70,7 +70,7 @@ class BillingController extends Controller
         ]);
         [$payment, $created] = $this->billing->checkout($supplier, $request->user(), $data);
 
-        return (new PaymentResource($payment->load('subscription.plan')))->response()->setStatusCode($created ? 201 : 200);
+        return (new PaymentResource($payment->load(PaymentResource::WITH)))->response()->setStatusCode($created ? 201 : 200);
     }
 
     public function withdraw(Request $request, Supplier $supplier, string $payment): PaymentResource
@@ -78,7 +78,7 @@ class BillingController extends Controller
         Gate::authorize('billing', $supplier);
         $model = SubscriptionPayment::query()->where('ulid', $payment)->where('supplier_id', $supplier->id)->firstOrFail();
 
-        return new PaymentResource($this->billing->withdraw($supplier, $model, $request->user())->load('subscription.plan'));
+        return new PaymentResource($this->billing->withdraw($supplier, $model, $request->user())->load(PaymentResource::WITH));
     }
 
     public function trial(Request $request, Supplier $supplier): JsonResponse

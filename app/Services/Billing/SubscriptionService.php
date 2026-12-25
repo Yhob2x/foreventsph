@@ -45,6 +45,7 @@ class SubscriptionService
         private readonly EntitlementService $entitlements,
         private readonly PortfolioService $portfolio,
         private readonly PromoStudioService $promo,
+        private readonly FeaturedWeekService $weeks,
     ) {}
 
     public static function paymentInstructions(): string
@@ -205,6 +206,13 @@ class SubscriptionService
             if ($payment->status !== PaymentStatus::Pending) {
                 throw new ApiException(409, 'PAYMENT_NOT_PENDING', 'This payment is no longer waiting for confirmation.');
             }
+            if ($payment->purpose === SubscriptionPayment::PURPOSE_WEEK) {
+                $this->settle($payment, $admin, $note);
+                $this->audit->record('payment.confirmed', $admin, $payment, reason: $note);
+                $this->weeks->confirmed($payment, $locked);
+
+                return $payment;
+            }
             $subscription = SupplierSubscription::query()->whereKey($payment->supplier_subscription_id)->lockForUpdate()->firstOrFail();
             $current = self::current($locked);
             $now = now();
@@ -242,25 +250,8 @@ class SubscriptionService
                 ])->save();
             }
 
-            $payment->forceFill([
-                'status' => PaymentStatus::Confirmed,
-                'confirmed_by_user_id' => $admin->id,
-                'confirmed_at' => $now,
-                'period_start' => $start->toDateString(),
-                'period_end' => $subscription->current_period_end->toDateString(),
-                'notes' => $note,
-            ])->save();
-            PaymentTransaction::query()->forceCreate([
-                'subscription_payment_id' => $payment->id,
-                'transaction_type' => PaymentTransactionType::Charge,
-                'provider' => 'manual',
-                'provider_reference' => $payment->payer_reference,
-                'amount' => $payment->amount,
-                'status' => 'succeeded',
-                'occurred_at' => $now,
-                'created_by_user_id' => $admin->id,
-                'idempotency_key' => "confirm:{$payment->ulid}",
-            ]);
+            $payment->forceFill(['period_start' => $start->toDateString(), 'period_end' => $subscription->current_period_end->toDateString()]);
+            $this->settle($payment, $admin, $note);
             $this->planChanged($locked);
             $this->audit->record('payment.confirmed', $admin, $payment, reason: $note, changes: ['period_end' => $subscription->current_period_end->toIso8601String()]);
             $plan = $subscription->plan()->value('name');
@@ -271,6 +262,23 @@ class SubscriptionService
 
             return $payment;
         });
+    }
+
+    /** The payment is confirmed and its charge is in the ledger. */
+    private function settle(SubscriptionPayment $payment, User $admin, ?string $note): void
+    {
+        $payment->forceFill(['status' => PaymentStatus::Confirmed, 'confirmed_by_user_id' => $admin->id, 'confirmed_at' => now(), 'notes' => $note])->save();
+        PaymentTransaction::query()->forceCreate([
+            'subscription_payment_id' => $payment->id,
+            'transaction_type' => PaymentTransactionType::Charge,
+            'provider' => 'manual',
+            'provider_reference' => $payment->payer_reference,
+            'amount' => $payment->amount,
+            'status' => 'succeeded',
+            'occurred_at' => $payment->confirmed_at,
+            'created_by_user_id' => $admin->id,
+            'idempotency_key' => "confirm:{$payment->ulid}",
+        ]);
     }
 
     public function reject(SubscriptionPayment $payment, User $admin, string $reason): SubscriptionPayment
@@ -284,6 +292,11 @@ class SubscriptionService
             $payment->forceFill(['status' => PaymentStatus::Failed, 'status_reason' => $reason, 'confirmed_by_user_id' => $admin->id])->save();
             $this->closePendingSubscription($payment);
             $this->audit->record('payment.rejected', $admin, $payment, reason: $reason);
+            if ($payment->purpose === SubscriptionPayment::PURPOSE_WEEK) {
+                InAppNotice::toSupplier($locked, 'payment_rejected', 'Payment not confirmed', "We could not confirm your payment for a featured week, so its place is free again. Reason: {$reason}", 'plan');
+
+                return $payment;
+            }
             $current = self::current($locked);
             // The plan may have been on only because this payment was waiting, so say how long is left to send another.
             $left = $current?->status === SubscriptionStatus::PastDue && $current->grace_ends_at?->isFuture()
@@ -313,8 +326,8 @@ class SubscriptionService
     /** The end of the paid or given time from before this payment, or null as in endAfterTakeBack(). */
     private static function periodEndBefore(SubscriptionPayment $payment): ?CarbonInterface
     {
-        $end = $payment->subscription->current_period_end;
-        if (! $payment->subscription->isCurrent() || $end === null || $payment->period_start === null || $payment->period_end?->toDateString() !== $end->toDateString()) {
+        $end = $payment->subscription?->current_period_end;
+        if (! $payment->subscription?->isCurrent() || $end === null || $payment->period_start === null || $payment->period_end?->toDateString() !== $end->toDateString()) {
             return null;
         }
 
@@ -322,28 +335,33 @@ class SubscriptionService
     }
 
     /**
-     * Confirmed money minus refunds of the last 12 Manila months, newest first. Not a tax document.
+     * Confirmed money minus refunds of the last 12 Manila months, newest first, and how much of it is from featured
+     * weeks (WP-4.9). Not a tax document.
      *
-     * @return array<int, array{month: string, paid: string, refunded: string, total: string}>
+     * @return array<int, array{month: string, paid: string, refunded: string, total: string, featured: string}>
      */
     public function monthlyIncome(): array
     {
         $first = now('Asia/Manila')->startOfMonth()->subMonths(11);
         $months = [];
         for ($i = 11; $i >= 0; $i--) {
-            $months[$first->copy()->addMonths($i)->format('Y-m')] = ['charge' => 0, 'refund' => 0];
+            $months[$first->copy()->addMonths($i)->format('Y-m')] = ['charge' => 0, 'refund' => 0, 'featured' => 0];
         }
         // Grouped here and not in SQL: SQLite and MySQL differ in time zones.
-        foreach (PaymentTransaction::query()->where('status', 'succeeded')->where('occurred_at', '>=', $first->copy()->utc())->lazyById() as $row) {
+        foreach (PaymentTransaction::query()->where('status', 'succeeded')->where('occurred_at', '>=', $first->copy()->utc())->with('payment:id,purpose')->lazyById() as $row) {
             $month = $row->occurred_at->timezone('Asia/Manila')->format('Y-m');
             if (isset($months[$month])) {
-                $months[$month][$row->transaction_type->value] += self::cents((string) $row->amount);
+                $cents = self::cents((string) $row->amount);
+                $months[$month][$row->transaction_type->value] += $cents;
+                if ($row->payment->purpose === SubscriptionPayment::PURPOSE_WEEK) {
+                    $months[$month]['featured'] += $row->transaction_type === PaymentTransactionType::Refund ? -$cents : $cents;
+                }
             }
         }
         $money = fn (int $cents): string => number_format($cents / 100, 2, '.', '');
 
         return collect($months)->map(fn (array $sum, string $month) => [
-            'month' => $month, 'paid' => $money($sum['charge']), 'refunded' => $money($sum['refund']), 'total' => $money($sum['charge'] - $sum['refund']),
+            'month' => $month, 'paid' => $money($sum['charge']), 'refunded' => $money($sum['refund']), 'total' => $money($sum['charge'] - $sum['refund']), 'featured' => $money($sum['featured']),
         ])->values()->all();
     }
 
@@ -373,7 +391,8 @@ class SubscriptionService
             if ($asked <= 0 || $asked > $left) {
                 throw ValidationException::withMessages(['amount' => 'Refund between ₱0.01 and ₱'.($left % 100 === 0 ? number_format($left / 100) : number_format($left / 100, 2)).'.']);
             }
-            $subscription = SupplierSubscription::query()->whereKey($payment->supplier_subscription_id)->lockForUpdate()->firstOrFail();
+            $week = $payment->purpose === SubscriptionPayment::PURPOSE_WEEK;
+            $subscription = $week ? null : SupplierSubscription::query()->whereKey($payment->supplier_subscription_id)->lockForUpdate()->firstOrFail();
             $ends = $takeBack ? self::endAfterTakeBack($payment->setRelation('subscription', $subscription)) : null;
             if ($takeBack && ($asked !== $left || $ends === null)) {
                 throw ValidationException::withMessages(['take_back' => $asked !== $left
@@ -399,6 +418,7 @@ class SubscriptionService
                 'idempotency_key' => "refund:{$key}",
             ]);
             $this->audit->record('payment.refunded', $admin, $payment, reason: $reason, changes: ['amount' => $amount] + ($ends === null ? [] : ['ends_at' => $ends->toIso8601String()]));
+            $weekCancelled = $week && $this->weeks->refunded($payment, $admin, $reason);
             if ($ends?->isFuture()) {
                 $end = self::periodEndBefore($payment);
                 $subscription->forceFill(['current_period_end' => $end] + ($end->isPast() ? ['status' => SubscriptionStatus::PastDue, 'grace_ends_at' => $ends] : []))->save();
@@ -407,12 +427,14 @@ class SubscriptionService
             }
             if (! $locked->trashed()) {
                 $sum = '₱'.($asked % 100 === 0 ? number_format($asked / 100) : number_format($asked / 100, 2));
-                $plan = match (true) {
+                $effect = match (true) {
+                    $weekCancelled => 'Your featured week is cancelled.',
+                    $week => 'It is for your featured week.',
                     $ends === null => 'A refund does not end your plan by itself.',
                     $ends->isFuture() => "Your plan now ends on {$ends->timezone('Asia/Manila')->format('F j, Y')}.",
                     default => 'Your plan has ended.',
                 };
-                InAppNotice::toSupplier($locked, 'payment_refunded', 'Refund recorded', "foreventsPh recorded a refund of {$sum}. {$plan} Reason: {$reason}", 'plan');
+                InAppNotice::toSupplier($locked, 'payment_refunded', 'Refund recorded', "foreventsPh recorded a refund of {$sum}. {$effect} Reason: {$reason}", 'plan');
             }
 
             return $payment;

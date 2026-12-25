@@ -278,7 +278,8 @@ class SupplierProfileService
             $supplier->subscriptions()->where('status', SubscriptionStatus::PendingPayment)->update(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => now()]);
             SubscriptionPayment::query()->where('supplier_id', $supplier->id)->where('status', PaymentStatus::Pending)->update(['status' => PaymentStatus::Void]);
             // Its featured places and spotlight picks end too, so they do not block a place for others.
-            FeaturedPlacement::query()->where('supplier_id', $supplier->id)->where('ends_at', '>', now())->get()
+            FeaturedPlacement::query()->where('supplier_id', $supplier->id)->where('ends_at', '>', now())
+                ->where(fn ($q) => $q->whereNull('subscription_payment_id')->orWhereNotNull('booked_at'))->get()
                 ->each(fn (FeaturedPlacement $placement) => $this->featured->end($placement, $user, 'The business was deleted.', tell: false));
             EditorialPick::query()->where('supplier_id', $supplier->id)->where('ends_at', '>', now())->get()
                 ->each(fn (EditorialPick $pick) => $this->spotlight->end($pick, $user, 'The business was deleted.'));

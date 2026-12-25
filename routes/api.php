@@ -68,6 +68,7 @@ use App\Http\Controllers\Api\Supplier\BusinessImageController;
 use App\Http\Controllers\Api\Supplier\BusinessSelectionController;
 use App\Http\Controllers\Api\Supplier\CollaborationController;
 use App\Http\Controllers\Api\Supplier\EntitlementController;
+use App\Http\Controllers\Api\Supplier\FeaturedWeekController;
 use App\Http\Controllers\Api\Supplier\InquiryController;
 use App\Http\Controllers\Api\Supplier\LeadController;
 use App\Http\Controllers\Api\Supplier\OpenJobController;
@@ -295,6 +296,12 @@ Route::prefix('v1')
                 Route::post('/{supplier:ulid}/billing/pro-window', [BillingController::class, 'proWindow'])->name('billing.pro-window');
                 Route::post('/{supplier:ulid}/billing/cancel', [BillingController::class, 'cancel'])->name('billing.cancel');
                 Route::post('/{supplier:ulid}/billing/resume', [BillingController::class, 'resume'])->name('billing.resume');
+                // Featured weeks (WP-4.9).
+                Route::get('/{supplier:ulid}/featured-weeks', [FeaturedWeekController::class, 'index'])->name('featured-weeks.index');
+                Route::get('/{supplier:ulid}/featured-weeks/options', [FeaturedWeekController::class, 'options'])->name('featured-weeks.options');
+                Route::post('/{supplier:ulid}/featured-weeks', [FeaturedWeekController::class, 'store'])->middleware('throttle:10,1')->name('featured-weeks.store');
+                Route::patch('/{supplier:ulid}/featured-weeks/{placement:ulid}', [FeaturedWeekController::class, 'move'])->withoutScopedBindings()->middleware('throttle:10,1')->name('featured-weeks.move');
+                Route::post('/{supplier:ulid}/featured-weeks/{placement:ulid}/refund-request', [FeaturedWeekController::class, 'refundRequest'])->withoutScopedBindings()->name('featured-weeks.refund-request');
                 Route::get('/{supplier:ulid}/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
                 Route::get('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'show'])->name('inquiries.show');
                 Route::patch('/{supplier:ulid}/inquiries/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');

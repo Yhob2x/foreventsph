@@ -23,9 +23,9 @@ class FeaturedPlacementController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $request->validate(['status' => ['sometimes', Rule::in(['upcoming', 'all'])]]);
-        $query = FeaturedPlacement::query()->with(['supplier', 'category', 'location']);
+        $query = FeaturedPlacement::query()->with(['supplier', 'category', 'location', 'payment']);
         if (($data['status'] ?? 'upcoming') === 'upcoming') {
-            $query->where('ends_at', '>', now());
+            $query->where('ends_at', '>', now())->takesPlace();
         }
 
         $placements = $query->orderBy('starts_at')->limit(200)->get();
@@ -58,14 +58,14 @@ class FeaturedPlacementController extends Controller
             Carbon::parse($data['starts_at'])->utc(), Carbon::parse($data['ends_at'])->utc(),
             FeaturedLabel::from($data['label'] ?? 'Featured'), $request->user(), $data['reason'], $data['payment_reference'] ?? null);
 
-        return response()->json(['data' => self::present($placement->load(['supplier', 'category', 'location']))], 201);
+        return response()->json(['data' => self::present($placement->load(['supplier', 'category', 'location', 'payment']))], 201);
     }
 
     public function end(Request $request, FeaturedPlacement $placement): JsonResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
 
-        return response()->json(['data' => self::present($this->featured->end($placement, $request->user(), $data['reason'])->load(['supplier', 'category', 'location']))]);
+        return response()->json(['data' => self::present($this->featured->end($placement, $request->user(), $data['reason'])->load(['supplier', 'category', 'location', 'payment']))]);
     }
 
     /** @return array<string, mixed> */
@@ -79,7 +79,8 @@ class FeaturedPlacementController extends Controller
             'starts_at' => $p->starts_at->toIso8601String(),
             'ends_at' => $p->ends_at->toIso8601String(),
             'label' => $p->label->value,
-            'payment_reference' => $p->payment_reference,
+            'payment_reference' => $p->payment_reference ?? $p->payment?->payer_reference,
+            'week' => $p->weekState(), // null for a place an admin gave
         ];
     }
 }

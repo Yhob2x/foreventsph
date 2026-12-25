@@ -10,6 +10,7 @@ use App\Models\PlatformSetting;
 use App\Models\SubscriptionFeature;
 use App\Models\SubscriptionLimit;
 use App\Models\SubscriptionPlan;
+use App\Services\Billing\FeaturedWeekService;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
@@ -47,6 +48,8 @@ class PlanController extends Controller
             'settings' => [
                 'payment_instructions' => SubscriptionService::paymentInstructions(),
                 'subscription_grace_days' => SubscriptionService::graceDays(),
+                'featured_week_price' => FeaturedWeekService::price(),
+                'featured_week_min_businesses' => FeaturedWeekService::minBusinesses(),
             ],
         ]]);
     }
@@ -128,17 +131,25 @@ class PlanController extends Controller
         $data = $request->validate([
             'payment_instructions' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'subscription_grace_days' => ['sometimes', 'integer', 'min:0', 'max:60'],
+            'featured_week_price' => ['sometimes', 'numeric', 'min:1', 'max:99999.99'],
+            'featured_week_min_businesses' => ['sometimes', 'integer', 'min:1', 'max:1000'],
         ]);
         DB::transaction(function () use ($data, $request, $audit) {
             $changes = [];
             foreach ([
                 SubscriptionService::INSTRUCTIONS_KEY => ['payment_instructions', SettingValueType::String, SubscriptionService::paymentInstructions()],
                 SubscriptionService::GRACE_KEY => ['subscription_grace_days', SettingValueType::Integer, SubscriptionService::graceDays()],
+                FeaturedWeekService::PRICE_KEY => ['featured_week_price', SettingValueType::Decimal, FeaturedWeekService::price()],
+                FeaturedWeekService::MIN_BUSINESSES_KEY => ['featured_week_min_businesses', SettingValueType::Integer, FeaturedWeekService::minBusinesses()],
             ] as $key => [$field, $type, $before]) {
                 if (! array_key_exists($field, $data)) {
                     continue;
                 }
-                $after = $type === SettingValueType::Integer ? (int) $data[$field] : trim((string) $data[$field]);
+                $after = match ($type) {
+                    SettingValueType::Integer => (int) $data[$field],
+                    SettingValueType::Decimal => number_format((float) $data[$field], 2, '.', ''),
+                    default => trim((string) $data[$field]),
+                };
                 if ($after === $before) {
                     continue;
                 }

@@ -22,13 +22,14 @@ class PaymentController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $data = $request->validate([
-            'status' => ['sometimes', Rule::in(['pending', 'confirmed', 'failed', 'refunded', 'all'])],
+            'status' => ['sometimes', Rule::in(['pending', 'confirmed', 'failed', 'refunded', 'refund_asked', 'all'])],
             'q' => ['sometimes', 'nullable', 'string', 'max:100'],
         ]);
         $status = $data['status'] ?? 'pending';
-        $query = SubscriptionPayment::query()->with(['subscription.plan', 'supplier']);
+        $query = SubscriptionPayment::query()->with([...PaymentResource::WITH, 'supplier']);
         match ($status) {
             'all' => null,
+            'refund_asked' => $query->whereHas('placement', fn ($q) => $q->whereNotNull('refund_requested_at')),
             'refunded' => $query->whereIn('status', [PaymentStatus::Refunded, PaymentStatus::PartiallyRefunded]),
             default => $query->where('status', $status),
         };
@@ -49,7 +50,7 @@ class PaymentController extends Controller
         return $resources;
     }
 
-    /** Plan income per month (WP-4.7). */
+    /** Income per month (WP-4.7), with the part from featured weeks. */
     public function summary(): JsonResponse
     {
         return response()->json(['data' => $this->billing->monthlyIncome()]);
@@ -86,14 +87,14 @@ class PaymentController extends Controller
     {
         $data = $request->validate(['note' => ['sometimes', 'nullable', 'string', 'max:1000']]);
 
-        return PaymentResource::admin($this->billing->confirm($payment, $request->user(), $data['note'] ?? null)->load(['subscription.plan', 'supplier']));
+        return PaymentResource::admin($this->billing->confirm($payment, $request->user(), $data['note'] ?? null)->load([...PaymentResource::WITH, 'supplier']));
     }
 
     public function reject(Request $request, SubscriptionPayment $payment): PaymentResource
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:255']]);
 
-        return PaymentResource::admin($this->billing->reject($payment, $request->user(), $data['reason'])->load(['subscription.plan', 'supplier']));
+        return PaymentResource::admin($this->billing->reject($payment, $request->user(), $data['reason'])->load([...PaymentResource::WITH, 'supplier']));
     }
 
     public function refund(Request $request, SubscriptionPayment $payment): PaymentResource
@@ -106,6 +107,6 @@ class PaymentController extends Controller
         ]);
         $payment = $this->billing->refund($payment, $request->user(), (string) $data['amount'], $data['reason'], $data['idempotency_key'], $request->boolean('take_back'));
 
-        return PaymentResource::admin($payment->load(['subscription.plan', 'supplier']));
+        return PaymentResource::admin($payment->load([...PaymentResource::WITH, 'supplier']));
     }
 }

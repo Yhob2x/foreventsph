@@ -82,11 +82,11 @@ class SupplierSubscription extends Model
         return $end === null || $end->isFuture() || $this->heldByPayment($end);
     }
 
-    /** Whether the business sent a payment by `$end` that nobody has checked yet: our delay must not end its plan. */
+    /** Whether the business sent a payment for a plan by `$end` that nobody has checked yet: our delay must not end its plan. */
     public function heldByPayment(CarbonInterface $end): bool
     {
         return ! $this->cancel_at_period_end && ! $this->isGranted()
-            && SubscriptionPayment::query()->where('supplier_id', $this->supplier_id)->where('status', PaymentStatus::Pending)->where('created_at', '<=', $end)->exists();
+            && SubscriptionPayment::query()->where('supplier_id', $this->supplier_id)->where('purpose', SubscriptionPayment::PURPOSE_PLAN)->where('status', PaymentStatus::Pending)->where('created_at', '<=', $end)->exists();
     }
 
     /** @return BelongsTo<Supplier, $this> */

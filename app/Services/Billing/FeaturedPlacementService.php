@@ -3,6 +3,8 @@
 namespace App\Services\Billing;
 
 use App\Enums\FeaturedLabel;
+use App\Enums\LocationType;
+use App\Exceptions\ApiException;
 use App\Models\FeaturedPlacement;
 use App\Models\Location;
 use App\Models\Supplier;
@@ -32,6 +34,9 @@ class FeaturedPlacementService
         return DB::transaction(function () use ($supplier, $category, $location, $starts, $ends, $label, $admin, $reason, $paymentReference) {
             // One lock row for every scheduling decision, so two admins cannot both take the last place.
             $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+            if ($category !== null) {
+                SupplierCategory::query()->whereKey($category->id)->lockForUpdate()->first(); // shared with the weeks suppliers buy
+            }
             if (! Supplier::query()->whereKey($locked->id)->publiclyEligible()->exists()) {
                 throw ValidationException::withMessages(['supplier' => 'Only a published business can be featured.']);
             }
@@ -43,14 +48,11 @@ class FeaturedPlacementService
             }
             $overlapping = FeaturedPlacement::query()->where('slot', FeaturedPlacement::SLOT)
                 ->where('supplier_category_id', $category?->id)->where('location_id', $location?->id)
-                ->where('starts_at', '<', $ends)->where('ends_at', '>', $starts)->lockForUpdate()->get();
+                ->where('starts_at', '<', $ends)->where('ends_at', '>', $starts)->takesPlace()->lockForUpdate()->get();
             if ($overlapping->contains('supplier_id', $locked->id)) {
                 throw ValidationException::withMessages(['starts_at' => 'This business is already featured here at that time.']);
             }
-            // Only places that run at the same moment share the slots: two that follow each other use one.
-            $most = $overlapping->map(fn (FeaturedPlacement $p) => $p->starts_at->max($starts))->push($starts)
-                ->max(fn (CarbonInterface $at) => $overlapping->filter(fn (FeaturedPlacement $p) => $p->starts_at <= $at && $p->ends_at > $at)->count());
-            if ($most >= FeaturedPlacement::MAX) {
+            if (self::atOnce($overlapping, $starts) >= FeaturedPlacement::MAX) {
                 throw ValidationException::withMessages(['starts_at' => 'All '.FeaturedPlacement::MAX.' featured places here are taken at that time.']);
             }
             $placement = FeaturedPlacement::query()->forceCreate([
@@ -76,6 +78,25 @@ class FeaturedPlacementService
         }, 3); // Two admins booking the same free window can deadlock on the overlap check: the loser tries again.
     }
 
+    /** How many places for exactly this category and town are taken at the same moment between two times. */
+    public function mostTaken(int $categoryId, int $locationId, CarbonInterface $from, CarbonInterface $to): int
+    {
+        return self::atOnce(FeaturedPlacement::query()->where('slot', FeaturedPlacement::SLOT)
+            ->where('supplier_category_id', $categoryId)->where('location_id', $locationId)
+            ->where('starts_at', '<', $to->copy()->utc())->where('ends_at', '>', $from->copy()->utc())->takesPlace()->get(), $from);
+    }
+
+    /**
+     * Only places that run at the same moment share the slots: two that follow each other use one.
+     *
+     * @param  Collection<int, FeaturedPlacement>  $overlapping
+     */
+    private static function atOnce(Collection $overlapping, CarbonInterface $starts): int
+    {
+        return (int) $overlapping->toBase()->map(fn (FeaturedPlacement $p) => $p->starts_at->max($starts))->push($starts)
+            ->max(fn (CarbonInterface $at) => $overlapping->filter(fn (FeaturedPlacement $p) => $p->starts_at <= $at && $p->ends_at > $at)->count());
+    }
+
     /** @param  bool  $tell  false when the business itself is going away */
     public function end(FeaturedPlacement $placement, User $admin, string $reason, bool $tell = true): FeaturedPlacement
     {
@@ -86,6 +107,9 @@ class FeaturedPlacementService
                 return $placement;
             }
             $started = $placement->starts_at < $now;
+            if ($placement->isWeek()) {
+                return $this->endWeek($placement, $admin, $reason, $tell, $started, $now);
+            }
             $place = $this->describe($placement); // before the window changes
             // Not started yet: the window moves to the past second, so it shows nothing, frees its place and stays valid.
             $placement->forceFill(['starts_at' => $started ? $placement->starts_at : $now->copy()->subSecond(), 'ends_at' => $now])->save();
@@ -99,6 +123,24 @@ class FeaturedPlacementService
         });
     }
 
+    /** A bought week keeps its dates: they tell what is given back (FeaturedWeekService::suggestedRefund). */
+    private function endWeek(FeaturedPlacement $placement, User $admin, string $reason, bool $tell, bool $started, CarbonInterface $now): FeaturedPlacement
+    {
+        if ($placement->booked_at === null) {
+            throw new ApiException(409, 'WEEK_NOT_BOOKED', 'This week is not booked. Confirm, reject or refund its payment instead.');
+        }
+        $place = $this->describe($placement);
+        $placement->forceFill($started ? ['ends_at' => $now, 'reported_at' => $now] : ['booked_at' => null, 'missed_notified_at' => $now])->save();
+        $this->audit->record('featured.ended', $admin, $placement, $reason);
+        if ($tell && ! $placement->supplier->trashed()) {
+            InAppNotice::toSupplier($placement->supplier, 'featured.ended', $started ? 'Your featured week ended early' : 'Your featured week was cancelled',
+                $started ? "The place {$place} no longer shows. ".FeaturedWeekService::views($placement)." Reason: {$reason}"
+                    : "The place {$place} will not show. Choose another week or ask for a refund. Reason: {$reason}", 'plan');
+        }
+
+        return $placement;
+    }
+
     /** Where and when a place shows, as its business reads it. The same scope as live(). */
     private function describe(FeaturedPlacement $placement): string
     {
@@ -109,15 +151,60 @@ class FeaturedPlacementService
     }
 
     /**
-     * Live placements for a search: scoped to the filters (no category filter = only placements without a category;
-     * same for place). Places sold for exactly this search come first, so general ones never push them out.
-     * Businesses that stopped being public or eligible are skipped.
+     * Live placements for a search. Weeks that suppliers bought come first and take turns. Then places given by an
+     * admin, scoped to the filters (no category filter = only placements without a category; same for place), those for
+     * exactly this search before general ones. Businesses that stopped being public or eligible are skipped.
+     *
+     * @param  array{q?: string, exact?: bool}  $words  a business the words do not match leaves its place to the next
+     * @return Collection<int, FeaturedPlacement>
+     */
+    public function live(?SupplierCategory $category, ?Location $location, array $words = []): Collection
+    {
+        $weeks = $category === null ? collect() : self::turns($this->liveWeeks($category, $location), LocalDate::now());
+
+        $matching = fn (Collection $placements) => empty($words['q']) ? $placements : $placements->whereIn('supplier_id',
+            Supplier::query()->whereKey($placements->pluck('supplier_id'))->matchingDiscovery($words)->pluck('id'));
+
+        return $matching($weeks->concat($this->liveGiven($category, $location))->unique('supplier_id')->values())->take(FeaturedPlacement::MAX)->values();
+    }
+
+    /**
+     * Bought weeks running now for a category in this town, or in every town without one (or with a whole province).
      *
      * @return Collection<int, FeaturedPlacement>
      */
-    public function live(?SupplierCategory $category, ?Location $location): Collection
+    private function liveWeeks(SupplierCategory $category, ?Location $location): Collection
     {
-        $placements = FeaturedPlacement::query()->where('slot', FeaturedPlacement::SLOT)->liveAt(now())
+        $weeks = FeaturedPlacement::query()->where('slot', FeaturedPlacement::SLOT)->liveAt(now())->whereNotNull('subscription_payment_id')->whereNotNull('booked_at')
+            ->where('supplier_category_id', $category->id)
+            ->when($location, fn ($q) => $location->type === LocationType::Province
+                ? $q->whereHas('location', fn ($q) => $q->where('province_id', $location->id)->orWhere('parent_id', $location->id))
+                : $q->where('location_id', $location->id))
+            ->with(['supplier', 'category', 'location'])->orderBy('id')->get();
+
+        return $weeks->whereIn('id', $this->showable($weeks));
+    }
+
+    /**
+     * Who is first changes every day, in an order that money cannot change: one turn per business, also when it bought
+     * several towns.
+     *
+     * @param  Collection<int, FeaturedPlacement>  $weeks
+     * @return Collection<int, FeaturedPlacement>
+     */
+    private static function turns(Collection $weeks, CarbonInterface $day): Collection
+    {
+        $monday = $day->copy()->startOfWeek(CarbonInterface::MONDAY)->toDateString();
+        $order = $weeks->unique('supplier_id')->sortBy(fn (FeaturedPlacement $p) => sha1($monday.$p->ulid))->values();
+        $first = $order->isEmpty() ? 0 : (($day->dayOfWeekIso - 1) * FeaturedPlacement::MAX) % $order->count();
+
+        return $order->slice($first)->concat($order->take($first))->values();
+    }
+
+    /** @return Collection<int, FeaturedPlacement> */
+    private function liveGiven(?SupplierCategory $category, ?Location $location): Collection
+    {
+        $placements = FeaturedPlacement::query()->where('slot', FeaturedPlacement::SLOT)->liveAt(now())->whereNull('subscription_payment_id')
             ->where(fn ($q) => $q->whereNull('supplier_category_id')->when($category, fn ($q) => $q->orWhere('supplier_category_id', $category->id)))
             ->where(fn ($q) => $q->whereNull('location_id')->when($location, fn ($q) => $q->orWhere('location_id', $location->id)))
             // The business itself must match the search: a global placement never shows a photographer on a catering
@@ -129,12 +216,12 @@ class FeaturedPlacementService
             ->unique('supplier_id');
         $this->entitlements->preload($placements->pluck('supplier_id')->all());
 
-        return $placements->filter(fn (FeaturedPlacement $p) => $this->entitlements->allows($p->supplier, 'featured.eligible'))
-            ->take(FeaturedPlacement::MAX)->values();
+        return $placements->filter(fn (FeaturedPlacement $p) => $this->entitlements->allows($p->supplier, 'featured.eligible'))->values();
     }
 
     /**
-     * The placements that pass the rules of live() for their own category and place, whatever their dates.
+     * The placements that pass the rules of live() for their own category and place, whatever their dates. A booked week
+     * runs even when the plan ended meanwhile (WP-4.9).
      * One lookup per category and place, not per placement.
      *
      * @param  Collection<int, FeaturedPlacement>  $placements  with supplier, category and location loaded
@@ -148,7 +235,8 @@ class FeaturedPlacementService
             $scope = array_filter(['category' => $group->first()->category?->slug, 'location' => $group->first()->location?->slug]);
             $public = Supplier::query()->whereKey($group->pluck('supplier_id'))->publiclyEligible()->matchingDiscovery($scope)->pluck('id');
 
-            return $group->filter(fn (FeaturedPlacement $p) => $public->contains($p->supplier_id) && $this->entitlements->allows($p->supplier, 'featured.eligible'))->pluck('id');
+            return $group->filter(fn (FeaturedPlacement $p) => $public->contains($p->supplier_id)
+                && ($p->isWeek() ? $p->booked_at !== null : $this->entitlements->allows($p->supplier, 'featured.eligible')))->pluck('id');
         })->all();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Billing;
 
 use App\Models\SubscriptionPayment;
+use App\Services\Billing\FeaturedWeekService;
 use App\Services\Billing\SubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -11,6 +12,9 @@ use Illuminate\Support\Collection;
 /** @mixin SubscriptionPayment */
 class PaymentResource extends JsonResource
 {
+    /** The relations toArray() reads. */
+    public const WITH = ['subscription.plan', 'placement.category', 'placement.location'];
+
     /** Admin view: adds the business and the admin-only notes. */
     public bool $forAdmin = false;
 
@@ -22,12 +26,15 @@ class PaymentResource extends JsonResource
 
     public function toArray(Request $request): array
     {
-        $subscription = $this->subscription;
+        $subscription = $this->subscription; // null for a featured week
+        $week = $this->placement;
 
         return [
             'id' => $this->ulid,
-            'plan' => ['code' => $subscription->plan->code, 'name' => $subscription->plan->name],
-            'billing_interval' => $subscription->billing_interval->value,
+            'purpose' => $this->purpose,
+            'plan' => $subscription ? ['code' => $subscription->plan->code, 'name' => $subscription->plan->name] : null,
+            'billing_interval' => $subscription?->billing_interval->value,
+            'week' => $week ? FeaturedWeekService::present($week) + ($this->forAdmin ? ['suggested_refund' => FeaturedWeekService::suggestedRefund($week)] : []) : null,
             'amount' => $this->amount,
             'status' => $this->status->value,
             'method' => $this->method->value,

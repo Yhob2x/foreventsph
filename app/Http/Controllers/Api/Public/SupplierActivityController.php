@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Public;
 
 use App\Http\Controllers\Controller;
+use App\Models\FeaturedPlacement;
 use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Support\Analytics\VisitorCounter;
@@ -28,9 +29,10 @@ class SupplierActivityController extends Controller
     {
         // `ref=featured`: opened from a paid place. Counted for the supplier like any view, left out of rankings (BR-251).
         // `search`: the search whose results led here (WP-9.8), counted for search insights only.
-        $data = $request->validate(['ref' => ['sometimes', Rule::in(['featured'])], 'search' => ['sometimes', 'string', 'max:26']]);
+        // `place`: which paid place, so its business can be told how many views came from it (WP-4.9).
+        $data = $request->validate(['ref' => ['sometimes', Rule::in(['featured'])], 'place' => ['sometimes', 'string', 'max:26'], 'search' => ['sometimes', 'string', 'max:26']]);
 
-        return $this->record($request, $supplier, 'view', 'profile_views', isset($data['ref']), $data['search'] ?? null);
+        return $this->record($request, $supplier, 'view', 'profile_views', isset($data['ref']), $data['search'] ?? null, $data['place'] ?? null);
     }
 
     public function contact(Request $request, Supplier $supplier): Response
@@ -46,7 +48,7 @@ class SupplierActivityController extends Controller
         return $this->record($request, $supplier, 'share', 'share_visits');
     }
 
-    private function record(Request $request, Supplier $supplier, string $kind, string $column, bool $featured = false, ?string $search = null): Response
+    private function record(Request $request, Supplier $supplier, string $kind, string $column, bool $featured = false, ?string $search = null, ?string $place = null): Response
     {
         abort_unless(Supplier::query()->publiclyEligible()->whereKey($supplier->id)->exists(), 404);
         $user = $request->user('sanctum');
@@ -59,7 +61,7 @@ class SupplierActivityController extends Controller
         $today = LocalDate::today();
         $hash = VisitorCounter::hash($request, $user, $today);
 
-        DB::transaction(function () use ($supplier, $kind, $column, $featured, $hash, $today) {
+        DB::transaction(function () use ($supplier, $kind, $column, $featured, $place, $hash, $today) {
             $inserted = DB::table('supplier_profile_views')->insertOrIgnore([
                 'supplier_id' => $supplier->id, 'kind' => $kind, 'visitor_hash' => $hash, 'viewed_on' => $today, 'created_at' => now(),
             ]);
@@ -67,6 +69,7 @@ class SupplierActivityController extends Controller
                 VisitorCounter::incrementDaily($supplier->id, $column, $today);
                 if ($featured) {
                     VisitorCounter::incrementDaily($supplier->id, 'featured_views', $today);
+                    FeaturedPlacement::query()->where('ulid', $place)->where('supplier_id', $supplier->id)->liveAt(now())->toBase()->increment('profile_views');
                 }
             }
         });
