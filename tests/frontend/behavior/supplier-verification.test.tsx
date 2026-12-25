@@ -119,7 +119,7 @@ describe('supplier business verification', () => {
     expect(screen.getByText('Needs more information')).toBeInTheDocument()
     expect(screen.getByText('Admin feedback: Send a clearer photo.')).toBeInTheDocument()
     // 01:00 on the 21st in Manila.
-    expect(screen.getByText('Submitted December 21, 2026')).toBeInTheDocument()
+    expect(screen.getByText('Submitted 21 Dec 2026')).toBeInTheDocument()
     expect(await screen.findByText('Only the owner can submit this business for review.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Submit for/ })).not.toBeInTheDocument()
   })

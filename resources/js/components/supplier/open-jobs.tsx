@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarIcon, MapPinIcon, UsersIcon, WalletIcon } from 'dafyn'
 import type { ReactNode } from 'react'
+import { formatDate } from '@/lib/admin/format'
 import { Pagination } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SkeletonCards, Updating } from '@/components/skeletons'
@@ -12,7 +13,6 @@ import { isFirstLoad, keepPreviousOf } from '@/lib/keep-previous'
 import { leadsKey } from '@/lib/supplier/api'
 import { applyToJob, jobsKey, listJobs, type OpenJob, type OpenJobPage } from '@/lib/supplier/jobs-api'
 
-const date = (value: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
 const selectClass = 'mt-1 h-11 w-full rounded-md border border-input bg-background px-3 text-base font-normal sm:text-sm'
 
 /** Why this business can only look, with the next step. */
@@ -28,7 +28,7 @@ function Blocked({ reason, slug }: { reason: NonNullable<OpenJobPage['meta']['bl
 }
 
 function JobCard({ job, action }: { job: OpenJob; action?: ReactNode }) {
-  const facts = [[CalendarIcon, 'Event date', date(job.event_date)], [MapPinIcon, 'Town or city', job.location ?? 'Not specified'], [UsersIcon, 'Guests', `${job.guest_count.toLocaleString('en-PH')} guests`], [WalletIcon, 'Budget', job.budget_band ?? 'No budget given']] as const
+  const facts = [[CalendarIcon, 'Event date', formatDate(job.event_date)], [MapPinIcon, 'Town or city', job.location ?? 'Not specified'], [UsersIcon, 'Guests', `${job.guest_count.toLocaleString('en-PH')} guests`], [WalletIcon, 'Budget', job.budget_band ?? 'No budget given']] as const
   return (
     <li className="flex flex-col rounded-lg border border-border p-5">
       <h3 className="text-lg font-semibold">{job.category.name} for a {job.event_type ?? 'event'}</h3>
@@ -38,7 +38,7 @@ function JobCard({ job, action }: { job: OpenJob; action?: ReactNode }) {
         ))}
       </dl>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
-        <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{job.places_left} of {job.places} places left</span><br />Posted {date(job.posted_at)}</p>
+        <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{job.places_left} of {job.places} places left</span><br />Posted {formatDate(job.posted_at)}</p>
         {action}
       </div>
     </li>
@@ -110,7 +110,7 @@ export function OpenJobs({ business }: { business: { id: string; slug: string } 
             {jobs.map((job) => (
               <JobCard key={`${job.request}-${job.category.slug}`} job={job} action={meta.blocked === null && (
                 <Button type="button" className="h-11 px-6" disabled={busy} onClick={() => apply.mutate(job)}>
-                  {busy && apply.variables === job ? 'Opening…' : 'Apply'}{' '}<span className="sr-only">for {job.category.name}, {date(job.event_date)}</span>
+                  {busy && apply.variables === job ? 'Opening…' : 'Apply'}{' '}<span className="sr-only">for {job.category.name}, {formatDate(job.event_date)}</span>
                 </Button>
               )} />
             ))}

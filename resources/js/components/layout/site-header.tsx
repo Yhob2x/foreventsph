@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellIcon, LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, router, usePage } from '@inertiajs/react'
+import { formatDateTime } from '@/lib/admin/format'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { Loading, SkeletonText } from '@/components/skeletons'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -134,8 +135,7 @@ function HeaderSearch() {
   )
 }
 
-const formatWhen = (value: string | null) =>
-  value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : ''
+const formatWhen = (value: string | null) => value ? formatDateTime(value) : ''
 
 /** Latest 10 notifications; mounted only while the bell menu is open, so it fetches on open. */
 function NotificationPanel() {

@@ -109,7 +109,7 @@ test('E2E-20 (WP-6.2 to 6.7) event organizer: starter lists, event day, payments
   await page.getByRole('checkbox', { name: /I agree/ }).check()
   await page.getByRole('button', { name: 'Send request' }).click()
   await expect(page.getByRole('heading', { name: 'Request received' })).toBeVisible()
-  const shown = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
+  const shown = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T00:00:00`))
   await signIn(page, 'supplier')
   await page.goto('/supplier/sample-studio-0/leads')
   await page.getByRole('button', { name: new RegExp(`Photography · .*${shown}`) }).click()

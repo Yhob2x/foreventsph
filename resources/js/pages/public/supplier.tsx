@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
+import { formatDate } from '@/lib/admin/format'
 import { compactCount, guestRange } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { PRICE_ON_REQUEST, packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
@@ -355,7 +356,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     ['Appreciations', supplier.appreciations],
     ['Saves', supplier.saves],
   ] as const).filter(([, n]) => n > 0)
-  const since = supplier.published_at ? new Date(supplier.published_at).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' }) : null
+  const since = supplier.published_at ? formatDate(supplier.published_at) : null
   const openAlbum = viewer?.album ? albums.find((album) => album.id === viewer.album) : undefined
   const viewerItems = openAlbum
     ? openAlbum.items.map((id) => portfolio.find((item) => item.id === id)).filter((item) => item !== undefined)

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { formatDate } from '@/lib/admin/format'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonCards, SkeletonText, Updating } from '@/components/skeletons'
 import { chipClass as chip } from '@/components/ui/chip'
@@ -42,9 +43,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   ...(Object.entries(STATUS_LABEL) as [SupplierLead['status'], string][]).map(([key, label]) => ({ key, label })),
 ]
-const date = (value: string | null) => value
-  ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
-  : 'Not specified'
+const date = (value: string | null) => value ? formatDate(value) : 'Not specified'
 const PRIVACY = 'Customer contact details are shared only if the customer chooses you.'
 
 /** Two ways to event requests in one place: those matching sent, and open jobs to apply to (WP-8.1). */

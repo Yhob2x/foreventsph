@@ -67,7 +67,7 @@ export type GoTo = (place: StudioPlace, options?: { replace?: boolean }) => void
 
 export const RATIO_LABEL: Record<PromoRatioKey, string> = { square: 'Square', portrait: 'Portrait', landscape: 'Landscape', story: 'Story' }
 export const ratioOf = (template: PromoTemplate, key?: string | null) => template.ratios.find((ratio) => ratio.key === key) ?? template.ratios[0]
-export const formatDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value))
+export { formatDate } from '@/lib/admin/format'
 
 /** Without spaces around texts and empty lines, so content that draws the same picture is also equal. */
 export function cleanContent(content: PromoContent): PromoContent {

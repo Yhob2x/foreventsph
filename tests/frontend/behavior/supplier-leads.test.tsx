@@ -237,7 +237,7 @@ describe('supplier lead inbox', () => {
     })
     expect(within(form).queryByRole('button', { name: 'Hidden one' })).not.toBeInTheDocument()
     const sent = await screen.findByRole('region', { name: 'Your proposal' })
-    expect(within(sent).getByText(/Proposal sent · Valid until January 31, 2027/)).toBeInTheDocument()
+    expect(within(sent).getByText(/Proposal sent · Valid until 31 Jan 2027/)).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/\bbook/i)
     await user.click(within(sent).getByRole('button', { name: 'Withdraw proposal' }))
     expect(supplier.withdrawProposal).not.toHaveBeenCalled()

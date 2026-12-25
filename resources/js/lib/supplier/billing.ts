@@ -113,9 +113,8 @@ export const pesoExact = (value: string | number) => peso(value) ?? '₱0'
 export const plansOpen = (billing: Billing | undefined) =>
   !!billing?.payment_instructions && billing.plans.some((plan) => !plan.is_default && !plan.is_current)
 
-const DATE = new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Manila' })
 /** A Manila calendar date from an ISO timestamp or a plain "YYYY-MM-DD". */
-export const manilaDate = (value: string) => DATE.format(new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00+08:00` : value))
+export { formatDate as manilaDate } from '@/lib/admin/format'
 
 const HISTORY: Record<string, string> = { basic: '30 days', standard: '90 days', advanced: '1 year' }
 

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { formatDate } from '@/lib/admin/format'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InquiryThread } from '@/components/inquiry-thread'
@@ -27,9 +28,7 @@ const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
   closed: 'Closed',
 }
 
-const date = (value: string | null) => value
-  ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value))
-  : 'Not specified'
+const date = (value: string | null) => value ? formatDate(value) : 'Not specified'
 
 type Outcome = NonNullable<SupplierInquiry['outcome']>
 const OUTCOME_LABEL: Record<Outcome, string> = {

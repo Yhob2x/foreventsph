@@ -159,7 +159,7 @@ describe('Plan tab (WP-4.2)', () => {
 
     expect(await screen.findByText('Only the owner can change the plan.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Waiting for confirmation' })).toBeInTheDocument()
-    expect(screen.getByText('Paid until January 20, 2027')).toBeInTheDocument()
+    expect(screen.getByText('Paid until 20 Jan 2027')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Choose|Withdraw|Cancel plan|renew/ })).not.toBeInTheDocument()
   })
 
@@ -230,7 +230,7 @@ describe('Plan tab (WP-4.2)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Cancel plan' }))
     expect(billing.cancelPlan).not.toHaveBeenCalled()
-    expect(screen.getByText('Your plan stays active until January 20, 2027. After that, photos over 12 and extra service areas are hidden. Nothing is deleted, and all of it comes back if you upgrade again. Cancel?')).toBeInTheDocument()
+    expect(screen.getByText('Your plan stays active until 20 Jan 2027. After that, photos over 12 and extra service areas are hidden. Nothing is deleted, and all of it comes back if you upgrade again. Cancel?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Yes, cancel at period end' }))
     expect(billing.cancelPlan).toHaveBeenCalledWith(ID)
   })
@@ -243,7 +243,7 @@ describe('Plan tab (WP-4.2)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Cancel plan' }))
     await user.click(screen.getByRole('button', { name: 'Yes, cancel at period end' }))
-    expect(await screen.findByText('Ends on January 20, 2027')).toBeInTheDocument()
+    expect(await screen.findByText('Ends on 20 Jan 2027')).toBeInTheDocument()
     expect(screen.getByText('Cancelled. Your plan stays active until this period ends.')).toHaveAttribute('role', 'status')
     expect(screen.getByRole('heading', { name: 'Current plan: Free' })).toHaveFocus()
     expect(screen.queryByRole('button', { name: 'Yes, keep it' })).not.toBeInTheDocument()
@@ -262,12 +262,12 @@ describe('Plan tab (WP-4.2)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Renew Pro' })
     expect(within(dialog).getByLabelText('1 year, ₱1,500')).toBeChecked()
     expect(within(dialog).getByText('₱1,500', { selector: 'span' })).toBeInTheDocument()
-    expect(within(dialog).getByText('When foreventsPh confirms your payment, your plan is extended from January 20, 2027.')).toBeInTheDocument()
+    expect(within(dialog).getByText('When foreventsPh confirms your payment, your plan is extended from 20 Jan 2027.')).toBeInTheDocument()
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
 
     await user.click(within(dialog).getByLabelText('1 month, ₱199'))
     expect(screen.getByRole('dialog', { name: 'Pay for Pro' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('This replaces your current plan when foreventsPh confirms your payment. Any time still left then, up to January 20, 2027, is lost.')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('This replaces your current plan when foreventsPh confirms your payment. Any time still left then, up to 20 Jan 2027, is lost.')
     expect(within(dialog).getByText('₱199', { selector: 'span' })).toBeInTheDocument()
   })
 
@@ -330,7 +330,7 @@ describe('Plan tab (WP-4.2)', () => {
     renderRoute('/supplier/test-supplier/plan')
 
     expect(await screen.findByText('Given by foreventsPh')).toBeInTheDocument()
-    expect(screen.getByText('Renew by December 27, 2026')).toBeInTheDocument()
+    expect(screen.getByText('Renew by 27 Dec 2026')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel plan' })).not.toBeInTheDocument()
   })
 
@@ -353,7 +353,7 @@ describe('Plan tab (WP-4.2)', () => {
       plans: [{ ...free, is_current: false }, { ...pro, is_current: true, offered: false }],
     }))
     renderRoute('/supplier/test-supplier/plan')
-    expect(await screen.findByText('Ends on December 27, 2026')).toBeInTheDocument()
+    expect(await screen.findByText('Ends on 27 Dec 2026')).toBeInTheDocument()
     expect(screen.queryByText(/Renew by/)).not.toBeInTheDocument()
   })
 
@@ -363,7 +363,7 @@ describe('Plan tab (WP-4.2)', () => {
       plans: [{ ...free, is_current: false }, { ...pro, is_current: true }], payment_instructions: null,
     }))
     renderRoute('/supplier/test-supplier/plan')
-    expect(await screen.findByText('Ends on December 27, 2026')).toBeInTheDocument()
+    expect(await screen.findByText('Ends on 27 Dec 2026')).toBeInTheDocument()
   })
 })
 

@@ -9,7 +9,7 @@ test('E2E-22 (WP-8.1) open jobs: allow applications, find the job, apply with a 
   const project = test.info().project.name
   const business = `Sample Rides ${project}`
   const date = new Date(Date.now() + (project === 'phone' ? 71 : 70) * 86_400_000).toISOString().slice(0, 10)
-  const shown = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
+  const shown = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T00:00:00`))
   const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), page.url()).toBeLessThanOrEqual(0)
   await stubExternal(page)
 

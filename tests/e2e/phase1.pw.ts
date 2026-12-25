@@ -5,9 +5,6 @@ import { signIn, stubExternal, type Role, test } from './support/browser'
 // Phase 1 browser checks E2E-01…E2E-05 (DEVELOPMENT_ROADMAP §6) against the real app and synthetic fixtures
 // (support/fixtures.php). Google sign-in and uploads are proven server-side by `php artisan test`.
 
-/** A day as the customer's pages write it ("8 Feb 2027", UI_UX_GUIDELINES §16), from how the supplier's leads write it. */
-const customerDate = (shown: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(shown))
-
 async function open(page: Page, role: Role, path: string) {
   await stubExternal(page)
   await signIn(page, role)
@@ -229,7 +226,7 @@ test('E2E-07/E2E-09 (WP-2.5, WP-3.1, WP-3.2) customer sends a multi-category req
   // The notice opens the inbox of the business that got the lead (?business=).
   await page.getByRole('listitem').filter({ hasText: 'New event request lead for Photography' }).first().getByRole('link', { name: 'Open' }).click()
   await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible()
-  const shown = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
+  const shown = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T00:00:00`))
   await page.getByRole('button', { name: new RegExp(`Photography · .*${shown}`) }).click()
   const detail = page.getByRole('region', { name: 'Lead details' })
   await expect(detail.getByText('Catering, Photography').or(detail.getByText('Photography, Catering'))).toBeVisible()
@@ -259,7 +256,7 @@ test('E2E-10 (WP-3.3, part) supplier sends a proposal with the contact still hid
 
   await signIn(page, 'supplier')
   await page.goto('/supplier/sample-studio-0/leads')
-  const shown = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
+  const shown = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T00:00:00`))
   await page.getByRole('button', { name: new RegExp(`Photography · .*${shown}`) }).click()
   const detail = page.getByRole('region', { name: 'Lead details' })
   // Phone numbers typed into the notes are masked for suppliers.
@@ -282,7 +279,7 @@ test('E2E-10 (WP-3.3, part) supplier sends a proposal with the contact still hid
   await expect(page.getByRole('listitem').filter({ hasText: 'Sample Studio sent you a proposal for Photography.' }).first()).toBeVisible()
   // Opened from this request's row: the WP-3.4 test below may send the same notice text at the same time.
   await page.goto('/account/event-requests')
-  await page.getByRole('listitem').filter({ hasText: customerDate(shown) }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
+  await page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
     .getByRole('link', { name: 'View proposal' }).click()
   await expect(page.getByRole('heading', { level: 1, name: `E2E-10 coverage ${test.info().project.name}` })).toBeVisible()
   await expect(page.getByText('Viewed', { exact: true })).toBeVisible()
@@ -307,7 +304,7 @@ async function sendPhotographyRequest(page: Page, daysAhead: number): Promise<st
   await page.getByRole('checkbox', { name: /I agree/ }).check()
   await page.getByRole('button', { name: 'Send request' }).click()
   await expect(page.getByRole('heading', { name: 'Request received' })).toBeVisible()
-  return new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T00:00:00`))
 }
 
 /** Opens the lead for that date in a supplier's Leads tab and returns its detail panel. */
@@ -339,7 +336,7 @@ test('E2E-10 (WP-3.4) customer compares two proposals and accepts one; only that
 
   await signIn(page, 'customer')
   await page.goto('/account/event-requests')
-  const row = page.getByRole('listitem').filter({ hasText: customerDate(shown) }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
+  const row = page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
   const table = row.getByRole('table')
   await expect(table.getByRole('columnheader')).toHaveCount(2)
   await expect(table.getByRole('rowheader')).toHaveText(['Supplier', 'Total', 'Inclusions', 'Not included', 'Free on the date', 'Valid until', 'Status', 'Actions'])
@@ -382,7 +379,7 @@ test('E2E-10 (WP-3.6) customer shares contact without accepting; only that suppl
 
   await signIn(page, 'customer')
   await page.goto('/account/event-requests')
-  const row = page.getByRole('listitem').filter({ hasText: customerDate(shown) }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
+  const row = page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
   const table = row.getByRole('table')
   // Newest first: Rival Studio is the first column.
   await table.getByRole('button', { name: 'Share my contact' }).first().click()

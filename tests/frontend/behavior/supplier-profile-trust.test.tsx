@@ -77,7 +77,7 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     expect(stats).toHaveTextContent('Photo views1.3K')
     expect(stats).toHaveTextContent('Appreciations12')
     expect(stats).not.toHaveTextContent('Saves')
-    expect(screen.getByText('On foreventsPh since December 20, 2026')).toBeInTheDocument()
+    expect(screen.getByText('On foreventsPh since 20 Dec 2026')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Price on request' }))
     expect(await screen.findByRole('dialog', { name: 'Packages and services' })).toBeInTheDocument()
   })
