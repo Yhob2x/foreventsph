@@ -1,9 +1,11 @@
 import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { CalendarDaysIcon, MapPinIcon, PlusIcon } from 'dafyn'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
+import { CalendarPage, EventIcon, PlanCover } from '@/components/event-plans/plan-cover'
 import { countdown, planDate, PUBLICATION_LABEL, ROLE_LABEL } from '@/components/planner/plan-text'
 import { Progress } from '@/components/planner/tab-header'
 import { SkeletonCards, Updating } from '@/components/skeletons'
@@ -11,25 +13,39 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { eventPlanKeys, listMyPlans, type PlanSummary } from '@/lib/event-plans'
+import { eventPlanKeys, listMyPlans, type PlanCard as Card } from '@/lib/event-plans'
+import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 
 const grid = 'sm:grid-cols-2 lg:grid-cols-3'
 
-function PlanCard({ plan }: { plan: PlanSummary }) {
+function PlanCard({ plan }: { plan: Card }) {
+  const [days, ...unit] = countdown(plan.days_left).split(' ')
   return (
-    <li className="relative flex min-w-0 flex-col rounded-lg border border-border p-5 transition-colors duration-150 hover:border-foreground/30">
-      <p className="flex flex-wrap gap-2 text-xs font-semibold">
-        <span className="rounded-full bg-muted px-2.5 py-1">{plan.role === 'owner' ? 'Your plan' : ROLE_LABEL[plan.role]}</span>
-        {plan.publication.state !== 'private' && <span className="rounded-full bg-muted px-2.5 py-1">{PUBLICATION_LABEL[plan.publication.state]}</span>}
-      </p>
+    <li className="relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-border transition-colors duration-150 hover:border-foreground/30">
+      <PlanCover photo={plan.cover} colors={plan.colors} eventType={plan.event_type.slug} sizes={IMAGE_SIZES.profile} className="h-44" />
+      <div className="flex flex-1 flex-col px-5 pb-5">
+      <div className="flex min-h-10 items-end justify-between gap-3">
+        <CalendarPage date={plan.event_date} eventType={plan.event_type.slug} small className="relative -mt-10 ring-4 ring-background" />
+        {plan.event_date && <p className="pt-2 text-sm text-muted-foreground"><span className="text-2xl font-bold text-foreground tabular-nums">{days}</span> {unit.join(' ')}</p>}
+      </div>
       <h2 className="mt-3 text-lg font-semibold break-words">
         {/* The link covers the card; its name stays the plan's title. */}
         <Link href={`/account/plans/${plan.id}`} className="after:absolute after:inset-0 after:rounded-lg hover:underline">{plan.title}</Link>
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">{[plan.event_type.name, plan.location?.name].filter(Boolean).join(' · ')}</p>
-      <p className="mt-1 mb-4 text-sm">{plan.event_date ? `${planDate(plan.event_date)} · ${countdown(plan.days_left)}` : 'No date yet'}</p>
-      <div className="mt-auto"><Progress {...plan.progress} /></div>
-      {plan.role !== 'owner' && plan.owner_name && <p className="mt-3 text-xs text-muted-foreground">Owned by {plan.owner_name}</p>}
+      <ul className="mt-1.5 mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <li className="inline-flex items-center gap-1.5"><EventIcon type={plan.event_type.slug} className="size-4 shrink-0" />{plan.event_type.name}</li>
+        <li className="inline-flex items-center gap-1.5"><CalendarDaysIcon aria-hidden="true" className="size-4 shrink-0" />{plan.event_date ? planDate(plan.event_date) : 'No date yet'}</li>
+        {plan.location && <li className="inline-flex items-center gap-1.5"><MapPinIcon aria-hidden="true" className="size-4 shrink-0" />{plan.location.name}</li>}
+      </ul>
+      <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4">
+        <Progress {...plan.progress} />
+        <div className="text-right text-xs text-muted-foreground">
+          {plan.role !== 'owner' && <p><span className="font-semibold text-foreground">{ROLE_LABEL[plan.role]}</span>{plan.owner_name && `, ${plan.owner_name}’s plan`}</p>}
+          {plan.publication.state !== 'private' && <p>{PUBLICATION_LABEL[plan.publication.state]}</p>}
+          {plan.cover && <p>Photo by {plan.cover.supplier.name}</p>}
+        </div>
+      </div>
+      </div>
     </li>
   )
 }
@@ -54,7 +70,7 @@ export function AccountPlansPage() {
           <h1 className="text-3xl font-semibold tracking-tight">My plans</h1>
           <p className="mt-2 text-muted-foreground">Checklist, budget, suppliers and dates for your event. Private until you share it.</p>
         </div>
-        {canCreate && !isFull && <Button asChild size="lg"><Link href="/account/plans/new">New plan</Link></Button>}
+        {canCreate && !isFull && <Button asChild size="lg"><Link href="/account/plans/new"><PlusIcon aria-hidden="true" /> New plan</Link></Button>}
       </div>
       {isFull && <p className="mt-4 rounded-lg bg-muted p-4 text-sm">You have {result.meta.max} plans, the most one account can have. Delete one you no longer need to start another.</p>}
       {!canCreate && <CustomerAccessNote me={me} returnTo="/account/plans" subject="Event plans" />}
@@ -64,6 +80,7 @@ export function AccountPlansPage() {
         <div className="mt-8"><SkeletonCards label="Loading your plans…" className={grid} /></div>
       ) : result.data.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
+          <PlanCover className="mx-auto mb-5 h-36 max-w-sm rounded-lg" />
           <p>{canCreate ? 'You have no plans yet.' : 'Plans that someone invites you to show here.'}</p>
           {canCreate && (
             <div className="mt-4 flex flex-wrap justify-center gap-3">
@@ -73,7 +90,7 @@ export function AccountPlansPage() {
           )}
         </div>
       ) : <>
-        <Updating busy={plans.isPlaceholderData}><ul className={`mt-8 grid grid-cols-1 gap-4 ${grid}`}>{result.data.map((plan) => <PlanCard key={plan.id} plan={plan} />)}</ul></Updating>
+        <Updating busy={plans.isPlaceholderData}><ul className={`mt-8 grid grid-cols-1 gap-6 ${grid}`}>{result.data.map((plan) => <PlanCard key={plan.id} plan={plan} />)}</ul></Updating>
         {result.meta.last_page > 1 && (
           <nav aria-label="Plan pages" className="mt-6 flex items-center justify-between gap-4">
             <Button variant="outline" className="h-11 px-5" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>

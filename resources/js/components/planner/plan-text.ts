@@ -49,8 +49,8 @@ export function countdown(days: number | null): string {
 
 export const personName = (person: PlanPerson) => person.name ?? person.email ?? 'Someone who left'
 
-/** Estimated until someone confirms it; an estimated date follows the event date until it is set by hand. */
-export const certainty = (date: PlanMilestone) => date.is_confirmed ? 'Confirmed' : date.follows_event_date ? 'Estimated, follows the event date' : 'Estimated'
+/** Estimated until someone confirms it. */
+export const certainty = (date: PlanMilestone) => date.is_confirmed ? 'Confirmed' : 'Estimated'
 
 const LIST_NOUN: Record<string, string> = { tasks: 'the task', 'budget-items': 'the budget item', milestones: 'the date', 'run-sheet': 'the event day entry', payments: 'the payment', documents: 'the document', inspirations: 'the idea' }
 const ACTIVITY: Record<string, string> = {
@@ -79,4 +79,32 @@ export function moveInGroup(ids: string[], group: string[], id: string, delta: -
   const other = group[group.indexOf(id) + delta]
   if (!other) return ids
   return ids.map((entry) => (entry === id ? other : entry === other ? id : entry))
+}
+
+/** A place in the plan that is still empty, as one button or link. */
+export const OPEN_TILE = 'flex min-h-12 items-center gap-3 rounded-lg border border-dashed border-input px-4 py-2 text-left text-sm font-semibold transition-colors duration-150 hover:border-brand hover:bg-brand-subtle'
+
+/** One part of a bar; `color` is a background class. */
+export type Part = { label: string; value: number; text: string; color: string }
+
+/** Where the budget stands. Viewers get no costs from the server, so they see only what is planned. */
+export function budgetParts({ budget, budget_total }: Plan, canEdit: boolean): Part[] {
+  const [paid, due] = canEdit ? [Number(budget.paid_total ?? 0), Number(budget.to_pay ?? 0)] : [0, 0]
+  const planned = Math.max(0, Number(budget.planned) - paid - due)
+  const free = Math.max(0, Number(budget_total ?? 0) - paid - due - planned)
+  const part = (label: string, value: number, color: string): Part => ({ label, value, text: peso(Math.round(value * 100) / 100)!, color })
+  return [
+    ...(canEdit ? [part('Paid', paid, 'bg-brand-hover'), part('Still to pay', due, 'bg-chart-3')] : []),
+    part(canEdit ? 'Rest of what you planned' : 'Planned', planned, canEdit ? 'bg-brand-subtle inset-ring inset-ring-brand' : 'bg-brand'),
+    ...(budget_total === null ? [] : [part('Not planned yet', free, 'bg-muted')]),
+  ]
+}
+
+/** Replies in seats, from yes to no. */
+export function guestParts(guests: Plan['guests']): Part[] {
+  const part = (label: string, value: number, color: string): Part => ({ label, value, text: value.toLocaleString('en-PH'), color })
+  return [
+    part('Coming', guests.attending, 'bg-brand'), part('Maybe', guests.maybe, 'bg-chart-3'), part('No answer yet', guests.waiting, 'bg-input'),
+    part('Not invited yet', guests.not_invited, 'bg-muted'), part('Not coming', guests.declined, 'bg-chart-5'),
+  ]
 }

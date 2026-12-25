@@ -33,7 +33,8 @@ beforeEach(() => {
 describe('Event day', () => {
   it('shows times and places, and moves only entries at the same time', async () => {
     renderRoute(`${base}/event-day`)
-    expect(await screen.findByText('Ana Reyes · Chapel')).toBeInTheDocument()
+    expect(await screen.findByText('Ana Reyes')).toBeInTheDocument()
+    expect(screen.getByText('Chapel')).toBeInTheDocument()
     expect(screen.getByText(/2:00 PM/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Move "Ceremony" down' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Move "Cocktails" up' }))
@@ -59,7 +60,7 @@ describe('Guests', () => {
   })
   it('finds guests, notes a reply and shows the new totals', async () => {
     renderRoute(`${base}/guests`)
-    expect(await screen.findByText('Bride · Table: 1 · No pork')).toBeInTheDocument()
+    expect((await screen.findByText('Table: 1')).closest('li')).toHaveTextContent(/Bride.*Table: 1.*No pork/)
     await userEvent.selectOptions(screen.getByLabelText('Reply of Santos family'), 'attending')
     await waitFor(() => expect(plans.updatePlanGuest).toHaveBeenCalledWith(PLAN_ID, 'g1', { reply: 'attending' }))
     expect(await screen.findByText('Santos family: coming.')).toBeInTheDocument()

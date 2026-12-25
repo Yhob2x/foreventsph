@@ -1,4 +1,4 @@
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from 'dafyn'
+import { ArrowDownIcon, ArrowUpIcon, CalendarDaysIcon, ClipboardListIcon, FlagIcon, PlusIcon, UserIcon } from 'dafyn'
 import { useState } from 'react'
 import { ItemDialog, type ItemField } from '@/components/planner/item-dialog'
 import { manilaToday } from '@/components/planner/event-form'
@@ -6,21 +6,24 @@ import { moveInGroup, personName, planDate, PRIORITY_LABEL } from '@/components/
 import { Empty, Progress, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { useShown } from '@/components/planner/use-shown'
 import { useServiceOptions } from '@/components/planner/use-service-options'
+import { Ring } from '@/components/planner/visuals'
+import { ServiceIcon } from '@/components/supplier/category-icon'
 import { Button } from '@/components/ui/button'
 import { addPlanItem, removePlanItem, reorderPlanItems, updatePlanItem, type Plan, type PlanTask } from '@/lib/event-plans'
 
 const FILTERS = [['all', 'All'], ['open', 'To do'], ['high', 'High priority'], ['done', 'Done']] as const
 
 /** Due date and who does it, in words; "Overdue" is said, not only colored. */
-export function TaskMeta({ task }: { task: PlanTask }) {
+/** `hideDue`: the day already stands beside the task. A late task still says so. */
+export function TaskMeta({ task, hideDue }: { task: PlanTask; hideDue?: boolean }) {
   const late = !task.completed_at && !!task.due_date && task.due_date < manilaToday()
   const parts = [
-    task.priority !== 'normal' && !task.completed_at && <span key="priority" className={task.priority === 'high' ? 'font-semibold text-foreground' : undefined}>{PRIORITY_LABEL[task.priority]} priority</span>,
-    task.due_date && <span key="due" className={late ? 'font-semibold text-destructive' : undefined}>{late ? 'Overdue: ' : 'Due '}{planDate(task.due_date)}</span>,
-    task.assignee && <span key="who">{task.assignee.name}</span>,
+    task.priority !== 'normal' && !task.completed_at && <span key="priority" className={task.priority === 'high' ? 'inline-flex items-center gap-1 font-semibold text-foreground' : undefined}>{task.priority === 'high' && <FlagIcon aria-hidden="true" className="size-4 shrink-0" />}{PRIORITY_LABEL[task.priority]} priority</span>,
+    task.due_date && (late || !hideDue) && <span key="due" className={`inline-flex items-center gap-1 ${late ? 'font-semibold text-destructive' : ''}`}><CalendarDaysIcon aria-hidden="true" className="size-4 shrink-0" />{late ? 'Overdue: ' : 'Due '}{planDate(task.due_date)}</span>,
+    task.assignee && <span key="who" className="inline-flex min-w-0 items-center gap-1"><UserIcon aria-hidden="true" className="size-4 shrink-0" />{task.assignee.name}</span>,
   ].filter(Boolean)
   if (parts.length === 0) return null
-  return <span className="block text-sm text-muted-foreground">{parts.map((part, i) => <span key={i}>{i > 0 && ' · '}{part}</span>)}</span>
+  return <span className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">{parts}</span>
 }
 
 function TaskDialog({ plan, task, change, onClose }: { plan: Plan; task: PlanTask | null; change: PlanTabProps['change']; onClose: () => void }) {
@@ -79,7 +82,7 @@ export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
           <Button type="button" size="lg" onClick={() => setOpen('new')}><PlusIcon aria-hidden="true" /> Add task</Button>
         </>}
       </TabHeader>
-      {plan.tasks.length > 0 && <div className="mt-6 max-w-xl"><Progress {...plan.progress} /></div>}
+      {plan.tasks.length > 0 && <div className="mt-6"><Progress {...plan.progress} /></div>}
       {plan.tasks.length > 0 && (
         <div role="group" aria-label="Show tasks" className="mt-5 flex flex-wrap gap-2">
           {FILTERS.map(([key, label]) => (
@@ -89,12 +92,15 @@ export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
           ))}
         </div>
       )}
-      {plan.tasks.length === 0 ? <Empty><p>This checklist is empty.</p></Empty>
+      {plan.tasks.length === 0 ? <Empty icon={ClipboardListIcon}><p>This checklist is empty.</p></Empty>
         : visible.length === 0 ? <Empty><p>{filter === 'done' ? 'No tasks are done yet.' : filter === 'high' ? 'No open task has a high priority.' : 'Everything is done.'}</p></Empty> : (
         <div className="mt-6 grid gap-8">
           {visible.map((group) => (
             <section key={group.name} aria-label={group.name}>
-              <h3 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold"><span className="min-w-0 break-words">{group.name}</span> <span className="text-sm font-normal text-muted-foreground">{group.all.filter((task) => task.completed_at).length} of {group.all.length} done</span></h3>
+              <h3 className="flex items-center gap-3 text-lg font-semibold">
+                <Ring percent={(group.all.filter((task) => task.completed_at).length / group.all.length) * 100} className="size-8" />
+                <span className="min-w-0 break-words">{group.name}</span> <span className="shrink-0 text-sm font-normal text-muted-foreground">{group.all.filter((task) => task.completed_at).length} of {group.all.length} done</span>
+              </h3>
               <ul className="mt-2 divide-y divide-border border-y border-border">
                 {group.tasks.map((task, i) => (
                   <li key={task.id} className="flex items-start gap-2 py-2">
@@ -115,6 +121,7 @@ export function ChecklistTab({ plan, canEdit, change }: PlanTabProps) {
                         {task.notes && <span className="mt-1 block text-sm break-words whitespace-pre-line text-muted-foreground">{task.notes}</span>}
                       </span>
                     </label>
+                    {task.supplier_category && <span title={task.supplier_category.name} className="mt-2.5 hidden text-muted-foreground sm:block"><ServiceIcon slug={task.supplier_category.slug} className="size-5" /></span>}
                     {canEdit && (ordering ? <>
                       <Button type="button" variant="ghost" className="size-11 px-0 aria-disabled:opacity-50" aria-disabled={i === 0 || change.busy} aria-label={`Move "${task.title}" up`} onClick={() => move(task, -1, i === 0)}><ArrowUpIcon aria-hidden="true" /></Button>
                       <Button type="button" variant="ghost" className="size-11 px-0 aria-disabled:opacity-50" aria-disabled={i === group.tasks.length - 1 || change.busy} aria-label={`Move "${task.title}" down`} onClick={() => move(task, 1, i === group.tasks.length - 1)}><ArrowDownIcon aria-hidden="true" /></Button>

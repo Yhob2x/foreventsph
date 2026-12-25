@@ -55,7 +55,6 @@ class EventPlanResource extends JsonResource
             'description' => $plan->description,
             'style' => $plan->style,
             'setting' => $plan->setting?->value,
-            'colors' => $plan->colors ?? [],
             'venue_name' => $plan->venue_name,
             'is_budget_flexible' => $plan->is_budget_flexible,
             'tasks' => $plan->tasks->map(fn (EventPlanTask $task) => [
@@ -143,6 +142,7 @@ class EventPlanResource extends JsonResource
             'owner_name' => $plan->owner?->name,
             'event_type' => ['slug' => $plan->eventType->slug, 'name' => $plan->eventType->name],
             'theme' => $plan->theme,
+            'colors' => $plan->colors ?? [],
             'event_date' => $plan->event_date?->toDateString(),
             'is_date_confirmed' => $plan->is_date_confirmed,
             'days_left' => $plan->event_date === null ? null : (int) LocalDate::now()->startOfDay()->diffInDays($plan->event_date->copy()->shiftTimezone(LocalDate::TIMEZONE)),

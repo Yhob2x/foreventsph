@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react'
-import { PlusIcon } from 'dafyn'
+import { ImagesIcon, LightbulbIcon, PlusIcon } from 'dafyn'
 import { useState } from 'react'
 import { ItemDialog } from '@/components/planner/item-dialog'
 import { Empty, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
@@ -24,7 +24,7 @@ export function InspirationTab({ plan, canEdit, change }: PlanTabProps) {
         {canEdit && <Button type="button" size="lg" onClick={() => setOpen('new')}><PlusIcon aria-hidden="true" /> Add an idea</Button>}
       </TabHeader>
       {groups.length === 0 ? (
-        <Empty>
+        <Empty icon={ImagesIcon}>
           <p>Nothing here yet.</p>
           {canEdit && <><p className="mt-1 text-sm text-muted-foreground">Open any photo on foreventsPh and choose "Add to plan" to keep it here.</p><Button asChild className="mt-4 h-11 px-6"><Link href="/">Browse photos</Link></Button></>}
         </Empty>
@@ -41,7 +41,7 @@ export function InspirationTab({ plan, canEdit, change }: PlanTabProps) {
                     ) : entry.is_photo ? (
                       <p className="flex aspect-[4/3] items-center justify-center rounded-lg bg-muted p-3 text-center text-sm text-muted-foreground">This photo is no longer public</p>
                     ) : (
-                      <p className="flex aspect-[4/3] items-center justify-center rounded-lg bg-brand-subtle p-4 text-center font-semibold break-words">{entry.title}</p>
+                      <p className="flex aspect-[4/3] flex-col items-center justify-center gap-2 overflow-hidden rounded-lg bg-brand-subtle p-4 text-center font-semibold break-words"><LightbulbIcon aria-hidden="true" className="size-7 shrink-0 text-brand-strong" /><span className="line-clamp-4 max-w-full">{entry.title}</span></p>
                     )}
                     {entry.photo && <Link href={`/suppliers/${entry.photo.supplier.slug}`} className="mt-1 flex min-h-11 w-fit items-center text-sm text-muted-foreground underline-offset-4 hover:underline"><span className="break-words">Photo by {entry.photo.supplier.name}</span></Link>}
                     {entry.is_photo && entry.title && <p className="text-sm font-medium break-words">{entry.title}</p>}

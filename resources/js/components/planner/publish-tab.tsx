@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
+import { CheckCircleIcon, GlobeIcon, ImagesIcon, LinkIcon, LockIcon, MapPinIcon, StoreFrontIcon, WalletIcon, WarningIcon, type DafynIcon } from 'dafyn'
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
+import { EventIcon } from '@/components/event-plans/plan-cover'
 import { PlanContentView } from '@/components/event-plans/plan-content-view'
 import { Field } from '@/components/planner/event-fields'
 import { fieldErrors, labelClass } from '@/components/planner/event-form'
 import { planTime, PUBLICATION_LABEL } from '@/components/planner/plan-text'
 import { TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
+import { IconTile } from '@/components/planner/visuals'
 import { FadeImage } from '@/components/public/fade-image'
 import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
@@ -16,14 +19,18 @@ import { withFieldMessage } from '@/lib/auth/form-errors'
 import { eventPlanKeys, getPlanPublication, previewPlan, publishPlan, unpublishPlan, type Plan, type PlanPreview, type PlanPublication, type PublishChoices } from '@/lib/event-plans'
 import { copyToClipboard } from '@/lib/public/share'
 
+const STATE_ICON: Record<PlanPublication['state'], DafynIcon> = { private: LockIcon, unlisted: LinkIcon, public: GlobeIcon, hidden: WarningIcon }
+const tileClass = 'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-4 text-sm has-checked:border-brand has-checked:bg-brand-subtle has-focus-visible:ring-2 has-focus-visible:ring-ring'
+
 function State({ state }: { state: PlanPublication }) {
   const [copied, setCopied] = useState('')
   const url = state.slug ? `${window.location.origin}/event-plans/${state.slug}` : null
   const review = state.review
+  const StateIcon = STATE_ICON[state.state]
   return (
     <section aria-label="Sharing now" className="mt-6 rounded-lg border border-border p-4 sm:p-6">
-      <p className="text-lg font-semibold">{PUBLICATION_LABEL[state.state]}</p>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className="flex items-center gap-3 text-lg font-semibold"><IconTile><StateIcon /></IconTile>{PUBLICATION_LABEL[state.state]}</p>
+      <p className="mt-3 text-sm text-muted-foreground">
         {state.state === 'private' && 'Only the people in this plan can see it.'}
         {state.state === 'unlisted' && 'Anyone with the link can see and copy the version you shared. It is not listed anywhere.'}
         {state.state === 'public' && 'Listed in Discover Event Plans. Anyone can see and copy the version you shared.'}
@@ -40,7 +47,7 @@ function State({ state }: { state: PlanPublication }) {
           <p role="status" className="text-sm break-all">{copied}</p>
         </div>
       )}
-      {(state.views > 0 || state.copies > 0) && <p className="mt-3 text-sm text-muted-foreground">{state.views.toLocaleString('en-PH')} {state.views === 1 ? 'view' : 'views'} · Copied by {state.copies.toLocaleString('en-PH')} {state.copies === 1 ? 'person' : 'people'}</p>}
+      {(state.views > 0 || state.copies > 0) && <p className="mt-3 flex flex-wrap gap-x-5 text-sm text-muted-foreground"><span>{state.views.toLocaleString('en-PH')} {state.views === 1 ? 'view' : 'views'}</span><span>Copied by {state.copies.toLocaleString('en-PH')} {state.copies === 1 ? 'person' : 'people'}</span></p>}
     </section>
   )
 }
@@ -85,21 +92,25 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
   const error = preview.error ? toApiError(preview.error) : null
   const errors = fieldErrors(refused ?? error)
   const includes = [
-    ['include_budget', 'Planned budget', 'Your total and planned amounts. Never what you paid.'],
-    ['include_suppliers', 'Suppliers', 'The names of the suppliers in your plan, except those you are not choosing.'],
-    ['include_inspiration', 'Inspiration', 'Photos and ideas, without your notes.'],
+    ['include_budget', 'Planned budget', 'Your total and planned amounts. Never what you paid.', WalletIcon],
+    ['include_suppliers', 'Suppliers', 'The names of the suppliers in your plan, except those you are not choosing.', StoreFrontIcon],
+    ['include_inspiration', 'Inspiration', 'Photos and ideas, without your notes.', ImagesIcon],
   ] as const
 
   return (
     <div className="mt-10">
       <h3 className="text-xl font-semibold">Share a version of this plan</h3>
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">Other people can use it as the start of their own plan. They get a copy: nobody can change yours.</p>
-      <div className="mt-4 max-w-prose rounded-lg bg-muted p-4 text-sm">
-        <p className="font-semibold">Always shared</p>
-        <p>The plan name, theme, style, colors, description, town, number of guests, checklist, milestones, and the times and titles of your event day. Dates are shown as "3 months before", not as your event date.</p>
-        <p className="mt-2 font-semibold">Never shared</p>
-        <p>Your account, email and event date, the people in the plan, notes, actual costs, payments, quotations, supplier statuses, inquiries and messages.</p>
-        <p className="mt-1">If you or someone in this plan has a business on foreventsPh, that business is left out too.</p>
+      <div className="mt-4 grid gap-4 text-sm md:grid-cols-2">
+        <div className="rounded-lg bg-brand-subtle p-4 sm:p-5">
+          <h4 className="flex items-center gap-2 text-base font-semibold"><CheckCircleIcon aria-hidden="true" className="size-5 shrink-0 text-brand-strong" />Always shared</h4>
+          <p className="mt-2">The plan name, theme, style, colors, description, town, number of guests, checklist, milestones, and the times and titles of your event day. Dates are shown as "3 months before", not as your event date.</p>
+        </div>
+        <div className="rounded-lg bg-muted p-4 sm:p-5">
+          <h4 className="flex items-center gap-2 text-base font-semibold"><LockIcon aria-hidden="true" className="size-5 shrink-0" />Never shared</h4>
+          <p className="mt-2">Your account, email and event date, the people in the plan, notes, actual costs, payments, quotations, supplier statuses, inquiries and messages.</p>
+          <p className="mt-1">If you or someone in this plan has a business on foreventsPh, that business is left out too.</p>
+        </div>
       </div>
       <form
         className="mt-6 grid max-w-2xl gap-5"
@@ -110,12 +121,15 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
         </Field>
         <fieldset>
           <legend className={labelClass}>Also share</legend>
-          {includes.map(([key, label, hint]) => (
-            <label key={key} className="flex min-h-11 items-start gap-3 py-2 text-sm">
-              <input type="checkbox" checked={choices[key]} onChange={(event) => choose({ [key]: event.target.checked })} className="mt-0.5 size-5 shrink-0 accent-primary" />
-              <span>{label}<span className="block text-xs text-muted-foreground">{hint}</span></span>
-            </label>
-          ))}
+          <div className="mt-2 grid gap-2">
+            {includes.map(([key, label, hint, Icon]) => (
+              <label key={key} className={tileClass}>
+                <input type="checkbox" checked={choices[key]} onChange={(event) => choose({ [key]: event.target.checked })} className="mt-0.5 size-5 shrink-0 accent-primary outline-none" />
+                <span className="min-w-0 flex-1 font-semibold">{label}<span className="block font-normal text-muted-foreground">{hint}</span></span>
+                <Icon aria-hidden="true" className="size-6 shrink-0 text-brand-strong" />
+              </label>
+            ))}
+          </div>
         </fieldset>
         {choices.include_inspiration && photos.length > 1 && (
           <fieldset>
@@ -140,18 +154,21 @@ function PublishForm({ plan, onPublished }: { plan: Plan; onPublished: (state: P
           <h3 ref={heading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold outline-none">Preview</h3>
           <div className="mt-3 rounded-xl border border-border p-4 sm:p-6">
             <p className="text-2xl font-semibold break-words">{content.title}</p>
-            <p className="mt-1 mb-6 text-sm text-muted-foreground">{[content.event_type.name, content.location?.name, `Shared by ${content.creator_name}`].filter(Boolean).join(' · ')}</p>
-            <PlanContentView content={content} level={3} />
+            <p className="mt-1 mb-6 flex flex-wrap gap-x-4 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1.5"><EventIcon type={content.event_type.slug} className="size-4 shrink-0" />{content.event_type.name}</span>{content.location && <span className="inline-flex items-center gap-1.5"><MapPinIcon aria-hidden="true" className="size-4 shrink-0" />{content.location.name}</span>}<span>Shared by {content.creator_name}</span></p>
+            <PlanContentView content={content} eventType={plan.event_type.slug} level={3} />
           </div>
           <form className="mt-6 grid max-w-2xl gap-5" onSubmit={(event) => { event.preventDefault(); if (sending.current || preview.isPending) return; sending.current = true; publish.mutate(content.preview_key) }}>
             <fieldset>
               <legend className={labelClass}>Who can find it?</legend>
-              {([['public', 'Everyone', 'Listed in Discover Event Plans after an admin checks it.'], ['unlisted', 'People with the link', 'Works right away. Anyone who gets the link can open and copy it.']] as const).map(([value, label, hint]) => (
-                <label key={value} className="flex min-h-11 items-start gap-3 py-2 text-sm">
-                  <input type="radio" name="visibility" checked={visibility === value} onChange={() => { setVisibility(value); setConsent(false) }} className="mt-0.5 size-5 shrink-0 accent-primary" />
-                  <span>{label}<span className="block text-xs text-muted-foreground">{hint}</span></span>
-                </label>
-              ))}
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {([['public', 'Everyone', 'Listed in Discover Event Plans after an admin checks it.', GlobeIcon], ['unlisted', 'People with the link', 'Works right away. Anyone who gets the link can open and copy it.', LinkIcon]] as const).map(([value, label, hint, Icon]) => (
+                  <label key={value} className={tileClass}>
+                    <input type="radio" name="visibility" checked={visibility === value} onChange={() => { setVisibility(value); setConsent(false) }} className="mt-0.5 size-5 shrink-0 accent-primary outline-none" />
+                    <span className="min-w-0 flex-1 font-semibold">{label}<span className="block font-normal text-muted-foreground">{hint}</span></span>
+                    <Icon aria-hidden="true" className="size-6 shrink-0 text-brand-strong" />
+                  </label>
+                ))}
+              </div>
             </fieldset>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />

@@ -8,10 +8,12 @@ import { fieldClass, fieldErrors, useFocusError } from '@/components/planner/eve
 import { personName, planTime, ROLE_LABEL } from '@/components/planner/plan-text'
 import { TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { useShown } from '@/components/planner/use-shown'
+import { Initials } from '@/components/planner/visuals'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
 import { eventPlanKeys, invitePlanMember, leavePlan, memberRoles, removePlanMember, updatePlanMember, type PlanMemberRole, type PlanPerson } from '@/lib/event-plans'
 import { copyToClipboard } from '@/lib/public/share'
+import { cn } from '@/lib/utils'
 
 /** Only the owner can let someone else manage the plan. */
 const roleOptions = (isOwner: boolean) => (isOwner ? memberRoles : memberRoles.filter((role) => role !== 'administrator')).map((role) => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)
@@ -94,6 +96,7 @@ export function PeopleTab({ plan, canEdit, change }: PlanTabProps) {
       <ul className="mt-6 divide-y divide-border border-y border-border">
         {plan.people.map((person) => (
           <li key={person.id ?? 'owner'} className="flex flex-wrap items-center gap-3 py-3">
+            <Initials name={personName(person)} className={person.pending ? 'border border-dashed border-input bg-background text-muted-foreground' : undefined} />
             <div className="min-w-0 flex-1 basis-48">
               <p className="font-semibold break-words">{personName(person)}</p>
               <p className="text-sm text-muted-foreground">
@@ -102,7 +105,7 @@ export function PeopleTab({ plan, canEdit, change }: PlanTabProps) {
             </div>
             {(isOwner || (manages && person.role !== 'administrator')) && person.id && <>
               {!person.expired && (
-                <select aria-label={`What ${personName(person)} may do`} value={roles.of(person.id, person.role as PlanMemberRole)} onChange={(event) => { const role = event.target.value as PlanMemberRole; roles.set(person.id!, role, () => updatePlanMember(plan.id, person.id!, role), `${personName(person)}: ${ROLE_LABEL[role].toLowerCase()}.`) }} className={`${fieldClass} mt-0 w-auto`}>{roleOptions(isOwner)}</select>
+                <select aria-label={`What ${personName(person)} may do`} value={roles.of(person.id, person.role as PlanMemberRole)} onChange={(event) => { const role = event.target.value as PlanMemberRole; roles.set(person.id!, role, () => updatePlanMember(plan.id, person.id!, role), `${personName(person)}: ${ROLE_LABEL[role].toLowerCase()}.`) }} className={cn(fieldClass, 'mt-0 w-auto')}>{roleOptions(isOwner)}</select>
               )}
               <Button type="button" variant="ghost" className="h-11 px-4 text-destructive" onClick={() => setRemoving(person)}>{person.pending ? 'Cancel invite' : 'Remove'}{' '}<span className="sr-only">{personName(person)}</span></Button>
             </>}

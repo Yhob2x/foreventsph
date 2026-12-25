@@ -33,7 +33,7 @@ test('E2E-20 (WP-6.2 to 6.7) event organizer: starter lists, event day, payments
   await signIn(page, 'copier')
   await page.goto('/account/plans/new')
   await page.getByLabel('Name your plan').fill(title)
-  await page.getByLabel(/kind of event|event type/i).selectOption(type)
+  await page.locator('label').filter({ has: page.locator(`input[name="event_type"][value="${type}"]`) }).click()
   await page.getByRole('button', { name: 'Next' }).click()
   const date = new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10)
   await page.getByLabel(/date/i).first().fill(date)
@@ -69,7 +69,7 @@ test('E2E-20 (WP-6.2 to 6.7) event organizer: starter lists, event day, payments
   await payment.getByLabel('Amount (PHP)').fill('10,000')
   await payment.getByLabel('Budget item').selectOption({ label: 'Buffet' })
   await payment.getByRole('button', { name: 'Record payment' }).click()
-  await expect(page.locator('dl').first().locator('div').filter({ hasText: 'Still to pay' }).first()).toContainText('40,000')
+  await expect(page.locator('dl').locator('div').filter({ hasText: 'Still to pay' }).first()).toContainText('40,000')
 
   // Guests from a file: one wrong row stops it, the corrected file goes in, and one family arrives.
   await page.goto(`${plan}/guests`)
@@ -142,7 +142,7 @@ test('E2E-20 (WP-6.2 to 6.7) event organizer: starter lists, event day, payments
   await page.getByRole('button', { name: 'Join plan' }).click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
   await page.goto(`${plan}/guests`)
-  await expect(page.getByText('Santos family · 4 seats')).toBeVisible()
+  await expect(page.getByText('Santos family 4 seats')).toBeVisible()
   await page.goto(`${plan}/people`)
   await expect(page.getByLabel('What they can do').getByRole('option', { name: 'Can manage' })).toHaveCount(0)
   await page.getByLabel('Their Google email').fill('cousin@example.test')

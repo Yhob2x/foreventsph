@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react'
-import { BadgeCheckIcon } from 'dafyn'
+import { BadgeCheckIcon, MapPinIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import { startingPrice } from '@/components/planner/plan-text'
 import { FadeImage } from '@/components/public/fade-image'
@@ -18,12 +18,12 @@ export function SupplierLine({ supplier, photos = true, children }: { supplier: 
         </span>
         <div className="min-w-0 flex-1 text-sm">
           <Link href={profile} className="inline-flex min-h-6 items-center text-base font-semibold break-words underline-offset-4 hover:underline">{supplier.name}</Link>
-          <p className="text-muted-foreground">{[town, startingPrice(supplier)].filter(Boolean).join(' · ')}</p>
+          <p className="flex flex-wrap gap-x-3 text-muted-foreground">{town && <span className="inline-flex items-center gap-1"><MapPinIcon aria-hidden="true" className="size-4 shrink-0" />{town}</span>}<span>{startingPrice(supplier)}</span></p>
           {supplier.verification_status === 'verified' && <p className="inline-flex items-center gap-1 font-medium text-success"><BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business</p>}
         </div>
       </div>
       {photos && supplier.preview_photos.length > 0 && (
-        <Link href={profile} tabIndex={-1} aria-hidden="true" className="mt-3 grid h-20 grid-cols-4 gap-0.5 overflow-hidden rounded-lg">
+        <Link href={profile} tabIndex={-1} aria-hidden="true" className="mt-3 grid h-24 auto-cols-fr grid-flow-col gap-0.5 overflow-hidden rounded-lg">
           {supplier.preview_photos.slice(0, 4).map((photo) => <FadeImage key={photo.url} src={photo.url} srcSet={photo.srcset ?? undefined} sizes={IMAGE_SIZES.strip} alt="" loading="lazy" decoding="async" className="size-full object-cover" />)}
         </Link>
       )}

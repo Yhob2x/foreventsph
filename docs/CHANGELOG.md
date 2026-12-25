@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - A visual event planner (WP-6.8)
+
+- **Every plan has a picture:** a supplier's photo from its inspiration board, with credit, or paper flags in the event's own colors. The date shows as a calendar page.
+- **Overview:** progress as a ring, budget and guests as bars with every value written out, chosen suppliers as photos and open services as buttons that lead to suggestions for that service.
+- **Less text:** the timeline shows each day once, budget items without an amount are small buttons instead of rows of "Not set", and services without a supplier share one line. Tabs, services, event types and files have icons.
+- **New plan:** the event type and the services are chosen from picture tiles.
+- **Shared plans and Share:** timeline and event day as lines side by side, the planned budget as bars, and "Always shared" next to "Never shared".
+- Fixed: the reply, status and role menus took a full line of their own on desktop.
+- API: `GET /me/event-plans` also returns `colors` and `cover`. No migration. **After pulling:** `npm run build`.
+
 ## 2026-12-25 - Event organizer (WP-6.2 to WP-6.7, ADR-0009)
 
 - **Every event type:** weddings, birthdays, debuts, christenings, anniversaries, graduations (new), corporate and other events each start with their own checklist, dates and budget lines. A plan can also note its venue, style, setting, colors and the services it needs, or start empty.

@@ -80,9 +80,27 @@ describe('Plan overview', () => {
     expect(within(screen.getByRole('region', { name: 'Overdue (1)' })).getByText('Book the venue')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Next tasks' })).getByText('Order the cake')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Budget' })).toHaveTextContent('₱95,000')
-    expect(screen.getByRole('region', { name: 'Suppliers' })).toHaveTextContent('Florist · Shortlisted · No inquiry sent yet')
+    const board = screen.getByRole('region', { name: 'Suppliers' })
+    for (const text of ['You have a supplier for 1 of 1 service.', 'Florist', 'Bloom Studio', 'Shortlisted', 'No inquiry sent yet']) expect(board).toHaveTextContent(text)
     expect(screen.getByText('Ana Reyes completed the task "Visit the venue"')).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Lens Co' })).toHaveAttribute('href', '/suppliers/lens-co')
+  })
+  it('shows open services apart and links each to its suggestions', async () => {
+    const service = { slug: 'catering', name: 'Catering' }
+    vi.mocked(plans.getPlan).mockResolvedValue(createPlan({ tasks: [createTask('t1', 'Choose a caterer', { supplier_category: service })], suppliers: [createPlanSupplier(), createPlanSupplier({ id: 'row2', category: service, status: 'rejected' })] }))
+    renderRoute(base)
+    const board = await screen.findByRole('region', { name: 'Suppliers' })
+    expect(board).toHaveTextContent('You have a supplier for 1 of 2 services.')
+    expect(within(board).getByRole('link', { name: 'Find a supplier: Catering' })).toHaveAttribute('href', `${base}/recommendations?service=catering`)
+  })
+  it('keeps budget items without an amount out of the list of costs', async () => {
+    const plan = createPlan()
+    const empty = { ...plan.budget.items[0], id: 'b2', name: 'Cake', planned_amount: null, quoted_amount: null, actual_amount: null, paid_amount: null, difference: null, payment_status: 'unpaid' as const, is_over: false }
+    vi.mocked(plans.getPlan).mockResolvedValue({ ...plan, budget: { ...plan.budget, items: [...plan.budget.items, empty] } })
+    renderRoute(`${base}/budget`)
+    expect(await screen.findByRole('heading', { name: 'No amount yet' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Cake' }))
+    expect(await screen.findByRole('dialog', { name: 'Edit budget item' })).toBeInTheDocument()
   })
   it('credits the plan it was copied from and gives next steps once', async () => {
     vi.mocked(plans.getPlan).mockResolvedValue(createPlan({ event_date: null, days_left: null, source: { title: 'Rustic day', creator_name: 'Cara', slug: 'wedding-plan-abc' } }))

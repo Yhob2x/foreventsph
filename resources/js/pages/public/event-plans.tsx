@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { PlanCover } from '@/components/event-plans/plan-cover'
 import { planGridClass, PublishedPlanCard, SkeletonPlans } from '@/components/event-plans/published-plan-card'
 import { fieldClass, labelClass } from '@/components/planner/event-form'
 import { Updating } from '@/components/skeletons'
@@ -147,6 +148,7 @@ export function EventPlansPage() {
               <p className="mt-2 text-sm text-muted-foreground">{Number(params.get('min_guests')) > Number(params.get('max_guests') || Infinity) ? '"Guests from" is higher than "Guests to".' : 'Remove a filter or try another word.'}</p>
               <Button type="button" variant="outline" className="mt-4 h-11 px-6" onClick={() => setParams({})}>Show all plans</Button>
             </> : <>
+              <PlanCover className="mx-auto mb-5 h-36 max-w-sm rounded-lg" />
               <p className="text-lg font-semibold">No plans have been shared yet</p>
               <p className="mt-2 text-sm text-muted-foreground">Start your own, and share it when it is ready.</p>
               <Button asChild className="mt-4 h-11 px-6"><Link href="/account/plans/new">Start planning</Link></Button>

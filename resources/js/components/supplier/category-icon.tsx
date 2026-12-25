@@ -24,3 +24,11 @@ export function CategoryIcon({ iconKey, className }: { iconKey: string | null; c
   const Icon = (iconKey && ICONS[iconKey]) || TagsIcon
   return <Icon aria-hidden="true" className={className} />
 }
+
+// Plans know a service by its slug only. A service an admin added later gets the general icon.
+const SERVICE_KEYS: Record<string, string> = {
+  photography: 'camera', videography: 'video', catering: 'utensils', venues: 'building-2', 'event-styling-florists': 'flower-2', 'event-coordinators': 'clipboard-list', 'hair-makeup': 'sparkles',
+  'sounds-lights': 'speaker', 'hosts-entertainment': 'mic', 'cakes-desserts': 'cake', rentals: 'chair', souvenirs: 'gift', transportation: 'car',
+}
+
+export const ServiceIcon = ({ slug, className }: { slug: string | null | undefined; className?: string }) => <CategoryIcon iconKey={(slug && SERVICE_KEYS[slug]) || null} className={className} />

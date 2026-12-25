@@ -370,8 +370,13 @@ class EventPlanApiTest extends TestCase
         $this->postJson($this->on($plan, '/inspirations'), [])->assertUnprocessable();
         $this->assertSame($files, DB::table('media_assets')->count());
 
+        // The first photo is the picture of the plan in the list.
+        $this->patchJson($this->on($plan), ['colors' => ['#0f766e']])->assertOk();
+        $this->getJson('/api/v1/me/event-plans')->assertOk()->assertJsonPath('data.0.cover.supplier.name', 'Studio')->assertJsonCount(1, 'data.0.colors');
+
         $photo->forceFill(['visibility' => 'hidden'])->save();
         $this->getJson($this->on($plan))->assertOk()->assertJsonPath('data.inspirations.0.photo', null)->assertJsonPath('data.inspirations.0.is_photo', true);
+        $this->getJson('/api/v1/me/event-plans')->assertOk()->assertJsonPath('data.0.cover', null);
         $hidden = $this->photoOf($studio);
         $hidden->forceFill(['visibility' => 'hidden'])->save();
         $this->postJson($this->on($plan, '/inspirations'), ['photo' => $hidden->ulid])->assertUnprocessable();

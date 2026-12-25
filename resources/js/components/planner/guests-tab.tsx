@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { PlusIcon, UploadIcon } from 'dafyn'
+import { ChairIcon, PlusIcon, SearchIcon, UploadIcon, UsersIcon, UtensilsIcon } from 'dafyn'
 import { useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Pagination } from '@/components/admin/list-states'
@@ -7,25 +7,30 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Field } from '@/components/planner/event-fields'
 import { fieldClass } from '@/components/planner/event-form'
 import { ItemDialog } from '@/components/planner/item-dialog'
-import { REPLY_LABEL } from '@/components/planner/plan-text'
+import { guestParts, REPLY_LABEL } from '@/components/planner/plan-text'
 import { Empty, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
 import { useShown } from '@/components/planner/use-shown'
+import { Initials, PartsBar } from '@/components/planner/visuals'
 import { SkeletonText } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiError, type ApiError } from '@/lib/api'
 import { addPlanGuest, clearPlanGuests, eventPlanKeys, importPlanGuests, listPlanGuests, removePlanGuest, updatePlanGuest, type Plan, type PlanGuest, type PlanGuestInput, type PlanGuestReply } from '@/lib/event-plans'
+import { cn } from '@/lib/utils'
 
 const replies = Object.entries(REPLY_LABEL).map(([value, label]) => ({ value, label }))
 const EXAMPLE = `data:text/csv;charset=utf-8,${encodeURIComponent('Name,Group,Seats,Reply,Food needs,Table,Notes\nSample family,Bride,4,attending,No pork,1,\nSample guest,Groom,1,not invited,,,\n')}`
 const count = (n: number, one: string, more: string) => `${n.toLocaleString('en-PH')} ${n === 1 ? one : more}`
 
 function Totals({ guests }: { guests: PlanTabProps['plan']['guests'] }) {
-  const rows: [string, number][] = [['On the list', guests.seats], ['Coming', guests.attending], ['No answer yet', guests.waiting], ['Maybe', guests.maybe], ['Not coming', guests.declined], ['Not invited yet', guests.not_invited], ['Arrived', guests.attended]]
+  const rows: [string, number][] = [['On the list', guests.seats], ['Arrived', guests.attended]]
   return (
-    <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {rows.map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-xl font-semibold tabular-nums">{value.toLocaleString('en-PH')}</dd></div>)}
-    </dl>
+    <div className="mt-6 rounded-lg border border-border p-4 sm:p-6">
+      <dl className="mb-4 flex gap-10">
+        {rows.map(([label, value]) => <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-3xl font-semibold tabular-nums">{value.toLocaleString('en-PH')}</dd></div>)}
+      </dl>
+      <PartsBar parts={guestParts(guests)} />
+    </div>
   )
 }
 
@@ -122,29 +127,36 @@ function GuestList({ plan, change }: PlanTabProps) {
         <Button type="button" size="lg" onClick={() => setOpen('new')}><PlusIcon aria-hidden="true" /> Add guest</Button>
       </TabHeader>
       {plan.guests.rows === 0 ? (
-        <Empty><p>Your guest list is empty.</p><p className="mt-1 text-sm text-muted-foreground">Add a person or a whole family, or import a list you already have.</p></Empty>
+        <Empty icon={UsersIcon}><p>Your guest list is empty.</p><p className="mt-1 text-sm text-muted-foreground">Add a person or a whole family, or import a list you already have.</p></Empty>
       ) : <>
         <Totals guests={plan.guests} />
         {plan.guest_count !== null && plan.guests.attending > plan.guest_count && <p className="mt-3 text-sm font-semibold text-destructive">More people are coming than the {count(plan.guest_count, 'guest', 'guests')} you planned for.</p>}
-        <form role="search" aria-label="Guests" onSubmit={(event) => { event.preventDefault(); filter({ q: String(new FormData(event.currentTarget).get('q')).trim() }) }} className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
-          <input name="q" type="search" aria-label="Name, group or table" placeholder="Name, group or table" maxLength={100} className={`${fieldClass} mt-0`} />
+        <form role="search" aria-label="Guests" onSubmit={(event) => { event.preventDefault(); filter({ q: String(new FormData(event.currentTarget).get('q')).trim() }) }} className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-[1fr_auto_auto]">
+            <div className="col-span-2 flex gap-2 sm:col-span-1">
+          <input name="q" type="search" aria-label="Name, group or table" placeholder="Name, group or table" maxLength={100} className={cn(fieldClass, 'mt-0')} />
           <Button type="submit" variant="outline" className="h-11">Search</Button>
-          <select aria-label="Reply" value={filters.reply} onChange={(event) => filter({ reply: event.target.value })} className={`${fieldClass} mt-0`}><option value="">All replies</option>{replies.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-          <select aria-label="Group" value={filters.group} onChange={(event) => filter({ group: event.target.value })} className={`${fieldClass} mt-0`}><option value="">All groups</option>{list?.groups.map((name) => <option key={name} value={name}>{name}</option>)}</select>
+            </div>
+          <select aria-label="Reply" value={filters.reply} onChange={(event) => filter({ reply: event.target.value })} className={cn(fieldClass, 'mt-0')}><option value="">All replies</option>{replies.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+          <select aria-label="Group" value={filters.group} onChange={(event) => filter({ group: event.target.value })} className={cn(fieldClass, 'mt-0')}><option value="">All groups</option>{list?.groups.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         </form>
         {query.isPending ? <div role="status" className="mt-6"><span className="sr-only">Loading guests…</span><SkeletonText lines={6} className="gap-4" /></div>
           : !list ? <div className="mt-6"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>
-            : list.data.length === 0 ? <Empty><p>No guest matches this search.</p></Empty> : (
+            : list.data.length === 0 ? <Empty icon={SearchIcon}><p>No guest matches this search.</p></Empty> : (
               <ul aria-label="Guest list" className="mt-6 divide-y divide-border border-y border-border">
                 {list.data.map((entry) => (
-                  <li key={entry.id} className="grid gap-x-3 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <li key={entry.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+                    <Initials name={entry.name} />
                     <div className="min-w-0">
-                      <p className="font-semibold break-words">{entry.name}{entry.seats > 1 && <span className="font-normal text-muted-foreground"> · {entry.seats} seats</span>}</p>
-                      <p className="text-sm break-words text-muted-foreground">{[entry.group_name, entry.table_name && `Table: ${entry.table_name}`, entry.dietary].filter(Boolean).join(' · ')}</p>
+                      <p className="font-semibold break-words">{entry.name}{entry.seats > 1 && <span className="font-normal text-muted-foreground"> {entry.seats} seats</span>}</p>
+                      <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+                        {entry.group_name && <span className="min-w-0 break-words">{entry.group_name}</span>}
+                        {entry.table_name && <span className="inline-flex min-w-0 items-center gap-1.5"><ChairIcon aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 break-words">Table: {entry.table_name}</span></span>}
+                        {entry.dietary && <span className="inline-flex min-w-0 items-center gap-1.5"><UtensilsIcon aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 break-words">{entry.dietary}</span></span>}
+                      </p>
                       {entry.notes && <p className="text-sm break-words whitespace-pre-line text-muted-foreground">{entry.notes}</p>}
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <select aria-label={`Reply of ${entry.name}`} value={shownReply.of(entry.id, entry.reply)} onChange={(event) => { const reply = event.target.value as PlanGuestReply; shownReply.set(entry.id, reply, patch(entry, { reply }), `${entry.name}: ${REPLY_LABEL[reply].toLowerCase()}.`) }} className={`${fieldClass} mt-0 w-auto`}>{replies.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+                    <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-auto">
+                      <select aria-label={`Reply of ${entry.name}`} value={shownReply.of(entry.id, entry.reply)} onChange={(event) => { const reply = event.target.value as PlanGuestReply; shownReply.set(entry.id, reply, patch(entry, { reply }), `${entry.name}: ${REPLY_LABEL[reply].toLowerCase()}.`) }} className={cn(fieldClass, 'mt-0 w-auto')}>{replies.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
                       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={shownArrived.of(entry.id, entry.attended_at !== null)} onChange={(event) => { const attended = event.target.checked; shownArrived.set(entry.id, attended, patch(entry, { attended }), attended ? `${entry.name} arrived.` : `${entry.name}: not here yet.`) }} className="size-5 accent-primary" /> Arrived{' '}<span className="sr-only">{entry.name}</span></label>
                       <Button type="button" variant="ghost" className="h-11 px-3" aria-label={`Edit ${entry.name}`} onClick={() => setOpen(entry)}>Edit</Button>
                     </div>

@@ -1,13 +1,17 @@
 import { Link } from '@inertiajs/react'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDaysIcon, ClipboardListIcon, ImageIcon, StoreFrontIcon, UsersIcon, WalletIcon } from 'dafyn'
+import { CalendarDaysIcon, CheckIcon, ClipboardListIcon, ImageIcon, StoreFrontIcon, UsersIcon, WalletIcon } from 'dafyn'
+import { CalendarPage, PlanCover } from '@/components/event-plans/plan-cover'
 import { planGridClass, PublishedPlanCard } from '@/components/event-plans/published-plan-card'
+import { Progress } from '@/components/planner/tab-header'
+import { PartsBar } from '@/components/planner/visuals'
+import { ServiceIcon } from '@/components/supplier/category-icon'
 import { Button } from '@/components/ui/button'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { eventPlanKeys, listPublishedPlans } from '@/lib/event-plans'
 
 const STEPS = [
-  ['Start with a name', 'Give your plan a name and choose the event type. Weddings are open first. Add the date, town, guests and budget now or later.'],
+  ['Start with a name', 'Give your plan a name and choose the event type. Add the date, town, guests and budget now or later.'],
   ['Work through the checklist', 'Your plan starts with a checklist, a timeline and budget lines. Change, add or remove anything.'],
   ['Find and compare suppliers', 'Add suppliers that serve your town, keep private notes and send inquiries from your plan.'],
 ]
@@ -19,6 +23,33 @@ const PARTS = [
   { icon: CalendarDaysIcon, title: 'Timeline', text: 'Milestones, supplier deadlines and payment reminders in order.' },
   { icon: UsersIcon, title: 'Planning together', text: 'Invite people to edit with you, or only to look.' },
 ]
+const EXAMPLE_COLORS = ['#b4532a', '#f3d9b1', '#0f766e']
+const EXAMPLE_DATE = `${new Date().getFullYear() + 1}-06-19`
+
+/** What a plan looks like, drawn with the plan's own parts. It says that it is an example, and names nobody. */
+function ExamplePlan() {
+  return (
+    <figure className="overflow-hidden rounded-xl border border-border">
+      <PlanCover colors={EXAMPLE_COLORS} eventType="wedding" className="h-44 sm:h-52" />
+      <div className="px-5 pb-6 sm:px-6">
+        <div className="flex items-end gap-4">
+          <CalendarPage date={EXAMPLE_DATE} className="relative -mt-12 ring-4 ring-background" />
+          <figcaption className="min-w-0 pb-1"><span className="block text-xl font-semibold">Garden wedding</span><span className="text-sm text-muted-foreground">An example plan</span></figcaption>
+        </div>
+        <div className="mt-6 grid gap-6 sm:grid-cols-[auto_1fr] sm:items-center">
+          <Progress done={12} total={20} percent={60} />
+          <PartsBar parts={[{ label: 'Paid', value: 60, text: '₱60,000', color: 'bg-brand-hover' }, { label: 'Still to pay', value: 45, text: '₱45,000', color: 'bg-chart-3' }, { label: 'Not planned yet', value: 45, text: '₱45,000', color: 'bg-muted' }]} />
+        </div>
+        <ul className="mt-6 flex flex-wrap gap-2 text-sm">
+          {[['venues', 'Venue'], ['catering', 'Catering'], ['photography', 'Photography'], ['cakes-desserts', 'Cake']].map(([slug, name], i) => (
+            <li key={slug} className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1.5"><ServiceIcon slug={slug} className="size-4 text-brand-strong" />{name}{i < 2 && <><CheckIcon aria-hidden="true" className="size-4 text-success" /><span className="sr-only">chosen</span></>}</li>
+          ))}
+        </ul>
+      </div>
+    </figure>
+  )
+}
+
 const newest = { sort: 'newest' } as const
 
 /** What the event planner does (WP-6.1), for people who have no plan yet. */
@@ -29,13 +60,16 @@ export function EventPlannerPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8">
-      <div className="max-w-3xl">
+      <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <div>
         <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-5xl">Plan your event in one place</h1>
         <p className="mt-4 text-lg text-pretty text-muted-foreground">A checklist, a budget, a timeline and suppliers that serve your town in Negros. Your plan is private until you decide to share it.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           {start}
           <Button asChild variant="outline" className="h-11 px-6"><Link href="/event-plans">Browse event plans</Link></Button>
         </div>
+      </div>
+      <ExamplePlan />
       </div>
 
       <section aria-labelledby="steps" className="mt-16 border-t border-border pt-10">
@@ -56,7 +90,7 @@ export function EventPlannerPage() {
         <ul className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
           {PARTS.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex gap-4">
-              <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-brand-strong" />
+              <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-brand-subtle"><Icon className="size-6 text-brand-strong" /></span>
               <div className="min-w-0"><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm text-muted-foreground">{text}</p></div>
             </li>
           ))}

@@ -61,7 +61,7 @@ describe('Discover event plans', () => {
   it('shows a card as a plan with its creator and planned budget', async () => {
     renderRoute('/event-plans')
     const card = (await screen.findByRole('link', { name: 'Garden wedding' })).closest('article')!
-    for (const text of ['By Bea', '₱250,000', 'City of Kabankalan · 120 guests · 2 services', 'Used by 3 people']) expect(within(card).getByText(text)).toBeInTheDocument()
+    for (const text of ['By Bea', '₱250,000', 'City of Kabankalan', '120 guests', '2 services', 'Used by 3 people']) expect(within(card).getByText(text)).toBeInTheDocument()
   })
 
   it('keeps search, filters and page in the address, and starts a new search at page 1', async () => {

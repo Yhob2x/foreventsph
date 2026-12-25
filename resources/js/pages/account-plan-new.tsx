@@ -5,12 +5,14 @@ import { flushSync } from 'react-dom'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
+import { EventIcon } from '@/components/event-plans/plan-cover'
 import { SETTING_LABEL } from '@/components/event-plans/plan-labels'
 import { EventFields, Field, PrivateFields } from '@/components/planner/event-fields'
 import { fieldErrors, readEventFields, readPrivateFields, readStyleFields, useFocusError } from '@/components/planner/event-form'
 import { planDate } from '@/components/planner/plan-text'
 import { StyleFields } from '@/components/planner/style-fields'
 import { SkeletonForm } from '@/components/skeletons'
+import { CategoryIcon } from '@/components/supplier/category-icon'
 import { Button } from '@/components/ui/button'
 import { leaveFreely, useLeaveWarning } from '@/hooks/use-leave-warning'
 import { useMe } from '@/hooks/use-me'
@@ -30,6 +32,8 @@ const STEPS = [
   { title: 'Suppliers and checklist', fields: ['services', 'checklist'] },
   { title: 'Check your plan', fields: [] },
 ]
+/** A choice with a picture. The box or radio inside stays a real one. */
+const tileClass = 'relative flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-border p-3 text-center text-sm font-semibold transition-colors duration-150 hover:bg-muted has-checked:border-brand has-checked:bg-brand-subtle has-checked:inset-ring has-checked:inset-ring-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring'
 const CHECKLISTS: [PlanStart['checklist'], string, string][] = [
   ['full', 'Common tasks for this event', 'With dates and budget lines. You can change everything.'],
   ['services', 'Only the tasks for finding suppliers', 'A short list, with dates and budget lines.'],
@@ -59,6 +63,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
   const form = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const [step, setStep] = useState(0)
+  const [eventType, setEventType] = useState(eventTypes[0]?.slug)
   const services = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   const [review, setReview] = useState<[label: string, value: string, step: number][]>([])
   // One key for this form: a second try after a lost answer opens the plan that was already made.
@@ -168,9 +173,18 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
       <div data-step="0" hidden={step !== 0} className="mt-5">
         <div className="grid gap-5">
           <Field id="new-title" label="Name your plan" hint="Only you and people you invite see it." error={errors.title}>{(props) => <input {...props} name="title" required minLength={2} maxLength={150} placeholder="For example Ana and Ben's wedding" />}</Field>
-          <Field id="new-event_type" label="Event type" error={errors.event_type}>
-            {(props) => <select {...props} name="event_type" required defaultValue={eventTypes[0]?.slug}>{eventTypes.map((type) => <option key={type.slug} value={type.slug}>{type.name}</option>)}</select>}
-          </Field>
+          <fieldset>
+            <legend className="text-sm font-medium">Event type</legend>
+            <div className="mt-2 grid grid-cols-2 gap-3 min-[420px]:grid-cols-3 sm:grid-cols-4">
+              {eventTypes.map((type) => (
+                <label key={type.slug} className={tileClass}>
+                  <input type="radio" name="event_type" value={type.slug} checked={eventType === type.slug} onChange={() => setEventType(type.slug)} aria-invalid={!!errors.event_type} aria-describedby={errors.event_type ? 'new-event_type-error' : undefined} className="sr-only" />
+                  <EventIcon type={type.slug} className="size-8 text-brand-strong" />{type.name}
+                </label>
+              ))}
+            </div>
+            {errors.event_type && <p id="new-event_type-error" className="mt-1 text-sm text-destructive">{errors.event_type}</p>}
+          </fieldset>
           <Field id="new-description" label="Description (optional)" error={errors.description}>{(props) => <textarea {...props} name="description" rows={4} maxLength={2000} placeholder="What do you have in mind?" />}</Field>
         </div>
       </div>
@@ -179,14 +193,19 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
         <div className="mt-4"><PrivateFields idPrefix="new" errors={errors} /></div>
       </div>
       <div data-step="2" hidden={step !== 2} className="mt-5">
-        <StyleFields idPrefix="new" errors={errors} onEdit={() => setDirty(true)} />
+        <StyleFields idPrefix="new" eventType={eventType} errors={errors} onEdit={() => setDirty(true)} />
       </div>
       <div data-step="3" hidden={step !== 3} className="mt-5">
         <fieldset>
           <legend className="text-sm font-medium">Which suppliers do you need?</legend>
           <p className="text-xs text-muted-foreground">Not sure? Leave all of them empty and you start with the usual ones.</p>
-          <div className="mt-2 grid gap-x-4 sm:grid-cols-2">
-            {services.data?.map((item) => <label key={item.slug} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="services" value={item.slug} className="size-5 shrink-0 accent-primary" /> {item.name}</label>)}
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {services.data?.map((item) => (
+              <label key={item.slug} className={tileClass}>
+                <input type="checkbox" name="services" value={item.slug} className="absolute top-2 right-2 size-5 accent-primary" />
+                <CategoryIcon iconKey={item.icon_key} className="size-8 text-brand-strong" />{item.name}
+              </label>
+            ))}
           </div>
           {services.isError && <p className="mt-2 text-sm text-destructive">The services could not be loaded. You can still make the plan.</p>}
         </fieldset>

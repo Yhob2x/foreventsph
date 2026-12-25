@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { MailOpenIcon } from 'dafyn'
 import { useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Pagination } from '@/components/admin/list-states'
@@ -52,7 +53,7 @@ export function ProposalsTab({ plan, change, contactConsent }: PlanTabProps) {
       {me && !isCustomer ? <CustomerAccessNote me={me} returnTo={`/account/plans/${plan.id}/proposals`} />
         : requests.isError && !requests.data ? <div className="mt-6"><FormAlert error={toApiError(requests.error)} onRetry={() => void requests.refetch()} /></div>
           : !requests.data ? <div className="mt-6"><SkeletonRows label="Loading your requests…" rows={2} action boxed={false} /></div>
-            : requests.data.data.length === 0 ? <Empty><p>You have not asked for proposals from this plan.</p><p className="mt-1 text-sm text-muted-foreground">Suppliers see your event details, not your name, phone or email.</p></Empty> : <>
+            : requests.data.data.length === 0 ? <Empty icon={MailOpenIcon}><p>You have not asked for proposals from this plan.</p><p className="mt-1 text-sm text-muted-foreground">Suppliers see your event details, not your name, phone or email.</p></Empty> : <>
               {cancel.isError && <div className="mt-4"><FormAlert error={toApiError(cancel.error)} /></div>}
               <ul className="mt-6 divide-y divide-border border-y border-border">
                 {requests.data.data.map((request) => <EventRequestItem key={request.id} request={request} consent={contactConsent} busy={cancel.isPending} onCancel={() => setCancelling(request.id)} extra={saveButton} />)}

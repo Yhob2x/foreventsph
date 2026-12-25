@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { StoreFrontIcon } from 'dafyn'
 import { Link } from '@inertiajs/react'
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
@@ -10,6 +11,7 @@ import { Empty, TabHeader, type PlanTabProps } from '@/components/planner/tab-he
 import { fieldClass } from '@/components/planner/event-form'
 import { useShown } from '@/components/planner/use-shown'
 import { SupplierInquiryDialog } from '@/components/public/on-demand'
+import { ServiceIcon } from '@/components/supplier/category-icon'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
 import { eventPlanKeys, planSupplierStatuses, removePlanSupplier, updatePlanSupplier, type Plan, type PlanSupplier, type PlanSupplierStatus } from '@/lib/event-plans'
@@ -102,13 +104,13 @@ export function SuppliersTab({ plan, canEdit, change }: PlanTabProps) {
       </TabHeader>
       {comparing.length >= 2 && <Comparison ref={comparison} rows={comparing} plan={plan} />}
       {plan.suppliers.length === 0 ? (
-        <Empty><p>No suppliers in this plan yet.</p>{canEdit && <p className="mt-1 text-sm text-muted-foreground">Add them from the suggestions, or with "Add to plan" on any supplier's profile.</p>}</Empty>
+        <Empty icon={StoreFrontIcon}><p>No suppliers in this plan yet.</p>{canEdit && <p className="mt-1 text-sm text-muted-foreground">Add them from the suggestions, or with "Add to plan" on any supplier's profile.</p>}</Empty>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-8">
           {plan.suppliers.length > 1 && canEdit && <p role="status" className="text-sm text-muted-foreground">{comparing.length < 2 ? `Tick "Compare" on 2 to ${MAX_COMPARE} suppliers to see them side by side.` : `Comparing ${comparing.length} suppliers above.`}</p>}
           {[...groups].map(([name, rows]) => (
             <section key={name} aria-label={name}>
-              <h3 className="text-lg font-semibold">{name}</h3>
+              <h3 className="flex items-center gap-2 text-lg font-semibold"><ServiceIcon slug={rows[0].category?.slug} className="size-6 shrink-0 text-brand-strong" />{name}</h3>
               <ul className="mt-2 grid gap-4 lg:grid-cols-2">
                 {rows.map((row) => (
                   <li key={row.id} className="min-w-0 rounded-lg border border-border p-4">

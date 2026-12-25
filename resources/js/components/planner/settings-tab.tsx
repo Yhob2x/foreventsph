@@ -54,7 +54,7 @@ export function SettingsTab({ plan, change }: PlanTabProps) {
         <Field id="plan-title" label="Plan name" error={errors.title}>{(props) => <input {...props} name="title" required minLength={2} maxLength={150} defaultValue={plan.title} />}</Field>
         <EventFields idPrefix="plan" defaults={current} errors={errors} />
         <PrivateFields idPrefix="plan" defaults={current} errors={errors} />
-        <StyleFields idPrefix="plan" defaults={current} errors={errors} onEdit={() => setDirty(true)} />
+        <StyleFields idPrefix="plan" eventType={plan.event_type.slug} defaults={current} errors={errors} onEdit={() => setDirty(true)} />
         <Field id="plan-description" label="Description (optional)" error={errors.description}>{(props) => <textarea {...props} name="description" rows={4} maxLength={2000} defaultValue={plan.description ?? ''} />}</Field>
         {error && Object.keys(errors).length === 0 && <FormAlert error={error} />}
         <div><Button type="submit" size="lg" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save changes'}</Button></div>

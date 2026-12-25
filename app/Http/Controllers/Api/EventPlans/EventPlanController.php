@@ -8,6 +8,7 @@ use App\Http\Requests\Api\EventPlans\SaveEventPlanItemRequest;
 use App\Http\Requests\Api\EventPlans\SaveEventPlanRequest;
 use App\Http\Resources\EventPlans\EventPlanResource;
 use App\Models\EventPlan;
+use App\Models\EventPlanInspiration;
 use App\Models\SupplierCategory;
 use App\Services\EventPlans\EventPlanPublicationService;
 use App\Services\EventPlans\EventPlanService;
@@ -30,11 +31,16 @@ class EventPlanController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $page = EventPlan::query()->visibleTo($user)->with(['eventType', 'location', 'owner', 'members', 'tasks', 'template'])
+        $page = EventPlan::query()->visibleTo($user)->with(['eventType', 'location', 'owner', 'members', 'tasks', 'template', 'inspirations'])
             ->orderByDesc('updated_at')->orderByDesc('id')->paginate(20);
 
+        $photos = EventPlanSnapshot::photos($page->getCollection()->flatMap->inspirations->pluck('portfolio_item_id')->filter()->unique()->all());
+
         return response()->json([
-            'data' => $page->getCollection()->map(fn (EventPlan $plan) => EventPlanResource::summary($plan, $plan->roleOf($user)))->all(),
+            // The cover is the first photo in the plan that is still public, as on the plan's own page.
+            'data' => $page->getCollection()->map(fn (EventPlan $plan) => EventPlanResource::summary($plan, $plan->roleOf($user)) + [
+                'cover' => $plan->inspirations->map(fn (EventPlanInspiration $entry) => $photos->get($entry->portfolio_item_id))->first(fn (?array $photo) => $photo !== null),
+            ])->all(),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(), 'max' => EventPlanService::MAX_PLANS],
         ]);
     }

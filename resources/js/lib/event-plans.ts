@@ -35,6 +35,7 @@ const planSummarySchema = z.object({
   owner_name: z.string().nullable(),
   event_type: named,
   theme: z.string().nullable(),
+  colors: z.array(z.string()),
   event_date: z.string().nullable(),
   is_date_confirmed: z.boolean(),
   /** Negative once the event has passed. */
@@ -205,7 +206,9 @@ const guestSchema = z.object({
   attended_at: z.string().nullable(),
 })
 const guestIndexSchema = z.object({ data: z.array(guestSchema), meta: meta.extend({ per_page: z.number(), max: z.number() }), groups: z.array(z.string()) })
-const planIndexSchema = z.object({ data: z.array(planSummarySchema), meta: meta.extend({ max: z.number() }) })
+/** `cover` is the first public photo in the plan. */
+const planCardSchema = planSummarySchema.extend({ cover: photoSchema.nullable() })
+const planIndexSchema = z.object({ data: z.array(planCardSchema), meta: meta.extend({ max: z.number() }) })
 
 const publicationSchema = z.object({
   state: publicationState,
@@ -270,6 +273,7 @@ const recommendationsSchema = z.object({
 const inviteSchema = z.object({ plan: z.string(), owner_name: z.string().nullable(), role: z.enum(memberRoles), email_hint: z.string() })
 
 export type PlanSummary = z.infer<typeof planSummarySchema>
+export type PlanCard = z.infer<typeof planCardSchema>
 export type Plan = z.infer<typeof planSchema>
 export type PlanTask = z.infer<typeof taskSchema>
 export type PlanMilestone = z.infer<typeof milestoneSchema>

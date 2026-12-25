@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react'
+import { BadgeCheckIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import { AVAILABILITY_LABEL, MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
 import { Button } from '@/components/ui/button'
@@ -38,7 +39,7 @@ export function ProposalComparison({ proposals, consent, extra }: {
     groups.set(name, [...(groups.get(name) ?? []), proposal])
   }
   const rows: [string, (p: MyProposal) => ReactNode][] = [
-    ['Total', (p) => <span className="font-semibold">{peso(p.total_amount)}</span>],
+    ['Total', (p) => <span className="text-lg font-semibold tabular-nums">{peso(p.total_amount)}</span>],
     ['Inclusions', (p) => (
       <ul className="list-disc pl-4">{p.items.map((item, i) => <li key={i}>{item.description}{Number(item.quantity) !== 1 ? ` × ${Number(item.quantity)}` : ''}</li>)}</ul>
     )],
@@ -69,8 +70,9 @@ export function ProposalComparison({ proposals, consent, extra }: {
                   <th scope="row" className="p-3 font-medium text-muted-foreground">Supplier</th>
                   {items.map((p) => (
                     <th key={p.id} scope="col" className="p-3">
-                      <span className="block font-semibold">{p.supplier.name}</span>
-                      {p.supplier.verified && <span className="text-xs font-medium text-success">Verified</span>}
+                      <span aria-hidden="true" className="mb-2 flex size-12 items-center justify-center overflow-hidden rounded-full bg-foreground font-bold text-white">{p.supplier.logo_url ? <img src={p.supplier.logo_url} alt="" className="size-full object-cover" /> : p.supplier.name.charAt(0).toUpperCase()}</span>
+                      <span className="block font-semibold break-words">{p.supplier.name}</span>
+                      {p.supplier.verified && <span className="inline-flex items-center gap-1 text-xs font-medium text-success"><BadgeCheckIcon aria-hidden="true" className="size-4" />Verified</span>}
                       <span className="mt-1 block font-normal">{p.title}</span>
                     </th>
                   ))}

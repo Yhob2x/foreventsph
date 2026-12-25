@@ -1,13 +1,13 @@
-import type { Plan, PlanSummary, PlanSupplier, PlanTask } from '@/lib/event-plans'
+import type { Plan, PlanCard, PlanSupplier, PlanTask } from '@/lib/event-plans'
 import { supplierSchema } from '@/lib/public/discovery'
 
 /** Synthetic plan for tests only — not a real event, person or supplier. */
 export const PLAN_ID = '01JFAKEPLAN000000000000000'
 const wedding = { slug: 'wedding', name: 'Wedding' }
 
-export function createPlanSummary(overrides: Partial<PlanSummary> = {}): PlanSummary {
+export function createPlanSummary(overrides: Partial<PlanCard> = {}): PlanCard {
   return {
-    id: PLAN_ID, title: 'Garden wedding', role: 'owner', owner_name: 'Bea Santos', event_type: wedding, theme: null,
+    id: PLAN_ID, title: 'Garden wedding', role: 'owner', owner_name: 'Bea Santos', event_type: wedding, theme: null, colors: [], cover: null,
     event_date: '2099-06-12', is_date_confirmed: true, days_left: 120, location: { slug: 'kabankalan-city', name: 'City of Kabankalan' },
     guest_count: 100, budget_total: '200000.00', currency: 'PHP', progress: { done: 1, total: 3, percent: 33 },
     publication: { state: 'private' }, updated_at: '2026-12-24T08:00:00+08:00', ...overrides,
@@ -27,7 +27,7 @@ export const createPlanSupplier = (overrides: Partial<PlanSupplier> = {}): PlanS
 export function createPlan(overrides: Partial<Plan> = {}): Plan {
   return {
     ...createPlanSummary(),
-    description: null, style: null, setting: null, colors: [], venue_name: null, is_budget_flexible: false,
+    description: null, style: null, setting: null, venue_name: null, is_budget_flexible: false,
     tasks: [
       createTask('t1', 'Book the venue', { due_date: '2020-01-05' }),
       createTask('t2', 'Visit the venue', { completed_at: '2026-12-20T08:00:00+08:00' }),

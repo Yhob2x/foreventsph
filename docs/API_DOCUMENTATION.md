@@ -891,7 +891,7 @@ Private plans need a signed-in, active account. A plan somebody is not in answer
 
 | Method | Path | Who | Body or query | Success |
 |---|---|---|---|---|
-| GET | `/me/event-plans?page=` | signed in | — | summaries, 20 per page; `meta.max` is the most plans one person may own |
+| GET | `/me/event-plans?page=` | signed in | — | summaries with `colors` and `cover` (the first photo in the plan that is public now, or null), 20 per page; `meta.max` is the most plans one person may own |
 | POST | `/me/event-plans` | customer | `request_key` (UUID), `title`, `event_type`; optional `theme`, `description`, `event_date`, `is_date_confirmed`, `location` (town slug), `guest_count`, `budget_total` | `201`; the same key again `200` with the same plan |
 | GET, PATCH, DELETE | `/me/event-plans/{plan}` | member; editor; owner | PATCH: the fields above, each optional | `200`; DELETE `204`, also takes the published version down |
 | POST, PATCH, DELETE | `/me/event-plans/{plan}/{list}[/{item}]` | editor | `list` = `tasks`, `budget-items`, `milestones`, `inspirations`, `run-sheet`, `payments`; see below | `201`, `200` |

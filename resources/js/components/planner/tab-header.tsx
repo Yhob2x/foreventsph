@@ -1,5 +1,7 @@
+import type { DafynIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import type { PlanChange } from '@/components/planner/use-plan-change'
+import { Ring } from '@/components/planner/visuals'
 import type { Plan } from '@/lib/event-plans'
 
 /** `canEdit` only hides controls; the server checks every change. */
@@ -17,16 +19,16 @@ export function TabHeader({ title, text, children }: { title: string; text?: str
   )
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="mt-6 rounded-lg bg-muted p-8 text-center">{children}</div>
+export function Empty({ icon: Icon, children }: { icon?: DafynIcon; children: ReactNode }) {
+  return <div className="mt-6 rounded-lg bg-muted p-8 text-center">{Icon && <Icon aria-hidden="true" className="mx-auto mb-3 size-10 text-muted-foreground" />}{children}</div>
 }
 
-/** How much is done, as a bar and in words. */
+/** How much is done, as a ring and in words. */
 export function Progress({ done, total, percent }: Plan['progress']) {
   return (
-    <div>
-      <p className="text-sm"><span className="font-semibold tabular-nums">{percent}%</span> <span className="text-muted-foreground">{done} of {total} {total === 1 ? 'task' : 'tasks'} done</span></p>
-      <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-brand transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${percent}%` }} /></div>
+    <div className="flex items-center gap-4">
+      <Ring percent={percent} className="size-20 text-lg">{percent}%</Ring>
+      <p className="text-sm"><span className="block text-lg font-semibold tabular-nums"><span className="sr-only">{percent}%, </span>{done} of {total}</span> <span className="text-muted-foreground">{total === 1 ? 'task' : 'tasks'} done</span></p>
     </div>
   )
 }
