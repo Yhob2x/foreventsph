@@ -41,6 +41,9 @@ export async function fetchShareCard(choice: ShareChoice, format: 'jpg' | 'png')
   return response.blob()
 }
 
+/** Whether this browser can share a picture to an app such as Messenger. */
+export const canShareFiles = () => !!navigator.canShare?.({ files: [new File([''], 'picture.jpg', { type: 'image/jpeg' })] })
+
 export function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')

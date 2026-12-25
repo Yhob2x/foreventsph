@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { InquiryThread } from '@/components/inquiry-thread'
 import { OpenJobs } from '@/components/supplier/open-jobs'
+import { SavedReplies } from '@/components/supplier/saved-replies'
 import { ProposalEditor } from '@/components/supplier/proposal-editor'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -253,14 +254,15 @@ function LeadInbox() {
                   <p className="mt-3 text-sm text-muted-foreground">You declined this lead{lead.decline_reason ? `: ${REASON_LABEL[lead.decline_reason].toLowerCase()}` : ''}.</p>
                 )}
                 {lead.status === 'expired' && <p className="mt-3 text-sm text-muted-foreground">This request is no longer open.</p>}
-                <ProposalEditor key={lead.id} businessId={active.id} lead={lead} onSaved={(updated) => {
+                <ProposalEditor key={lead.id} business={active} lead={lead} onSaved={(updated) => {
                   client.setQueryData([...leadsKey(active.id), 'detail', updated.id], updated)
                   void client.invalidateQueries({ queryKey: [...leadsKey(active.id), { status, page }] })
                   // A withdrawn proposal closes the messages.
                   void client.invalidateQueries({ queryKey: threadKey({ side: 'supplier', business: active.id, lead: updated.id }) })
                 }} />
                 {lead.thread && (
-                  <InquiryThread key={`thread-${lead.id}`} thread={{ side: 'supplier', business: active.id, lead: lead.id }} summary={lead.thread} otherName={lead.shared_contact?.name ?? 'Customer'} defaultOpen={lead.thread.unread > 0} startLabel="Message the customer" />
+                  <InquiryThread key={`thread-${lead.id}`} thread={{ side: 'supplier', business: active.id, lead: lead.id }} summary={lead.thread} otherName={lead.shared_contact?.name ?? 'Customer'} defaultOpen={lead.thread.unread > 0} startLabel="Message the customer"
+                    tools={(insert) => <SavedReplies businessId={active.id} name={lead.shared_contact?.name ?? null} onInsert={insert} />} />
                 )}
                 {detail.isError && <div className="mt-4"><FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} /></div>}
               </>

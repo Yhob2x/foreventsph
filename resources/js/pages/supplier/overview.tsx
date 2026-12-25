@@ -1,9 +1,10 @@
 import { Link } from '@inertiajs/react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRightIcon } from 'dafyn'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { useNewCounts } from '@/components/supplier/new-counts'
+import { ProWindow } from '@/components/supplier/pro-window'
 import { PublishCard } from '@/components/supplier/publish-card'
 import { DecisionCard } from '@/components/moderation/decision-card'
 import { DailyTrend } from '@/components/supplier/stats/daily-trend'
@@ -21,7 +22,7 @@ import { getSupplierStats, statsCsvUrl, type SupplierStats } from '@/lib/supplie
 import { getPoints, pointsKey } from '@/lib/supplier/points-api'
 import { getSupplierRankings, supplierRankingsKey } from '@/lib/supplier/rankings-api'
 import { getRecognition, recognitionKey } from '@/lib/supplier/recognition-api'
-import { billingKey, fetchBilling, pesoExact, planDifferences, STATS_DAYS, type Billing } from '@/lib/supplier/billing'
+import { billingKey, fetchBilling, markProWindow, pesoExact, planDifferences, STATS_DAYS, type Billing } from '@/lib/supplier/billing'
 import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
 
 const INQUIRY_STATUS: [keyof SupplierStats['current']['inquiries'], string][] = [
@@ -257,18 +258,35 @@ function PlanSection({ businessId }: { businessId: string }) {
   )
 }
 
+/** Plans above the current one and what each adds; empty while payments are closed. */
+function offersOf(billing: Billing) {
+  const at = billing.plans.findIndex((plan) => plan.is_current)
+  if (!billing.payment_instructions || at < 0) return []
+  return billing.plans.slice(at + 1)
+    .filter((plan) => !plan.is_default)
+    .map((plan) => ({ plan, differences: planDifferences(plan, billing.plans[at]) }))
+    .filter((offer) => offer.differences.length > 0)
+}
+
 /**
  * A calm, labeled note about higher plans (WP-4.2): only plans above the current one, only while payments are open,
  * and only the concrete differences the server enforces.
  */
-function UpgradeBand({ billing, slug }: { billing: Billing; slug: string }) {
-  if (!billing.payment_instructions) return null
-  const at = billing.plans.findIndex((plan) => plan.is_current)
-  if (at < 0) return null
-  const offers = billing.plans.slice(at + 1)
-    .filter((plan) => !plan.is_default)
-    .map((plan) => ({ plan, differences: planDifferences(plan, billing.plans[at]) }))
-    .filter((offer) => offer.differences.length > 0)
+function UpgradeBand({ billing, business }: { billing: Billing; business: { id: string; slug: string; name: string } }) {
+  const client = useQueryClient()
+  const [open, setOpen] = useState(false)
+  // Kept while the window is open: starting the trial there changes the plan, and then nothing is left to offer.
+  const [shown, setShown] = useState(billing)
+  if (!open && shown !== billing) setShown(billing)
+  // By itself once per business (WP-4.8), never over another dialog or something being written.
+  useEffect(() => {
+    if (!billing.pro_window || document.querySelector('[role="dialog"], [role="alertdialog"]') || document.activeElement?.matches('input, textarea, select')) return
+    // oxlint-disable-next-line react/set-state-in-effect
+    setOpen(true)
+    client.setQueryData<Billing>(billingKey(business.id), (old) => old && { ...old, pro_window: false })
+    void markProWindow(business.id).catch(() => undefined) // it may open once more, nothing else
+  }, [billing.pro_window, business.id, client])
+  const offers = offersOf(shown)
   if (offers.length === 0) return null
   return (
     <section aria-labelledby="upgrade-heading" className="mt-10 rounded-lg border border-border bg-muted/50 p-5">
@@ -281,9 +299,13 @@ function UpgradeBand({ billing, slug }: { billing: Billing; slug: string }) {
           </li>
         ))}
       </ul>
-      <Button asChild variant="outline" size="lg" className="mt-4">
-        <Link href={`/supplier/${slug}/plan`}>See plans</Link>
-      </Button>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button type="button" size="lg" onClick={() => setOpen(true)}>See what {offers[0].plan.name} does</Button>
+        <Button asChild variant="outline" size="lg">
+          <Link href={`/supplier/${business.slug}/plan`}>See plans</Link>
+        </Button>
+      </div>
+      {open && <ProWindow business={business} billing={shown} plan={offers[0].plan} onClose={() => setOpen(false)} />}
     </section>
   )
 }
@@ -380,7 +402,7 @@ export function SupplierOverviewPage() {
           <RecognitionSummary businessId={business.id} slug={business.slug} />
           <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} billing={billing.data} />
           <PlanSection businessId={business.id} />
-          {billing.data && business.status !== 'suspended' && <UpgradeBand billing={billing.data} slug={business.slug} />}
+          {billing.data && business.status !== 'suspended' && <UpgradeBand key={business.id} billing={billing.data} business={business} />}
         </>
       )}
     </div>

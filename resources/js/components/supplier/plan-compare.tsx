@@ -1,6 +1,6 @@
 import { CheckIcon, MinusIcon } from 'dafyn'
-import type { ComponentProps } from 'react'
-import { planRows, planRowText, type PlanOffer, type PlanRow } from '@/lib/supplier/billing'
+import { useId, type ComponentProps } from 'react'
+import { PLAN_GROUPS, planRows, planRowText, type PlanOffer, type PlanRow } from '@/lib/supplier/billing'
 import { cn } from '@/lib/utils'
 
 // Looks only, like the cards on the Plan page. A plan with another code gets the plain look.
@@ -30,11 +30,29 @@ export function PlanRowList({ rows, className, ...props }: { rows: PlanRow[] } &
   )
 }
 
+/** The rows of one plan under what they are good for. */
+export function PlanGroups({ rows, className }: { rows: PlanRow[]; className?: string }) {
+  const id = useId()
+  return (
+    <div className={cn('grid gap-4', className)}>
+      {groupsOf(rows).map((group) => (
+        <div key={group}>
+          <p id={`${id}-${group}`} className="mb-1.5 text-sm font-semibold">{PLAN_GROUPS[group]}</p>
+          <PlanRowList rows={rows.filter((row) => row.group === group)} aria-labelledby={`${id}-${group}`} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const groupsOf = (rows: PlanRow[]) => (Object.keys(PLAN_GROUPS) as PlanRow['group'][]).filter((group) => rows.some((row) => row.group === group))
+
 /** Every plan side by side; the supplier's own column is marked in words and color. */
 export function PlanTable({ plans, className }: { plans: PlanOffer[]; className?: string }) {
   const columns = plans.map((plan) => ({ plan, rows: planRows(plan.limits) }))
   // A plan without a value for a limit has no row for it, so take the labels of every plan.
-  const labels = [...new Set(columns.flatMap(({ rows }) => rows.map((row) => row.label)))]
+  const all = columns.flatMap(({ rows }) => rows)
+  const labelsOf = (group: PlanRow['group']) => [...new Set(all.filter((row) => row.group === group).map((row) => row.label))]
   const mine = (plan: PlanOffer) => plan.is_current && 'bg-brand-subtle'
   return (
     <table className={cn('w-full text-sm tabular-nums', className)}>
@@ -49,8 +67,13 @@ export function PlanTable({ plans, className }: { plans: PlanOffer[]; className?
           ))}
         </tr>
       </thead>
-      <tbody className="divide-y divide-border">
-        {labels.map((label) => (
+      {groupsOf(all).map((group) => (
+      <tbody key={group} className="divide-y divide-border border-b border-border">
+        <tr>
+          <th scope="rowgroup" className="pt-5 pb-2 text-left font-semibold">{PLAN_GROUPS[group]}</th>
+          {columns.map(({ plan }) => <td key={plan.code} className={cn(mine(plan))} />)}
+        </tr>
+        {labelsOf(group).map((label) => (
           <tr key={label}>
             <th scope="row" className="py-3 pr-3 text-left font-normal">{label}</th>
             {columns.map(({ plan, rows }) => {
@@ -66,6 +89,7 @@ export function PlanTable({ plans, className }: { plans: PlanOffer[]; className?
           </tr>
         ))}
       </tbody>
+      ))}
     </table>
   )
 }

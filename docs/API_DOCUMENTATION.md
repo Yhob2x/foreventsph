@@ -829,12 +829,29 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| GET | `/billing` | — | `200 { data: { current: Subscription\|null, current_plan: {code,name}, pending_payment: Payment\|null, plan_held (the paid period is over and the plan stays on until the waiting payment is checked), plans: PlanOffer[], payment_instructions: string\|null, payments: Payment[] (last 20), can_manage } }` |
+| GET | `/billing` | — | `200 { data: { current: Subscription\|null, current_plan: {code,name}, pending_payment: Payment\|null, plan_held (the paid period is over and the plan stays on until the waiting payment is checked), plans: PlanOffer[], payment_instructions: string\|null, payments: Payment[] (last 20), can_manage, trial_offer: {plan (name), days}\|null, pro_window (the window about the paid plan may open by itself) } }` |
 | POST | `/billing/checkout` | `plan_code`, `billing_interval` (`monthly`\|`annual`), `method` (`gcash_manual`\|`bank_transfer_manual`), `payer_reference` (4–100), `idempotency_key` (16–64) | `201 { data: Payment }`; same key again `200` with the same payment; `409 PAYMENT_PENDING`; `422` when payments are not open (no instructions), the plan is not offered or is the default, or there is no price for the interval; suspended business `409`. Throttle 10/min |
 | POST | `/billing/payments/{payment}/withdraw` | — | `200 { data: Payment }` (pending → `void`); `409 PAYMENT_NOT_PENDING` |
 | POST | `/billing/cancel`, `/billing/resume` | — | `200 { data: Subscription }`; `409 NO_PAID_SUBSCRIPTION` |
+| POST | `/billing/trial` | — | `201 { data: Subscription }` with `trial: true` (BR-373); `409 TRIAL_USED` (this business or this owner had one) or `TRIAL_NOT_AVAILABLE` |
+| POST | `/billing/pro-window` | — | `204`; `pro_window` is `false` from then on |
 
-`Subscription { id, plan {code,name}, status (pending_payment|active|past_due|cancelled|expired), billing_interval, price_amount, current_period_start, current_period_end, grace_ends_at, cancel_at_period_end, granted, ended_at }`. `Payment { id, plan, billing_interval, amount, status (pending|confirmed|failed|refunded|partially_refunded|void), method, payer_reference, period_start, period_end, reject_reason, refunded_amount, refund_reason, created_at, confirmed_at }`; `payer_reference` is `null` for members who are not the owner; admins also get `supplier {name, slug, id}` and `notes`. `PlanOffer { code, name, description, price_monthly, price_annual, is_default, is_current, offered (can be paid for now), limits { portfolio_photos, service_areas (null = unlimited), analytics_level, featured_eligible } }`.
+**Pro tools (WP-4.8)**, same prefix. Members read; everyone who can edit the business changes them. Writing without the plan feature: `403 PREMIUM_REQUIRED`. Deleting always works.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/replies` | — | `200 { data: [{id, title, body}], meta: {can_use, max} }` |
+| POST, PATCH, DELETE | `/replies`, `/replies/{reply}` | `title` (≤80), `body` (≤1000; `{name}` is filled in by the page) | `201`, `200`, `204`; `409 REPLY_LIMIT_REACHED` at 30 |
+| GET | `/quotations` | — | `200 { data: Quotation[], meta: {can_use} }` |
+| GET | `/quotations/start` | one of `inquiry`, `proposal`, `package` (or none) | `200`: starting values, nothing saved; `unit_price` is `null` where there is no price. The customer's name only where the business may see it |
+| POST, PATCH, DELETE | `/quotations`, `/quotations/{quotation}` | `customer_name`, `event_name` (≤120), `event_date`, `valid_until`, `inclusions` (≤1000), `note` (≤500), `lines` (1–30 of `description`, `quantity`, `unit_price`); on POST also `inquiry` or `proposal` | `201`, `200`, `204`; the server adds up `total_amount`; `409 QUOTATION_LIMIT_REACHED` at 200; suspended business `409` |
+| POST | `/quotations/preview` | as above, not saved | PNG, watermarked without the plan |
+| GET | `/quotations/{quotation}/preview` | — | PNG, watermarked without the plan |
+| POST | `/quotations/{quotation}/export` | — | PNG in full size; needs the plan |
+
+`Quotation { id, customer_name, event_name, event_date, lines [{description, quantity, unit_price, line_total}], total_amount, inclusions, note, valid_until, updated_at }`.
+
+`Subscription { id, plan {code,name}, status (pending_payment|active|past_due|cancelled|expired), billing_interval, price_amount, current_period_start, current_period_end, grace_ends_at, cancel_at_period_end, granted, trial, ended_at }`. `Payment { id, plan, billing_interval, amount, status (pending|confirmed|failed|refunded|partially_refunded|void), method, payer_reference, period_start, period_end, reject_reason, refunded_amount, refund_reason, created_at, confirmed_at }`; `payer_reference` is `null` for members who are not the owner; admins also get `supplier {name, slug, id}` and `notes`. `PlanOffer { code, name, description, price_monthly, price_annual, is_default, is_current, offered (can be paid for now), limits { portfolio_photos, service_areas (null = unlimited), analytics_level, featured_eligible, saved_replies, quotations } }`.
 
 **Rules.** Entitlements come from the `active` or `past_due` subscription, else the default plan (§10.3). A confirmed payment adds its full month or year after the time the business already has, paid or given (BR-233, WP-4.7); without time left, the plan starts on confirmation. A renewal in the grace days continues from the period end (P4-5). `subscriptions:advance` (hourly): period end → `cancelled` (cancel requested), `expired` (granted, or 0 grace days) or `past_due` with `grace_ends_at` (`subscription_grace_days`, default 7); grace end → `expired`. A payment sent before that end and still `pending` keeps a paid plan (`past_due`, also with 0 grace days) until it is confirmed, rejected or withdrawn. Every plan change, and every hidden, deleted, moved or reordered photo, re-applies the photo limit: in sort order the first N photos stay visible, the rest become `hidden_by_plan`, nothing is deleted (§10.4). Analytics periods: basic 30, standard 30/90, advanced 30/90/365 days (`GET /stats?days=`). Deleting a business expires its plan and voids a waiting payment; payment history stays.
 

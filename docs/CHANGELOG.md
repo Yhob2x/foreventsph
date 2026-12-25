@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Pro saves work (WP-4.8)
+
+Design: `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. Plan: `docs/superpowers/plans/2026-12-25-wp-4.8-pro-saves-work.md`.
+
+- **Saved replies (Pro):** up to 30 answers a business writes once and uses again in inquiries and leads. Choosing one puts it in the message box with the customer's name; it is never sent by itself. Copy is there for Messenger.
+- **Quotations (Pro):** a picture with the business's logo, prices and total, made from an inquiry, a sent offer, a package or nothing. Download or share it. Free can fill one in and see a preview with a watermark.
+- **Free trial:** 14 days of Pro, once per business and once per owner. No payment details. It ends by itself, and paying during it loses no days.
+- **"Introducing Pro" window** on the dashboard: opens by itself at most once per business, then only from "See what Pro does". It shows the supplier's own photo, logo and numbers.
+- **Plan page:** features are grouped as "Save time", "Look professional" and "Know what works".
+- After a paid plan ends, replies and quotations stay and can be read and deleted.
+- **Privacy:** quotations are deleted 12 months after their last change, and with the business. When a customer's name is erased from an inquiry or offer, it leaves the quotation too.
+- Migration `2026_12_28_100000_add_pro_tools_and_trial` only adds.
+
 ## 2026-12-25 - Back closes the photo viewer at once
 
 - **Fix:** Back pressed in the first instant after the photo viewer opened could act on the page instead of closing the viewer.

@@ -103,6 +103,7 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'subscription.past_due': 'Plan payment overdue',
   'subscription.replaced': 'Plan replaced',
   'subscription.resumed': 'Plan renewal resumed',
+  'subscription.trial_started': 'Free trial started',
   'supplier.attributes_replaced': 'Category details changed',
   'supplier.badge_restored': 'Badge restored',
   'supplier.badge_revoked': 'Badge removed',

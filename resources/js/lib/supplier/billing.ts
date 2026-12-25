@@ -17,6 +17,8 @@ const subscriptionSchema = z.object({
   grace_ends_at: z.string().nullable(),
   cancel_at_period_end: z.boolean(),
   granted: z.boolean(),
+  /** The free trial (WP-4.8): it ends by itself, without grace days. */
+  trial: z.boolean().optional(),
 })
 
 const paymentSchema = z.object({
@@ -56,6 +58,8 @@ const offerSchema = z.object({
     featured_eligible: z.boolean(),
     premium_templates: z.boolean().optional(),
     leads_matching: z.boolean().optional(),
+    saved_replies: z.boolean().optional(),
+    quotations: z.boolean().optional(),
   }),
 })
 
@@ -69,6 +73,10 @@ const billingSchema = z.object({
   payment_instructions: z.string().nullable(),
   payments: z.array(paymentSchema),
   can_manage: z.boolean(),
+  /** The free trial this owner can start now, or null. */
+  trial_offer: z.object({ plan: z.string(), days: z.number() }).nullish(),
+  /** The "Introducing Pro" window may open by itself: once per business. */
+  pro_window: z.boolean().optional(),
 })
 
 export type Billing = z.infer<typeof billingSchema>
@@ -104,6 +112,11 @@ export const checkout = (businessId: string, body: CheckoutBody) => call(api.pos
 export const withdrawPayment = (businessId: string, paymentId: string) =>
   call(api.post(`${base(businessId)}/payments/${encodeURIComponent(paymentId)}/withdraw`), paymentSchema)
 export const cancelPlan = (businessId: string) => call(api.post(`${base(businessId)}/cancel`), subscriptionSchema)
+export const startTrial = (businessId: string) => call(api.post(`${base(businessId)}/trial`), subscriptionSchema)
+/** The window about the paid plan opened by itself; the server remembers it, so it never does so again. */
+export async function markProWindow(businessId: string) {
+  try { await api.post(`${base(businessId)}/pro-window`) } catch (error) { throw toApiError(error) }
+}
 export const resumePlan = (businessId: string) => call(api.post(`${base(businessId)}/resume`), subscriptionSchema)
 
 /** "₱199", or "₱199.50" when there are centavos (lib/format/price). */
@@ -118,11 +131,16 @@ export { formatDate as manilaDate } from '@/lib/admin/format'
 
 const HISTORY: Record<string, string> = { basic: '30 days', standard: '90 days', advanced: '1 year' }
 
+/** What a feature is good for: the headings on the Plan page. */
+export const PLAN_GROUPS = { save_time: 'Save time', look_professional: 'Look professional', know_what_works: 'Know what works', other: 'More' } as const
+
 /** value: text for an amount, true or false for a feature that is included or not. */
-export type PlanRow = { label: string; value: string | boolean }
+export type PlanRow = { group: keyof typeof PLAN_GROUPS; label: string; value: string | boolean }
 
 /** A missing limit is left out; null means unlimited. */
-const limitRow = (label: string, value: number | null | undefined): PlanRow[] => (value === undefined ? [] : [{ label, value: String(value ?? 'Unlimited') }])
+const limitRow = (group: PlanRow['group'], label: string, value: number | null | undefined): PlanRow[] => (value === undefined ? [] : [{ group, label, value: String(value ?? 'Unlimited') }])
+/** A feature this answer says nothing about is left out. */
+const featureRow = (group: PlanRow['group'], label: string, value: boolean | undefined): PlanRow[] => (value === undefined ? [] : [{ group, label, value }])
 
 /**
  * What a plan gives and does not give: only differences the server enforces (StatsController decides the analytics rows).
@@ -131,15 +149,17 @@ const limitRow = (label: string, value: number | null | undefined): PlanRow[] =>
  */
 export function planRows(limits: PlanOffer['limits']): PlanRow[] {
   return [
-    ...limitRow('Portfolio photos', limits.portfolio_photos),
-    ...limitRow('Catalog item photos', limits.catalog_photos),
-    { label: 'Dashboard history', value: HISTORY[limits.analytics_level] ?? HISTORY.basic },
-    { label: 'Top work and inquiries per package', value: limits.analytics_level !== 'basic' },
-    { label: 'Download daily numbers (CSV)', value: limits.analytics_level === 'advanced' },
-    { label: 'All premium templates in Promo Studio', value: limits.premium_templates ?? false },
+    ...featureRow('save_time', 'Saved replies', limits.saved_replies),
+    ...featureRow('look_professional', 'Quotations with your logo', limits.quotations),
+    ...limitRow('look_professional', 'Portfolio photos', limits.portfolio_photos),
+    ...limitRow('look_professional', 'Catalog item photos', limits.catalog_photos),
+    { group: 'look_professional', label: 'All premium templates in Promo Studio', value: limits.premium_templates ?? false },
+    { group: 'know_what_works', label: 'Dashboard history', value: HISTORY[limits.analytics_level] ?? HISTORY.basic },
+    { group: 'know_what_works', label: 'Top work and inquiries per package', value: limits.analytics_level !== 'basic' },
+    { group: 'know_what_works', label: 'Download daily numbers (CSV)', value: limits.analytics_level === 'advanced' },
     // The plan only makes it possible; the place itself is its own purchase (BR-252, BR-256).
-    { label: 'Can have a featured place (paid separately)', value: limits.featured_eligible },
-    ...(limits.leads_matching === undefined ? [] : [{ label: 'Matched leads', value: limits.leads_matching }]),
+    { group: 'other', label: 'Can have a featured place (paid separately)', value: limits.featured_eligible },
+    ...featureRow('other', 'Matched leads', limits.leads_matching),
   ]
 }
 

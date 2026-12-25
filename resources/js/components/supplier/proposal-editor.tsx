@@ -3,6 +3,7 @@ import { CheckIcon } from 'dafyn'
 import { useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
+import { MakeQuotation } from '@/components/supplier/quotation-dialog'
 import { Button } from '@/components/ui/button'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toApiError, type ApiError } from '@/lib/api'
@@ -74,7 +75,8 @@ function PhotoPicker({ photos, known, onChange }: { photos: PortfolioItem[]; kno
  * Proposal for one lead (WP-3.3, §9.4): write a draft (optionally from a package), send it, or withdraw it.
  * Sending never shares the customer's contact. No booking or payment language (UI_UX §16).
  */
-export function ProposalEditor({ businessId, lead, onSaved }: { businessId: string; lead: SupplierLead; onSaved: (lead: SupplierLead) => void }) {
+export function ProposalEditor({ business, lead, onSaved }: { business: { id: string; slug: string; status: string }; lead: SupplierLead; onSaved: (lead: SupplierLead) => void }) {
+  const businessId = business.id
   const proposal = lead.proposal
   const [form, setForm] = useState<ProposalInput>(() => fromProposal(proposal))
   const [start, setStart] = useState(form) // as opened or last saved, to notice unsaved changes
@@ -165,6 +167,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
         {proposal.terms_note && <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{proposal.terms_note}</p>}
         {proposal.status === 'accepted' && <p className="mt-3 text-sm">The customer accepted this proposal. It can no longer be withdrawn.</p>}
         {proposal.status === 'declined' && <p className="mt-3 text-sm">The customer declined this proposal{proposal.decline_reason ? `: “${proposal.decline_reason}”` : '.'}</p>}
+        {['sent', 'viewed', 'accepted'].includes(proposal.status) && business.status !== 'suspended' && <div className="mt-4"><MakeQuotation business={business} from={{ proposal: proposal.id }} /></div>}
         {withdraw.isError && <div className="mt-3"><FormAlert error={toApiError(withdraw.error)} /></div>}
         <ConfirmDialog
           open={withdrawing}

@@ -359,7 +359,7 @@ function SubscriptionsSection({ canAdjust }: SectionProps) {
                     </span>
                   </Cell>
                   <Cell label="Period ends">{subscription.current_period_end ? formatDate(subscription.current_period_end) : '—'}{subscription.ended_at && <span className="block text-muted-foreground">Ended {formatDate(subscription.ended_at)}</span>}{isCurrent(subscription) && subscription.grace_ends_at && <span className="block text-muted-foreground">Grace to {formatDate(subscription.grace_ends_at)}</span>}</Cell>
-                  <Cell label="Given by admin">{subscription.granted ? 'Yes' : 'No'}</Cell>
+                  <Cell label="Given by admin">{subscription.trial ? 'Free trial' : subscription.granted ? 'Yes' : 'No'}</Cell>
                   {canAdjust && <ActionsCell>{isCurrent(subscription) && <>
                     {others(subscription).length > 0 && <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'change')} aria-label={`Change plan of ${name}`}>Change plan</Button>}
                     <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'extend')} aria-label={`Extend ${name}`}>Extend</Button>

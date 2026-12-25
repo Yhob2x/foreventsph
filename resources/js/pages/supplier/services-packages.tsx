@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { MakeQuotation } from '@/components/supplier/quotation-dialog'
+import { QuotationList } from '@/components/supplier/quotation-list'
 import { SpecFields } from '@/components/supplier/attributes-section'
 import { fieldClass as inputClass } from '@/components/supplier/field-class'
 import { SectionCard } from '@/components/supplier/section-card'
@@ -353,6 +355,7 @@ export function SupplierServicesPackagesPage() {
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1">
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => openEditPackage(item)}>Edit</Button>
+                    {active.status !== 'suspended' && <MakeQuotation business={active} from={{ package: item.id }} about={item.name} />}
                     <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`} disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
                     <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => packageDelete.mutate(item.id) })}>Delete</Button>
                   </div>
@@ -363,6 +366,8 @@ export function SupplierServicesPackagesPage() {
           {packageDelete.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageDelete.error)} /></div>}
           {packageToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageToggle.error)} /></div>}
         </SectionCard>
+
+        <QuotationList business={active} />
       </div>
 
       <ConfirmDialog

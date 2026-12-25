@@ -20,3 +20,12 @@ describe('planFeatures', () => {
     expect(planRows(base).map((row) => row.label)).not.toContain('Service areas')
   })
 })
+
+describe('the Pro tools (WP-4.8)', () => {
+  it('names them only when the answer has them, in the group they belong to', () => {
+    expect(planFeatures(base).join()).not.toMatch(/Saved replies|Quotations/)
+    const rows = planRows({ ...base, saved_replies: true, quotations: false })
+    expect(rows).toContainEqual({ group: 'save_time', label: 'Saved replies', value: true })
+    expect(rows).toContainEqual({ group: 'look_professional', label: 'Quotations with your logo', value: false })
+  })
+})

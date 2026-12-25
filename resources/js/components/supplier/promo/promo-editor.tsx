@@ -21,7 +21,7 @@ import {
   buildCaption, cleanContent, createDesign, designPreviewUrl, exportDesign, getDesign, getTemplate, promoKeys, ratioOf, updateDesign,
   type GoTo, type PromoContent, type PromoDesign, type PromoFormat, type PromoRatioKey, type PromoStudio, type PromoTemplate,
 } from '@/lib/supplier/promo-api'
-import { downloadBlob } from '@/lib/supplier/share-card'
+import { canShareFiles, downloadBlob } from '@/lib/supplier/share-card'
 import { confirmDiscard } from '@/lib/unsaved'
 import { cn } from '@/lib/utils'
 
@@ -46,7 +46,6 @@ const ACCENTS = [
   { value: '#6B2E7A', name: 'Plum' },
 ]
 
-const canShareFiles = () => !!navigator.canShare?.({ files: [new File([''], 'design.jpg', { type: 'image/jpeg' })] })
 
 type EditorProps = { businessId: string; slug: string; studio: PromoStudio; go: GoTo }
 

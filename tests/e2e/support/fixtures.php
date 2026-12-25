@@ -7,6 +7,7 @@
  */
 
 use App\Enums\SupplierMemberRole;
+use App\Models\ConsentText;
 use App\Models\Location;
 use App\Models\MediaAsset;
 use App\Models\PlatformSetting;
@@ -15,6 +16,7 @@ use App\Models\PromoTemplate;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Promo\PromoStudioService;
@@ -157,6 +159,15 @@ foreach (['desktop', 'phone'] as $project) {
     $jobs->packages()->make()->forceFill(['name' => 'Bridal car fleet', 'price_type' => 'fixed', 'price_from' => 90000, 'is_active' => true])->save();
     $users["applicant-{$project}"] = $user("applicant-{$project}@example.test", "Test Applicant {$project}", 'supplier');
     $jobs->members()->attach($users["applicant-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+    // E2E-25: a published business on Free with one inquiry, so the window about Pro opens and a trial can start.
+    $trying = $supplier(['slug' => "trial-{$project}", 'name' => "Sample Trial {$project}", 'facebook_url' => "https://www.facebook.com/example.trial.{$project}"], true);
+    $users["trier-{$project}"] = $user("trier-{$project}@example.test", "Test Trier {$project}", 'supplier');
+    $trying->members()->attach($users["trier-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+    SupplierInquiry::query()->forceCreate([
+        'supplier_id' => $trying->id, 'customer_user_id' => $users["customer-{$project}"]->id, 'contact_name' => 'Ana Sample', 'contact_email' => "customer-{$project}@example.test",
+        'message' => 'How much is full coverage?', 'status' => 'viewed', 'event_date' => now()->addMonths(6)->toDateString(),
+        'consent_given_at' => now(), 'consent_text_id' => ConsentText::query()->first()->id,
+    ]);
     // E2E-19: one person plans and publishes, one helps, one copies the published plan.
     foreach (['planner' => 'Test Planner', 'helper' => 'Test Helper', 'copier' => 'Test Copier'] as $role => $name) {
         $users["{$role}-{$project}"] = $user("{$role}-{$project}@example.test", $name, 'customer');

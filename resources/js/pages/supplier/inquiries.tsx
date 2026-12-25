@@ -6,6 +6,8 @@ import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InquiryThread } from '@/components/inquiry-thread'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { MakeQuotation } from '@/components/supplier/quotation-dialog'
+import { SavedReplies } from '@/components/supplier/saved-replies'
 import { newInquiriesKey } from '@/components/supplier/new-counts'
 import { SkeletonCards, Updating } from '@/components/skeletons'
 import { chipClass as chip } from '@/components/ui/chip'
@@ -257,10 +259,19 @@ export function SupplierInquiriesPage() {
                       <Button type="button" className="h-11" disabled={release.isPending} onClick={() => release.mutate(item.id)}>{release.isPending ? 'Moving…' : 'Move to inbox'}</Button>
                     </div>
                   ) : item.thread
-                    ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only} />
+                    ? <InquiryThread thread={{ side: 'supplier', business: active.id, inquiry: item.id }} summary={item.thread} otherName={item.contact.name} defaultOpen={!!only}
+                      tools={(insert) => <SavedReplies businessId={active.id} name={item.contact.hidden ? null : item.contact.name} onInsert={insert} />} />
                     : <p className="mt-4 text-sm text-muted-foreground">{onlyAName(item) ? 'Sent without an account or contact details, so you cannot reply from here. The customer may write to you in Messenger.' : 'Sent without an account, so reply by phone, email or Messenger. We did not check that these contact details belong to the sender.'} It does not affect your response rate.</p>}
                   {item.thread?.can_send && (
                     <p className="mt-3 text-sm text-muted-foreground">Only a reply in Messages counts toward your response rate. If you answered in Messenger or by phone, send a short reply here too. Do it before you close the inquiry.</p>
+                  )}
+
+                  {!held && active.status !== 'suspended' && (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {/* With messages they are beside the box to write in; a guest is answered elsewhere. */}
+                      {!item.thread && <SavedReplies businessId={active.id} name={item.contact.hidden ? null : item.contact.name} />}
+                      <MakeQuotation business={active} from={{ inquiry: item.id }} />
+                    </div>
                   )}
 
                   {isClosing && (

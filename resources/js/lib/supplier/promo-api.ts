@@ -118,7 +118,7 @@ async function call<T>(run: () => Promise<{ data: unknown }>, schema: z.ZodType<
 }
 
 /** A picture. Its error body arrives as a Blob too, so it is read back into the normal API error first. */
-async function picture(run: () => Promise<{ data: Blob }>): Promise<Blob> {
+export async function picture(run: () => Promise<{ data: Blob }>): Promise<Blob> {
   try {
     return (await run()).data
   } catch (error) {

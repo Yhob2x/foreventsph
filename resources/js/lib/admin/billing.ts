@@ -42,7 +42,7 @@ const subscriptionSchema = z.object({
   id: z.string(), plan: planRef, status: z.enum(['pending_payment', 'active', 'past_due', 'cancelled', 'expired']),
   billing_interval: z.enum(['monthly', 'annual']), price_amount: money.nullable(),
   current_period_start: z.string().nullable(), current_period_end: z.string().nullable(), grace_ends_at: z.string().nullable(),
-  cancel_at_period_end: z.boolean(), granted: z.boolean(), ended_at: z.string().nullable().default(null),
+  cancel_at_period_end: z.boolean(), granted: z.boolean(), trial: z.boolean().optional(), ended_at: z.string().nullable().default(null),
   supplier: z.object({ name: z.string(), slug: z.string(), id: z.string() }).optional(),
 })
 const placementSchema = z.object({

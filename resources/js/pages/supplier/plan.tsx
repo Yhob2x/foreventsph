@@ -3,13 +3,15 @@ import { CheckIcon } from 'dafyn'
 import { useId, useRef, useState, type FormEvent, type Ref, type RefObject } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
-import { PlanRowList, PlanTable } from '@/components/supplier/plan-compare'
+import { PlanGroups, PlanRowList, PlanTable } from '@/components/supplier/plan-compare'
+import { TrialButton } from '@/components/supplier/trial-button'
 import { SkeletonCards } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
+import { useStartTrial } from '@/hooks/use-start-trial'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { cn } from '@/lib/utils'
@@ -47,10 +49,11 @@ function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Re
       <h3 ref={headingRef} tabIndex={-1} id="current-plan-heading" className="scroll-mt-24 text-lg font-medium outline-none">Current plan: {billing.current_plan.name}</h3>
       {sub && (
         <ul className="mt-1 grid gap-1 text-sm text-muted-foreground">
-          {sub.granted && <li>Given by foreventsPh</li>}
+          {sub.granted && !sub.trial && <li>Given by foreventsPh</li>}
           {billing.plan_held ? <li className="font-medium text-foreground">Your plan stays on while foreventsPh checks your payment.</li>
             : sub.status === 'past_due' && sub.grace_ends_at ? <li className="font-medium text-foreground">{renewable ? 'Renew by' : 'Ends on'} {manilaDate(sub.grace_ends_at)}</li>
-            : sub.current_period_end && <li>{sub.cancel_at_period_end ? 'Ends on' : sub.granted ? 'Active until' : 'Paid until'} {manilaDate(sub.current_period_end)}</li>}
+            : sub.current_period_end && <li>{sub.trial ? 'Free trial until' : sub.cancel_at_period_end ? 'Ends on' : sub.granted ? 'Active until' : 'Paid until'} {manilaDate(sub.current_period_end)}</li>}
+          {sub.trial && <li>It ends by itself and you pay nothing. Nothing is deleted. If you pay before that day, you keep the days you have left.</li>}
         </ul>
       )}
       {plan && (
@@ -173,19 +176,20 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
   const withdraw = useMutation({ mutationFn: (id: string) => withdrawPayment(businessId, id), onSuccess: done('Payment withdrawn.') })
   const cancel = useMutation({ mutationFn: () => cancelPlan(businessId), onSuccess: done('Cancelled. Your plan stays active until this period ends.') })
   const resume = useMutation({ mutationFn: () => resumePlan(businessId), onSuccess: done('Your plan continues.') })
+  const trial = useStartTrial(businessId, done('Your free trial has started.'))
   // The result of the last action goes away when the next one starts. One still running keeps its button and its error.
   const clear = () => {
-    for (const action of [withdraw, cancel, resume]) if (!action.isPending) action.reset()
+    for (const action of [withdraw, cancel, resume, trial]) if (!action.isPending) action.reset()
     setNote('')
   }
   const owner = billing.can_manage
   const compare = billing.plans.length > 1
   const pending = billing.pending_payment
   const sub = billing.current
-  const actionError = [withdraw, cancel, resume].find((m) => m.isError)?.error
+  const actionError = [withdraw, cancel, resume, trial].find((m) => m.isError)?.error
   const freePhotos = billing.plans.find((plan) => plan.is_default)?.limits.portfolio_photos
   const cancelQuestion = `Your plan stays active ${sub?.current_period_end ? `until ${manilaDate(sub.current_period_end)}` : 'until the end of this period'}. `
-    + `After that, photos over ${typeof freePhotos === 'number' ? freePhotos : 'the free plan limit'} and extra service areas are hidden. Nothing is deleted, and all of it comes back if you upgrade again. Cancel?`
+    + `After that, photos over ${typeof freePhotos === 'number' ? freePhotos : 'the free plan limit'} and extra service areas are hidden, and saved replies and quotations can only be read. Nothing is deleted, and all of it comes back if you upgrade again. Cancel?`
 
   return (
     <div className="grid gap-10">
@@ -235,12 +239,18 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
                 {plan.price_annual && <span className="block text-muted-foreground">or {pesoExact(plan.price_annual)} per year{annualSaving(plan)}</span>}
               </p>
               {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
-              <PlanRowList rows={planRows(plan.limits)} className={cn('mt-4', compare && 'md:hidden')} />
+              <PlanGroups rows={planRows(plan.limits)} className={cn('mt-4', compare && 'md:hidden')} />
               <div className="mt-auto grid gap-4 pt-4 empty:hidden">
                 {plan.is_current && <p className="flex items-center gap-1.5 text-sm font-semibold"><CheckIcon aria-hidden="true" className="size-4" /> Your current plan</p>}
                 {owner && !plan.is_default && !plan.offered && <p className="text-sm text-muted-foreground">This plan is not on sale, so you cannot pay for it or renew it.</p>}
+                {billing.trial_offer?.plan === plan.name && !suspended && (
+                  <div className="grid gap-1.5">
+                    <TrialButton offer={billing.trial_offer} trial={trial} />
+                    <p className="text-center text-sm text-muted-foreground">No payment details needed. It ends by itself.</p>
+                  </div>
+                )}
                 {owner && plan.offered && billing.payment_instructions && !pending && !suspended && (
-                  <Button type="button" size="lg" variant={plan.is_current ? 'outline' : 'default'} className="w-full" onClick={() => { clear(); setChoosing(plan) }}>
+                  <Button type="button" size="lg" variant={plan.is_current || billing.trial_offer?.plan === plan.name ? 'outline' : 'default'} className="w-full" onClick={() => { clear(); setChoosing(plan) }}>
                     {isRenewal(plan, startInterval(plan, sub), sub) ? 'Pay to renew' : plan.is_current ? `Pay for ${plan.name}` : `Choose ${plan.name}`}
                   </Button>
                 )}

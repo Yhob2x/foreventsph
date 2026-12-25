@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { ReportDialog } from '@/components/public/report-dialog'
 import { SkeletonPanel } from '@/components/skeletons'
@@ -13,10 +13,10 @@ import { cn } from '@/lib/utils'
 
 const formatWhen = (value: string | null) => value ? formatDateTime(value) : ''
 
-type Props = { thread: ThreadRef; summary: NonNullable<ThreadSummary>; /** Who is on the other side. */ otherName: string; defaultOpen?: boolean; /** The button while nobody wrote yet. */ startLabel?: string; /** Shown above the box to write in. */ note?: string; /** What the reader wrote in the inquiry itself, before any message. */ opening?: { body: string; created_at: string | null } }
+type Props = { thread: ThreadRef; summary: NonNullable<ThreadSummary>; /** Who is on the other side. */ otherName: string; defaultOpen?: boolean; /** The button while nobody wrote yet. */ startLabel?: string; /** Shown above the box to write in. */ note?: string; /** What the reader wrote in the inquiry itself, before any message. */ opening?: { body: string; created_at: string | null }; /** Shown above the box to write in. `insert` adds text to the message; false when it does not fit, and then nothing changes. */ tools?: (insert: (text: string) => boolean) => ReactNode }
 
 /** Messages inside one inquiry (WP-2.6) or about one offer (WP-8.3), the same for the customer and the supplier. Loads only when opened. */
-export function InquiryThread({ thread, summary, otherName, defaultOpen = false, startLabel = 'Messages', note, opening }: Props) {
+export function InquiryThread({ thread, summary, otherName, defaultOpen = false, startLabel = 'Messages', note, opening, tools }: Props) {
   const [open, setOpen] = useState(defaultOpen)
   // Once opened it stays in the page while hidden, so a message being written is kept.
   const [opened, setOpened] = useState(defaultOpen)
@@ -35,7 +35,7 @@ export function InquiryThread({ thread, summary, otherName, defaultOpen = false,
         {open ? 'Hide messages' : summary.total > 0 ? `Messages (${summary.total})` : startLabel}
         {!open && summary.unread > 0 && <span className="ml-2 rounded-full bg-brand-subtle px-2 text-xs font-semibold text-brand-strong">{summary.unread} new</span>}
       </Button>
-      <div id={id} hidden={!open}>{opened && <OpenThread thread={thread} shown={open} unread={summary.unread} otherName={otherName} note={note} opening={opening} />}</div>
+      <div id={id} hidden={!open}>{opened && <OpenThread thread={thread} shown={open} unread={summary.unread} otherName={otherName} note={note} opening={opening} tools={tools} />}</div>
     </div>
   )
 }
@@ -46,10 +46,11 @@ function NewMessageNotice({ latest, otherName }: { latest?: InquiryMessage; othe
   return <p role="status" className="sr-only">{latest && latest.id !== first ? `New message from ${otherName}, ${formatWhen(latest.created_at)}` : ''}</p>
 }
 
-function OpenThread({ thread, shown, unread, otherName, note, opening }: { note?: string; opening?: Props['opening']; thread: ThreadRef; /** False while hidden. */ shown: boolean; unread: number; otherName: string }) {
+function OpenThread({ thread, shown, unread, otherName, note, opening, tools }: { tools?: Props['tools']; note?: string; opening?: Props['opening']; thread: ThreadRef; /** False while hidden. */ shown: boolean; unread: number; otherName: string }) {
   const client = useQueryClient()
   const hintId = useId()
   const [body, setBody] = useState('')
+  const boxId = useId()
   useLeaveWarning(body.trim() !== '')
   const [reporting, setReporting] = useState<InquiryMessage | null>(null)
   const refreshLists = () => Promise.all(threadListKeys(thread).map((queryKey) => client.invalidateQueries({ queryKey })))
@@ -79,6 +80,14 @@ function OpenThread({ thread, shown, unread, otherName, note, opening }: { note?
     // The inquiry may be closed by now, or a send that timed out here may still have arrived: show the thread as it is.
     onError: () => void refresh(),
   })
+  const insert = (text: string) => {
+    const next = body.trim() ? `${body.trimEnd()}\n${text}` : text
+    if (next.length > MESSAGE_MAX_LENGTH) return false
+    setBody(next)
+    // Later: the dialog it was chosen in still holds the focus.
+    setTimeout(() => document.getElementById(boxId)?.focus(), 0)
+    return true
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (body.trim() && !send.isPending) send.mutate()
@@ -123,12 +132,14 @@ function OpenThread({ thread, shown, unread, otherName, note, opening }: { note?
           })}
         </ol>
       )}
+      {/* Outside the form: a form in one of these dialogs must not send the message. */}
+      {query.data.pages[0].meta.can_send && tools && <div className="mt-4 flex flex-wrap gap-2">{tools(insert)}</div>}
       {query.data.pages[0].meta.can_send ? (
         <form onSubmit={submit} className="mt-4 grid gap-2">
           {note && <p className="text-sm text-muted-foreground">{note}</p>}
           <label className="block text-sm font-medium">
             Write a message
-            <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={MESSAGE_MAX_LENGTH} rows={3} aria-describedby={hintId}
+            <textarea id={boxId} value={body} onChange={(event) => setBody(event.target.value)} maxLength={MESSAGE_MAX_LENGTH} rows={3} aria-describedby={hintId}
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:text-sm" />
           </label>
           <div className="flex flex-wrap items-center justify-between gap-3">

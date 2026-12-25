@@ -60,8 +60,11 @@ vi.mock('@/lib/supplier/billing', async (importOriginal) => {
   return {
     ...actual,
     fetchBilling: vi.fn(async () => ({ current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plan_held: false, plans: [free], payment_instructions: null, payments: [], can_manage: true })),
-    checkout: vi.fn(), withdrawPayment: vi.fn(), cancelPlan: vi.fn(), resumePlan: vi.fn(),
+    checkout: vi.fn(), withdrawPayment: vi.fn(), cancelPlan: vi.fn(), resumePlan: vi.fn(), startTrial: vi.fn(), markProWindow: vi.fn(async () => undefined),
   }
 })
 
 installBackToClose()
+
+// Pro tools (WP-4.8): nothing saved and not in the plan, unless a test sets it.
+vi.mock('@/lib/supplier/quotations', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/supplier/quotations')>()), getQuotations: vi.fn(async () => ({ data: [], meta: { can_use: false } })) }))
