@@ -19,7 +19,7 @@ import {
 } from '@/lib/supplier/billing'
 
 /** Looks only: prices, limits and features come from the server. A plan with another code gets the plain look. */
-const CARD: Record<string, string> = { pro: 'border-primary', premium: 'border-foreground bg-foreground text-background' }
+const CARD: Record<string, string> = { pro: 'border-primary' }
 
 const NOT_OPEN = 'Paid plans are not open for payment yet.'
 
@@ -34,7 +34,7 @@ type Interval = CheckoutBody['billing_interval']
 /** The interval the checkout starts at: the one already paid for, while the plan still offers it. */
 const startInterval = (plan: PlanOffer, sub: Subscription | null): Interval => (sub?.billing_interval === 'annual' && plan.price_annual ? 'annual' : 'monthly')
 
-/** Mirrors SubscriptionService::checkout: anything else replaces the current plan instead of extending it. */
+/** Mirrors SubscriptionService::checkout: anything else starts a new plan, after the time left (BR-233). */
 const isRenewal = (plan: PlanOffer, interval: Interval, sub: Subscription | null) =>
   !!sub && !sub.granted && sub.plan.code === plan.code && sub.billing_interval === interval
 
@@ -79,6 +79,8 @@ function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSe
   const priceOf = (value: Interval) => (current && isRenewal(plan, value, current) ? current.price_amount
     : value === 'annual' && plan.price_annual ? plan.price_annual : plan.price_monthly)
   const periodEnd = current?.current_period_end ? manilaDate(current.current_period_end) : null
+  const [openedAt] = useState(() => new Date())
+  const timeLeft = !!current?.current_period_end && new Date(current.current_period_end) > openedAt
   const onSubmit = (event: FormEvent) => { event.preventDefault(); if (!submit.isPending) submit.mutate() }
 
   return (
@@ -87,10 +89,13 @@ function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSe
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={(event) => { if (sent.current) { event.preventDefault(); headingRef.current?.focus() } }}>
         <DialogHeader>
           <DialogTitle>{renewal ? 'Renew' : 'Pay for'} {plan.name}</DialogTitle>
-          <DialogDescription>
+          {/* Announced again when another period changes it. */}
+          <DialogDescription aria-live="polite">
             {renewal
               ? `When foreventsPh confirms your payment, your plan is extended${periodEnd ? ` from ${periodEnd}` : ''}.`
-              : 'Your plan starts when foreventsPh confirms your payment. The rest of a current period is not credited.'}
+              : timeLeft
+                ? `You keep the time you have. The new ${interval === 'annual' ? '1 year' : '1 month'} is added after ${periodEnd}.`
+                : 'Your plan starts when foreventsPh confirms your payment.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-5">
@@ -104,11 +109,6 @@ function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSe
                 </label>
               ))}
             </fieldset>
-          )}
-          {current && !renewal && (
-            <p role="alert" className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning">
-              This replaces your current plan when foreventsPh confirms your payment.{periodEnd && current.status !== 'past_due' && ` Any time still left then, up to ${periodEnd}, is lost.`}
-            </p>
           )}
           <p className="text-sm">Amount to pay: <span className="font-semibold tabular-nums">{pesoExact(priceOf(interval))}</span></p>
           <section aria-labelledby="instructions-heading">
@@ -226,31 +226,27 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
         {billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">foreventsPh confirms each payment by hand after checking your reference number.</p>}
         {owner && suspended && billing.payment_instructions && <p className="mt-1 text-sm font-medium">You cannot pay for a plan while your business is suspended. Do not send money now.</p>}
         {owner && pending && billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">Withdraw the payment that is waiting to choose another plan.</p>}
-        <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {billing.plans.map((plan) => {
-            const dark = plan.code === 'premium'
-            const muted = dark ? 'text-background/80' : 'text-muted-foreground'
-            return (
-              <li key={plan.code} className={cn('flex flex-col rounded-lg border-2 p-5', CARD[plan.code] ?? 'border-border')}>
-                <h4 className="text-lg font-semibold">{plan.name}</h4>
-                <p className="mt-1 text-sm">
-                  <span className="text-2xl font-semibold tabular-nums">{pesoExact(plan.price_monthly)}</span> per month
-                  {plan.price_annual && <span className={cn('block', muted)}>or {pesoExact(plan.price_annual)} per year{annualSaving(plan)}</span>}
-                </p>
-                {plan.description && <p className={cn('mt-2 text-sm', muted)}>{plan.description}</p>}
-                <PlanRowList rows={planRows(plan.limits)} className={cn('mt-4', compare && 'md:hidden')} />
-                <div className="mt-auto grid gap-4 pt-4 empty:hidden">
-                  {plan.is_current && <p className="flex items-center gap-1.5 text-sm font-semibold"><CheckIcon aria-hidden="true" className="size-4" /> Your current plan</p>}
-                  {owner && !plan.is_default && !plan.offered && <p className={cn('text-sm', muted)}>This plan is not on sale, so you cannot pay for it or renew it.</p>}
-                  {owner && plan.offered && billing.payment_instructions && !pending && !suspended && (
-                    <Button type="button" size="lg" variant={plan.is_current || dark ? 'outline' : 'default'} className={cn('w-full', dark && 'text-foreground')} onClick={() => { clear(); setChoosing(plan) }}>
-                      {isRenewal(plan, startInterval(plan, sub), sub) ? 'Pay to renew' : plan.is_current ? `Pay for ${plan.name}` : `Choose ${plan.name}`}
-                    </Button>
-                  )}
-                </div>
-              </li>
-            )
-          })}
+        <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+          {billing.plans.map((plan) => (
+            <li key={plan.code} className={cn('flex flex-col rounded-lg border-2 p-5', CARD[plan.code] ?? 'border-border')}>
+              <h4 className="text-lg font-semibold">{plan.name}</h4>
+              <p className="mt-1 text-sm">
+                <span className="text-2xl font-semibold tabular-nums">{pesoExact(plan.price_monthly)}</span> per month
+                {plan.price_annual && <span className="block text-muted-foreground">or {pesoExact(plan.price_annual)} per year{annualSaving(plan)}</span>}
+              </p>
+              {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
+              <PlanRowList rows={planRows(plan.limits)} className={cn('mt-4', compare && 'md:hidden')} />
+              <div className="mt-auto grid gap-4 pt-4 empty:hidden">
+                {plan.is_current && <p className="flex items-center gap-1.5 text-sm font-semibold"><CheckIcon aria-hidden="true" className="size-4" /> Your current plan</p>}
+                {owner && !plan.is_default && !plan.offered && <p className="text-sm text-muted-foreground">This plan is not on sale, so you cannot pay for it or renew it.</p>}
+                {owner && plan.offered && billing.payment_instructions && !pending && !suspended && (
+                  <Button type="button" size="lg" variant={plan.is_current ? 'outline' : 'default'} className="w-full" onClick={() => { clear(); setChoosing(plan) }}>
+                    {isRenewal(plan, startInterval(plan, sub), sub) ? 'Pay to renew' : plan.is_current ? `Pay for ${plan.name}` : `Choose ${plan.name}`}
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
         </ul>
         {compare && <PlanTable plans={billing.plans} className="mt-8 hidden md:table" />}
       </section>
@@ -291,7 +287,7 @@ export function SupplierPlanPage() {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <h2 className="mb-6 text-2xl font-semibold tracking-tight">Plan</h2>
-      {query.isPending ? <SkeletonCards label="Loading your plan…" count={3} lines={5} className="sm:grid-cols-2 lg:grid-cols-3" />
+      {query.isPending ? <SkeletonCards label="Loading your plan…" count={2} lines={5} className="sm:grid-cols-2" />
         : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />
           : <PlanBody businessId={active.id} billing={query.data} suspended={active.status === 'suspended'} />}
     </div>

@@ -4,7 +4,7 @@ import { planRows, planRowText, type PlanOffer, type PlanRow } from '@/lib/suppl
 import { cn } from '@/lib/utils'
 
 // Looks only, like the cards on the Plan page. A plan with another code gets the plain look.
-const BADGE: Record<string, string> = { pro: 'border-primary text-brand-strong', premium: 'border-foreground bg-foreground text-background' }
+const BADGE: Record<string, string> = { pro: 'border-primary text-brand-strong' }
 
 /** The supplier's own plan, next to the business name. Never on public pages: it could read as a quality rating (BR-235). */
 export function PlanBadge({ plan }: { plan: { code: string; name: string } }) {

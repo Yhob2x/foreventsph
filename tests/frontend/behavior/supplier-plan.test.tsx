@@ -117,7 +117,7 @@ describe('Plan tab (WP-4.2)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Choose Pro' }))
     const dialog = screen.getByRole('dialog', { name: 'Pay for Pro' })
-    expect(within(dialog).getByText('Your plan starts when foreventsPh confirms your payment. The rest of a current period is not credited.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Your plan starts when foreventsPh confirms your payment.')).toBeInTheDocument()
     const instructions = within(dialog).getByText((_, el) => el?.textContent === 'GCash 09XX XXX XXXX\n  Name: Test Payee')
     expect(instructions).toHaveClass('whitespace-pre-wrap')
     await user.click(within(dialog).getByLabelText('1 year, ₱1,990'))
@@ -250,7 +250,7 @@ describe('Plan tab (WP-4.2)', () => {
     expect(screen.getByRole('button', { name: 'Keep my plan' })).toBeInTheDocument()
   })
 
-  it('renews at the interval and price already paid for, and warns when another interval replaces the plan', async () => {
+  it('renews at the interval and price already paid for, and says the time left stays when another period is chosen', async () => {
     billing.fetchBilling.mockResolvedValue(data({
       current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'active', billing_interval: 'annual', price_amount: '1500.00', current_period_start: null, current_period_end: '2027-01-20T15:59:59+00:00', grace_ends_at: null, cancel_at_period_end: false, granted: false },
       plans: [offer('free', { is_default: true }), { ...pro, is_current: true }, premium],
@@ -263,11 +263,11 @@ describe('Plan tab (WP-4.2)', () => {
     expect(within(dialog).getByLabelText('1 year, ₱1,500')).toBeChecked()
     expect(within(dialog).getByText('₱1,500', { selector: 'span' })).toBeInTheDocument()
     expect(within(dialog).getByText('When foreventsPh confirms your payment, your plan is extended from 20 Jan 2027.')).toBeInTheDocument()
-    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
 
     await user.click(within(dialog).getByLabelText('1 month, ₱199'))
     expect(screen.getByRole('dialog', { name: 'Pay for Pro' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('This replaces your current plan when foreventsPh confirms your payment. Any time still left then, up to 20 Jan 2027, is lost.')
+    expect(within(dialog).getByText('You keep the time you have. The new 1 month is added after 20 Jan 2027.')).toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(/is lost|not credited|replaces your current plan/)
     expect(within(dialog).getByText('₱199', { selector: 'span' })).toBeInTheDocument()
   })
 
@@ -282,16 +282,42 @@ describe('Plan tab (WP-4.2)', () => {
     await user.click(await screen.findByRole('button', { name: 'Pay for Pro' }))
     const dialog = screen.getByRole('dialog', { name: 'Pay for Pro' })
     expect(within(dialog).getByText('₱1,990', { selector: 'span' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('This replaces your current plan when foreventsPh confirms your payment.')
+    expect(within(dialog).getByText('You keep the time you have. The new 1 year is added after 20 Jan 2027.')).toBeInTheDocument()
+  })
+
+  it('promises no time left once the period is over', async () => {
+    billing.fetchBilling.mockResolvedValue(data({
+      current: { id: 's1', plan: { code: 'pro', name: 'Pro' }, status: 'past_due', billing_interval: 'monthly', price_amount: '199.00', current_period_start: null, current_period_end: '2020-01-20T15:59:59+00:00', grace_ends_at: '2020-01-27T15:59:59+00:00', cancel_at_period_end: false, granted: false },
+      plans: [offer('free', { is_default: true }), { ...pro, is_current: true }],
+    }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+
+    await user.click(await screen.findByRole('button', { name: 'Pay to renew' }))
+    await user.click(screen.getByLabelText('1 year, ₱1,990'))
+    expect(screen.getByText('Your plan starts when foreventsPh confirms your payment.')).toBeInTheDocument()
+  })
+
+  it('shows Free and Pro side by side, with Pro highlighted', async () => {
+    billing.fetchBilling.mockResolvedValue(data({ plans: [free, pro] }))
+    renderRoute('/supplier/test-supplier/plan')
+
+    const card = (await screen.findByRole('heading', { name: 'Pro' })).closest('li')!
+    expect(card).toHaveClass('border-primary')
+    expect(screen.getByRole('heading', { name: 'Free' }).closest('li')).not.toHaveClass('border-primary')
+    expect(card.parentElement).toHaveClass('sm:grid-cols-2')
+    expect(card.parentElement?.className).not.toContain('grid-cols-3')
   })
 
   it('shows no Pay button on a current plan that is not on sale, and says why', async () => {
-    billing.fetchBilling.mockResolvedValue(data({ plans: [offer('free', { is_default: true, offered: false }), { ...pro, is_current: true, offered: false }, premium] }))
+    billing.fetchBilling.mockResolvedValue(data({ plans: [offer('free', { is_default: true, offered: false }), pro, { ...premium, is_current: true, offered: false }] }))
     renderRoute('/supplier/test-supplier/plan')
 
-    expect(await screen.findByText('This plan is not on sale, so you cannot pay for it or renew it.')).toBeInTheDocument()
+    const own = (await screen.findByText('This plan is not on sale, so you cannot pay for it or renew it.')).closest('li')!
+    expect(within(own).getByRole('heading', { name: 'Premium' })).toBeInTheDocument()
+    expect(own).not.toHaveClass('bg-foreground')
     expect(screen.queryByRole('button', { name: /renew|Pay for/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Choose Premium' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose Pro' })).toBeInTheDocument()
   })
 
   it('moves the focus into the confirm step and back to its button', async () => {
