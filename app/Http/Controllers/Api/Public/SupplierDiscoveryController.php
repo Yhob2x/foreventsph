@@ -57,6 +57,12 @@ class SupplierDiscoveryController extends Controller
         return $this->results([...$this->filters($request), 'location' => $location->slug]);
     }
 
+    /** The same list for a page that shows a few suppliers by itself: nobody searched, so nothing is logged. */
+    public function shown(array $filters)
+    {
+        return $this->results($filters);
+    }
+
     private function filters(Request $request): array
     {
         return $request->validate([

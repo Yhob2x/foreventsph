@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Enums\LocationType;
 use App\Services\Analytics\TownReadiness;
 use Illuminate\Validation\Validator;
 
@@ -34,7 +33,7 @@ class UpdateLocationRequest extends TaxonomyRequest
         return [function (Validator $validator): void {
             $location = $this->route('location');
             if ($validator->errors()->isNotEmpty() || ! $this->boolean('is_active') || $location->is_active || $location->slug === TownReadiness::HOME
-                || ! in_array($location->type, [LocationType::City, LocationType::Municipality], true)) {
+                || ! $location->isTown()) {
                 return;
             }
             $this->gate = TownReadiness::gate();

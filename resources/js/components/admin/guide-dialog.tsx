@@ -22,7 +22,7 @@ type Values = { title: string; summary: string; body: string; event_type: string
 export function GuideDialog({ guide, onClose }: { guide: AdminGuide | null; onClose: () => void }) {
   const client = useQueryClient()
   const [formError, setFormError] = useState<ApiError | null>(null)
-  const { register, handleSubmit, setError, watch, formState: { errors, isDirty } } = useForm<Values>({
+  const { register, handleSubmit, setError, watch, formState: { errors, isDirty, dirtyFields } } = useForm<Values>({
     defaultValues: {
       title: guide?.title ?? '', summary: guide?.summary ?? '', body: guide?.body ?? '',
       event_type: guide?.event_type?.slug ?? '', category: guide?.category?.slug ?? '', location: guide?.location?.slug ?? '',
@@ -39,7 +39,11 @@ export function GuideDialog({ guide, onClose }: { guide: AdminGuide | null; onCl
   const listError = choices.find(({ list }) => list.isError)?.list
 
   const save = useMutation({
-    mutationFn: (values: Values) => saveGuide(guide?.slug ?? null, { ...values, event_type: values.event_type || null, category: values.category || null, location: values.location || null }),
+    // Only the links that were changed: one that is closed for now shows as empty here, and must survive an edit of the text.
+    mutationFn: ({ title, summary, body, ...links }: Values) => saveGuide(guide?.slug ?? null, {
+      title, summary, body,
+      ...Object.fromEntries((['event_type', 'category', 'location'] as const).filter((field) => dirtyFields[field]).map((field) => [field, links[field] || null])),
+    }),
     onSuccess: (_, values) => {
       toast(guide?.published_at ? `“${values.title.trim()}” saved. The public page shows it now.` : `“${values.title.trim()}” saved as a draft.`)
       void client.invalidateQueries({ queryKey: adminGuidesKey })
@@ -68,11 +72,11 @@ export function GuideDialog({ guide, onClose }: { guide: AdminGuide | null; onCl
               <div key={field} className="grid content-start gap-2">
                 <Label htmlFor={`guide-${field}`}>{label}</Label>
                 {/* Remounted when the list arrives, so the saved choice is selected. */}
-                <select key={String(!!list.data)} id={`guide-${field}`} className={controlClass} aria-invalid={errors[field] ? true : undefined} {...register(field)}>
+                <select key={String(!!list.data)} id={`guide-${field}`} className={controlClass} aria-invalid={errors[field] ? true : undefined} aria-describedby={errors[field] ? `guide-${field}-error` : undefined} {...register(field)}>
                   <option value="">{any}</option>
                   {list.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
-                {errors[field] && <p className="text-sm text-destructive">{errors[field].message}</p>}
+                {errors[field] && <p id={`guide-${field}-error`} className="text-sm text-destructive">{errors[field].message}</p>}
               </div>
             ))}
           </fieldset>

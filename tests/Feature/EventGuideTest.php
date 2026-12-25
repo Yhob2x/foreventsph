@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\EventGuide;
+use App\Models\EventType;
 use App\Models\Location;
 use App\Models\SupplierCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\PlannerFixtures;
 use Tests\TestCase;
@@ -44,6 +46,8 @@ class EventGuideTest extends TestCase
 
     public function test_a_guide_is_a_draft_until_an_admin_publishes_it(): void
     {
+        $this->supplier('Wedding Studio')->eventTypes()->attach(EventType::where('slug', 'wedding')->value('id'));
+        $this->supplier('Birthday Studio');
         $admin = $this->user('admin', 'admin@example.test');
         $this->actingAs($admin)->postJson('/api/v1/admin/guides', $this->input())->assertCreated()
             ->assertJsonPath('data.slug', 'choosing-a-photographer')->assertJsonPath('data.published_at', null)->assertJsonPath('data.category.name', 'Photography');
@@ -56,9 +60,10 @@ class EventGuideTest extends TestCase
         $this->patchJson('/api/v1/admin/guides/choosing-a-photographer', ['published' => true])->assertOk();
         $html = $this->get('/guides/choosing-a-photographer')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('public/guide')->where('hasGuides', true)
-                ->where('guide.category.slug', 'photography')->where('guide.location.name', 'City of Kabankalan')->has('guide.body'))->getContent();
+                ->where('guide.category.slug', 'photography')->where('guide.location.name', 'City of Kabankalan')->has('guide.body')->where('suppliers.total', 1)->where('suppliers.data.0.name', 'Wedding Studio'))->getContent();
         $this->assertStringNotContainsString(self::TAG, $html);
         $this->assertStringContainsString('<title>Choosing a photographer | foreventsPh</title>', $html);
+        $this->assertSame(0, DB::table('search_logs')->count()); // reading a guide is not a search
         $this->get('/guides')->assertInertia(fn (AssertableInertia $page) => $page->has('guides', 1)->missing('guides.0.body'));
         $this->assertContains('/guides', $this->paths());
         $this->assertContains('/guides/choosing-a-photographer', $this->paths());
@@ -114,6 +119,10 @@ class EventGuideTest extends TestCase
 
         $this->setting('landing_min_businesses', 4);
         $this->assertNotContains($page, $this->paths());
+
+        // A province has no page per service: it would repeat its towns.
+        $this->get('/locations/negros-occidental/photography')->assertNotFound();
+        $this->assertSame([], preg_grep('#^/locations/negros-occidental/#', $this->paths()));
 
         // No business yet: the page helps, and stays out of search engines. Closed or unknown: not a page.
         $this->assertStringContainsString(self::TAG, $this->get('/locations/kabankalan-city/catering')->assertOk()->getContent());

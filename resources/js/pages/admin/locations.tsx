@@ -67,6 +67,8 @@ export function AdminLocationsPage() {
 
   const toggle = useMutation({
     mutationFn: ({ location, opening }: { location: AdminLocation; opening?: OpenTown }) => updateAdminLocation(location.slug, { is_active: !location.is_active, ...opening }),
+    // The figures may have changed since the page opened, and with them what the form must ask.
+    onError: () => void queryClient.invalidateQueries({ queryKey: townReadinessKey }),
     onSuccess: (_, { location }) => {
       setOpening(null)
       toast(`${location.name} ${location.is_active ? 'deactivated' : 'activated'}.`)
@@ -166,8 +168,8 @@ export function AdminLocationsPage() {
         <Button variant="outline" className="h-11 justify-self-start" onClick={() => setShowAll(true)}>Show all {places.length.toLocaleString('en-PH')} places</Button>
       )}
       {opening && (
-        <OpenTownDialog key={opening.slug} name={opening.name} gateMet={readiness.data?.gate.met ?? false} pending={toggle.isPending} error={toggle.isError ? withFieldMessage(toggle.error) : null}
-          onConfirm={(values) => toggle.mutate({ location: opening, opening: values })} onClose={() => setOpening(null)} />
+        <OpenTownDialog key={opening.slug} name={opening.name} gate={readiness.data?.gate.met ? 'met' : readiness.data ? 'unmet' : 'unknown'} pending={toggle.isPending} error={toggle.isError ? withFieldMessage(toggle.error) : null}
+          onConfirm={(values) => toggle.mutate({ location: opening, opening: values })} onClose={() => { toggle.reset(); setOpening(null) }} />
       )}
       <ConfirmDialog
         open={hiding !== null}

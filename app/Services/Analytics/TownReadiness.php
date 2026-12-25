@@ -63,14 +63,16 @@ final class TownReadiness
     /** Closed towns whose name visitors typed in the search, most often first. @return list<array{slug: string, name: string, searches: int}> */
     public static function demand(): array
     {
-        $terms = DB::table('search_logs')->whereNotNull('normalized_term')->where('searched_on', '>=', LocalDate::now()->subDays(89)->toDateString())
-            ->groupBy('normalized_term')->selectRaw('normalized_term AS term, COUNT(*) AS searches')->pluck('searches', 'term');
+        // As typed: the spelling help knows only open places, so it could turn a closed town's name into another word.
+        $terms = DB::table('search_logs')->whereNotNull('term')->where('searched_on', '>=', LocalDate::now()->subDays(89)->toDateString())
+            ->groupBy('term')->selectRaw('term, COUNT(*) AS searches')->get()
+            ->map(fn ($row) => [' '.SearchText::key($row->term).' ', (int) $row->searches]);
 
         return Location::query()->where('is_active', false)->whereIn('type', [LocationType::City, LocationType::Municipality])->orderBy('name')->get()
             ->map(function (Location $town) use ($terms): array {
                 $name = ' '.SearchText::key((string) preg_replace('/^City of | City$/i', '', $town->name)).' ';
 
-                return ['slug' => $town->slug, 'name' => $town->name, 'searches' => (int) $terms->filter(fn ($count, $term) => str_contains(" {$term} ", $name))->sum()];
+                return ['slug' => $town->slug, 'name' => $town->name, 'searches' => $terms->filter(fn (array $row) => str_contains($row[0], $name))->sum(1)];
             })->where('searches', '>', 0)->sortByDesc('searches')->values()->all();
     }
 }

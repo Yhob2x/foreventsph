@@ -86,6 +86,11 @@ class GrowthReportTest extends TestCase
 
         $data = $this->report();
         $this->assertSame(['made' => 2, 'reached_a_business' => 1, 'got_an_offer' => 0, 'accepted_an_offer' => 0, 'shared_contact_details' => 0], $data['journey']);
+        // A business that only opened the application form has not reached the customer.
+        $lead = (array) DB::table('lead_distributions')->where('id', $lead)->first();
+        $second = DB::table('event_requests')->where('id', '!=', $reached->id)->value('id');
+        DB::table('lead_distributions')->insert(['id' => null, 'ulid' => strtolower((string) str()->ulid()), 'event_request_id' => $second, 'source' => 'applied'] + $lead);
+        $this->assertSame(1, $this->report()['journey']['reached_a_business']);
         $catering = collect($data['services'])->firstWhere('name', 'Catering');
         $this->assertSame([0, 1], [$catering['businesses'], $catering['requests']]);
 

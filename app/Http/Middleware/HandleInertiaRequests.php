@@ -15,13 +15,13 @@ class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
-    /** Two facts every public page needs: where foreventsPh is open, and whether there are guides to link to. */
+    /** Two facts every public page needs: where foreventsPh is open, and whether there are guides to link to. Without the database the error page still shows. */
     public function share(Request $request): array
     {
         return [
             ...parent::share($request),
             'market' => fn () => Location::marketName(),
-            'hasGuides' => fn () => EventGuide::query()->published()->exists(),
+            'hasGuides' => fn () => rescue(fn () => EventGuide::query()->published()->exists(), false),
         ];
     }
 }

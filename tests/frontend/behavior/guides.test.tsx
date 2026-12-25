@@ -71,7 +71,7 @@ describe('admin guides', () => {
     await waitFor(() => expect(within(dialog).getByLabelText('Service')).toHaveValue('photography'))
     await user.type(within(dialog).getByLabelText('Title'), ' well')
     await user.click(within(dialog).getByRole('button', { name: 'Save draft' }))
-    await waitFor(() => expect(guides.saveGuide).toHaveBeenCalledWith('choosing', { title: 'Choosing a photographer well', summary: guide().summary, body: guide().body, event_type: 'wedding', category: 'photography', location: null }))
+    await waitFor(() => expect(guides.saveGuide).toHaveBeenCalledWith('choosing', { title: 'Choosing a photographer well', summary: guide().summary, body: guide().body }))
   })
 
   it('asks before publishing, and before typed text is lost', async () => {

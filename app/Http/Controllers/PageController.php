@@ -154,7 +154,7 @@ class PageController extends Controller
     {
         $data = app(LocationController::class)->show($location)->resolve($request);
 
-        return Inertia::render('public/location', ['slug' => $location->slug, 'location' => $data, 'services' => LandingPages::services($location)])->withViewData('meta', [
+        return Inertia::render('public/location', ['slug' => $location->slug, 'location' => $data, 'services' => $location->isTown() ? LandingPages::services($location) : []])->withViewData('meta', [
             'title' => "Event suppliers in {$data['name']} | foreventsPh",
             'description' => "Browse published event suppliers serving {$data['name']}.",
             'url' => url('/locations/'.rawurlencode($location->slug)),
@@ -165,7 +165,7 @@ class PageController extends Controller
     /** One service in one town (WP-5.2). It opens for every open town and active category; search engines get it from LandingPages::minimum(). */
     public function townService(Request $request, Location $location, SupplierCategory $category): Response
     {
-        abort_unless($location->is_active && $category->is_active, 404);
+        abort_unless($location->is_active && $location->isTown() && $category->is_active, 404);
         $businesses = LandingPages::services($location)->firstWhere('slug', $category->slug)['businesses'] ?? 0;
         $service = mb_strtolower($category->name);
         $address = '/locations/'.rawurlencode($location->slug).'/'.rawurlencode($category->slug);
@@ -195,11 +195,15 @@ class PageController extends Controller
         ]);
     }
 
-    public function guide(string $slug): Response
+    public function guide(Request $request, string $slug): Response
     {
         $guide = EventGuide::query()->published()->with(['eventType', 'category', 'location'])->where('slug', $slug)->firstOrFail();
+        $card = self::guideCard($guide);
+        $suppliers = app(SupplierDiscoveryController::class)->shown(array_filter([
+            'category' => $card['category']['slug'] ?? null, 'location' => $card['location']['slug'] ?? null, 'event' => $card['event_type']['slug'] ?? null, 'per_page' => 3,
+        ]))->toResponse($request)->getData(true);
 
-        return Inertia::render('public/guide', ['guide' => self::guideCard($guide) + ['body' => $guide->body]])->withViewData('meta', [
+        return Inertia::render('public/guide', ['guide' => $card + ['body' => $guide->body], 'suppliers' => ['data' => $suppliers['data'], 'total' => $suppliers['meta']['total']]])->withViewData('meta', [
             'title' => "{$guide->title} | foreventsPh",
             'description' => $guide->summary,
             'url' => url('/guides/'.rawurlencode($guide->slug)),

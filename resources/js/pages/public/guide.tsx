@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { GuideBody } from '@/components/public/guide-body'
 import { GuideTopics } from '@/components/public/guide-topics'
@@ -6,17 +5,14 @@ import { SupplierCard } from '@/components/public/supplier-card'
 import { Button } from '@/components/ui/button'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { formatDate } from '@/lib/admin/format'
-import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
+import { supplierSchema } from '@/lib/public/discovery'
+import { useMemo } from 'react'
 import { guideSuppliersHref, type Guide } from '@/lib/public/guides'
 
-const SHOWN = 3
-
 /** One guide (WP-5.2), ending with real suppliers for its service, town and event type. */
-export function GuidePage({ guide }: { guide: Guide & { body: string } }) {
+export function GuidePage({ guide, suppliers }: { guide: Guide & { body: string }; /** Up to three, sent with the page: reading a guide is not a search. */ suppliers: { data: unknown[]; total: number } }) {
   usePublicSeo(guide.title, guide.summary)
-  const filters = { category: guide.category?.slug, location: guide.location?.slug, event: guide.event_type?.slug }
-  const suppliers = useQuery({ queryKey: discoveryKeys.list(filters), queryFn: () => listSuppliers(filters) })
-  const found = suppliers.data?.data ?? []
+  const found = useMemo(() => supplierSchema.array().parse(suppliers.data), [suppliers.data])
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
@@ -29,17 +25,16 @@ export function GuidePage({ guide }: { guide: Guide & { body: string } }) {
         <div className="pt-8 text-lg"><GuideBody text={guide.body} /></div>
       </article>
 
-      {/* Below the text, so nothing moves while the suppliers load; without any, the section stays away. */}
       {found.length > 0 && (
         <section aria-labelledby="guide-suppliers" className="mt-14 border-t border-border pt-10">
           <h2 id="guide-suppliers" className="text-2xl font-semibold tracking-tight text-balance">
             {guide.category?.name ?? 'Event'} suppliers{guide.location ? ` in ${guide.location.name}` : ''}
           </h2>
           <ul className="mt-6 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-            {found.slice(0, SHOWN).map((supplier) => <li key={supplier.slug}><SupplierCard supplier={supplier} level={3} /></li>)}
+            {found.map((supplier) => <li key={supplier.slug}><SupplierCard supplier={supplier} level={3} /></li>)}
           </ul>
-          {suppliers.data!.meta.total > SHOWN && (
-            <Button asChild variant="outline" className="mt-8 h-11 px-6"><Link href={guideSuppliersHref(guide)}>See all {suppliers.data!.meta.total.toLocaleString('en-PH')} suppliers</Link></Button>
+          {suppliers.total > found.length && (
+            <Button asChild variant="outline" className="mt-8 h-11 px-6"><Link href={guideSuppliersHref(guide)}>See all {suppliers.total.toLocaleString('en-PH')} suppliers</Link></Button>
           )}
         </section>
       )}

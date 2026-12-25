@@ -4,6 +4,7 @@ namespace App\Services\Analytics;
 
 use App\Enums\EventRequestStatus;
 use App\Enums\InquiryOutcome;
+use App\Enums\LeadSource;
 use App\Enums\LocationType;
 use App\Models\Location;
 use App\Models\SupplierCategory;
@@ -100,7 +101,10 @@ final class MarketReport
 
         return [
             'made' => self::requests($since, $until)->count(),
-            'reached_a_business' => self::requests($since, $until)->whereExists($lead)->count(),
+            // An application a business only started says nothing to the customer: it counts once its offer is sent.
+            'reached_a_business' => self::requests($since, $until)->where(fn (Builder $q) => $q
+                ->whereExists(fn (Builder $l) => $lead($l)->where('l.source', LeadSource::Matched->value))
+                ->orWhereExists(fn (Builder $p) => $offer($p)->whereNotNull('p.sent_at')))->count(),
             'got_an_offer' => self::requests($since, $until)->whereExists(fn (Builder $q) => $offer($q)->whereNotNull('p.sent_at'))->count(),
             'accepted_an_offer' => self::requests($since, $until)->whereExists(fn (Builder $q) => $offer($q)->whereNotNull('p.accepted_at'))->count(),
             'shared_contact_details' => self::requests($since, $until)->whereExists(fn (Builder $q) => $lead($q)->whereNotNull('l.contact_shared_at'))->count(),

@@ -43,7 +43,7 @@ class SearchEngineController extends Controller
         $paths = collect(['/', '/about', '/contact', '/event-planner', '/event-plans', '/full-packages', '/rankings', '/terms', '/privacy'])
             ->concat($slugs('/categories/', SupplierCategory::query()->active()->whereHas('suppliers', $eligible)))
             ->concat($places->map(fn (array $row) => '/locations/'.rawurlencode($row[0]->slug)))
-            ->concat($places->flatMap(fn (array $row) => $row[1]->where('businesses', '>=', $minimum)
+            ->concat($places->filter(fn (array $row) => $row[0]->isTown())->flatMap(fn (array $row) => $row[1]->where('businesses', '>=', $minimum)
                 ->map(fn (array $service) => '/locations/'.rawurlencode($row[0]->slug).'/'.rawurlencode($service['slug']))))
             ->concat($guides->isEmpty() ? [] : $guides->prepend('/guides'))
             ->concat($slugs('/suppliers/', Supplier::query()->publiclyEligible()))
