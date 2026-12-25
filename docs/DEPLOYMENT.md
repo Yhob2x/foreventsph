@@ -290,7 +290,7 @@ server {
 
 Nginx talks to PHP-FPM over FastCGI, so `REMOTE_ADDR` is the real client IP. If a CDN or load balancer is ever placed in front, set `TRUSTED_PROXIES` to its addresses, or everyone behind it shares one rate limit. Never set it to `*` while the server can also be reached directly: a visitor could then invent an address for every request.
 
-The pages carry `noindex, nofollow`. Removing it is a launch task that needs owner approval.
+Search engines are kept out by `robots.txt` and a `noindex, nofollow` tag, both controlled by `SEARCH_ENGINES_ALLOWED`. Turning it on is a launch task that needs owner approval.
 
 ### 4.6 PHP-FPM and php.ini
 
@@ -547,5 +547,5 @@ No external analytics or monitoring service is enabled without owner approval.
 - [ ] Backups running off-site; **restore drill passed**
 - [ ] Uptime and error monitoring active (OD-12)
 - [ ] Phase 1 E2E exit gate green (`TESTING_STRATEGY.md` §8)
-- [ ] `public/robots.txt` (blocks everything until launch) and the `noindex` tag opened **together**, only with owner approval and only for public routes (OD-08). One without the other keeps search engines and link previews out
+- [ ] `SEARCH_ENGINES_ALLOWED=true`, only with owner approval, then `config:cache` again. It opens `robots.txt` and the robots tag of the public pages together. Until then link previews are blocked too. Check `/robots.txt` and `/sitemap.xml`, and that no `public/robots.txt` file exists
 - [ ] Owner sign-off recorded in `CHANGELOG.md`

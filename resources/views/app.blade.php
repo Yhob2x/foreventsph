@@ -15,8 +15,10 @@
         <link rel="icon" type="image/svg+xml" href="/favicon.svg">
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
         <link rel="manifest" href="/manifest.webmanifest">
-        {{-- Not ready for search engines. Remove before public launch (docs/DEPLOYMENT.md). --}}
-        <meta name="robots" content="noindex, nofollow">
+        {{-- Closed until launch (SEARCH_ENGINES_ALLOWED), then open for public pages only: those a controller gives an address, and three fixed ones. --}}
+        @unless (config('app.search_engines') && (isset($meta['url']) || in_array($page['component'], ['contact', 'terms', 'privacy'], true)))
+            <meta name="robots" content="noindex, nofollow">
+        @endunless
 
         <title>{{ $title }}</title>
         <meta name="description" content="{{ $description }}">
@@ -37,6 +39,11 @@
             <meta property="og:image" content="{{ url('/icons/icon-512.png') }}">
         @endisset
         <meta name="twitter:card" content="{{ isset($meta['image']) ? 'summary_large_image' : 'summary' }}">
+
+        {{-- Facts for search engines (schema.org), only what the page shows. JSON_HEX_TAG: a name cannot close the tag. --}}
+        @isset($facts)
+            <script type="application/ld+json">{!! json_encode($facts, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) !!}</script>
+        @endisset
 
         {{-- The page's first API requests, so they do not wait for the scripts (PageController). `use-credentials` matches lib/api.ts. --}}
         @foreach ($preload ?? [] as $url)

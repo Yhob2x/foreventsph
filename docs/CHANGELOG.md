@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Ready for search engines at launch (WP-9.5)
+
+Search engines are still kept out until the owner approves the launch.
+
+- **One launch setting:** `SEARCH_ENGINES_ALLOWED` (default `false`) opens `robots.txt` and the robots tag together, for public pages only. Account, supplier and admin pages stay out. `public/robots.txt` is now answered by the app.
+- **Sitemap:** `/sitemap.xml` lists visible businesses, categories and places with at least one business, listed event plans and published "Best of the month" pages. Event plans shared only by link are not in it.
+- **Business facts on profiles** for search engines (schema.org): name, town, categories, areas served, pictures and public links. No ratings, phone number or email address.
+- No new tables or packages.
+
 ## 2026-12-25 - Admins are no longer locked out by others (WP-9.4)
 
 - **Admin sign-in:** wrong passwords sent by someone else no longer keep an admin out of a browser they signed in from in the last 90 days. The password is still needed, and each known browser has its own limit of 10 wrong passwords in 15 minutes.

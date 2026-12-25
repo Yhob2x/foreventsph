@@ -71,6 +71,12 @@ return [
     */
 
     /*
+    | Whether search engines may read the site. Off until launch (owner approval). It opens robots.txt and the robots tag of
+    | the public pages together; account, supplier and admin pages always stay out.
+    */
+    'search_engines' => (bool) env('SEARCH_ENGINES_ALLOWED', false),
+
+    /*
     | Key for HMAC-hashing identifiers such as IP addresses in audit and analytics rows
     | (docs/DATABASE_DESIGN.md §2). Must differ from APP_KEY. Empty = IPs are not stored.
     */

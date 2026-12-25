@@ -1055,7 +1055,7 @@ All paths are relative to `/api/v1`. Each work package must confirm the final sh
 | POST | `/suppliers/{slug}/events` | Record profile view / contact-click events for analytics (hashed IP, bot filtering) [R] | public | M25 | 1 (capture) / 3 (reporting) |
 | POST | `/reports` | Report a supplier or portfolio item — **implemented, §5.13**; reviews (Phase 5) later | guest+ (throttled) | M33 | 2 |
 | POST | `/contact-messages` | Site contact form (M14 Contact page) [R] | public (throttled) | M14 | 1 |
-| GET | `/seo/sitemap-entries` | Published supplier, category and location slugs with `updated_at`, for sitemap/prerender (OD-08) [R] | public | M31 | 1 |
+| GET | `/sitemap.xml`, `/robots.txt` (site root, not `/api/v1`) | Addresses of the public pages for search engines, and whether they may read them (`SEARCH_ENGINES_ALLOWED`) — **implemented (WP-9.5)**; replaces the planned `/seo/sitemap-entries` | public | M31 | 1 |
 | GET | `/plans` | Public plan comparison (prices from DB) | public | M26 | 4 |
 | GET | `/featured` | Labeled featured slots for `?category=&location=`; never merged into organic results | public | M28 | 4 |
 | GET | `/suppliers/{slug}/reviews` | Published reviews and supplier responses | public | M30 | 5 |
@@ -1279,7 +1279,7 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 |---|---|---|
 | Production domains | Base URLs, cookie domain, CORS origins | OD-01 |
 | Guest inquiries & contact verification | Whether guests can inquire and how their contact is verified | OD-03 |
-| SEO rendering of public routes | Prerender vs SSR affects `/seo/sitemap-entries` usage | OD-08 |
+| SEO rendering of public routes | Prerender vs SSR; the sitemap is done (WP-9.5) | OD-08 |
 | Payment gateway | Webhook shape, idempotency | OD-06 |
 | Staff accounts | `members` endpoints | OD-10 |
 | Review eligibility | `/me/reviews` rules | OD-14 |

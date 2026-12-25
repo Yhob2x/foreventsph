@@ -4,6 +4,7 @@ use App\Http\Controllers\BestOfMonthController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PromoSampleController;
 use App\Http\Controllers\RankingController;
+use App\Http\Controllers\SearchEngineController;
 use App\Http\Controllers\ShareCardController;
 use App\Http\Controllers\SharePreviewController;
 use App\Models\ConsentText;
@@ -162,6 +163,10 @@ Route::get('/sw.js', fn () => response()->file(public_path('build/sw.js'), [
 Route::get('/manifest.webmanifest', fn () => response()->file(public_path('build/manifest.webmanifest'), [
     'Content-Type' => 'application/manifest+json',
 ]))->name('pwa.manifest');
+
+// For search engines (WP-9.5). Outside the web group: no session cookie.
+Route::get('/robots.txt', [SearchEngineController::class, 'robots'])->withoutMiddleware('web')->name('robots');
+Route::get('/sitemap.xml', [SearchEngineController::class, 'sitemap'])->withoutMiddleware('web')->middleware('throttle:60,1')->name('sitemap');
 
 // Link previews for social sharing: Open Graph tags for crawlers, then a redirect to the supplier page.
 Route::get('/share/suppliers/{supplier:slug}', [SharePreviewController::class, 'supplier'])

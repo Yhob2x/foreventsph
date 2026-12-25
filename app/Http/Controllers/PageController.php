@@ -24,6 +24,7 @@ use App\Support\Media\ImageSrcset;
 use App\Support\ShareCards\CardCanvas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -182,7 +183,35 @@ class PageController extends Controller
             'image_width' => CardCanvas::WIDTH,
             'image_height' => CardCanvas::HEIGHT,
             'image_alt' => "{$data['name']} on foreventsPh",
-        ])->withViewData('preload', ['/api/v1/suppliers/'.rawurlencode($data['slug'])]);
+        ])->withViewData('facts', self::facts($data, $cards->imageUrl($supplier, $cards->card($supplier))))->withViewData('preload', ['/api/v1/suppliers/'.rawurlencode($data['slug'])]);
+    }
+
+    /**
+     * The business in schema.org terms. Without ratings (BR-263: only from real reviews), and without phone or email, which
+     * the page shows but this would hand to address collectors.
+     *
+     * @param  array<string, mixed>  $data  the public profile
+     * @return array<string, mixed>
+     */
+    private static function facts(array $data, string $image): array
+    {
+        $town = $data['base_location'];
+
+        return array_filter([
+            '@context' => 'https://schema.org',
+            '@type' => 'LocalBusiness',
+            'name' => $data['name'],
+            'url' => url('/suppliers/'.rawurlencode($data['slug'])),
+            'description' => $data['tagline'] ?: $data['description'],
+            'image' => $image,
+            'logo' => $data['logo_url'] === null ? null : url($data['logo_url']),
+            'keywords' => collect($data['categories'])->pluck('name')->implode(', '),
+            'address' => $town === null ? null : array_filter([
+                '@type' => 'PostalAddress', 'addressLocality' => $town['name'], 'addressRegion' => $town['parent']['name'] ?? null, 'addressCountry' => 'PH',
+            ]),
+            'areaServed' => collect($data['service_areas'])->pluck('name')->all(),
+            'sameAs' => array_values(array_filter(Arr::only($data['contact'], ['facebook', 'instagram', 'tiktok', 'website']))),
+        ]);
     }
 
     /** The supplier's own profile. A bookmark with an older link name leads to the same business, not to their first one. */
