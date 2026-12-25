@@ -61,7 +61,8 @@ class SubscriptionService
 
     /**
      * The supplier paid outside the platform and sends the reference (P4-3). Same plan as the current paid
-     * subscription = renewal (P4-5); another plan = a new subscription that starts on confirmation (P4-4).
+     * subscription = renewal (P4-5); another plan or period = a new subscription that starts on confirmation and keeps the
+     * time left (BR-233).
      *
      * @param  array{plan_code: string, billing_interval: string, method: string, payer_reference: string, idempotency_key: string}  $data
      * @return array{0: SubscriptionPayment, 1: bool} the payment and whether it was created now
@@ -171,12 +172,14 @@ class SubscriptionService
                     $current->forceFill(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => $now])->save();
                     $this->audit->record('subscription.replaced', $admin, $current, changes: ['by' => $subscription->ulid]);
                 }
-                $start = $now;
+                // The plan is on at once and the paid period follows the time left, paid or given (BR-233).
+                // shortcut: days left count in full on the new plan; decide again before a second paid plan is offered (BR-233).
+                $start = $current?->current_period_end?->isFuture() ? $current->current_period_end : $now;
                 $subscription->forceFill([
                     'status' => SubscriptionStatus::Active,
                     'started_at' => $subscription->started_at ?? $now,
                     'current_period_start' => $now,
-                    'current_period_end' => $this->periodEnd($now, $subscription->billing_interval),
+                    'current_period_end' => $this->periodEnd($start, $subscription->billing_interval),
                     'grace_ends_at' => null,
                     'cancel_at_period_end' => false,
                     'cancelled_at' => null,

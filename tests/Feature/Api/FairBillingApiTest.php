@@ -97,6 +97,71 @@ class FairBillingApiTest extends TestCase
         $this->assertSame('199.00', SupplierSubscription::sole()->price_amount);
     }
 
+    public function test_changing_from_monthly_to_yearly_keeps_the_days_left(): void
+    {
+        $this->travelTo('2029-04-01');
+        $this->confirmed('pro');                                    // to May 1
+        $this->travelTo('2029-04-11');
+        $id = $this->confirmed('pro', ['billing_interval' => 'annual']);
+        $now = SupplierSubscription::query()->current()->sole();
+        $this->assertSame(['2030-05-01', '3990.00', 'annual'], [$now->current_period_end->toDateString(), $now->price_amount, $now->billing_interval->value]);
+        $payment = SubscriptionPayment::where('ulid', $id)->sole();
+        $this->assertSame(['2029-05-01', '2030-05-01'], [$payment->period_start->toDateString(), $payment->period_end->toDateString()]);
+    }
+
+    public function test_paying_during_a_given_plan_adds_the_time_after_it(): void
+    {
+        $this->travelTo('2029-04-01');
+        app(SubscriptionService::class)->grant($this->supplier, $this->secondPlan(), $this->admin, 30, 'Launch partner'); // to May 1
+        $this->travelTo('2029-04-11');
+        $this->confirmed('pro');
+
+        $this->assertSame('pro', (new EntitlementService)->planFor($this->supplier)->code);
+        $now = SupplierSubscription::query()->current()->sole();
+        $this->assertSame(['active', '2029-04-11', '2029-06-01', false], [$now->status->value, $now->current_period_start->toDateString(), $now->current_period_end->toDateString(), $now->isGranted()]);
+
+        // A paid plan now, so it ends with grace.
+        $this->travelTo('2029-06-01 00:01');
+        app(SubscriptionService::class)->advance();
+        $this->assertSame(['past_due', '2029-06-08'], [$now->fresh()->status->value, $now->fresh()->grace_ends_at->toDateString()]);
+    }
+
+    public function test_a_change_confirmed_after_the_time_ran_out_runs_in_full_from_then(): void
+    {
+        $this->travelTo('2029-04-01');
+        $this->confirmed('pro');
+        $this->travelTo('2029-04-30');
+        $id = $this->checkout('pro', ['billing_interval' => 'annual'])->assertCreated()->json('data.id');
+        $this->travelTo('2029-05-20');
+        app(SubscriptionService::class)->advance();
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$id}/confirm")->assertOk()
+            ->assertJsonPath('data.period_start', '2029-05-20')->assertJsonPath('data.period_end', '2030-05-20');
+
+        $this->assertSame('2030-05-20', SupplierSubscription::query()->current()->sole()->current_period_end->toDateString());
+    }
+
+    public function test_confirming_a_change_twice_adds_the_time_once(): void
+    {
+        $this->travelTo('2029-04-01');
+        $this->confirmed('pro');
+        $id = $this->confirmed('pro', ['billing_interval' => 'annual']);
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/payments/{$id}/confirm")->assertOk();
+
+        $this->assertSame('2030-05-01', SupplierSubscription::query()->current()->sole()->current_period_end->toDateString());
+        $this->assertSame(1, SubscriptionPayment::where('ulid', $id)->sole()->transactions()->count());
+    }
+
+    public function test_the_notice_names_the_new_end(): void
+    {
+        $this->travelTo('2029-04-01');
+        $this->confirmed('pro');
+        $this->travelTo('2029-04-11');
+        $this->confirmed('pro', ['billing_interval' => 'annual']);
+
+        $this->assertContains(['Payment confirmed', 'Your Pro plan is active until May 1, 2030.'],
+            $this->owner->notifications()->get()->map(fn ($notice) => [$notice->data['title'], $notice->data['body']])->all());
+    }
+
     private function migration(): Migration
     {
         return require database_path('migrations/2026_12_27_100000_make_pro_the_only_paid_plan.php');
