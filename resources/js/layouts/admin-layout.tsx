@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AuditLogIcon, AwardIcon, BookmarkIcon, BookOpenIcon, CalendarHeartIcon, ChartBarIcon, ChartLineIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, SearchIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
+import { AuditLogIcon, AwardIcon, BookmarkIcon, BookOpenIcon, CalendarHeartIcon, ChartBarIcon, ChartLineIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, ScaleIcon, SearchIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
 import { useMe } from '@/hooks/use-me'
@@ -52,6 +52,7 @@ const NAV: DashboardNavGroup[] = [
     label: 'Figures and history',
     items: [
       { to: '/admin/kpis', label: 'KPI report', icon: ChartBarIcon },
+      { to: '/admin/market', label: 'Market report', icon: ScaleIcon },
       { to: '/admin/search', label: 'Search report', icon: SearchIcon },
       { to: '/admin/event-plan-analytics', label: 'Event planner report', icon: ChartLineIcon },
       { to: '/admin/audit-logs', label: 'Audit logs', icon: AuditLogIcon },

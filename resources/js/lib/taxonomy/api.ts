@@ -112,13 +112,28 @@ export async function listAdminLocations(filters: LocationFilters): Promise<Admi
   return (await request(() => api.get('/admin/locations', { params }), z.object({ data: z.array(adminLocationSchema) }))).data
 }
 
-export async function updateAdminLocation(slug: string, input: { is_active?: boolean; sort_order?: number }) {
+export async function updateAdminLocation(slug: string, input: { is_active?: boolean; sort_order?: number; reason?: string; costs_confirmed?: boolean; gate_confirmed?: boolean }) {
   return (
     await request(
       () => api.patch(`/admin/locations/${encodeURIComponent(slug)}`, input),
       z.object({ data: adminLocationSchema }),
     )
   ).data
+}
+
+const checkSchema = z.object({ value: z.number().int(), needed: z.number().int(), met: z.boolean() })
+/** Mirrors App\Services\Analytics\TownReadiness (WP-5.5). */
+const readinessSchema = z.object({
+  gate: z.object({
+    met: z.boolean(), businesses: checkSchema, services: checkSchema, inquiries_needed: z.number().int(), response_rate_needed: z.number(),
+    months: z.array(z.object({ month: z.string(), inquiries: z.number().int(), response_rate: z.number().nullable(), met: z.boolean() })),
+  }),
+  demand: z.array(z.object({ slug: z.string(), name: z.string(), searches: z.number().int() })),
+})
+export type TownReadiness = z.infer<typeof readinessSchema>
+export const townReadinessKey = ['admin', 'town-readiness'] as const
+export async function getTownReadiness(): Promise<TownReadiness> {
+  return (await request(() => api.get('/admin/locations/readiness'), z.object({ data: readinessSchema }))).data
 }
 
 // ---------- category details (WP-2.12) ----------

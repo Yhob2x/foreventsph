@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as taxonomyApi from '@/lib/taxonomy/api'
-import type { AdminCategory, AdminLocation } from '@/lib/taxonomy/api'
+import type { AdminCategory, AdminLocation, TownReadiness } from '@/lib/taxonomy/api'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -23,6 +23,7 @@ vi.mock('@/lib/taxonomy/api', async (importOriginal) => {
     deleteTaxonomy: vi.fn(),
     listAdminLocations: vi.fn(),
     updateAdminLocation: vi.fn(),
+    getTownReadiness: vi.fn(),
   }
 })
 
@@ -43,6 +44,14 @@ function category(overrides: Partial<AdminCategory> = {}): AdminCategory {
     offline_if_hidden_count: 0,
     updated_at: null,
     ...overrides,
+  }
+}
+
+function readiness(met = false): TownReadiness {
+  const months = ['2026-09', '2026-10', '2026-11'].map((month) => ({ month, inquiries: met ? 120 : 4, response_rate: met ? 0.6 : null, met }))
+  return {
+    gate: { met, businesses: { value: met ? 31 : 2, needed: 30, met }, services: { value: 7, needed: 6, met: true }, months, inquiries_needed: 100, response_rate_needed: 0.5 },
+    demand: [{ slug: 'himamaylan-city', name: 'City of Himamaylan', searches: 3 }],
   }
 }
 
@@ -269,6 +278,7 @@ describe('admin categories', () => {
 describe('admin event types and locations', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    tx.getTownReadiness.mockResolvedValue(readiness())
     auth.fetchMe.mockResolvedValue(admin)
   })
 
@@ -290,10 +300,37 @@ describe('admin event types and locations', () => {
     tx.updateAdminLocation.mockResolvedValue(location({ is_active: true }))
     renderRoute('/admin/taxonomy/locations?active=0')
 
+    expect(await screen.findByRole('heading', { name: 'Not ready for another town yet' })).toBeInTheDocument()
+    expect(screen.getByText('2 of 30 public businesses serve Kabankalan today')).toHaveTextContent('Not reached: 2 of 30')
+    expect(screen.getByText('3 searches')).toBeInTheDocument()
+
     await user.click(await screen.findByRole('button', { name: 'Activate City of Himamaylan' }))
-    await waitFor(() => expect(tx.updateAdminLocation).toHaveBeenCalledWith('himamaylan-city', { is_active: true }))
+    const dialog = await screen.findByRole('dialog', { name: 'Open City of Himamaylan?' })
+    const open = within(dialog).getByRole('button', { name: 'Open City of Himamaylan' })
+    await user.type(within(dialog).getByLabelText('Why now?'), 'The owner chose it')
+    await user.click(within(dialog).getByRole('checkbox', { name: /costs are covered/ }))
+    expect(open).toBeDisabled()
+    await user.click(within(dialog).getByRole('checkbox', { name: /not reached yet/ }))
+    await user.click(open)
+    await waitFor(() => expect(tx.updateAdminLocation).toHaveBeenCalledWith('himamaylan-city', { is_active: true, reason: 'The owner chose it', costs_confirmed: true, gate_confirmed: true }))
     expect(tx.listAdminLocations).toHaveBeenCalledWith({ type: undefined, active: '0', q: undefined })
     expect(screen.getByLabelText('Status')).toHaveValue('0')
+  })
+
+  it('asks no second confirmation once the figures are reached, and none at all for the first town', async () => {
+    const user = userEvent.setup()
+    tx.getTownReadiness.mockResolvedValue(readiness(true))
+    tx.listAdminLocations.mockResolvedValue([location(), location({ slug: 'kabankalan-city', name: 'City of Kabankalan' })])
+    tx.updateAdminLocation.mockResolvedValue(location({ is_active: true }))
+    renderRoute('/admin/taxonomy/locations')
+    expect(await screen.findByRole('heading', { name: 'The figures for another town are reached' })).toBeInTheDocument()
+
+    await user.click(await screen.findByRole('button', { name: 'Activate City of Himamaylan' }))
+    expect(within(await screen.findByRole('dialog')).getAllByRole('checkbox')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await user.click(screen.getByRole('button', { name: 'Activate City of Kabankalan' }))
+    await waitFor(() => expect(tx.updateAdminLocation).toHaveBeenCalledWith('kabankalan-city', { is_active: true }))
   })
 
   it('says how many suppliers go offline when a place is hidden', async () => {

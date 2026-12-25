@@ -8,7 +8,9 @@ use App\Http\Requests\Admin\UpdateLocationRequest;
 use App\Http\Resources\Taxonomy\AdminLocationResource;
 use App\Jobs\ApplyServiceAreaCaps;
 use App\Models\Location;
+use App\Services\Analytics\TownReadiness;
 use App\Support\Audit\AuditLogger;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
@@ -45,18 +47,25 @@ class LocationController extends Controller
         return AdminLocationResource::collection($query->get());
     }
 
+    /** The figures behind opening another town, and closed towns people look for (WP-5.5). */
+    public function readiness(): JsonResponse
+    {
+        return response()->json(['data' => ['gate' => TownReadiness::gate(), 'demand' => TownReadiness::demand()]]);
+    }
+
     public function update(UpdateLocationRequest $request, Location $location): AdminLocationResource
     {
         DB::transaction(function () use ($request, $location) {
-            $before = $location->only(array_keys($request->validated()));
-            $location->update($request->validated());
+            $data = $request->safe()->only(['is_active', 'sort_order']);
+            $before = $location->only(array_keys($data));
+            $location->update($data);
 
             if ($location->wasChanged()) {
-                $changed = array_values(array_intersect(array_keys($location->getChanges()), array_keys($request->validated())));
-                $this->audit->record('taxonomy.location.updated', $request->user(), $location, changes: [
+                $changed = array_values(array_intersect(array_keys($location->getChanges()), array_keys($data)));
+                $this->audit->record('taxonomy.location.updated', $request->user(), $location, reason: $request->gate === null ? null : trim((string) $request->validated('reason')), changes: [
                     'before' => array_intersect_key($before, array_flip($changed)),
                     'after' => $location->only($changed),
-                ]);
+                ] + ($request->gate === null ? [] : ['gate' => $request->gate]));
             }
         });
         if ($location->wasChanged('is_active')) {

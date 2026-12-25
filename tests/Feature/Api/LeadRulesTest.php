@@ -172,7 +172,7 @@ class LeadRulesTest extends TestCase
 
         // Open again, Ilog was added first; the base town still goes before it.
         $as($owner)->patchJson("/api/v1/supplier/businesses/{$supplier->ulid}", ['base_location' => 'kabankalan-city'])->assertOk();
-        $as($admin)->patchJson('/api/v1/admin/locations/ilog', ['is_active' => true])->assertOk();
+        $as($admin)->patchJson('/api/v1/admin/locations/ilog', ['is_active' => true, 'reason' => 'Open again', 'costs_confirmed' => true, 'gate_confirmed' => true])->assertOk();
         $this->assertSame(['cauayan', 'ilog', 'kabankalan-city'], $shown());
 
         // A new base town takes its place at once.

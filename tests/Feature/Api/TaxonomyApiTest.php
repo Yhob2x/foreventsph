@@ -289,13 +289,14 @@ class TaxonomyApiTest extends TestCase
         $this->actingAs($admin)->getJson('/api/v1/admin/locations?q=kaban')->assertJsonCount(1, 'data');
 
         $this->actingAs($admin)->patchJson('/api/v1/admin/locations/himamaylan-city', [
-            'is_active' => true, 'name' => 'Renamed', 'psgc_code' => '1',
+            'is_active' => true, 'name' => 'Renamed', 'psgc_code' => '1', 'reason' => 'Decided by the owner', 'costs_confirmed' => true, 'gate_confirmed' => true,
         ])->assertOk()
             ->assertJsonPath('data.is_active', true)
             ->assertJsonPath('data.name', 'City of Himamaylan');
 
-        $this->assertEquals(['before' => ['is_active' => false], 'after' => ['is_active' => true]],
-            AuditLog::where('action', 'taxonomy.location.updated')->sole()->changes);
+        $entry = AuditLog::where('action', 'taxonomy.location.updated')->sole();
+        $this->assertEquals(['before' => ['is_active' => false], 'after' => ['is_active' => true]], array_diff_key($entry->changes, ['gate' => 0]));
+        $this->assertSame(['Decided by the owner', false], [$entry->reason, $entry->changes['gate']['met']]);
         $this->getJson('/api/v1/locations/himamaylan-city')->assertOk();
 
         $this->actingAs($admin)->postJson('/api/v1/admin/locations', ['name' => 'Cebu City'])->assertStatus(405);

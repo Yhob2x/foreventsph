@@ -167,6 +167,7 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'event_guide.published': 'Guide published',
   'event_guide.unpublished': 'Guide taken offline',
   'event_guide.updated': 'Guide changed',
+  'market_report.exported': 'Market report downloaded',
   'supplier.verification.revoked': 'Verification revoked',
   'supplier.verification.submitted': 'Verification sent for review',
   'supplier.verification.verified': 'Business verified',

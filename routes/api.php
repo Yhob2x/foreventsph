@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeControll
 use App\Http\Controllers\Api\Admin\FeaturedPlacementController as AdminFeaturedPlacementController;
 use App\Http\Controllers\Api\Admin\KpiController as AdminKpiController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
+use App\Http\Controllers\Api\Admin\MarketReportController as AdminMarketReportController;
 use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSettingsController;
 use App\Http\Controllers\Api\Admin\MonthlyRankingController as AdminMonthlyRankingController;
 use App\Http\Controllers\Api\Admin\PaymentController as AdminPaymentController;
@@ -441,6 +442,7 @@ Route::prefix('v1')
                 Route::delete('/guides/{guide:slug}', [AdminEventGuideController::class, 'destroy'])->name('guides.destroy');
 
                 Route::get('/locations', [AdminLocationController::class, 'index'])->name('locations.index');
+                Route::get('/locations/readiness', [AdminLocationController::class, 'readiness'])->name('locations.readiness');
                 Route::patch('/locations/{location:slug}', [AdminLocationController::class, 'update'])->name('locations.update');
             });
 
@@ -605,6 +607,9 @@ Route::prefix('v1')
             ->group(function () {
                 Route::get('/kpis', AdminKpiController::class)->name('kpis');
                 Route::get('/search-insights', AdminSearchInsightsController::class)->name('search-insights');
+                // Market report (WP-5.4).
+                Route::get('/market-report', [AdminMarketReportController::class, 'show'])->name('market-report');
+                Route::get('/market-report.csv', [AdminMarketReportController::class, 'csv'])->middleware('can:data.export')->name('market-report.csv');
             });
 
         Route::prefix('admin')->name('admin.')
