@@ -11,6 +11,7 @@ use App\Models\EventPlanMember;
 use App\Models\EventPlanTemplate;
 use App\Models\EventRequest;
 use App\Models\InquiryMessage;
+use App\Models\LeadDistribution;
 use App\Models\MediaAsset;
 use App\Models\PortfolioAlbum;
 use App\Models\PortfolioItem;
@@ -116,8 +117,7 @@ class PurgeOldPersonalData extends Command
         return SupplierInquiry::withTrashed()->whereNull('anonymized_at')
             ->where(fn (Builder $q) => $q->where('event_date', '<', $before->toDateString())
                 ->orWhere(fn (Builder $undated) => $undated->whereNull('event_date')->where('created_at', '<', $before->copy()->utc())))
-            ->whereNotIn('id', InquiryMessage::withTrashed()->select('supplier_inquiry_id')
-                ->whereIn('id', ContentReport::query()->select('inquiry_message_id')->whereNotNull('inquiry_message_id')->whereIn('status', self::OPEN_REPORT)));
+            ->whereNotIn('id', InquiryMessage::underReview('supplier_inquiry_id'));
     }
 
     private function eraseInquiry(SupplierInquiry $inquiry): bool
@@ -139,7 +139,8 @@ class PurgeOldPersonalData extends Command
         // A request that is still live waits for `event-requests:expire`, which also ends its leads and proposals.
         return EventRequest::withTrashed()->whereNotNull('customer_user_id')
             ->where('event_date', '<', LocalDate::now()->subMonthsNoOverflow(self::EVENT_MONTHS)->toDateString())
-            ->where(fn (Builder $q) => $q->whereNotIn('status', EventRequestStatus::LIVE)->orWhereNotNull('deleted_at'));
+            ->where(fn (Builder $q) => $q->whereNotIn('status', EventRequestStatus::LIVE)->orWhereNotNull('deleted_at'))
+            ->whereNotIn('id', LeadDistribution::query()->select('event_request_id')->whereIn('id', InquiryMessage::underReview('lead_distribution_id')));
     }
 
     private function eraseEventRequest(EventRequest $request): bool
@@ -150,6 +151,7 @@ class PurgeOldPersonalData extends Command
         $proposals = SupplierProposal::withTrashed()->where('event_request_id', $request->id);
         ProposalItem::query()->whereIn('supplier_proposal_id', $proposals->clone()->select('id'))->update(['description' => self::REMOVED]);
         $proposals->update(['title' => 'Proposal', 'summary' => null, 'exclusions' => null, 'terms_note' => null, 'decline_reason' => null]);
+        InquiryMessage::withTrashed()->whereIn('lead_distribution_id', $request->leadDistributions()->select('id'))->update(['sender_user_id' => null, 'body' => self::REMOVED]);
 
         return true;
     }

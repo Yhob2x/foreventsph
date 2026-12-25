@@ -173,6 +173,7 @@
 | BR-173 | Notifications and emails about leads follow the same visibility as the lead screen. | [R] (§8.5) | Service | 3 |
 | BR-174 | Admin access to lead and event-request details is for operations and moderation only and is audited. (§11.3) | [R] | Policy, Service | 3 |
 | BR-175 | A **suspended** business does not see customers' names, email addresses or mobile numbers in inquiries and leads, and contact details inside messages are masked. Access returns when it is reinstated. (Audit fix S-06, 2026-12-25) | [R] | Service (API Resources), tests | 1 |
+| BR-176 | **Messages on an offer.** From the first proposal a supplier sends for a request, that supplier and the customer can write to each other in one thread. Either side can write while the newest proposal is sent, viewed or accepted, or has expired while the request is still open; not after it was declined or withdrawn, and not when the business is suspended or the customer's account is not active. What was written stays readable. The supplier never sees who the customer is, and phone numbers and email addresses in the customer's messages are masked until the customer shares their contact with that supplier (BR-171). Text only. | [R] BR-171, §8.5; when a thread opens and closes is for owner review | Policy, Service, tests | 8 |
 
 ## 11. Proposals
 
@@ -340,6 +341,7 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.6.0 | 2026-12-25 | BR-176 messages on an offer (WP-8.3) |
 | 0.5.0 | 2026-12-25 | BR-162 to BR-168 open jobs (owner request, WP-8.1); BR-150 and BR-180 name applications |
 | 0.4.0 | 2026-12-25 | BR-366 to BR-372 full event packages (owner request, WP-8.2) |
 | 0.3.1 | 2026-12-25 | BR-031, BR-136, BR-153, BR-275 changed and BR-175 added (fixes from the independent audit) |

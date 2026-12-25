@@ -1230,7 +1230,7 @@ Columns: std, `event_request_id` FK→event_requests **CASCADE**, `supplier_cate
 
 #### `inquiry_messages`: Phase 2
 **Purpose.** A short text exchange within an inquiry (§9.3). It is not a general chat product.
-Columns: std, `ulid` UK, `supplier_inquiry_id` FK→supplier_inquiries **CASCADE**, `sender_user_id` FK→users **SET NULL** N, `sender_role VARCHAR(32)` (`customer`, `supplier`, `system`), `body TEXT` (≤ 2,000 characters, app), `read_at TIMESTAMP N`, `deleted_at`.
+Columns: std, `ulid` UK, `supplier_inquiry_id` FK→supplier_inquiries **CASCADE** N, `lead_distribution_id` FK→lead_distributions **CASCADE** N (WP-8.3; exactly one of the two is set), `sender_user_id` FK→users **SET NULL** N, `sender_role VARCHAR(32)` (`customer`, `supplier`, `system`), `body TEXT` (≤ 2,000 characters, app), `read_at TIMESTAMP N`, `deleted_at`.
 **Index** `(supplier_inquiry_id, created_at)`. **Constraints (app).** Text only, no attachments (MVP). Rate-limited. The sender must be a party to the inquiry (a guest inquiry has no customer messaging until it is linked to an account). **Soft delete: yes** (moderation).
 
 #### `lead_matches`: Phase 3

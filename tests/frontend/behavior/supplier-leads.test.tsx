@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import { ApiError } from '@/lib/api'
+import { listInquiryMessages } from '@/lib/inquiry-messages'
 import * as supplierApi from '@/lib/supplier/api'
 import { getPortfolio } from '@/lib/supplier/portfolio-api'
 import { createMe } from '../fixtures/me'
@@ -24,6 +25,8 @@ vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
   return { ...actual, getPortfolio: vi.fn(async () => []) }
 })
+
+vi.mock('@/lib/inquiry-messages', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/inquiry-messages')>()), listInquiryMessages: vi.fn() }))
 
 const auth = vi.mocked(authApi)
 const supplier = vi.mocked(supplierApi)
@@ -347,5 +350,27 @@ describe('supplier lead inbox', () => {
     const mine = screen.getByRole('region', { name: 'Your proposal' })
     expect(within(mine).getByText(/Proposal accepted/)).toBeInTheDocument()
     expect(within(mine).queryByRole('button', { name: 'Withdraw proposal' })).not.toBeInTheDocument()
+  })
+})
+
+describe('messages about an offer (WP-8.3)', () => {
+  it('marks a lead with a new message and opens the thread without the customer’s name', async () => {
+    const asked = { ...lead, status: 'responded' as const, thread: { total: 1, unread: 1, can_send: true } }
+    supplier.getLeads.mockResolvedValue({ data: [asked], meta })
+    supplier.getLead.mockResolvedValue(asked)
+    vi.mocked(listInquiryMessages).mockResolvedValue({ data: [{ id: 'm1', from: 'customer', body: 'Is the album included?', removed: false, created_at: null }], meta: { ...meta, can_send: true } })
+    renderRoute('/supplier/test-supplier/leads')
+    await userEvent.setup().click(await screen.findByRole('button', { name: /1 new message/ }))
+    const region = await screen.findByRole('region', { name: 'Messages with Customer' })
+    expect(within(region).getByText('Is the album included?')).toBeInTheDocument()
+    expect(listInquiryMessages).toHaveBeenCalledWith({ side: 'supplier', business: businessId, lead: lead.id }, 1)
+
+    // A message being written is not lost without asking.
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await userEvent.type(within(region).getByLabelText('Write a message'), 'Yes, it is')
+    await userEvent.click(screen.getByRole('button', { name: 'New' }))
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(within(region).getByLabelText('Write a message')).toHaveValue('Yes, it is')
+    ask.mockRestore()
   })
 })

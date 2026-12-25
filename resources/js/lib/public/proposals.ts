@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
+import { threadSummarySchema } from '@/lib/inquiry-thread-summary'
 
 /** Mirrors App\Http\Resources\MyProposalResource (WP-3.3, WP-3.4): the supplier as a public card only. */
 const proposalSchema = z.object({
@@ -15,6 +16,8 @@ const proposalSchema = z.object({
   supplier: z.object({ name: z.string(), slug: z.string(), listed: z.boolean().default(true), logo_url: z.string().nullable(), verified: z.boolean() }),
   /** From a supplier who applied, not one that was matched (WP-8.1). */
   applied: z.boolean().default(false),
+  /** Messages with this supplier about the request (WP-8.3). */
+  thread: threadSummarySchema.optional(),
   title: z.string(),
   summary: z.string().nullable(),
   exclusions: z.string().nullable(),

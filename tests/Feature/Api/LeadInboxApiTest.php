@@ -108,7 +108,7 @@ class LeadInboxApiTest extends TestCase
 
         $response = $this->actingAs($owner)->getJson($this->url($mine))->assertOk()->assertJsonPath('meta.total', 1);
         $lead = $response->json('data.0');
-        $this->assertSame(['id', 'status', 'applied', 'category', 'event_type', 'event_date', 'location', 'guest_count', 'budget_band', 'requested_services', 'notes', 'received_at', 'viewed_at', 'responded_at', 'declined_at', 'decline_reason', 'shared_contact', 'contact_hidden', 'proposal'], array_keys($lead));
+        $this->assertSame(['id', 'status', 'applied', 'category', 'event_type', 'event_date', 'location', 'guest_count', 'budget_band', 'requested_services', 'notes', 'received_at', 'viewed_at', 'responded_at', 'declined_at', 'decline_reason', 'shared_contact', 'contact_hidden', 'thread', 'proposal'], array_keys($lead));
         $this->assertNull($lead['shared_contact']);
         $this->assertSame('delivered', $lead['status']);
         $this->assertSame('Photography', $lead['category']);

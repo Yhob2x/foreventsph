@@ -14,7 +14,7 @@ import {
 import { manilaDate } from '@/lib/supplier/billing'
 import { getPortfolio, isPublicPhoto, itemName, portfolioKey, type PortfolioItem } from '@/lib/supplier/portfolio-api'
 import { lineCents, PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
-import { confirmDiscard, useReportUnsaved } from '@/lib/unsaved'
+import { confirmDiscard } from '@/lib/unsaved'
 
 type Item = ProposalInput['items'][number]
 
@@ -116,8 +116,7 @@ export function ProposalEditor({ businessId, lead, onSaved }: { businessId: stri
   const live = lead.status === 'delivered' || lead.status === 'viewed' || lead.status === 'responded'
   const writable = live && (!proposal || proposal.status === 'draft' || proposal.status === 'withdrawn' || proposal.status === 'expired')
   const dirty = editing && writable && JSON.stringify(form) !== JSON.stringify(start)
-  useReportUnsaved(dirty) // also while saving: a save that fails after closing would lose the text silently
-  useLeaveWarning(dirty)
+  useLeaveWarning(dirty) // also while saving: a save that fails after closing would lose the text silently
   const open = () => {
     const next = fromProposal(proposal)
     save.reset()

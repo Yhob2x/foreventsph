@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\InquiryMessageSender;
 use App\Enums\ProposalStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\AcceptProposalRequest;
 use App\Http\Requests\Api\DeclineProposalRequest;
 use App\Http\Requests\Api\ShareContactRequest;
+use App\Http\Requests\StoreInquiryMessageRequest;
 use App\Http\Resources\MyProposalResource;
+use App\Models\LeadDistribution;
 use App\Models\Supplier;
 use App\Models\SupplierProposal;
+use App\Services\Inquiries\InquiryMessageService;
 use App\Services\Proposals\ContactShareService;
 use App\Services\Proposals\ProposalService;
 use Illuminate\Http\JsonResponse;
@@ -47,6 +51,22 @@ class MyProposalController extends Controller
     public function show(Request $request, string $ulid): MyProposalResource
     {
         return MyProposalResource::make($this->proposals->open($request->user(), $ulid));
+    }
+
+    /** Messages with the supplier about the offer (WP-8.3), newest first. Shares no contact details. */
+    public function messages(Request $request, string $ulid, InquiryMessageService $messages): JsonResponse
+    {
+        return $messages->thread($this->lead($request, $ulid), InquiryMessageSender::Customer);
+    }
+
+    public function sendMessage(StoreInquiryMessageRequest $request, string $ulid, InquiryMessageService $messages): JsonResponse
+    {
+        return $messages->send($this->lead($request, $ulid), $request->user(), InquiryMessageSender::Customer, $request->validated('body'));
+    }
+
+    private function lead(Request $request, string $ulid): LeadDistribution
+    {
+        return $this->proposals->forCustomer($request->user())->where('ulid', $ulid)->firstOrFail()->lead;
     }
 
     public function decline(DeclineProposalRequest $request, string $ulid): MyProposalResource

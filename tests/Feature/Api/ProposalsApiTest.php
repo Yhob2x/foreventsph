@@ -200,7 +200,7 @@ class ProposalsApiTest extends TestCase
             ->assertJsonPath('data.0.status', 'sent')->assertJsonPath('data.0.total_amount', '15833.83')
             ->assertJsonPath('data.0.category.name', 'Photography')
             ->assertJsonPath('data.0.supplier', ['name' => 'Mine Studio', 'slug' => $this->mine->slug, 'listed' => true, 'logo_url' => null, 'verified' => true]);
-        $this->assertSame(['id', 'event_request_id', 'status', 'can_decline', 'can_accept', 'contact_shared_at', 'can_share_contact', 'category', 'supplier', 'applied', 'title', 'summary', 'exclusions', 'availability', 'photos', 'items', 'total_amount', 'currency', 'valid_until', 'terms_note', 'sent_at', 'viewed_at', 'accepted_at', 'declined_at', 'decline_reason'], array_keys($list->json('data.0')));
+        $this->assertSame(['id', 'event_request_id', 'status', 'can_decline', 'can_accept', 'contact_shared_at', 'can_share_contact', 'category', 'supplier', 'applied', 'thread', 'title', 'summary', 'exclusions', 'availability', 'photos', 'items', 'total_amount', 'currency', 'valid_until', 'terms_note', 'sent_at', 'viewed_at', 'accepted_at', 'declined_at', 'decline_reason'], array_keys($list->json('data.0')));
 
         // First open marks viewed, once.
         $this->getJson("/api/v1/me/proposals/{$draft->ulid}")->assertOk()->assertJsonPath('data.status', 'viewed');

@@ -19,4 +19,7 @@ enum ProposalStatus: string
 
     /** With the customer and still answerable: they may decline, the supplier may withdraw, validity may lapse. */
     public const PENDING = [self::Sent, self::Viewed];
+
+    /** An offer that still stands: waiting, or accepted. */
+    public const STANDING = [self::Sent, self::Viewed, self::Accepted];
 }

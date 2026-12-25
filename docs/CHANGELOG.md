@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Questions about an offer (WP-8.3)
+
+Customers and suppliers can ask each other questions about an offer before any contact details are shared, as the blueprint promised (§8.5).
+
+- **Customers:** an offer has **Ask a question**. The comparison of offers shows which ones have new messages.
+- **Suppliers:** a lead with a sent proposal has **Message the customer**, and the list of leads shows new messages.
+- **Private as before:** the supplier does not see the customer's name. Phone numbers and email addresses in the customer's messages stay hidden until the customer shares their contact with that supplier.
+- Messages stay open after an offer expires while the request is still open, so a question can lead to a new offer. They close when the offer is declined or withdrawn.
+- A message on an offer can be reported like any other message.
+- The customer now gets a notice when a supplier withdraws an offer and when an offer expires.
+- **Download my data** now has the offers received, their messages and the event plans the person takes part in.
+- One additive migration: `2026_12_26_120000_add_offer_messages`. Rule: BR-176.
+
 ## 2026-12-25 - Open jobs (WP-8.1)
 
 Owner request: suppliers can look for work themselves, not only wait for a match.

@@ -62,7 +62,7 @@ function ReportCard({ report, onDecide }: { report: AdminReport; onDecide: (deci
         {plan ? (
           <p className="break-words">Event plan · <Link href={adminEventPlanUrl(plan.id)} className="font-medium text-brand-strong underline">{plan.title}</Link> · Shared by {plan.creator_name}</p>
         ) : report.target.type === 'event_plan' ? <p>Event plan · Deleted</p> : <p>
-          {item ? (item.type === 'video_link' ? 'Video' : 'Photo') : message ? (message.from === 'supplier' ? 'Message from the supplier' : 'Message from a customer to') : 'Profile'}
+          {item ? (item.type === 'video_link' ? 'Video' : 'Photo') : message ? (message.from === 'supplier' ? 'Message from the supplier' : 'Message from a customer to') : report.target.type === 'inquiry_message' ? 'Message that no longer exists' : 'Profile'}
           {' · '}
           {!supplier ? 'Deleted supplier' : supplier.deleted ? <span className="font-medium">{supplier.name}</span> : <>
             <a href={`/suppliers/${supplier.slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{supplier.name}</a>

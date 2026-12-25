@@ -245,6 +245,8 @@ Route::prefix('v1')
             ->group(function () {
                 Route::get('/{ulid}', [MyProposalController::class, 'show'])->name('show');
                 Route::post('/{ulid}/decline', [MyProposalController::class, 'decline'])->name('decline');
+                Route::get('/{ulid}/messages', [MyProposalController::class, 'messages'])->name('messages.index');
+                Route::post('/{ulid}/messages', [MyProposalController::class, 'sendMessage'])->middleware('throttle:inquiry-messages')->name('messages.store');
                 Route::post('/{ulid}/accept', [MyProposalController::class, 'accept'])->name('accept');
             });
 
@@ -294,6 +296,8 @@ Route::prefix('v1')
                 // Lead inbox (WP-3.2): limited fields, no customer contact (§8.5).
                 Route::get('/{supplier:ulid}/leads', [LeadController::class, 'index'])->name('leads.index');
                 Route::get('/{supplier:ulid}/leads/{lead}', [LeadController::class, 'show'])->name('leads.show');
+                Route::get('/{supplier:ulid}/leads/{lead}/messages', [LeadController::class, 'messages'])->name('leads.messages.index');
+                Route::post('/{supplier:ulid}/leads/{lead}/messages', [LeadController::class, 'sendMessage'])->middleware('throttle:inquiry-messages')->name('leads.messages.store');
                 Route::post('/{supplier:ulid}/leads/{lead}/decline', [LeadController::class, 'decline'])->name('leads.decline');
                 // Proposal for a lead (WP-3.3): save draft, send, withdraw. Still no customer contact (BR-171).
                 Route::put('/{supplier:ulid}/leads/{lead}/proposal', [ProposalController::class, 'save'])->name('leads.proposal.save');

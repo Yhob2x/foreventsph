@@ -51,6 +51,8 @@ class MyProposalResource extends JsonResource
             ],
             // From a supplier who applied, not one matching picked (WP-8.1).
             'applied' => $this->lead?->source === LeadSource::Applied,
+            // Messages with this supplier about the request (WP-8.3).
+            'thread' => $this->lead?->threadSummary(),
             'title' => $this->title,
             'summary' => $this->summary,
             'exclusions' => $this->exclusions,

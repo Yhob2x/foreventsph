@@ -3,6 +3,7 @@
 namespace App\Services\Proposals;
 
 use App\Enums\EventRequestStatus;
+use App\Enums\InquiryMessageSender;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\LeadSource;
 use App\Enums\PortfolioItemType;
@@ -139,7 +140,7 @@ class ProposalService
     public function withdraw(Supplier $supplier, string $leadUlid, User $actor): void
     {
         DB::transaction(function () use ($supplier, $leadUlid, $actor) {
-            [, $lead] = $this->lock($supplier, $leadUlid);
+            [$request, $lead] = $this->lock($supplier, $leadUlid);
             $proposal = $this->current($lead);
             if ($proposal?->status === ProposalStatus::Accepted) { // BR-187, owner approved 2026-12-23
                 throw new ApiException(409, 'PROPOSAL_ACCEPTED', 'The customer accepted this proposal, so it can\'t be withdrawn.');
@@ -153,7 +154,16 @@ class ProposalService
                 $lead->forceFill(['status' => LeadDistributionStatus::Viewed, 'responded_at' => null])->save();
             }
             $this->audit->record('proposal.withdrawn', $actor, $proposal, changes: ['status' => ['before' => $before, 'after' => 'withdrawn']]);
+            $this->tellCustomer($request, $proposal, 'proposal.withdrawn', 'Proposal withdrawn', "{$supplier->name} withdrew their proposal");
         });
+    }
+
+    /** Only while the request is open: afterwards there is nothing left to decide. */
+    private function tellCustomer(?EventRequest $request, SupplierProposal $proposal, string $type, string $title, string $body): void
+    {
+        if ($request?->status->isLive()) {
+            InAppNotice::toUser(User::find($request->customer_user_id), $type, $title, $body.'.', "/account/proposals/{$proposal->ulid}");
+        }
     }
 
     /** Proposals the customer may see: sent at least once, supplier not deleted, own non-deleted request. @return Builder<SupplierProposal> */
@@ -170,7 +180,7 @@ class ProposalService
     /** What MyProposalResource shows; only photos that are public now. @return array<int|string, mixed> */
     public static function customerRelations(): array
     {
-        return ['items', 'eventRequest', 'supplier.logo', 'lead.category', 'portfolioItems' => fn ($q) => $q->publiclyVisible()->with(['mediaAsset', 'supplier'])];
+        return ['items', 'eventRequest', 'supplier.logo', 'lead' => fn ($q) => $q->with('category')->withThread(InquiryMessageSender::Customer), 'portfolioItems' => fn ($q) => $q->publiclyVisible()->with(['mediaAsset', 'supplier'])];
     }
 
     /** The customer's first open marks a sent proposal viewed. */
@@ -206,7 +216,7 @@ class ProposalService
             InAppNotice::toSupplier($proposal->supplier, 'proposal.declined', 'Proposal declined',
                 "A customer declined your proposal for {$category}.", 'leads', $proposal->lead ? ['lead' => $proposal->lead->ulid] : []);
 
-            return $proposal;
+            return $proposal->load(self::customerRelations()); // again: the messages are closed now
         });
     }
 
@@ -226,6 +236,9 @@ class ProposalService
                         $before = $locked->status->value;
                         $locked->forceFill(['status' => ProposalStatus::Expired, 'expired_at' => now()])->save();
                         $this->audit->record('proposal.expired', null, $locked, changes: ['status' => ['before' => $before, 'after' => 'expired']]);
+                        if ($locked->supplier !== null) {
+                            $this->tellCustomer($locked->eventRequest, $locked, 'proposal.expired', 'Proposal expired', "The proposal from {$locked->supplier->name} is past its valid-until date, so it can no longer be accepted");
+                        }
                         $expired++;
                     });
                 }

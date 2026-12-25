@@ -50,6 +50,7 @@ export function ProposalComparison({ proposals, consent, extra }: {
     ['Actions', (p) => (
       <div className="grid gap-2">
         <Link href={`/account/proposals/${p.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold underline">View proposal</Link>
+        {!!p.thread?.unread && <Link href={`/account/proposals/${p.id}`} className="w-fit rounded-full bg-brand-subtle px-3 py-1 text-xs font-semibold text-brand-strong">{p.thread.unread} new {p.thread.unread === 1 ? 'message' : 'messages'}</Link>}
         <ProposalActions proposal={p} onAction={open} />
         {extra?.(p)}
       </div>

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as eventRequests from '@/lib/public/event-requests'
+import * as messages from '@/lib/inquiry-messages'
 import * as proposals from '@/lib/public/proposals'
 import type { MyProposal } from '@/lib/public/proposals'
 import { createMe } from '../fixtures/me'
@@ -15,6 +16,8 @@ vi.mock('@/lib/public/proposals', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/public/proposals')>()),
   listMyProposals: vi.fn(), getMyProposal: vi.fn(), declineMyProposal: vi.fn(), acceptMyProposal: vi.fn(), shareMyContact: vi.fn(),
 }))
+
+vi.mock('@/lib/inquiry-messages', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/inquiry-messages')>()), listInquiryMessages: vi.fn(), sendInquiryMessage: vi.fn() }))
 
 const requestId = '01jrequest0000000000000001'
 const proposal: MyProposal = {
@@ -66,6 +69,43 @@ const rival: MyProposal = {
   title: 'Party package', total_amount: '12000.00', valid_until: '2027-01-20',
   items: [{ description: 'Photos', quantity: '1.00', unit_price: '12000.00', line_total: '12000.00' }, { description: 'Album', quantity: '2.00', unit_price: '0.00', line_total: '0.00' }],
 }
+
+describe('questions about an offer (WP-8.3)', () => {
+  const thread = { data: [], meta: { current_page: 1, last_page: 1, per_page: 30, total: 0, can_send: true } }
+
+  it('asks a question from the proposal and says that contact details stay hidden', async () => {
+    const user = userEvent.setup()
+    vi.mocked(proposals.getMyProposal).mockResolvedValue({ ...proposal, thread: { total: 0, unread: 0, can_send: true } })
+    vi.mocked(messages.listInquiryMessages).mockResolvedValue(thread)
+    vi.mocked(messages.sendInquiryMessage).mockResolvedValue({ id: 'm1', from: 'customer', body: 'Is the album included?', removed: false, created_at: null })
+    renderRoute(`/account/proposals/${proposal.id}`)
+    await user.click(await screen.findByRole('button', { name: 'Ask a question' }))
+    const region = await screen.findByRole('region', { name: 'Messages with Lens Studio' })
+    expect(within(region).getByText(/stay hidden until you share your contact/)).toBeInTheDocument()
+    await user.type(within(region).getByLabelText('Write a message'), 'Is the album included?')
+    await user.click(within(region).getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(messages.sendInquiryMessage).toHaveBeenCalledWith({ side: 'customer', proposal: proposal.id }, 'Is the album included?'))
+  })
+
+  it('has no messages on an offer that ended without any, and closes the box when the offer is over', async () => {
+    vi.mocked(proposals.getMyProposal).mockResolvedValue({ ...proposal, status: 'declined', can_decline: false, can_accept: false, thread: null })
+    const { unmount } = renderRoute(`/account/proposals/${proposal.id}`)
+    await screen.findByRole('heading', { name: proposal.title })
+    expect(screen.queryByRole('button', { name: /question|Messages/ })).not.toBeInTheDocument()
+    unmount()
+    vi.mocked(proposals.getMyProposal).mockResolvedValue({ ...proposal, status: 'declined', can_decline: false, can_accept: false, thread: { total: 1, unread: 0, can_send: false } })
+    vi.mocked(messages.listInquiryMessages).mockResolvedValue({ data: [{ id: 'm1', from: 'supplier', body: 'Hello', removed: false, created_at: null }], meta: { ...thread.meta, total: 1, can_send: false } })
+    renderRoute(`/account/proposals/${proposal.id}`)
+    expect(await screen.findByText('This offer no longer takes messages.')).toBeInTheDocument()
+  })
+
+  it('shows new messages next to the offer in the comparison', async () => {
+    eventRequestPage()
+    vi.mocked(proposals.listMyProposals).mockResolvedValue([{ ...proposal, thread: { total: 3, unread: 2, can_send: true } }])
+    renderRoute('/account/event-requests')
+    expect(await screen.findByRole('link', { name: '2 new messages' })).toHaveAttribute('href', `/account/proposals/${proposal.id}`)
+  })
+})
 
 describe('customer proposals (WP-3.3, WP-3.4)', () => {
   it('compares proposals side by side per service: one column each, rows supplier, total, inclusions, validity, actions', async () => {

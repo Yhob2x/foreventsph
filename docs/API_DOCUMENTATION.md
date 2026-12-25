@@ -753,6 +753,24 @@ Customer routes: `auth:sanctum`, `active`, `role:customer`, own event requests o
 - `SupplierProposal` adds `accepted_at`; `POST …/proposal/withdraw` on an accepted proposal is `409 PROPOSAL_ACCEPTED` (BR-187, owner approved 2026-12-23). `proposals:expire` never touches accepted proposals.
 - `/me/export` adds `contact_shares [{ event_request_id, supplier, reason, shared_at, consent_version }]`.
 
+### 5.16d-1 Messages on an offer — implemented (WP-8.3, BR-176)
+
+The inquiry messages of §5.12a, about a proposal: the same message object, paging, limits, text-only rule, read marks and reports (`target_type: inquiry_message`). One thread per supplier and event request; a new proposal continues it.
+
+| Method | Path | Access | Success | Errors |
+|---|---|---|---|---|
+| GET | `/me/proposals/{ulid}/messages` | the customer of the request | `200` list + `meta` | `401`, `404` |
+| POST | `/me/proposals/{ulid}/messages` | the customer, `throttle:inquiry-messages` | `201` message | `404`, `409 INQUIRY_MESSAGES_CLOSED`, `422`, `429` |
+| GET | `/supplier/businesses/{supplier}/leads/{lead}/messages` | accepted members | `200` list + `meta` | `401`, `403`, `404` |
+| POST | `/supplier/businesses/{supplier}/leads/{lead}/messages` | accepted members who can edit the business, `throttle:inquiry-messages` | `201` message | as above, `409`, `422`, `429` |
+
+- `can_send` is true while the newest sent proposal is `sent`, `viewed` or `accepted`, or `expired` while the request is live; the business is not suspended or deleted and the customer's account is active.
+- Phone numbers and email addresses in the customer's messages are masked for the supplier until the contact is shared on that lead (again after the customer leaves, like `shared_contact`), and always while the business is suspended (BR-175).
+- `MyProposal` and `Lead` add `thread`: `null`, or `{ total, unread, can_send }`.
+- Notices: `offer.message` to the other side (without the text, one until the thread is opened); `proposal.withdrawn` and `proposal.expired` to the customer while the request is live.
+- `/me/export`: each entry of `event_requests` adds `offers [{ supplier, service, proposals [{ title, summary, total, status, sent_at }], messages }]`; new `joined_plans [{ title, role }]` for plans owned by someone else.
+- A thread is deleted with its request; `retention:purge` erases its texts with the request, unless a report on a message is still open.
+
 ### 5.16e Analytics, Most viewed and KPI report — implemented (WP-3.5)
 
 - **Most viewed (BR-096/BR-271).** `GET /suppliers`, `/categories/{slug}/suppliers` and `/locations/{slug}/suppliers` accept `sort=most_viewed`: `suppliers.views_30d` descending, then id. `views_30d` is the sum of `supplier_daily_stats.profile_views` minus `featured_views` over the trailing 30 days (Asia/Manila), refreshed nightly by `php artisan suppliers:refresh-views` (scheduled 00:15 Asia/Manila, `withoutOverlapping`). The default order (`relevance`) is unchanged except for the response-rate step below. `views_30d`, `response_rate` and `response_sample` are never returned publicly.

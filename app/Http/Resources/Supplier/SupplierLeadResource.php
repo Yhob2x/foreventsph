@@ -3,7 +3,6 @@
 namespace App\Http\Resources\Supplier;
 
 use App\Enums\LeadSource;
-use App\Enums\UserStatus;
 use App\Models\LeadDistribution;
 use App\Models\SupplierCategory;
 use App\Support\Privacy\ContactMask;
@@ -54,6 +53,8 @@ class SupplierLeadResource extends JsonResource
             'decline_reason' => $this->decline_reason?->value,
             'shared_contact' => $this->sharedContact(),
             'contact_hidden' => $this->supplier->hidesCustomerContact(),
+            // Messages with the customer about the offer (WP-8.3).
+            'thread' => $this->threadSummary(),
             // The newest proposal for this lead, if any (WP-3.3).
             'proposal' => $this->whenLoaded('latestProposal', fn () => $this->latestProposal === null ? null : new SupplierProposalResource($this->latestProposal)),
         ];
@@ -62,10 +63,10 @@ class SupplierLeadResource extends JsonResource
     /** @return array{name: string, email: string, mobile: ?string, shared_at: string, shared_via: string}|null */
     private function sharedContact(): ?array
     {
-        $customer = $this->contact_shared_at === null || $this->supplier->hidesCustomerContact() ? null : $this->eventRequest->customer;
-        if ($customer === null || $customer->status !== UserStatus::Active || $customer->deletion_requested_at !== null) {
+        if (! $this->showsContact() || $this->supplier->hidesCustomerContact()) {
             return null;
         }
+        $customer = $this->eventRequest->customer;
 
         return [
             'name' => $customer->name,

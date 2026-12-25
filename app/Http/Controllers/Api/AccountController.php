@@ -12,12 +12,14 @@ use App\Http\Requests\Api\Account\UpdateAccountRequest;
 use App\Http\Resources\MeResource;
 use App\Models\ContentReport;
 use App\Models\EventPlan;
+use App\Models\EventPlanMember;
 use App\Models\EventRequest;
 use App\Models\InquiryMessage;
 use App\Models\LeadDistribution;
 use App\Models\ModerationAction;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
+use App\Models\SupplierProposal;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Services\Moderation\ModerationActionService;
@@ -113,17 +115,12 @@ class AccountController extends Controller
                     'message' => $inquiry->message,
                     'status' => $inquiry->is_spam_flagged ? InquiryStatus::New->value : $inquiry->status?->value,
                     'sent_at' => $inquiry->created_at?->toIso8601String(),
-                    'messages' => $inquiry->messages->map(fn (InquiryMessage $message) => [
-                        'id' => $message->ulid,
-                        'from' => $message->sender_role->value,
-                        // A removed message keeps its text here only for the person who wrote it.
-                        'body' => $message->trashed() && $message->sender_user_id !== $user->id ? null : $message->body,
-                        'removed' => $message->trashed(),
-                        'sent_at' => $message->created_at?->toIso8601String(),
-                    ])->values()->all(),
+                    'messages' => $inquiry->messages->map(fn (InquiryMessage $message) => $this->exportedMessage($message, $user))->values()->all(),
                 ])->values()->all(),
             // Event requests (WP-2.5): what the customer entered, the consent time and the status.
-            'event_requests' => $user->eventRequests()->with(['eventType', 'location', 'categories'])
+            'event_requests' => $user->eventRequests()->with(['eventType', 'location', 'categories', 'leadDistributions' => fn ($q) => $q->withOffer()->orderBy('id')->with([
+                'category', 'supplier' => fn ($s) => $s->withTrashed(), 'proposals' => fn ($p) => $p->whereNotNull('sent_at')->orderBy('id'), 'messages' => fn ($m) => $m->withTrashed()->orderBy('created_at')->orderBy('id'),
+            ])])
                 ->orderByDesc('created_at')->orderByDesc('id')->get()
                 ->map(fn (EventRequest $eventRequest) => [
                     'id' => $eventRequest->ulid,
@@ -140,7 +137,17 @@ class AccountController extends Controller
                     'open_to_applications' => $eventRequest->open_to_applications,
                     'applications_consent_given_at' => $eventRequest->applications_consent_given_at?->toIso8601String(),
                     'submitted_at' => $eventRequest->created_at?->toIso8601String(),
+                    // What suppliers offered, and the messages of both sides (WP-8.3).
+                    'offers' => $eventRequest->leadDistributions->map(fn (LeadDistribution $lead) => [
+                        'supplier' => $lead->supplier?->name,
+                        'service' => $lead->category?->name,
+                        'proposals' => $lead->proposals->map(fn (SupplierProposal $proposal) => ['title' => $proposal->title, 'summary' => $proposal->summary, 'total' => $proposal->total_amount, 'status' => $proposal->status->value, 'sent_at' => $proposal->sent_at->toIso8601String()])->all(),
+                        'messages' => $lead->messages->map(fn (InquiryMessage $message) => $this->exportedMessage($message, $user))->all(),
+                    ])->values()->all(),
                 ])->values()->all(),
+            // Plans of other people the user takes part in: by name only.
+            'joined_plans' => EventPlanMember::query()->where('user_id', $user->id)->whereHas('plan', fn ($q) => $q->where('owner_user_id', '!=', $user->id))->with('plan')->get()
+                ->map(fn (EventPlanMember $member) => ['title' => $member->plan->title, 'role' => $member->role->value])->all(),
             // Event plans the user owns (WP-6.1), with everything written in them; other people by name only.
             'event_plans' => $user->eventPlans()->with(['eventType', 'location', 'members.user', 'tasks', 'budgetItems', 'milestones', 'runSheetItems', 'payments', 'guests', 'documents', 'planSuppliers.supplier', 'inspirations.portfolioItem' => fn ($q) => $q->withTrashed(), 'template'])
                 ->orderByDesc('id')->get()->map(fn (EventPlan $plan) => [
@@ -234,6 +241,19 @@ class AccountController extends Controller
 
         return response()->json(['data' => $data])
             ->header('Content-Disposition', 'attachment; filename="foreventsph-my-data.json"');
+    }
+
+    /** @return array<string, mixed> */
+    private function exportedMessage(InquiryMessage $message, User $user): array
+    {
+        return [
+            'id' => $message->ulid,
+            'from' => $message->sender_role->value,
+            // A removed message keeps its text here only for the person who wrote it.
+            'body' => $message->trashed() && $message->sender_user_id !== $user->id ? null : $message->body,
+            'removed' => $message->trashed(),
+            'sent_at' => $message->created_at?->toIso8601String(),
+        ];
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Services\Leads;
 
+use App\Enums\InquiryMessageSender;
 use App\Enums\LeadDeclineReason;
 use App\Enums\LeadDistributionStatus;
 use App\Exceptions\ApiException;
@@ -26,6 +27,7 @@ class LeadInboxService
     {
         return LeadDistribution::query()->where('supplier_id', $supplier->id)
             ->whereHas('eventRequest')
+            ->withThread(InquiryMessageSender::Supplier)
             ->with(['supplier', 'category', 'latestProposal.items', 'latestProposal.portfolioItems' => fn ($q) => $q->publicWork(), 'eventRequest' => fn ($q) => $q->with(['eventType', 'location', 'categories', 'customer.profile'])]);
     }
 

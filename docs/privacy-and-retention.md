@@ -18,7 +18,7 @@ Transparency, legitimate purpose, proportionality (collect only what is needed),
 | Event plans (WP-6.1): titles, dates, budgets, notes, email addresses of invited people | Planning an event, alone or together | While the account exists. A deleted plan and an invite nobody used: 30 days, then erased. With the account: erased 30 days after the deletion request, published versions included; copies other people made stay without the creator's name |
 | Guest lists in event plans (WP-6.4): names, group, seats, reply, food needs, table, notes. Guests are other people who have no account here | Planning an event | As long as the plan. **Open (OD-11):** whether to erase them some time after the event. The form asks for no phone numbers or emails, and an import leaves those columns out |
 | Documents in event plans (WP-6.5): quotations, contracts, receipts | Planning an event | As long as the plan; the file is erased with it. **Open (OD-11):** as above. The page asks people not to upload IDs |
-| Event details: inquiries (guests' too), their messages, event requests | Matching, proposals | 12 months after the event date (an inquiry without a date: after it was sent), then anonymized |
+| Event details: inquiries (guests' too), event requests, and the messages on inquiries and offers | Matching, proposals | 12 months after the event date (an inquiry without a date: after it was sent), then anonymized |
 | Deleted business: contact details, texts, services, packages, photo files | Public profile | 30 days after the deletion. The name and payment records stay |
 | Supplier owner contact | Account, verification, billing | Account lifetime; billing records per BIR requirements |
 | Verification evidence (proof of business activity) | Verification | Deleted 90 days after the decision unless disputed |
@@ -42,7 +42,7 @@ Jobs run daily once hosting has a scheduler. The periods are constants in the cl
 | Job | What it erases |
 |---|---|
 | `retention:purge` (`PurgeOldPersonalData`, O-09) | Inquiries, messages and event requests 12 months after the event: names, contact details, texts, the link to the account and the hashed IP address. Texts and item descriptions of the proposals sent for them. Contact details, texts, services, packages, promo designs, team invites, verification notes and photo files of businesses deleted 30 days ago. Session rows of erased accounts. |
-| `account:purge-deleted` | Accounts 30 days after the deletion request |
+| `account:purge-deleted` | Accounts 30 days after the deletion request. An account with an open report on a message about an offer waits until the report is decided |
 | `verification:evidence-purge` | Verification evidence 90 days after the decision, unless disputed |
 | `model:prune` | View de-duplication rows, search logs, old notifications and daily statistics |
 

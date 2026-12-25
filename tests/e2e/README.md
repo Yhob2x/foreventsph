@@ -15,5 +15,5 @@ Run from the repository root: `npm run build` (skip it while `npm run dev` runs)
 - `collaborators.pw.ts` covers E2E-17 (WP-2.17 event collaborators) with a crediting business per project (`crediter-*`, `collab-{project}`) and Rival Studio as the credited supplier.
 - `event-planner.pw.ts` covers E2E-19 (WP-6.1) with a `planner-*`, `helper-*` and `copier-*` customer per project.
 - `event-organizer.pw.ts` covers E2E-20 (WP-6.2 to 6.7) and E2E-21 (WP-8.2 full event packages) with an `organizer-*` business and a `client-*` customer per project.
-- `open-jobs.pw.ts` covers E2E-22 (WP-8.1) with a verified `jobs-{project}` business (transportation) that matching skips because of its price, and its `applicant-*` member.
+- `open-jobs.pw.ts` covers E2E-22 (WP-8.1, and a question and answer on the offer, WP-8.3) with a verified `jobs-{project}` business (transportation) that matching skips because of its price, and its `applicant-*` member.
 - Add new flows to the existing spec files (`<flow>.pw.ts`); do not add one script per work package.

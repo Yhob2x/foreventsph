@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers\Api\Supplier;
 
+use App\Enums\InquiryMessageSender;
 use App\Enums\LeadDeclineReason;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreInquiryMessageRequest;
 use App\Http\Requests\Supplier\DeclineLeadRequest;
 use App\Http\Resources\Supplier\SupplierLeadResource;
 use App\Models\PlatformSetting;
 use App\Models\Supplier;
+use App\Services\Inquiries\InquiryMessageService;
 use App\Services\Leads\LeadInboxService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,6 +58,21 @@ class LeadController extends Controller
         $opened = Gate::allows('update', $supplier) ? $this->leads->open($supplier, $lead) : $this->leads->find($supplier, $lead);
 
         return response()->json(['data' => new SupplierLeadResource($opened)]);
+    }
+
+    /** Messages with the customer about the offer (WP-8.3), newest first. */
+    public function messages(Supplier $supplier, string $lead, InquiryMessageService $messages): JsonResponse
+    {
+        Gate::authorize('view', $supplier);
+
+        return $messages->thread($this->leads->find($supplier, $lead), InquiryMessageSender::Supplier);
+    }
+
+    public function sendMessage(StoreInquiryMessageRequest $request, Supplier $supplier, string $lead, InquiryMessageService $messages): JsonResponse
+    {
+        Gate::authorize('update', $supplier);
+
+        return $messages->send($this->leads->find($supplier, $lead), $request->user(), InquiryMessageSender::Supplier, $request->validated('body'));
     }
 
     public function decline(DeclineLeadRequest $request, Supplier $supplier, string $lead): JsonResponse

@@ -11,11 +11,13 @@ use App\Models\EventPlanMember;
 use App\Models\EventPlanTask;
 use App\Models\EventRequest;
 use App\Models\InquiryMessage;
+use App\Models\LeadDistribution;
 use App\Models\ModerationAction;
 use App\Models\PortfolioItem;
 use App\Models\SupplierInquiry;
 use App\Models\SupplierInvite;
 use App\Models\User;
+use App\Services\Moderation\ContentReportService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +40,9 @@ class PurgeDeletedAccounts extends Command
             ->where('status', UserStatus::Deactivated)
             ->whereNotNull('deletion_requested_at')
             ->where('deletion_requested_at', '<=', now()->subDays(30))
+            // The messages on offers go with the account, so an open report on one is decided first (WP-8.3).
+            ->whereNotIn('id', EventRequest::withTrashed()->select('customer_user_id')->whereNotNull('customer_user_id')
+                ->whereIn('id', LeadDistribution::query()->select('event_request_id')->whereIn('id', InquiryMessage::underReview('lead_distribution_id'))))
             ->orderBy('id')
             ->chunkById(50, function ($users) use (&$purged, $audit): void {
                 foreach ($users as $user) {
@@ -56,6 +61,10 @@ class PurgeDeletedAccounts extends Command
                         // Event requests go with the account (BR-291), and with them their leads, proposals and every
                         // contact share (WP-3.4), so no supplier can see this customer's contact afterwards.
                         // Requests of live accounts: `retention:purge`, 12 months after the event.
+                        // Decided reports on their messages stay for moderation history, without the message.
+                        $leads = LeadDistribution::query()->select('id')->whereIn('event_request_id', EventRequest::withTrashed()->select('id')->where('customer_user_id', $user->id));
+                        ContentReport::query()->whereNotIn('status', ContentReportService::UNRESOLVED)
+                            ->whereIn('inquiry_message_id', InquiryMessage::withTrashed()->select('id')->whereIn('lead_distribution_id', $leads))->update(['inquiry_message_id' => null]);
                         EventRequest::withTrashed()->where('customer_user_id', $user->id)->forceDelete();
                         // Event plans go with the account, published versions included (WP-6.1). Copies other people made are
                         // theirs and stay, without this person's name or the title they gave the original.

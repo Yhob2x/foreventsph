@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
+import { InquiryThread } from '@/components/inquiry-thread'
 import { NOT_A_BOOKING } from '@/components/public/contact-consent-dialog'
 import { ProposalActions } from '@/components/public/proposal-comparison'
 import { AVAILABILITY_LABEL, MY_PROPOSAL_STATUS } from '@/components/public/proposal-status'
@@ -14,6 +15,7 @@ import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { peso } from '@/lib/format/price'
+import { threadKey } from '@/lib/inquiry-messages'
 import { declineMyProposal, getMyProposal, myProposalKey, myProposalsKey } from '@/lib/public/proposals'
 
 const formatDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
@@ -35,6 +37,7 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
     onSuccess: (updated) => {
       setDeclining(false)
       client.setQueryData(myProposalKey(id), updated)
+      void client.invalidateQueries({ queryKey: threadKey({ side: 'customer', proposal: id }) }) // it takes no more messages
       return client.invalidateQueries({ queryKey: myProposalsKey(updated.event_request_id) })
     },
   })
@@ -142,6 +145,10 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
         )}
       </div>
       {contact.dialog}
+      {p.thread && (
+        <InquiryThread thread={{ side: 'customer', proposal: p.id }} summary={p.thread} otherName={p.supplier.name} defaultOpen={p.thread.total > 0} startLabel="Ask a question"
+          note={p.contact_shared_at ? undefined : `${p.supplier.name} does not see your name. Phone numbers and email addresses you write here stay hidden until you share your contact.`} />
+      )}
 
       <Dialog open={declining} onOpenChange={setDeclining}>
         <DialogContent>

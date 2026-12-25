@@ -125,12 +125,10 @@ class OpenJobService
         if ($proposals()->where('status', ProposalStatus::Accepted)->whereHas('supplier')->exists()) {
             throw new ApiException(409, 'APPLICATIONS_CLOSED', 'The customer already accepted an offer for this service.');
         }
-        if ($proposals()->whereIn('status', self::TAKING)->whereHas('supplier', fn (Builder $q) => $q->where('status', '!=', SupplierStatus::Suspended))->whereHas('lead', fn (Builder $q) => $q->where('source', LeadSource::Applied))->count() >= self::PLACES) {
+        if ($proposals()->whereIn('status', ProposalStatus::STANDING)->whereHas('supplier', fn (Builder $q) => $q->where('status', '!=', SupplierStatus::Suspended))->whereHas('lead', fn (Builder $q) => $q->where('source', LeadSource::Applied))->count() >= self::PLACES) {
             throw new ApiException(409, 'APPLICATIONS_FULL', 'All '.self::PLACES.' places for this service are taken. A place can become free again, so you can try later.');
         }
     }
-
-    private const TAKING = [ProposalStatus::Sent, ProposalStatus::Viewed, ProposalStatus::Accepted];
 
     /**
      * Live requests that ever allowed applications, for the services this business offers, after matching ran, and not
@@ -156,7 +154,7 @@ class OpenJobService
     /** Offers applicants hold for the service of the outer row; also what the list shows as places taken. A closed or suspended business holds none. */
     public function applicants(): \Illuminate\Database\Query\Builder
     {
-        return $this->proposals()->selectRaw('COUNT(*)')->where('l.source', LeadSource::Applied)->whereIn('p.status', self::TAKING)
+        return $this->proposals()->selectRaw('COUNT(*)')->where('l.source', LeadSource::Applied)->whereIn('p.status', ProposalStatus::STANDING)
             ->whereNull('b.deleted_at')->where('b.status', '!=', SupplierStatus::Suspended);
     }
 

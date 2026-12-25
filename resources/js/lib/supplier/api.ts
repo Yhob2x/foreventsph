@@ -171,6 +171,8 @@ const leadSchema = z.object({
   /** The business is suspended, so `shared_contact` stays empty even after the customer shared it. */
   contact_hidden: z.boolean().optional(),
   proposal: proposalSchema.nullable(),
+  /** Messages with the customer about the offer (WP-8.3); null before the first offer. */
+  thread: threadSummarySchema.optional(),
 })
 const leadPageSchema = z.object({ data: z.array(leadSchema), meta: inquiryPageSchema.shape.meta.extend({ needs_verification: z.boolean().optional() }) })
 

@@ -4,7 +4,7 @@ import { signIn, stubExternal, test } from './support/browser'
 test.use({ actionTimeout: 10_000 })
 
 // WP-8.1: a customer lets other suppliers apply; one that matching did not pick finds the job and wins it.
-test('E2E-22 (WP-8.1) open jobs: allow applications, find the job, apply with a proposal, accept', async ({ page }) => {
+test('E2E-22 (WP-8.1) open jobs: allow applications, find the job, apply with a proposal, question and answer, accept', async ({ page }) => {
   test.setTimeout(90_000)
   const project = test.info().project.name
   const business = `Sample Rides ${project}`
@@ -62,6 +62,29 @@ test('E2E-22 (WP-8.1) open jobs: allow applications, find the job, apply with a 
   await expect(page.getByText('1 supplier applied')).toBeVisible()
   await expect(page.getByText('Applied to your request')).toBeVisible()
   await fits()
+  // WP-8.3: a question about the offer, before any contact details are shared.
+  await page.getByRole('link', { name: 'View proposal' }).click()
+  await page.getByRole('button', { name: 'Ask a question' }).click()
+  await page.getByLabel('Write a message').fill('Is fuel included? You can text 0917 555 0123')
+  await page.getByRole('button', { name: 'Send message' }).click()
+  await expect(page.getByRole('region', { name: `Messages with ${business}` }).getByText(/Is fuel included/)).toBeVisible()
+  await fits()
+
+  await signIn(page, 'applicant')
+  await page.goto(`/supplier/jobs-${project}/leads`)
+  await page.getByRole('button', { name: /1 new message/ }).click()
+  const thread = page.getByRole('region', { name: 'Messages with Customer' })
+  await expect(thread.getByText('Is fuel included? You can text [contact removed]')).toBeVisible()
+  await thread.getByLabel('Write a message').fill('Yes, fuel is included.')
+  await thread.getByRole('button', { name: 'Send message' }).click()
+  await expect(thread.getByText('Yes, fuel is included.')).toBeVisible()
+  await fits()
+
+  await signIn(page, 'client')
+  await page.goto('/account/event-requests')
+  await page.getByRole('link', { name: '1 new message' }).click()
+  await expect(page.getByText('Yes, fuel is included.')).toBeVisible()
+  await page.goto('/account/event-requests')
   await page.getByRole('button', { name: 'Stop applications' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Stop applications' }).click()
   await expect(page.getByRole('button', { name: 'Stop applications' })).toHaveCount(0)

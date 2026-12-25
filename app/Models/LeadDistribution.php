@@ -4,9 +4,13 @@ namespace App\Models;
 
 use App\Enums\ContactShareReason;
 use App\Enums\EventRequestStatus;
+use App\Enums\InquiryMessageSender;
 use App\Enums\LeadDeclineReason;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\LeadSource;
+use App\Enums\ProposalStatus;
+use App\Enums\SupplierStatus;
+use App\Enums\UserStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -97,5 +101,55 @@ class LeadDistribution extends Model
     public function latestProposal(): HasOne
     {
         return $this->hasOne(SupplierProposal::class)->latestOfMany();
+    }
+
+    /** The newest proposal the customer was sent; a later draft does not count. @return HasOne<SupplierProposal, $this> */
+    public function latestOffer(): HasOne
+    {
+        return $this->hasOne(SupplierProposal::class)->ofMany(['id' => 'max'], fn (Builder $q) => $q->whereNotNull('sent_at'));
+    }
+
+    /** Whether the supplier may see the customer's contact details: they were shared, and the customer did not leave since. */
+    public function showsContact(): bool
+    {
+        $customer = $this->contact_shared_at === null ? null : $this->eventRequest?->customer;
+
+        return $customer !== null && $customer->status === UserStatus::Active && $customer->deletion_requested_at === null;
+    }
+
+    /** Messages about the supplier's offers for this request (WP-8.3). @return HasMany<InquiryMessage, $this> */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(InquiryMessage::class);
+    }
+
+    /**
+     * Whether either side may still write: while the newest offer stands, or only its date passed and the request is still
+     * open (a question can lead to a new offer). Not after it was declined or withdrawn, nor when one side is gone.
+     */
+    public function acceptsMessages(): bool
+    {
+        $offer = $this->latestOffer?->status;
+
+        return (in_array($offer, ProposalStatus::STANDING, true) || ($offer === ProposalStatus::Expired && $this->eventRequest?->status->isLive()))
+            && $this->eventRequest?->customer?->status === UserStatus::Active
+            && $this->supplier !== null && $this->supplier->status !== SupplierStatus::Suspended;
+    }
+
+    /** Loads what threadSummary() needs, counting unread messages for the side that reads the list. */
+    public function scopeWithThread(Builder $query, InquiryMessageSender $reader): void
+    {
+        $query->with(['latestOffer', 'supplier', 'eventRequest.customer'])->withCount([
+            'messages as thread_total',
+            'messages as thread_unread' => fn (Builder $q) => $q->where('sender_role', $reader->other())->whereNull('read_at'),
+        ]);
+    }
+
+    /** @return array{total: int, unread: int, can_send: bool}|null null before the first offer, and when nobody wrote and nobody can */
+    public function threadSummary(): ?array
+    {
+        $open = $this->acceptsMessages();
+
+        return $open || $this->thread_total > 0 ? ['total' => $this->thread_total, 'unread' => $this->thread_unread, 'can_send' => $open] : null;
     }
 }

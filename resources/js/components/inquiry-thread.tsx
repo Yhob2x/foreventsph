@@ -6,17 +6,17 @@ import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toApiError } from '@/lib/api'
-import { listInquiryMessages, MESSAGE_MAX_LENGTH, sendInquiryMessage, threadKey, threadListKey, type InquiryMessage, type ThreadRef } from '@/lib/inquiry-messages'
+import { listInquiryMessages, MESSAGE_MAX_LENGTH, sendInquiryMessage, threadKey, threadListKeys, type InquiryMessage, type ThreadRef } from '@/lib/inquiry-messages'
 import type { ThreadSummary } from '@/lib/inquiry-thread-summary'
 import { cn } from '@/lib/utils'
 
 const formatWhen = (value: string | null) =>
   value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : ''
 
-type Props = { thread: ThreadRef; summary: NonNullable<ThreadSummary>; /** Who is on the other side. */ otherName: string; defaultOpen?: boolean }
+type Props = { thread: ThreadRef; summary: NonNullable<ThreadSummary>; /** Who is on the other side. */ otherName: string; defaultOpen?: boolean; /** The button while nobody wrote yet. */ startLabel?: string; /** Shown above the box to write in. */ note?: string }
 
-/** Messages inside one inquiry (WP-2.6), the same for the customer and the supplier. Loads only when opened. */
-export function InquiryThread({ thread, summary, otherName, defaultOpen = false }: Props) {
+/** Messages inside one inquiry (WP-2.6) or about one offer (WP-8.3), the same for the customer and the supplier. Loads only when opened. */
+export function InquiryThread({ thread, summary, otherName, defaultOpen = false, startLabel = 'Messages', note }: Props) {
   const [open, setOpen] = useState(defaultOpen)
   // Once opened it stays in the page while hidden, so a message being written is kept.
   const [opened, setOpened] = useState(defaultOpen)
@@ -32,10 +32,10 @@ export function InquiryThread({ thread, summary, otherName, defaultOpen = false 
   return (
     <div className="mt-4">
       <Button type="button" variant="outline" className="h-11 px-4" aria-expanded={open} aria-controls={id} onClick={toggle}>
-        {open ? 'Hide messages' : summary.total > 0 ? `Messages (${summary.total})` : 'Messages'}
+        {open ? 'Hide messages' : summary.total > 0 ? `Messages (${summary.total})` : startLabel}
         {!open && summary.unread > 0 && <span className="ml-2 rounded-full bg-brand-subtle px-2 text-xs font-semibold text-brand-strong">{summary.unread} new</span>}
       </Button>
-      <div id={id} hidden={!open}>{opened && <OpenThread thread={thread} shown={open} unread={summary.unread} otherName={otherName} />}</div>
+      <div id={id} hidden={!open}>{opened && <OpenThread thread={thread} shown={open} unread={summary.unread} otherName={otherName} note={note} />}</div>
     </div>
   )
 }
@@ -46,18 +46,19 @@ function NewMessageNotice({ latest, otherName }: { latest?: InquiryMessage; othe
   return <p role="status" className="sr-only">{latest && latest.id !== first ? `New message from ${otherName}, ${formatWhen(latest.created_at)}` : ''}</p>
 }
 
-function OpenThread({ thread, shown, unread, otherName }: { thread: ThreadRef; /** False while hidden. */ shown: boolean; unread: number; otherName: string }) {
+function OpenThread({ thread, shown, unread, otherName, note }: { note?: string; thread: ThreadRef; /** False while hidden. */ shown: boolean; unread: number; otherName: string }) {
   const client = useQueryClient()
   const hintId = useId()
   const [body, setBody] = useState('')
   useLeaveWarning(body.trim() !== '')
   const [reporting, setReporting] = useState<InquiryMessage | null>(null)
+  const refreshLists = () => Promise.all(threadListKeys(thread).map((queryKey) => client.invalidateQueries({ queryKey })))
   const query = useInfiniteQuery({
     queryKey: threadKey(thread),
     queryFn: async ({ pageParam }) => {
       const page = await listInquiryMessages(thread, pageParam)
       // Loading marked them read, so the list's "new" count is out of date.
-      if (unread > 0) void client.invalidateQueries({ queryKey: threadListKey(thread) })
+      if (unread > 0) void refreshLists()
       return page
     },
     initialPageParam: 1,
@@ -67,7 +68,7 @@ function OpenThread({ thread, shown, unread, otherName }: { thread: ThreadRef; /
   })
   const refresh = () => Promise.all([
     client.invalidateQueries({ queryKey: threadKey(thread) }),
-    client.invalidateQueries({ queryKey: threadListKey(thread) }),
+    refreshLists(),
   ])
   const send = useMutation({
     mutationFn: () => sendInquiryMessage(thread, body.trim()),
@@ -118,6 +119,7 @@ function OpenThread({ thread, shown, unread, otherName }: { thread: ThreadRef; /
       )}
       {query.data.pages[0].meta.can_send ? (
         <form onSubmit={submit} className="mt-4 grid gap-2">
+          {note && <p className="text-sm text-muted-foreground">{note}</p>}
           <label className="block text-sm font-medium">
             Write a message
             <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={MESSAGE_MAX_LENGTH} rows={3} aria-describedby={hintId}
@@ -128,7 +130,7 @@ function OpenThread({ thread, shown, unread, otherName }: { thread: ThreadRef; /
             <Button type="submit" className="h-11 px-6" disabled={!body.trim() || send.isPending}>{send.isPending ? 'Sending…' : 'Send message'}</Button>
           </div>
         </form>
-      ) : <p className="mt-4 text-sm text-muted-foreground">This inquiry no longer takes messages.</p>}
+      ) : <p className="mt-4 text-sm text-muted-foreground">This {'inquiry' in thread ? 'inquiry' : 'offer'} no longer takes messages.</p>}
       {send.isError && <div className="mt-3"><FormAlert error={toApiError(send.error)} /></div>}
       {reporting && <ReportDialog target={{ type: 'inquiry_message', id: reporting.id }} subject="this message" onClose={() => setReporting(null)} />}
     </section>

@@ -5,16 +5,18 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonCards, SkeletonText, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { InquiryThread } from '@/components/inquiry-thread'
 import { OpenJobs } from '@/components/supplier/open-jobs'
 import { ProposalEditor } from '@/components/supplier/proposal-editor'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
+import { mayLeave } from '@/hooks/use-leave-warning'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
+import { threadKey } from '@/lib/inquiry-messages'
 import { keepPreviousOf } from '@/lib/keep-previous'
 import { declineLead, getLead, getLeads, LEAD_DECLINE_REASONS, leadsKey, type LeadDeclineReason, type SupplierLead } from '@/lib/supplier/api'
 import { PROPOSAL_STATUS_LABEL } from '@/lib/supplier/proposals'
-import { confirmDiscard, UnsavedContext } from '@/lib/unsaved'
 
 const STATUS_LABEL: Record<SupplierLead['status'], string> = {
   delivered: 'New',
@@ -111,9 +113,7 @@ function LeadInbox() {
   })
   // On a phone the details sit below the whole list, so bring them into view.
   const detailBox = useRef<HTMLElement>(null)
-  // The open proposal reports typed text that is not saved; choosing another lead or filter closes it.
-  const [unsaved] = useState(() => new Set<string>())
-  const mayLeave = () => unsaved.size === 0 || confirmDiscard()
+  // Choosing another lead or filter closes an open proposal and a message being written, so both ask first (mayLeave).
   const open = (id: string) => {
     if (id !== selectedId && !mayLeave()) return
     setSelectedId(id)
@@ -186,6 +186,7 @@ function LeadInbox() {
                   </span>
                   <span className="mt-1 block text-sm text-muted-foreground">{date(item.event_date)} · {item.location ?? 'Location not specified'}</span>
                   {item.proposal && <span className="mt-1 block text-sm">{PROPOSAL_STATUS_LABEL[item.proposal.status]}</span>}
+                  {!!item.thread?.unread && <span className="mt-2 inline-block rounded-full bg-brand-subtle px-3 py-1 text-xs font-semibold text-brand-strong">{item.thread.unread} new {item.thread.unread === 1 ? 'message' : 'messages'}</span>}
                   {item.applied && !item.proposal && <span className="mt-1 block text-sm">You applied. Send your proposal so the customer sees it.</span>}
                 </button>
               </li>
@@ -246,10 +247,15 @@ function LeadInbox() {
                   <p className="mt-3 text-sm text-muted-foreground">You declined this lead{lead.decline_reason ? `: ${REASON_LABEL[lead.decline_reason].toLowerCase()}` : ''}.</p>
                 )}
                 {lead.status === 'expired' && <p className="mt-3 text-sm text-muted-foreground">This request is no longer open.</p>}
-                <UnsavedContext value={unsaved}><ProposalEditor key={lead.id} businessId={active.id} lead={lead} onSaved={(updated) => {
+                <ProposalEditor key={lead.id} businessId={active.id} lead={lead} onSaved={(updated) => {
                   client.setQueryData([...leadsKey(active.id), 'detail', updated.id], updated)
                   void client.invalidateQueries({ queryKey: [...leadsKey(active.id), { status, page }] })
-                }} /></UnsavedContext>
+                  // A withdrawn proposal closes the messages.
+                  void client.invalidateQueries({ queryKey: threadKey({ side: 'supplier', business: active.id, lead: updated.id }) })
+                }} />
+                {lead.thread && (
+                  <InquiryThread key={`thread-${lead.id}`} thread={{ side: 'supplier', business: active.id, lead: lead.id }} summary={lead.thread} otherName={lead.shared_contact?.name ?? 'Customer'} defaultOpen={lead.thread.unread > 0} startLabel="Message the customer" />
+                )}
                 {detail.isError && <div className="mt-4"><FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} /></div>}
               </>
             )}

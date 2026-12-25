@@ -144,13 +144,13 @@ class ContentReportService
             return;
         }
         $message->delete();
-        $inquiry = SupplierInquiry::withTrashed()->with(['customer', 'supplier'])->findOrFail($message->supplier_inquiry_id);
+        $thread = $message->thread();
         $this->audit->record('inquiry_message.removed', $admin, $message, reason: $note, changes: [
             'message_id' => $message->ulid,
-            'supplier_id' => $inquiry->supplier_id,
+            'supplier_id' => $thread->supplier_id,
             'sender_role' => $message->sender_role->value,
         ]);
-        $this->messages->notify($inquiry, $message->sender_role, 'inquiry.message_removed', 'A message was removed', "An admin removed a message sent from your side of an inquiry after a content review. Reason: {$shownReason}");
+        $this->messages->notify($thread, $message->sender_role, 'inquiry.message_removed', 'A message was removed', 'An admin removed a message sent from your side of an '.($thread instanceof SupplierInquiry ? 'inquiry' : 'offer')." after a content review. Reason: {$shownReason}");
     }
 
     /**
@@ -162,10 +162,10 @@ class ContentReportService
     {
         if ($type === ContentReportTarget::InquiryMessage) {
             abort_if($user === null, 404);
-            $message = InquiryMessage::query()->where('ulid', $target)->with('inquiry.supplier')->firstOrFail();
+            $message = InquiryMessage::query()->where('ulid', $target)->firstOrFail();
             Gate::forUser($user)->authorize('report', $message);
 
-            return ['supplier_id' => $message->inquiry->supplier_id, 'portfolio_item_id' => null, 'inquiry_message_id' => $message->id, 'event_plan_template_id' => null];
+            return ['supplier_id' => $message->thread()->supplier_id, 'portfolio_item_id' => null, 'inquiry_message_id' => $message->id, 'event_plan_template_id' => null];
         }
         if ($type === ContentReportTarget::PortfolioItem) {
             $item = PortfolioItem::query()->publiclyVisible()->where('ulid', $target)->first(['id', 'supplier_id']);
