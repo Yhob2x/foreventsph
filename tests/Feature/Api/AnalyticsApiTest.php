@@ -205,7 +205,8 @@ class AnalyticsApiTest extends TestCase
 
     public function test_relevance_uses_response_rate_only_once_the_sample_is_met(): void
     {
-        $quiet = $this->supplier('Quiet Studio', ['last_activity_at' => now()->subDays(5)]);
+        // Not active in the last 30 days; suppliers active within them take turns (BR-091, WP-9.8).
+        $quiet = $this->supplier('Quiet Studio', ['last_activity_at' => now()->subDays(40)]);
         $this->supplier('Active Studio', ['last_activity_at' => now()]);
 
         $this->getJson('/api/v1/suppliers')->assertJsonPath('data.0.name', 'Active Studio');
@@ -410,7 +411,9 @@ class AnalyticsApiTest extends TestCase
         $this->getJson('/api/v1/suppliers?q=call+09175550123')->assertOk();
         $this->assertSame('call [contact removed]', SearchLog::latest('id')->first()->term);
 
-        $this->assertSame(['id', 'term', 'category_id', 'location_id', 'event_type_id', 'view', 'result_count', 'searched_on', 'created_at'], Schema::getColumnListing('search_logs'));
+        // Nothing here says who searched: `token` names the search (WP-9.8).
+        $this->assertEqualsCanonicalizing(['id', 'token', 'term', 'normalized_term', 'corrected_term', 'matched_category_id', 'category_id', 'location_id', 'event_type_id',
+            'filters', 'view', 'result_count', 'duration_ms', 'profile_clicks', 'inquiries', 'searched_on', 'created_at'], Schema::getColumnListing('search_logs'));
     }
 
     public function test_search_logs_are_pruned_after_90_days(): void

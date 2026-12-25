@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Search that understands and helps (WP-9.8)
+
+How it works, what was checked and what is open: `docs/SEARCH.md`.
+
+- **Misspelled searches** are put right and say so: "Showing results for photography", with "Search instead for photograpy". An uncertain guess is only asked: "Did you mean …?" Filters stay as they are.
+- **Suggestions while typing** in every search box: words, categories and suppliers. An empty box offers recent searches (kept in the browser only) and popular ones.
+- **Nothing found** now offers real suppliers from the same search in other places or without the other filters, and related categories.
+- **Order:** exact names first, then services, categories, related words and descriptions (BR-091). Suppliers that match equally take turns, day by day (BR-098). Plans still change nothing.
+- **Paid places** show only when they match the search.
+- **New filter:** suppliers with packages only.
+- **Admins:** **Search words** (local words, short forms, misspellings) and **Search report** (what customers look for, what they do not find, what a search leads to).
+- **Privacy:** a search gets a random number, so a profile visit or an inquiry can be counted for it. Nothing says who searched.
+- One additive migration: table `search_terms`, new columns on `search_logs`. No new packages.
+
 ## 2026-12-25 - Ready for search engines at launch (WP-9.5)
 
 Search engines are still kept out until the owner approves the launch.

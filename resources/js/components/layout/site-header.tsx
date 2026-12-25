@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellIcon, LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, router, usePage } from '@inertiajs/react'
 import { formatDateTime } from '@/lib/admin/format'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
+import { SearchBox } from '@/components/public/search-box'
 import { Loading, SkeletonText } from '@/components/skeletons'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
@@ -12,6 +13,7 @@ import { useMe } from '@/hooks/use-me'
 import { useMarkRead, useUnreadCount } from '@/hooks/use-notifications'
 import { OfflineBar } from '@/components/layout/offline-bar'
 import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
+import { rememberSearch } from '@/lib/public/search-session'
 import { listNotifications, notificationsKey } from '@/lib/public/notifications'
 
 const MENU = [
@@ -113,21 +115,23 @@ function AccountMenu({ trigger, signOutTo, children }: { trigger: ReactNode; sig
 }
 
 function HeaderSearch() {
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const q = String(new FormData(event.currentTarget).get('q') ?? '').trim()
+  const search = (text: string) => {
+    const q = text.trim()
+    rememberSearch(q)
     router.visit(q ? `/?q=${encodeURIComponent(q)}` : '/')
   }
   return (
-    <form role="search" onSubmit={submit} className="hidden flex-1 md:block md:max-w-xl">
-      <label htmlFor="header-search" className="sr-only">Search foreventsPh</label>
+    <form
+      role="search"
+      onSubmit={(event) => { event.preventDefault(); search(String(new FormData(event.currentTarget).get('q') ?? '')) }}
+      className="hidden flex-1 md:block md:max-w-xl"
+    >
       <div className="relative">
         <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-        <input
+        <SearchBox
           id="header-search"
-          name="q"
-          maxLength={100}
-          type="search"
+          label="Search foreventsPh"
+          onSearch={search}
           placeholder="Search photographers, caterers, venues…"
           className="h-11 w-full rounded-full border border-transparent bg-muted pr-4 pl-11 text-sm placeholder:text-muted-foreground focus:border-ring focus:bg-white"
         />

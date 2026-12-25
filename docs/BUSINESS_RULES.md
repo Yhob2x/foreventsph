@@ -98,15 +98,15 @@
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
 | BR-090 | Only publicly eligible suppliers (BR-001) are searchable or ranked. | [R] | Service | 1 |
-| BR-091 | Default "Relevance" order uses, in order: text relevance (when a keyword is given), exact category and location match, capped profile-completeness score, verified status, recent activity. (§7.4) | [R] | Service | 1 |
+| BR-091 | Default "Relevance" order. With a keyword: the strongest match counts (exact business name 100, name start 97, exact service or package 95, category or detail 90, part of a name or an event type 80, corrected spelling 70, related word 65, description 45, photo text 35). Then, and without a keyword: capped profile completeness, verified status, response rate (BR-094), active in the last 30 days. (§7.4; owner's weights, 2026-12-25) | [R] | Service | 1 |
 | BR-092 | The subscription plan **never** changes organic order, relevance score or popularity signals. | [R] (§2.2, §7.4; ADR-0002 *confirm*) | Service, tests | 1 |
 | BR-093 | Paid placements appear only in clearly labeled slots, separate from organic results (see §13). | [R] (OD-07) | Service, UI | 4 |
 | BR-094 | Response rate affects ranking only after a minimum sample (value [TBD, new]). | [R] (§7.4) | Service | 3 |
 | BR-095 | The profile-completeness contribution is capped so that volume of content cannot dominate relevance. (§7.4) | [R] | Service | 1 |
 | BR-096 | "Most viewed" sorts by profile views (BR-270) in the trailing 30 days. | [R] (§7.4) | Service | 1 |
 | BR-097 | Availability: an explicit `supplier_unavailable_dates` entry excludes the supplier for that date; no data means "unknown", never "available". (§7.3) | [R] | Service | 1 (filter) / owner module [TBD, new] |
-| BR-098 | Ties after all ranking factors are broken by a fixed, deterministic key so that pagination is stable. | [R]† — prevents suppliers appearing on two pages or none | Service | 1 |
-| BR-099 | Search uses MySQL only (`LIKE` and the taxonomy tables, no FULLTEXT since 2026-12-23); no external search service in the MVP. | [C] (§7.3) | Service | 1 |
+| BR-098 | Suppliers equal on every ranking factor take turns: their order moves on each Manila day and stays the same within the day, ending in a fixed key, so pagination is stable. (WP-9.8) | [R]† — prevents suppliers appearing on two pages or none | Service | 1 |
+| BR-099 | Search uses MySQL only (`LIKE`, the taxonomy tables and the admin's search words, no FULLTEXT since 2026-12-23); spelling is compared in the app against our own words. No external search or AI service. | [C] (§7.3) | Service | 1 |
 | BR-100 | Suppliers take turns in the photo feed, in every order a visitor can choose: one photo per supplier per turn. Newest: each supplier's newest photo first. Most appreciated and Most viewed: each supplier's photo with the highest count first, highest count at the top; photos with a count of 0 come last. Admin picks (Best of foreventsPh) keep their own order. (Owner decision 2026-12-23; O-10, 2026-12-25) | [C] | Service, tests | 2 |
 | BR-101 | A month's Best of has an overall top 10 (at most 2 works per supplier) and a top 3 per category (one work per supplier). A supplier counts only in its main category, the one shown next to its name. A category needs appreciated work from at least 3 suppliers in that month, otherwise it has no list. Never sold. (O-10, 2026-12-25) | [R] | Service, tests | 2 |
 
@@ -262,7 +262,7 @@
 | BR-273 | An **inquiry** is a stored `supplier_inquiries` record that passed validation. Inquiries with outcome `spam` are excluded from KPIs. **An inquiry is not a booking.** | [R] (§9.2, §9.5) | Service | 1 |
 | BR-274 | `outcome = booked` is self-reported and always presented as "self-reported bookings", never as confirmed bookings or revenue. | [R] (§9.2, §9.5) | UI, Service | 1 |
 | BR-275 | Response rate = share of inquiries with a supplier reply in Messages, and of leads with a sent proposal. "Mark as responded" does not count, because nothing on foreventsPh shows that a reply was sent. An unanswered inquiry is left out when it cannot be answered in Messages: sent by a guest, or from an account since closed or suspended. Spam is left out, and so are leads of requests cancelled before this supplier sent a proposal. Measurement window **90 days** and minimum sample **5 inquiries + leads** (OD-21). In relevance, a supplier without a rate ranks as 50%. | [C] owner approved 2026-12-23 (§7.4); replies only since 2026-12-24 (integrity audit O-03) | Service | 2–3 |
-| BR-276 | Raw analytics events are kept 90 days, then only rollups remain; IPs are stored hashed or truncated. (§14.2) `search_logs` kept 90 days. | [C] owner approved 2026-12-23 | Job | 1 |
+| BR-276 | Raw analytics events are kept 90 days, then only rollups remain; IPs are stored hashed or truncated. (§14.2) `search_logs` kept 90 days, without user or address; its random token names the search, not the person. | [C] owner approved 2026-12-23 | Job | 1 |
 | BR-277 | MRR is reported as revenue, never as profit. (§20.3) | [C] | UI | 4 |
 | BR-278 | Dashboards show only real recorded data; no invented benchmarks or projections. | [C] (ADR-0002) | UI | 2 |
 | BR-279 | No external analytics tool is enabled without owner approval. | [C] (ADR-0002 approval gates) | Process | All |

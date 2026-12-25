@@ -167,7 +167,8 @@ export function PrivacyPage() {
         <h2>7. Cookies and this device</h2>
         <p>
           We use only the cookies needed to sign you in and protect forms. If you install foreventsPh on your phone, app files
-          are saved on your device so it opens quickly.
+          are saved on your device so it opens quickly. Your last five searches are kept in your browser only; you can clear them
+          in the search box.
         </p>
       </section>
       <section>

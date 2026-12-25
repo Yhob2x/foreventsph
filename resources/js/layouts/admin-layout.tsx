@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AuditLogIcon, AwardIcon, CalendarHeartIcon, ChartBarIcon, ChartLineIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
+import { AuditLogIcon, AwardIcon, BookmarkIcon, CalendarHeartIcon, ChartBarIcon, ChartLineIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, SearchIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
 import { useMe } from '@/hooks/use-me'
@@ -44,12 +44,14 @@ const NAV: DashboardNavGroup[] = [
       { to: '/admin/taxonomy/categories', label: 'Categories', icon: TagsIcon },
       { to: '/admin/taxonomy/event-types', label: 'Event types', icon: PartyPopperIcon },
       { to: '/admin/taxonomy/locations', label: 'Locations', icon: MapPinIcon },
+      { to: '/admin/search-words', label: 'Search words', icon: BookmarkIcon },
     ],
   },
   {
     label: 'Figures and history',
     items: [
       { to: '/admin/kpis', label: 'KPI report', icon: ChartBarIcon },
+      { to: '/admin/search', label: 'Search report', icon: SearchIcon },
       { to: '/admin/event-plan-analytics', label: 'Event planner report', icon: ChartLineIcon },
       { to: '/admin/audit-logs', label: 'Audit logs', icon: AuditLogIcon },
     ],

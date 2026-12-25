@@ -149,6 +149,8 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/users', 'admin/users')->name('admin.users');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
     Route::inertia('/kpis', 'admin/kpis')->name('admin.kpis');
+    Route::inertia('/search', 'admin/search')->name('admin.search');
+    Route::inertia('/search-words', 'admin/search-words')->name('admin.search-words');
     Route::inertia('/promo-templates', 'admin/promo-templates')->name('admin.promo-templates');
     Route::inertia('/plans', 'admin/plans')->middleware('role.page:super_admin,/admin')->name('admin.plans');
     Route::inertia('/payments', 'admin/payments')->name('admin.payments');

@@ -10,6 +10,7 @@ use App\Models\ConsentText;
 use App\Models\EventPlan;
 use App\Models\EventType;
 use App\Models\Location;
+use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
@@ -50,6 +51,7 @@ class SupplierInquiryController extends Controller
             'event_plan' => ['nullable', 'string', 'max:26'],
             'message' => ['nullable', 'string', 'max:5000'],
             'consent' => ['accepted'],
+            'search' => ['nullable', 'string', 'max:26'], // the search that led here (WP-9.8), not stored with the inquiry
         ], ['contact_mobile' => 'Enter a mobile number like 0917 123 4567.']);
 
         $consent = ConsentText::current('inquiry.share_with_supplier')->first();
@@ -153,6 +155,10 @@ class SupplierInquiryController extends Controller
 
             return $inquiry;
         });
+
+        if (! $isSpam) {
+            SearchLog::credit($data['search'] ?? null, 'inquiries');
+        }
 
         return response()->json([
             'data' => [
