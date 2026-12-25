@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Supplier;
 
+use App\Enums\LeadSource;
 use App\Enums\UserStatus;
 use App\Models\LeadDistribution;
 use App\Models\SupplierCategory;
@@ -36,6 +37,8 @@ class SupplierLeadResource extends JsonResource
         return [
             'id' => $this->ulid,
             'status' => $this->status->value,
+            // The business applied to an open job (WP-8.1); otherwise matching sent it.
+            'applied' => $this->source === LeadSource::Applied,
             'category' => $this->category?->name,
             'event_type' => $eventRequest->eventType?->name,
             'event_date' => $eventRequest->event_date?->toDateString(),

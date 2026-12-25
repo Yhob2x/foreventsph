@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Supplier;
 
 use App\Enums\InquiryOutcome;
 use App\Enums\InquiryStatus;
+use App\Enums\LeadSource;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
@@ -224,7 +225,8 @@ class StatsController extends Controller
      */
     private function leads(Supplier $supplier, array $between): array
     {
-        $leads = fn (string $column) => DB::table('lead_distributions')->where('supplier_id', $supplier->id)->whereBetween($column, $between)->count();
+        $all = fn (string $column) => DB::table('lead_distributions')->where('supplier_id', $supplier->id)->whereBetween($column, $between);
+        $leads = fn (string $column) => $all($column)->where('source', LeadSource::Matched)->count(); // received, not applied for (WP-8.1)
         $proposals = fn (string $column) => DB::table('supplier_proposals')->where('supplier_id', $supplier->id)
             ->whereNull('deleted_at')->whereBetween($column, $between)->count();
 
@@ -234,7 +236,7 @@ class StatsController extends Controller
             'declined' => $leads('declined_at'),
             'proposals_sent' => $proposals('sent_at'),
             'proposals_accepted' => $proposals('accepted_at'),
-            'contact_shares' => $leads('contact_shared_at'),
+            'contact_shares' => $all('contact_shared_at')->count(),
         ];
     }
 }

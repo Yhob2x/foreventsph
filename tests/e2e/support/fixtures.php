@@ -151,6 +151,12 @@ foreach (['desktop', 'phone'] as $project) {
     $users["organizer-{$project}"] = $user("organizer-{$project}@example.test", "Test Organizer {$project}", 'supplier');
     $users["client-{$project}"] = $user("client-{$project}@example.test", "Test Client {$project}", 'customer');
     $organizers[$project]->members()->attach($users["organizer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
+    // E2E-22: a verified business that matching never picks for a small budget, so it has to apply.
+    $jobs = $supplier(['slug' => "jobs-{$project}", 'name' => "Sample Rides {$project}", 'verification_status' => 'verified', 'facebook_url' => "https://www.facebook.com/example.jobs.{$project}"], true);
+    $jobs->categories()->sync([SupplierCategory::where('slug', 'transportation')->value('id') => ['is_primary' => true, 'sort_order' => 0]]);
+    $jobs->packages()->make()->forceFill(['name' => 'Bridal car fleet', 'price_type' => 'fixed', 'price_from' => 90000, 'is_active' => true])->save();
+    $users["applicant-{$project}"] = $user("applicant-{$project}@example.test", "Test Applicant {$project}", 'supplier');
+    $jobs->members()->attach($users["applicant-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
     // E2E-19: one person plans and publishes, one helps, one copies the published plan.
     foreach (['planner' => 'Test Planner', 'helper' => 'Test Helper', 'copier' => 'Test Copier'] as $role => $name) {
         $users["{$role}-{$project}"] = $user("{$role}-{$project}@example.test", $name, 'customer');

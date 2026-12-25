@@ -76,7 +76,7 @@ final class ResponseRate
     private static function leads(Carbon $since, ?Carbon $until)
     {
         // A withdrawn proposal was still sent: the supplier did respond.
-        return DB::query()->fromSub(LeadDistribution::query()->counted()
+        return DB::query()->fromSub(LeadDistribution::query()->counted()->matched() // an application is chosen, not received (WP-8.1)
             ->where('distributed_at', '>=', $since)
             ->when($until, fn ($q) => $q->where('distributed_at', '<=', $until))
             ->selectRaw('supplier_id, CASE WHEN EXISTS (SELECT 1 FROM supplier_proposals p WHERE p.lead_distribution_id = lead_distributions.id'

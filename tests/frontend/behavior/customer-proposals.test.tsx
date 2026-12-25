@@ -27,6 +27,7 @@ const proposal: MyProposal = {
   can_share_contact: true,
   category: { slug: 'photography', name: 'Photography' },
   supplier: { name: 'Lens Studio', slug: 'lens-studio', listed: true, logo_url: null, verified: true },
+  applied: false,
   title: 'Birthday coverage',
   summary: 'Six hours, two shooters.',
   exclusions: 'Travel outside Kabankalan',
@@ -54,7 +55,7 @@ const eventRequestPage = () => {
       data: [{
         id: requestId, status: 'open', can_cancel: true, event_type: { slug: 'birthday', name: 'Birthday' }, event_date: '2027-02-14',
         location: { slug: 'kabankalan-city', name: 'City of Kabankalan' }, guest_count: 100, budget_total: null,
-        categories: [{ slug: 'photography', name: 'Photography' }], notes: null, suppliers_found: 1, suppliers_declined: 0,
+        categories: [{ slug: 'photography', name: 'Photography' }], notes: null, suppliers_found: 1, suppliers_declined: 0, applications: 0, open_to_applications: false,
         unmatched_categories: [], created_at: '2026-12-23T08:00:00+08:00',
       }],
       meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 },
@@ -86,6 +87,16 @@ describe('customer proposals (WP-3.3, WP-3.4)', () => {
     expect(within(table).getAllByRole('button', { name: 'Accept' })).toHaveLength(2)
     expect(within(group).queryByText(/book/i)).not.toBeInTheDocument()
     expect(proposals.listMyProposals).toHaveBeenCalledWith(requestId)
+  })
+
+  it('shows an offer when only an applicant answered, and says so', async () => {
+    eventRequestPage()
+    const page = await eventRequests.listMyEventRequests(1)
+    vi.mocked(eventRequests.listMyEventRequests).mockResolvedValue({ ...page, data: [{ ...page.data[0], suppliers_found: 0, applications: 1 }] })
+    vi.mocked(proposals.listMyProposals).mockResolvedValue([{ ...proposal, applied: true }])
+    renderRoute('/account/event-requests')
+    const group = await screen.findByRole('region', { name: 'Photography proposals' })
+    expect(within(group).getByText('Applied to your request')).toBeInTheDocument()
   })
 
   it('accepts only after ticking the consent and says it is not a booking', async () => {

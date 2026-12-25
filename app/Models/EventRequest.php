@@ -6,6 +6,7 @@ use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\ProposalStatus;
 use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -52,6 +53,8 @@ class EventRequest extends Model
             'status' => EventRequestStatus::class,
             'consent_given_at' => 'datetime',
             'matched_at' => 'datetime',
+            'open_to_applications' => 'boolean',
+            'applications_consent_given_at' => 'datetime',
         ];
     }
 
@@ -95,6 +98,12 @@ class EventRequest extends Model
     public function leadDistributions(): HasMany
     {
         return $this->hasMany(LeadDistribution::class);
+    }
+
+    /** Leads the customer knows of: matched suppliers, and applicants who sent an offer (WP-8.1). @return HasMany<LeadDistribution, $this> */
+    public function knownLeads(): HasMany
+    {
+        return $this->leadDistributions()->where(fn (Builder $q) => $q->matched()->orWhere(fn (Builder $o) => $o->withOffer()->whereHas('supplier')));
     }
 
     /** Every candidate considered (WP-3.2, admins only). @return HasMany<LeadMatch, $this> */

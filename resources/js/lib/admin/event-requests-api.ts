@@ -23,6 +23,8 @@ const leadsSchema = {
     supplier: z.object({ name: z.string().nullable(), slug: z.string().nullable() }),
     category: z.string().nullable(),
     status: z.string(),
+    /** `applied`: the supplier applied to an open job (WP-8.1). */
+    source: z.string().optional(),
     distributed_at: z.string(),
   })),
   matches: z.array(z.object({

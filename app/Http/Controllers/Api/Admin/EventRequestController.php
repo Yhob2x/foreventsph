@@ -24,7 +24,7 @@ use Illuminate\Validation\Rule;
  */
 class EventRequestController extends Controller
 {
-    private const WITH = ['eventType', 'location', 'categories', 'leadDistributions'];
+    private const WITH = ['eventType', 'location', 'categories', 'knownLeads'];
 
     public function __construct(private readonly EventRequestService $requests, private readonly AuditLogger $audit) {}
 
@@ -109,7 +109,7 @@ class EventRequestController extends Controller
         return response()->json(['data' => $this->summary($updated->load(self::WITH))]);
     }
 
-    /** Matched suppliers (names and category only) and every candidate considered. @return array<string, mixed> */
+    /** Matched suppliers and applicants (names and category only) and every candidate considered. @return array<string, mixed> */
     private function leads(EventRequest $eventRequest): array
     {
         $leads = $eventRequest->leadDistributions()->with(['supplier' => fn ($q) => $q->withTrashed(), 'category'])->orderBy('id')->get();
@@ -120,6 +120,7 @@ class EventRequestController extends Controller
                 'supplier' => ['name' => $lead->supplier?->name, 'slug' => $lead->supplier?->slug],
                 'category' => $lead->category?->name,
                 'status' => $lead->status->value,
+                'source' => $lead->source->value,
                 'distributed_at' => $lead->distributed_at->toIso8601String(),
             ])->all(),
             // WP-3.2 (BR-156): every candidate considered, with the outcome; admins only.
@@ -149,7 +150,7 @@ class EventRequestController extends Controller
             'categories' => $eventRequest->categories->map(fn (SupplierCategory $category) => $category->name)->values()->all(),
             // Services without a matched supplier, once matching has run (as in MyEventRequestResource).
             'unmatched_categories' => $eventRequest->matched_at === null ? [] : $eventRequest->categories
-                ->reject(fn (SupplierCategory $category) => $eventRequest->leadDistributions->contains('supplier_category_id', $category->id))
+                ->reject(fn (SupplierCategory $category) => $eventRequest->knownLeads->contains('supplier_category_id', $category->id))
                 ->pluck('name')->values()->all(),
             'notes' => $eventRequest->notes,
             'created_at' => $eventRequest->created_at?->toIso8601String(),

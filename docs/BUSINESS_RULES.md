@@ -143,7 +143,7 @@
 
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
-| BR-150 | For **each requested category**, a supplier is a candidate only if **all** §8.3 criteria pass: offers the category; serves the event location (BR-041); not marked unavailable on the date; available if availability data exists; budget-compatible when both sides have prices; published, not suspended and verified (BR-027); within lead caps and not already holding this request; and the customer consented. | [C] (criteria) / [R] (verified, tolerance) | Service | 3 |
+| BR-150 | For **each requested category**, a supplier is a candidate for matching (not for applying, BR-164) only if **all** §8.3 criteria pass: offers the category; serves the event location (BR-041); not marked unavailable on the date; available if availability data exists; budget-compatible when both sides have prices; published, not suspended and verified (BR-027); within lead caps and not already holding this request; and the customer consented. | [C] (criteria) / [R] (verified, tolerance) | Service | 3 |
 | BR-151 | Budget compatibility: package `price_from` ≤ allocated budget × 1.2 (tolerance configurable). Applies only when both sides have price data. (§8.3) | [R] | Service | 3 |
 | BR-152 | Matching never sends a lead to an ineligible supplier. (FR-07) | [R] | Service, tests | 3 |
 | BR-153 | Each supplier has a monthly lead cap (20 per Manila calendar month, admin-editable, OD-15). No daily cap. Leads of spam requests, and of requests cancelled before this supplier sent a proposal, do not count (audit fix M-01, 2026-12-25). | [C] owner approved 2026-12-23 | Service | 3 |
@@ -155,6 +155,13 @@
 | BR-159 | Matching never runs for a request without consent, or one that is `cancelled`, `expired`, `closed` or `rejected_spam`. | [C] consent / [R] states | Service | 3 |
 | BR-160 | One person may own several businesses in the same category (BR-048), but they share one place: for each requested service, only one business of the same owner receives the request, the highest in the order of BR-155 that is under its monthly cap (BR-153). A business that already has the request also takes the owner's place in every other requested service it offers. Businesses with different services each get their own lead. Editors do not count, only the owner. Leads already sent stay. (O-08, 2026-12-24) | [C] | Service | 3 |
 | BR-161 | A request whose matching did not finish (still `matching`, or never run) is matched again every hour until it succeeds or its event date passes. A request that was matched and found nobody is not matched again by itself; an admin decides that. (O-12, 2026-12-25) | [R] | Scheduler, tests | 3 |
+| BR-162 | **Open jobs.** A customer may let other verified suppliers apply to an event request. It is off by default, has a consent text of its own that is stored with the request, and can only be chosen when the request is sent. The customer can stop new applications at any time, and offers already received stay. | [C] owner approved 2026-12-25 | Service, DB | 8 |
+| BR-163 | Every business sees the open jobs for the services it offers. A job shows the service, event type, town, date, guests, budget band (BR-172) and places left; never the customer's name, contact details, notes or event plan. A supplier who applies then has a lead and sees what BR-170 allows. | [C] owner approved 2026-12-25 | Service (API), tests | 8 |
+| BR-164 | Only a **verified, published** business can apply, to a service it offers, and not to a request of its own members. A member who can only view the business cannot apply (BR-032). The rules are checked again when the proposal is sent. The business may apply outside the towns it serves. | [C] verified / [R] rest | Service, Policy, tests | 8 |
+| BR-165 | Applicants have **five places per requested service**, on top of the matched suppliers (BR-154). A place is taken when the proposal is sent, and is free again when that proposal is withdrawn, declined or expired, or its business is closed or suspended. A business can apply to 20 jobs a day. Businesses of one owner share one place per service (BR-160), and a business has at most one lead per request. | [R] | Service, DB lock | 8 |
+| BR-166 | Applying is free on every plan, and a plan never changes the order of jobs or of offers. A sent application counts toward the monthly cap (BR-153), in the month it is first sent; one that was never sent does not. | [C] free / [R] cap | Service, tests | 8 |
+| BR-167 | A job leaves the list when its places are full, the customer stops applications, an offer for that service is accepted, or the request is no longer live. An application that was not sent is then refused with the reason. Jobs are listed only after matching has run, so matched suppliers hear first. | [R] | Service, tests | 8 |
+| BR-168 | Applications do not count in the response rate (BR-275), the points or the response KPIs: a supplier chooses them, so they could be used to raise those numbers. The customer sees that an offer comes from a supplier who applied. | [R] | Service, tests | 8 |
 
 ## 10. Lead visibility
 
@@ -171,7 +178,7 @@
 
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
-| BR-180 | A supplier may send a proposal only for a lead distributed to it or an inquiry addressed to it. (§9.4) | [C] | Policy | 3 |
+| BR-180 | A supplier may send a proposal only for a lead it has (sent by matching, or from its application, BR-164) or an inquiry addressed to it. (§9.4) | [C] | Policy | 3 |
 | BR-181 | A proposal has title, summary, line items (description, quantity, unit price), total, validity date and terms note. (§9.4) | [C] | Validation | 3 |
 | BR-182 | States: `draft` → `sent` → `viewed` → `accepted` \| `declined` \| `expired` \| `withdrawn`. Other transitions are refused. (§9.4) | [C] | Service (state machine) | 3 |
 | BR-183 | The total is computed on the server from the line items in DECIMAL. | [R]† — prevents tampering and float errors (§11.1) | Service, DB | 3 |
@@ -333,6 +340,7 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.5.0 | 2026-12-25 | BR-162 to BR-168 open jobs (owner request, WP-8.1); BR-150 and BR-180 name applications |
 | 0.4.0 | 2026-12-25 | BR-366 to BR-372 full event packages (owner request, WP-8.2) |
 | 0.3.1 | 2026-12-25 | BR-031, BR-136, BR-153, BR-275 changed and BR-175 added (fixes from the independent audit) |
 | 0.3.0 | 2026-12-25 | BR-360 to BR-365 event organizer (owner request, ADR-0009) |

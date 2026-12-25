@@ -35,6 +35,8 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'event_plan.starter_reset': 'Starter lists of an event type reset',
   'event_plan.unpublished': 'Event plan taken back by its owner',
   'event_request.cancelled': 'Event request cancelled',
+  'event_request.applications_closed': 'Event request closed for applications',
+  'lead.applied': 'Supplier applied to an open job',
   'event_request.closed': 'Event request closed',
   'event_request.contact_viewed': 'Event request contact viewed',
   'event_request.expired': 'Event request expired',

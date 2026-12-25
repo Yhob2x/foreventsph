@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\EventRequestStatus;
 use App\Enums\InquiryOutcome;
+use App\Enums\LeadSource;
 use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
@@ -93,7 +94,7 @@ class KpiController extends Controller
         ksort($months);
 
         $matchedRequests = $requests()->whereNotNull('matched_at')->pluck('id');
-        $leadCount = DB::table('lead_distributions')->whereIn('event_request_id', $matchedRequests)->count();
+        $leadCount = DB::table('lead_distributions')->where('source', LeadSource::Matched)->whereIn('event_request_id', $matchedRequests)->count();
 
         $responseRate = ResponseRate::platform($since, $until);
 
@@ -102,7 +103,7 @@ class KpiController extends Controller
             ->selectRaw("created_at, (SELECT MIN(m.created_at) FROM inquiry_messages m WHERE m.supplier_inquiry_id = supplier_inquiries.id AND m.sender_role = 'supplier') AS first_reply_at")
             ->get()->whereNotNull('first_reply_at')
             ->map(fn ($row) => Carbon::parse($row->created_at)->diffInMinutes(Carbon::parse($row->first_reply_at)) / 60)
-            ->merge(DB::table('lead_distributions as l')->whereBetween('l.distributed_at', [$since, $until])
+            ->merge(DB::table('lead_distributions as l')->where('l.source', LeadSource::Matched)->whereBetween('l.distributed_at', [$since, $until])
                 ->selectRaw('l.distributed_at, (SELECT MIN(p.sent_at) FROM supplier_proposals p WHERE p.lead_distribution_id = l.id AND p.deleted_at IS NULL) AS first_sent_at')
                 ->get()->whereNotNull('first_sent_at')
                 ->map(fn ($row) => Carbon::parse($row->distributed_at)->diffInMinutes(Carbon::parse($row->first_sent_at)) / 60))

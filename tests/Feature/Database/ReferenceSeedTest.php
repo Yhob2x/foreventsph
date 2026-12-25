@@ -36,7 +36,7 @@ class ReferenceSeedTest extends TestCase
         $this->assertSame(20, Permission::count());
         $this->assertSame(13, SupplierCategory::count());
         $this->assertSame(8, EventType::count());
-        $this->assertSame(4, ConsentText::count());
+        $this->assertSame(5, ConsentText::count());
         $this->assertSame(8, PlatformSetting::count());
         $this->assertSame(8, SubscriptionFeature::count());
 

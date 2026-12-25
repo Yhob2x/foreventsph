@@ -18,6 +18,9 @@ const eventRequestSchema = z.object({
   // Real lead count only; never which suppliers.
   suppliers_found: z.number(),
   suppliers_declined: z.number(),
+  // Suppliers who applied and sent an offer (WP-8.1), and whether more can.
+  applications: z.number().default(0),
+  open_to_applications: z.boolean().default(false),
   // Requested services nobody matched, once matching ran (BR-158).
   unmatched_categories: z.array(z.string()),
   created_at: z.string().nullable(),
@@ -38,6 +41,8 @@ export type NewEventRequest = {
   budget_total?: number
   notes?: string
   consent: true
+  /** Other verified suppliers may apply (WP-8.1). */
+  open_to_applications?: true
   /** The event plan it is sent from. */
   plan?: string
 }
@@ -63,6 +68,15 @@ export async function createEventRequest(input: NewEventRequest): Promise<MyEven
 export async function cancelEventRequest(id: string): Promise<MyEventRequest> {
   try {
     return z.object({ data: eventRequestSchema }).parse((await api.post(`/me/event-requests/${encodeURIComponent(id)}/cancel`)).data).data
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** No new applications; offers already sent stay. */
+export async function closeApplications(id: string): Promise<MyEventRequest> {
+  try {
+    return z.object({ data: eventRequestSchema }).parse((await api.post(`/me/event-requests/${encodeURIComponent(id)}/close-applications`)).data).data
   } catch (error) {
     throw toApiError(error)
   }

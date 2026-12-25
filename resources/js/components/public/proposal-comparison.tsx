@@ -73,6 +73,7 @@ export function ProposalComparison({ proposals, consent, extra }: {
                       <span aria-hidden="true" className="mb-2 flex size-12 items-center justify-center overflow-hidden rounded-full bg-foreground font-bold text-white">{p.supplier.logo_url ? <img src={p.supplier.logo_url} alt="" className="size-full object-cover" /> : p.supplier.name.charAt(0).toUpperCase()}</span>
                       <span className="block font-semibold break-words">{p.supplier.name}</span>
                       {p.supplier.verified && <span className="inline-flex items-center gap-1 text-xs font-medium text-success"><BadgeCheckIcon aria-hidden="true" className="size-4" />Verified</span>}
+                      {p.applied && <span className="block text-xs font-medium text-muted-foreground">Applied to your request</span>}
                       <span className="mt-1 block font-normal">{p.title}</span>
                     </th>
                   ))}

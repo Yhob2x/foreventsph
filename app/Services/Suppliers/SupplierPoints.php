@@ -4,6 +4,7 @@ namespace App\Services\Suppliers;
 
 use App\Enums\InquiryMessageSender;
 use App\Enums\InquiryOutcome;
+use App\Enums\LeadSource;
 use App\Enums\ModerationStatus;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
@@ -131,10 +132,10 @@ final class SupplierPoints
                 $add($fast ? 'inquiry_answered_fast' : 'inquiry_answered', 'supplier_inquiry', $i->id, $reply);
             });
 
-        // Once per lead, so send, withdraw and send again cannot earn twice.
+        // Matched leads only: applying to open jobs is the supplier's own choice (WP-8.1). Once per lead, so send, withdraw and send again cannot earn twice.
         DB::table('supplier_proposals as p')->join('lead_distributions as l', 'l.id', '=', 'p.lead_distribution_id')
             ->join('event_requests as e', 'e.id', '=', 'l.event_request_id')
-            ->where('p.supplier_id', $supplier->id)->whereNotNull('p.sent_at')->whereNull('p.deleted_at')
+            ->where('p.supplier_id', $supplier->id)->whereNotNull('p.sent_at')->whereNull('p.deleted_at')->where('l.source', LeadSource::Matched)
             ->whereNotIn('e.customer_user_id', $self)
             ->groupBy('p.lead_distribution_id')->selectRaw('p.lead_distribution_id AS lead_id, MIN(p.sent_at) AS sent_at')->get()
             ->each(fn ($p) => $add('proposal_sent', 'lead_distribution', (int) $p->lead_id, $p->sent_at));

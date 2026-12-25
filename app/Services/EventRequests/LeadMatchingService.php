@@ -5,6 +5,7 @@ namespace App\Services\EventRequests;
 use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\LeadMatchReason;
+use App\Enums\LeadSource;
 use App\Enums\SupplierMemberRole;
 use App\Enums\VerificationStatus;
 use App\Models\EventRequest;
@@ -18,6 +19,7 @@ use App\Notifications\InAppNotice;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\Suppliers\SupplierRecognition;
 use App\Support\Audit\AuditLogger;
+use App\Support\FreshReads;
 use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -61,11 +63,7 @@ class LeadMatchingService
             }
         });
 
-        // Under MySQL's default isolation the lead counts would come from before the supplier locks were
-        // granted, so two runs at once could pass the monthly cap. Applies to the next transaction only.
-        if (DB::transactionLevel() === 0 && in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
-            DB::statement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
-        }
+        FreshReads::forNextTransaction(); // so two runs at once cannot pass the monthly cap
 
         return DB::transaction(fn () => $this->distribute($request, $actor));
     }
@@ -91,16 +89,18 @@ class LeadMatchingService
         $limits = self::limits();
         $existing = $locked->leadDistributions()->get();
         $holding = $existing->pluck('supplier_id')->flip()->all();
-        $perCategory = $existing->countBy('supplier_category_id')->all();
+        // Applicants (WP-8.1) have places of their own: they never use up those of matched suppliers.
+        $sent = $existing->where('source', LeadSource::Matched);
+        $perCategory = $sent->countBy('supplier_category_id')->all();
         // Whoever declined frees the place for another supplier, and is never asked again.
-        $declined = $existing->where('status', LeadDistributionStatus::Declined)->countBy('supplier_category_id')->all();
+        $declined = $sent->where('status', LeadDistributionStatus::Declined)->countBy('supplier_category_id')->all();
 
         $evaluated = $locked->categories->mapWithKeys(fn (SupplierCategory $category) => [$category->id => $this->candidates($locked, $category)]);
         $ids = $evaluated->flatMap(fn (array $pair) => $pair[0]->pluck('id'))->unique()->values();
         // Lock in id order so concurrent runs for different requests cannot exceed a supplier's monthly cap.
         Supplier::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
         $thisMonth = $this->leadCounts($ids, LocalDate::now()->startOfMonth()->utc());
-        $lastWeek = $this->leadCounts($ids, now()->subDays(7));
+        $lastWeek = $this->leadCounts($ids, now()->subDays(7), matchedOnly: true); // applying must not send a supplier to the back of the queue
 
         // BR-160: businesses of one owner share one place. Whoever holds this request takes the place in the category
         // of its lead and in every other category it offers, so copies get what a single business would get.
@@ -119,7 +119,7 @@ class LeadMatchingService
         };
         $existing->each(fn (LeadDistribution $lead) => $take($lead->supplier_id, $lead->supplier_category_id));
 
-        $leadFor = $existing->keyBy(fn (LeadDistribution $lead) => $lead->supplier_category_id.':'.$lead->supplier_id);
+        $leadFor = $sent->keyBy(fn (LeadDistribution $lead) => $lead->supplier_category_id.':'.$lead->supplier_id);
         $new = collect();
         $matches = [];
         $row = function (int $categoryId, int $supplierId, ?LeadMatchReason $reason, ?int $rank = null, ?array $criteria = null, ?int $leadId = null) use (&$matches, $locked): void {
@@ -181,14 +181,14 @@ class LeadMatchingService
                 ['lead_distribution_id', 'is_selected', 'rank_position', 'exclusion_reason', 'criteria', 'matched_at', 'updated_at']);
         }
 
-        $total = $existing->count() + $new->count();
+        $total = $sent->count() + $new->count();
         $firstRun = $locked->matched_at === null;
         $before = $locked->status;
         $after = $total > 0 ? EventRequestStatus::Open : ($before === EventRequestStatus::Matching ? EventRequestStatus::Submitted : $before);
         $locked->forceFill(['status' => $after, 'matched_at' => now()])->save();
         $this->audit->record('event_request.matched', $actor, $locked, changes: [
             'status' => ['before' => $before->value, 'after' => $after->value],
-            'leads' => ['before' => $existing->count(), 'after' => $total],
+            'leads' => ['before' => $sent->count(), 'after' => $total],
         ]);
 
         foreach ($new as [$supplier, $category, $lead]) {
@@ -301,9 +301,9 @@ class LeadMatchingService
     }
 
     /** @return array<int, int> leads per supplier id since the given time */
-    private function leadCounts(Collection $ids, \DateTimeInterface $since): array
+    private function leadCounts(Collection $ids, \DateTimeInterface $since, bool $matchedOnly = false): array
     {
-        return LeadDistribution::query()->counted()->whereIn('supplier_id', $ids)->where('distributed_at', '>=', $since)
+        return LeadDistribution::query()->counted()->when($matchedOnly, fn (Builder $q) => $q->matched())->whereIn('supplier_id', $ids)->where('distributed_at', '>=', $since)
             ->groupBy('supplier_id')->selectRaw('supplier_id, COUNT(*) AS leads')->pluck('leads', 'supplier_id')
             ->map(fn ($count) => (int) $count)->all();
     }

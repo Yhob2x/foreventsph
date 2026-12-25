@@ -5,6 +5,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonCards, SkeletonText, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { OpenJobs } from '@/components/supplier/open-jobs'
 import { ProposalEditor } from '@/components/supplier/proposal-editor'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -42,8 +43,28 @@ const date = (value: string | null) => value
   : 'Not specified'
 const PRIVACY = 'Customer contact details are shared only if the customer chooses you.'
 
-/** Supplier lead inbox (WP-3.2, UI_UX_GUIDELINES §11): list with status filters, detail beside it (stacked on mobile). */
+/** Two ways to event requests in one place: those matching sent, and open jobs to apply to (WP-8.1). */
 export function SupplierLeadsPage() {
+  const { active } = useActiveBusiness()
+  const [params] = useSearchParams()
+  if (!active) return <AddBusiness />
+  const jobs = params.get('view') === 'jobs'
+  const url = `/supplier/${active.slug}/leads`
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+      <h2 className="text-2xl font-semibold tracking-tight">Leads</h2>
+      <nav aria-label="Leads" className="mt-4 flex flex-wrap gap-2">
+        <Link href={url} aria-current={jobs ? undefined : 'page'} className={chip(!jobs)}>Your leads</Link>
+        <Link href={`${url}?view=jobs`} aria-current={jobs ? 'page' : undefined} className={chip(jobs)}>Open jobs</Link>
+      </nav>
+      {jobs ? <OpenJobs key={active.id} business={active} /> : <LeadInbox />}
+    </div>
+  )
+}
+
+/** Supplier lead inbox (WP-3.2, UI_UX_GUIDELINES §11): list with status filters, detail beside it (stacked on mobile). */
+function LeadInbox() {
   const { active, businesses } = useActiveBusiness()
   const client = useQueryClient()
   const [filter, setFilter] = useState<Filter>('all')
@@ -109,7 +130,7 @@ export function SupplierLeadsPage() {
     setSelectedId(null)
   }
 
-  if (!active) return <AddBusiness />
+  if (!active) return null
 
   const leads = list.data?.data ?? []
   const { current_page: current, last_page: last } = list.data?.meta ?? { current_page: 1, last_page: 1 }
@@ -117,11 +138,10 @@ export function SupplierLeadsPage() {
   const lead = detail.data ?? listed
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <>
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Leads</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Event requests foreventsPh matched to {active.name}. {PRIVACY}</p>
+          <p className="text-sm text-muted-foreground">Event requests foreventsPh matched to {active.name}, and jobs you applied to. {PRIVACY}</p>
           {/* BR-160 */}
           {active.role === 'owner' && businesses.filter((business) => business.role === 'owner').length > 1 && (
             <p className="mt-1 text-sm text-muted-foreground">You own more than one business. When they offer the same service, only one of them gets each event request.</p>
@@ -149,6 +169,7 @@ export function SupplierLeadsPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             {filter === 'all' ? 'When a customer’s event request matches your services and area, it appears here.' : 'Leads with this status appear here.'}
           </p>
+          {filter === 'all' && <p className="mt-3 text-sm">You can also look for work yourself in <Link href={`/supplier/${active.slug}/leads?view=jobs`} className="font-semibold text-brand-strong underline">Open jobs</Link>.</p>}
           {list.data.meta.needs_verification && <p className="mt-3 text-sm">Leads go to verified businesses only. <Link href={`/supplier/${active.slug}/verification`} className="text-brand-strong underline">Get verified</Link> to receive them.</p>}
         </div>
       ) : (
@@ -165,6 +186,7 @@ export function SupplierLeadsPage() {
                   </span>
                   <span className="mt-1 block text-sm text-muted-foreground">{date(item.event_date)} · {item.location ?? 'Location not specified'}</span>
                   {item.proposal && <span className="mt-1 block text-sm">{PROPOSAL_STATUS_LABEL[item.proposal.status]}</span>}
+                  {item.applied && !item.proposal && <span className="mt-1 block text-sm">You applied. Send your proposal so the customer sees it.</span>}
                 </button>
               </li>
             ))}
@@ -181,7 +203,8 @@ export function SupplierLeadsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="text-lg font-semibold">{lead.category ?? 'Event request'} for a {lead.event_type ?? 'event'}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">Received {date(lead.received_at)}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{lead.applied ? 'You applied on' : 'Received'} {date(lead.received_at)}</p>
+                    {lead.applied && !lead.proposal && <p className="mt-1 text-sm font-semibold">The customer sees your application when you send a proposal.</p>}
                   </div>
                   <span className="flex items-center gap-3">
                     <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{STATUS_LABEL[lead.status]}</span>
@@ -262,7 +285,7 @@ export function SupplierLeadsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }
 

@@ -145,6 +145,8 @@ export const LEAD_DECLINE_REASONS = ['not_available', 'outside_area', 'budget_to
 const leadSchema = z.object({
   id: z.string().length(26),
   status: z.enum(LEAD_STATUSES),
+  /** This business applied to an open job (WP-8.1); otherwise matching sent it. */
+  applied: z.boolean().default(false),
   category: z.string().nullable(),
   event_type: z.string().nullable(),
   event_date: z.string().nullable(),

@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\EventRequestService;
+use App\Services\EventRequests\OpenJobService;
 use App\Services\Inquiries\InquiryMessageService;
 use App\Support\VisitorAddress;
 use Illuminate\Auth\Events\Login;
@@ -130,6 +131,11 @@ class AppServiceProvider extends ServiceProvider
         // Library and saved-design thumbnails: a page shows many at once.
         RateLimiter::for('promo-images', fn (Request $request) => Limit::perMinute(300)
             ->by('promo-images:'.self::limiterKey((string) $request->user()?->id)));
+
+        // Applications to open jobs (WP-8.1): each one shows the customer's notes. Only new ones count.
+        RateLimiter::for('applications', fn (Request $request) => Limit::perDay(OpenJobService::DAILY_LIMIT)
+            ->by('applications:'.self::limiterKey((string) $request->user()?->id))
+            ->after(fn ($response) => $response->getStatusCode() === 201));
 
         // Proposal sends notify the customer, so withdraw-and-resend loops are capped (WP-3.3).
         RateLimiter::for('proposals', fn (Request $request) => Limit::perHour(30)

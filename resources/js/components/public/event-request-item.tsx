@@ -1,11 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type ReactNode } from 'react'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { ProposalComparison } from '@/components/public/proposal-comparison'
 import { SkeletonCards } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
-import type { MyEventRequest } from '@/lib/public/event-requests'
+import { closeApplications, myEventRequestsKey, type MyEventRequest } from '@/lib/public/event-requests'
 import { listMyProposals, myProposalsKey, type MyProposal } from '@/lib/public/proposals'
 
 type Extra = (proposal: MyProposal) => ReactNode
@@ -22,7 +23,11 @@ const STATUS_LABEL: Record<Exclude<MyEventRequest['status'], 'open'>, string> = 
 
 const statusLabel = (request: MyEventRequest) =>
   request.status === 'open'
-    ? `Shared with ${request.suppliers_found} ${request.suppliers_found === 1 ? 'supplier' : 'suppliers'}${request.suppliers_declined > 0 ? `, ${request.suppliers_declined} declined` : ''}`
+    ? [
+      (request.suppliers_found > 0 || request.applications === 0) && `Shared with ${request.suppliers_found} ${request.suppliers_found === 1 ? 'supplier' : 'suppliers'}`,
+      request.suppliers_declined > 0 && `${request.suppliers_declined} declined`,
+      request.applications > 0 && (request.suppliers_found > 0 ? `${request.applications} applied` : `${request.applications} ${request.applications === 1 ? 'supplier' : 'suppliers'} applied`),
+    ].filter(Boolean).join(', ')
     : STATUS_LABEL[request.status]
 
 const formatDate = (value: string | null) =>
@@ -40,9 +45,13 @@ function RequestProposals({ requestId, consent, extra }: { requestId: string; co
 
 /** One of the customer's event requests with its proposals: on the requests page, and in the plan it was sent from. */
 export function EventRequestItem({ request, consent, busy, onCancel, extra }: { request: MyEventRequest; consent: string | null | undefined; busy: boolean; onCancel: () => void; extra?: Extra }) {
+  const client = useQueryClient()
+  const [stopping, setStopping] = useState(false)
+  const stop = useMutation({ mutationFn: () => closeApplications(request.id), onSettled: () => void client.invalidateQueries({ queryKey: myEventRequestsKey }) })
+
   return (
     <li className="flex flex-wrap items-start gap-4 py-4">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 basis-full sm:flex-1">
         <p className="font-semibold">{[request.event_type?.name, formatDate(request.event_date)].filter(Boolean).join(' · ')}</p>
         <p className="text-sm text-muted-foreground">
           {[request.location?.name, `${request.guest_count} guests`, request.categories.map((item) => item.name).join(', ')].filter(Boolean).join(' · ')}
@@ -51,6 +60,13 @@ export function EventRequestItem({ request, consent, busy, onCancel, extra }: { 
         {request.can_cancel && request.unmatched_categories.length > 0 && (
           <p className="mt-1 text-sm">We couldn't find a matching supplier for {request.unmatched_categories.join(' and ')} yet. Our team can see your request and may follow up.</p>
         )}
+        {request.open_to_applications && (
+          <p className="flex flex-wrap items-center gap-x-3 text-sm">
+            Other verified suppliers can apply.
+            <button type="button" disabled={stop.isPending} onClick={() => setStopping(true)} className="min-h-11 font-semibold text-brand-strong underline">Stop applications</button>
+          </p>
+        )}
+        {stop.isError && <FormAlert error={toApiError(stop.error)} />}
       </div>
       <div className="flex max-w-full flex-wrap items-center gap-3">
         <span className="rounded-full border border-border px-3 py-1 text-sm">{statusLabel(request)}</span>
@@ -61,7 +77,9 @@ export function EventRequestItem({ request, consent, busy, onCancel, extra }: { 
         )}
       </div>
       {/* Full width below the row, so cards never squeeze beside the status and button. */}
-      {request.suppliers_found > 0 && <div className="min-w-0 basis-full"><RequestProposals requestId={request.id} consent={consent} extra={extra} /></div>}
+      {request.suppliers_found + request.applications > 0 && <div className="min-w-0 basis-full"><RequestProposals requestId={request.id} consent={consent} extra={extra} /></div>}
+      <ConfirmDialog open={stopping} isSafe title="Stop new applications?" description="Offers you already have stay. You can't turn this on again for this request." confirmLabel="Stop applications" dismissLabel="Keep it open"
+        onConfirm={() => { setStopping(false); stop.mutate() }} onClose={() => setStopping(false)} />
     </li>
   )
 }

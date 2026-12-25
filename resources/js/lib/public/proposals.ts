@@ -13,6 +13,8 @@ const proposalSchema = z.object({
   can_share_contact: z.boolean(),
   category: z.object({ slug: z.string(), name: z.string() }).nullable(),
   supplier: z.object({ name: z.string(), slug: z.string(), listed: z.boolean().default(true), logo_url: z.string().nullable(), verified: z.boolean() }),
+  /** From a supplier who applied, not one that was matched (WP-8.1). */
+  applied: z.boolean().default(false),
   title: z.string(),
   summary: z.string().nullable(),
   exclusions: z.string().nullable(),

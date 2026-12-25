@@ -66,6 +66,7 @@ use App\Http\Controllers\Api\Supplier\CollaborationController;
 use App\Http\Controllers\Api\Supplier\EntitlementController;
 use App\Http\Controllers\Api\Supplier\InquiryController;
 use App\Http\Controllers\Api\Supplier\LeadController;
+use App\Http\Controllers\Api\Supplier\OpenJobController;
 use App\Http\Controllers\Api\Supplier\PackageController;
 use App\Http\Controllers\Api\Supplier\PointsController;
 use App\Http\Controllers\Api\Supplier\PortfolioAlbumController;
@@ -177,6 +178,7 @@ Route::prefix('v1')
                 Route::post('/', [MyEventRequestController::class, 'store'])->middleware('throttle:event-requests')->name('store');
                 Route::get('/{ulid}', [MyEventRequestController::class, 'show'])->name('show');
                 Route::post('/{ulid}/cancel', [MyEventRequestController::class, 'cancel'])->name('cancel');
+                Route::post('/{ulid}/close-applications', [MyEventRequestController::class, 'closeApplications'])->name('close-applications');
                 // Proposals received (WP-3.3); drafts are never listed.
                 Route::get('/{ulid}/proposals', [MyProposalController::class, 'index'])->name('proposals');
                 // "Share my contact" with one supplier without accepting (WP-3.4, REQ-M24-03).
@@ -286,6 +288,9 @@ Route::prefix('v1')
                 Route::post('/{supplier:ulid}/inquiries/{inquiry}/inbox', [InquiryController::class, 'release'])->name('inquiries.release');
                 Route::get('/{supplier:ulid}/inquiries/{inquiry}/messages', [InquiryController::class, 'messages'])->name('inquiries.messages.index');
                 Route::post('/{supplier:ulid}/inquiries/{inquiry}/messages', [InquiryController::class, 'sendMessage'])->middleware('throttle:inquiry-messages')->name('inquiries.messages.store');
+                // Open jobs (WP-8.1): requests whose customer lets other verified suppliers apply.
+                Route::get('/{supplier:ulid}/jobs', [OpenJobController::class, 'index'])->name('jobs.index');
+                Route::post('/{supplier:ulid}/jobs/{job}/apply', [OpenJobController::class, 'apply'])->middleware('throttle:applications')->name('jobs.apply');
                 // Lead inbox (WP-3.2): limited fields, no customer contact (§8.5).
                 Route::get('/{supplier:ulid}/leads', [LeadController::class, 'index'])->name('leads.index');
                 Route::get('/{supplier:ulid}/leads/{lead}', [LeadController::class, 'show'])->name('leads.show');

@@ -27,6 +27,9 @@ class EventRequestService
 {
     public const CONSENT_KEY = 'event_request.share_with_matched_suppliers';
 
+    /** The customer lets other verified suppliers apply (WP-8.1). */
+    public const APPLICATIONS_CONSENT_KEY = 'event_request.open_to_applications';
+
     public const DAILY_LIMIT = 5;
 
     public function __construct(private readonly AuditLogger $audit) {}
@@ -39,12 +42,15 @@ class EventRequestService
             throw ValidationException::withMessages(['consent' => 'Event requests are temporarily unavailable. Please try again later.']);
         }
 
+        $applications = ($data['open_to_applications'] ?? false) ? ConsentText::current(self::APPLICATIONS_CONSENT_KEY)->first()
+            ?? throw ValidationException::withMessages(['open_to_applications' => 'Applications from other suppliers are temporarily unavailable. Untick that choice to send your request.']) : null;
+
         $plan = isset($data['plan']) ? EventPlan::query()->visibleTo($customer)->where('ulid', $data['plan'])->first() : null;
         if (isset($data['plan']) && ! $plan?->roleOf($customer)->canEdit()) {
             throw ValidationException::withMessages(['plan' => 'You can no longer change this event plan. Send your request without it.']);
         }
 
-        $request = DB::transaction(function () use ($customer, $data, $consent, $plan) {
+        $request = DB::transaction(function () use ($customer, $data, $consent, $applications, $plan) {
             // The route limiter counts after the response, so parallel sends could all pass it. Count here,
             // one request per customer at a time.
             User::query()->whereKey($customer->id)->lockForUpdate()->first();
@@ -65,6 +71,9 @@ class EventRequestService
                 'status' => EventRequestStatus::Submitted,
                 'consent_text_id' => $consent->id,
                 'consent_given_at' => now(),
+                'open_to_applications' => $applications !== null,
+                'applications_consent_text_id' => $applications?->id,
+                'applications_consent_given_at' => $applications === null ? null : now(),
             ])->save();
             $request->categories()->attach(SupplierCategory::query()->whereIn('slug', $data['categories'])->pluck('id'));
             $this->audit->record('event_request.submitted', $customer, $request);
@@ -79,6 +88,23 @@ class EventRequestService
     public function cancel(EventRequest $request, User $customer): EventRequest
     {
         return $this->transition($request, $customer, EventRequestStatus::Cancelled, 'event_request.cancelled');
+    }
+
+    /** No new applications (WP-8.1). Offers already sent stay; the consent record is kept. */
+    public function closeApplications(EventRequest $request, User $customer): EventRequest
+    {
+        return DB::transaction(function () use ($request, $customer) {
+            $locked = EventRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
+            if (! $locked->status->isLive()) {
+                throw new ApiException(409, 'EVENT_REQUEST_NOT_OPEN', 'This request is no longer open.');
+            }
+            if ($locked->open_to_applications) {
+                $locked->forceFill(['open_to_applications' => false])->save();
+                $this->audit->record('event_request.applications_closed', $customer, $locked);
+            }
+
+            return $locked;
+        });
     }
 
     /**

@@ -15,7 +15,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<
 vi.mock('@/lib/system/health', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/system/health')>()), fetchHealth: vi.fn(() => new Promise(() => {})) }))
 vi.mock('@/lib/public/event-requests', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/public/event-requests')>()),
-  listMyEventRequests: vi.fn(async () => ({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })), createEventRequest: vi.fn(), cancelEventRequest: vi.fn(),
+  listMyEventRequests: vi.fn(async () => ({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })), createEventRequest: vi.fn(), cancelEventRequest: vi.fn(), closeApplications: vi.fn(),
 }))
 vi.mock('@/lib/event-plans', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/event-plans')>()), getPlan: vi.fn(), getPlanRecommendations: vi.fn(async () => ({ data: [], open_categories: [] })) }))
 vi.mock('@/lib/admin/event-requests-api', async (importOriginal) => ({
@@ -50,6 +50,8 @@ const row = (overrides: Partial<MyEventRequest> = {}): MyEventRequest => ({
   notes: null,
   suppliers_found: 0,
   suppliers_declined: 0,
+  applications: 0,
+  open_to_applications: false,
   unmatched_categories: [],
   created_at: '2026-12-23T08:00:00+08:00',
   ...overrides,
@@ -89,6 +91,22 @@ describe('Plan an event form', () => {
     expect(screen.queryByText(/notified|sent to suppliers|booked/i)).toBeNull()
     expect(screen.getByText(/We do not send emails yet/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View your requests' })).toHaveAttribute('href', '/account/event-requests')
+  })
+
+  it('lets other suppliers apply only when the customer ticks it', async () => {
+    vi.mocked(eventRequests.createEventRequest).mockResolvedValue(row())
+    renderRoute('/account/event-requests/new')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Catering' }))
+    await userEvent.selectOptions(screen.getByLabelText(/Event type/), 'birthday')
+    await userEvent.type(screen.getByLabelText(/Event date/), '2027-02-14')
+    await userEvent.selectOptions(screen.getByLabelText(/Town or city/), 'kabankalan-city')
+    await userEvent.type(screen.getByLabelText(/Guests/), '100')
+    await userEvent.click(screen.getByRole('checkbox', { name: /I agree/ }))
+    const choice = screen.getByRole('checkbox', { name: /Also let other verified suppliers apply/ })
+    expect(choice).not.toBeChecked()
+    await userEvent.click(choice)
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }))
+    await waitFor(() => expect(vi.mocked(eventRequests.createEventRequest).mock.calls[0]?.[0]).toMatchObject({ open_to_applications: true, consent: true }))
   })
 
   it('ticks the first five services the plan still needs', async () => {
@@ -135,6 +153,21 @@ describe('Event requests list', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
+  })
+
+  it('counts applications and stops new ones after asking', async () => {
+    vi.mocked(eventRequests.listMyEventRequests).mockResolvedValue({
+      data: [row({ status: 'open', suppliers_found: 3, applications: 2, open_to_applications: true }), row({ id: '2', status: 'open', suppliers_found: 0, applications: 1 })], meta,
+    })
+    vi.mocked(eventRequests.closeApplications).mockResolvedValue(row())
+    renderRoute('/account/event-requests')
+    expect(await screen.findByText('Shared with 3 suppliers, 2 applied')).toBeInTheDocument()
+    expect(screen.getByText('1 supplier applied')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Stop applications' }))
+    expect(eventRequests.closeApplications).not.toHaveBeenCalled()
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Stop new applications?' })).getByRole('button', { name: 'Stop applications' }))
+    await waitFor(() => expect(eventRequests.closeApplications).toHaveBeenCalledWith('01jrequest0000000000000001'))
+    await waitFor(() => expect(eventRequests.listMyEventRequests).toHaveBeenCalledTimes(2))
   })
 
   it('shows status badges and cancels a live request', async () => {

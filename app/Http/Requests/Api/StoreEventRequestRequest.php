@@ -32,6 +32,8 @@ class StoreEventRequestRequest extends FormRequest
             'budget_total' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'consent' => ['accepted'],
+            // "Also let other verified suppliers apply" (WP-8.1), stored with its own consent text.
+            'open_to_applications' => ['sometimes', 'boolean'],
             // The event plan it is sent from (WP-6.6); EventRequestService checks that it is theirs.
             'plan' => ['sometimes', 'nullable', 'string', 'max:26'],
         ];

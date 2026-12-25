@@ -6,14 +6,16 @@ use App\Enums\ContactShareReason;
 use App\Enums\EventRequestStatus;
 use App\Enums\LeadDeclineReason;
 use App\Enums\LeadDistributionStatus;
+use App\Enums\LeadSource;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * One event request sent to one matched supplier (WP-3.1, §8.4). Created only by LeadMatchingService.
+ * One event request with one supplier: matched (WP-3.1, §8.4, LeadMatchingService) or applied (WP-8.1, OpenJobService).
  * The supplier never sees the customer's contact through a lead (§8.5, BR-170).
  */
 class LeadDistribution extends Model
@@ -24,6 +26,7 @@ class LeadDistribution extends Model
     {
         return [
             'status' => LeadDistributionStatus::class,
+            'source' => LeadSource::class,
             'distributed_at' => 'datetime',
             'viewed_at' => 'datetime',
             'responded_at' => 'datetime',
@@ -35,16 +38,29 @@ class LeadDistribution extends Model
     }
 
     /**
-     * Leads that count for the monthly cap and the response rate. Not those of a request an admin marked spam, nor of one
-     * the customer cancelled before a proposal was sent: fake or withdrawn requests must not cost a supplier anything.
+     * Leads that count for the monthly cap and, when matched, the response rate. Not those of a request an admin marked spam,
+     * nor of one the customer cancelled before a proposal was sent: fake or withdrawn requests must not cost a supplier
+     * anything. An application counts once it is sent.
      */
     public function scopeCounted(Builder $query): void
     {
         $requests = fn (EventRequestStatus $status) => EventRequest::withTrashed()->select('id')->where('status', $status);
         $query->whereNotIn('event_request_id', $requests(EventRequestStatus::RejectedSpam))
             ->where(fn (Builder $q) => $q->whereNotIn('event_request_id', $requests(EventRequestStatus::Cancelled))
-                ->orWhereExists(fn ($sent) => $sent->selectRaw('1')->from('supplier_proposals')
-                    ->whereColumn('supplier_proposals.lead_distribution_id', 'lead_distributions.id')->whereNotNull('sent_at')->whereNull('deleted_at')));
+                ->orWhere(fn (Builder $o) => $o->withOffer()))
+            ->where(fn (Builder $q) => $q->matched()->orWhere(fn (Builder $o) => $o->withOffer()));
+    }
+
+    /** Sent to the supplier by matching. Analytics, points and matching places count these only: applications are chosen, not received. */
+    public function scopeMatched(Builder $query): void
+    {
+        $query->where($query->qualifyColumn('source'), LeadSource::Matched);
+    }
+
+    /** The supplier sent a proposal, whatever became of it. */
+    public function scopeWithOffer(Builder $query): void
+    {
+        $query->whereHas('proposals', fn (Builder $q) => $q->whereNotNull('sent_at'));
     }
 
     /** @return BelongsTo<EventRequest, $this> */
@@ -69,6 +85,12 @@ class LeadDistribution extends Model
     public function shareConsentText(): BelongsTo
     {
         return $this->belongsTo(ConsentText::class, 'contact_share_consent_text_id');
+    }
+
+    /** @return HasMany<SupplierProposal, $this> */
+    public function proposals(): HasMany
+    {
+        return $this->hasMany(SupplierProposal::class);
     }
 
     /** The supplier's newest proposal for this lead (WP-3.3); at most one is not withdrawn. @return HasOne<SupplierProposal, $this> */

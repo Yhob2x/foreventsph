@@ -82,7 +82,7 @@ class EventRequestsApiTest extends TestCase
             ->assertJsonPath('data.can_cancel', true)
             ->assertJsonPath('data.location.name', 'City of Kabankalan')
             ->assertJsonCount(2, 'data.categories');
-        $this->assertSame(['budget_total', 'can_cancel', 'categories', 'created_at', 'event_date', 'event_type', 'guest_count', 'id', 'location', 'notes', 'status', 'suppliers_declined', 'suppliers_found', 'unmatched_categories'], collect($response->json('data'))->keys()->sort()->values()->all());
+        $this->assertSame(['applications', 'budget_total', 'can_cancel', 'categories', 'created_at', 'event_date', 'event_type', 'guest_count', 'id', 'location', 'notes', 'open_to_applications', 'status', 'suppliers_declined', 'suppliers_found', 'unmatched_categories'], collect($response->json('data'))->keys()->sort()->values()->all());
 
         $request = EventRequest::sole();
         $this->assertSame($this->customer->id, $request->customer_user_id);
@@ -280,7 +280,46 @@ class EventRequestsApiTest extends TestCase
         $this->get('/account/event-requests/new')->assertRedirect();
         $this->actingAs($this->customer)->get('/account/event-requests/new')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('account-event-request-new')
-                ->where('consent', ConsentTextSeeder::TEXTS['event_request.share_with_matched_suppliers']));
+                ->where('consent', ConsentTextSeeder::TEXTS['event_request.share_with_matched_suppliers'])
+                ->where('applicationsConsent', ConsentTextSeeder::TEXTS['event_request.open_to_applications']));
+    }
+
+    public function test_applications_are_off_unless_the_customer_agrees(): void
+    {
+        $closed = $this->submit();
+        $this->assertFalse($closed->open_to_applications);
+        $this->assertNull($closed->applications_consent_text_id);
+        $this->assertNull($closed->applications_consent_given_at);
+
+        $open = $this->submit(overrides: ['open_to_applications' => true]);
+        $this->assertTrue($open->open_to_applications);
+        $this->assertSame(ConsentText::where('consent_key', 'event_request.open_to_applications')->value('id'), $open->applications_consent_text_id);
+        $this->assertNotNull($open->applications_consent_given_at);
+        $this->getJson("/api/v1/me/event-requests/{$open->ulid}")->assertOk()->assertJsonPath('data.open_to_applications', true)->assertJsonPath('data.applications', 0);
+    }
+
+    public function test_a_customer_can_stop_applications(): void
+    {
+        $request = $this->submit(overrides: ['open_to_applications' => true]);
+        $url = "/api/v1/me/event-requests/{$request->ulid}/close-applications";
+        $this->actingAs($this->user('customer', 'other@example.test'))->postJson($url)->assertNotFound();
+
+        $this->actingAs($this->customer);
+        $this->postJson($url)->assertOk()->assertJsonPath('data.open_to_applications', false);
+        $this->postJson($url)->assertOk();
+        $this->assertNotNull($request->fresh()->applications_consent_given_at);
+        $this->assertSame(1, AuditLog::where('action', 'event_request.applications_closed')->count());
+
+        $this->postJson("/api/v1/me/event-requests/{$request->ulid}/cancel")->assertOk();
+        $this->postJson($url)->assertStatus(409)->assertJsonPath('error.code', 'EVENT_REQUEST_NOT_OPEN');
+    }
+
+    public function test_without_the_consent_text_applications_cannot_be_opened(): void
+    {
+        ConsentText::where('consent_key', 'event_request.open_to_applications')->delete();
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload(['open_to_applications' => true]))->assertUnprocessable();
+        $this->assertSame(0, EventRequest::count());
+        $this->postJson('/api/v1/me/event-requests', $this->payload())->assertCreated();
     }
 
     public function test_no_supplier_endpoint_exposes_requests(): void

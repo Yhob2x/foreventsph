@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
+use App\Enums\LeadSource;
 use App\Models\EventRequest;
 use App\Models\SupplierCategory;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class MyEventRequestResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $matched = $this->knownLeads->where('source', LeadSource::Matched);
         $status = $this->status === EventRequestStatus::RejectedSpam ? EventRequestStatus::Closed : $this->status;
 
         return [
@@ -35,11 +37,14 @@ class MyEventRequestResource extends JsonResource
             'budget_total' => $this->budget_total,
             'categories' => $this->categories->map(fn (SupplierCategory $category) => ['slug' => $category->slug, 'name' => $category->name])->values(),
             'notes' => $this->notes,
-            'suppliers_found' => $this->leadDistributions->count(),
+            'suppliers_found' => $matched->count(),
             // WP-3.2: how many of them declined (a count only, never which supplier).
-            'suppliers_declined' => $this->leadDistributions->where('status', LeadDistributionStatus::Declined)->count(),
+            'suppliers_declined' => $matched->where('status', LeadDistributionStatus::Declined)->count(),
+            // WP-8.1: suppliers who applied and sent an offer; whether more can.
+            'applications' => $this->knownLeads->count() - $matched->count(),
+            'open_to_applications' => $this->open_to_applications && $this->status->isLive(),
             'unmatched_categories' => $this->matched_at === null ? [] : $this->categories
-                ->reject(fn (SupplierCategory $category) => $this->leadDistributions->contains('supplier_category_id', $category->id))
+                ->reject(fn (SupplierCategory $category) => $this->knownLeads->contains('supplier_category_id', $category->id))
                 ->pluck('name')->values(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];

@@ -34,3 +34,5 @@ _Status: approach and rules approved by the owner in conversation 2026-12-25 (ve
 - (c) No list, only raise the number of matched suppliers: almost no work, but suppliers still cannot look for work.
 
 **Before real use.** The new consent text is a draft like the others and needs the legal review of OD-11.
+
+**Changed while building (2026-12-25).** Open jobs is a switch inside the Leads tab instead of a tab of its own, so work a supplier can win is in one place. A filter value that does not exist gives an empty list, not an error. A request nobody was matched to becomes `open` when the first application is sent, not when somebody applies.

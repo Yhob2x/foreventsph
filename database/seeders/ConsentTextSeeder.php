@@ -16,6 +16,8 @@ class ConsentTextSeeder extends Seeder
     public const TEXTS = [
         'inquiry.share_with_supplier' => 'I agree that foreventsPh will send my name, the contact details I entered and my event details to {supplier_name} so they can reply to this inquiry. foreventsPh handles my personal data as described in its Privacy Notice.',
         'event_request.share_with_matched_suppliers' => 'I agree that foreventsPh will share my event details, but not my contact details, with a limited number of matching suppliers for each service I need. My contact details are shared only with a supplier whose proposal I accept or with whom I choose to share them.',
+        // WP-8.1: an extra choice on the event request form, off by default.
+        'event_request.open_to_applications' => 'Also let other verified suppliers apply. foreventsPh shows my event details to suppliers who offer the services I need, but not my name, my contact details or my notes. A verified supplier who applies also sees my notes.',
         // WP-3.4: shown when a customer accepts a proposal or chooses "Share my contact" (BR-171).
         'proposal.share_contact_with_supplier' => 'I agree that foreventsPh will share my name, email address and mobile number from my foreventsPh account with {supplier_name} so they can contact me about this event. Only {supplier_name} will see them.',
         'account.terms_privacy' => 'I have read and agree to the foreventsPh Terms of Use and Privacy Notice.',

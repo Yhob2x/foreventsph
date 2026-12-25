@@ -33,6 +33,7 @@ const meta = { current_page: 1, last_page: 1, per_page: 20, total: 1 }
 const lead: supplierApi.SupplierLead = {
   id: '01jlead00000000000000000001',
   status: 'delivered',
+  applied: false,
   category: 'Photography',
   event_type: 'Birthday',
   event_date: '2027-02-14',

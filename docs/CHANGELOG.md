@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Open jobs (WP-8.1)
+
+Owner request: suppliers can look for work themselves, not only wait for a match.
+
+- **Customers:** the event request form has **Get more offers (optional)**, off by default. It lets other verified suppliers apply. Account → Event requests shows how many applied, and **Stop applications** ends it; offers already received stay. An offer from such a supplier says "Applied to your request".
+- **Suppliers:** Leads has a switch, **Your leads** and **Open jobs**. Open jobs lists requests for the services the business offers, with filters for service and town, and the places left. Every business can look; a verified, published business can apply with a proposal, free on every plan.
+- **Private as before:** a job never shows the customer's name, contact details, notes or event plan. Contact details are shared only when the customer chooses the supplier.
+- Five applicants per service, on top of the matched suppliers. A place is taken when the proposal is sent, not when the form is opened.
+- Applications do not change the response rate, the points or the response KPIs.
+- On a phone, the details of an event request use the full width.
+- One additive migration: `2026_12_26_110000_add_open_applications`. One new consent text, still a draft for the legal review (OD-11). Rules: BR-162 to BR-168.
+
 ## 2026-12-25 - Full event packages (WP-8.2)
 
 Owner request: a platform for people who offer a whole event and are in charge of all suppliers.

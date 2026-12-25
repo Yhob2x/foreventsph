@@ -84,6 +84,7 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
             ? <Link href={`/suppliers/${p.supplier.slug}`} className="font-semibold hover:underline">{p.supplier.name}</Link>
             : <p className="font-semibold">{p.supplier.name} <span className="font-normal text-muted-foreground">(no longer listed)</span></p>}
           {p.supplier.listed && p.supplier.verified && <p className="text-sm text-primary">Verified business</p>}
+          {p.applied && <p className="text-sm text-muted-foreground">Applied to your request</p>}
         </div>
       </div>
 

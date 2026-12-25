@@ -213,7 +213,7 @@ export function AdminEventRequestsPage() {
                   <p className="text-muted-foreground">{request.matched_at ? 'No supplier matched. Follow up by hand.' : 'Matching has not run yet.'}</p>
                 ) : (
                   <ul className="grid gap-1">
-                    {request.leads.map((lead) => <li key={`${lead.supplier.slug}-${lead.distributed_at}`}>{lead.supplier.name ?? 'Removed supplier'} · {lead.category} · {LEAD_STATUS[lead.status] ?? lead.status}</li>)}
+                    {request.leads.map((lead) => <li key={`${lead.supplier.slug}-${lead.distributed_at}`}>{lead.supplier.name ?? 'Removed supplier'} · {lead.category} · {LEAD_STATUS[lead.status] ?? lead.status}{lead.source === 'applied' && ' · applied'}</li>)}
                   </ul>
                 )}
                 <NoMatchYet request={request} />

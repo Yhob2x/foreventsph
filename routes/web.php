@@ -90,6 +90,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     // The form shows the consent wording the request will be stored with (BR-132).
     Route::get('/account/event-requests/new', fn () => inertia('account-event-request-new', [
         'consent' => ConsentText::current(EventRequestService::CONSENT_KEY)->value('body'),
+        'applicationsConsent' => ConsentText::current(EventRequestService::APPLICATIONS_CONSENT_KEY)->value('body'),
     ]))->name('account.event-requests.new');
     // Event planner (WP-6.1). The API decides who may open a plan.
     Route::inertia('/account/plans', 'account-plans')->name('account.plans');

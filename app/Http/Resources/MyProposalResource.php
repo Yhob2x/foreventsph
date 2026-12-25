@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\LeadDistributionStatus;
+use App\Enums\LeadSource;
 use App\Enums\ProposalStatus;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
@@ -48,6 +49,8 @@ class MyProposalResource extends JsonResource
                 'logo_url' => PublicSupplierResource::publicMediaUrl($supplier->logo),
                 'verified' => $supplier->verification_status === VerificationStatus::Verified,
             ],
+            // From a supplier who applied, not one matching picked (WP-8.1).
+            'applied' => $this->lead?->source === LeadSource::Applied,
             'title' => $this->title,
             'summary' => $this->summary,
             'exclusions' => $this->exclusions,

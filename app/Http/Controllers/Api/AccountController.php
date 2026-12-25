@@ -137,6 +137,8 @@ class AccountController extends Controller
                     // Same as the Account list: a spam rejection reads as closed.
                     'status' => ($eventRequest->status === EventRequestStatus::RejectedSpam ? EventRequestStatus::Closed : $eventRequest->status)->value,
                     'consent_given_at' => $eventRequest->consent_given_at?->toIso8601String(),
+                    'open_to_applications' => $eventRequest->open_to_applications,
+                    'applications_consent_given_at' => $eventRequest->applications_consent_given_at?->toIso8601String(),
                     'submitted_at' => $eventRequest->created_at?->toIso8601String(),
                 ])->values()->all(),
             // Event plans the user owns (WP-6.1), with everything written in them; other people by name only.

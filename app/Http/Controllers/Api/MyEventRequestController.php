@@ -17,7 +17,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class MyEventRequestController extends Controller
 {
-    private const WITH = ['eventType', 'location', 'categories', 'leadDistributions'];
+    private const WITH = ['eventType', 'location', 'categories', 'knownLeads'];
 
     public function __construct(private readonly EventRequestService $requests) {}
 
@@ -47,6 +47,11 @@ class MyEventRequestController extends Controller
     public function cancel(Request $request, string $ulid): MyEventRequestResource
     {
         return MyEventRequestResource::make($this->requests->cancel($this->own($request, $ulid), $request->user())->load(self::WITH));
+    }
+
+    public function closeApplications(Request $request, string $ulid): MyEventRequestResource
+    {
+        return MyEventRequestResource::make($this->requests->closeApplications($this->own($request, $ulid), $request->user())->load(self::WITH));
     }
 
     private function own(Request $request, string $ulid): EventRequest

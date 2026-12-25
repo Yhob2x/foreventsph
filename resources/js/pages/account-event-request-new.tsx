@@ -30,7 +30,7 @@ const labelClass = 'block text-sm font-medium'
  * "Plan an event" (WP-2.5): one request for several services. In Phase 2 no supplier sees it;
  * admins may follow up by hand (PRD Q-03). `consent` is the current wording from the server (BR-132).
  */
-export function AccountEventRequestNewPage({ consent }: { consent?: string | null }) {
+export function AccountEventRequestNewPage({ consent, applicationsConsent }: { consent?: string | null; /** Wording of "let other suppliers apply" (WP-8.1); without it the choice is not offered. */ applicationsConsent?: string | null }) {
   usePageTitle('Plan an event')
   const { data: me } = useMe()
   // From an event plan (WP-6.6): its details fill the form, and the proposals show in the plan.
@@ -49,13 +49,13 @@ export function AccountEventRequestNewPage({ consent }: { consent?: string | nul
   const usable = plan.data?.role === 'viewer' ? undefined : plan.data
   const asked = new Set(sent.data?.data.filter((request) => LIVE.includes(request.status)).flatMap((request) => request.categories.map((category) => category.slug)))
   const needed = usable && !open.isError && !sent.isError ? (open.data?.open_categories ?? []).filter((category) => !asked.has(category.slug)) : []
-  return <NewRequest key={me.id} me={me} consent={consent} plan={usable} needed={needed} planFailed={plan.isError} />
+  return <NewRequest key={me.id} me={me} consent={consent} applicationsConsent={applicationsConsent} plan={usable} needed={needed} planFailed={plan.isError} />
 }
 
 /** What the plan says that helps a supplier answer; the person reads and changes it before sending. */
 const planNotes = (plan: Plan) => [plan.theme && `Theme: ${plan.theme}`, plan.style && `Style: ${plan.style}`, plan.setting && `Setting: ${SETTING_LABEL[plan.setting]}`].filter(Boolean).join('\n')
 
-function NewRequest({ me, consent, plan, needed, planFailed }: { me: Me; consent?: string | null; plan?: Plan; /** Services the plan has no supplier for and has not asked for yet. */ needed: { slug: string; name: string }[]; planFailed: boolean }) {
+function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed }: { me: Me; consent?: string | null; applicationsConsent?: string | null; plan?: Plan; /** Services the plan has no supplier for and has not asked for yet. */ needed: { slug: string; name: string }[]; planFailed: boolean }) {
   const client = useQueryClient()
   const isCustomer = me.roles.includes('customer')
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, enabled: isCustomer })
@@ -109,6 +109,7 @@ function NewRequest({ me, consent, plan, needed, planFailed }: { me: Me; consent
       ...(budget ? { budget_total: Number(budget) } : {}),
       ...(value('notes') ? { notes: value('notes') } : {}),
       consent: true,
+      ...(form.get('open_to_applications') ? { open_to_applications: true as const } : {}),
       ...(plan ? { plan: plan.id } : {}),
     })
   }
@@ -178,6 +179,12 @@ function NewRequest({ me, consent, plan, needed, planFailed }: { me: Me; consent
           <input name="consent" type="checkbox" required className="mt-1 size-4 accent-primary" />
           <span>{consent}</span>
         </label>
+        {applicationsConsent && (
+          <label className="flex items-start gap-3 rounded-lg border border-border p-4 text-sm text-muted-foreground">
+            <input name="open_to_applications" type="checkbox" className="mt-1 size-4 accent-primary" />
+            <span><span className="block font-semibold text-foreground">Get more offers (optional)</span>{applicationsConsent}</span>
+          </label>
+        )}
         {create.isError && <FormAlert error={withFieldMessage(create.error)} />}
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
           {services.length === 0 && <p id="send-hint" className="mr-auto text-sm text-muted-foreground">Choose at least one service above to send.</p>}

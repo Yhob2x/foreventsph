@@ -2,7 +2,9 @@
 
 namespace App\Services\Proposals;
 
+use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
+use App\Enums\LeadSource;
 use App\Enums\PortfolioItemType;
 use App\Enums\ProposalStatus;
 use App\Enums\SupplierStatus;
@@ -14,7 +16,9 @@ use App\Models\Supplier;
 use App\Models\SupplierProposal;
 use App\Models\User;
 use App\Notifications\InAppNotice;
+use App\Services\EventRequests\OpenJobService;
 use App\Support\Audit\AuditLogger;
+use App\Support\FreshReads;
 use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +36,7 @@ class ProposalService
     /** Largest DECIMAL(12,2) total, in centavos. */
     private const MAX_TOTAL_CENTS = 999_999_999_999;
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly OpenJobService $jobs) {}
 
     /**
      * Create or replace the lead's draft (items are replaced as a whole).
@@ -98,6 +102,7 @@ class ProposalService
     /** draft → sent; the lead becomes responded and the customer gets an in-app notice (no contact data). */
     public function send(Supplier $supplier, string $leadUlid, User $actor): void
     {
+        FreshReads::forNextTransaction(); // the places left are counted under the locks
         DB::transaction(function () use ($supplier, $leadUlid, $actor) {
             [$request, $lead] = $this->lockLive($supplier, $leadUlid);
             $proposal = $this->current($lead);
@@ -105,6 +110,13 @@ class ProposalService
                 throw new ApiException(409, 'PROPOSAL_NOT_DRAFT', 'There is no draft proposal to send.');
             }
             $this->assertValidity($proposal->valid_until->toDateString(), $request);
+            if ($lead->source === LeadSource::Applied) {
+                $this->jobs->assertCanSend($request, $lead);
+                // It counts toward the month in which it is first sent, not the one in which the form was opened.
+                $lead->proposals()->whereNotNull('sent_at')->exists() || $lead->distributed_at = now();
+                // Nobody matched before: the customer now has an offer to look at.
+                $request->status === EventRequestStatus::Open || $request->forceFill(['status' => EventRequestStatus::Open])->save();
+            }
 
             $proposal->forceFill(['status' => ProposalStatus::Sent, 'sent_at' => now()])->save();
             $before = $lead->status->value;
@@ -241,7 +253,7 @@ class ProposalService
     {
         [$request, $lead] = $this->lock($supplier, $leadUlid);
         // BR-049: a suspended business keeps reading its leads but cannot write to customers.
-        if (Supplier::query()->whereKey($supplier->id)->sharedLock()->value('status') === SupplierStatus::Suspended) {
+        if (Supplier::query()->whereKey($supplier->id)->lockForUpdate()->value('status') === SupplierStatus::Suspended) {
             throw ApiException::supplierSuspended();
         }
         if (! $request->status->isLive() || ! in_array($lead->status, LeadDistributionStatus::LIVE, true)) {

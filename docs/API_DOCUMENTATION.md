@@ -158,6 +158,7 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `inquiry-messages` | user | 30/hour; only saved messages count, removed ones too, again in the database under a lock [implemented WP-2.6; provisional default, owner to confirm] | 2 |
 | `event-requests` | user | 5/day | 2 |
 | `proposals` | supplier | 60/day | 3 |
+| `applications` | user | 20/day [implemented WP-8.1] | 8 |
 | `payments` / `credits` | supplier | 10/min | 4 |
 
 ### 3.3 Request ids — implemented (`AssignRequestId`)
@@ -658,17 +659,18 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 | Method | Path | Access | Body / query | Success |
 |---|---|---|---|---|
 | GET | `/me/event-requests?page=` | active customer (`role:customer`) | 20 per page, newest first, own rows only | `200` `{ data: EventRequest[], links, meta }` |
-| POST | `/me/event-requests` | active customer, `throttle:event-requests` (5 saved per day per account; validation errors do not count) | `categories` (1–5 distinct active category slugs), `event_type` (active slug), `event_date` (today or later), `location` (active city/municipality slug), `guest_count` (1–65535), `budget_total` (optional, ≥0), `notes` (optional, ≤2000), `consent` (accepted) | `201` `{ data: EventRequest }` |
+| POST | `/me/event-requests` | active customer, `throttle:event-requests` (5 saved per day per account; validation errors do not count) | `categories` (1–5 distinct active category slugs), `event_type` (active slug), `event_date` (today or later), `location` (active city/municipality slug), `guest_count` (1–65535), `budget_total` (optional, ≥0), `notes` (optional, ≤2000), `consent` (accepted), `open_to_applications?` (boolean, WP-8.1) | `201` `{ data: EventRequest }` |
 | GET | `/me/event-requests/{ulid}` | owner | — | `200`; another customer's request is `404` |
 | POST | `/me/event-requests/{ulid}/cancel` | owner | — | `200`; not live → `409 EVENT_REQUEST_NOT_OPEN` |
+| POST | `/me/event-requests/{ulid}/close-applications` | owner | — | `200` with `open_to_applications: false`; not live → `409 EVENT_REQUEST_NOT_OPEN`. Offers already received stay (WP-8.1) |
 | GET | `/admin/event-requests` | `event-requests.moderate` | `status`, `category` (slug), `location` (slug), `date_from`, `date_to`, `page` | `200` list + `meta` (no customer data) |
 | GET | `/admin/event-requests/{ulid}` | `event-requests.moderate` | — | `200` list row + `admin_note`, `consent_given_at`, `customer { name, email, mobile_number }`, `matched_at`, `leads [{ supplier { name, slug }, category, status, distributed_at }]`, `matches [{ supplier { name, slug }, category, is_selected, rank_position, reason }]` (WP-3.2, `lead_matches`, admins only); audited `event_request.contact_viewed` |
 | POST | `/admin/event-requests/{ulid}/close` | `event-requests.moderate` | `note` (5–2000, admin only) | `200` list row; not live → `409` |
 | POST | `/admin/event-requests/{ulid}/reject-spam` | `event-requests.moderate` | `note` (5–2000, admin only) | `200` list row; not live → `409`, except that a request the customer cancelled can still be rejected as spam (no customer notice) |
 
-- `EventRequest` (customer): `id` (ULID), `status` (`submitted`, `matching`, `open`, `closed`, `expired`, `cancelled`; `rejected_spam` reads as `closed`), `can_cancel`, `event_type { slug, name }`, `event_date`, `location { slug, name }`, `guest_count`, `budget_total` (string or null), `categories [{ slug, name }]`, `notes`, `suppliers_found` (real leads, WP-3.1), `suppliers_declined` (a count, WP-3.2), `unmatched_categories` (names; empty until matching ran), `created_at`. Never the admin note, consent ids, sequential ids or which suppliers got it.
+- `EventRequest` (customer): `id` (ULID), `status` (`submitted`, `matching`, `open`, `closed`, `expired`, `cancelled`; `rejected_spam` reads as `closed`), `can_cancel`, `event_type { slug, name }`, `event_date`, `location { slug, name }`, `guest_count`, `budget_total` (string or null), `categories [{ slug, name }]`, `notes`, `suppliers_found` (matched leads, WP-3.1), `suppliers_declined` (a count, WP-3.2), `applications` (suppliers who applied and sent a proposal) and `open_to_applications` (WP-8.1), `unmatched_categories` (names; empty until matching ran), `created_at`. Never the admin note, consent ids, sequential ids or which suppliers got it.
 - Admin list row: `id`, `status` (all states), `event_type`, `event_date`, `location`, `guest_count`, `budget_total`, `categories` (names), `unmatched_categories` (names of services no supplier was found for; empty until matching has run), `notes`, `created_at`. `status=submitted` is oldest first.
-- Consent: the current `event_request.share_with_matched_suppliers` wording is stored as `consent_text_id` with `consent_given_at`. Missing wording → `422` on `consent`.
+- Consent: the current `event_request.share_with_matched_suppliers` wording is stored as `consent_text_id` with `consent_given_at`. Missing wording → `422` on `consent`. With `open_to_applications: true` the `event_request.open_to_applications` wording is stored too (`applications_consent_text_id`, `applications_consent_given_at`).
 - `event-requests:expire` (daily) moves `submitted`/`matching`/`open` requests with `event_date` before today to `expired`.
 - Audit: `event_request.submitted`, `.cancelled`, `.closed`, `.rejected_spam`, `.expired` (status before/after), `.contact_viewed`. No event details, notes or contact data.
 - Retention (`retention:purge`, daily, BR-291): 12 months after the event an inquiry returns `contact.name`, `message` and message bodies as "Removed" and no email or mobile number; an event request loses its customer (`customer` is `null` for admins, `shared_contact` is `null` for suppliers), its notes and the texts of its proposals. Both leave the customer's lists and export.
@@ -702,6 +704,22 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 - When a request becomes `cancelled`, `closed`, `expired`, `rejected_spam` or is deleted, its `delivered`/`viewed` leads become `expired` (a decline is kept). Leads of deleted requests are hidden. `GET …/leads` returns `meta.needs_verification`: true when matching requires verification and this business is not verified. A customer never sees a proposal that was not sent. After a sent proposal expires, the supplier may write a new one while the request is open. `MyProposal.supplier.listed` is false when the profile is not public.
 - No customer notice for viewed or declined; the customer's request shows `suppliers_declined` as a count.
 - Since WP-3.3: `status` may also be `responded` (a proposal was sent), the lead has `responded_at` and `proposal` (the newest `SupplierProposal` or null), and `notes` are shown with emails and phone numbers replaced by `[contact removed]` (stored text unchanged).
+- Since WP-8.1: `applied` is true when the business applied to an open job; otherwise matching sent the lead.
+
+### 5.16b-1 Open jobs — implemented (WP-8.1, BR-162 to BR-168)
+
+One job is one requested service of a live, matched request whose customer allows applications.
+
+| Method | Path | Access | Body / query | Success |
+|---|---|---|---|---|
+| GET | `/supplier/businesses/{supplier}/jobs` | member (`view`) | `category?`, `location?` (slugs; an unknown one gives an empty list), `page?` | `200` `{ data: Job[], meta }`, newest first, 20 per page |
+| POST | `/supplier/businesses/{supplier}/jobs/{request ulid}/apply` | member (`update`), `throttle:applications` | `category` (slug) | `201` `{ data: Lead }` with `applied: true`; the lead this business already has → `200`. Audited `lead.applied` |
+
+- `Job`: `request` (ULID), `category { slug, name }`, `event_type`, `event_date`, `location` (name), `guest_count`, `budget_band`, `places` (5), `places_left`, `posted_at`. Never the customer's name, contact details, notes, exact budget or event plan.
+- `meta`: page numbers, `blocked` (`null`, `suspended`, `not_published`, `not_verified`, `monthly_limit`), and the `categories` and `locations` that have a job. A suspended business gets no jobs.
+- Errors of apply, and of `…/proposal/send` for an application: `404 JOB_GONE` (apply only), `403 NOT_PUBLISHED`, `403 NOT_VERIFIED`, `409 SUPPLIER_SUSPENDED`, `409 MONTHLY_LIMIT`, `409 APPLICATIONS_CLOSED`, `409 APPLICATIONS_FULL`, `429 RATE_LIMITED` (apply only).
+- Sending an application moves a request that is not `open` yet to `open`.
+- `MyProposal.applied` and `leads[].source` (`matched`, `applied`) in the admin detail tell the two apart. Tests: `OpenJobsApiTest`, `open-jobs.test.tsx`, E2E-22.
 
 ### 5.16c Proposals — implemented (WP-3.3)
 
