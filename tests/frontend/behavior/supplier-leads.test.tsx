@@ -6,6 +6,7 @@ import { ApiError } from '@/lib/api'
 import { listInquiryMessages } from '@/lib/inquiry-messages'
 import * as supplierApi from '@/lib/supplier/api'
 import { getPortfolio } from '@/lib/supplier/portfolio-api'
+import { startQuotation } from '@/lib/supplier/quotations'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -26,6 +27,7 @@ vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   return { ...actual, getPortfolio: vi.fn(async () => []) }
 })
 
+vi.mock('@/lib/supplier/quotations', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/supplier/quotations')>()), startQuotation: vi.fn() }))
 vi.mock('@/lib/inquiry-messages', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/inquiry-messages')>()), listInquiryMessages: vi.fn() }))
 
 const auth = vi.mocked(authApi)
@@ -239,6 +241,12 @@ describe('supplier lead inbox', () => {
     const sent = await screen.findByRole('region', { name: 'Your proposal' })
     expect(within(sent).getByText(/Proposal sent · Valid until 31 Jan 2027/)).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/\bbook/i)
+    // WP-4.8: a quotation starts from the offer that was sent.
+    vi.mocked(startQuotation).mockResolvedValue({ can_use: true, input: { customer_name: null, event_name: 'Birthday', event_date: null, valid_until: null, inclusions: null, note: null, lines: [{ description: 'Coverage', quantity: '2.50', unit_price: '333.33' }] } })
+    await user.click(within(sent).getByRole('button', { name: 'Make a quotation' }))
+    expect(await screen.findByLabelText('Quotation total')).toHaveTextContent('₱833.33')
+    expect(startQuotation).toHaveBeenCalledWith(businessId, { proposal: proposal.id })
+    await user.keyboard('{Escape}')
     await user.click(within(sent).getByRole('button', { name: 'Withdraw proposal' }))
     expect(supplier.withdrawProposal).not.toHaveBeenCalled()
     await user.click(within(await screen.findByRole('dialog', { name: 'Withdraw this proposal?' })).getByRole('button', { name: 'Withdraw' }))
