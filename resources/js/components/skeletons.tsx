@@ -231,10 +231,10 @@ export function SkeletonService({ label }: { label: string }) {
 export function SkeletonProfile({ label = 'Loading supplier profile…', compact = false }: { label?: string; compact?: boolean }) {
   return (
     <Loading label={label}>
-      <Bar className={cn('rounded-none', compact ? 'hidden h-28 lg:block' : 'h-40 sm:h-[310px]')} />
-      <div className={cn('mx-auto grid w-full max-w-[1600px] px-4 pb-16 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-12 lg:px-8', compact ? 'gap-2' : 'gap-8')}>
-        <div className={compact ? 'mt-3 flex items-center gap-3 lg:-mt-16 lg:block' : '-mt-14 sm:-mt-16'}>
-          <SkeletonAvatar className={compact ? 'lg:size-32 lg:border-4 lg:border-white' : 'size-28 border-4 border-white sm:size-32'} />
+      <Bar className={cn('rounded-none', compact ? 'hidden h-28 lg:block' : 'h-32 sm:h-[310px]')} />
+      <div className={cn('mx-auto grid w-full max-w-[1600px] px-4 pb-16 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-12 lg:px-8', compact ? 'gap-2' : 'gap-5')}>
+        <div className={compact ? 'mt-3 flex items-center gap-3 lg:-mt-16 lg:block' : '-mt-12 sm:-mt-16'}>
+          <SkeletonAvatar className={compact ? 'lg:size-32 lg:border-4 lg:border-white' : 'size-24 border-4 border-white sm:size-32'} />
           <Bar className={compact ? 'h-5 w-40 lg:mt-4 lg:h-8 lg:w-3/4' : 'mt-4 h-8 w-3/4'} />
           <div className={cn(compact && 'hidden lg:block')}>
             <SkeletonText className="mt-2 w-1/2" />
