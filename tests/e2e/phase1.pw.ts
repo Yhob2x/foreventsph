@@ -5,6 +5,9 @@ import { signIn, stubExternal, type Role, test } from './support/browser'
 // Phase 1 browser checks E2E-01…E2E-05 (DEVELOPMENT_ROADMAP §6) against the real app and synthetic fixtures
 // (support/fixtures.php). Google sign-in and uploads are proven server-side by `php artisan test`.
 
+/** A day as the customer's pages write it ("8 Feb 2027", UI_UX_GUIDELINES §16), from how the supplier's leads write it. */
+const customerDate = (shown: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(shown))
+
 async function open(page: Page, role: Role, path: string) {
   await stubExternal(page)
   await signIn(page, role)
@@ -182,12 +185,12 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   expect(await page.evaluate(() => window.history.length)).toBe(visited)
 
   await page.getByLabel('Account menu').click()
-  await page.getByRole('link', { name: 'Saved' }).click()
+  // The account pages list the same links beside the page and the toast offers one too, so these are the menu's.
+  await page.getByRole('banner').getByRole('link', { name: 'Saved' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Saved' })).toBeVisible()
   await expect(page.getByRole('heading', { name: /Sample Studio/ }).first()).toBeVisible()
   // WP-2.6: inquiry history opens from the same menu.
   await page.getByLabel('Account menu').click()
-  // The account pages list the same links beside the page, so this one is the menu's.
   await page.getByRole('banner').getByRole('link', { name: 'Inquiries' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Inquiries' })).toBeVisible()
 })
@@ -276,7 +279,7 @@ test('E2E-10 (WP-3.3, part) supplier sends a proposal with the contact still hid
   await expect(page.getByRole('listitem').filter({ hasText: 'Sample Studio sent you a proposal for Photography.' }).first()).toBeVisible()
   // Opened from this request's row: the WP-3.4 test below may send the same notice text at the same time.
   await page.goto('/account/event-requests')
-  await page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
+  await page.getByRole('listitem').filter({ hasText: customerDate(shown) }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
     .getByRole('link', { name: 'View proposal' }).click()
   await expect(page.getByRole('heading', { level: 1, name: `E2E-10 coverage ${test.info().project.name}` })).toBeVisible()
   await expect(page.getByText('Viewed', { exact: true })).toBeVisible()
@@ -333,7 +336,7 @@ test('E2E-10 (WP-3.4) customer compares two proposals and accepts one; only that
 
   await signIn(page, 'customer')
   await page.goto('/account/event-requests')
-  const row = page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
+  const row = page.getByRole('listitem').filter({ hasText: customerDate(shown) }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
   const table = row.getByRole('table')
   await expect(table.getByRole('columnheader')).toHaveCount(2)
   await expect(table.getByRole('rowheader')).toHaveText(['Supplier', 'Total', 'Inclusions', 'Not included', 'Free on the date', 'Valid until', 'Status', 'Actions'])
@@ -376,7 +379,7 @@ test('E2E-10 (WP-3.6) customer shares contact without accepting; only that suppl
 
   await signIn(page, 'customer')
   await page.goto('/account/event-requests')
-  const row = page.getByRole('listitem').filter({ hasText: shown }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
+  const row = page.getByRole('listitem').filter({ hasText: customerDate(shown) }).filter({ has: page.getByRole('region', { name: 'Photography proposals' }) })
   const table = row.getByRole('table')
   // Newest first: Rival Studio is the first column.
   await table.getByRole('button', { name: 'Share my contact' }).first().click()

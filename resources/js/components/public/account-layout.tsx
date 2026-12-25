@@ -26,7 +26,8 @@ export function AccountLayout({ current, children }: { current: string; children
         {LINKS.filter((link) => !link.customerOnly || !me || me.roles.includes('customer') || current === link.href).map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} aria-current={href === current ? 'page' : undefined} className={sectionLinkClass(href === current)}>
             <Icon aria-hidden="true" className="size-5 shrink-0" />{label}
-            {href === '/account/notifications' && unread > 0 && <span className="rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums">{unread > 99 ? '99+' : unread}<span className="sr-only"> unread</span></span>}
+            {/* `relative` keeps the hidden word inside the scrolling row; without it phones could scroll the page sideways. */}
+            {href === '/account/notifications' && unread > 0 && <span className="relative rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums">{unread > 99 ? '99+' : unread}<span className="sr-only"> unread</span></span>}
           </Link>
         ))}
       </ProfileNav>
