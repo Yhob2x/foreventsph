@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
-import { EmptyState, Notice, Pagination } from '@/components/admin/list-states'
+import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { SkeletonCards, Updating } from '@/components/skeletons'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -13,6 +13,8 @@ import { toApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/admin/format'
 import { publicationReviewUrl } from '@/lib/admin/review-api'
 import { listReviewRequests, refuseReviewRequest, reviewRequestsKey, type ReviewRequest } from '@/lib/admin/review-requests-api'
+import { useListParams } from '@/lib/admin/use-list-params'
+import { toast } from '@/lib/toast'
 
 const TITLE: Record<string, string> = {
   business_unpublished: 'Business offline',
@@ -34,26 +36,24 @@ function undoLink(request: ReviewRequest): { href: string; label: string } {
 export function AdminReviewRequestsPage() {
   usePageTitle('Review requests')
   const client = useQueryClient()
-  const [page, setPage] = useState(1)
+  const { page, change } = useListParams()
   const [keeping, setKeeping] = useState<ReviewRequest | null>(null)
-  const [done, setDone] = useState('')
   const query = useQuery({ queryKey: [...reviewRequestsKey, page], queryFn: () => listReviewRequests(page), placeholderData: keepPreviousData })
   const refuse = useMutation({
     mutationFn: ({ id, answer }: { id: string; answer: string }) => refuseReviewRequest(id, answer),
-    onSuccess: () => { setKeeping(null); setDone('Answer sent. The decision stays.') },
+    onSuccess: () => { setKeeping(null); toast('Answer sent. The decision stays.') },
     onSettled: () => void client.invalidateQueries({ queryKey: reviewRequestsKey }),
   })
   const who = (request: ReviewRequest) => request.supplier?.name ?? request.user?.name ?? 'Deleted'
 
   return (
     <AdminPage title="Review requests" intro="Suppliers and account holders who ask you to look at a decision again. Undo the decision on its own page, or keep it with an answer. If you can, let another admin answer than the one who decided.">
-      <Notice>{done}</Notice>
       {isFirstLoad(query) && <SkeletonCards label="Loading review requests…" className="xl:grid-cols-2" lines={5} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
       {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>No review requests are waiting.</EmptyState>}
       {query.data && query.data.data.length > 0 && (
         <Updating busy={query.isPlaceholderData}>
-          <ul className="grid gap-4 xl:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {query.data.data.map((request) => {
               const undo = undoLink(request)
               return (
@@ -66,7 +66,7 @@ export function AdminReviewRequestsPage() {
                   <p className="text-muted-foreground">Asked {formatDateTime(request.sent_at)}</p>
                   <div className="mt-auto flex flex-wrap gap-2 pt-3">
                     <Button asChild size="lg"><Link href={undo.href} aria-label={`${undo.label}: ${who(request)}`}>{undo.label}</Link></Button>
-                    <Button size="lg" variant="outline" aria-label={`Keep decision: ${who(request)}`} onClick={() => { refuse.reset(); setDone(''); setKeeping(request) }}>Keep decision</Button>
+                    <Button size="lg" variant="outline" aria-label={`Keep decision: ${who(request)}`} onClick={() => { refuse.reset(); setKeeping(request) }}>Keep decision</Button>
                   </div>
                 </li>
               )
@@ -74,7 +74,7 @@ export function AdminReviewRequestsPage() {
           </ul>
         </Updating>
       )}
-      {query.data && <Pagination meta={query.data.meta} page={page} noun={['request', 'requests']} onPage={setPage} />}
+      {query.data && <Pagination meta={query.data.meta} page={page} noun={['request', 'requests']} onPage={(next) => change({ page: String(next) })} />}
       <ReasonDialog
         open={keeping !== null}
         title="Keep decision"

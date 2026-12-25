@@ -1,10 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as adminPlans from '@/lib/admin/event-plans-api'
 import * as adminReports from '@/lib/admin/reports-api'
 import * as authApi from '@/lib/auth/api'
 import { ApiError } from '@/lib/api'
+import { Toaster } from '@/components/ui/toaster'
+import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { createPlanCard, createPublishedPlan } from '../fixtures/published-plan'
 import { renderRoute } from '../support/render-with-providers'
@@ -33,6 +35,8 @@ const detail = (overrides: Partial<adminPlans.AdminEventPlanDetail> = {}): admin
 const admin = (permissions: string[] = []) => createMe({ roles: ['admin'], permissions, suppliers: [] })
 
 beforeEach(() => {
+  dismissToast()
+  render(<Toaster />)
   vi.clearAllMocks()
   vi.mocked(authApi.fetchMe).mockResolvedValue(admin())
   vi.mocked(adminPlans.listAdminEventPlans).mockResolvedValue({ data: [{ ...createPlanCard(), ...summary }], counts: { pending: 1, reported: 4 }, meta: { current_page: 1, last_page: 1, total: 1, per_page: 20 } })
@@ -45,7 +49,7 @@ describe('Admin event plans', () => {
   it('opens a waiting plan and approves exactly the version that was read', async () => {
     const user = userEvent.setup()
     const { router } = renderRoute('/admin/event-plans')
-    expect(await screen.findByRole('option', { name: 'Waiting for review (1)' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Waiting for review (1)' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Event plans, 1 waiting' })).toBeInTheDocument()
     expect(adminPlans.listAdminEventPlans).toHaveBeenCalledWith('published', 1) // what is live comes first, waiting plans one click away
     await user.click(screen.getByRole('button', { name: 'Show waiting' }))
@@ -62,7 +66,9 @@ describe('Admin event plans', () => {
     await user.type(within(dialog).getByLabelText('Reason'), 'Looks fine')
     await user.click(within(dialog).getByRole('button', { name: 'Approve plan' }))
     await waitFor(() => expect(adminPlans.decideEventPlan).toHaveBeenCalledWith(ID, 'approve', 'Looks fine', 2))
-    expect(await screen.findByText('Plan approved.')).toBeInTheDocument()
+    // It was the last one, so the list shows again.
+    expect(await screen.findByText('Garden wedding: Plan approved. Nothing else is waiting.')).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?status=pending')
   })
 
   it('loads the plan again when its version changed meanwhile', async () => {
@@ -129,7 +135,7 @@ describe('Event planner report', () => {
     renderRoute('/admin/event-plan-analytics')
     expect(await screen.findByText('1,200')).toBeInTheDocument()
     expect(screen.getByText('62.5%')).toBeInTheDocument()
-    expect(screen.getAllByText('Not enough data yet')).toHaveLength(1)
+    expect(screen.getAllByText('Not enough data')).toHaveLength(1)
     await screen.findByRole('option', { name: 'Wedding' })
     await user.selectOptions(screen.getByLabelText('Event type'), 'wedding')
     await waitFor(() => expect(adminPlans.getEventPlanReport).toHaveBeenLastCalledWith({ event_type: 'wedding' }))

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -6,6 +6,8 @@ import * as adminReports from '@/lib/admin/reports-api'
 import * as discovery from '@/lib/public/discovery'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import * as reports from '@/lib/public/reports'
+import { Toaster } from '@/components/ui/toaster'
+import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -83,6 +85,8 @@ const report: adminReports.AdminReport = {
 
 describe('Admin Reports page (WP-2.11)', () => {
   beforeEach(() => {
+    dismissToast()
+    render(<Toaster />)
     vi.clearAllMocks()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
     vi.mocked(adminReports.listReports).mockResolvedValue({ data: [report], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })
@@ -124,8 +128,10 @@ describe('Admin Reports page (WP-2.11)', () => {
     expect(adminReports.decideReport).toHaveBeenCalledTimes(1)
 
     // Nothing sets "in review" yet, so it is not offered as a filter.
-    expect(within(screen.getByLabelText('Status')).queryByRole('option', { name: 'In review' })).not.toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Status'), 'dismissed')
+    const statuses = within(screen.getByRole('group', { name: 'Status' }))
+    expect(statuses.queryByRole('button', { name: 'In review' })).not.toBeInTheDocument()
+    await user.click(statuses.getByRole('button', { name: 'Dismissed' }))
+    expect(statuses.getByRole('button', { name: 'Dismissed' })).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(adminReports.listReports).toHaveBeenLastCalledWith('dismissed', 1))
   })
 

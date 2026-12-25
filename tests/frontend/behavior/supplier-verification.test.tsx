@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
@@ -168,6 +168,8 @@ describe('admin verification review', () => {
     expect(await screen.findByText('https://example.test/business')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'https://www.facebook.com/new.page' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Approve verification' }))
+    expect(admin.decideVerification).not.toHaveBeenCalled()
+    await user.click(within(await screen.findByRole('dialog', { name: 'Approve Test Supplier?' })).getByRole('button', { name: 'Approve' }))
 
     await waitFor(() => expect(admin.decideVerification).toHaveBeenCalledWith('01jverification0000000000001', 'approve', undefined, { name: 'Test Supplier', facebook_url: 'https://www.facebook.com/new.page' }))
   })
@@ -201,6 +203,6 @@ describe('admin verification review', () => {
 
     expect(await screen.findByText(/Only the newest one can be decided/)).toBeInTheDocument()
     expect(screen.getByText('https://example.test/business')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Approve|Revoke/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^(Approve|Revoke) / })).not.toBeInTheDocument()
   })
 })
