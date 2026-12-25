@@ -6,7 +6,7 @@ _2026-12-25, work package WP-9.1, branch `ux-fresh-eye`. Findings: [audit](UX_UI
 
 The core journeys already worked. This work makes them say what happened, what is waiting and what comes next, and makes phones a first-class way to use the site. It fixes every problem rated High in the audit and most of the smaller ones.
 
-No database change, no new package, no new route, no change to permissions, prices, ranking or matching. The API gained three read-only values (section 6). Nothing was pushed, merged into `main` or deployed.
+No database change, no new package, no new route, no change to permissions, prices, ranking or matching. The API gained three read-only values (section 6). Nothing was deployed.
 
 ## 2. Before and after
 
@@ -93,7 +93,7 @@ Owner decisions are in section 8 of the audit. In addition:
 
 ## 8. Commits
 
-Branch `ux-fresh-eye`, based on `main` after WP-8.5. Every commit starts with `WP-9.1:`. List them with `git log --no-merges main..ux-fresh-eye`; see the files with `git diff --stat main..ux-fresh-eye`.
+Built on branch `ux-fresh-eye` after WP-8.5, then merged into `main`. Every commit starts with `WP-9.1:`; list them with `git log --no-merges --grep "^WP-9.1"`.
 
 | Commit | Subject |
 |---|---|
