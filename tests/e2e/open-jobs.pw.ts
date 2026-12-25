@@ -67,7 +67,8 @@ test('E2E-22 (WP-8.1) open jobs: allow applications, find the job, apply with a 
   await page.getByRole('button', { name: 'Ask a question' }).click()
   await page.getByLabel('Write a message').fill('Is fuel included? You can text 0917 555 0123')
   await page.getByRole('button', { name: 'Send message' }).click()
-  await expect(page.getByRole('region', { name: `Messages with ${business}` }).getByText(/Is fuel included/)).toBeVisible()
+  // In the list: the box itself still holds the text while the message is on its way.
+  await expect(page.getByRole('region', { name: `Messages with ${business}` }).getByRole('listitem').filter({ hasText: 'Is fuel included' })).toBeVisible()
   await fits()
 
   await signIn(page, 'applicant')
@@ -77,7 +78,7 @@ test('E2E-22 (WP-8.1) open jobs: allow applications, find the job, apply with a 
   await expect(thread.getByText('Is fuel included? You can text [contact removed]')).toBeVisible()
   await thread.getByLabel('Write a message').fill('Yes, fuel is included.')
   await thread.getByRole('button', { name: 'Send message' }).click()
-  await expect(thread.getByText('Yes, fuel is included.')).toBeVisible()
+  await expect(thread.getByRole('listitem').filter({ hasText: 'Yes, fuel is included.' })).toBeVisible()
   await fits()
 
   await signIn(page, 'client')

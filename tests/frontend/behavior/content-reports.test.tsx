@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -6,7 +6,6 @@ import * as adminReports from '@/lib/admin/reports-api'
 import * as discovery from '@/lib/public/discovery'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import * as reports from '@/lib/public/reports'
-import { Toaster } from '@/components/ui/toaster'
 import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -86,7 +85,6 @@ const report: adminReports.AdminReport = {
 describe('Admin Reports page (WP-2.11)', () => {
   beforeEach(() => {
     dismissToast()
-    render(<Toaster />)
     vi.clearAllMocks()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
     vi.mocked(adminReports.listReports).mockResolvedValue({ data: [report], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } })

@@ -1,11 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as messagesApi from '@/lib/admin/messages-api'
 import { listCategories, listLocations } from '@/lib/taxonomy/public'
-import { Toaster } from '@/components/ui/toaster'
 import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -29,7 +28,6 @@ async function fill(user: ReturnType<typeof userEvent.setup>, audience: string) 
 describe('Admin Message suppliers', () => {
   beforeEach(() => {
     dismissToast()
-    render(<Toaster />)
     vi.mocked(authApi.fetchMe).mockReset().mockResolvedValue(admin)
     api.searchSuppliers.mockReset().mockResolvedValue([])
     api.countRecipients.mockReset().mockResolvedValue(3)

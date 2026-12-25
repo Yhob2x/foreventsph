@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as reviewRequests from '@/lib/admin/review-requests-api'
@@ -7,7 +7,6 @@ import * as authApi from '@/lib/auth/api'
 import * as moderation from '@/lib/moderation'
 import * as supplierApi from '@/lib/supplier/api'
 import * as portfolioApi from '@/lib/supplier/portfolio-api'
-import { Toaster } from '@/components/ui/toaster'
 import { dismissToast } from '@/lib/toast'
 import { createBusiness, createEntitlements } from '../fixtures/business'
 import { createMe } from '../fixtures/me'
@@ -42,7 +41,6 @@ const asked = { ...decision, can_ask_review: false, review: { message: 'These ar
 
 beforeEach(() => {
   dismissToast()
-  render(<Toaster />)
   vi.clearAllMocks()
   vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ email_verified: true }))
   api.getEntitlements.mockResolvedValue(createEntitlements())
@@ -60,8 +58,8 @@ describe('decisions and review requests (O-05)', () => {
     await screen.findByText('Photos are from another business.')
     const card = screen.getByRole('article', { name: 'Your business is suspended' })
     expect(card).toHaveTextContent('Reason: Photos are from another business.')
-    // Not said a second time under "What's next".
-    expect(await screen.findByText(/Nothing is waiting for you/)).toBeInTheDocument()
+    // No step would work, so there is no "What's next".
+    expect(screen.queryByRole('heading', { name: "What's next" })).not.toBeInTheDocument()
 
     await user.click(within(card).getByRole('button', { name: 'Ask for a review' }))
     expect(within(card).getByLabelText('Why should we look again?')).toHaveFocus()

@@ -97,9 +97,9 @@ function LeadInbox() {
     enabled: !!active?.id && !!selectedId,
   })
   // Wide screens show details beside the list, so start with the first lead there. A new one stays unopened:
-  // opening it marks it viewed.
+  // opening it marks it, and its messages, as read.
   const first = list.isPlaceholderData ? undefined : list.data?.data[0]
-  if (!selectedId && first && first.status !== 'delivered' && window.matchMedia?.('(min-width: 1024px)').matches) setSelectedId(first.id)
+  if (!selectedId && first && first.status !== 'delivered' && !first.thread?.unread && window.matchMedia?.('(min-width: 1024px)').matches) setSelectedId(first.id)
   const listed = list.data?.data.find((item) => item.id === selectedId)
   // Opening marks a new lead viewed on the server; refresh the list so its badge follows.
   useEffect(() => {

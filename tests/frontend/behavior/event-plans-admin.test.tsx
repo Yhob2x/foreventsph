@@ -1,11 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as adminPlans from '@/lib/admin/event-plans-api'
 import * as adminReports from '@/lib/admin/reports-api'
 import * as authApi from '@/lib/auth/api'
 import { ApiError } from '@/lib/api'
-import { Toaster } from '@/components/ui/toaster'
 import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { createPlanCard, createPublishedPlan } from '../fixtures/published-plan'
@@ -36,7 +35,6 @@ const admin = (permissions: string[] = []) => createMe({ roles: ['admin'], permi
 
 beforeEach(() => {
   dismissToast()
-  render(<Toaster />)
   vi.clearAllMocks()
   vi.mocked(authApi.fetchMe).mockResolvedValue(admin())
   vi.mocked(adminPlans.listAdminEventPlans).mockResolvedValue({ data: [{ ...createPlanCard(), ...summary }], counts: { pending: 1, reported: 4 }, meta: { current_page: 1, last_page: 1, total: 1, per_page: 20 } })

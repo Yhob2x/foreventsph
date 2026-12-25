@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
@@ -10,7 +10,6 @@ import * as kpisApi from '@/lib/admin/kpis-api'
 import * as reviewApi from '@/lib/admin/review-api'
 import * as reviewRequestsApi from '@/lib/admin/review-requests-api'
 import { formatDate, formatDateTime } from '@/lib/admin/format'
-import { Toaster } from '@/components/ui/toaster'
 import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -41,7 +40,6 @@ const supplier = {
 
 beforeEach(() => {
   dismissToast()
-  render(<Toaster />)
   vi.clearAllMocks()
   vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
   review.listVerifications.mockResolvedValue(page(3))

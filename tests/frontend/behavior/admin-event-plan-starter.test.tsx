@@ -1,10 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import * as starters from '@/lib/admin/event-plan-starter'
 import * as authApi from '@/lib/auth/api'
 import { listTaxonomy } from '@/lib/taxonomy/api'
-import { Toaster } from '@/components/ui/toaster'
 import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -21,7 +20,6 @@ const starter: starters.Starter = {
 
 beforeEach(() => {
   dismissToast()
-  render(<Toaster />)
   vi.clearAllMocks()
   vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
   vi.mocked(starters.getStarter).mockResolvedValue(starter)
