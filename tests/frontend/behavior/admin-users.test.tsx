@@ -52,6 +52,21 @@ describe('admin users', () => {
     expect(screen.getByLabelText('Name or email')).toHaveValue('')
   })
 
+  it('opens with the filters and page of the address', async () => {
+    const user = userEvent.setup()
+    api.listUsers.mockResolvedValue({ data: [row], meta: { current_page: 2, last_page: 3, per_page: 20, total: 50 } })
+    renderRoute('/admin/users?q=ana&role=customer&page=2')
+    await waitFor(() => expect(api.listUsers).toHaveBeenLastCalledWith({ q: 'ana', role: 'customer', status: '', page: 2 }))
+    expect(screen.getByLabelText('Name or email')).toHaveValue('ana')
+    expect(screen.getByLabelText('Role')).toHaveValue('customer')
+
+    await user.click(await screen.findByRole('button', { name: /next/i }))
+    await waitFor(() => expect(api.listUsers).toHaveBeenLastCalledWith({ q: 'ana', role: 'customer', status: '', page: 3 }))
+    // A new filter starts at the first page.
+    await user.selectOptions(screen.getByLabelText('Status'), 'active')
+    await waitFor(() => expect(api.listUsers).toHaveBeenLastCalledWith({ q: 'ana', role: 'customer', status: 'active', page: 1 }))
+  })
+
   it('suspends an account only with a reason', async () => {
     const user = userEvent.setup()
     api.changeUserStatus.mockResolvedValue({ ...detail, status: 'suspended' })

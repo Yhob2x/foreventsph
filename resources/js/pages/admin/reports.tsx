@@ -1,10 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from '@inertiajs/react'
-import { AdminPage } from '@/components/admin/admin-page'
+import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { rowButtonClass } from '@/components/admin/control-class'
 import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { SkeletonCards, Updating } from '@/components/skeletons'
+import { QueueSearch } from '@/components/admin/queue-search'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { StatusPill } from '@/components/admin/status-badge'
 import { StatusChips } from '@/components/admin/status-chips'
@@ -102,7 +103,10 @@ export function AdminReportsPage() {
   const client = useQueryClient()
   const { params, page, change, filter } = useListParams()
   const status = STATUSES.find(([value]) => value === params.get('status'))?.[0] ?? 'open'
-  const query = useQuery({ queryKey: [...adminReportsKey, status, page], queryFn: () => listReports(status, page), placeholderData: keepPreviousData })
+  const q = params.get('q') ?? ''
+  // Without a search the key is the one of useAdminQueues, so the data is shared.
+  const filters: Parameters<typeof listReports> = q ? [status, page, q] : [status, page]
+  const query = useQuery({ queryKey: [...adminReportsKey, ...filters], queryFn: () => listReports(...filters), placeholderData: keepPreviousData })
   const [pending, setPending] = useState<{ report: AdminReport; decision: ReportDecision } | null>(null)
   const decide = useMutation({
     mutationFn: ({ report, decision, note, shown }: { report: AdminReport; decision: ReportDecision; note: string; shown: string }) => decideReport(report.id, decision, note, shown),
@@ -121,9 +125,14 @@ export function AdminReportsPage() {
   return (
     <AdminPage title="Reports" intro="Photos, profiles, event plans and inquiry messages people reported. Reporter emails are for admins only; never share them with the supplier, the creator or the sender.">
       <StatusChips label="Status" value={status} options={STATUSES} onChange={(value) => filter({ status: value })} />
+      <FilterBar>
+        <FilterField label="Search by business or plan name">
+          <QueueSearch value={q} onSearch={(text) => filter({ q: text })} />
+        </FilterField>
+      </FilterBar>
       {isFirstLoad(query) && <SkeletonCards label="Loading reports…" className="xl:grid-cols-2" lines={4} />}
       {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{status === 'open' ? 'No open reports. Nothing is waiting for you here.' : 'No reports with this status.'}</EmptyState>}
+      {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState>{q ? 'No reports with this status match that name.' : status === 'open' ? 'No open reports. Nothing is waiting for you here.' : 'No reports with this status.'}</EmptyState>}
       {query.data && query.data.data.length > 0 && (
         <Updating busy={query.isPlaceholderData}>
           <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">

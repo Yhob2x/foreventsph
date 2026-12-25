@@ -135,6 +135,18 @@ describe('Admin Reports page (WP-2.11)', () => {
     await waitFor(() => expect(adminReports.listReports).toHaveBeenLastCalledWith('dismissed', 1))
   })
 
+  it('searches by name and keeps the filters in the address', async () => {
+    const user = userEvent.setup()
+    vi.mocked(adminReports.listReports).mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })
+    renderRoute('/admin/reports?status=dismissed&page=3')
+    await waitFor(() => expect(adminReports.listReports).toHaveBeenCalledWith('dismissed', 3))
+
+    await user.type(await screen.findByLabelText('Search by business or plan name'), 'bloom')
+    await waitFor(() => expect(adminReports.listReports).toHaveBeenLastCalledWith('dismissed', 1, 'bloom'))
+    expect(await screen.findByText('No reports with this status match that name.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dismissed' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('does not offer to suspend a deleted or already suspended business', async () => {
     const about = (id: string, changes: { status?: string; deleted?: boolean }): adminReports.AdminReport =>
       ({ ...report, id, target: { ...report.target, supplier: { ...report.target.supplier!, name: id, ...changes } } })

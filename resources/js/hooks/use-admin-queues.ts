@@ -13,16 +13,17 @@ import { adminSuppliersKey, adminVerificationKey, listSuppliers, listVerificatio
  * page refreshes the count.
  */
 export function useAdminQueues(): Record<string, number | undefined> {
-  const staleTime = 60_000
+  // New work shows up while the admin area stays open.
+  const fresh = { staleTime: 60_000, refetchInterval: 60_000 }
   const { data: me } = useMe()
-  const verifications = useQuery({ queryKey: [...adminVerificationKey, 'list', 'pending', 1], queryFn: () => listVerifications('pending', 1), staleTime })
-  const suppliers = useQuery({ queryKey: [...adminSuppliersKey, 'list', 'pending_review', 1], queryFn: () => listSuppliers('pending_review', 1), staleTime })
-  const reports = useQuery({ queryKey: [...adminReportsKey, 'open', 1], queryFn: () => listReports('open', 1), staleTime })
-  const reviews = useQuery({ queryKey: [...reviewRequestsKey, 1], queryFn: () => listReviewRequests(1), staleTime })
-  const requests = useQuery({ queryKey: [...adminEventRequestsKey, { status: 'submitted' }, 1], queryFn: () => listAdminEventRequests({ status: 'submitted' }, 1), staleTime })
-  const plans = useQuery({ queryKey: [...adminEventPlansKey, 'list', 'pending', 1], queryFn: () => listAdminEventPlans('pending', 1), staleTime })
+  const verifications = useQuery({ queryKey: [...adminVerificationKey, 'list', 'pending', 1], queryFn: () => listVerifications('pending', 1), ...fresh })
+  const suppliers = useQuery({ queryKey: [...adminSuppliersKey, 'list', 'pending_review', 1], queryFn: () => listSuppliers('pending_review', 1), ...fresh })
+  const reports = useQuery({ queryKey: [...adminReportsKey, 'open', 1], queryFn: () => listReports('open', 1), ...fresh })
+  const reviews = useQuery({ queryKey: [...reviewRequestsKey, 1], queryFn: () => listReviewRequests(1), ...fresh })
+  const requests = useQuery({ queryKey: [...adminEventRequestsKey, { status: 'submitted' }, 1], queryFn: () => listAdminEventRequests({ status: 'submitted' }, 1), ...fresh })
+  const plans = useQuery({ queryKey: [...adminEventPlansKey, 'list', 'pending', 1], queryFn: () => listAdminEventPlans('pending', 1), ...fresh })
   const payments = useQuery({
-    queryKey: [...adminPaymentsKey, 'pending', '', 1], queryFn: () => listPayments('pending', '', 1), staleTime,
+    queryKey: [...adminPaymentsKey, 'pending', '', 1], queryFn: () => listPayments('pending', '', 1), ...fresh,
     enabled: me?.permissions.includes('payments.manage') ?? false,
   })
 

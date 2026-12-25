@@ -23,7 +23,7 @@ vi.mock('@/lib/admin/review-requests-api', async (importOriginal) => ({ ...(awai
 vi.mock('@/lib/admin/kpis-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/kpis-api')>()), getKpis: vi.fn() }))
 vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/review-api')>()),
-  listVerifications: vi.fn(), getVerification: vi.fn(), deleteVerificationEvidence: vi.fn(), decideVerification: vi.fn(),
+  listVerifications: vi.fn(), getVerification: vi.fn(), deleteVerificationEvidence: vi.fn(), downloadVerificationEvidence: vi.fn(), decideVerification: vi.fn(),
   listSuppliers: vi.fn(), getSupplierReview: vi.fn(), decideSupplier: vi.fn(), listAuditLogs: vi.fn(), setBadgeRevoked: vi.fn(),
 }))
 
@@ -341,7 +341,7 @@ describe('admin decisions', () => {
     await waitFor(() => expect(review.setBadgeRevoked).toHaveBeenCalledWith(supplier.id, 'complete_profile', true, 'Photos are stock images.'))
   })
 
-  it('removes evidence through a dialog with a reason', async () => {
+  it('downloads evidence, and removes it through a dialog with a reason', async () => {
     const user = userEvent.setup()
     review.listVerifications.mockResolvedValue({ ...page(1), data: [{
       id: '01jverification0000000000001', status: 'pending', submitted_at: null, evidence_count: 1,
@@ -350,11 +350,15 @@ describe('admin decisions', () => {
     review.getVerification.mockResolvedValue({
       id: '01jverification0000000000001', status: 'pending', supplier_note: null, decision_reason: null, submitted_at: null, reviewed_at: null, previous_id: null, is_latest: true, shared_contacts: [],
       supplier: { id: supplier.id, name: 'Bloom Studio', slug: 'bloom-studio', status: 'draft', facebook_url: null },
-      evidence: [{ id: '01jevidence00000000000000001', type: 'business_page', url: 'https://example.test/b', note: null, file_name: null, mime_type: null, size_bytes: null, download_url: null }],
+      evidence: [{ id: '01jevidence00000000000000001', type: 'business_page', url: 'https://example.test/b', note: null, file_name: null, mime_type: null, size_bytes: null, download_url: null },
+        { id: '01jevidence00000000000000002', type: 'permit', url: null, note: null, file_name: 'evidence.pdf', mime_type: 'application/pdf', size_bytes: 10, download_url: '/api/v1/file' }],
     })
     review.deleteVerificationEvidence.mockResolvedValue()
     renderRoute('/admin/verifications')
     await user.click(await screen.findByRole('button', { name: /Bloom Studio/ }))
+    // The saved file says whose evidence it is and opens by its type.
+    await user.click(await screen.findByRole('button', { name: 'Download evidence.pdf' }))
+    expect(review.downloadVerificationEvidence.mock.calls[0][0]).toEqual({ url: '/api/v1/file', name: 'bloom-studio-evidence.pdf' })
     await user.click(await screen.findByRole('button', { name: 'Remove evidence: Business page' }))
     const dialog = await screen.findByRole('dialog', { name: 'Remove evidence' })
     await user.type(within(dialog).getByLabelText('Reason'), 'Wrong business')

@@ -32,9 +32,9 @@ export type ReportStatus = AdminReport['status']
 export type ReportDecision = 'dismiss' | 'remove_item' | 'remove_message' | 'hide_plan' | 'suspend_supplier'
 export const adminReportsKey = ['admin', 'reports'] as const
 
-export async function listReports(status: ReportStatus, page = 1) {
+export async function listReports(status: ReportStatus, page = 1, q?: string) {
   try {
-    return pageSchema.parse((await api.get('/admin/reports', { params: { status, page } })).data)
+    return pageSchema.parse((await api.get('/admin/reports', { params: { status, page, q } })).data)
   } catch (error) {
     throw toApiError(error)
   }

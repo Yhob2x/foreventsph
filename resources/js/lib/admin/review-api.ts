@@ -72,13 +72,13 @@ export async function deleteVerificationEvidence(id: string, evidenceId: string,
     await api.delete('/admin/verifications/' + encodeURIComponent(id) + '/evidence/' + evidenceId, { data: { reason } })
   } catch (error) { throw toApiError(error) }
 }
-export async function downloadVerificationEvidence(url: string) {
+export async function downloadVerificationEvidence({ url, name }: { url: string; name: string }) {
   try {
     const response = await api.get(url.replace('/api/v1', ''), { responseType: 'blob' })
     const blobUrl = URL.createObjectURL(response.data as Blob)
     const anchor = document.createElement('a')
     anchor.href = blobUrl
-    anchor.download = 'business-evidence'
+    anchor.download = name
     anchor.click()
     URL.revokeObjectURL(blobUrl)
   } catch (error) { throw toApiError(error) }

@@ -277,6 +277,8 @@ class EventPlanPublishingApiTest extends TestCase
         $this->postJson('/api/v1/reports', ['target_type' => 'event_plan', 'target' => 'no-such-plan', 'reason' => 'other', 'details' => 'x'])->assertNotFound();
         $report = ContentReport::sole();
         $this->actingAs($this->admin)->getJson('/api/v1/admin/reports')->assertOk()->assertJsonPath('data.0.target.event_plan.title', 'Our garden wedding')->assertJsonPath('data.0.target.supplier', null)->assertJsonPath('data.0.open_reports_on_target', 1);
+        $this->getJson('/api/v1/admin/reports?q=garden')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v1/admin/reports?q=beach')->assertOk()->assertJsonPath('meta.total', 0);
         $this->getJson('/api/v1/admin/event-plans?status=reported')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.open_reports', 1);
         $act = fn (string $action) => $this->postJson("/api/v1/admin/reports/{$report->ulid}/action", ['action' => $action, 'note' => 'The reporter is right', 'shown_reason' => 'It uses a photo without permission']);
         $act('suspend_supplier')->assertUnprocessable();

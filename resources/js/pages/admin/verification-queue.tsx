@@ -211,7 +211,7 @@ export function AdminVerificationQueuePage() {
                           {item.download_url && <p className="break-all text-muted-foreground">{item.file_name ?? 'File'}{item.mime_type && ` (${item.mime_type})`}</p>}
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          {item.download_url && <Button variant="outline" size="sm" className={rowButtonClass} disabled={download.isPending} aria-label={`Download ${item.file_name ?? 'file'}`} onClick={() => download.mutate(item.download_url!)}>Download</Button>}
+                          {item.download_url && <Button variant="outline" size="sm" className={rowButtonClass} disabled={download.isPending} aria-label={`Download ${item.file_name ?? 'file'}`} onClick={() => download.mutate({ url: item.download_url!, name: `${record.supplier.slug ?? 'business'}-${item.file_name ?? 'evidence'}` })}>Download</Button>}
                           <Button variant="destructive" size="sm" className={rowButtonClass} aria-label={`Remove evidence: ${humanize(item.type)}`} onClick={() => { removeEvidence.reset(); setRemoving(item.id) }}>Remove</Button>
                         </div>
                       </li>

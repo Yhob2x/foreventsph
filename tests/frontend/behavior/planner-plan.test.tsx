@@ -350,10 +350,12 @@ describe('Sharing a plan', () => {
   })
 })
 
-it('compares two suppliers side by side', async () => {
+it('compares two suppliers side by side, with what they offer', async () => {
+  vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({ slug: 'lens-co', name: 'Lens Co', packages: [{ name: 'Full day', price_type: 'fixed', price_from: '18000.00' }] }))
   vi.mocked(plans.getPlan).mockResolvedValue(createPlan({ suppliers: [createPlanSupplier(), createPlanSupplier({ id: 'row2', supplier: suggestion.supplier })] }))
   renderRoute(`${base}/suppliers`)
   await userEvent.click(await screen.findByRole('checkbox', { name: 'Compare Bloom Studio' }))
   await userEvent.click(screen.getByRole('checkbox', { name: 'Compare Lens Co' }))
   expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(expect.arrayContaining(['Bloom Studio', 'Lens Co']))
+  expect(await within(screen.getByRole('table')).findAllByText('Full day')).toHaveLength(2)
 })
