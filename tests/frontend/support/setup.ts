@@ -2,9 +2,11 @@ import { installBackToClose } from '@/hooks/use-back-to-close'
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import { dismissToast } from '@/lib/toast'
 
 afterEach(() => {
   cleanup()
+  dismissToast()
 })
 
 // jsdom has no layout, so scrollIntoView is missing; the profile editor calls it.

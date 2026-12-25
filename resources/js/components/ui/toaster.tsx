@@ -43,7 +43,7 @@ function Message({ item }: { item: Toast }) {
 export function Toaster() {
   const item = useSyncExternalStore(subscribeToToasts, currentToast)
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-60 flex justify-center lg:bottom-16">
+    <div aria-live="polite" aria-atomic="true" data-toaster className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-60 flex justify-center lg:bottom-16">
       {item && <Message key={item.id} item={item} />}
     </div>
   )

@@ -4,6 +4,7 @@ import type { ComponentType, ReactNode } from 'react'
 import { router, startTestPages, usePage, type TestPage } from './inertia'
 import { layoutFor, loadLayout } from '@/layouts/layout-for'
 import { QueryProvider } from '@/providers/query-provider'
+import { Toaster } from '@/components/ui/toaster'
 
 const pages = import.meta.glob<{ default: ComponentType<Record<string, unknown>> }>('/resources/js/pages/**/*.tsx', { eager: true })
 // The app loads a layout together with its page; tests render at once.
@@ -64,7 +65,7 @@ function TestApp() {
   if (!Page) throw new Error(`No page component: ${component}`)
   const Layout = layoutFor(component) as ComponentType<{ children: ReactNode }> | null
   const content = <Page key={component} {...props} />
-  return Layout ? <Layout>{content}</Layout> : content
+  return <>{Layout ? <Layout>{content}</Layout> : content}<Toaster /></>
 }
 
 /** A page inside the app's own QueryProvider, for behavior that depends on its settings. */

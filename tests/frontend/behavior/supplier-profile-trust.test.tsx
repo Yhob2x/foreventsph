@@ -5,6 +5,7 @@ import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import * as favorites from '@/lib/public/favorites'
+import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -142,10 +143,11 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     vi.mocked(favorites.saveFavorite).mockRejectedValue(new Error('down'))
     const first = renderRoute('/suppliers/bloom-studio')
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Not saved. Try again.')).toHaveAttribute('role', 'status')
+    expect((await screen.findByText('Not saved. Try again.')).closest('[aria-live="polite"]')).not.toBeNull()
     first.unmount()
+    dismissToast()
     renderRoute('/suppliers/bloom-studio?save=1')
-    expect(await screen.findByText('Not saved. Try again.')).toHaveAttribute('role', 'status')
+    expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument()
   })
 
   it('shows a package under the service it belongs to, and loose packages on their own', async () => {

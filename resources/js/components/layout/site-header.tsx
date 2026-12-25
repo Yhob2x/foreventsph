@@ -15,6 +15,7 @@ import { listNotifications, notificationsKey } from '@/lib/public/notifications'
 const MENU = [
   { to: '/services', label: 'Services and packages' },
   { to: '/inquiries', label: 'Inquiries' },
+  { to: '/leads', label: 'Leads' },
   { to: '/verification', label: 'Verification' },
   { to: '/dashboard', label: 'Dashboard' },
 ]
@@ -308,7 +309,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-white">
       <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:gap-8 lg:px-8">
-        <Link href="/" onClick={startOver} aria-label="foreventsPh home" className="shrink-0 rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
+        <Link href="/" onClick={startOver} aria-label="foreventsPh home" className="flex min-h-11 shrink-0 items-center rounded-md"><BrandWordmark className="text-xl font-bold" /></Link>
         <nav aria-label="Main navigation" className="hidden items-center gap-4 sm:flex">
           {/* Explore is Home since WP-2.2b; phones use the search icon, which keeps the bar inside 360 px. */}
           <Link href="/" onClick={startOver} aria-current={home ? 'page' : undefined} className={`hidden sm:inline-flex ${navLink}`}>Explore</Link>

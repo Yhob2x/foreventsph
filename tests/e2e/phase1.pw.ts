@@ -11,6 +11,9 @@ async function open(page: Page, role: Role, path: string) {
   await page.goto(path)
 }
 
+/** In the side column on desktop, in the bar at the bottom on phones. */
+const messageButton = (page: Page) => page.getByRole('button', { name: /^Message / }).filter({ visible: true })
+
 test('E2E-01 a signed-in supplier lands on the profile named after the business', async ({ page }) => {
   await open(page, 'supplier', '/supplier/profile')
   await expect(page).toHaveURL(/\/supplier\/sample-studio$/)
@@ -107,7 +110,7 @@ test('photo viewer: a sideways swipe on a touch screen moves to the next photo (
 test('E2E-05 guest sends an inquiry with consent and Messenger opens with the copied message', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page, 'guest', '/suppliers/sample-studio-0')
-  await page.getByRole('button', { name: 'Message supplier' }).click()
+  await messageButton(page).click()
   const form = page.getByRole('dialog', { name: 'Message Sample Studio' })
   await form.locator('input[name=contact_name]').fill('Sample Customer')
   await form.locator('input[name=contact_mobile]').fill('09170000001')
@@ -430,7 +433,7 @@ test('E2E-06 (WP-2.1) customer edits settings, downloads their data and deletes 
 test('E2E-08 (WP-2.6, WP-2.7) signed-in customer inquiry: both sides exchange messages, the customer sees the status and notifications', async ({ page, context }) => {
   const name = `E2E-08 ${test.info().project.name}`
   await open(page, 'customer', '/suppliers/sample-studio-0')
-  await page.getByRole('button', { name: 'Message supplier' }).click()
+  await messageButton(page).click()
   const form = page.getByRole('dialog', { name: 'Message Sample Studio' })
   await form.locator('input[name=contact_name]').fill(name)
   await form.locator('input[name=contact_mobile]').fill('09170000008')
@@ -727,7 +730,7 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await page.goto(`/?view=suppliers&q=${caterer ? 'food' : 'venue'}`)
   await page.getByRole('link', { name }).click()
   await expect(page.getByText(caterer ? 'Serves up to 150 guests' : 'Up to 150 guests', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Message supplier' }).click()
+  await messageButton(page).click()
   await page.getByLabel('Your name *').fill('Sample Guest')
   await page.getByRole('dialog').getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Save and open Messenger' }).click()

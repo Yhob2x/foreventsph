@@ -29,6 +29,7 @@ import { setAppreciated, takePendingAppreciation } from '@/lib/public/appreciati
 import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { shareLink, supplierShareUrl } from '@/lib/public/share'
+import { toast } from '@/lib/toast'
 import { recordProfileView } from '@/lib/public/supplier-activity'
 import { isShareRef, recordShareVisit } from '@/lib/public/share-visits'
 import { MoreFromRankingStrip, type MoreFromRanking } from '@/components/public/more-from-ranking'
@@ -58,6 +59,10 @@ function SpecList({ specs }: { specs: Spec[] }) {
     </dl>
   )
 }
+
+/** Phones: three small tiles in one row, so the work starts on the first screen. From lg: full-width pills in the side column. */
+const ACTION = 'max-lg:h-16 max-lg:min-w-0 max-lg:flex-1 max-lg:flex-col max-lg:gap-1 max-lg:rounded-lg max-lg:px-1 max-lg:text-xs lg:w-full'
+const saveFailed = (note: string) => { if (note) toast(note, { tone: 'error' }) }
 
 const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : null
 
@@ -224,7 +229,6 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   // Packages and services open in a dialog (owner 2026-12-24); old ?tab=services links still land on them.
   const [offers, setOffers] = useState<{ focus: number | null } | null>(() => params.get('tab') === 'services' ? { focus: null } : null)
   const [reportOpen, setReportOpen] = useState(false)
-  const [shareNote, setShareNote] = useState('')
   const [cardOpen, setCardOpen] = useState(false)
   // A More Like This link opens another profile on this same page component: close the viewer.
   const [viewedSlug, setViewedSlug] = useState(slug)
@@ -277,7 +281,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     if (params.get('save') !== '1' || !query.data || me.isLoading || favoritesLoading || autoSaved.current) return
     autoSaved.current = true
     const ownProfile = me.data?.suppliers.some((s) => s.slug === slug)
-    if (me.data && !ownProfile && !isSaved(slug)) toggle(slug, () => setShareNote(SAVE_FAILED))
+    if (me.data && !ownProfile && !isSaved(slug)) toggle(slug, () => saveFailed(SAVE_FAILED))
     const next = new URLSearchParams(params)
     next.delete('save')
     setParams(next, { replace: true })
@@ -293,10 +297,10 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     if (!item?.id || item.appreciated) return
     setAppreciated(item.id, true)
       .then(() => {
-        setShareNote('Photo appreciated.')
+        toast('Photo appreciated.')
         return client.invalidateQueries({ queryKey: discoveryKeys.detail(slug) })
       })
-      .catch(() => setShareNote('The appreciation could not be saved. Open the photo to try again.'))
+      .catch(() => toast('The appreciation could not be saved. Open the photo to try again.', { tone: 'error' }))
   }, [query.data, me.isLoading, me.data, slug, client])
 
   if (query.isPending) return <SkeletonProfile />
@@ -362,6 +366,44 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   const place = ({ slug, name }: { slug: string; name: string }) => supplier.service_areas.some((area) => area.slug === slug)
     ? <Link href={`/locations/${encodeURIComponent(slug)}`} className="text-brand-strong hover:underline">{name}</Link> : name
 
+  // On phones only category and place stand under the name; these are at the top of the About tab there.
+  const moreFacts = (className?: string) => (
+    <>
+      {capacity > 0 && <InfoRow className={className} icon={<UsersIcon />}>Up to {capacity.toLocaleString('en-PH')} guests</InfoRow>}
+      {mapUrl && (
+        <InfoRow className={className} icon={<MapIcon />}>
+          <a href={mapUrl} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">Open in Google Maps</a>
+        </InfoRow>
+      )}
+      {supplier.years_in_business != null && supplier.years_in_business > 0 && (
+        <InfoRow className={className} icon={<ClockIcon />}>{supplier.years_in_business} {supplier.years_in_business === 1 ? 'year' : 'years'} in business</InfoRow>
+      )}
+      {supplier.event_types.length > 0 && (
+        <InfoRow className={className} icon={<CalendarHeartIcon />}>Events: {supplier.event_types.map((e) => e.name).join(' · ')}</InfoRow>
+      )}
+      {supplier.service_areas.length > 0 && (
+        <InfoRow className={className} icon={<NavigationArrowIcon />}>Serves {supplier.service_areas.map((area, i) => <Fragment key={area.slug}>{i > 0 && ', '}{place(area)}</Fragment>)}</InfoRow>
+      )}
+      {web && (
+        <InfoRow className={className} icon={<GlobeIcon />}>
+          <a href={web} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">
+            {web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
+          </a>
+        </InfoRow>
+      )}
+    </>
+  )
+  const totals = (className: string) => stats.length > 0 && (
+    <dl aria-label="Profile stats" className={className}>
+      {stats.map(([label, n]) => (
+        <div key={label} className="flex items-baseline gap-1.5 max-lg:flex-row-reverse lg:justify-between lg:gap-4">
+          <dt>{label}</dt>
+          <dd className="tabular-nums" title={n.toLocaleString('en-PH')}>{compactCount(n)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+
   const side = (
     <>
       {supplier.verification_status === 'verified' && (
@@ -385,34 +427,14 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
           <p className="mt-1.5 text-xs text-muted-foreground">As stated by the supplier.</p>
         </div>
       )}
-      <ul className="mt-5 grid gap-1">
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 lg:mt-5 lg:grid">
         {supplier.categories.length > 0 && <InfoRow icon={<TagIcon />}>{supplier.categories.map((c) => c.name).join(', ')}</InfoRow>}
         {supplier.base_location && <InfoRow icon={<MapPinIcon />}>{place(supplier.base_location)}</InfoRow>}
-        {capacity > 0 && <InfoRow icon={<UsersIcon />}>Up to {capacity.toLocaleString('en-PH')} guests</InfoRow>}
-        {mapUrl && (
-          <InfoRow icon={<MapIcon />}>
-            <a href={mapUrl} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">Open in Google Maps</a>
-          </InfoRow>
-        )}
-        {supplier.years_in_business != null && supplier.years_in_business > 0 && (
-          <InfoRow icon={<ClockIcon />}>{supplier.years_in_business} {supplier.years_in_business === 1 ? 'year' : 'years'} in business</InfoRow>
-        )}
-        {supplier.event_types.length > 0 && (
-          <InfoRow icon={<CalendarHeartIcon />}>Events: {supplier.event_types.map((e) => e.name).join(' · ')}</InfoRow>
-        )}
-        {supplier.service_areas.length > 0 && (
-          <InfoRow icon={<NavigationArrowIcon />}>Serves {supplier.service_areas.map((area, i) => <Fragment key={area.slug}>{i > 0 && ', '}{place(area)}</Fragment>)}</InfoRow>
-        )}
-        {web && (
-          <InfoRow icon={<GlobeIcon />}>
-            <a href={web} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">
-              {web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
-            </a>
-          </InfoRow>
-        )}
+        {moreFacts('max-lg:hidden')}
       </ul>
       {canMessage && (
-        <Button size="lg" className="mt-6 w-full" onClick={() => setInquiryOpen(true)}>
+        // Phones have the same button in the bar at the bottom.
+        <Button size="lg" className="mt-6 w-full max-lg:hidden" onClick={() => setInquiryOpen(true)}>
           Message supplier
         </Button>
       )}
@@ -421,34 +443,34 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
           <Link href={`/supplier/${supplier.slug}`}>Edit your profile</Link>
         </Button>
       )}
-      {/* Stacked full-width actions, Behance profile pattern; side by side on phones, so the work starts sooner. */}
-      <div className="mt-3 flex gap-3 lg:flex-col">
-        <SaveButton slug={supplier.slug} variant="block" onNote={setShareNote} className="w-auto flex-1 lg:w-full lg:flex-none" />
+      {/* Stacked full-width actions, Behance profile pattern. */}
+      <div className="mt-4 flex gap-2 lg:mt-3 lg:flex-col lg:gap-3">
+        <SaveButton slug={supplier.slug} variant="block" onNote={saveFailed} className={ACTION} />
         <Button
           type="button"
           variant="outline"
           size="lg"
-          className="flex-1 lg:w-full lg:flex-none"
+          className={ACTION}
           // The business itself gets the share card designs; visitors share the link.
-          onClick={async () => own
-            ? setCardOpen(true)
-            : setShareNote(await shareLink(`${supplier.name} on foreventsPh`, supplierShareUrl(supplier.slug)))}
+          onClick={async () => {
+            if (own) return setCardOpen(true)
+            const note = await shareLink(`${supplier.name} on foreventsPh`, supplierShareUrl(supplier.slug))
+            if (note) toast(note, { tone: note === 'Link copied' ? 'success' : 'error' })
+          }}
         >
           <ShareIcon aria-hidden="true" />
           Share
         </Button>
+        <AddToPlanButton target={{ supplier }} variant="block" className={ACTION} />
       </div>
-      <AddToPlanButton target={{ supplier }} variant="block" className="mt-3 w-full" />
-      {/* Always mounted so screen readers announce the text when it changes. */}
-      <p role="status" className="mt-2 min-h-5 text-sm text-muted-foreground">{shareNote}</p>
       {/* Phones: one row that opens the same dialog. The full box would push the work off the first screens. */}
-      <button type="button" onClick={() => setOffers({ focus: null })} className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-border px-4 py-2 text-left text-sm lg:hidden">
+      <button type="button" onClick={() => setOffers({ focus: null })} className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-lg border border-border px-4 py-2 text-left text-sm transition-colors duration-150 hover:bg-muted lg:hidden">
         <TagIcon aria-hidden="true" className="size-5 shrink-0 text-brand-strong" />
         <span className="min-w-0 flex-1 font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages and services'}</span>
         <span className="shrink-0 text-muted-foreground">{fromPrice === null ? PRICE_ON_REQUEST : `From ${fromPrice}`}</span>
         <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </button>
-      <div className="mt-3 hidden rounded-lg border border-border px-5 py-4 lg:block">
+      <div className="mt-6 hidden rounded-lg border border-border px-5 py-4 lg:block">
         <h2 className="border-b border-border pb-3 font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages'}</h2>
         <ul aria-label="Pricing" className="mt-1 divide-y divide-border">
           {supplier.packages.slice(0, PRICING_ROWS).map((pkg, index) => (
@@ -480,17 +502,8 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
         </ul>
       </div>
       {/* Real totals over public work; each hidden at 0, display only (WP-2.3, no fake numbers). */}
-      {stats.length > 0 && (
-        <dl aria-label="Profile stats" className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:mt-6 lg:grid lg:gap-2.5 lg:text-base">
-          {stats.map(([label, n]) => (
-            <div key={label} className="flex items-baseline gap-1.5 max-lg:flex-row-reverse lg:justify-between lg:gap-4">
-              <dt>{label}</dt>
-              <dd className="tabular-nums" title={n.toLocaleString('en-PH')}>{compactCount(n)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {since && <p className="mt-2 text-sm text-muted-foreground">On foreventsPh since {since}</p>}
+      {totals('mt-6 hidden gap-2.5 lg:grid')}
+      {since && <p className="mt-2 hidden text-sm text-muted-foreground lg:block">On foreventsPh since {since}</p>}
       {cardOpen && <ShareCardDialog slug={supplier.slug} onClose={() => setCardOpen(false)} />}
     </>
   )
@@ -609,6 +622,11 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       <Tabs.Content value="about">
         <section className="grid gap-8 pt-6 md:grid-cols-[1.4fr_1fr]">
           <div>
+            <div className="mb-6 lg:hidden">
+              <ul className="grid gap-1">{moreFacts()}</ul>
+              {totals('mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm')}
+              {since && <p className="mt-2 text-sm text-muted-foreground">On foreventsPh since {since}</p>}
+            </div>
             <h2 className="text-lg font-semibold">About {supplier.name}</h2>
             <p className="mt-3 whitespace-pre-line text-muted-foreground">{supplier.description || 'More information about this supplier will be added soon.'}</p>
             {supplier.attributes?.length > 0 && (
@@ -656,6 +674,14 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       </Tabs.Root>
 
       {more && more.entries.length > 0 && <MoreFromRankingStrip more={more} />}
+      {supplier.categories[0] && (
+        <p className="mt-10 border-t border-border pt-4">
+          <Link href={`/categories/${encodeURIComponent(supplier.categories[0].slug)}`} className="group inline-flex min-h-11 items-center gap-1 font-semibold text-brand-strong hover:underline">
+            More {supplier.categories[0].name} suppliers
+            <ChevronRightIcon aria-hidden="true" className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+          </Link>
+        </p>
+      )}
 
       {/* Phones: stays at the bottom while the work is on screen, so the way to ask is never scrolled away. */}
       {canMessage && (
