@@ -166,6 +166,8 @@ function NextStepsSection({ businessId, slug }: { businessId: string; slug: stri
   const { inquiries, leads } = useNewCounts(businessId)
   const queries = [business, entitlements, inquiries, leads]
   const failed = queries.find((query) => query.isError && !query.data)
+  // Nothing to do while suspended: the banner on top says why.
+  if (business.data?.status === 'suspended') return null
 
   let body
   if (failed) body = <FormAlert error={toApiError(failed.error)} onRetry={() => queries.forEach((query) => { if (query.isError) void query.refetch() })} />
