@@ -44,7 +44,7 @@ Run on 2026-12-25 on the finished code.
 | Browser, desktop and phone | `CI=1 npm run test:e2e` | 177 passed, 1 skipped (touch only, skipped on desktop), 0 failed |
 | Types, lint, style, build | `npm run typecheck`, `npm run lint`, `vendor/bin/pint --test`, `npm run build` | clean |
 
-The migrations have **not** run on the owner's own database, and nothing was tested with real data (CLAUDE.md rule 10).
+The migrations ran on the owner's local database on 2026-12-25: plans and users kept, and both real plans open. The new parts have not been used with real data yet (CLAUDE.md rule 10); that is the owner check.
 
 **Journeys in a browser:** E2E-19 (`event-planner.pw.ts`): plan, invite, publish, approve, copy, change the copy. E2E-20 (`event-organizer.pw.ts`): an admin changes starter lists; a customer runs an event with program, payments, guest import with a wrong row first, and a document; a supplier answers the plan's request with a proposal; a second person joins as administrator; the site admin is kept out.
 
