@@ -196,6 +196,14 @@ main:has(.skeleton) ~ footer:not(.fixed) {
   display: none;
 }
 
+/* The sticky header, and its extra row while the device is offline (offline-bar.tsx). */
+:root {
+  --header-height: 4rem;
+}
+:root:has([data-offline]) {
+  --header-height: 6.25rem;
+}
+
 /* First paint, before the scripts run (views/app.blade.php). */
 .boot {
   position: absolute;

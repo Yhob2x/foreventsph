@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 import { usePageUrl } from '@/hooks/use-search-params'
+import { OfflineBar } from '@/components/layout/offline-bar'
 import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
 import { cn } from '@/lib/utils'
 
@@ -124,10 +125,11 @@ export function DashboardShell({ area, homeTo, signInPath, nav, counts, children
           </div>
         </div>
         {signOut.isError && <p role="alert" className="border-t border-border px-4 py-2 text-right text-sm text-destructive sm:px-6">{SIGN_OUT_FAILED}</p>}
+        <OfflineBar />
       </header>
 
       <div className="flex flex-1">
-        <nav aria-label={area} className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto border-r border-border bg-sidebar lg:block">
+        <nav aria-label={area} className="sticky top-(--header-height) hidden h-[calc(100dvh-var(--header-height))] w-64 shrink-0 overflow-y-auto border-r border-border bg-sidebar lg:block">
           <NavLinks nav={nav} counts={counts} />
         </nav>
         <main id="main" className="min-w-0 flex-1">

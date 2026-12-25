@@ -92,7 +92,7 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
         Stays under the 64px site header. Below `md` the search row comes first and slides behind the header
         (its 56px come off the offset), so one row of controls stays; it comes back while you type in it.
       */}
-      <div className="sticky top-2 z-20 -mx-4 flex flex-wrap items-center gap-2 bg-white px-4 pt-1 pb-3 has-[input:focus]:top-16 sm:mx-0 sm:px-0 md:top-16 md:flex-nowrap">
+      <div className="sticky top-[calc(var(--header-height)-3.5rem)] z-20 -mx-4 flex flex-wrap items-center gap-2 bg-white px-4 pt-1 pb-3 has-[input:focus]:top-(--header-height) sm:mx-0 sm:px-0 md:top-(--header-height) md:flex-nowrap">
         <Button
           type="button"
           variant="outline"
@@ -147,7 +147,7 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
       </div>
       <div className="lg:flex lg:gap-8">
         {filtersOpen && (
-          <aside id="discovery-filters" ref={panelRef} aria-label="Filters" className="pb-6 lg:sticky lg:top-32 lg:max-h-[calc(100dvh-8rem)] lg:w-[280px] lg:shrink-0 lg:self-start lg:overflow-y-auto [&_:is(a,button,input,select)]:scroll-mt-24">
+          <aside id="discovery-filters" ref={panelRef} aria-label="Filters" className="pb-6 lg:sticky lg:top-[calc(var(--header-height)+4rem)] lg:max-h-[calc(100dvh-var(--header-height)-4rem)] lg:w-[280px] lg:shrink-0 lg:self-start lg:overflow-y-auto [&_:is(a,button,input,select)]:scroll-mt-24">
             <FilterSidebar
               values={state.sidebarValues}
               locked={Object.keys(state.locked) as (keyof SidebarValues)[]}

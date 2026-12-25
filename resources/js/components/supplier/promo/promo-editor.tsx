@@ -233,7 +233,7 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
 
       {/* Not a grid on phones: a sticky grid item would scroll away with its own row. */}
       <div className="mt-2 xl:grid xl:grid-cols-2 xl:gap-8">
-        <div className="sticky top-16 z-10 bg-background py-3 xl:self-start">
+        <div className="sticky top-(--header-height) z-10 bg-background py-3 xl:self-start">
           <PromoPreview businessId={businessId} templateId={template.id} ratio={ratio} content={content} alt={`Preview of ${draft.name.trim() || template.name}`} className="max-h-[28dvh] xl:max-h-[calc(100dvh-8rem)]" />
         </div>
 

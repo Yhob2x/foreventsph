@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react'
+import { toast } from '@/lib/toast'
 
 const RELOADED = 'reloaded-for-missing-file'
 
@@ -17,6 +18,11 @@ export function installMissingFileReload(reload = () => window.location.reload()
     }
     reload()
   })
+}
+
+/** A link that cannot load its page otherwise does nothing the visitor can see. */
+export function installFailedPageMessage() {
+  router.on('networkError', () => toast('That page could not be opened. Check your connection and try again.', { tone: 'error' }))
 }
 
 /** Reads the title of the page out after each move to another address: without a full page load, screen readers stay silent. */

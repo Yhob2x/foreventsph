@@ -1,4 +1,6 @@
 /// <reference types="vitest/config" />
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -15,7 +17,7 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
-    // Installable app on phones (owner request 2026-12-20). Caches only built assets, never pages or API data.
+    // Installable app on phones (owner request 2026-12-20). Caches only built assets and the offline page, never pages or API data.
     // The worker is built into public/build and served from /sw.js (routes/web.php) so it controls the whole site.
     VitePWA({
       registerType: 'autoUpdate',
@@ -45,6 +47,14 @@ export default defineConfig({
         // Only what every page needs. Precaching each page's own file made a visitor's phone download the
         // admin pages and the supplier workspace too; those come from the browser cache once visited.
         globPatterns: ['assets/app-*.{js,css}', 'assets/*-latin-wght-*.woff2'],
+        // A page opened without a connection shows public/offline.html (WP-9.3). Pages always come from the network.
+        additionalManifestEntries: [{ url: '/offline.html', revision: createHash('md5').update(readFileSync('public/offline.html')).digest('hex') }],
+        navigationPreload: true,
+        runtimeCaching: [{
+          urlPattern: ({ request }) => request.mode === 'navigate',
+          handler: 'NetworkOnly',
+          options: { precacheFallback: { fallbackURL: '/offline.html' } },
+        }],
       },
     }),
   ],

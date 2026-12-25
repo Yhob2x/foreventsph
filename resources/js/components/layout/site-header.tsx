@@ -10,6 +10,7 @@ import { useBusiness } from '@/hooks/use-business'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { useMe } from '@/hooks/use-me'
 import { useMarkRead, useUnreadCount } from '@/hooks/use-notifications'
+import { OfflineBar } from '@/components/layout/offline-bar'
 import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
 import { listNotifications, notificationsKey } from '@/lib/public/notifications'
 
@@ -359,6 +360,7 @@ export function SiteHeader() {
           )}
         </div>
       </div>
+      <OfflineBar />
     </header>
   )
 }

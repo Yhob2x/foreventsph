@@ -152,7 +152,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 |---|---|---|---|---|
 | WP-5.1 | Reviews, responses, reports | M30 | Not started | OD-14 |
 | WP-5.2 | SEO landing pages and event-planning guides (Negros content only) | M31 | Not started | OD-08, real content |
-| WP-5.3 | PWA improvements | M32 | Partly moved forward 2026-12-20 (owner): installable app (manifest, icons, app-shell service worker) is done. Offline banner, offline pages and push stay here | — |
+| WP-5.3 | PWA improvements | M32 | Partly moved forward 2026-12-20 (owner): installable app (manifest, icons, app-shell service worker) is done, and the offline bar and offline page are done in WP-9.3 (2026-12-25). Push stays here | — |
 | WP-5.4 | Advanced analytics and reports | M25, M33 | Not started | — |
 | WP-5.5 | **Expansion within Negros**: activate further Negros cities/municipalities one at a time after each passes the validation gate. Expansion beyond Negros is out of scope. | M13 | Not started | §20.4 gate, OD-19 |
 
@@ -180,6 +180,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-8.5 | Smoother admin review: search in Reports, filters kept in the address, named evidence files, refreshing counts | M18, M33 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z12) | WP-8.4 |
 | WP-9.1 | Fresh-eye UX pass: customer account, supplier profile and workspace, admin queues, shared feedback and dates | M07, M16, M18, M20, M33 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z13) | WP-8.5 |
 | WP-9.2 | Small leftovers of the audit: uploads go on after the limit, album link in credit invitations, reminders for a suspended assignee, return to a plan invitation, one title format, audited user search | M11, M33, M34 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z14) | WP-9.1 |
+| WP-9.3 | Without a connection: offline bar, message for a link that cannot open, offline page (from WP-5.3) | M32 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z15) | WP-9.2 |
 
 ---
 

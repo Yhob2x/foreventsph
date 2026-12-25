@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Without a connection (WP-9.3)
+
+The offline part of WP-5.3. Push notifications are not part of it.
+
+- **A bar under the header** says "You're offline. Some content may be outdated." while the device has no connection.
+- **A link that cannot open its page** now says so. Before, nothing happened.
+- **Opening or reloading a page offline** shows a small foreventsPh page with **Try again**, once a visitor has been on the site before.
+- Pages and API data are still never stored on the device. No new tables, packages or endpoints.
+
 ## 2026-12-25 - Small leftovers of the audit (WP-9.2)
 
 - **Photos:** a large batch no longer stops at 10 photos a minute. It waits a minute and goes on by itself while the page stays open.
