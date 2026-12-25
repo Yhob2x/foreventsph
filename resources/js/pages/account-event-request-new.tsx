@@ -1,11 +1,13 @@
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { CaretLeftIcon } from 'dafyn'
+import { useRef, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
 import { SETTING_LABEL } from '@/components/event-plans/plan-labels'
-import { manilaToday } from '@/components/planner/event-form'
+import { Field } from '@/components/planner/event-fields'
+import { fieldErrors, manilaToday, useFocusError } from '@/components/planner/event-form'
 import { SkeletonForm } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
@@ -23,15 +25,17 @@ import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } fro
 const MAX_SERVICES = 5
 /** Mirrors App\Enums\EventRequestStatus::LIVE. */
 const LIVE = ['submitted', 'matching', 'open']
-const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
-const labelClass = 'block text-sm font-medium'
+/** Stable, so it runs when the heading appears and not on every render. */
+const focusOnce = (node: HTMLElement | null) => node?.focus()
+const headingClass = 'text-xl font-semibold'
+/** Three across the page and two on a phone, so all services fit on one screen. The box stays a real one. */
+const serviceClass = 'flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2 text-sm leading-tight font-semibold transition-colors duration-150 hover:bg-muted has-checked:border-brand has-checked:bg-brand-subtle has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring'
 
 /**
- * "Plan an event" (WP-2.5): one request for several services. In Phase 2 no supplier sees it;
- * admins may follow up by hand (PRD Q-03). `consent` is the current wording from the server (BR-132).
+ * "Ask for offers" (WP-2.5): one event request for several services. `consent` is the current wording from the server (BR-132).
  */
 export function AccountEventRequestNewPage({ consent, applicationsConsent }: { consent?: string | null; /** Wording of "let other suppliers apply" (WP-8.1); without it the choice is not offered. */ applicationsConsent?: string | null }) {
-  usePageTitle('Plan an event')
+  usePageTitle('Ask for offers')
   const { data: me } = useMe()
   // From an event plan (WP-6.6): its details fill the form, and the proposals show in the plan.
   const planId = usePageUrl().searchParams.get('plan')
@@ -45,7 +49,7 @@ export function AccountEventRequestNewPage({ consent, applicationsConsent }: { c
   // Never back to true after that: a later refetch would replace the form, or the answer after sending, by the shapes.
   const refreshing = !open.isFetchedAfterMount || !sent.isFetchedAfterMount
 
-  if (!me || (planId !== null && (plan.isPending || refreshing))) return <MeStatus title="Plan an event" loading={<SkeletonForm label="Loading…" fields={6} />} />
+  if (!me || (planId !== null && (plan.isPending || refreshing))) return <MeStatus title="Ask for offers" loading={<SkeletonForm label="Loading…" fields={6} />} />
   const usable = plan.data?.role === 'viewer' ? undefined : plan.data
   const asked = new Set(sent.data?.data.filter((request) => LIVE.includes(request.status)).flatMap((request) => request.categories.map((category) => category.slug)))
   const needed = usable && !open.isError && !sent.isError ? (open.data?.open_categories ?? []).filter((category) => !asked.has(category.slug)) : []
@@ -69,26 +73,44 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
   })
 
   useLeaveWarning(dirty && !create.isPending && !create.isSuccess)
+  const form = useRef<HTMLFormElement>(null)
+  useFocusError(form, create.error)
+  const errors = fieldErrors(create.error ? toApiError(create.error) : null)
+  const servicesError = Object.entries(errors).find(([key]) => key.startsWith('categories'))?.[1]
+  // What has no box of its own to stand under is said above the button.
+  const shownInField = !!servicesError || ['event_type', 'event_date', 'location', 'guest_count', 'budget_total', 'notes'].some((key) => errors[key])
 
-  const wrap = (content: React.ReactNode) => <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">{content}</section>
+  const back = plan ? { href: `/account/plans/${plan.id}/proposals`, label: 'Back to your plan' } : { href: '/account/event-requests', label: 'Event requests' }
+  const wrap = (content: React.ReactNode, sent = false) => (
+    <section className="mx-auto w-full max-w-2xl px-4 py-4 sm:py-8">
+      {!sent && <Link href={back.href} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline"><CaretLeftIcon aria-hidden="true" className="size-4" />{back.label}</Link>}
+      {content}
+    </section>
+  )
 
   if (!isCustomer) {
     return wrap(<>
-      <h1 className="text-3xl font-semibold tracking-tight">Plan an event</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Ask for offers</h1>
       <CustomerAccessNote me={me} returnTo="/account/event-requests/new" />
     </>)
   }
 
   if (create.isSuccess) {
-    return wrap(<div role="status" className="rounded-lg border border-border bg-muted/40 p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Request received</h1>
+    return wrap(<div className="rounded-lg border border-border bg-muted/40 p-6">
+      {/* The form is gone, so focus moves here; that also reads it out. */}
+      <h1 ref={focusOnce} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">Request received</h1>
       <p className="mt-2 text-muted-foreground">We're sharing your event details with matching suppliers. They don't see your name, phone or email.</p>
-      <p className="mt-2 text-sm text-muted-foreground">{plan ? 'Proposals show in your plan' : 'Proposals show in your account'} and on the bell at the top. We do not send emails yet, so come back here to read them.</p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        <Button asChild className="h-11 px-6">{plan ? <Link href={`/account/plans/${plan.id}/proposals`}>Back to your plan</Link> : <Link href="/account/event-requests">View your requests</Link>}</Button>
+      <h2 className="mt-6 font-semibold">What happens next</h2>
+      <ol className="mt-2 grid list-decimal gap-1.5 pl-5 text-sm">
+        <li>Suppliers that fit answer with a price and what is included.</li>
+        <li>{plan ? 'Their proposals show in your plan' : 'Their proposals show in Event requests'} and on the bell at the top. We do not send emails yet, so come back here to read them.</li>
+        <li>Compare them and ask questions. A supplier gets your contact details only when you accept or share them.</li>
+      </ol>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button asChild className="h-11 px-6">{plan ? <Link href={back.href}>Back to your plan</Link> : <Link href={back.href}>View your requests</Link>}</Button>
         <Button asChild variant="outline" className="h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
       </div>
-    </div>)
+    </div>, true)
   }
 
   const towns = (locations.data ?? []).filter((item) => item.type === 'city' || item.type === 'municipality')
@@ -97,8 +119,8 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (create.isPending || services.length === 0) return
-    const form = new FormData(event.currentTarget)
-    const value = (key: string) => String(form.get(key) ?? '').trim()
+    const data = new FormData(event.currentTarget)
+    const value = (key: string) => String(data.get(key) ?? '').trim()
     const budget = cleanAmount(value('budget_total'))
     create.mutate({
       categories: services,
@@ -109,13 +131,13 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
       ...(budget ? { budget_total: Number(budget) } : {}),
       ...(value('notes') ? { notes: value('notes') } : {}),
       consent: true,
-      ...(form.get('open_to_applications') ? { open_to_applications: true as const } : {}),
+      ...(data.get('open_to_applications') ? { open_to_applications: true as const } : {}),
       ...(plan ? { plan: plan.id } : {}),
     })
   }
 
   return wrap(<>
-    <h1 className="text-3xl font-semibold tracking-tight">Plan an event</h1>
+    <h1 className="text-3xl font-semibold tracking-tight">Ask for offers</h1>
     <p className="mt-2 text-muted-foreground">Tell us about your event and the services you need. We share the event details, not your name, phone or email, with a few matching suppliers per service.</p>
     {plan && <p className="mt-2 text-sm">Filled in from your plan “{plan.title}”. Suppliers do not see the plan itself.</p>}
     {planFailed && <p role="alert" className="mt-2 text-sm">Your plan could not be loaded, so this request will not be linked to it.</p>}
@@ -124,73 +146,79 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
     ) : !consent ? (
       <p role="alert" className="mt-8 text-destructive">Event requests are temporarily unavailable. Please try again later.</p>
     ) : (
-      <form onSubmit={submit} onChange={() => setDirty(true)} className="mt-8 grid gap-5">
-        <fieldset>
-          <legend className={labelClass}>Services you need * <span className="font-normal text-muted-foreground">(up to {MAX_SERVICES})</span></legend>
+      <form ref={form} onSubmit={submit} onChange={() => setDirty(true)} className="mt-8 grid gap-10">
+        <fieldset className="min-w-0">
+          <legend className={headingClass}>What do you need? *</legend>
+          <p role="status" className="mt-1 text-sm text-muted-foreground">{services.length === 0 ? `Choose up to ${MAX_SERVICES} services.` : `${services.length} of ${MAX_SERVICES} chosen.${services.length === MAX_SERVICES ? ' Untick one to choose another.' : ''}`}</p>
           {needed.length > 0 && <p className="mt-1 text-sm text-muted-foreground">{needed.length > MAX_SERVICES ? `Your plan still needs ${needed.length} services. The first ${MAX_SERVICES} are ticked; send another request for the rest.` : 'The services your plan still needs are ticked.'}</p>}
           {categories.isPending && <p role="status" className="sr-only">Loading services…</p>}
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {categories.isPending && Array.from({ length: 10 }, (_, i) => <div key={i} aria-hidden="true" className="skeleton h-11 rounded-md" />)}
-            {(categories.data ?? []).map((category) => {
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {categories.isPending && Array.from({ length: 12 }, (_, i) => <div key={i} aria-hidden="true" className="skeleton h-12 rounded-lg" />)}
+            {(categories.data ?? []).map((category, i) => {
               const checked = services.includes(category.slug)
               return (
-                <label key={category.slug} className="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 text-sm">
+                <label key={category.slug} className={serviceClass}>
                   <input
                     type="checkbox"
+                    // The browser points at the first box when none is ticked, as it does for the fields below.
+                    ref={(box) => box?.setCustomValidity(i === 0 && services.length === 0 ? 'Choose at least one service.' : '')}
                     checked={checked}
                     disabled={!checked && services.length >= MAX_SERVICES}
+                    aria-invalid={(i === 0 && !!servicesError) || undefined}
+                    aria-describedby={servicesError ? 'services-error' : undefined}
                     onChange={() => setServices(checked ? services.filter((slug) => slug !== category.slug) : [...services, category.slug])}
-                    className="size-4 accent-primary"
+                    className="size-4 shrink-0 scroll-mt-24 accent-primary outline-none"
                   />
-                  {category.name}
+                  <span className="min-w-0 break-words">{category.name}</span>
                 </label>
               )
             })}
           </div>
+          {servicesError && <p id="services-error" className="mt-2 text-sm text-destructive">{servicesError}</p>}
         </fieldset>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={labelClass}>Event type *
-            <select name="event_type" key={`type-${eventTypes.data?.length}`} required defaultValue={plan?.event_type.slug ?? ''} className={fieldClass}>
-              <option value="" disabled>{eventTypes.isPending ? 'Loading…' : 'Select event type'}</option>
-              {(eventTypes.data ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-            </select>
+
+        <section aria-labelledby="event-heading">
+          <h2 id="event-heading" className={headingClass}>Your event</h2>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <Field id="request-event_type" label="Event type *" error={errors.event_type}>{(props) => (
+              <select {...props} name="event_type" key={`type-${eventTypes.data?.length}`} required defaultValue={plan?.event_type.slug ?? ''}>
+                <option value="" disabled>{eventTypes.isPending ? 'Loading…' : 'Select event type'}</option>
+                {(eventTypes.data ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+              </select>
+            )}</Field>
+            <Field id="request-event_date" label="Event date *" error={errors.event_date}>{(props) => <input {...props} name="event_date" type="date" required min={manilaToday()} defaultValue={plan?.event_date ?? undefined} />}</Field>
+            <Field id="request-location" label="Town or city *" error={errors.location}>{(props) => (
+              <select {...props} name="location" key={`town-${towns.length}`} required defaultValue={plan?.location?.slug ?? ''}>
+                <option value="" disabled>{locations.isPending ? 'Loading…' : 'Select town or city'}</option>
+                {towns.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+              </select>
+            )}</Field>
+            <Field id="request-guest_count" label="Guests *" hint="Your best guess is fine." error={errors.guest_count}>{(props) => <input {...props} name="guest_count" type="number" inputMode="numeric" required min="1" max="65535" defaultValue={plan?.guest_count ?? undefined} />}</Field>
+            <Field id="request-budget_total" label="Total budget in PHP (optional)" hint="Helps suppliers offer what you can afford." error={errors.budget_total}>{(props) => <input {...props} name="budget_total" type="text" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} maxLength={20} placeholder="For example 250,000" defaultValue={plan?.budget_total?.replace(/\.00$/, '')} />}</Field>
+          </div>
+          <div className="mt-4">
+            <Field id="request-notes" label="Notes (optional)" hint="Matched suppliers see these notes. Don't add your name, phone or email here." error={errors.notes}>{(props) => <textarea {...props} name="notes" defaultValue={plan && planNotes(plan)} maxLength={2000} rows={4} placeholder="Venue, timing or anything else that helps…" />}</Field>
+          </div>
+        </section>
+
+        <section aria-labelledby="send-heading" className="grid gap-4">
+          <h2 id="send-heading" className={headingClass}>Before you send</h2>
+          <label className="flex items-start gap-3 text-sm text-muted-foreground">
+            <input name="consent" type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-primary" />
+            <span>{consent}</span>
           </label>
-          <label className={labelClass}>Event date *
-            <input name="event_date" type="date" required min={manilaToday()} defaultValue={plan?.event_date ?? undefined} className={fieldClass} />
-          </label>
-          <label className={labelClass}>Town or city *
-            <select name="location" key={`town-${towns.length}`} required defaultValue={plan?.location?.slug ?? ''} className={fieldClass}>
-              <option value="" disabled>{locations.isPending ? 'Loading…' : 'Select town or city'}</option>
-              {towns.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-            </select>
-          </label>
-          <label className={labelClass}>Guests *
-            <input name="guest_count" type="number" required min="1" max="65535" defaultValue={plan?.guest_count ?? undefined} className={fieldClass} />
-          </label>
-          <label className={labelClass}>Total budget in PHP (optional)
-            <input name="budget_total" type="text" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} maxLength={20} placeholder="For example 250,000" defaultValue={plan?.budget_total?.replace(/\.00$/, '')} className={fieldClass} />
-          </label>
-        </div>
-        <label className={labelClass}>Notes (optional)
-          <textarea name="notes" defaultValue={plan && planNotes(plan)} maxLength={2000} rows={4} className={fieldClass} placeholder="Venue, timing or anything else that helps…" aria-describedby="notes-hint" />
-        </label>
-        <p id="notes-hint" className="-mt-2 text-xs text-muted-foreground">Matched suppliers see these notes. Don't add your name, phone or email here.</p>
-        <label className="flex items-start gap-3 text-sm text-muted-foreground">
-          <input name="consent" type="checkbox" required className="mt-1 size-4 accent-primary" />
-          <span>{consent}</span>
-        </label>
-        {applicationsConsent && (
-          <label className="flex items-start gap-3 rounded-lg border border-border p-4 text-sm text-muted-foreground">
-            <input name="open_to_applications" type="checkbox" className="mt-1 size-4 accent-primary" />
-            <span><span className="block font-semibold text-foreground">Get more offers (optional)</span>{applicationsConsent}</span>
-          </label>
-        )}
-        {create.isError && <FormAlert error={withFieldMessage(create.error)} />}
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-          {services.length === 0 && <p id="send-hint" className="mr-auto text-sm text-muted-foreground">Choose at least one service above to send.</p>}
-          <Button asChild variant="outline" className="h-11 px-5"><Link href={plan ? `/account/plans/${plan.id}/proposals` : '/account/event-requests'}>Cancel</Link></Button>
-          <Button type="submit" className="h-11 px-6" aria-describedby={services.length === 0 ? 'send-hint' : undefined} disabled={create.isPending || services.length === 0}>{create.isPending ? 'Sending…' : 'Send request'}</Button>
-        </div>
+          {applicationsConsent && (
+            <label className="flex items-start gap-3 rounded-lg border border-border p-4 text-sm text-muted-foreground">
+              <input name="open_to_applications" type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" />
+              <span><span className="block font-semibold text-foreground">Get more offers (optional)</span>{applicationsConsent}</span>
+            </label>
+          )}
+          {create.isError && !shownInField && <FormAlert error={withFieldMessage(create.error)} />}
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+            <Button asChild variant="outline" className="h-11 px-5"><Link href={back.href}>Cancel</Link></Button>
+            <Button type="submit" className="h-11 px-6" disabled={create.isPending}>{create.isPending ? 'Sending…' : 'Send request'}</Button>
+          </div>
+        </section>
       </form>
     )}
   </>)

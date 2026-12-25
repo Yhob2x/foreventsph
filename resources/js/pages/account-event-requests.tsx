@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
+import { AccountLayout } from '@/components/public/account-layout'
 import { EventRequestItem } from '@/components/public/event-request-item'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
@@ -37,13 +38,13 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
   const result = requests.data
 
   return (
-    <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:py-16">
+    <AccountLayout current="/account/event-requests">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Event requests</h1>
           <p className="mt-2 text-muted-foreground">We share your event details with a few matching suppliers per service. They see your name, phone or email only if you accept a proposal or share your contact. We do not send emails yet, so come back here to see new offers.</p>
         </div>
-        {isCustomer && <Button asChild className="h-11 px-6"><Link href="/account/event-requests/new">Plan an event</Link></Button>}
+        {isCustomer && <Button asChild className="h-11 px-6"><Link href="/account/event-requests/new">Ask for offers</Link></Button>}
       </div>
       {cancel.isError && <div className="mt-6"><FormAlert error={toApiError(cancel.error)} /></div>}
       {me && !isCustomer ? (
@@ -55,6 +56,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
       ) : result.data.length === 0 ? (
         <div className="mt-8 rounded-lg bg-muted p-8 text-center">
           <p>You haven't sent any event requests yet.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Describe your event once, choose the services you need, and compare the offers here.</p>
         </div>
       ) : (
         <>
@@ -83,7 +85,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
         onConfirm={() => { if (cancelling) cancel.mutate(cancelling); setCancelling(null) }}
         onClose={() => setCancelling(null)}
       />
-    </section>
+    </AccountLayout>
   )
 }
 

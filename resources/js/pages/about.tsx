@@ -8,7 +8,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 const CUSTOMER_STEPS = [
   { title: 'Browse real work', text: 'Look through supplier photos, services and packages by category and town.' },
   { title: 'Message a supplier', text: 'Send an inquiry from their profile, then continue the conversation in Messenger. You do not need an account.' },
-  { title: 'Or post one event request', text: 'Tell us your date, town and the services you need. Matching suppliers can send you proposals.' },
+  { title: 'Or ask for offers', text: 'Tell us your date, town and the services you need. Matching suppliers can send you proposals.' },
   { title: 'Compare and choose', text: 'See the proposals side by side, then arrange the details directly with the supplier you choose.' },
 ]
 const SUPPLIER_STEPS = [

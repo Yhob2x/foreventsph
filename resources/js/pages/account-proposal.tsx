@@ -13,12 +13,12 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { formatDate } from '@/lib/admin/format'
 import { toApiError } from '@/lib/api'
 import { peso } from '@/lib/format/price'
 import { threadKey } from '@/lib/inquiry-messages'
 import { declineMyProposal, getMyProposal, myProposalKey, myProposalsKey } from '@/lib/public/proposals'
 
-const formatDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
 
 /**
  * One proposal on the customer's own event request (WP-3.3). Opening it marks it viewed. The customer may

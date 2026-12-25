@@ -7,18 +7,11 @@ import { BestOfRow, DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } fro
 import { Loading, SkeletonButton } from '@/components/skeletons'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { Button } from '@/components/ui/button'
+import { chipClass } from '@/components/ui/chip'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { toApiError } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
-
-function chipClass(active: boolean) {
-  return cn(
-    'inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap',
-    active ? 'border-brand bg-brand text-white' : 'border-border bg-white hover:border-foreground',
-  )
-}
 
 /** The open area's name: the one active city or municipality, else Negros (WP-2.3a; WP-5.5 opens more towns). */
 function useServiceAreaName() {
@@ -89,10 +82,10 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: Hom
         ) : (
           <>
             {/* Only on the plain Work tab: any search, filter, category or sort shows matches instead (WP-2.4). */}
-            {!category && !q && activeFilters === 0 && !workSort && bestOfMonth && (
-              <p className="pb-4">
-                <Link href={`/best-of/${bestOfMonth.month}`} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold hover:border-foreground">{bestOfMonth.title}</Link>
-                <Link href="/rankings" className="ml-2 inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold hover:border-foreground">Supplier rankings</Link>
+            {!category && !q && activeFilters === 0 && !workSort && (
+              <p className="flex flex-wrap gap-2 pb-4">
+                {bestOfMonth && <Link href={`/best-of/${bestOfMonth.month}`} className={chipClass(false)}>{bestOfMonth.title}</Link>}
+                <Link href="/rankings" className={chipClass(false)}>Supplier rankings</Link>
               </p>
             )}
             {!category && !q && activeFilters === 0 && !workSort && hasPicks && <BestOfRow />}

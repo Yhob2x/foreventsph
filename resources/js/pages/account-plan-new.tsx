@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CaretLeftIcon } from 'dafyn'
 import { useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -46,7 +47,8 @@ export function AccountPlanNewPage({ eventTypes }: { eventTypes: { slug: string;
   const { data: me } = useMe()
   if (!me) return <MeStatus title="New plan" loading={<SkeletonForm label="Loading…" fields={2} />} />
   return (
-    <section className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
+    <section className="mx-auto w-full max-w-2xl px-4 py-4 sm:py-8">
+      <Link href="/account/plans" className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline"><CaretLeftIcon aria-hidden="true" className="size-4" />My plans</Link>
       <h1 className="text-3xl font-semibold tracking-tight">New plan</h1>
       {me.roles.includes('customer') ? <NewPlan eventTypes={eventTypes} /> : <CustomerAccessNote me={me} returnTo="/account/plans/new" subject="Event plans" />}
     </section>

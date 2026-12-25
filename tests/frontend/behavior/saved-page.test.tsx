@@ -77,8 +77,9 @@ describe('Saved suppliers page', () => {
   it('avatar menu has Saved', async () => {
     favs.listFavorites.mockResolvedValue([])
     renderRoute('/account/saved')
-    await userEvent.click(await screen.findByLabelText('Account menu'))
-    expect(screen.getByRole('link', { name: 'Saved' })).toHaveAttribute('href', '/account/saved')
+    const button = await screen.findByLabelText('Account menu')
+    await userEvent.click(button)
+    expect(within(button.parentElement!).getByRole('link', { name: 'Saved' })).toHaveAttribute('href', '/account/saved')
   })
 
   // Guests are sent to sign-in by the server (tests/Feature/PageRoutesTest.php).

@@ -5,13 +5,13 @@ import { ReportDialog } from '@/components/public/report-dialog'
 import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
+import { formatDateTime } from '@/lib/admin/format'
 import { toApiError } from '@/lib/api'
 import { listInquiryMessages, MESSAGE_MAX_LENGTH, sendInquiryMessage, threadKey, threadListKeys, type InquiryMessage, type ThreadRef } from '@/lib/inquiry-messages'
 import type { ThreadSummary } from '@/lib/inquiry-thread-summary'
 import { cn } from '@/lib/utils'
 
-const formatWhen = (value: string | null) =>
-  value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : ''
+const formatWhen = (value: string | null) => value ? formatDateTime(value) : ''
 
 type Props = { thread: ThreadRef; summary: NonNullable<ThreadSummary>; /** Who is on the other side. */ otherName: string; defaultOpen?: boolean; /** The button while nobody wrote yet. */ startLabel?: string; /** Shown above the box to write in. */ note?: string }
 

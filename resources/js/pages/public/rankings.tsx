@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react'
-import { ChevronRightIcon } from 'dafyn'
+import { ChevronRightIcon, EyeIcon, HeartIcon, ThumbsUpIcon, TrendUpIcon, type DafynIcon } from 'dafyn'
 import { usePublicSeo } from '@/hooks/use-public-seo'
-import { rankingUrl, type Place, type RankingListSummary } from '@/lib/public/rankings'
+import { rankingUrl, type Place, type RankingListKey, type RankingListSummary } from '@/lib/public/rankings'
 
 type Props = {
   lists: RankingListSummary[]
@@ -12,7 +12,7 @@ type Props = {
   pairs: { category: string; town: string }[]
 }
 
-const NEVER_PAID = 'Rankings come from real activity on foreventsPh and are never paid for. Featured placement, plans, badges and levels do not change them, and they do not change search order.'
+const ICONS: Record<RankingListKey, DafynIcon> = { top: ThumbsUpIcon, rising: TrendUpIcon, 'most-viewed': EyeIcon, 'most-engaged': HeartIcon }
 
 const chip = 'inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
 
@@ -38,7 +38,7 @@ export function RankingsPage({ lists, eligible, minimum, categories, towns, pair
       <section className="pt-6 pb-8">
         <Link href="/?view=suppliers" className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">All suppliers</Link>
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Supplier rankings</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">{NEVER_PAID}</p>
+        <p className="mt-3 max-w-2xl text-lg text-muted-foreground">See who people appreciate, view and save the most. Rankings come from real activity on foreventsPh and are never paid for.</p>
       </section>
 
       {eligible < minimum ? (
@@ -48,17 +48,19 @@ export function RankingsPage({ lists, eligible, minimum, categories, towns, pair
       ) : (
         <>
           <ul aria-label="Rankings" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {lists.map((list) => (
-              <li key={list.key}>
+            {lists.map((list) => {
+              const Icon = ICONS[list.key]
+              return <li key={list.key}>
                 <Link href={rankingUrl(list.key)} className="group flex h-full flex-col rounded-xl border border-border p-5 transition-colors duration-150 hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                  <span className="flex items-start justify-between gap-3 font-semibold">
+                  <span aria-hidden="true" className="mb-4 flex size-12 items-center justify-center rounded-lg bg-brand-subtle text-brand-strong"><Icon className="size-6" /></span>
+                  <span className="flex items-start justify-between gap-3 text-lg leading-snug font-semibold">
                     {list.title}
                     <ChevronRightIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
                   </span>
                   <span className="mt-2 text-sm text-muted-foreground">{list.rules[0]}</span>
                 </Link>
               </li>
-            ))}
+            })}
           </ul>
           <PlaceLinks id="by-category" title="Most appreciated by category"
             links={categories.map((c) => ({ href: rankingUrl('top', { category: c.slug }), label: c.name }))} />
@@ -66,7 +68,7 @@ export function RankingsPage({ lists, eligible, minimum, categories, towns, pair
             links={towns.map((t) => ({ href: rankingUrl('top', { town: t.slug }), label: t.name }))} />
           <PlaceLinks id="by-pair" title="Most appreciated by category and town"
             links={pairs.map((p) => ({ href: rankingUrl('top', p), label: `${name(categories, p.category)} in ${name(towns, p.town)}` }))} />
-          <p className="mt-10 text-sm text-muted-foreground">A category or town shows here once at least {minimum} public suppliers can be compared in it.</p>
+          <p className="mt-10 text-sm text-muted-foreground">A category or town shows here once at least {minimum} public suppliers can be compared in it. Featured placement, plans, badges and levels do not change rankings, and rankings do not change search order.</p>
         </>
       )}
     </div>

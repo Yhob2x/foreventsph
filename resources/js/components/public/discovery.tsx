@@ -39,10 +39,29 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
     if (filtersOpen) panelRef.current?.querySelector<HTMLElement>('select:not([disabled]), input')?.focus()
   }, [filtersOpen])
   const { view, rawQ, activeFilters, sortValue, sortDefault, sortOptions, setParams, withParams } = state
+  // The bar follows the page, so a search or sort made far down starts at the top of the new results.
+  // Only for choices made here: Back keeps the place it returns to.
+  const startRef = useRef<HTMLDivElement>(null)
+  const beside = () => !!panelRef.current && getComputedStyle(panelRef.current).position === 'sticky'
+  const showFromTop = () => {
+    const top = startRef.current?.getBoundingClientRect().top ?? 0
+    if (top < 0) window.scrollTo({ top: Math.max(0, window.scrollY + top - 72), behavior: scrollBehavior() })
+  }
+
+  /** On phones the panel stands above the results, so a new search or tab would change them out of sight. */
+  const showResults = () => {
+    if (!beside()) setFiltersOpen(false)
+    showFromTop()
+  }
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 pb-4 md:flex-nowrap">
+      <div ref={startRef} />
+      {/*
+        Stays under the 64px site header. Below `md` the search row comes first and slides behind the header
+        (its 56px come off the offset), so one row of controls stays; it comes back while you type in it.
+      */}
+      <div className="sticky top-2 z-20 -mx-4 flex flex-wrap items-center gap-2 bg-white px-4 pt-1 pb-3 has-[input:focus]:top-16 sm:mx-0 sm:px-0 md:top-16 md:flex-nowrap">
         <Button
           type="button"
           variant="outline"
@@ -56,18 +75,18 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
         </Button>
         {/*
           From `sm` this wrapper draws the search pill with the Work | Suppliers switch inside it. On phones it
-          is `contents`: the switch joins Filter and Sort on the first row and the search gets its own row,
+          is `contents`: the search gets its own row and the switch joins Filter and Sort on the second one,
           so work starts higher on the screen (UX_UI_AUDIT G-17). It is a plain div, so no meaning is lost.
         */}
-        <div className="contents sm:order-last sm:flex sm:h-12 sm:w-full sm:items-center sm:gap-2 sm:rounded-full sm:border sm:border-border sm:bg-white sm:pr-1 sm:pl-4 sm:has-[input:focus]:border-ring md:order-none md:w-auto md:flex-1">
-          <form role="search" aria-label="Search foreventsPh" onSubmit={state.search} className="order-last w-full sm:order-none sm:h-full sm:w-auto sm:min-w-0 sm:flex-1">
+        <div className="contents sm:order-first sm:flex sm:h-12 sm:w-full sm:items-center sm:gap-2 sm:rounded-full sm:border sm:border-border sm:bg-white sm:pr-1 sm:pl-4 sm:has-[input:focus]:border-ring md:order-none md:w-auto md:flex-1">
+          <form role="search" aria-label="Search foreventsPh" onSubmit={(event) => { state.search(event); showResults() }} className="order-first w-full sm:order-none sm:h-full sm:w-auto sm:min-w-0 sm:flex-1">
             <label htmlFor="home-search" className="sr-only">Search work and suppliers</label>
             <div className="flex h-12 w-full min-w-0 items-center gap-2 rounded-full border border-border bg-white px-4 has-[input:focus]:border-ring sm:h-full sm:border-0 sm:bg-transparent sm:px-0">
               <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <input key={rawQ} id="home-search" name="q" type="search" maxLength={100} defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
             </div>
           </form>
-          <RadioGroup.Root aria-label="Show" value={view} onValueChange={(next) => state.showView(next as typeof view)} className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted p-1 sm:flex-none sm:bg-transparent sm:p-0">
+          <RadioGroup.Root aria-label="Show" value={view} onValueChange={(next) => { state.showView(next as typeof view); showResults() }} className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted p-1 sm:flex-none sm:bg-transparent sm:p-0">
             {(['work', 'suppliers'] as const).map((option) => (
               <RadioGroup.Item
                 key={option}
@@ -79,7 +98,7 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
             ))}
           </RadioGroup.Root>
         </div>
-        <Select value={sortValue} onValueChange={(value) => setParams(withParams({ sort: value === sortDefault ? '' : value }))}>
+        <Select value={sortValue} onValueChange={(value) => { setParams(withParams({ sort: value === sortDefault ? '' : value })); showFromTop() }}>
           {/* One fixed width for both tabs, so the search pill does not jump when switching. */}
           {/* Phones: icon only (the feed heading names the order); the label shows from `sm`. */}
           <SelectTrigger aria-label="Sort" className="h-11 w-11 shrink-0 justify-center gap-2 rounded-full border-border bg-white px-0 text-sm font-semibold hover:bg-muted data-[size=default]:h-11 sm:ml-auto sm:w-48 sm:justify-between sm:px-4 md:ml-0 [&>svg:last-child]:hidden sm:[&>svg:last-child]:block">
@@ -97,16 +116,21 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
       </div>
       <div className="lg:flex lg:gap-8">
         {filtersOpen && (
-          <aside id="discovery-filters" ref={panelRef} aria-label="Filters" className="pb-6 lg:w-[280px] lg:shrink-0">
+          <aside id="discovery-filters" ref={panelRef} aria-label="Filters" className="pb-6 lg:sticky lg:top-32 lg:max-h-[calc(100dvh-8rem)] lg:w-[280px] lg:shrink-0 lg:self-start lg:overflow-y-auto [&_:is(a,button,input,select)]:scroll-mt-24">
             <FilterSidebar
               values={state.sidebarValues}
               locked={Object.keys(state.locked) as (keyof SidebarValues)[]}
-              onChange={(changes) => setParams(withParams(changes))}
-              onClose={closeFilters}
+              onChange={(changes) => {
+                setParams(withParams(changes))
+                // Beside the results the panel stays in view; above them (phones) it must not move under the finger.
+                if (beside()) showFromTop()
+              }}
+              onClose={() => { closeFilters(); showFromTop() }}
             />
           </aside>
         )}
-        <div className="min-w-0 lg:flex-1">{children}</div>
+        {/* Keyboard focus stops below the bar, not under it (WCAG 2.4.11). */}
+        <div className="min-w-0 lg:flex-1 [&_:is(a,button)]:scroll-mt-20">{children}</div>
       </div>
     </>
   )

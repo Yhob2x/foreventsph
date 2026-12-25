@@ -30,6 +30,17 @@ beforeEach(() => {
   for (const change of [plans.addPlanItem, plans.updatePlanItem, plans.reorderPlanItems]) vi.mocked(change).mockResolvedValue(createPlan())
 })
 
+describe('Checklist', () => {
+  it('notes a task without asking for a group', async () => {
+    renderRoute(`${base}/checklist`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add task' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a task' })
+    await userEvent.type(within(dialog).getByLabelText('Task'), 'Rent a van')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add task' }))
+    await waitFor(() => expect(plans.addPlanItem).toHaveBeenCalledWith(PLAN_ID, 'tasks', expect.objectContaining({ title: 'Rent a van', category: 'Other' })))
+  })
+})
+
 describe('Event day', () => {
   it('shows times and places, and moves only entries at the same time', async () => {
     renderRoute(`${base}/event-day`)
@@ -164,7 +175,7 @@ describe('Proposals', () => {
     expect(plans.addPlanSupplier).toHaveBeenCalledWith(PLAN_ID, { supplier: 'flash-co', category: 'photography' })
     expect(await screen.findByText('In your plan')).toBeInTheDocument()
     expect(listMyEventRequests).toHaveBeenCalledWith(1, PLAN_ID)
-    expect(screen.getByRole('link', { name: 'Ask for proposals' })).toHaveAttribute('href', `/account/event-requests/new?plan=${PLAN_ID}`)
+    expect(screen.getByRole('link', { name: 'Ask for offers' })).toHaveAttribute('href', `/account/event-requests/new?plan=${PLAN_ID}`)
     expect(screen.getByText(/A request keeps the date you sent it with/)).toBeInTheDocument()
   })
 

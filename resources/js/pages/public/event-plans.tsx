@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
+import { SlidersIcon } from 'dafyn'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { PlanCover } from '@/components/event-plans/plan-cover'
 import { planGridClass, PublishedPlanCard, SkeletonPlans } from '@/components/event-plans/published-plan-card'
@@ -14,6 +15,7 @@ import { eventPlanKeys, listPublishedPlans, type PublishedPlanFilters } from '@/
 import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount } from '@/lib/format/price'
 import { isFirstLoad } from '@/lib/keep-previous'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { cn } from '@/lib/utils'
 
 const TEXT_KEYS = ['q', 'max_budget', 'min_guests', 'max_guests'] as const
 const guests = (value: string) => /^[1-9]\d{0,4}$/.test(value) && Number(value) <= 65535
@@ -48,6 +50,7 @@ export function EventPlansPage() {
   const events = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes })
   const form = useRef<HTMLFormElement>(null)
   const results = useRef<HTMLHeadingElement>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const filtered = Object.entries(filters).some(([key, value]) => value !== undefined && key !== 'sort' && key !== 'page')
 
   // The typed fields keep their focus while they apply, so Back and Clear write the address into them here.
@@ -84,6 +87,9 @@ export function EventPlansPage() {
 
   const total = query.data?.meta.total ?? 0
   const lastPage = query.data?.meta.last_page ?? 1
+  const chosen = [filters.location, filters.event_type, filters.max_budget, filters.min_guests, filters.max_guests].filter(Boolean).length
+  const nothingShared = !filtered && !query.isPlaceholderData && query.data?.meta.total === 0
+  const filterClass = cn(labelClass, !filtersOpen && 'max-md:hidden')
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-10 sm:px-6 lg:px-8">
@@ -95,38 +101,41 @@ export function EventPlansPage() {
         <Button asChild variant="outline" className="h-11 px-6"><Link href="/account/plans/new">Start your own plan</Link></Button>
       </div>
 
-      <form ref={form} role="search" aria-label="Event plans" onSubmit={submit} className="mt-8 grid grid-cols-2 items-end gap-4 md:grid-cols-4 xl:grid-cols-[2fr_repeat(6,minmax(0,1fr))_auto]">
+      <form ref={form} role="search" aria-label="Event plans" onSubmit={submit} onInvalidCapture={() => setFiltersOpen(true)} className={cn('mt-8 grid grid-cols-2 items-end gap-4 md:grid-cols-4 xl:grid-cols-[2fr_repeat(6,minmax(0,1fr))_auto]', nothingShared && 'hidden')}>
         <label className={`${labelClass} col-span-2 xl:col-span-1`}>Search by title or theme
           <input name="q" type="search" maxLength={100} defaultValue={params.get('q') ?? ''} placeholder="For example garden wedding" className={fieldClass} />
         </label>
-        <label className={labelClass}>Town
+        <Button type="button" variant="outline" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} className={cn('h-11 md:hidden', filtersOpen && 'col-span-2')}>
+          <SlidersIcon aria-hidden="true" /> Filters{chosen > 0 && ` (${chosen})`}
+        </Button>
+        <label className={filterClass}>Town
           <select name="location" value={filters.location ?? ''} onChange={(event) => choose('location', event.target.value)} className={fieldClass}>
             <option value="">{locations.isPending ? 'Loading…' : 'All of Negros'}</option>
             {locations.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select>
         </label>
-        <label className={labelClass}>Event type
+        <label className={filterClass}>Event type
           <select name="event_type" value={filters.event_type ?? ''} onChange={(event) => choose('event_type', event.target.value)} className={fieldClass}>
             <option value="">{events.isPending ? 'Loading…' : 'Any event'}</option>
             {events.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select>
         </label>
-        <label className={labelClass}>Budget up to
+        <label className={filterClass}>Budget up to
           <input name="max_budget" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} maxLength={20} defaultValue={params.get('max_budget') ?? ''} placeholder="Any" className={fieldClass} />
         </label>
-        <label className={labelClass}>Guests from
+        <label className={filterClass}>Guests from
           <input name="min_guests" type="number" inputMode="numeric" min="1" max="65535" defaultValue={params.get('min_guests') ?? ''} placeholder="Any" className={fieldClass} />
         </label>
-        <label className={labelClass}>Guests to
+        <label className={filterClass}>Guests to
           <input name="max_guests" type="number" inputMode="numeric" min="1" max="65535" defaultValue={params.get('max_guests') ?? ''} placeholder="Any" className={fieldClass} />
         </label>
-        <label className={labelClass}>Sort by
+        <label className={filterClass}>Sort by
           <select name="sort" value={filters.sort ?? 'newest'} onChange={(event) => choose('sort', event.target.value)} className={fieldClass}>
             <option value="newest">Newest</option>
             <option value="most_copied">Most used</option>
           </select>
         </label>
-        <Button type="submit" className="col-span-2 h-11 px-6 md:col-span-1">Search</Button>
+        <Button type="submit" className={cn('h-11 px-6 md:col-span-1', filtersOpen && 'col-span-2')}>Search</Button>
       </form>
 
       <div className="mt-8 flex min-h-11 flex-wrap items-center gap-x-4">

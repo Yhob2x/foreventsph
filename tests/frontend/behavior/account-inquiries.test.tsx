@@ -117,7 +117,8 @@ describe('Customer inquiries page', () => {
   it('avatar menu has Inquiries', async () => {
     list.mockResolvedValue({ data: [], meta: meta({ total: 0 }) })
     renderRoute('/account/inquiries')
-    await userEvent.click(await screen.findByLabelText('Account menu'))
-    expect(screen.getByRole('link', { name: 'Inquiries' })).toHaveAttribute('href', '/account/inquiries')
+    const button = await screen.findByLabelText('Account menu')
+    await userEvent.click(button)
+    expect(within(button.parentElement!).getByRole('link', { name: 'Inquiries' })).toHaveAttribute('href', '/account/inquiries')
   })
 })

@@ -82,6 +82,14 @@ describe('Discover event plans', () => {
     await waitFor(() => expect(screen.getByLabelText('Search by title or theme')).toHaveValue(''))
   })
 
+  it('opens the filters on phones from one button that counts what is chosen', async () => {
+    renderRoute('/event-plans?q=garden&max_budget=300000&min_guests=50')
+    const toggle = await screen.findByRole('button', { name: 'Filters (2)' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('ignores an address the API would refuse', async () => {
     renderRoute('/event-plans?max_budget=lots&min_guests=0&sort=best&page=-1')
     await screen.findByRole('link', { name: 'Garden wedding' })
@@ -92,9 +100,11 @@ describe('Discover event plans', () => {
     list.mockResolvedValue(page([]))
     const first = renderRoute('/event-plans')
     expect(await screen.findByText('No plans have been shared yet')).toBeInTheDocument()
+    expect(document.querySelector('form[aria-label="Event plans"]')).toHaveClass('hidden')
     first.unmount()
     renderRoute('/event-plans?q=beach')
     expect(await screen.findByText('No plans match your search')).toBeInTheDocument()
+    expect(document.querySelector('form[aria-label="Event plans"]')).not.toHaveClass('hidden')
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
   })
 })

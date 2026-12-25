@@ -12,9 +12,10 @@ export function NotFoundPage() {
       <p className="mt-3 max-w-xl text-muted-foreground">
         The page you are looking for doesn&apos;t exist or is no longer available.
       </p>
-      <Button asChild size="lg" className="mt-8">
-        <Link href="/">Back to home</Link>
-      </Button>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Button asChild size="lg"><Link href="/">Back to home</Link></Button>
+        <Button asChild size="lg" variant="outline"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
+      </div>
     </div>
   )
 }

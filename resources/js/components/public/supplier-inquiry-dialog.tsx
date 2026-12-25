@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -210,7 +211,10 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
         ) : saved ? (
           <div className="mt-4 space-y-4">
             <label className={labelClass}>Prepared message <textarea readOnly value={messageToCopy} className={fieldClass + ' min-h-40'} onFocus={(event) => event.currentTarget.select()} /></label>
-            <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
+            <div className="flex flex-wrap gap-2">
+              {me && <Button asChild variant="outline" className="h-11"><Link href="/account/inquiries">See your inquiries</Link></Button>}
+              <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
+            </div>
           </div>
         ) : (
           <form

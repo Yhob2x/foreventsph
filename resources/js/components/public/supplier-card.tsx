@@ -43,9 +43,9 @@ export function SupplierCard({ supplier, level = 2, featured = false }: { suppli
   const location = supplier.base_location?.name ?? supplier.service_areas[0]?.name
   const photos = supplier.preview_photos.slice(0, 4)
   const stats = [
-    [supplier.appreciations, 'Appreciations'],
-    [supplier.saves, 'Saves'],
-    [supplier.views, 'Photo views'],
+    [supplier.appreciations, supplier.appreciations === 1 ? 'Appreciation' : 'Appreciations'],
+    [supplier.saves, supplier.saves === 1 ? 'Save' : 'Saves'],
+    [supplier.views, supplier.views === 1 ? 'Photo view' : 'Photo views'],
   ].filter(([n]) => (n as number) > 0) as [number, string][]
 
   return (

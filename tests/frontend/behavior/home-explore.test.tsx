@@ -204,6 +204,22 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filter' }))
   })
 
+  it('the panel above the results on phones closes to show them: by its button, a search or another tab', async () => {
+    renderRoute('/')
+    const open = async () => userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    const panel = () => document.getElementById('discovery-filters')
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Show results' }))
+    expect(panel()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus()
+    await open()
+    await userEvent.type(screen.getByLabelText('Search work and suppliers'), 'cake{Enter}')
+    expect(panel()).toBeNull()
+    await open()
+    await userEvent.click(screen.getByRole('radio', { name: 'Suppliers' }))
+    expect(panel()).toBeNull()
+  })
+
   it('a budget like 5k is not sent', async () => {
     renderRoute('/')
     await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))

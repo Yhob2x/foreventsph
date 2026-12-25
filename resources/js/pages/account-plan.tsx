@@ -23,13 +23,13 @@ import type { PlanTabProps } from '@/components/planner/tab-header'
 import { TimelineTab } from '@/components/planner/timeline-tab'
 import { usePlanChange } from '@/components/planner/use-plan-change'
 import { ProfileNav } from '@/components/profile/profile-layout'
+import { sectionLinkClass, sectionNavClass } from '@/components/public/section-nav'
 import { Loading, SkeletonCards, SkeletonText } from '@/components/skeletons'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { eventPlanKeys, getPlan, type Plan } from '@/lib/event-plans'
-import { cn } from '@/lib/utils'
 
 const TABS: { key: string; icon: DafynIcon; label: string; group?: string; who?: 'editor' | 'owner'; view?: ComponentType<PlanTabProps> }[] = [
   { key: 'overview', icon: GridIcon, label: 'Overview' },
@@ -47,12 +47,6 @@ const TABS: { key: string; icon: DafynIcon; label: string; group?: string; who?:
   { key: 'publish', icon: ShareIcon, label: 'Share', who: 'owner', view: PublishTab },
   { key: 'settings', icon: GearIcon, label: 'Settings', who: 'editor', view: SettingsTab },
 ]
-
-/** A row of tabs that scrolls sideways on phones, a grouped side menu on desktop. */
-const sectionClass = (active: boolean) => cn(
-  'inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 text-base font-semibold whitespace-nowrap lg:rounded-md lg:gap-3 lg:border-b-0 lg:px-3 lg:text-sm',
-  active ? 'border-foreground text-foreground lg:bg-brand-subtle lg:text-brand-strong' : 'border-transparent text-muted-foreground hover:text-foreground lg:hover:bg-muted',
-)
 
 /** One event plan (WP-6.1). Every tab reads the same query, and every change answers with the whole plan. */
 export function AccountPlanPage({ id, tab, contactConsent }: { id: string; tab: string; contactConsent?: string | null }) {
@@ -107,11 +101,11 @@ function PlanView({ plan, tab, contactConsent }: { plan: Plan; tab: string; cont
       <Link href="/account/plans" className="mb-1 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline"><CaretLeftIcon aria-hidden="true" className="size-4" />My plans</Link>
       <PlanHeader plan={plan} canEdit={canEdit} full={active?.key === 'overview'} />
       <div className="mt-6 lg:mt-8 lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-start lg:gap-10">
-        <ProfileNav label="Plan sections" className="lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:flex-col lg:gap-0.5 lg:overflow-x-visible lg:overflow-y-auto lg:border-b-0">
+        <ProfileNav label="Plan sections" className={sectionNavClass}>
           {tabs.map((entry) => (
             <Fragment key={entry.key}>
             {entry.group && <span className="hidden px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground lg:block">{entry.group}</span>}
-            <Link href={`/account/plans/${plan.id}${entry.key === 'overview' ? '' : `/${entry.key}`}`} preserveState preserveScroll aria-current={entry.key === tab ? 'page' : undefined} className={sectionClass(entry.key === tab)}><entry.icon aria-hidden="true" className="size-5 shrink-0" />{entry.label}</Link>
+            <Link href={`/account/plans/${plan.id}${entry.key === 'overview' ? '' : `/${entry.key}`}`} preserveState preserveScroll aria-current={entry.key === tab ? 'page' : undefined} className={sectionLinkClass(entry.key === tab)}><entry.icon aria-hidden="true" className="size-5 shrink-0" />{entry.label}</Link>
             </Fragment>
           ))}
         </ProfileNav>

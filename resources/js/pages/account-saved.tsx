@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { SupplierCard } from '@/components/public/supplier-card'
+import { AccountLayout } from '@/components/public/account-layout'
 import { Button } from '@/components/ui/button'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
@@ -20,7 +21,7 @@ export function AccountSavedPage() {
   if (!me && !isPending) return <MeStatus />
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:py-16">
+    <AccountLayout current="/account/saved">
       <h1 className="text-3xl font-semibold tracking-tight">Saved</h1>
       <p className="mt-2 text-muted-foreground">Suppliers you saved. Only you can see this list.</p>
       <p role="status" className="mt-2 text-sm text-destructive">{note}</p>
@@ -57,7 +58,7 @@ export function AccountSavedPage() {
           )}
         </div>
       )}
-    </section>
+    </AccountLayout>
   )
 }
 

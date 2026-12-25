@@ -122,7 +122,7 @@ describe('customer proposals (WP-3.3, WP-3.4)', () => {
     expect(within(table).getByText('₱12,000')).toBeInTheDocument()
     expect(within(table).getByText('Album × 2')).toBeInTheDocument()
     expect(within(table).getAllByText('They say yes')).toHaveLength(2)
-    expect(within(table).getByText('Jan 31, 2027')).toBeInTheDocument()
+    expect(within(table).getByText('31 Jan 2027')).toBeInTheDocument()
     expect(within(table).getAllByRole('link', { name: 'View proposal' })[0]).toHaveAttribute('href', `/account/proposals/${proposal.id}`)
     expect(within(table).getAllByRole('button', { name: 'Accept' })).toHaveLength(2)
     expect(within(group).queryByText(/book/i)).not.toBeInTheDocument()

@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
@@ -5,6 +6,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { ProposalComparison } from '@/components/public/proposal-comparison'
 import { SkeletonCards } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
+import { formatDate } from '@/lib/admin/format'
 import { toApiError } from '@/lib/api'
 import { closeApplications, myEventRequestsKey, type MyEventRequest } from '@/lib/public/event-requests'
 import { listMyProposals, myProposalsKey, type MyProposal } from '@/lib/public/proposals'
@@ -30,8 +32,7 @@ const statusLabel = (request: MyEventRequest) =>
     ].filter(Boolean).join(', ')
     : STATUS_LABEL[request.status]
 
-const formatDate = (value: string | null) =>
-  value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value)) : null
+const dateOrNull = (value: string | null) => value ? formatDate(value) : null
 
 /** Proposals received for one request, compared per requested service (WP-3.3, WP-3.4). Drafts never appear. */
 function RequestProposals({ requestId, consent, extra }: { requestId: string; consent: string | null | undefined; extra?: Extra }) {
@@ -52,13 +53,13 @@ export function EventRequestItem({ request, consent, busy, onCancel, extra }: { 
   return (
     <li className="flex flex-wrap items-start gap-4 py-4">
       <div className="min-w-0 basis-full sm:flex-1">
-        <p className="font-semibold">{[request.event_type?.name, formatDate(request.event_date)].filter(Boolean).join(' · ')}</p>
+        <p className="font-semibold">{[request.event_type?.name, dateOrNull(request.event_date)].filter(Boolean).join(' · ')}</p>
         <p className="text-sm text-muted-foreground">
           {[request.location?.name, `${request.guest_count} guests`, request.categories.map((item) => item.name).join(', ')].filter(Boolean).join(' · ')}
         </p>
         <p className="text-sm text-muted-foreground">Sent {formatDate(request.created_at)}</p>
         {request.can_cancel && request.unmatched_categories.length > 0 && (
-          <p className="mt-1 text-sm">We couldn't find a matching supplier for {request.unmatched_categories.join(' and ')} yet. Our team can see your request and may follow up.</p>
+          <p className="mt-1 text-sm">We couldn't find a matching supplier for {request.unmatched_categories.join(' and ')} yet. Our team can see your request and may follow up. <Link href="/?view=suppliers" className="font-semibold text-brand-strong underline">Look for suppliers yourself</Link></p>
         )}
         {request.open_to_applications && (
           <p className="flex flex-wrap items-center gap-x-3 text-sm">

@@ -1,6 +1,6 @@
 import { ArrowDownIcon, ArrowUpIcon, CalendarDaysIcon, ClipboardListIcon, FlagIcon, PlusIcon, UserIcon } from 'dafyn'
 import { useState } from 'react'
-import { ItemDialog, type ItemField } from '@/components/planner/item-dialog'
+import { ItemDialog, type ItemField, type ItemValues } from '@/components/planner/item-dialog'
 import { manilaToday } from '@/components/planner/event-form'
 import { moveInGroup, personName, planDate, PRIORITY_LABEL } from '@/components/planner/plan-text'
 import { Empty, Progress, TabHeader, type PlanTabProps } from '@/components/planner/tab-header'
@@ -30,9 +30,11 @@ export function TaskMeta({ task, hideDue }: { task: PlanTask; hideDue?: boolean 
 function TaskDialog({ plan, task, change, onClose }: { plan: Plan; task: PlanTask | null; change: PlanTabProps['change']; onClose: () => void }) {
   const services = useServiceOptions(task?.supplier_category)
   const people = plan.people.filter((person) => person.user && !person.pending)
+  // Every task has a group; nobody should have to think of one to note a task.
+  const grouped = (values: ItemValues) => ({ ...values, category: String(values.category || 'Other') })
   const fields: ItemField[] = [
     { name: 'title', label: 'Task', value: task?.title, required: true, maxLength: 150 },
-    { name: 'category', label: 'Group', value: task?.category, required: true, maxLength: 60, suggestions: [...new Set(plan.tasks.map((entry) => entry.category))] },
+    { name: 'category', label: 'Group (optional)', value: task?.category, maxLength: 60, hint: 'Tasks of one group stand together, for example Food. Left empty, it goes under Other.', suggestions: [...new Set(plan.tasks.map((entry) => entry.category))] },
     { name: 'due_date', label: 'Due date (optional)', type: 'date', value: task?.due_date, hint: task?.follows_event_date ? 'Moves with the event date until you pick a date yourself.' : undefined },
     { name: 'assignee', label: 'Who does it', type: 'select', value: task?.assignee?.id, options: [{ value: '', label: 'Nobody yet' }, ...people.map((person) => ({ value: person.user!, label: personName(person) }))] },
     { name: 'priority', label: 'Priority', type: 'select', value: task?.priority ?? 'normal', options: Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })) },
@@ -46,8 +48,8 @@ function TaskDialog({ plan, task, change, onClose }: { plan: Plan; task: PlanTas
       isNew={!task}
       submitLabel={task ? 'Save' : 'Add task'}
       onSubmit={(values) => task
-        ? change.save(() => updatePlanItem(plan.id, 'tasks', task.id, values), 'Task saved.')
-        : change.save(() => addPlanItem(plan.id, 'tasks', values), 'Task added.')}
+        ? change.save(() => updatePlanItem(plan.id, 'tasks', task.id, 'category' in values ? grouped(values) : values), 'Task saved.')
+        : change.save(() => addPlanItem(plan.id, 'tasks', grouped(values)), 'Task added.')}
       onDelete={task ? () => change.save(() => removePlanItem(plan.id, 'tasks', task.id), 'Task deleted.') : undefined}
       deleteLabel="Delete task"
       onClose={onClose}

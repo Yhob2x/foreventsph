@@ -17,7 +17,7 @@ export function SupplierLine({ supplier, photos = true, featured = false, childr
           {supplier.logo_url ? <img src={supplier.logo_url} alt="" className="size-full object-cover" /> : supplier.name.charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1 text-sm">
-          <Link href={profile} className="inline-flex min-h-6 items-center text-base font-semibold break-words underline-offset-4 hover:underline">{supplier.name}</Link>
+          <Link href={profile} className="-my-2.5 inline-flex min-h-11 items-center text-base font-semibold break-words underline-offset-4 hover:underline">{supplier.name}</Link>
           <p className="flex flex-wrap gap-x-3 text-muted-foreground">{town && <span className="inline-flex items-center gap-1"><MapPinIcon aria-hidden="true" className="size-4 shrink-0" />{town}</span>}<span>{startingPrice(supplier)}</span></p>
           {supplier.verification_status === 'verified' && <p className="inline-flex items-center gap-1 font-medium text-success"><BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business</p>}
         </div>
