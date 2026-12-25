@@ -41,7 +41,7 @@ export function ProposalsTab({ plan, change, contactConsent }: PlanTabProps) {
     const row = plan.suppliers.find((entry) => entry.supplier?.slug === proposal.supplier.slug)
     if (row && (row.status === 'quoted' || row.status === 'selected')) return <p className="text-sm text-muted-foreground">In your plan</p>
     if (!proposal.supplier.listed) return null
-    return <Button type="button" variant="outline" className="h-11" disabled={change.busy} onClick={() => void keep(proposal)}>Save to plan<span className="sr-only">: {proposal.supplier.name}</span></Button>
+    return <Button type="button" variant="outline" className="h-11" disabled={change.busy} onClick={() => void keep(proposal)}>Save to plan{' '}<span className="sr-only">{proposal.supplier.name}</span></Button>
   }
 
   return (

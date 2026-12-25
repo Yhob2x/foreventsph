@@ -145,7 +145,7 @@ function GuestList({ plan, change }: PlanTabProps) {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <select aria-label={`Reply of ${entry.name}`} value={shownReply.of(entry.id, entry.reply)} onChange={(event) => { const reply = event.target.value as PlanGuestReply; shownReply.set(entry.id, reply, patch(entry, { reply }), `${entry.name}: ${REPLY_LABEL[reply].toLowerCase()}.`) }} className={`${fieldClass} mt-0 w-auto`}>{replies.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-                      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={shownArrived.of(entry.id, entry.attended_at !== null)} onChange={(event) => { const attended = event.target.checked; shownArrived.set(entry.id, attended, patch(entry, { attended }), attended ? `${entry.name} arrived.` : `${entry.name}: not here yet.`) }} className="size-5 accent-primary" /> Arrived<span className="sr-only">: {entry.name}</span></label>
+                      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={shownArrived.of(entry.id, entry.attended_at !== null)} onChange={(event) => { const attended = event.target.checked; shownArrived.set(entry.id, attended, patch(entry, { attended }), attended ? `${entry.name} arrived.` : `${entry.name}: not here yet.`) }} className="size-5 accent-primary" /> Arrived{' '}<span className="sr-only">{entry.name}</span></label>
                       <Button type="button" variant="ghost" className="h-11 px-3" aria-label={`Edit ${entry.name}`} onClick={() => setOpen(entry)}>Edit</Button>
                     </div>
                   </li>

@@ -66,9 +66,9 @@ describe('Guests', () => {
     expect(screen.getByText('77')).toBeInTheDocument()
     // At the door: one request for each arrival.
     const reads = vi.mocked(plans.listPlanGuests).mock.calls.length
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Arrived: Santos family' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Arrived Santos family' }))
     expect(await screen.findByText('Santos family arrived.')).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Arrived: Santos family' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Arrived Santos family' })).toBeChecked()
     expect(plans.listPlanGuests).toHaveBeenCalledTimes(reads)
     expect(plans.getPlan).toHaveBeenCalledTimes(1)
     await userEvent.type(screen.getByRole('searchbox', { name: 'Name, group or table' }), 'santos')
@@ -158,7 +158,7 @@ describe('Proposals', () => {
     vi.mocked(plans.addPlanSupplier).mockResolvedValue(saved)
     vi.mocked(plans.updatePlanSupplier).mockResolvedValue({ ...saved, suppliers: [{ ...saved.suppliers[0], status: 'quoted' }] })
     renderRoute(`${base}/proposals`)
-    await userEvent.click(await screen.findByRole('button', { name: 'Save to plan: Flash Co' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Save to plan Flash Co' }))
     await waitFor(() => expect(plans.updatePlanSupplier).toHaveBeenCalledWith(PLAN_ID, 's9', { status: 'quoted' }))
     expect(plans.addPlanSupplier).toHaveBeenCalledWith(PLAN_ID, { supplier: 'flash-co', category: 'photography' })
     expect(await screen.findByText('In your plan')).toBeInTheDocument()
