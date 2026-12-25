@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\CategoryAttributeController as AdminCategoryA
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
 use App\Http\Controllers\Api\Admin\EditorialPickController as AdminEditorialPickController;
+use App\Http\Controllers\Api\Admin\EventGuideController as AdminEventGuideController;
 use App\Http\Controllers\Api\Admin\EventPlanAnalyticsController as AdminEventPlanAnalyticsController;
 use App\Http\Controllers\Api\Admin\EventPlanStarterController;
 use App\Http\Controllers\Api\Admin\EventPlanTemplateController as AdminEventPlanTemplateController;
@@ -432,6 +433,12 @@ Route::prefix('v1')
                 Route::post('/search-terms', [AdminSearchTermController::class, 'store'])->name('search-terms.store');
                 Route::patch('/search-terms/{searchTerm}', [AdminSearchTermController::class, 'update'])->name('search-terms.update');
                 Route::delete('/search-terms/{searchTerm}', [AdminSearchTermController::class, 'destroy'])->name('search-terms.destroy');
+
+                // Planning guides (WP-5.2).
+                Route::get('/guides', [AdminEventGuideController::class, 'index'])->name('guides.index');
+                Route::post('/guides', [AdminEventGuideController::class, 'store'])->name('guides.store');
+                Route::patch('/guides/{guide:slug}', [AdminEventGuideController::class, 'update'])->name('guides.update');
+                Route::delete('/guides/{guide:slug}', [AdminEventGuideController::class, 'destroy'])->name('guides.destroy');
 
                 Route::get('/locations', [AdminLocationController::class, 'index'])->name('locations.index');
                 Route::patch('/locations/{location:slug}', [AdminLocationController::class, 'update'])->name('locations.update');

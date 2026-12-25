@@ -81,7 +81,8 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
   const categoryHref = (slug: string) => {
     if (!locked.category) return href({ category: slug, q: '' })
     const next = withParams({ q: '', attr: '', guests: '' }).toString()
-    return `/categories/${slug}${next ? `?${next}` : ''}`
+    // A service in one town stays in that town (WP-5.2).
+    return `${locked.location ? `/locations/${locked.location}` : '/categories'}/${slug}${next ? `?${next}` : ''}`
   }
   const sidebarValues: SidebarValues = {
     category,

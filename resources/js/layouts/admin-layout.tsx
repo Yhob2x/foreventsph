@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AuditLogIcon, AwardIcon, BookmarkIcon, CalendarHeartIcon, ChartBarIcon, ChartLineIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, SearchIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
+import { AuditLogIcon, AwardIcon, BookmarkIcon, BookOpenIcon, CalendarHeartIcon, ChartBarIcon, ChartLineIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, SearchIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
 import { useMe } from '@/hooks/use-me'
@@ -27,6 +27,7 @@ const NAV: DashboardNavGroup[] = [
       { to: '/admin/best-of-month', label: 'Best of the month', icon: TrophyIcon },
       { to: '/admin/rankings', label: 'Rankings review', icon: PodiumIcon },
       { to: '/admin/featured', label: 'Featured (paid)', icon: MegaphoneIcon },
+      { to: '/admin/guides', label: 'Guides', icon: BookOpenIcon },
       { to: '/admin/promo-templates', label: 'Promo templates', icon: PaletteIcon },
     ],
   },

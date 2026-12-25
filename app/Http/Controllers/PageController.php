@@ -8,6 +8,7 @@ use App\Enums\PortfolioItemType;
 use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\LocationController;
+use App\Models\EventGuide;
 use App\Models\EventPlanTemplate;
 use App\Models\EventType;
 use App\Models\Location;
@@ -16,6 +17,7 @@ use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
+use App\Services\Discovery\LandingPages;
 use App\Services\EventPlans\EventPlanSnapshot;
 use App\Services\Rankings\MonthlyRankingService;
 use App\Services\Rankings\SupplierRankingService;
@@ -59,10 +61,11 @@ class PageController extends Controller
         $hasPicks = $pick !== null;
         // A filter or another view starts with other requests.
         $plain = $request->query() === [];
+        $market = Location::marketName();
 
         return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check(), 'hasPicks' => $hasPicks])->withViewData('meta', [
-            'title' => 'foreventsPh | Event suppliers in City of Kabankalan',
-            'description' => 'Discover event suppliers, portfolios, services and packages in City of Kabankalan, Negros Occidental.',
+            'title' => "foreventsPh | Event suppliers in {$market}",
+            'description' => "Discover event suppliers, portfolios, services and packages in {$market}.",
             'url' => url('/'),
         ])->withViewData('firstPhoto', $plain ? ImageSrcset::from($pick?->mediaAsset?->variants) : null)->withViewData('preload', ! $plain ? [] : array_values(array_filter([
             $hasPicks ? '/api/v1/portfolio?curated=1&per_page=12' : null,
@@ -76,7 +79,7 @@ class PageController extends Controller
     {
         return Inertia::render('about')->withViewData('meta', [
             'title' => 'About | foreventsPh',
-            'description' => 'foreventsPh helps people planning events find local event suppliers in City of Kabankalan, see their work and contact them directly.',
+            'description' => 'foreventsPh helps people planning events find local event suppliers in '.Location::marketName().', see their work and contact them directly.',
             'url' => url('/about'),
         ]);
     }
@@ -140,7 +143,7 @@ class PageController extends Controller
 
         return Inertia::render('public/category', ['slug' => $category->slug, 'category' => $data])->withViewData('meta', [
             'title' => "{$data['name']} event suppliers | foreventsPh",
-            'description' => 'Browse published '.mb_strtolower($data['name']).' suppliers and portfolios in City of Kabankalan.',
+            'description' => 'Browse published '.mb_strtolower($data['name']).' suppliers and portfolios in '.Location::marketName().'.',
             'url' => url('/categories/'.rawurlencode($category->slug)),
             // Menu and catalog categories open on Suppliers, not on the photos (category.tsx).
         ])->withViewData('preload', $request->query() !== [] || in_array($category->presentation, [CategoryPresentation::Menu, CategoryPresentation::Catalog], true)
@@ -151,11 +154,73 @@ class PageController extends Controller
     {
         $data = app(LocationController::class)->show($location)->resolve($request);
 
-        return Inertia::render('public/location', ['slug' => $location->slug, 'location' => $data])->withViewData('meta', [
+        return Inertia::render('public/location', ['slug' => $location->slug, 'location' => $data, 'services' => LandingPages::services($location)])->withViewData('meta', [
             'title' => "Event suppliers in {$data['name']} | foreventsPh",
             'description' => "Browse published event suppliers serving {$data['name']}.",
             'url' => url('/locations/'.rawurlencode($location->slug)),
+            'noindex' => LandingPages::businesses($location) === 0,
         ])->withViewData('preload', $request->query() !== [] ? [] : ['/api/v1/portfolio?location='.rawurlencode($location->slug).'&per_page=24']);
+    }
+
+    /** One service in one town (WP-5.2). It opens for every open town and active category; search engines get it from LandingPages::minimum(). */
+    public function townService(Request $request, Location $location, SupplierCategory $category): Response
+    {
+        abort_unless($location->is_active && $category->is_active, 404);
+        $businesses = LandingPages::services($location)->firstWhere('slug', $category->slug)['businesses'] ?? 0;
+        $service = mb_strtolower($category->name);
+        $address = '/locations/'.rawurlencode($location->slug).'/'.rawurlencode($category->slug);
+
+        return Inertia::render('public/town-service', [
+            'location' => $location->only(['slug', 'name']),
+            'category' => ['slug' => $category->slug, 'name' => $category->name, 'presentation' => $category->presentation->value],
+        ])->withViewData('meta', [
+            'title' => "{$category->name} in {$location->name} | foreventsPh",
+            'description' => "See the work, packages and prices of {$service} suppliers that serve {$location->name}, and contact them directly.",
+            'url' => url($address),
+            'noindex' => $businesses < LandingPages::minimum(),
+        ])->withViewData('preload', $request->query() !== [] || in_array($category->presentation, [CategoryPresentation::Menu, CategoryPresentation::Catalog], true)
+            ? [] : ['/api/v1/portfolio?category='.rawurlencode($category->slug).'&location='.rawurlencode($location->slug).'&per_page=24']);
+    }
+
+    /** shortcut: all guides on one page, add paging before there are hundreds. */
+    public function guides(): Response
+    {
+        $guides = EventGuide::query()->published()->with(['eventType', 'category', 'location'])->orderByDesc('published_at')->orderByDesc('id')->get();
+
+        return Inertia::render('public/guides', ['guides' => $guides->map(self::guideCard(...))])->withViewData('meta', [
+            'title' => 'Event guides | foreventsPh',
+            'description' => 'Guides for planning an event in Negros, with suppliers that can help.',
+            'url' => url('/guides'),
+            'noindex' => $guides->isEmpty(),
+        ]);
+    }
+
+    public function guide(string $slug): Response
+    {
+        $guide = EventGuide::query()->published()->with(['eventType', 'category', 'location'])->where('slug', $slug)->firstOrFail();
+
+        return Inertia::render('public/guide', ['guide' => self::guideCard($guide) + ['body' => $guide->body]])->withViewData('meta', [
+            'title' => "{$guide->title} | foreventsPh",
+            'description' => $guide->summary,
+            'url' => url('/guides/'.rawurlencode($guide->slug)),
+        ])->withViewData('facts', [
+            '@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $guide->title, 'description' => $guide->summary,
+            'datePublished' => $guide->published_at->toIso8601String(), 'dateModified' => max($guide->published_at, $guide->updated_at)->toIso8601String(),
+            'publisher' => ['@type' => 'Organization', 'name' => 'foreventsPh', 'url' => url('/')],
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function guideCard(EventGuide $guide): array
+    {
+        // A category, town or event type that was closed later is left out: its page is gone.
+        $link = fn ($item) => $item?->is_active ? $item->only(['slug', 'name']) : null;
+
+        return [
+            ...$guide->only(['slug', 'title', 'summary']),
+            'event_type' => $link($guide->eventType), 'category' => $link($guide->category), 'location' => $link($guide->location),
+            'updated_at' => max($guide->published_at, $guide->updated_at)->toIso8601String(),
+        ];
     }
 
     public function supplier(Request $request, Supplier $supplier, ShareCardService $cards, SupplierRankingService $rankings): Response

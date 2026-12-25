@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\PlatformSetting;
+use App\Services\Discovery\LandingPages;
 use App\Services\EventPlans\PlanRecommendationService;
 use Illuminate\Database\Seeder;
 
@@ -22,6 +23,7 @@ class PlatformSettingSeeder extends Seeder
         ['subscription_grace_days', 7, 'integer', 'Grace period after a failed payment (§10.4)'],
         ['inquiry_rate_limit_per_hour_per_ip', 5, 'integer', 'Direct inquiries allowed per IP per hour'],
         ['inquiry_rate_limit_per_day_per_contact_supplier', 3, 'integer', 'Direct inquiries allowed per contact per supplier per day'],
+        [LandingPages::MIN_KEY, 3, 'integer', 'Public businesses a service needs in a town before search engines may index that page (Q-07)'],
         [PlanRecommendationService::WEIGHTS_KEY, PlanRecommendationService::WEIGHTS, 'json', 'Points of the event planner\'s supplier recommendations; they add up to 100 (ADR-0008)'],
     ];
 

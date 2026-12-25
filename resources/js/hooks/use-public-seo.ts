@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
+import { useMarket } from '@/hooks/use-market'
 export function usePublicSeo(title:string,description:string){
+ const market=useMarket()
  useEffect(()=>{
-  document.title=title?`${title} | foreventsPh`:'foreventsPh | Event suppliers in City of Kabankalan'
+  document.title=title?`${title} | foreventsPh`:`foreventsPh | Event suppliers in ${market}`
   const setMeta=(name:string,content:string,property=false)=>{
    const selector=property?`meta[property="${name}"]`:`meta[name="${name}"]`
    let element=document.head.querySelector<HTMLMetaElement>(selector)
@@ -9,5 +11,5 @@ export function usePublicSeo(title:string,description:string){
    element.content=content
   }
   setMeta('description',description);setMeta('og:title',document.title,true);setMeta('og:description',description,true);setMeta('og:type','website',true)
- },[title,description])
+ },[title,description,market])
 }

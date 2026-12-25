@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react'
+import { useMarket } from '@/hooks/use-market'
 
 /**
  * Split onboarding screen (UI_UX_GUIDELINES §15): brand panel on wide screens, white card with the
  * Google identity on top. Used for the first sign-in of customers and suppliers.
  */
 export function WelcomeCard({ person, intro, children }: { person: { name: string; email: string }; intro: string; children: ReactNode }) {
+  const market = useMarket()
   return (
     <div className="grid min-h-[calc(100dvh-4rem)] bg-muted lg:grid-cols-2">
       <div className="hidden items-center justify-center bg-foreground p-12 text-white lg:flex">
         <div className="max-w-sm">
           <p className="text-4xl font-semibold tracking-tight">foreventsPh</p>
-          <p className="mt-4 text-lg text-white/80">Event suppliers and their real work, around City of Kabankalan.</p>
+          <p className="mt-4 text-lg text-white/80">Event suppliers and their real work, around {market}.</p>
         </div>
       </div>
       <div className="flex items-center justify-center px-4 py-10">

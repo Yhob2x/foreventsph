@@ -48,6 +48,14 @@ class Location extends Model
         $query->where('is_active', true);
     }
 
+    /** Where foreventsPh is open, for public texts: the town while there is only one, then Negros (WP-5.5). */
+    public static function marketName(): string
+    {
+        $towns = static::query()->active()->whereIn('type', [LocationType::City, LocationType::Municipality])->limit(2)->pluck('name');
+
+        return $towns->count() === 1 ? $towns->first() : 'Negros';
+    }
+
     /** Suppliers that serve this place within their plan's limit (BR-062). @return BelongsToMany<Supplier, $this> */
     public function suppliers(): BelongsToMany
     {

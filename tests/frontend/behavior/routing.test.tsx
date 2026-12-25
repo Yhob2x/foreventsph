@@ -20,7 +20,7 @@ describe('routing and layout', () => {
   })
 
   it('sets the home document title', async () => {
-    renderRoute('/')
+    renderRoute('/', { market: 'City of Kabankalan' })
     await waitFor(() => expect(document.title).toBe('foreventsPh | Event suppliers in City of Kabankalan'))
   })
 

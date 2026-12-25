@@ -1,8 +1,8 @@
 @php
     // Server-rendered meta tags (ADR-0007, no SSR): controllers pass `meta` through Inertia view data.
     $meta = $meta ?? [];
-    $title = $meta['title'] ?? 'foreventsPh | Event suppliers in City of Kabankalan';
-    $description = $meta['description'] ?? 'foreventsPh helps you discover trusted event suppliers in City of Kabankalan, Negros Occidental.';
+    $title = $meta['title'] ?? 'foreventsPh | Event suppliers in Negros';
+    $description = $meta['description'] ?? 'foreventsPh helps you discover event suppliers in Negros.';
 @endphp
 <!DOCTYPE html>
 <html lang="en-PH">
@@ -15,8 +15,8 @@
         <link rel="icon" type="image/svg+xml" href="/favicon.svg">
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
         <link rel="manifest" href="/manifest.webmanifest">
-        {{-- Closed until launch (SEARCH_ENGINES_ALLOWED), then open for public pages only: those a controller gives an address, and three fixed ones. --}}
-        @unless (config('app.search_engines') && (isset($meta['url']) || in_array($page['component'], ['contact', 'terms', 'privacy'], true)))
+        {{-- Closed until launch (SEARCH_ENGINES_ALLOWED), then open for public pages only: those a controller gives an address, and three fixed ones. `noindex`: a page with too little on it yet (WP-5.2). --}}
+        @unless (config('app.search_engines') && empty($meta['noindex']) && (isset($meta['url']) || in_array($page['component'], ['contact', 'terms', 'privacy'], true)))
             <meta name="robots" content="noindex, nofollow">
         @endunless
 

@@ -33,6 +33,10 @@ Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('/explore', fn (Request $request) => redirect('/?'.http_build_query(['view' => 'suppliers', ...$request->query()])));
 Route::get('/categories/{category:slug}', [PageController::class, 'category'])->name('categories.show');
 Route::get('/locations/{location:slug}', [PageController::class, 'location'])->name('locations.show');
+Route::get('/locations/{location:slug}/{category:slug}', [PageController::class, 'townService'])->withoutScopedBindings()->name('locations.service');
+// Planning guides (WP-5.2), written in the admin area.
+Route::get('/guides', [PageController::class, 'guides'])->name('guides.index');
+Route::get('/guides/{slug}', [PageController::class, 'guide'])->name('guides.show');
 Route::get('/suppliers/{supplier:slug}', [PageController::class, 'supplier'])->name('suppliers.show')->missing(PageController::movedSupplier(...));
 Route::get('/about', [PageController::class, 'about'])->name('about');
 // Event planner (WP-6.1): what it does, and the plans other people published.
@@ -152,6 +156,7 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/event-plan-analytics', 'admin/event-plan-analytics')->name('admin.event-plan-analytics');
     Route::inertia('/users', 'admin/users')->name('admin.users');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
+    Route::inertia('/guides', 'admin/guides')->name('admin.guides');
     Route::inertia('/kpis', 'admin/kpis')->name('admin.kpis');
     Route::inertia('/search', 'admin/search')->name('admin.search');
     Route::inertia('/search-words', 'admin/search-words')->name('admin.search-words');

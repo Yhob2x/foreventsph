@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\LocationType;
+use App\Models\EventGuide;
 use App\Models\EventPlanTemplate;
 use App\Models\Location;
 use App\Models\MonthlyRanking;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Services\Discovery\LandingPages;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 
@@ -26,7 +27,7 @@ class SearchEngineController extends Controller
 
     /**
      * Public pages only, by the rules of the pages themselves (BR-001, BR-004): businesses anyone can see, categories and
-     * places with at least one of them, listed event plans and published months.
+     * places with at least one of them, a service in a town with enough of them, listed event plans, guides and published months.
      * shortcut: one file holds 50,000 addresses, split it into a sitemap index before that many businesses and plans exist.
      */
     public function sitemap(): Response
@@ -34,12 +35,17 @@ class SearchEngineController extends Controller
         $eligible = fn (Builder $q) => $q->publiclyEligible();
         $slugs = fn (string $path, Builder $query) => $query->orderBy('id')->pluck('slug')->map(fn (string $slug) => $path.rawurlencode($slug));
 
+        // Asked per open place, so by the rule of the page itself.
+        $places = Location::query()->active()->orderBy('id')->get()->map(fn (Location $place) => [$place, LandingPages::services($place)])->filter(fn (array $row) => $row[1]->isNotEmpty());
+        $minimum = LandingPages::minimum();
+        $guides = $slugs('/guides/', EventGuide::query()->published());
+
         $paths = collect(['/', '/about', '/contact', '/event-planner', '/event-plans', '/full-packages', '/rankings', '/terms', '/privacy'])
             ->concat($slugs('/categories/', SupplierCategory::query()->active()->whereHas('suppliers', $eligible)))
-            // A province page also shows the businesses of its towns.
-            ->concat($slugs('/locations/', Location::query()->active()->where(fn (Builder $q) => $q->whereHas('suppliers', $eligible)
-                ->orWhere(fn (Builder $p) => $p->where('type', LocationType::Province)
-                    ->whereHas('children', fn (Builder $c) => $c->active()->whereHas('suppliers', $eligible))))))
+            ->concat($places->map(fn (array $row) => '/locations/'.rawurlencode($row[0]->slug)))
+            ->concat($places->flatMap(fn (array $row) => $row[1]->where('businesses', '>=', $minimum)
+                ->map(fn (array $service) => '/locations/'.rawurlencode($row[0]->slug).'/'.rawurlencode($service['slug']))))
+            ->concat($guides->isEmpty() ? [] : $guides->prepend('/guides'))
             ->concat($slugs('/suppliers/', Supplier::query()->publiclyEligible()))
             ->concat($slugs('/event-plans/', EventPlanTemplate::query()->listed()))
             ->concat(MonthlyRanking::query()->whereNotNull('published_at')->orderBy('month')->pluck('month')->map(fn (string $month) => "/best-of/{$month}"));

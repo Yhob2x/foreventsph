@@ -2,6 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\EventGuide;
+use App\Models\Location;
+use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 /**
@@ -11,4 +14,14 @@ use Inertia\Middleware;
 class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
+
+    /** Two facts every public page needs: where foreventsPh is open, and whether there are guides to link to. */
+    public function share(Request $request): array
+    {
+        return [
+            ...parent::share($request),
+            'market' => fn () => Location::marketName(),
+            'hasGuides' => fn () => EventGuide::query()->published()->exists(),
+        ];
+    }
 }
