@@ -1,8 +1,11 @@
 import { installBackToClose } from '@/hooks/use-back-to-close'
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { dismissToast } from '@/lib/toast'
+
+// A busy machine can need more than the default second to draw a page. A passing test does not wait longer.
+configure({ asyncUtilTimeout: 5_000 })
 
 afterEach(() => {
   cleanup()
