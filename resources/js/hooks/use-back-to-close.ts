@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 /** Answers the next Back press while a layer is open; null passes it on to Inertia. */
 let onBack: (() => void) | null = null
@@ -30,7 +30,8 @@ export function useBackToClose(onClose: () => void): () => void {
   useEffect(() => {
     latest.current = onClose
   })
-  useEffect(() => {
+  // Before the layer is on screen: a Back press right after it appears must close it, not leave the page.
+  useLayoutEffect(() => {
     if (!added.current) {
       added.current = true
       window.history.pushState(window.history.state, '', window.location.href)

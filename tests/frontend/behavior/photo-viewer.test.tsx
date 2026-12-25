@@ -70,6 +70,20 @@ describe('Home feed photo viewer', () => {
     return { ...view, viewer }
   }
 
+  // First in this file: only the first opening downloads the viewer and draws it outside a user event.
+  it('is ready for Back the moment it is on screen', async () => {
+    const pushState = vi.spyOn(window.history, 'pushState')
+    let readyWhenShown: boolean | null = null
+    const observer = new MutationObserver(() => {
+      if (readyWhenShown === null && document.querySelector('[role="dialog"]')) readyWhenShown = pushState.mock.calls.length > 0
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    await openFirst()
+    observer.disconnect()
+    pushState.mockRestore()
+    expect(readyWhenShown).toBe(true)
+  })
+
   it('Back closes the viewer and stays on the page', async () => {
     const { router } = await openFirst()
     window.history.back()

@@ -2,6 +2,10 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Back closes the photo viewer at once
+
+- **Fix:** Back pressed in the first instant after the photo viewer opened could act on the page instead of closing the viewer.
+
 ## 2026-12-25 - Fair billing, two plans (WP-4.7)
 
 Owner decisions 2026-12-25 (OD-04, OD-05, BR-233). Design: `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`.

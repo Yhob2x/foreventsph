@@ -74,5 +74,7 @@ export default defineConfig({
     include: ['tests/frontend/**/*.test.{ts,tsx}'],
     setupFiles: ['./tests/frontend/support/setup.ts'],
     css: false,
+    // Longer than the 5 seconds a test may wait for one element (tests/frontend/support/setup.ts).
+    testTimeout: 15_000,
   },
 })
