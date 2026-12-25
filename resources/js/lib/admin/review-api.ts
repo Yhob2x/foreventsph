@@ -27,6 +27,8 @@ const supplierItemSchema = z.object({
   categories: z.array(z.string()), service_count: z.number(), package_count: z.number(), portfolio_count: z.number(),
   submitted_at: z.string().nullable(), published_at: z.string().nullable(),
 })
+// A photo that is not public has no variants, and PHP writes that as [].
+const variantsSchema = z.union([z.record(z.string(), z.object({ url: z.string().optional() })), z.array(z.never()).transform((): Record<string, { url?: string }> => ({}))])
 const supplierDetailSchema = supplierItemSchema.extend({
   description: z.string().nullable(), tagline: z.string().nullable(), address_line: z.string().nullable(),
   public_email: z.string().nullable(), public_phone: z.string().nullable(), website_url: z.string().nullable(),
@@ -39,7 +41,7 @@ const supplierDetailSchema = supplierItemSchema.extend({
   packages: z.array(z.object({ name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
   // Badges with their rule; an admin may remove the revocable ones (recognition audit R-2, D-7).
   badges: z.array(z.object({ key: z.string(), label: z.string(), description: z.string(), earned: z.boolean(), revoked: z.boolean(), revocable: z.boolean() })).default([]),
-  portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), video_url: z.string().nullish(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), moderation_status: z.string().default('approved'), type: z.string().default('image'), processing_status: z.string().nullable(), variants: z.record(z.string(), z.object({ url: z.string().optional() })), publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
+  portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), video_url: z.string().nullish(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), moderation_status: z.string().default('approved'), type: z.string().default('image'), processing_status: z.string().nullable(), variants: variantsSchema, publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
 })
 export type VerificationQueueItem = z.infer<typeof verificationItemSchema>
 export type VerificationDetail = z.infer<typeof verificationDetailSchema>
