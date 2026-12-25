@@ -351,7 +351,7 @@ test('E2E-10 (WP-3.4) customer compares two proposals and accepts one; only that
   await dialog.getByRole('checkbox').check()
   await dialog.getByRole('button', { name: 'Accept proposal' }).click()
   await expect(page.getByRole('status').filter({ hasText: "You accepted Sample Studio's proposal. This is not a booking or payment" })).toBeVisible()
-  await expect(table.getByText('Accepted', { exact: true })).toBeVisible()
+  await expect(table.getByRole('cell', { name: 'Accepted', exact: true })).toBeVisible()
   // BR-188 (provisional default): the other photography proposal can no longer be accepted.
   await expect(table.getByRole('button', { name: 'Accept' })).toHaveCount(0)
 

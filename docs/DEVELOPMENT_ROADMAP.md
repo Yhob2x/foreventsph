@@ -178,6 +178,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-8.3 | Questions about an offer: customer and supplier write to each other before contact details are shared; notices for withdrawn and expired offers; fuller data download | M18, M22, M23 | **Done (2026-12-25)** on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z10) | WP-8.1 |
 | WP-8.4 | Compare saved suppliers without a plan; offers with prices in both comparisons | M16, M34 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z11) | WP-8.3 |
 | WP-8.5 | Smoother admin review: search in Reports, filters kept in the address, named evidence files, refreshing counts | M18, M33 | **Done (2026-12-25)** on local `main`, not pushed; owner check open (`progress/HANDOFF.md` step 0z12) | WP-8.4 |
+| WP-9.1 | Fresh-eye UX pass: customer account, supplier profile and workspace, admin queues, shared feedback and dates | M07, M16, M18, M20, M33 | **Done (2026-12-25)** on branch `ux-fresh-eye`, not merged; owner check open (`progress/HANDOFF.md` step 0z13) | WP-8.5 |
 
 ---
 

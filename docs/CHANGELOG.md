@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-25 - Fresh-eye UX pass (WP-9.1)
+
+The whole site was used as a new visitor, a returning customer, an organizer, a supplier and an admin, and improved where it was unclear. Findings, changes and checks: `docs/audits/`.
+
+- **Customers:** account pages share one menu, and **Your account** opens with new offers, messages and the next event. The request form is now called **Ask for offers**. Filters in use show above the results and can be removed there. Two suppliers or offers fit side by side on a phone. An inquiry's messages start with what the customer wrote.
+- **Supplier profile on phones:** the work starts on the first screen, with one **Message** button that stays in view.
+- **Suppliers:** put photos in order by dragging, by touch or with the arrow keys; uploads show progress and can be tried again; unread messages show in the tabs and in **What's next**; a suspended business sees why and what to do.
+- **Admins:** the overview shows waiting work first, and the next item opens after a decision. A suspended business can be opened in Publication review again. Actions with real effect ask first.
+- **Everywhere:** one kind of short message after an action, one date format ("20 Dec 2026"), teal tabs, larger touch targets, and a clear error when a save fails without a connection.
+- `GET /me/inquiries` returns the customer's own `message`. The supplier's inquiry and lead lists return `meta.unread_messages`. No new tables, packages or routes.
+
 ## 2026-12-25 - Smoother admin review (WP-8.5)
 
 - **Reports** has a search by business or event plan name. It also finds a deleted business.
