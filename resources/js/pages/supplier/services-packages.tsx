@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { InclusionSuggestions, PackageStarters } from '@/components/supplier/package-suggestions'
+import { PriceRangeSlider } from '@/components/supplier/price-range-slider'
 import { MakeQuotation } from '@/components/supplier/quotation-dialog'
 import { QuotationList } from '@/components/supplier/quotation-list'
 import { SpecFields } from '@/components/supplier/attributes-section'
@@ -21,6 +23,7 @@ import { toast } from '@/lib/toast'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { specsFor } from '@/lib/supplier/attribute-fields'
 import { attributesKey, getAttributes, type Specs } from '@/lib/supplier/attributes-api'
+import { startersFor } from '@/lib/supplier/package-starters'
 import { albumsKey, getAlbums } from '@/lib/supplier/portfolio-api'
 import { listEventTypes, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount, packagePrice, servicePrice } from '@/lib/format/price'
@@ -175,6 +178,7 @@ export function SupplierServicesPackagesPage() {
   const closedCategory = (item: { category?: { slug: string; name: string } | null } | null) =>
     item?.category && !categories.some((category) => category.slug === item.category!.slug) ? <option value={item.category.slug}>{item.category.name} (closed)</option> : null
   const packagePresentation = categories.find((category) => category.slug === packageForm.category)?.presentation
+  const starters = startersFor(packageForm.category, packageForm.full_event ? eventTypes.data?.find((item) => item.slug === packageForm.full_event)?.name ?? 'Other' : undefined)
   // Hidden guest fields still send their saved values; a package that already has them keeps them visible to edit or clear.
   const showGuests = packagePresentation === 'menu' || packagePresentation === 'venue' || GUEST_CATEGORIES.includes(packageForm.category) || !!packageForm.min_guests || !!packageForm.max_guests
 
@@ -441,6 +445,7 @@ export function SupplierServicesPackagesPage() {
             <DialogDescription>Describe what is included. foreventsPh does not collect package payments or confirm bookings.</DialogDescription>
           </DialogHeader>
           <form className="grid gap-4" onSubmit={submitPackage}>
+            {!editingPackage && <PackageStarters starters={starters} value={packageForm} onChange={({ name, description, inclusions }) => setPackageForm({ ...packageForm, name, description, inclusions })} />}
             <div className={fieldClass}>
               <Label htmlFor="package-name">Package name</Label>
               <Input id="package-name" required minLength={2} maxLength={150} value={packageForm.name} onChange={(event) => setPackageForm({ ...packageForm, name: event.target.value })} />
@@ -519,6 +524,11 @@ export function SupplierServicesPackagesPage() {
                     <Input id="package-price-to" required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={packageForm.price_to} onChange={(event) => setPackageForm({ ...packageForm, price_to: event.target.value })} />
                   </div>
                 )}
+                {packageForm.price_type === 'range' && (
+                  <div className="sm:col-span-2">
+                    <PriceRangeSlider from={packageForm.price_from} to={packageForm.price_to} onChange={(change) => setPackageForm({ ...packageForm, ...change })} />
+                  </div>
+                )}
               </div>
             )}
             {showGuests && <div className="grid gap-3 sm:grid-cols-2">
@@ -539,6 +549,7 @@ export function SupplierServicesPackagesPage() {
             <div className={fieldClass}>
               <Label htmlFor="package-inclusions">{packagePresentation === 'menu' ? 'Menu and inclusions (one item per line)' : "What's included (one item per line)"}</Label>
               <textarea id="package-inclusions" rows={4} maxLength={4000} className={`py-2 ${inputClass}`} placeholder={packagePresentation === 'menu' ? 'Chicken inasal\nPancit\nWaiters and buffet setup' : 'Setup and cleanup\n8 hours of service\nFree delivery within the city'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />
+              <InclusionSuggestions starters={starters} value={packageForm.inclusions} onChange={(inclusions) => setPackageForm({ ...packageForm, inclusions })} />
             </div>
             <SpecFields idPrefix="package-spec" definitions={definitionsFor('package_attributes', packageForm.category)} value={packageForm.specs} onChange={(specs) => setPackageForm({ ...packageForm, specs })} />
             {packageSave.isError && <FormAlert error={withFieldMessage(packageSave.error)} />}

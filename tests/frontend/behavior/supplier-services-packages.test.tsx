@@ -251,6 +251,56 @@ describe('supplier services and packages', () => {
     }))
   })
 
+  it('slides the price range, and leaves the exact amount in the other box', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Package name'), 'Wedding package')
+    await user.selectOptions(screen.getByLabelText('Pricing method'), 'range')
+    const starting = screen.getByRole('slider', { name: 'Starting price slider' })
+    const upper = screen.getByRole('slider', { name: 'Upper price slider' })
+    expect(starting).toHaveAttribute('aria-valuetext', 'Not set')
+
+    await user.type(screen.getByLabelText('Upper price (₱)'), '12,345.50')
+    starting.focus()
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(screen.getByLabelText('Starting price (₱)')).toHaveValue('1000')
+    expect(starting).toHaveAttribute('aria-valuetext', '₱1000')
+    expect(screen.getByLabelText('Upper price (₱)')).toHaveValue('12,345.50')
+
+    // Above the slider's end the box still decides.
+    await user.clear(screen.getByLabelText('Upper price (₱)'))
+    await user.type(screen.getByLabelText('Upper price (₱)'), '750000')
+    expect(upper).toHaveAttribute('aria-valuenow', upper.getAttribute('aria-valuemax'))
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+    await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, expect.objectContaining({ price_type: 'range', price_from: '1000', price_to: '750000' })))
+  })
+
+  it('fills a new package from an example without replacing typed text or setting a price', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+    await user.type(screen.getByLabelText('Package name'), 'My own name')
+    await user.click(screen.getByRole('button', { name: 'Wedding photo coverage' }))
+    // Another example replaces the first one, never the typed name.
+    await user.click(screen.getByRole('button', { name: 'Party photo coverage' }))
+    expect(screen.getByLabelText('Package name')).toHaveValue('My own name')
+    expect(screen.getByLabelText('Description (optional)')).toHaveValue('Photo coverage of your birthday, debut or family celebration.')
+    const inclusions = screen.getByLabelText("What's included (one item per line)")
+    expect(inclusions).toHaveValue('Event coverage\nFamily and group photos\nEdited digital photos\nOnline gallery')
+    expect(screen.getByLabelText('Price (₱)')).toHaveValue('')
+
+    await user.click(screen.getByRole('button', { name: 'Online gallery', pressed: true }))
+    await user.click(screen.getByRole('button', { name: 'Printed photos', pressed: false }))
+    expect(inclusions).toHaveValue('Event coverage\nFamily and group photos\nEdited digital photos\nPrinted photos')
+
+    await user.selectOptions(screen.getByLabelText('Does it cover a whole event?'), 'wedding')
+    expect(screen.getByRole('button', { name: 'Full wedding package' })).toBeInTheDocument()
+  })
+
   it('asks for inclusions on a package that has none, and opens it for editing', async () => {
     const user = userEvent.setup()
     supplier.getPackages.mockResolvedValue([{

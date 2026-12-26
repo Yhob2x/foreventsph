@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Package examples and price range slider (WP-1.5)
+
+- **Owner request:** a new package can start from an example for its category, or for a whole event. It fills the empty boxes for name, description and inclusions; typed text stays. It never fills a price, number of hours or quantity.
+- Common inclusions show as buttons under **What's included**: tap to add, tap again to remove. They also show when editing.
+- **Owner request:** with **Price range**, a slider with two handles sits under the starting and upper price. Sliding fills the boxes; typing moves the handles.
+- The slider runs from ₱0 to ₱500,000, with small steps for small prices. Exact and higher amounts are still typed.
+- No migration. Run `npm run build`.
+
 ## 2026-12-26 - Suppliers are asked whether they were hired (WP-9.16, BR-115)
 
 - **Owner request:** the day after an event, the supplier gets one notice in the app: "Were you hired?". It opens the inquiry. Several events of one business on the same day make one notice.
