@@ -11,6 +11,12 @@ export const AMOUNT_HINT = 'Enter an amount, for example 25,000'
 /** "₱25,000" → "25000"; null when empty. */
 export const cleanAmount = (value: string): string | null => value.replace(/[₱,\s]/g, '') || null
 
+/** "25000" → "25,000" for a price box; text that is not an amount stays as typed. */
+export function withCommas(value: string): string {
+  const amount = cleanAmount(value) ?? ''
+  return /^\d+(\.\d{1,2})?$/.test(amount) ? amount.replace(/\d(?=(\d{3})+(\.|$))/g, '$&,') : value
+}
+
 export const PRICE_ON_REQUEST = 'Price on request'
 
 /** "₱15,000" (centavos shown only when present, e.g. "₱1,250.50"); null when there is no amount. */

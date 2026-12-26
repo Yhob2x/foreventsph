@@ -1,5 +1,5 @@
 import { Slider } from 'radix-ui'
-import { cleanAmount, peso } from '@/lib/format/price'
+import { cleanAmount, peso, withCommas } from '@/lib/format/price'
 
 const steps = (from: number, to: number, by: number) => Array.from({ length: (to - from) / by }, (_, i) => from + i * by)
 /** Small steps for small prices: on an even scale ₱5,000 and ₱10,000 would sit on the same spot. */
@@ -29,7 +29,7 @@ export function PriceRangeSlider({ from, to, onChange }: { from: string; to: str
         minStepsBetweenThumbs={1}
         value={[low, high]}
         // Only the handle that moved changes its box, so an exact typed amount in the other one stays.
-        onValueChange={([a, b]) => onChange({ ...(a !== low && { price_from: String(STOPS[a]) }), ...(b !== high && { price_to: String(STOPS[b]) }) })}
+        onValueChange={([a, b]) => onChange({ ...(a !== low && { price_from: withCommas(String(STOPS[a])) }), ...(b !== high && { price_to: withCommas(String(STOPS[b])) }) })}
       >
         <Slider.Track className="relative h-1.5 grow rounded-full bg-border">
           <Slider.Range className="absolute h-full rounded-full bg-brand" />
@@ -38,7 +38,7 @@ export function PriceRangeSlider({ from, to, onChange }: { from: string; to: str
           <Slider.Thumb
             key={label}
             aria-label={label}
-            aria-valuetext={typed ? `₱${cleanAmount(typed)}` : 'Not set'}
+            aria-valuetext={typed ? `₱${withCommas(typed)}` : 'Not set'}
             className="relative block size-5 cursor-grab rounded-full border-2 border-brand bg-background shadow-sm outline-none after:absolute after:-inset-3 focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
           />
         ))}

@@ -1,3 +1,5 @@
+import { cn } from 'cn'
+import { CheckIcon, PlusIcon } from 'dafyn'
 import { useState } from 'react'
 import { chipClass } from '@/components/ui/chip'
 import type { PackageStarter } from '@/lib/supplier/package-starters'
@@ -40,11 +42,11 @@ export function InclusionSuggestions({ starters, value, onChange }: { starters: 
 
   return (
     <div role="group" aria-labelledby="package-inclusion-ideas" className="grid gap-2">
-      <p id="package-inclusion-ideas" className="text-xs text-muted-foreground">Tap to add what you offer</p>
+      <p id="package-inclusion-ideas" className="text-xs text-muted-foreground">Tap to add or remove</p>
       <div className="flex flex-wrap gap-2">
         {items.map((item) => {
           const added = lines.includes(item)
-          return <button key={item} type="button" aria-pressed={added} className={chipClass(added)} onClick={() => onChange((added ? lines.filter((line) => line !== item) : [...lines, item]).join('\n'))}>{item}</button>
+          return <button key={item} type="button" aria-pressed={added} className={cn(chipClass(false), 'gap-1 px-3 font-medium sm:min-h-9 [&_svg]:size-4', added && 'border-brand bg-brand-subtle text-brand-strong hover:bg-brand-subtle')} onClick={() => onChange((added ? lines.filter((line) => line !== item) : [...lines, item]).join('\n'))}>{added ? <CheckIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}{item}</button>
         })}
       </div>
     </div>

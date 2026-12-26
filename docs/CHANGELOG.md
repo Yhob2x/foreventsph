@@ -8,6 +8,8 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Common inclusions show as buttons under **What's included**: tap to add, tap again to remove. They also show when editing.
 - **Owner request:** with **Price range**, a slider with two handles sits under the starting and upper price. Sliding fills the boxes; typing moves the handles.
 - The slider runs from ₱0 to ₱500,000, with small steps for small prices. Exact and higher amounts are still typed.
+- Price boxes for services and packages show commas (25,000) after typing, sliding or opening a saved item. An upper price below the starting price is said under the box.
+- **Owner request:** the package form is in order: category and whole event, examples, what customers get, price. Cancel and Save stay in view while the form scrolls, also in the service form.
 - No migration. Run `npm run build`.
 
 ## 2026-12-26 - Suppliers are asked whether they were hired (WP-9.16, BR-115)

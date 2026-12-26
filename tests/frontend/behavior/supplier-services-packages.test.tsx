@@ -266,13 +266,22 @@ describe('supplier services and packages', () => {
     await user.type(screen.getByLabelText('Upper price (₱)'), '12,345.50')
     starting.focus()
     await user.keyboard('{ArrowRight}{ArrowRight}')
-    expect(screen.getByLabelText('Starting price (₱)')).toHaveValue('1000')
-    expect(starting).toHaveAttribute('aria-valuetext', '₱1000')
+    expect(screen.getByLabelText('Starting price (₱)')).toHaveValue('1,000')
+    expect(starting).toHaveAttribute('aria-valuetext', '₱1,000')
     expect(screen.getByLabelText('Upper price (₱)')).toHaveValue('12,345.50')
+
+    // An upper price below the starting price is said under the box and not sent.
+    await user.clear(screen.getByLabelText('Upper price (₱)'))
+    await user.type(screen.getByLabelText('Upper price (₱)'), '2')
+    expect(screen.getByLabelText('Upper price (₱)')).toHaveAccessibleDescription('The upper price must not be lower than the starting price.')
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+    expect(supplier.createPackage).not.toHaveBeenCalled()
 
     // Above the slider's end the box still decides.
     await user.clear(screen.getByLabelText('Upper price (₱)'))
     await user.type(screen.getByLabelText('Upper price (₱)'), '750000')
+    await user.tab()
+    expect(screen.getByLabelText('Upper price (₱)')).toHaveValue('750,000')
     expect(upper).toHaveAttribute('aria-valuenow', upper.getAttribute('aria-valuemax'))
     await user.click(screen.getByRole('button', { name: 'Save package' }))
     await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, expect.objectContaining({ price_type: 'range', price_from: '1000', price_to: '750000' })))
@@ -313,6 +322,7 @@ describe('supplier services and packages', () => {
     expect(await screen.findByText(/No inclusions yet/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: "Add what's included" }))
     expect(screen.getByLabelText('Package name')).toHaveValue('Gold')
+    expect(screen.getByLabelText('Price (₱)')).toHaveValue('50,000')
   })
 })
 
