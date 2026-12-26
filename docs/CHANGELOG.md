@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Customers can find how to become a supplier
+
+- **Owner feedback:** a signed-in customer saw no way to list a business. The account menu now has **List your business**, and the account overview has "List your business for free" under Start something new. Accounts that are already suppliers do not see them.
+- The sign-up page tells a signed-in customer which Google account to choose, and that their plans, saved work and inquiries stay.
+- No migration. Run `npm run build`.
+
 ## 2026-12-27 - Send inquiry on an offer fills in the form (WP-1.10)
 
 - **Owner request:** Send inquiry on a package or service also fills in a short message, the event of a whole-event package, and the town when the supplier serves only one. The customer can change everything. The date and guests stay empty, and a message the customer wrote stays.

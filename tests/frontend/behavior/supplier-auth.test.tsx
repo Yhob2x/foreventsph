@@ -88,6 +88,13 @@ describe('supplier Google sign-in', () => {
     expect(api.googleSignIn).toHaveBeenCalledWith({ credential: 'google-token' })
   })
 
+  it('tells a signed-in customer to use the same Google account', async () => {
+    api.fetchMe.mockResolvedValue(createMe({ roles: ['customer'], suppliers: [], email: 'customer@example.test' }))
+    renderRoute('/supplier/register')
+    expect(await screen.findByText('customer@example.test')).toBeInTheDocument()
+    expect(screen.getByText(/Choose the same Google account below/)).toBeInTheDocument()
+  })
+
   it('asks a new supplier for the business name and consent, then creates the account', async () => {
     const user = userEvent.setup()
     api.googleSignIn.mockRejectedValueOnce(registrationRequired).mockResolvedValueOnce(createMe())

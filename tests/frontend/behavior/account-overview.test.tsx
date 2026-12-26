@@ -61,6 +61,18 @@ describe('Your account overview', () => {
     expect(await screen.findByText('Nothing is waiting for you right now.')).toBeInTheDocument()
   })
 
+  it('shows a customer how to become a supplier, and does not ask a supplier again', async () => {
+    const first = renderRoute('/account')
+    expect(await screen.findByRole('link', { name: 'List your business for free' })).toHaveAttribute('href', '/supplier/register')
+    await userEvent.click(screen.getByLabelText('Account menu'))
+    expect(screen.getByRole('link', { name: 'List your business' })).toHaveAttribute('href', '/supplier/register')
+    first.unmount()
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer', 'supplier'] }))
+    renderRoute('/account')
+    await screen.findByText('Nothing is waiting for you right now.')
+    expect(screen.queryByRole('link', { name: /List your business/ })).toBeNull()
+  })
+
   it('has one menu on every account page; suppliers do not see customer-only pages', async () => {
     const first = renderRoute('/account')
     const nav = await screen.findByRole('navigation', { name: 'Your account' })
