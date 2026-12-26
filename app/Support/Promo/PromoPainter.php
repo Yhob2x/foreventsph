@@ -200,10 +200,10 @@ abstract class PromoPainter
         return $size;
     }
 
-    /** Small "foreventsPh" credit with the exact brand casing. */
+    /** Small foreventsPh logo in one colour, so it suits every palette. */
     protected function credit(float $x, float $y, float $size, string $color, string $align = 'left'): void
     {
-        $this->c->text('foreventsPh', $x, $y, $size, CardFont::SansSemibold, $color, align: $align);
+        $this->c->wordmark($x, $y, $size, $color, $color, $align);
     }
 
     /** Most display fonts have no peso sign and Italiana has no dashes; such a text gets a face that has them. */

@@ -742,7 +742,7 @@ final class FreePainter extends PromoPainter
             $left = $mark + 26;
         }
         $details = $this->details($ink, $muted);
-        $space = $w - $left - ($qr > 0 ? $qr : 104) - 24;
+        $space = $w - $left - ($qr > 0 ? $qr : 132) - 24;
         $half = ($space - 44) / 2;
         $longest = max([0, ...array_map(fn (string $line) => $this->c->measure($line, 18, CardFont::SansSemibold), $this->content->contacts)]);
         if ($split && $longest > 0 && $longest <= $half && $this->content->headline !== null) {

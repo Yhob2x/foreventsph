@@ -503,7 +503,9 @@ final class PremiumGalleryPainter extends PromoPainter
             }
             $y += $row['space'];
             ['lines' => $lines, 'size' => $size] = $row['fit'];
-            if ($row['fill'] !== null) {
+            if ($row['credit'] ?? false) {
+                $this->credit($x, $y, $size, $row['color'], $align);
+            } elseif ($row['fill'] !== null) {
                 $width = $this->c->measure($lines[0], $size, $row['font']) + $row['pad'];
                 $this->c->rect($from($width), $y, $width, $size * 2.1, $row['fill']);
                 $this->c->text($lines[0], $from($width) + $row['pad'] / 2, $y + $size * 0.56, $size, $row['font'], $row['color']);
@@ -536,7 +538,7 @@ final class PremiumGalleryPainter extends PromoPainter
         $rows = [
             $this->row($about ? $this->about() : null, CardFont::SansSemibold, 22, 18, $ink, lines: 2, gap: 4),
             ...array_map(fn (string $contact) => $this->row($contact, CardFont::Sans, 23, 17, $muted, gap: 4, leading: 1.22), $contacts),
-            $this->row('foreventsPh', CardFont::SansSemibold, 19, 17, $muted, gap: 6),
+            ['credit' => true] + $this->row('foreventsPh', CardFont::SansSemibold, 19, 17, $muted, gap: 6),
         ];
         $beside = fn (float $size) => $size > 0 ? $size + $gap : 0;
         if ($narrow) {

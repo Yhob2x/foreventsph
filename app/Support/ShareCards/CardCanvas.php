@@ -147,7 +147,7 @@ final class CardCanvas
         $nameAt = $size * 1.42;
         $first = $nameAt + $this->measure('forevents', $size, $font);
         $x -= match ($align) {
-            'right' => $first + $this->measure('Ph', $size, $font), 'center' => ($first + $this->measure('Ph', $size, $font)) / 2, default => 0
+            'right' => $this->wordmarkWidth($size), 'center' => $this->wordmarkWidth($size) / 2, default => 0
         };
         foreach (self::MARK as $i => $leaf) {
             // The gradient of the mark, as one colour per leaf.
@@ -155,6 +155,11 @@ final class CardCanvas
         }
         $this->text('forevents', $x + $nameAt, $y, $size, $font, $ink);
         $this->text('Ph', $x + $first + 1, $y, $size, $font, $accent ?? '#115E59');
+    }
+
+    public function wordmarkWidth(float $size): float
+    {
+        return $size * 1.42 + $this->measure('forevents', $size, CardFont::SansSemibold) + $this->measure('Ph', $size, CardFont::SansSemibold);
     }
 
     /**

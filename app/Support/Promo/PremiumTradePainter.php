@@ -731,17 +731,15 @@ final class PremiumTradePainter extends PromoPainter
         $logo = $this->content->logo === null || $narrow ? 0 : 92;
         // Landscape has no height to spare for a line under the code.
         $under = $qr > 0 && ! $this->wide();
-        $right = max($qr, 104);
+        $right = $qr > 0 ? max($qr, 104) : 128;
         $left = $x + ($logo > 0 ? $logo + 22 : 0);
         $room = $width - ($left - $x) - $right - 24;
         $place = implode('  ·  ', array_filter([$this->content->headline === null ? $this->content->category : null, $this->content->location]));
-        $credited = ltrim($place.'  ·  foreventsPh', ' ·');
-        if ($qr > 0 && ! $under && $this->c->measure($credited, 20, CardFont::Sans) <= $room) {
-            $place = $credited;
-        }
+        $before = fn (float $size) => $place === '' ? 0 : $this->c->measure($place.'  ·', $size, CardFont::Sans) + $size * 0.5;
+        $credited = $qr > 0 && ! $under && $before(17) + $this->c->wordmarkWidth(17) <= $room;
         [$items, $total] = $this->pack($this->wide() ? 142 : 166, fn (float $s) => [
             $this->content->headline === null ? null : $this->type($this->content->name, $left, $room, $narrow ? 3 : 2, ($narrow ? 32 : 36) * $s, CardFont::SansBold, $ink, 'left', 0, 1.12),
-            $this->type($place === '' ? null : $place, $left, $room, 1, 23 * $s, CardFont::Sans, $muted, 'left', 4),
+            $credited ? $this->credited($place, $before, $left, $room, 23 * $s, $muted) : $this->type($place === '' ? null : $place, $left, $room, 1, 23 * $s, CardFont::Sans, $muted, 'left', 4),
             ...array_map(fn (string $line) => $this->type($line, $left, $room, 1, 23 * $s, CardFont::SansSemibold, $ink, 'left', 3), $this->contactLines($room, max(20, 23 * $s))),
         ]);
         $height = max($total, $logo, $under ? $qr + 26 : $qr, 24);
@@ -765,6 +763,27 @@ final class PremiumTradePainter extends PromoPainter
         }
 
         return $top;
+    }
+
+    /**
+     * The place with the credit after it on one line. The caller checked that it fits at 17.
+     *
+     * @param  Closure(float): float  $before  width in front of the credit at a size
+     * @return array{float, float, Closure}
+     */
+    private function credited(string $place, Closure $before, float $x, float $room, float $size, string $color): array
+    {
+        $size = max(18, $size);
+        while ($size > 17 && $before($size) + $this->c->wordmarkWidth($size) > $room) {
+            $size = max(17, $size - 1);
+        }
+
+        return [$size * 1.2, 4, function (float $y) use ($place, $before, $x, $size, $color) {
+            if ($place !== '') {
+                $this->c->text($place.'  ·', $x, $y, $size, CardFont::Sans, $color);
+            }
+            $this->credit($x + $before($size), $y, $size, $color);
+        }];
     }
 
     /** @return list<string> contacts, as many on one line as fit; a cut address helps nobody, so it goes when another contact fits */

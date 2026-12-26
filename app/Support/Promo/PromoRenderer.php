@@ -10,7 +10,7 @@ use App\Support\ShareCards\CardCanvas;
 final class PromoRenderer
 {
     /** Raise when a layout changes, so cached sample pictures are drawn again. */
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     /**
      * @param  'jpg'|'png'  $format
