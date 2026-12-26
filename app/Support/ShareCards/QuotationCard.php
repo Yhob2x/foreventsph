@@ -9,7 +9,8 @@ use GdImage;
 
 /**
  * Quotation picture (WP-4.8): 1080 wide and as tall as its content, so nothing is cut off. It carries the business's
- * own name, logo and public contacts, never the customer's contact details, and never calls itself an invoice or a receipt.
+ * own name, logo and public contacts, with a small foreventsPh logo at the end. It never shows the customer's contact
+ * details and never calls itself an invoice or a receipt.
  */
 class QuotationCard
 {
@@ -103,7 +104,8 @@ class QuotationCard
             $this->block('Valid until '.self::date($quotation->valid_until->toDateString()), self::MARGIN, $right - self::MARGIN, 28, CardFont::SansSemibold, self::INK);
         }
         $this->y += 24;
-        $this->block("Prepared by {$name}", self::MARGIN, $right - self::MARGIN, 24, CardFont::Sans, self::MUTED);
+        $this->canvas->wordmark($right, $this->y, 24, self::MUTED, self::MUTED, 'right');
+        $this->block("Prepared by {$name}", self::MARGIN, $right - self::MARGIN - $this->canvas->wordmarkWidth(24) - 28, 24, CardFont::Sans, self::MUTED);
 
         return $this->y;
     }
