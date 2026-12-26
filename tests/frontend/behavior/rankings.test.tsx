@@ -25,7 +25,7 @@ const entry = (rank: number, name: string): RankingEntry => ({
 
 describe('Rankings hub', () => {
   it('links the lists and only the places with enough suppliers', () => {
-    render(<RankingsPage lists={lists} eligible={7} minimum={5} categories={[{ slug: 'photography', name: 'Photography' }]}
+    render(<RankingsPage lists={lists} minimum={5} categories={[{ slug: 'photography', name: 'Photography' }]}
       towns={[{ slug: 'kabankalan-city', name: 'City of Kabankalan' }]} pairs={[{ category: 'photography', town: 'kabankalan-city' }]} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Supplier rankings' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Most viewed suppliers, last 30 days/ })).toHaveAttribute('href', '/rankings/most-viewed')
@@ -34,9 +34,9 @@ describe('Rankings hub', () => {
     expect(document.title).toBe('Supplier rankings | foreventsPh')
   })
 
-  it('says honestly when there are not enough suppliers', () => {
-    render(<RankingsPage lists={lists} eligible={3} minimum={5} categories={[]} towns={[]} pairs={[]} />)
-    expect(screen.getByText(/Not enough suppliers to rank yet/)).toBeInTheDocument()
+  it('says honestly when there is nothing to rank', () => {
+    render(<RankingsPage lists={[]} minimum={5} categories={[]} towns={[]} pairs={[]} />)
+    expect(screen.getByText(/Nothing to rank yet/)).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Rankings' })).toBeNull()
   })
 })

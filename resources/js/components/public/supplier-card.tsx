@@ -70,6 +70,7 @@ export function SupplierCard({ supplier, level = 2, place }: { supplier: PublicS
       )}
       <div className="mt-3 flex min-h-7 flex-wrap justify-center gap-1.5 px-3">
         {categoryLine && <span className="inline-flex h-6 max-w-full items-center truncate rounded-full border border-border px-2.5 text-xs font-semibold text-brand-strong">{categoryLine}</span>}
+        {supplier.verification_status !== 'verified' && <span className="inline-flex h-6 items-center text-xs text-muted-foreground">Not yet verified</span>}
         {/* At most two badges on a card (D-2 clutter limit): Verified, then the first other one; its rule shows on hover. */}
         {badges.map((badge) => (
           <span key={badge.key} title={badge.description || undefined} className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2.5 text-xs font-medium text-foreground">

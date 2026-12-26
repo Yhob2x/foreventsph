@@ -10,7 +10,8 @@ const footerLink = 'inline-flex min-h-11 shrink-0 items-center hover:text-foregr
 export function PublicLayout({ children }: { children: ReactNode }) {
   // Home scrolls without end (WP-2.2c), so its footer is a slim bar fixed at the bottom, as on Behance.
   const home = usePageUrl().pathname === '/'
-  const { hasGuides } = usePage<{ hasGuides?: boolean }>().props
+  // Pages without anything to show yet are not linked (WP-9.13).
+  const { hasGuides, hasEventPlans, hasFullPackages } = usePage<{ hasGuides?: boolean; hasEventPlans?: boolean; hasFullPackages?: boolean }>().props
   // Keyboard focus scrolls cards into view above the fixed bar, not under it (WCAG 2.4.11).
   useEffect(() => {
     document.documentElement.style.scrollPaddingBottom = home ? '4rem' : ''
@@ -20,9 +21,9 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   }, [home])
   const links = <>
     <Link href="/event-planner" className={footerLink}>Event planner</Link>
-    <Link href="/event-plans" className={footerLink}>Event plans</Link>
+    {hasEventPlans && <Link href="/event-plans" className={footerLink}>Event plans</Link>}
     {hasGuides && <Link href="/guides" className={footerLink}>Guides</Link>}
-    <Link href="/full-packages" className={footerLink}>Full packages</Link>
+    {hasFullPackages && <Link href="/full-packages" className={footerLink}>Full packages</Link>}
     <Link href="/about" className={footerLink}>About</Link>
     <Link href="/contact" className={footerLink}>Contact</Link>
     <Link href="/terms" className={footerLink}>Terms</Link>

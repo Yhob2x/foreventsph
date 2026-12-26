@@ -193,6 +193,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.10 | Security audit of the whole app, fixes and regression tests (`docs/security/`) | M01, M09, M20 | Done in code and tests, on `main`. Owner check `progress/HANDOFF.md` step 0z28 | WP-9.9 |
 | WP-9.11 | Facebook Pages without a username: number links, test link, admin check before publishing, count of businesses without a link | M07, M09, M25 | Done in code and tests on `main`. Owner check `progress/HANDOFF.md` step 0z29 | WP-9.10 |
 | WP-9.12 | An easier start for new suppliers: 3 photos needed, personal Facebook profiles accepted, help with a Page, fewer tabs before publication, sign-up page | M07, M09, M12 | Done in code and tests on `main`. Owner check `progress/HANDOFF.md` step 0z30 | WP-9.11 |
+| WP-9.13 | Ready to announce: Verified explained, Facebook preview picture, no links to empty pages, first-install guide and checks | M04, M07 | Done in code and tests on `main`. Owner check `progress/HANDOFF.md` step 0z31 | WP-9.12 |
 
 ---
 

@@ -39,7 +39,7 @@ class SearchEngineTest extends TestCase
     public function test_everything_is_closed_until_launch(): void
     {
         $this->assertFileDoesNotExist(public_path('robots.txt')); // the web server would answer with it instead
-        $this->assertStringContainsString("User-agent: *\nDisallow: /\n", $this->get('/robots.txt')->assertOk()->getContent());
+        $this->assertStringContainsString("User-agent: facebookexternalhit\nDisallow:\n\nUser-agent: *\nDisallow: /\n", $this->get('/robots.txt')->assertOk()->getContent()); // Facebook reads pages only for link previews
         foreach (['/', '/about', '/contact', '/sign-in'] as $page) {
             $this->assertStringContainsString(self::TAG, $this->get($page)->assertOk()->getContent());
         }

@@ -22,11 +22,12 @@ class RankingController extends Controller
 {
     public function hub(SupplierRankingService $rankings): Response
     {
-        $lists = collect(SupplierRankingService::LISTS)->map(fn ($list, $key) => [
+        $hub = $rankings->hub();
+        $lists = collect(SupplierRankingService::LISTS)->only($hub['lists'])->map(fn ($list, $key) => [
             'key' => $key, 'title' => SupplierRankingService::title($key), 'rules' => $list['rules'],
         ])->values()->all();
 
-        return Inertia::render('public/rankings', ['lists' => $lists, ...$rankings->hub(), 'minimum' => SupplierRankingService::MIN_ELIGIBLE])
+        return Inertia::render('public/rankings', [...$hub, 'lists' => $lists, 'minimum' => SupplierRankingService::MIN_ELIGIBLE])
             ->withViewData('meta', [
                 'title' => 'Supplier rankings | foreventsPh',
                 'description' => 'Event suppliers in Negros ranked by real activity on foreventsPh: appreciations, saves and profile views. Rankings are never paid for.',

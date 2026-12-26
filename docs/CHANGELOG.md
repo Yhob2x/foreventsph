@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Ready to announce (WP-9.13)
+
+- **Verified is explained where people see it.** A verified profile says "We checked proof that this business really provides event services. This is not a guarantee of service quality." Supplier cards say "Not yet verified" when that is so.
+- **Facebook previews:** a page without a picture of its own shares a 1200x630 foreventsPh picture (`public/share-default.png`) instead of the small icon. `robots.txt` lets Facebook's preview reader in before launch; everyone else stays blocked until `SEARCH_ENGINES_ALLOWED=true`.
+- **No links to empty pages:** Event plans, Full packages and Supplier rankings are linked, and listed in the sitemap, only when they have something to show. The rankings page lists only rankings with a supplier on them. The category filter offers only categories with suppliers. A profile without services and packages no longer shows a box that opens empty. The addresses keep working.
+- **Server setup guide:** a first install now loads the starting data and creates the admin. Photos stay on the server's own disk, so that disk must be kept and backed up. `php artisan deploy:check` also fails without the starting data or `GOOGLE_CLIENT_ID`.
+- Open: the public contact address and the lawyer's review of Terms and Privacy (OD-11).
+- No migration. Run `npm run build`.
+
 ## 2026-12-26 - An easier start for new suppliers (WP-9.12)
 
 - **Owner decision:** a business needs at least 3 photos before it can be submitted for review. They must be ready and visible to customers; a photo still processing does not count. The server refuses with `422` on `photos`. Businesses already submitted or published are not affected.

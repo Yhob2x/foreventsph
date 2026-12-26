@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Providers\AppServiceProvider;
 use App\Support\Media\VideoLink;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
@@ -13,6 +14,8 @@ use Tests\TestCase;
 
 class ProductionHardeningTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_pages_and_api_send_security_headers_and_hsts_only_over_https(): void
     {
         $page = $this->get('/about')->assertOk();
@@ -88,8 +91,10 @@ class ProductionHardeningTest extends TestCase
     public function test_the_deploy_check_refuses_unsafe_production_settings(): void
     {
         $safe = ['app.env' => 'production', 'app.debug' => false, 'session.secure' => true, 'app.identifier_hash_key' => str_repeat('separate', 5), 'app.trusted_proxies' => '10.0.0.1',
-            'app.url' => 'https://example.test', 'cors.allowed_origins' => [], 'session.http_only' => true, 'mail.default' => 'smtp', 'queue.default' => 'database'];
+            'app.url' => 'https://example.test', 'cors.allowed_origins' => [], 'session.http_only' => true, 'mail.default' => 'smtp', 'queue.default' => 'database', 'services.google.client_id' => 'test-client'];
         config($safe);
+        $this->artisan('deploy:check')->expectsOutputToContain('db:seed')->assertFailed();
+        $this->seed();
         $this->artisan('deploy:check')->assertSuccessful();
 
         foreach ([
@@ -106,6 +111,7 @@ class ProductionHardeningTest extends TestCase
             'SESSION_HTTP_ONLY' => ['session.http_only' => false],
             'MAIL_MAILER' => ['mail.default' => 'log'],
             'not log' => ['mail.default' => 'failover'], // its last mailer is the log
+            'GOOGLE_CLIENT_ID' => ['services.google.client_id' => null],
             'QUEUE_CONNECTION' => ['queue.default' => 'sync'],
         ] as $setting => $unsafe) {
             config([...$safe, ...$unsafe]);

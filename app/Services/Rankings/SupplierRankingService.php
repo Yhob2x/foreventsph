@@ -210,14 +210,14 @@ class SupplierRankingService
     }
 
     /**
-     * The hub: lists, and the categories, towns and pairs with at least MIN_ELIGIBLE public suppliers. A supplier
+     * The hub: the lists with a supplier on them, and the categories, towns and pairs with at least MIN_ELIGIBLE public suppliers. A supplier
      * counts in a town it serves, or whose province it serves (as discovery filters do, BR-041).
      *
-     * @return array{eligible: int, categories: list<array{slug: string, name: string}>, towns: list<array{slug: string, name: string}>, pairs: list<array{category: string, town: string}>}
+     * @return array{lists: list<string>, categories: list<array{slug: string, name: string}>, towns: list<array{slug: string, name: string}>, pairs: list<array{category: string, town: string}>}
      */
     public function hub(): array
     {
-        return Cache::remember('rankings:'.self::generation().':hub', self::CACHE_SECONDS, function () {
+        return Cache::remember('rankings:'.self::generation().':hub-lists', self::CACHE_SECONDS, function () {
             $suppliers = self::rankable()->with([
                 'categories' => fn ($q) => $q->where('supplier_categories.is_active', true),
                 'serviceAreas' => fn ($q) => $q->where('locations.is_active', true),
@@ -244,7 +244,7 @@ class SupplierRankingService
             $enough = fn (int $count) => $count >= self::MIN_ELIGIBLE;
 
             return [
-                'eligible' => $suppliers->count(),
+                'lists' => array_values(array_filter(array_keys(self::LISTS), fn (string $list) => $this->list($list)['entries'] !== [])),
                 'categories' => $categories->filter(fn ($c) => $enough($inCategory[$c->id] ?? 0))->map(fn ($c) => $c->only(['slug', 'name']))->values()->all(),
                 'towns' => $towns->filter(fn ($t) => $enough($inTown[$t->id] ?? 0))->map(fn ($t) => $t->only(['slug', 'name']))->values()->all(),
                 'pairs' => $categories->flatMap(fn ($c) => $towns->filter(fn ($t) => $enough($inBoth["{$c->id}|{$t->id}"] ?? 0))

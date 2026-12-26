@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Models\EventGuide;
+use App\Models\EventPlanTemplate;
 use App\Models\Location;
+use App\Models\SupplierPackage;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -15,13 +17,15 @@ class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
-    /** Two facts every public page needs: where foreventsPh is open, and whether there are guides to link to. Without the database the error page still shows. */
+    /** What the menus of every public page need: where foreventsPh is open, and which pages have something to show. Without the database the error page still shows. */
     public function share(Request $request): array
     {
         return [
             ...parent::share($request),
             'market' => fn () => Location::marketName(),
             'hasGuides' => fn () => rescue(fn () => EventGuide::query()->published()->exists(), false),
+            'hasEventPlans' => fn () => rescue(fn () => EventPlanTemplate::query()->listed()->exists(), false),
+            'hasFullPackages' => fn () => rescue(fn () => SupplierPackage::query()->listedFullEvent()->exists(), false),
         ];
     }
 }

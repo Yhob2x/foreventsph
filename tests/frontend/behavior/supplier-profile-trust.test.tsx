@@ -76,6 +76,7 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     vi.mocked(discovery.getSupplier).mockResolvedValue({ ...supplier, verification_status: 'verified' })
     renderRoute('/suppliers/bloom-studio')
     expect(await screen.findByText('Verified business')).toBeInTheDocument()
+    expect(screen.getByText(/^We checked proof that this business really provides event services. This is not a guarantee/)).toBeInTheDocument()
     expect(screen.queryByText(/Not yet verified/)).not.toBeInTheDocument()
   })
 
@@ -86,7 +87,7 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
   })
 
   it('shows real profile stats, hides zero counts, and opens packages from the side column', async () => {
-    vi.mocked(discovery.getSupplier).mockResolvedValue({ ...supplier, views: 1340, appreciations: 12, saves: 0, public_portfolio_count: 1, published_at: '2026-12-20T02:00:00Z' })
+    vi.mocked(discovery.getSupplier).mockResolvedValue({ ...supplier, services: [{ name: 'Styling', description: null, price_from: null, specs: [] }] as unknown as PublicSupplier['services'], views: 1340, appreciations: 12, saves: 0, public_portfolio_count: 1, published_at: '2026-12-20T02:00:00Z' })
     renderRoute('/suppliers/bloom-studio')
     const stats = await screen.findByLabelText('Profile stats')
     expect(stats).toHaveTextContent('Photo views1.3K')
@@ -95,6 +96,12 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     expect(screen.getByText('On foreventsPh since 20 Dec 2026')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Price on request' }))
     expect(await screen.findByRole('dialog', { name: 'Packages and services' })).toBeInTheDocument()
+  })
+
+  it('offers no packages box when there is nothing in it', async () => {
+    renderRoute('/suppliers/bloom-studio')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bloom Studio' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Price on request/ })).not.toBeInTheDocument()
   })
 
   it('offers Message to visitors, never to the business itself or without a Messenger link', async () => {

@@ -419,7 +419,7 @@ Create the file on the server (`shared/.env`, mode 640). Never commit it, and ne
 | `QUEUE_CONNECTION` | `database` |
 | `LOG_STACK` / `LOG_LEVEL` | `daily` / `warning` [R] |
 | `DB_*` | the least-privilege runtime user (§4.7) |
-| `FILESYSTEM_DISK`, `AWS_*` | object storage once OD-09 is decided. Use a bucket-scoped key |
+| `FILESYSTEM_DISK`, `AWS_*` | leave as in `.env.example`: they do nothing for photos yet. Photos and proof files are always written to `storage/app` on the server, so that folder must be on a disk that survives a release and a restart (`shared/storage`, §5.1). Object storage needs a code change first (OD-09) |
 | `MAIL_*` | approved provider (OD-16). `MAIL_FROM_NAME=foreventsPh`, sender on the approved domain |
 
 After any `.env` change, run `php artisan config:cache` and reload PHP-FPM.
@@ -449,13 +449,19 @@ Run from `/var/www/foreventsph` as `deploy`:
    If a migration added a table, run `database/production/app-user-grants.sql` right after it (§4.7).
 
    **Destructive** migrations (dropping or renaming columns or tables, data rewrites) need **separate explicit owner approval**. Prefer backward-compatible "expand → deploy → contract" migrations so the old release keeps working until the symlink switches. For a change that is not backward-compatible, wrap it in `php artisan down --retry=60` … `php artisan up`.
+   **First install only,** right after the first migration: load the starting data and make the first admin. Without them there are no categories, towns, plans or consent texts, and nobody can send an inquiry.
+   ```bash
+   php artisan db:seed --force
+   php artisan app:create-admin you@example.com --super
+   ```
+   Seeding holds no users or suppliers. Running it again is safe: it does not overwrite what an admin changed.
 6. **Warm caches** (they are written into the release's own `bootstrap/cache`):
    ```bash
    php artisan config:cache
    php artisan route:cache
    php artisan event:cache
    ```
-   `php artisan optimize` runs these plus `view:cache`.
+   `php artisan optimize` runs these plus `view:cache`. Then run `php artisan deploy:check`; stop the release if it fails.
 7. **Switch atomically:** `ln -sfn releases/<timestamp> current.tmp && mv -T current.tmp current`.
 8. **Reload PHP-FPM** to reset OPcache: `sudo systemctl reload php8.4-fpm`.
 9. **Restart the workers:** `php artisan queue:restart`.
@@ -504,7 +510,7 @@ Targets (NFR-06): **RPO ≤ 24 h, RTO ≤ 8 h.**
   `--single-transaction` takes a consistent snapshot of InnoDB without locking tables. Credentials sit in a `chmod 600` options file, never on the command line. Encryption uses `age` or `gpg` with a public key; **the private key is not stored on the server**.
 - **Off-site:** after each run, upload the encrypted file to a separate bucket or provider from the media bucket (OD-09), with versioning or object lock if available.
 - **Retention:** **14 daily + 8 weekly** copies (the Sunday dump is kept as the weekly copy). Older copies are deleted by a lifecycle rule or the backup script.
-- **Media:** enable versioning on the object storage bucket, with a lifecycle rule for old versions. Originals are the source of truth; variants can be regenerated.
+- **Media:** copy `shared/storage/app` off-site after each database backup, encrypted like the dumps: it holds the photos and the private proof files. A database backup alone does not bring photos back. If media moves to object storage (OD-09), enable versioning on the bucket instead.
 - **Secrets:** the production `.env`/`APP_KEY` and the backup decryption key go in the owner's password manager, **not** next to the dumps.
 
 ### 7.2 Restore drill
@@ -547,5 +553,5 @@ No external analytics or monitoring service is enabled without owner approval.
 - [ ] Backups running off-site; **restore drill passed**
 - [ ] Uptime and error monitoring active (OD-12)
 - [ ] Phase 1 E2E exit gate green (`TESTING_STRATEGY.md` §8)
-- [ ] `SEARCH_ENGINES_ALLOWED=true`, only with owner approval, then `config:cache` again. It opens `robots.txt` and the robots tag of the public pages together. Until then link previews are blocked too. Check `/robots.txt` and `/sitemap.xml`, and that no `public/robots.txt` file exists
+- [ ] `SEARCH_ENGINES_ALLOWED=true`, only with owner approval, then `config:cache` again. It opens `robots.txt` and the robots tag of the public pages together. Until then only Facebook's preview reader (`facebookexternalhit`) may read pages, so shared links show a picture. Check `/robots.txt` and `/sitemap.xml`, and that no `public/robots.txt` file exists
 - [ ] Owner sign-off recorded in `CHANGELOG.md`

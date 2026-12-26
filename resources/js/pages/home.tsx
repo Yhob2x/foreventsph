@@ -22,9 +22,9 @@ function useServiceAreaName() {
 
 /** Home: Behance-style grid of real portfolio work with endless scroll (ADR-0005, UI_UX_GUIDELINES §9, WP-2.2c). */
 /** Last month's published "Best of the month", sent by the server (PageController::home). */
-type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean; /** Whether "Best of foreventsPh" has picks: its place is held while they load, and never without any. */ hasPicks?: boolean }
+type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean; /** Whether "Best of foreventsPh" has picks: its place is held while they load, and never without any. */ hasPicks?: boolean; /** Whether any ranking has a supplier on it. */ hasRankings?: boolean }
 
-export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: HomeProps) {
+export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRankings = false }: HomeProps) {
   const area = useServiceAreaName()
   usePublicSeo('', `Discover local event suppliers, explore their portfolios, and compare services for your celebration in ${area}.`)
   const state = useDiscoveryState()
@@ -85,7 +85,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true }: Hom
             {!category && !q && activeFilters === 0 && !workSort && (
               <p className="flex flex-wrap gap-2 pb-4">
                 {bestOfMonth && <Link href={`/best-of/${bestOfMonth.month}`} className={chipClass(false)}>{bestOfMonth.title}</Link>}
-                <Link href="/rankings" className={chipClass(false)}>Supplier rankings</Link>
+                {hasRankings && <Link href="/rankings" className={chipClass(false)}>Supplier rankings</Link>}
               </p>
             )}
             {!category && !q && activeFilters === 0 && !workSort && hasPicks && <BestOfRow />}

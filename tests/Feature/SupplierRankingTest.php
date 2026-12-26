@@ -87,6 +87,11 @@ class SupplierRankingTest extends TestCase
         $this->assertSame([$a->slug, $b->slug, $c->slug, $d->slug], array_column($props['entries'], 'slug'));
         $this->assertSame([1, 2, 3, 4], array_column($props['entries'], 'rank'));
         $this->assertSame('Most appreciated suppliers, last 90 days', $props['title']);
+        // The hub names only lists with a supplier on them: nobody viewed or saved anything here.
+        $keys = array_column($this->page('/rankings')['lists'], 'key');
+        $this->assertContains('top', $keys);
+        $this->assertNotContains('most-viewed', $keys);
+        $this->assertTrue($this->page('/')['hasRankings']);
     }
 
     public function test_fewer_than_five_eligible_suppliers_show_no_list(): void
@@ -99,7 +104,8 @@ class SupplierRankingTest extends TestCase
         $props = $this->page('/rankings/top');
         $this->assertSame(4, $props['eligible']);
         $this->assertSame([], $props['entries']);
-        $this->assertSame(4, $this->page('/rankings')['eligible']);
+        $this->assertSame([], $this->page('/rankings')['lists']);
+        $this->assertFalse($this->page('/')['hasRankings']);
     }
 
     public function test_suspended_suppliers_are_left_out_and_paid_placement_changes_nothing(): void

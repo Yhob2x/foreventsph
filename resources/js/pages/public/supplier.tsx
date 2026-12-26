@@ -334,6 +334,8 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     : null
   // Without a priced package, the cheapest priced service still beats "Price on request".
   const servicePrices = supplier.services.map((service) => Number(service.price_from ?? 0)).filter((price) => price > 0)
+  // Without a package or a service there is nothing to open.
+  const hasOffers = supplier.packages.length > 0 || supplier.services.length > 0
   const fromPrice = peso(supplier.min_package_price ?? (servicePrices.length > 0 ? Math.min(...servicePrices) : null))
   const cheapest = supplier.packages.find((pkg) => pkg.price_from != null && Number(pkg.price_from) === Number(supplier.min_package_price))
   const albums = supplier.albums
@@ -410,9 +412,12 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   const side = (
     <>
       {supplier.verification_status === 'verified' ? (
-        <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-success">
-          <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
-        </p>
+        <div className="mt-2 text-sm">
+          <p className="inline-flex items-center gap-1.5 font-semibold text-success">
+            <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
+          </p>
+          <p className="text-xs text-muted-foreground">We checked proof that this business really provides event services. This is not a guarantee of service quality.</p>
+        </div>
       ) : (
         <div className="mt-2 text-sm text-muted-foreground">
           <p>Not yet verified by foreventsPh</p>
@@ -472,13 +477,13 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
         <AddToPlanButton target={{ supplier }} variant="block" className={ACTION} />
       </div>
       {/* Phones: one row that opens the same dialog. The full box would push the work off the first screens. */}
-      <button type="button" onClick={() => setOffers({ focus: null })} className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-lg border border-border px-4 py-2 text-left text-sm transition-colors duration-150 hover:bg-muted lg:hidden">
+      {hasOffers && <button type="button" onClick={() => setOffers({ focus: null })} className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-lg border border-border px-4 py-2 text-left text-sm transition-colors duration-150 hover:bg-muted lg:hidden">
         <TagIcon aria-hidden="true" className="size-5 shrink-0 text-brand-strong" />
         <span className="min-w-0 flex-1 font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages and services'}</span>
         <span className="shrink-0 text-muted-foreground">{fromPrice === null ? PRICE_ON_REQUEST : `From ${fromPrice}`}</span>
         <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      </button>
-      <div className="mt-6 hidden rounded-lg border border-border px-5 py-4 lg:block">
+      </button>}
+      {hasOffers && <div className="mt-6 hidden rounded-lg border border-border px-5 py-4 lg:block">
         <h2 className="border-b border-border pb-3 font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages'}</h2>
         <ul aria-label="Pricing" className="mt-1 divide-y divide-border">
           {supplier.packages.slice(0, PRICING_ROWS).map((pkg, index) => (
@@ -508,7 +513,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
             </li>
           )}
         </ul>
-      </div>
+      </div>}
       {/* Real totals over public work; each hidden at 0, display only (WP-2.3, no fake numbers). */}
       {totals('mt-6 hidden gap-2.5 lg:grid')}
       {since && <p className="mt-2 hidden text-sm text-muted-foreground lg:block">On foreventsPh since {since}</p>}

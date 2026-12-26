@@ -76,6 +76,7 @@ describe('SupplierCard (WP-2.3)', () => {
     expect(card.querySelectorAll('img')).toHaveLength(2)
     expect(card.querySelectorAll('[data-slot="empty-photo"]')).toHaveLength(2)
     expect(within(card).getByText('B')).toBeInTheDocument()
+    expect(card).toHaveTextContent('Not yet verified')
     expect(card).not.toHaveTextContent('Verified')
     expect(card).not.toHaveTextContent('Appreciations')
   })

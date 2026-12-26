@@ -36,9 +36,11 @@
 
             @isset($meta['image_alt'])<meta property="og:image:alt" content="{{ $meta['image_alt'] }}">@endisset
         @else
-            <meta property="og:image" content="{{ url('/icons/icon-512.png') }}">
+            <meta property="og:image" content="{{ url('/share-default.png') }}">
+            <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+            <meta property="og:image:alt" content="foreventsPh, event suppliers in Negros">
         @endisset
-        <meta name="twitter:card" content="{{ isset($meta['image']) ? 'summary_large_image' : 'summary' }}">
+        <meta name="twitter:card" content="summary_large_image">
 
         {{-- Facts for search engines (schema.org), only what the page shows. JSON_HEX_TAG: a name cannot close the tag. --}}
         @isset($facts)

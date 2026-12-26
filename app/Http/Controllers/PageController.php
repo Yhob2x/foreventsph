@@ -50,7 +50,7 @@ class PageController extends Controller
         return redirect()->route((string) $request->route()->getName(), ['supplier' => $supplier->slug, ...$request->query()], 301);
     }
 
-    public function home(Request $request): Response
+    public function home(Request $request, SupplierRankingService $rankings): Response
     {
         // Last month's "Best of the month" link, only once it is published.
         $ranking = MonthlyRanking::query()->where('month', MonthlyRankingService::previousMonth())->whereNotNull('published_at')->first(['month', 'title']);
@@ -63,7 +63,7 @@ class PageController extends Controller
         $plain = $request->query() === [];
         $market = Location::marketName();
 
-        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check(), 'hasPicks' => $hasPicks])->withViewData('meta', [
+        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check(), 'hasPicks' => $hasPicks, 'hasRankings' => $rankings->hub()['lists'] !== []])->withViewData('meta', [
             'title' => "foreventsPh | Event suppliers in {$market}",
             'description' => "Discover event suppliers, portfolios, services and packages in {$market}.",
             'url' => url('/'),

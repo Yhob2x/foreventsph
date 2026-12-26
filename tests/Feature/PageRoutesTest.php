@@ -72,8 +72,10 @@ class PageRoutesTest extends TestCase
         $this->get('/categories/photography')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('public/category')->where('slug', 'photography')->where('category.name', 'Photography'))
             ->assertSee('<title>Photography event suppliers | foreventsPh</title>', false)
-            // A page without a picture of its own shares the site's icon.
-            ->assertSee('<meta property="og:image" content="'.url('/icons/icon-512.png').'">', false);
+            // A page without a picture of its own shares the site's own.
+            ->assertSee('<meta property="og:image" content="'.url('/share-default.png').'">', false)
+            ->assertSee('<meta name="twitter:card" content="summary_large_image">', false);
+        $this->assertSame([1200, 630], array_slice(getimagesize(public_path('share-default.png')), 0, 2));
         $this->get('/locations/kabankalan-city')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('public/location')->where('slug', 'kabankalan-city')->where('location.name', 'City of Kabankalan'));
         // A category with no published supplier is not a page (MASTER_BLUEPRINT §19).

@@ -95,7 +95,8 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
         <label htmlFor="filter-category" className="sr-only">Category</label>
         <select id="filter-category" value={values.category} disabled={locked.includes('category')} onChange={(e) => onChange({ category: e.target.value })} className={field}>
           <option value="">{categories.isPending ? 'Loading…' : 'All categories'}</option>
-          {categories.data?.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+          {/* A category without suppliers would only give an empty page; one already in the address stays shown. */}
+          {categories.data?.filter((c) => c.published_supplier_count > 0 || c.slug === values.category).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
       </Section>
       <Section title="Location">

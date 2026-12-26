@@ -5,7 +5,6 @@ import { rankingUrl, type Place, type RankingListKey, type RankingListSummary } 
 
 type Props = {
   lists: RankingListSummary[]
-  eligible: number
   minimum: number
   categories: Place[]
   towns: Place[]
@@ -28,8 +27,8 @@ function PlaceLinks({ id, title, links }: { id: string; title: string; links: { 
   )
 }
 
-/** Rankings hub (owner request 2026-12-24): only lists, categories and towns with enough public suppliers to compare. */
-export function RankingsPage({ lists, eligible, minimum, categories, towns, pairs }: Props) {
+/** Rankings hub (owner request 2026-12-24): only lists with suppliers on them, and categories and towns with enough public suppliers to compare. */
+export function RankingsPage({ lists, minimum, categories, towns, pairs }: Props) {
   usePublicSeo('Supplier rankings', 'Event suppliers ranked by real activity on foreventsPh. Rankings are never paid for.')
   const name = (places: Place[], slug: string) => places.find((place) => place.slug === slug)?.name ?? slug
 
@@ -41,9 +40,9 @@ export function RankingsPage({ lists, eligible, minimum, categories, towns, pair
         <p className="mt-3 max-w-2xl text-lg text-muted-foreground">See who people appreciate, view and save the most. Rankings come from real activity on foreventsPh and are never paid for.</p>
       </section>
 
-      {eligible < minimum ? (
+      {lists.length === 0 ? (
         <p className="rounded-xl border border-border p-6 text-muted-foreground">
-          Not enough suppliers to rank yet. A ranking shows once at least {minimum} public suppliers can be compared.
+          Nothing to rank yet. A ranking shows once at least {minimum} public suppliers can be compared and people have appreciated, saved or viewed their work.
         </p>
       ) : (
         <>

@@ -2,6 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ConsentText;
+use App\Models\Location;
+use App\Models\SupplierCategory;
 use Illuminate\Console\Command;
 
 /** Refuses the local values of .env.example on a server. Run it in every deploy, after the config is cached. */
@@ -25,6 +28,8 @@ class DeployCheck extends Command
             'CORS_ALLOWED_ORIGINS must list full addresses, not *: another site could read a signed-in visitor\'s data.' => str_contains(implode(',', config('cors.allowed_origins')), '*'),
             'SESSION_HTTP_ONLY must be true: scripts could read the sign-in cookie.' => config('session.http_only') !== true,
             'MAIL_MAILER must send real mail, not log: password reset links would be written to the log file.' => array_intersect([$mailer, ...config("mail.mailers.{$mailer}.mailers", [])], ['log', 'array']) !== [],
+            'GOOGLE_CLIENT_ID is missing: suppliers and customers could not sign in.' => blank(config('services.google.client_id')),
+            'The starting data is missing: run php artisan db:seed --force.' => ! rescue(fn () => ConsentText::query()->exists() && SupplierCategory::query()->exists() && Location::query()->exists(), false, false),
             'QUEUE_CONNECTION must not be sync: password reset would show which emails have an account.' => config('queue.default') === 'sync',
         ]));
         foreach ($problems as $problem) {
