@@ -17,7 +17,7 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { cn } from '@/lib/utils'
 import {
-  billingKey, cancelPlan, checkout, fetchBilling, manilaDate, METHOD_LABEL, PAYMENT_STATUS_LABEL, pesoExact, planRows, resumePlan, withdrawPayment,
+  annualOffer, billingKey, cancelPlan, checkout, fetchBilling, manilaDate, METHOD_LABEL, PAYMENT_STATUS_LABEL, pesoExact, planRows, resumePlan, withdrawPayment,
   type Billing, type CheckoutBody, type PlanOffer, type Subscription,
 } from '@/lib/supplier/billing'
 
@@ -26,10 +26,25 @@ const CARD: Record<string, string> = { pro: 'border-primary' }
 
 const NOT_OPEN = 'Paid plans are not open for payment yet.'
 
-/** " — save ₱398" against 12 monthly payments, or nothing when a year costs no less. */
-function annualSaving(plan: PlanOffer) {
-  const saving = 12 * Number(plan.price_monthly) - Number(plan.price_annual)
-  return plan.price_annual && saving > 0 ? ` — save ${pesoExact(saving)}` : ''
+/** The year first where it saves money, with the full amount always beside the price per day. */
+function PlanPrice({ plan }: { plan: PlanOffer }) {
+  const year = annualOffer(plan)
+  const amount = 'text-2xl font-semibold tabular-nums'
+  if (!year) {
+    return (
+      <p className="mt-1 text-sm">
+        <span className={amount}>{pesoExact(plan.price_monthly)}</span> per month
+        {plan.price_annual && <span className="block text-muted-foreground">or {pesoExact(plan.price_annual)} per year</span>}
+      </p>
+    )
+  }
+  return (
+    <div className="mt-1 grid gap-1 text-sm">
+      <p><span className={amount}>{year.price}</span> per year, <span className="font-semibold text-brand-strong">{year.saving}</span></p>
+      <p className="text-muted-foreground">About {year.perDay} a day, paid once a year. Paying monthly for a year costs {year.twelveMonths}.</p>
+      <p>or <span className="font-semibold tabular-nums">{pesoExact(plan.price_monthly)}</span> per month</p>
+    </div>
+  )
 }
 
 type Interval = CheckoutBody['billing_interval']
@@ -201,10 +216,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
           {billing.plans.map((plan) => (
             <li key={plan.code} className={cn('flex flex-col rounded-lg border-2 p-5', CARD[plan.code] ?? 'border-border')}>
               <h4 className="text-lg font-semibold">{plan.name}</h4>
-              <p className="mt-1 text-sm">
-                <span className="text-2xl font-semibold tabular-nums">{pesoExact(plan.price_monthly)}</span> per month
-                {plan.price_annual && <span className="block text-muted-foreground">or {pesoExact(plan.price_annual)} per year{annualSaving(plan)}</span>}
-              </p>
+              <PlanPrice plan={plan} />
               {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
               <PlanGroups rows={planRows(plan.limits)} className={cn('mt-4', compare && 'md:hidden')} />
               <div className="mt-auto grid gap-4 pt-4 empty:hidden">

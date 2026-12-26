@@ -141,6 +141,23 @@ export const resumePlan = (businessId: string) => call(api.post(`${base(business
 /** "₱199", or "₱199.50" when there are centavos (lib/format/price). */
 export const pesoExact = (value: string | number) => peso(value) ?? '₱0'
 
+/** What paying by the year saves against 12 monthly payments, or null when a year costs no less. */
+export function annualOffer(plan: PlanOffer) {
+  const monthly = Number(plan.price_monthly)
+  const annual = Number(plan.price_annual)
+  const saving = 12 * monthly - annual
+  if (!annual || saving <= 0) return null
+  const months = saving / monthly
+  return {
+    price: pesoExact(annual),
+    twelveMonths: pesoExact(12 * monthly),
+    // "2 months free" only when it is exactly that.
+    saving: Number.isInteger(months) ? `${months} ${months === 1 ? 'month' : 'months'} free` : `save ${pesoExact(saving)}`,
+    // Rounded up, so it never says less than the real cost.
+    perDay: pesoExact(Math.ceil(annual / 365)),
+  }
+}
+
 /** Whether to mention other plans: only while payments are open and there is another plan to buy. */
 export const plansOpen = (billing: Billing | undefined) =>
   !!billing?.payment_instructions && billing.plans.some((plan) => !plan.is_default && !plan.is_current)
@@ -151,7 +168,7 @@ export { formatDate as manilaDate } from '@/lib/admin/format'
 const HISTORY: Record<string, string> = { basic: '30 days', standard: '90 days', advanced: '1 year' }
 
 /** What a feature is good for: the headings on the Plan page. */
-export const PLAN_GROUPS = { save_time: 'Save time', look_professional: 'Look professional', know_what_works: 'Know what works', other: 'More' } as const
+export const PLAN_GROUPS = { look_professional: 'Look professional', save_time: 'Save time', know_what_works: 'Know what works', other: 'More' } as const
 
 /** value: text for an amount, true or false for a feature that is included or not. */
 export type PlanRow = { group: keyof typeof PLAN_GROUPS; label: string; value: string | boolean }
@@ -164,15 +181,15 @@ const featureRow = (group: PlanRow['group'], label: string, value: boolean | und
 /**
  * What a plan gives and does not give: only differences the server enforces (StatsController decides the analytics rows).
  * The team size is left out: suppliers have no Team page (owner 2026-12-25). Service areas too: one province already
- * covers all its towns.
+ * covers all its towns. The order is the order of selling: what a supplier sees working at once comes first.
  */
 export function planRows(limits: PlanOffer['limits']): PlanRow[] {
   return [
-    ...featureRow('save_time', 'Saved replies', limits.saved_replies),
     ...featureRow('look_professional', 'Quotations with your logo', limits.quotations),
+    ...featureRow('save_time', 'Saved replies', limits.saved_replies),
+    { group: 'look_professional', label: 'All premium templates in Promo Studio', value: limits.premium_templates ?? false },
     ...limitRow('look_professional', 'Portfolio photos', limits.portfolio_photos),
     ...limitRow('look_professional', 'Catalog item photos', limits.catalog_photos),
-    { group: 'look_professional', label: 'All premium templates in Promo Studio', value: limits.premium_templates ?? false },
     { group: 'know_what_works', label: 'Dashboard history', value: HISTORY[limits.analytics_level] ?? HISTORY.basic },
     { group: 'know_what_works', label: 'Top work and inquiries per package', value: limits.analytics_level !== 'basic' },
     { group: 'know_what_works', label: 'Download daily numbers (CSV)', value: limits.analytics_level === 'advanced' },

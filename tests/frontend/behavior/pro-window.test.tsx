@@ -23,7 +23,7 @@ const offer = (code: string, name: string, overrides: Partial<PlanOffer>): PlanO
   code, name, description: null, price_monthly: '0.00', price_annual: null, is_default: false, is_current: false, offered: true,
   limits: { portfolio_photos: 12, analytics_level: 'basic', featured_eligible: false, saved_replies: false, quotations: false }, ...overrides,
 })
-const pro = offer('pro', 'Pro', { price_monthly: '399.00', limits: { portfolio_photos: 60, analytics_level: 'advanced', featured_eligible: false, saved_replies: true, quotations: true } })
+const pro = offer('pro', 'Pro', { price_monthly: '399.00', price_annual: '3990.00', limits: { portfolio_photos: 60, analytics_level: 'advanced', featured_eligible: false, saved_replies: true, quotations: true } })
 const data = (overrides: Partial<Billing> = {}): Billing => ({
   current: null, current_plan: { code: 'free', name: 'Free' }, pending_payment: null, plan_held: false, plans: [offer('free', 'Free', { is_default: true, is_current: true, offered: false }), pro],
   payment_instructions: 'GCash 09XX', payments: [], can_manage: true, trial_offer: { plan: 'Pro', days: 14 }, pro_window: true, ...overrides,
@@ -57,9 +57,9 @@ describe('the window about Pro (WP-4.8)', () => {
     expect(billing.markProWindow).toHaveBeenCalledWith(ID)
     // Only what this plan really adds to Free.
     expect(within(within(window).getByRole('list', { name: 'What Pro adds' })).getAllByRole('listitem').map((item) => item.textContent?.trim())).toEqual([
-      'Saved replies', 'Quotations with your logo', 'Portfolio photos: 60', 'Dashboard history: 1 year', 'Top work and inquiries per package', 'Download daily numbers (CSV)',
+      'Quotations with your logo', 'Saved replies', 'Portfolio photos: 60', 'Dashboard history: 1 year', 'Top work and inquiries per package', 'Download daily numbers (CSV)',
     ])
-    expect(within(window).getByText('Then ₱399 a month if you choose to pay. No card.')).toBeInTheDocument()
+    expect(within(window).getByText('Then ₱3,990 a year (2 months free, about ₱11 a day) or ₱399 a month if you choose to pay. No card.')).toBeInTheDocument()
     expect(within(window).getByText('Sample')).toBeInTheDocument()
 
     await user.keyboard('{Escape}')

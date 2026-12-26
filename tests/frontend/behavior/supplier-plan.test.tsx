@@ -65,7 +65,8 @@ describe('Plan tab (WP-4.2)', () => {
     expect(screen.getByRole('link', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
     const proCard = screen.getByRole('heading', { name: 'Pro' }).closest('li')!
     expect(within(proCard).getByText('₱199')).toBeInTheDocument()
-    expect(within(proCard).getByText('or ₱1,990 per year — save ₱398')).toBeInTheDocument()
+    // The year first, with what it saves; without a yearly price only the month.
+    expect(proCard).toHaveTextContent('Pro₱1,990 per year, 2 months freeAbout ₱6 a day, paid once a year. Paying monthly for a year costs ₱2,388.or ₱199 per month')
     expect(screen.getByText('foreventsPh confirms each payment by hand after checking your reference number.')).toBeInTheDocument()
     expect(within(proCard).getByText('Portfolio photos: 50')).toBeInTheDocument()
     expect(within(proCard).getByText('Dashboard history: 90 days')).toBeInTheDocument()

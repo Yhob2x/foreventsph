@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useBusiness } from '@/hooks/use-business'
 import { useStartTrial } from '@/hooks/use-start-trial'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { manilaDate, pesoExact, planDifferences, type Billing, type PlanOffer } from '@/lib/supplier/billing'
+import { annualOffer, manilaDate, pesoExact, planDifferences, type Billing, type PlanOffer } from '@/lib/supplier/billing'
 import { getSupplierStats } from '@/lib/supplier/stats-api'
 
 /** Made-up work and prices, marked "Sample": what a quotation of this business would look like. */
@@ -27,6 +27,7 @@ export function ProWindow({ business, billing, plan, onClose }: { business: { id
   const numbers = stats ? [{ label: 'profile views', value: stats.current.profile_views }, { label: 'inquiries', value: stats.current.inquiries.total }].filter(({ value }) => value > 0) : []
   const cover = details?.cover?.url
   const logo = details?.logo?.url
+  const year = annualOffer(plan)
   const planUrl = `/supplier/${business.slug}/plan`
 
   return (
@@ -82,7 +83,7 @@ export function ProWindow({ business, billing, plan, onClose }: { business: { id
               : billing.trial_offer ? (
                 <>
                   <TrialButton offer={billing.trial_offer} trial={trial} />
-                  <p className="text-center text-xs text-muted-foreground">Then {pesoExact(plan.price_monthly)} a month if you choose to pay. No card.</p>
+                  <p className="text-center text-xs text-muted-foreground">Then {year && `${year.price} a year (${year.saving}, about ${year.perDay} a day) or `}{pesoExact(plan.price_monthly)} a month if you choose to pay. No card.</p>
                 </>
               ) : <Button asChild size="lg"><Link href={planUrl}>See plans</Link></Button>}
           </div>
