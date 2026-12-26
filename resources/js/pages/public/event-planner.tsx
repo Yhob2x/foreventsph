@@ -60,8 +60,7 @@ const newest = { sort: 'newest' } as const
 /** What the event planner does (WP-6.1), for people who have no plan yet. */
 export function EventPlannerPage() {
   usePublicSeo('Event planner', 'Plan your event in one place: a checklist, a budget, a timeline and suppliers that serve your town in Negros.')
-  const { hasEventPlans, hasFullPackages } = usePage<{ hasEventPlans?: boolean; hasFullPackages?: boolean }>().props
-  const ways = WAYS.filter((way) => way.href !== '/full-packages' || hasFullPackages)
+  const { hasEventPlans } = usePage<{ hasEventPlans?: boolean }>().props
   const plans = useQuery({ queryKey: eventPlanKeys.published(newest), queryFn: () => listPublishedPlans(newest) })
   const start = <Button asChild className="h-11 px-6"><Link href="/account/plans/new">Start planning</Link></Button>
 
@@ -80,10 +79,10 @@ export function EventPlannerPage() {
       </div>
 
       <section aria-labelledby="ways" className="mt-16 border-t border-border pt-10">
-        <h2 id="ways" className="text-2xl font-semibold tracking-tight">{ways.length === 3 ? 'Three' : 'Two'} ways to your event</h2>
-        <p className="mt-1 text-muted-foreground">{hasFullPackages ? 'Not sure? Start your own plan, then compare it with a full package in Budget.' : 'Not sure? Start your own plan. You can ask suppliers from it later.'}</p>
-        <ul className={`mt-6 grid gap-5 ${ways.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
-          {ways.map(({ icon: Icon, title, text, href, label }) => (
+        <h2 id="ways" className="text-2xl font-semibold tracking-tight">Three ways to your event</h2>
+        <p className="mt-1 text-muted-foreground">Not sure? Start your own plan, then compare it with a full package in Budget.</p>
+        <ul className="mt-6 grid gap-5 md:grid-cols-3">
+          {WAYS.map(({ icon: Icon, title, text, href, label }) => (
             <li key={title} className="relative flex flex-col rounded-lg border border-border p-5 transition-colors duration-150 hover:border-foreground/30">
               <Icon aria-hidden="true" className="size-8 text-brand-strong" />
               <h3 className="mt-3 text-lg font-semibold">{title}</h3>

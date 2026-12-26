@@ -42,15 +42,15 @@ describe('guide text', () => {
 describe('public guides', () => {
   beforeEach(() => auth.fetchMe.mockResolvedValue(null))
 
-  it('links to Guides, Event plans and Full packages only while there is one', async () => {
+  it('links to Guides and Event plans only while there is one, and always to Full packages', async () => {
     const empty = renderRoute('/about')
     expect((await screen.findAllByRole('link', { name: 'Event planner' })).length).toBeGreaterThan(0)
-    for (const name of ['Guides', 'Event plans', 'Full packages']) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Full packages' })).toHaveLength(2)
+    for (const name of ['Guides', 'Event plans']) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     empty.unmount()
 
-    renderRoute('/about', { hasEventPlans: true, hasFullPackages: true })
+    renderRoute('/about', { hasEventPlans: true })
     expect(await screen.findByRole('link', { name: 'Event plans' })).toHaveAttribute('href', '/event-plans')
-    expect(screen.getAllByRole('link', { name: 'Full packages' })).toHaveLength(2)
   })
 
   it('lists guides with what they are about', async () => {

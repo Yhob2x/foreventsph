@@ -2,6 +2,11 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Full packages is always linked
+
+- **Owner decision, replaces the one of WP-9.13:** the Full packages link in the menus, the footer and the event planner shows also while no package is listed. The page then says so and offers "Plan it yourself". The sitemap still lists it only with a package.
+- No migration. Run `npm run build`.
+
 ## 2026-12-26 - Help chat answered by an admin (WP-9.15)
 
 - **Help** opens from the footer and the account menus, and on the Contact page. Common questions have ready answers first; under them people write to foreventsPh. A person answers. There is no AI in it.

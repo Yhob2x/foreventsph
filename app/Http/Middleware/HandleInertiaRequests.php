@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use App\Models\EventGuide;
 use App\Models\EventPlanTemplate;
 use App\Models\Location;
-use App\Models\SupplierPackage;
 use App\Services\Support\SupportService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -29,7 +28,6 @@ class HandleInertiaRequests extends Middleware
             // A visitor has no bell, so the Help link says it (WP-9.15). Asks the database only for a browser with a chat.
             'helpAnswered' => fn () => $request->hasCookie(SupportService::COOKIE) && $request->user() === null
                 && rescue(fn () => SupportService::threadOf($request)?->messages()->where('from_admin', true)->whereNull('read_at')->exists() ?? false, false),
-            'hasFullPackages' => fn () => rescue(fn () => SupplierPackage::query()->listedFullEvent()->exists(), false),
         ];
     }
 }
