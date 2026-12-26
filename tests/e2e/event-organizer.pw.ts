@@ -216,7 +216,7 @@ test('E2E-21 (WP-8.2) full event package: offer, compare with a plan, ask, start
   await page.goto('/full-packages')
   await fits()
   await page.getByRole('link', { name: offer }).click()
-  const offers = page.getByRole('dialog', { name: 'Packages and services' })
+  const offers = page.getByRole('dialog', { name: 'Package', exact: true })
   await expect(offers.getByText('Covers the whole event: Wedding')).toBeVisible()
   await fits()
   await offers.getByRole('button', { name: `Send inquiry about ${offer}` }).click()

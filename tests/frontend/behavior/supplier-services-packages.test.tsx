@@ -406,6 +406,14 @@ describe('supplier services and packages', () => {
   })
 })
 
+it('offers to describe a service that has no description', async () => {
+  const user = userEvent.setup()
+  supplier.getServices.mockResolvedValue([{ id: '01jservice0000000000000001', name: 'Drone video', is_active: true, category: null, description: null, price_from: null, price_to: null, price_unit: null, specs: {} } as unknown as supplierApi.SupplierService])
+  renderRoute('/supplier/test-supplier/services')
+  await user.click(await screen.findByRole('button', { name: 'Add a description to Drone video' }))
+  expect(within(await screen.findByRole('dialog')).getByLabelText('Service name')).toHaveValue('Drone video')
+})
+
 it('deletes a service only after asking in a dialog', async () => {
   const user = userEvent.setup()
   supplier.getServices.mockResolvedValue([{ id: '01jservice0000000000000001', name: 'Drone video', is_active: true, category: null, description: null, price_from: null, price_to: null, price_unit: null, specs: {} } as unknown as supplierApi.SupplierService])

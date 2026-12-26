@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Clearer packages for customers (WP-9.17)
+
+- **Owner request:** a package opened from Full packages shows alone, with a button to see everything from that supplier.
+- Packages and services use the full width: larger name and price, included items as a check list in two columns, a larger event photo, and a filled **Send inquiry** button on packages. On a phone the button comes after the details.
+- Each service is a card with its category, and says so when no details are listed. The supplier's own list offers **Add a description** on a service without one.
+- No migration. Run `npm run build`.
+
 ## 2026-12-27 - One package form for every supplier (WP-9.17, BR-380)
 
 - **Owner request:** the package form has five parts: basic information, package type, pricing, what is included, and optional additional details. It is the same for every category. The category only changes the examples and suggestions, kept in one file (`resources/js/lib/supplier/package-templates.ts`). A category without its own set gets general suggestions.

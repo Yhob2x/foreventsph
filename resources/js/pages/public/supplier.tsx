@@ -57,9 +57,12 @@ const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00
  * Packages and services in a dialog from the side column (owner 2026-12-24): one column, the same row for both,
  * each with Send inquiry, which opens the inquiry form with that offer chosen.
  */
-function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: PublicSupplier; focus: number | null; onClose: () => void; onMessage?: (interest: string, opener: HTMLElement | null) => void }) {
+function OffersDialog({ supplier, focus, only, onClose, onMessage }: { supplier: PublicSupplier; focus: number | null; /** ULID of the one package to show first (a link from Full packages, owner 2026-12-27). */ only: string | null; onClose: () => void; onMessage?: (interest: string, opener: HTMLElement | null) => void }) {
   // This dialog closes when the form opens, so the form gets the button to return focus to.
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  const [all, setAll] = useState(false)
+  // A package that is no longer public is not found: then everything shows.
+  const single = only === null || all ? -1 : supplier.packages.findIndex((pkg) => pkg.id === only)
   const presentation = supplier.presentation
   const inquire = (name: string) => onMessage && (() => onMessage(name, opener))
   useEffect(() => {
@@ -113,15 +116,18 @@ function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: Publi
   ) : (
     <section>
       <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Services</h3>
-      <ul className="divide-y divide-border">
+      {/* Cards: a service with only a name and a price still looks finished. */}
+      <ul className="mt-3 grid gap-3">
         {supplier.services.map((service, i) => {
           const own = supplier.packages.map((pkg, index) => ({ pkg, index })).filter(({ pkg }) => pkg.service === service.name)
           return (
-            <li key={i} className="pb-2">
+            <li key={i} className="rounded-lg border border-border px-4">
               <ul>
                 <OfferRow name={service.name} price={servicePrice(service)} onInquire={inquire(`service:${service.name}`)}>
-                  {service.description && <p className="mt-2 text-sm text-muted-foreground">{service.description}</p>}
+                  {service.category && service.category.name !== service.name && <p className="mt-1 text-sm text-muted-foreground">{service.category.name}</p>}
+                  {service.description && <p className="mt-2 text-sm break-words whitespace-pre-line">{service.description}</p>}
                   <SpecList specs={service.specs} />
+                  {!service.description && service.specs.length === 0 && own.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No details listed yet. Ask {supplier.name} what this covers.</p>}
                 </OfferRow>
               </ul>
               {own.length > 0 && (
@@ -141,11 +147,14 @@ function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: Publi
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent className="gap-0 p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-border p-5">
-          <DialogTitle className="text-xl font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages and services'}</DialogTitle>
+          <DialogTitle className="text-xl font-semibold">{single >= 0 ? 'Package' : (OFFERS_LABEL[presentation] ?? 'Packages and services')}</DialogTitle>
           <DialogDescription>Prices as stated by {supplier.name}.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 px-5 pt-4 pb-6">
-          {presentation === 'catalog' ? <>{services}{packages}</> : <>{packages}{services}</>}
+          {single >= 0 ? <>
+            <ul>{packageRow(supplier.packages[single], single)}</ul>
+            {supplier.packages.length + supplier.services.length > 1 && <Button variant="outline" className="h-11 w-full" onClick={() => setAll(true)}>See everything from {supplier.name}</Button>}
+          </> : presentation === 'catalog' ? <>{services}{packages}</> : <>{packages}{services}</>}
           {!packages && !services && <p className="py-6 text-center text-muted-foreground">No public packages listed.</p>}
         </div>
       </DialogContent>
@@ -165,7 +174,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   // The package a "Message about this package" button picked, so the inquiry form starts on it.
   const [offer, setOffer] = useState<{ interest: string; opener: HTMLElement | null }>()
   // Packages and services open in a dialog (owner 2026-12-24); old ?tab=services links still land on them.
-  const [offers, setOffers] = useState<{ focus: number | null } | null>(() => params.get('tab') === 'services' ? { focus: null } : null)
+  const [offers, setOffers] = useState<{ focus: number | null; only?: string | null } | null>(() => params.get('tab') === 'services' ? { focus: null, only: params.get('package') } : null)
   const [reportOpen, setReportOpen] = useState(false)
   const [cardOpen, setCardOpen] = useState(false)
   // A More Like This link opens another profile on this same page component: close the viewer.
@@ -652,8 +661,8 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       {offers && (
         <OffersDialog
           supplier={supplier}
-          // A link from Full packages names the package.
-          focus={offers.focus ?? (params.has('package') ? supplier.packages.findIndex((pkg) => pkg.id === params.get('package')) : null)}
+          focus={offers.focus}
+          only={offers.only ?? null}
           onClose={() => {
             setOffers(null)
             if (params.get('tab') === 'services') setParams({}, { replace: true })

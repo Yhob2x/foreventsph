@@ -194,6 +194,28 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     expect(screen.getByRole('tab', { name: 'Work', hidden: true })).toHaveAttribute('aria-selected', 'true')
   })
 
+  it('a link from Full packages shows only that package, then everything on request', async () => {
+    const id = '01jpackage000000000000000001'
+    vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({
+      slug: 'bloom-studio', name: 'Bloom Studio', services: [{ name: 'Half day', price_from: '8000' }],
+      packages: [{ name: 'Basic', price_type: 'fixed', price_from: '5000' }, { id, name: 'Whole wedding', price_type: 'fixed', price_from: '90000' }],
+    }))
+    const { unmount } = renderRoute(`/suppliers/bloom-studio?tab=services&package=${id}`)
+    const dialog = await screen.findByRole('dialog', { name: 'Package' })
+    expect(within(dialog).getByRole('heading', { name: 'Whole wedding' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('heading', { name: 'Basic' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('heading', { name: 'Half day' })).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'See everything from Bloom Studio' }))
+    expect(within(dialog).getByRole('heading', { name: 'Basic' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: 'Half day' })).toBeInTheDocument()
+    expect(within(dialog).getByText('No details listed yet. Ask Bloom Studio what this covers.')).toBeInTheDocument()
+    unmount()
+
+    // A package that is gone must not leave an empty dialog.
+    renderRoute('/suppliers/bloom-studio?tab=services&package=01jgone0000000000000000000')
+    expect(await screen.findByRole('dialog', { name: 'Packages and services' })).toBeInTheDocument()
+  })
+
   it('shows the lowest service price when there is no package', async () => {
     vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({
       slug: 'bloom-studio', name: 'Bloom Studio', services: [{ name: 'Full day', price_from: '15000' }, { name: 'Half day', price_from: '8000' }],

@@ -219,7 +219,12 @@ export function SupplierServicesPackagesPage() {
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{item.category?.name ?? 'Category unavailable'} · {servicePrice(item)}</p>
-                    {item.description && <p className="mt-2 whitespace-pre-wrap text-sm">{item.description}</p>}
+                    {item.description ? <p className="mt-2 whitespace-pre-wrap text-sm">{item.description}</p> : (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        No description yet. Customers see only the name and price.{' '}
+                        <button type="button" aria-label={`Add a description to ${item.name}`} onClick={() => openEditService(item)} className="font-semibold text-brand-strong underline">Add a description</button>
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1">
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => openEditService(item)}>Edit</Button>

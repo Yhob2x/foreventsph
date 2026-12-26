@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react'
+import { CheckIcon, CloseIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import { FadeImage } from '@/components/public/fade-image'
 import { Button } from '@/components/ui/button'
@@ -26,17 +27,32 @@ export function SpecList({ specs }: { specs: Spec[] }) {
   )
 }
 
-/** One package or service row: name, price and details on the left, Send inquiry on the right. */
-export function OfferRow({ id, name, price, onInquire, children }: { id?: string; name: string; price: ReactNode; onInquire?: () => void; children?: ReactNode }) {
+/** Short lines with a check (included) or a cross (not included), in two columns where there is room. */
+function Lines({ items, included }: { items: string[]; included: boolean }) {
+  const Icon = included ? CheckIcon : CloseIcon
   return (
-    <li id={id} className="flex scroll-mt-4 flex-col gap-3 py-5 sm:flex-row sm:items-start sm:gap-6">
-      <div className="min-w-0 flex-1">
-        <h4 className="text-base font-semibold break-words">{name}</h4>
-        <p className="mt-0.5 text-sm font-semibold text-brand-strong">{price}</p>
-        {children}
+    <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+      {items.map((item, i) => (
+        <li key={i} className="flex items-start gap-2">
+          <Icon aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${included ? 'text-brand' : 'text-muted-foreground'}`} />
+          <span className="min-w-0 break-words">{item}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** One package or service row: name and price, Send inquiry beside them (below everything on a phone), then the details in full width. */
+export function OfferRow({ id, name, price, primary = false, onInquire, children }: { id?: string; name: string; price: ReactNode; primary?: boolean; onInquire?: () => void; children?: ReactNode }) {
+  return (
+    <li id={id} className="grid scroll-mt-4 gap-x-6 py-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0">
+        <h4 className="text-lg leading-snug font-semibold break-words">{name}</h4>
+        <p className="mt-1 text-base font-semibold text-brand-strong">{price}</p>
       </div>
+      {children && <div className="min-w-0 sm:col-span-2 sm:row-start-2">{children}</div>}
       {onInquire && (
-        <Button variant="outline" className="shrink-0" aria-label={`Send inquiry about ${name}`} onClick={onInquire}>Send inquiry</Button>
+        <Button variant={primary ? 'default' : 'outline'} className="mt-4 h-11 px-5 sm:col-start-2 sm:row-start-1 sm:mt-0" aria-label={`Send inquiry about ${name}`} onClick={onInquire}>Send inquiry</Button>
       )}
     </li>
   )
@@ -48,7 +64,11 @@ function WholeEvent({ event, organizer, photos, team }: { event: string; organiz
     <div className="mt-4 rounded-lg bg-muted p-4 text-sm">
       <p className="font-semibold">Covers the whole event: {event}</p>
       <p className="mt-1 text-muted-foreground">{organizer} is in charge of all suppliers. Ask who will do your event.</p>
-      {photos.length > 0 && <ul className="mt-3 grid grid-cols-4 gap-1.5">{photos.map((photo) => <li key={photo.id}><FadeImage src={photo.image_url!} srcSet={photo.srcset ?? undefined} sizes="150px" alt={photo.alt_text ?? ''} loading="lazy" decoding="async" className="aspect-square w-full rounded object-cover" /></li>)}</ul>}
+      {photos.length > 0 && (
+        <ul className={`mt-3 grid gap-1.5 ${photos.length === 1 ? '' : photos.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`}>
+          {photos.map((photo) => <li key={photo.id}><FadeImage src={photo.image_url!} srcSet={photo.srcset ?? undefined} sizes={photos.length === 1 ? '(min-width: 640px) 600px, 100vw' : '(min-width: 640px) 150px, 50vw'} alt={photo.alt_text ?? ''} loading="lazy" decoding="async" className={`w-full rounded-md object-cover ${photos.length === 1 ? 'aspect-video sm:aspect-[5/2]' : 'aspect-square'}`} /></li>)}
+        </ul>
+      )}
       {team.length > 0 && <>
         <h5 className="mt-3 font-semibold">Suppliers who made the event in these photos</h5>
         <ul className="mt-1 flex flex-wrap gap-x-4">{team.map((one) => <li key={one.id}><Link href={`/suppliers/${one.slug}`} className="inline-flex min-h-11 items-center gap-1 sm:min-h-8"><span className="font-semibold text-brand-strong underline">{one.name}</span>{one.role && <span className="text-muted-foreground">{one.role}</span>}</Link></li>)}</ul>
@@ -71,7 +91,7 @@ export function PackageRow({ id, pkg, presentation, organizer, photos, team, onI
   const facts = [['Duration', duration], ['Delivery or completion', turnaround], ['Service locations', areas], ['Additional charges', extra_charges]] as const
   return (
     // Without a basis of its own, a menu reads "per head" only when the linked service is priced per head (never assumed).
-    <OfferRow id={id} name={pkg.name} price={<>{packagePrice(pkg)}{perHead(presentation, pkg)}</>} onInquire={onInquire}>
+    <OfferRow id={id} name={pkg.name} price={<>{packagePrice(pkg)}{perHead(presentation, pkg)}</>} primary onInquire={onInquire}>
       {guestRange(pkg.min_guests, pkg.max_guests) && <p className="mt-1 text-sm text-muted-foreground">{guestRange(pkg.min_guests, pkg.max_guests)}</p>}
       {pkg.description && <p className="mt-2 text-sm break-words whitespace-pre-line text-muted-foreground">{pkg.description}</p>}
       {pkg.inclusions.length > 0 && (presentation === 'menu' ? (
@@ -82,14 +102,15 @@ export function PackageRow({ id, pkg, presentation, organizer, photos, team, onI
           </ul>
         </div>
       ) : (
-        <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-          {pkg.inclusions.map((v, i) => <li key={i} className="break-words">{v}</li>)}
-        </ul>
+        <div className="mt-4">
+          <h5 className="text-sm font-semibold">What’s included</h5>
+          <Lines items={pkg.inclusions} included />
+        </div>
       ))}
       {exclusions.length > 0 && (
-        <div className="mt-3 text-sm">
-          <h5 className="font-semibold">Not included</h5>
-          <ul className="mt-1 list-inside list-disc space-y-1 text-muted-foreground">{exclusions.map((v, i) => <li key={i} className="break-words">{v}</li>)}</ul>
+        <div className="mt-4">
+          <h5 className="text-sm font-semibold">Not included</h5>
+          <Lines items={exclusions} included={false} />
         </div>
       )}
       <SpecList specs={[...pkg.specs, ...facts.flatMap(([label, value]) => (value ? [{ label, value, unit: null }] : []))]} />
