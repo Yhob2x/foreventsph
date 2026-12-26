@@ -584,7 +584,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 |---|---|---|---|
 | OD-01 | Production domain(s) (e.g. app/api subdomains) | Sanctum cookies, CORS, SEO, email | Local only |
 | OD-02 | **Approved 2026-12-19:** supplier submits flexible evidence that demonstrates the business is real and actively operating; an administrator manually reviews and accepts or rejects it. No government ID or personal identity document is required or collected. | Phase 1 verification | Flexible business-activity evidence; manual admin review |
-| OD-03 | Guest inquiry and Messenger handoff | Phase 1 | Yes. No customer email/OTP verification. Customer submits an inquiry form; ForeventsPH stores it, copies a formatted message to clipboard, then opens the supplier's Messenger link. Customer manually pastes and sends. Consent, rate limits and spam controls apply. |
+| OD-03 | Guest inquiry and Messenger handoff | Phase 1 | Yes. No customer email/OTP verification. Customer submits an inquiry form; ForeventsPH stores it, copies a formatted message to clipboard, then opens the supplier's Messenger link. Customer manually pastes and sends. Consent, rate limits and spam controls apply. A guest must leave a mobile number or an email (owner 2026-12-26). |
 | OD-04 | **Approved 2026-12-25:** Free ₱0 and Pro ₱399 a month or ₱3,990 a year. No other discounts. | Phase 4 | As approved |
 | OD-05 | **Approved 2026-12-25:** two plans, as in §10.2 and `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. | Phase 4 | As approved |
 | OD-06 | Payment gateway (e.g. PayMongo, Xendit) or manual payments first | Phase 4 | Manual confirmation first |

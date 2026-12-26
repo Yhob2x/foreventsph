@@ -778,6 +778,7 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await expect(page.getByText(caterer ? 'Serves up to 150 guests' : 'Up to 150 guests', { exact: true })).toBeVisible()
   await messageButton(page).click()
   await page.getByLabel('Your name *').fill('Sample Guest')
+  await page.getByLabel('Mobile number').fill('09171234567')
   await page.getByRole('dialog').getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Send and open Messenger' }).click()
   await expect(page.getByText('Your inquiry is sent')).toBeVisible()

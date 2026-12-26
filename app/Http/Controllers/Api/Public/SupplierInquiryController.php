@@ -39,7 +39,7 @@ class SupplierInquiryController extends Controller
         $data = $request->validate([
             'contact_name' => ['required', 'string', 'min:2', 'max:150'],
             'contact_email' => ['nullable', 'email:rfc', 'max:255'],
-            'contact_mobile' => ['nullable', 'string', 'max:20', 'regex:/^[+0-9() .-]{7,20}$/'],
+            'contact_mobile' => ['nullable', 'string', 'max:20', 'regex:/^(?=(?:\D*\d){7})[+0-9() .-]{7,20}$/'],
             'preferred_contact_method' => ['nullable', 'in:email,mobile,messenger'],
             'event_type' => ['nullable', 'string', 'max:160'],
             'event_date' => ['bail', 'nullable', 'string', 'date', 'after_or_equal:'.LocalDate::today()],
@@ -104,6 +104,10 @@ class SupplierInquiryController extends Controller
             throw ValidationException::withMessages(['supplier' => 'You cannot send an inquiry to your own business.']);
         }
         $customerId = $user instanceof User && $user->status === UserStatus::Active && $user->hasRole('customer') ? $user->id : null;
+        // Only a customer account can be answered in Messages; anyone else must leave a way to reply (BR-114).
+        if ($customerId === null && blank($data['contact_mobile'] ?? null) && blank($data['contact_email'] ?? null)) {
+            throw ValidationException::withMessages(['contact_mobile' => 'Add your mobile number or email, so the supplier can reply.']);
+        }
 
         // Sent from an event plan (WP-6.1): only by someone who may edit it. The supplier is not told about the plan.
         $plan = null;

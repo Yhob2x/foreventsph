@@ -283,7 +283,7 @@ class SearchEngineApiTest extends TestCase
         $this->postJson("/api/v1/suppliers/{$slug}/views", ['search' => 'made-up'], $agent)->assertNoContent();
         $this->postJson("/api/v1/suppliers/{$slug}/views", ['search' => $token], ['User-Agent' => 'Googlebot'])->assertNoContent();
         $this->assertNotNull(ConsentText::current('inquiry.share_with_supplier')->first());
-        $this->postJson("/api/v1/suppliers/{$slug}/inquiries", ['contact_name' => 'Sample Person', 'consent' => true, 'search' => $token], $agent)->assertCreated();
+        $this->postJson("/api/v1/suppliers/{$slug}/inquiries", ['contact_name' => 'Sample Person', 'contact_mobile' => '09171234567', 'consent' => true, 'search' => $token], $agent)->assertCreated();
         $log->refresh();
         $this->assertSame([1, 1], [$log->profile_clicks, $log->inquiries]);
 

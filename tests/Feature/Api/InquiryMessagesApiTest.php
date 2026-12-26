@@ -73,7 +73,8 @@ class InquiryMessagesApiTest extends TestCase
     private function inquire(?User $customer, array $extra = []): SupplierInquiry
     {
         $id = $this->as($customer)->postJson("/api/v1/suppliers/{$this->supplier->slug}/inquiries", [
-            'contact_name' => 'Bea Santos', 'message' => 'Do you have a package?', 'consent' => true, ...$extra,
+            'contact_name' => 'Bea Santos', 'message' => 'Do you have a package?', 'consent' => true,
+            ...($customer === null ? ['contact_mobile' => '09171234567'] : []), ...$extra,
         ])->assertCreated()->json('data.id');
 
         return SupplierInquiry::where('ulid', $id)->sole();

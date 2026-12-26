@@ -12,6 +12,7 @@ use App\Models\SupplierPackage;
 use App\Models\SupplierService;
 use App\Models\User;
 use Database\Seeders\ConsentTextSeeder;
+use Database\Seeders\RoleSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -48,6 +49,7 @@ class SupplierPublicInquiryApiTest extends TestCase
     {
         return array_merge([
             'contact_name' => 'Sample Customer',
+            'contact_email' => fake()->unique()->safeEmail(), // a guest must leave one; unique, so only the tests about it meet the limit per contact
             'message' => 'I would like to ask about your event packages.',
             'consent' => true,
         ], $overrides);
@@ -217,6 +219,27 @@ class SupplierPublicInquiryApiTest extends TestCase
     {
         $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload(['contact_mobile' => '0917/1234567']))
             ->assertUnprocessable()->assertJsonPath('error.details.contact_mobile.0', 'Enter a mobile number like 0917 123 4567.');
+    }
+
+    public function test_a_guest_must_leave_a_mobile_number_or_an_email_and_a_customer_need_not(): void
+    {
+        $url = '/api/v1/suppliers/'.$this->supplier->slug.'/inquiries';
+        $needed = 'Add your mobile number or email, so the supplier can reply.';
+        $this->postJson($url, $this->payload(['contact_email' => ' ']))->assertUnprocessable()->assertJsonPath('error.details.contact_mobile.0', $needed);
+        $this->postJson($url, $this->payload(['contact_email' => null, 'contact_mobile' => '-------']))->assertUnprocessable();
+        $this->assertDatabaseCount('supplier_inquiries', 0);
+        $this->postJson($url, $this->payload(['contact_email' => null, 'contact_mobile' => '0917 123 4567']))->assertCreated();
+        $this->postJson($url, $this->payload())->assertCreated();
+
+        $this->seed(RoleSeeder::class);
+        // A supplier or admin account has no Messages as a customer, so it is asked like a guest.
+        $supplier = User::factory()->create();
+        $supplier->assignRole('supplier');
+        $this->actingAs($supplier)->postJson($url, $this->payload(['contact_email' => null]))->assertUnprocessable()->assertJsonPath('error.details.contact_mobile.0', $needed);
+        $this->app['auth']->forgetGuards(); // the API guard keeps the first user of a test
+        $customer = User::factory()->create();
+        $customer->assignRole('customer');
+        $this->actingAs($customer->fresh())->postJson($url, $this->payload(['contact_email' => null]))->assertCreated();
     }
 
     public function test_inactive_or_unpublished_supplier_cannot_receive_public_inquiries(): void

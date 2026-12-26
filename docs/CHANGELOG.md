@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Guests leave a mobile number or email (WP-1.10, BR-114)
+
+- **Owner decision:** an inquiry sent without a customer account needs a mobile number or an email. With only a name the supplier could not reply when the customer did not press Send in Messenger. The form says so before Messenger opens, and the server checks it.
+- Signed-in customers still need only their name: suppliers answer them in Messages.
+- A mobile number needs at least 7 digits; signs alone are refused.
+- Inquiries saved before stay as they are. No migration. Run `npm run build`.
+
 ## 2026-12-26 - A featured week costs ₱99 (WP-4.9, OD-07)
 
 - **Owner decision:** ₱99 instead of ₱199 while there is little traffic. It is the price where no admin has saved another one; a super admin still changes it under **Plans**. Weeks already paid keep their amount.

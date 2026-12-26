@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Plan } from '@/lib/event-plans'
 import type { PublicSupplier } from '@/lib/public/discovery'
@@ -66,6 +66,9 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
   const draft = drafts.get(draftKey) ?? {}
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // A guest cannot be answered in Messages, so the supplier needs a number or an email (the server checks it too).
+  const [noContact, setNoContact] = useState(false)
+  const mobile = useRef<HTMLInputElement>(null)
   const [copied, setCopied] = useState(false)
   const [opened, setOpened] = useState(false)
   const [messageToCopy, setMessageToCopy] = useState('')
@@ -81,13 +84,18 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    setBusy(true)
+    const form = new FormData(event.currentTarget)
+    const value = (key: string) => String(form.get(key) ?? '').trim()
     setError('')
+    if (!me && !value('contact_mobile') && !value('contact_email')) {
+      setNoContact(true)
+      mobile.current?.focus()
+      return
+    }
+    setBusy(true)
     const popup = window.open('about:blank', '_blank')
     if (popup) popup.opener = null
 
-    const form = new FormData(event.currentTarget)
-    const value = (key: string) => String(form.get(key) ?? '').trim()
     // The API takes the offer's name; the Messenger text also says which one when a name is shared.
     const picked = offers.find((item) => item.key === value('interest'))
     try {
@@ -224,20 +232,22 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
               const typed = Object.fromEntries([...new FormData(event.currentTarget)].map(([key, value]) => [key, String(value)]))
               delete typed.consent // agreed again each time
               drafts.set(draftKey, typed)
+              if (typed.contact_mobile?.trim() || typed.contact_email?.trim()) setNoContact(false)
             }}
             className="mt-6 grid gap-4">
-            <p className="text-sm text-muted-foreground">Only your name is required. The more you share, the better the reply.</p>
+            <p className="text-sm text-muted-foreground">{me ? 'Only your name is required.' : `Add your name, and a mobile number or email so ${supplier.name} can reply.`} The more you share, the better the reply.</p>
             {!account && supplier.packages.some((item) => item.full_event && interest === `package:${item.name}`) && <p className="rounded-lg bg-brand-subtle p-3 text-sm">Sign in before you send this if you want to run the event with this organizer in a shared plan here.</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>Your name *
                 <input name="contact_name" required minLength={2} maxLength={150} autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />
               </label>
-              <label className={labelClass}>Email (optional)
-                <input name="contact_email" type="email" maxLength={255} autoComplete="email" defaultValue={draft.contact_email ?? me?.email ?? ''} className={fieldClass} />
+              <label className={labelClass}>{me ? 'Email (optional)' : 'Email'}
+                <input name="contact_email" type="email" maxLength={255} aria-invalid={noContact || undefined} aria-describedby={noContact ? 'inquiry-no-contact' : undefined} autoComplete="email" defaultValue={draft.contact_email ?? me?.email ?? ''} className={fieldClass} />
               </label>
-              <label className={labelClass}>Mobile number (optional)
-                <input name="contact_mobile" type="tel" maxLength={20} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
+              <label className={labelClass}>{me ? 'Mobile number (optional)' : 'Mobile number'}
+                <input ref={mobile} name="contact_mobile" type="tel" maxLength={20} aria-invalid={noContact || undefined} aria-describedby={noContact ? 'inquiry-no-contact' : undefined} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
               </label>
+              {noContact && <p id="inquiry-no-contact" role="alert" className="text-sm text-destructive sm:col-span-2">Add your mobile number or email, so {supplier.name} can reply.</p>}
               <label className={labelClass}>Event type
                 <select name="event_type" defaultValue={draft.event_type ?? plan?.event_type.slug ?? ''} className={fieldClass}>
                   <option value="">Select event type</option>

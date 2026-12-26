@@ -217,6 +217,7 @@ describe('recording profile views and Messenger opens (WP-2.8)', () => {
     renderWithQueryClient(<SupplierInquiryDialog supplier={publicSupplier} onClose={vi.fn()} />)
 
     await user.type(screen.getByLabelText('Your name *'), 'Jamie Customer')
+    await user.type(screen.getByLabelText('Mobile number'), '09171234567')
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Send and open Messenger' }))
 
