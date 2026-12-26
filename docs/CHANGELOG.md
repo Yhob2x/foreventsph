@@ -2,6 +2,11 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - The GitHub repository is private (ADR-0003, OD-17)
+
+- **Owner decision:** `github.com/Yhob2x/foreventsph` is private now. The rule stays: no `.env` files, credentials, personal data or machine-specific paths in commits, because earlier commits were public.
+- CI results on GitHub need a signed-in account.
+
 ## 2026-12-26 - Pro shows the yearly price first (WP-4.8)
 
 - **Owner decision:** the Plan page and the "Introducing Pro" window show the yearly price first, with the months it saves, the price per day and the monthly price. "Months free" shows only when the saving is a whole number of months. Prices still come from the database and did not change.

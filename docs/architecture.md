@@ -26,7 +26,7 @@ foreventsPh is built as **two independent applications** that talk only over HTT
 
 Market scope [C]: Kabankalan City first, then Negros-wide (Negros Occidental and Negros Oriental) after validation. There is no expansion beyond Negros. The architecture is sized for that scale (§10).
 
-The whole workspace is one git repository, `github.com/Yhob2x/foreventsph` (public; ADR-0003). The two applications stay separate apps that share no code.
+The whole workspace is one git repository, `github.com/Yhob2x/foreventsph` (private; ADR-0003). The two applications stay separate apps that share no code.
 
 What Phase 0 actually delivers:
 - **API:** one endpoint (`GET /api/v1/health`), a consistent error envelope, request ids, a CORS allowlist, Sanctum SPA (cookie) wiring and the default `api` rate limiter.
