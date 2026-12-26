@@ -67,7 +67,7 @@
         <div class="boot">
             <div aria-hidden="true" class="h-16 border-b border-border">
                 @unless ($area)
-                    <div class="mx-auto flex h-full max-w-[1600px] items-center px-4 text-lg font-bold tracking-tight sm:px-6 sm:text-xl lg:px-8"><span class="inline-flex items-center gap-1 sm:gap-1.5"><img src="/logo-mark.svg" alt="" width="100" height="89" class="h-[1.1em] w-auto shrink-0"><span>forevents<span class="text-brand-strong">Ph</span></span></span></div>
+                    <div class="mx-auto flex h-full max-w-[1600px] items-center px-4 text-lg font-bold tracking-tight sm:px-6 sm:text-xl lg:px-8"><span class="inline-flex items-center gap-1 sm:gap-1.5"><img src="/logo-mark.svg" alt="" width="25" height="22" class="h-[1.1em] w-auto shrink-0"><span>forevents<span class="text-brand-strong">Ph</span></span></span></div>
                 @endunless
             </div>
             <p class="boot-late px-4 py-16 text-center text-muted-foreground">This is taking longer than usual. Check your connection, then <a href="" class="font-semibold text-brand-strong underline">reload the page</a>.</p>
