@@ -2,6 +2,11 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Security update of a PHP package
+
+- `nesbot/carbon` 3.16.1 to 3.17.0, for two notices published today (GHSA-5cvh-686p-h46c, GHSA-3hfg-7jjg-93f8): very long date text could keep the server busy.
+- No migration. Run `composer install`.
+
 ## 2026-12-26 - Full packages is always linked
 
 - **Owner decision, replaces the one of WP-9.13:** the Full packages link in the menus, the footer and the event planner shows also while no package is listed. The page then says so and offers "Plan it yourself". The sitemap still lists it only with a package.
