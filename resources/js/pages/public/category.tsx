@@ -23,9 +23,9 @@ export function CategoryPage({ slug, category: initialData }: { slug: string; /*
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
-      <section className="pt-6 pb-4">
-        <Link href="/" className="text-sm text-brand-strong underline">All work</Link>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight">{category.data?.name ?? 'Loading category…'}</h1>
+      <section className="pt-3 pb-4">
+        <Link href="/" className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">All work</Link>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">{category.data?.name ?? 'Loading category…'}</h1>
         {category.data?.description && <p className="mt-2 max-w-2xl text-muted-foreground">{category.data.description}</p>}
       </section>
       <DiscoveryLayout state={state}>

@@ -47,7 +47,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
       <section className="pt-4 pb-3 sm:pt-6 sm:pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
-          <p className="mt-1 text-sm text-muted-foreground sm:mt-2 sm:text-lg"><span className="sm:hidden">Event</span><span className="hidden sm:inline">Real work from event</span> suppliers around {area}.</p>
+          <p className="mt-1 text-sm text-muted-foreground sm:mt-2 sm:text-lg"><span className="sm:hidden">Event</span><span className="hidden sm:inline">Real work from event</span> suppliers around {area}. Look around, then message them for free.</p>
         </div>
       </section>
 

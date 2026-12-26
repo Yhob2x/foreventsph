@@ -174,9 +174,9 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
 
       <div data-step="0" hidden={step !== 0} className="mt-5">
         <div className="grid gap-5">
-          <Field id="new-title" label="Name your plan" hint="Only you and people you invite see it." error={errors.title}>{(props) => <input {...props} name="title" required minLength={2} maxLength={150} placeholder="For example Ana and Ben's wedding" />}</Field>
+          <Field id="new-title" label="Name your plan *" hint="Only you and people you invite see it." error={errors.title}>{(props) => <input {...props} name="title" required minLength={2} maxLength={150} placeholder="For example Ana and Ben's wedding" />}</Field>
           <fieldset>
-            <legend className="text-sm font-medium">Event type</legend>
+            <legend className="text-sm font-medium">Event type *</legend>
             <div className="mt-2 grid grid-cols-2 gap-3 min-[420px]:grid-cols-3 sm:grid-cols-4">
               {eventTypes.map((type) => (
                 <label key={type.slug} className={tileClass}>

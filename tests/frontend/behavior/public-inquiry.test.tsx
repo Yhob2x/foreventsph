@@ -21,6 +21,11 @@ vi.mock('@/lib/public/discovery',async importOriginal=>{
  return {...actual,submitPublicInquiry:vi.fn()}
 })
 
+vi.mock('@/lib/taxonomy/public',async importOriginal=>{
+ const actual=await importOriginal<typeof import('@/lib/taxonomy/public')>()
+ return {...actual,listEventTypes:vi.fn(async()=>[{slug:'birthday',name:'Birthday'}])}
+})
+
 const clipboardWriteText=vi.fn().mockResolvedValue(undefined)
 const supplier={
  slug:'sample-supplier',
@@ -58,6 +63,11 @@ describe('public supplier inquiry handoff',()=>{
   await user.clear(screen.getByLabelText('Your name *'))
   await user.type(screen.getByLabelText('Your name *'),'Bea S.')
   expect(screen.getByLabelText('Your name *')).toHaveValue('Bea S.')
+ })
+
+ it('offers every kind of event when the supplier listed none',async()=>{
+  render(<SupplierInquiryDialog supplier={{...supplier,event_types:[]}} onClose={vi.fn()}/>)
+  expect(await screen.findByRole('option',{name:'Birthday'})).toBeInTheDocument()
  })
 
  it('shows the consent wording from the server with the supplier name, and closes the form without one',()=>{

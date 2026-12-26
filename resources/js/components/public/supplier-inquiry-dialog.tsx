@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Plan } from '@/lib/event-plans'
@@ -10,6 +10,7 @@ import { packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
 import { myInquiriesKey } from '@/lib/public/my-inquiries'
 import { recordContactClick } from '@/lib/public/supplier-activity'
+import { listEventTypes, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
@@ -106,7 +107,9 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
   const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
   // The plan's event type or town can be missing from the supplier's own lists; the supplier can still say yes.
   const withPlans = (list: { slug: string; name: string }[], own?: { slug: string; name: string } | null) => (!own || list.some((item) => item.slug === own.slug) ? list : [...list, own])
-  const eventTypes = withPlans(supplier.event_types, plan?.event_type)
+  // A supplier that listed no events takes any: an empty list would look broken.
+  const anyEvent = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, staleTime: 300_000, enabled: supplier.event_types.length === 0 })
+  const eventTypes = withPlans(supplier.event_types.length > 0 ? supplier.event_types : anyEvent.data ?? [], plan?.event_type)
   const places = withPlans(supplier.service_areas, plan?.location)
   // Opened from an offer (owner 2026-12-27): what the offer and the profile already say is filled in. Date, guests and budget are never guessed.
   const chosen = supplier.packages.find((item) => interest === `package:${item.name}`)
@@ -224,7 +227,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
         <div className="flex items-start justify-between gap-4">
           <div>
             <DialogTitle className="text-xl leading-tight font-semibold">Message {supplier.name}</DialogTitle>
-            <DialogDescription className="mt-1">Share your event details. {supplier.name} sees your inquiry in foreventsPh, and Messenger opens with the same message ready.</DialogDescription>
+            <DialogDescription className="mt-1">{saved ? `${supplier.name} replies to you directly.` : `Tell ${supplier.name} about your event and ask for a price. It is free.`}</DialogDescription>
           </div>
           <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
         </div>
@@ -278,13 +281,14 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
               <label className={labelClass}>Your name *
                 <input name="contact_name" required minLength={2} maxLength={150} autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />
               </label>
+              <label className={`${labelClass} sm:col-start-1`}>{me ? 'Mobile number (optional)' : 'Mobile number'}
+                <input ref={mobile} name="contact_mobile" type="tel" maxLength={20} aria-invalid={noContact || undefined} aria-describedby={noContact ? 'inquiry-no-contact' : undefined} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
+              </label>
               <label className={labelClass}>{me ? 'Email (optional)' : 'Email'}
                 <input name="contact_email" type="email" maxLength={255} aria-invalid={noContact || undefined} aria-describedby={noContact ? 'inquiry-no-contact' : undefined} autoComplete="email" defaultValue={draft.contact_email ?? me?.email ?? ''} className={fieldClass} />
               </label>
-              <label className={labelClass}>{me ? 'Mobile number (optional)' : 'Mobile number'}
-                <input ref={mobile} name="contact_mobile" type="tel" maxLength={20} aria-invalid={noContact || undefined} aria-describedby={noContact ? 'inquiry-no-contact' : undefined} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
-              </label>
               {noContact && <p id="inquiry-no-contact" role="alert" className="text-sm text-destructive sm:col-span-2">Add your mobile number or email, so {supplier.name} can reply.</p>}
+              <h3 className="mt-2 font-semibold sm:col-span-2">About your event (optional)</h3>
               {offers.length > 0 && (
                 <label className={`${labelClass} sm:col-span-2`}>Service or package (optional)
                   <select name="interest" value={offerKey} onChange={(event) => { setOfferKey(event.target.value); setBudgetChoice(defaultChoice(event.target.value)) }} className={fieldClass}>

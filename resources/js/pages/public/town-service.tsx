@@ -24,9 +24,9 @@ export function TownServicePage({ location, category }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
-      <section className="pt-6 pb-4">
-        <Link href={`/locations/${location.slug}`} className="text-sm text-brand-strong underline">All services in {location.name}</Link>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-balance">{category.name} in {location.name}</h1>
+      <section className="pt-3 pb-4">
+        <Link href={`/locations/${location.slug}`} className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">All services in {location.name}</Link>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-balance">{category.name} in {location.name}</h1>
       </section>
       <DiscoveryLayout state={state}>
         {state.view === 'suppliers' ? (

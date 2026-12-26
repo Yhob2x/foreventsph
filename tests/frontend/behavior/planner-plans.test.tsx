@@ -83,7 +83,7 @@ describe('New plan', () => {
   const open = async (path = '/account/plans/new') => {
     const view = renderRoute(path)
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Name your plan'), 'Garden wedding')
+    await user.type(await screen.findByLabelText('Name your plan *'), 'Garden wedding')
     await user.click(screen.getByRole('radio', { name: 'Wedding' }))
     return { ...view, user }
   }
@@ -104,7 +104,7 @@ describe('New plan', () => {
 
   it('chooses no event type in advance and asks for one', async () => {
     renderRoute('/account/plans/new')
-    await userEvent.type(await screen.findByLabelText('Name your plan'), 'Party')
+    await userEvent.type(await screen.findByLabelText('Name your plan *'), 'Party')
     screen.getAllByRole('radio').filter((radio) => radio.getAttribute('name') === 'event_type').forEach((radio) => expect(radio).not.toBeChecked())
     await userEvent.click(screen.getByRole('button', { name: 'Create plan now' }))
     expect(plans.createPlan).not.toHaveBeenCalled()
@@ -119,7 +119,7 @@ describe('New plan', () => {
     expect(screen.getByRole('heading', { name: 'Date, place and budget' })).toHaveFocus()
     await user.type(screen.getByLabelText(/guests/i), '99999')
     await user.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByLabelText('Name your plan')).toHaveValue('Garden wedding')
+    expect(screen.getByLabelText('Name your plan *')).toHaveValue('Garden wedding')
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.clear(screen.getByLabelText(/guests/i))
     await user.type(screen.getByLabelText(/guests/i), '500')

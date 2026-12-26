@@ -104,7 +104,7 @@ export function FullPackagesPage() {
 
       <div className="mt-8 flex min-h-11 flex-wrap items-center gap-x-4">
         <h2 ref={results} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold outline-none">Packages</h2>
-        <p role="status" className="text-sm text-muted-foreground">{query.data && !query.isPlaceholderData ? `${total.toLocaleString('en-PH')} ${total === 1 ? 'package' : 'packages'}` : ''}</p>
+        <p role="status" className="text-sm text-muted-foreground">{query.data && !query.isPlaceholderData && !nothingYet ? `${total.toLocaleString('en-PH')} ${total === 1 ? 'package' : 'packages'}` : ''}</p>
         {filtered && <button type="button" onClick={() => setParams({})} className="min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline">Clear filters</button>}
       </div>
 
