@@ -12,12 +12,15 @@ const STATUS_LABEL: Record<string, string> = {
 
 export const businessStatusLabel = (status: string) => STATUS_LABEL[status] ?? status
 
-/** Next to the name and Facebook Page of a verified business (SupplierVerificationService::recheckAfterEdit). */
+/** Next to the name and Facebook link of a verified business (SupplierVerificationService::recheckAfterEdit). */
 export const recheckHint = (business: Business, field: string) => business.verification_status === 'verified'
   ? `Changing ${field} hides your Verified badge until an admin checks your business again. Until then you may get no new customer leads.` : ''
 
 /** Statuses the supplier can submit for review from (SupplierVerificationService::submitForPublication). */
 export const canSubmitForReview = (status: string) => status === 'draft' || status === 'rejected'
+
+/** Before the first publication: no customer can see it or write to it yet. */
+export const isStarting = (status: string) => canSubmitForReview(status) || status === 'pending_review'
 
 /** Section of the edit dialog for each completeness item (ProfileCompleteness.php). */
 export const EDIT_SECTION: Record<string, string> = {
@@ -44,7 +47,7 @@ export type NextStep = { key: string; title: string; text: string; /** Tab of th
 
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString('en-PH')} ${count === 1 ? one : many}`
 
-/** What is missing and this member can add: the Facebook Page is the owner's (BR-030). */
+/** What is missing and this member can add: the Facebook link is the owner's (BR-030). */
 export const missingItems = ({ role, completeness }: Business) => completeness.missing.filter((item) => role === 'owner' || item.key !== 'contact')
 
 /** What the supplier can do now, most urgent first. Built from recorded data only. Until it is submitted, everything about the profile is in the Go live card (PublishSteps). */

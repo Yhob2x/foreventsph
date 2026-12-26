@@ -1,7 +1,7 @@
 import { humanize } from '@/lib/admin/format'
 import { publicationReviewUrl, type SharedContact } from '@/lib/admin/review-api'
 
-/** Other businesses with the same Facebook Page or phone, or a similar name (BR-031): a warning, never a block. A new tab keeps a typed reason. */
+/** Other businesses with the same Facebook link or phone, or a similar name (BR-031): a warning, never a block. A new tab keeps a typed reason. */
 export function SharedContacts({ items }: { items: SharedContact[] }) {
   if (items.length === 0) return null
   return (

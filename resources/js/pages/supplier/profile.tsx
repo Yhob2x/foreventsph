@@ -31,20 +31,20 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
 import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
 import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
-import { businessStatusLabel, canSubmitForReview, missingItems, missingItemTab } from '@/lib/supplier/status'
+import { businessStatusLabel, canSubmitForReview, isStarting, missingItems, missingItemTab } from '@/lib/supplier/status'
 import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
 
-/** Profile tabs (Behance-style): each opens under the same banner and info column. */
+/** Profile tabs (Behance-style): each opens under the same banner and info column. A business that is not online yet sees only the `start` ones (WP-9.12). */
 const TABS = [
-  { label: 'Work', path: '' },
-  { label: 'Services', path: '/services' },
+  { label: 'Work', path: '', start: true },
+  { label: 'Services', path: '/services', start: true },
   { label: 'Inquiries', path: '/inquiries' },
   { label: 'Leads', path: '/leads' },
   { label: 'Promo Studio', path: '/promo' },
   { label: '|', path: '', divider: true },
-  { label: 'Verification', path: '/verification' },
+  { label: 'Verification', path: '/verification', start: true },
   { label: 'Dashboard', path: '/dashboard' },
   { label: 'Recognition', path: '/recognition' },
   { label: 'Plan', path: '/plan' },
@@ -63,7 +63,7 @@ const TAB_PAGES: Record<string, ComponentType> = {
   plan: lazy(() => import('@/pages/supplier/plan')),
 }
 
-/** The business's own Facebook Page or website, opened in a new tab like on the public profile. */
+/** The business's own Facebook link or website, opened in a new tab like on the public profile. */
 function OutLink({ url }: { url: string }) {
   return <a href={url} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">{url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>
 }
@@ -202,7 +202,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         {data.facebook_url ? (
           <InfoRow icon={<ChatIcon />}><OutLink url={data.facebook_url} /></InfoRow>
         ) : !locked && data.role === 'owner' && ( // BR-030
-          <AddRow icon={<ChatIcon />} label="Add Facebook Page (required)" onClick={() => edit('contact')} />
+          <AddRow icon={<ChatIcon />} label="Add Facebook link (required)" onClick={() => edit('contact')} />
         )}
         {web ? (
           <InfoRow icon={<GlobeIcon />}><OutLink url={web} /></InfoRow>
@@ -262,7 +262,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         side={<>{plan && <PlanBadge plan={plan} />}{outlet ? <div className="hidden lg:block">{side}</div> : side}</>}
       >
         <ProfileNav label="Your profile">
-          {TABS.map((tab) =>
+          {/* The open tab always shows, so a link to a hidden one still says where you are. */}
+          {TABS.filter((entry) => !isStarting(data.status) || entry.start || (!!tab && entry.path === `/${tab}`)).map((tab) =>
             tab.divider ? (
               <span key={tab.label} aria-hidden="true" className="my-3 hidden w-px shrink-0 bg-border sm:block" />
             ) : (() => {

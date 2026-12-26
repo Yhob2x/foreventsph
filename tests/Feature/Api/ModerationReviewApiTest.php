@@ -123,6 +123,9 @@ class ModerationReviewApiTest extends TestCase
         $this->actingAs($this->owner)->getJson($this->url())->assertJsonPath('data.decisions.0.reason', 'Add photos of your own work.')
             ->assertJsonPath('data.decisions.0.can_ask_review', false);
         $this->ask($this->owner, ModerationAction::sole())->assertConflict();
+        foreach (range(1, 3) as $n) {
+            $this->publicPhoto($this->supplier);
+        }
         app(SupplierVerificationService::class)->submitForPublication($this->supplier->fresh(), $this->owner);
         $this->actingAs($this->owner)->getJson($this->url())->assertJsonPath('data.status', 'pending_review')->assertJsonPath('data.decisions', []);
     }

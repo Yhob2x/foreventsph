@@ -243,7 +243,7 @@ class LeadRulesTest extends TestCase
         $admin = $this->user('admin', 'admin@example.test');
         $publish = fn () => $this->actingAs($admin)->postJson("/api/v1/admin/suppliers/{$supplier->ulid}/publish");
 
-        $this->assertStringContainsString('a Facebook Page link', $publish()->assertUnprocessable()->getContent());
+        $this->assertStringContainsString('a Facebook link', $publish()->assertUnprocessable()->getContent());
         $supplier->forceFill(['facebook_url' => 'https://facebook.com/hidden'])->save();
         Location::whereKey($this->town->id)->update(['is_active' => false]);
         $this->assertStringContainsString('an active service area', $publish()->assertUnprocessable()->getContent());

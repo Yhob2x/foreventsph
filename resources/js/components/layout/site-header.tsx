@@ -13,14 +13,15 @@ import { useMe } from '@/hooks/use-me'
 import { useMarkRead, useUnreadCount } from '@/hooks/use-notifications'
 import { OfflineBar } from '@/components/layout/offline-bar'
 import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
+import { isStarting } from '@/lib/supplier/status'
 import { rememberSearch } from '@/lib/public/search-session'
 import { listNotifications, notificationsKey } from '@/lib/public/notifications'
 
 const MENU = [
-  { to: '/services', label: 'Services and packages' },
+  { to: '/services', label: 'Services and packages', start: true },
   { to: '/inquiries', label: 'Inquiries' },
   { to: '/leads', label: 'Leads' },
-  { to: '/verification', label: 'Verification' },
+  { to: '/verification', label: 'Verification', start: true },
   { to: '/dashboard', label: 'Dashboard' },
 ]
 
@@ -240,7 +241,8 @@ function SupplierAccount() {
           <span className="text-sm text-muted-foreground">View your profile</span>
         </Link>
         <hr className="my-2 border-border" />
-        {active && MENU.map((item) => (
+        {/* The same sections as the profile tabs of a business that is not online yet. */}
+        {active && MENU.filter((item) => !isStarting(active.status) || item.start).map((item) => (
           <Link key={item.to} href={`/supplier/${active.slug}${item.to}`} className={menuItem}>{item.label}</Link>
         ))}
         <Link href={photos} className={menuItem}>Manage photos</Link>

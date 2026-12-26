@@ -346,7 +346,7 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
             <legend className="text-sm font-medium">From your profile</legend>
             <p className="mt-1 text-xs text-muted-foreground">Your business name, logo and contacts come from your profile. <Link href={`/supplier/${slug}`} className="text-brand-strong underline">Open your profile</Link></p>
             <Switch label="Show logo" on={content.show_logo} onChange={(on) => change({ show_logo: on })} blocked={!profile.has_logo && 'Your profile has no logo yet.'} />
-            <Switch label="Show contact details" on={content.show_contact} onChange={(on) => change({ show_contact: on })} hint={profile.contacts.join(' · ')} blocked={profile.contacts.length === 0 && 'Your profile has no public phone, Facebook Page or email yet.'} />
+            <Switch label="Show contact details" on={content.show_contact} onChange={(on) => change({ show_contact: on })} hint={profile.contacts.join(' · ')} blocked={profile.contacts.length === 0 && 'Your profile has no public phone, Facebook link or email yet.'} />
             <Switch label="Show QR code" on={content.show_qr} onChange={(on) => change({ show_qr: on })} hint="Opens your public profile." blocked={!profile.public && 'Your profile is not public yet.'} />
           </fieldset>
 

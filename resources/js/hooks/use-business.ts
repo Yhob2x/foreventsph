@@ -26,7 +26,7 @@ export function useBusinessSaved() {
     queryClient.setQueryData(businessKey(business.id), business)
     void queryClient.invalidateQueries({ queryKey: entitlementsKey(business.id) })
     void queryClient.invalidateQueries({ queryKey: meQueryKey })
-    // A new name or Facebook Page can send a verified business back to review (O-01).
+    // A new name or Facebook link can send a verified business back to review (O-01).
     void queryClient.invalidateQueries({ queryKey: supplierVerificationKey(business.id) })
     // Category changes add or remove "Details for …" sections (WP-2.12).
     void queryClient.invalidateQueries({ queryKey: attributesKey(business.id) })

@@ -13,6 +13,7 @@ class FacebookMessengerUrlTest extends TestCase
     {
         return [
             'page' => ['https://www.facebook.com/SampleCatering', 'https://m.me/SampleCatering'],
+            'personal profile' => ['https://www.facebook.com/juan.sample.5', 'https://m.me/juan.sample.5'],
             'page tab' => ['https://facebook.com/sample.catering/photos', 'https://m.me/sample.catering'],
             'web host' => ['https://web.facebook.com/samplecatering', 'https://m.me/samplecatering'],
             'people link' => ['https://www.facebook.com/people/Sample-Catering/100012345678/', 'https://m.me/100012345678'],

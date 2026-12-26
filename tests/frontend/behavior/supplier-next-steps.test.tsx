@@ -112,10 +112,10 @@ describe('supplier next steps', () => {
     expect(businessStatusLabel(status)).not.toMatch(/Draft|_/)
   })
 
-  it('does not send an editor to add the Facebook Page', () => {
-    const missing = [{ key: 'contact', label: 'Add your Facebook Page link' }, { key: 'logo', label: 'Add your logo' }]
+  it('does not send an editor to add the Facebook link', () => {
+    const missing = [{ key: 'contact', label: 'Add your Facebook link' }, { key: 'logo', label: 'Add your logo' }]
     const next = (role: 'owner' | 'editor', items = missing) => nextSteps(createBusiness({ status: 'published', role, completeness: { score: 90, missing: items } }), none).find((step) => step.key === 'profile')?.text
-    expect(next('owner')).toBe('Next: Add your Facebook Page link.')
+    expect(next('owner')).toBe('Next: Add your Facebook link.')
     expect(next('editor')).toBe('Next: Add your logo.')
     expect(next('editor', missing.slice(0, 1))).toBeUndefined()
   })
@@ -150,7 +150,7 @@ describe('go live card', () => {
     renderRoute('/supplier/test-supplier')
     const card = await screen.findByRole('region', { name: 'Go live' })
     expect(within(card).getByRole('link', { name: 'Choose a category' })).toHaveAttribute('href', '/supplier/test-supplier?edit=categories')
-    expect(within(card).getByText('Needed: 1 of 4 done')).toBeInTheDocument()
+    expect(within(card).getByText('Needed: 2 of 5 done')).toBeInTheDocument()
     // One list: no checklist and no Verified card beside it.
     expect(screen.queryByRole('heading', { name: 'Profile checklist' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Get the Verified badge' })).not.toBeInTheDocument()
@@ -170,6 +170,21 @@ describe('go live card', () => {
     await user.click(within(card).getByRole('button', { name: 'Send a new link' }))
     expect(await within(card).findByRole('status')).toHaveTextContent('A new link is on its way.')
     expect(within(card).getByRole('link', { name: 'Add at least 3 photos of your work' })).toHaveAttribute('href', '/supplier/test-supplier/photos')
+  })
+
+  it('needs 3 photos before it can be submitted', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ ...ready, completeness: { score: 80, missing: [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }] } }))
+    renderRoute('/supplier/test-supplier/dashboard')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    expect(within(card).getByText('Needed: 4 of 5 done')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+  })
+
+  it.each(['draft', 'pending_review', 'rejected'])('shows only the tabs a %s business needs, and the open one', async (status) => {
+    api.getBusiness.mockResolvedValue(createBusiness({ ...ready, status }))
+    renderRoute('/supplier/test-supplier/dashboard')
+    const tabs = await screen.findByRole('navigation', { name: 'Your profile' })
+    expect(within(tabs).getAllByRole('link').map((link) => link.textContent)).toEqual(['Work', 'Services', 'Verification', 'Dashboard'])
   })
 
   it('shows the checklist and the Verified card again once it is submitted', async () => {
@@ -209,6 +224,7 @@ describe('suspended or unpublished profile', () => {
 
 describe('tab badges', () => {
   it('counts new inquiries and unopened leads on the tabs, with an accessible name', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ status: 'published' }))
     api.getLeads.mockResolvedValue(page(1))
     renderRoute('/supplier/test-supplier')
     expect(await screen.findByRole('link', { name: 'Inquiries, 2 new' })).toBeInTheDocument()

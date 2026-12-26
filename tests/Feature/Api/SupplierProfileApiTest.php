@@ -407,6 +407,8 @@ class SupplierProfileApiTest extends TestCase
         $save('https://www.facebook.com/groups/602500000000000/user/100012345678/')->assertUnprocessable()
             ->assertJsonPath('error.details.facebook_url.0', FacebookMessengerUrl::GROUP);
         $save('https://www.facebook.com/share/abc123')->assertUnprocessable()
+            ->assertJsonPath('error.details.facebook_url.0', FacebookMessengerUrl::SHARE);
+        $save('https://www.facebook.com/photo.php?fbid=1')->assertUnprocessable()
             ->assertJsonPath('error.details.facebook_url.0', FacebookMessengerUrl::INVALID);
     }
 

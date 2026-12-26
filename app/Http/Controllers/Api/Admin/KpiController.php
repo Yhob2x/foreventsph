@@ -67,7 +67,7 @@ class KpiController extends Controller
 
         return [
             'published' => $published->count(),
-            // Businesses that cannot be submitted yet for want of a Facebook Page link, now (WP-9.11).
+            // Businesses that cannot be submitted yet for want of a Facebook link, now (WP-9.11).
             'without_facebook_page' => ['count' => $notSubmitted()->whereNull('facebook_url')->count(), 'not_submitted' => $notSubmitted()->count()],
             'by_category_area' => $byCategoryArea,
             'verified_share' => self::ratio($published->where('verification_status', VerificationStatus::Verified)->count(), $published->count()),

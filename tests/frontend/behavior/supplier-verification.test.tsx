@@ -127,16 +127,16 @@ describe('supplier business verification', () => {
   it('links to what is missing before a profile can be submitted', async () => {
     renderRoute('/supplier/test-supplier/verification')
 
-    expect(await screen.findByRole('link', { name: /Add your Facebook Page/ })).toHaveAttribute('href', '/supplier/test-supplier?edit=contact')
+    expect(await screen.findByRole('link', { name: /Add your Facebook link/ })).toHaveAttribute('href', '/supplier/test-supplier?edit=contact')
     expect(screen.getByRole('link', { name: 'Choose a category' })).toHaveAttribute('href', '/supplier/test-supplier?edit=categories')
     expect(screen.getByRole('button', { name: 'Submit for review' })).toBeDisabled()
   })
 
-  it('warns a verified business next to its name and Facebook Page, and nobody else', async () => {
+  it('warns a verified business next to its name and Facebook link, and nobody else', async () => {
     vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness({ verification_status: 'verified' }))
     const verified = renderRoute('/supplier/test-supplier?edit=details')
     expect(await screen.findByLabelText('Business name')).toHaveAccessibleDescription(/Changing the name hides your Verified badge/)
-    expect(screen.getByLabelText('Facebook Page (required to publish)')).toHaveAccessibleDescription(/Changing the Page hides your Verified badge/)
+    expect(screen.getByLabelText('Facebook link (required to publish)')).toHaveAccessibleDescription(/Changing this link hides your Verified badge/)
     verified.unmount()
 
     vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness())
@@ -179,14 +179,14 @@ describe('admin verification review', () => {
     const user = userEvent.setup()
     auth.fetchMe.mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
     const record = await adminApi.getVerification('x')
-    admin.getVerification.mockResolvedValue({ ...record, shared_contacts: [{ id: '01jother0000000000000000001', name: 'Copy Events', status: 'published', same: ['name', 'Facebook Page', 'phone'], same_owner: true }] })
+    admin.getVerification.mockResolvedValue({ ...record, shared_contacts: [{ id: '01jother0000000000000000001', name: 'Copy Events', status: 'published', same: ['name', 'Facebook link', 'phone'], same_owner: true }] })
     renderRoute('/admin/verifications')
 
     await user.click(await screen.findByRole('button', { name: /Test Supplier/ }))
     expect(await screen.findByText(/Possible duplicate/)).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Copy Events' })
     expect(link).toHaveAttribute('href', '/admin/publication-review?open=01jother0000000000000000001')
-    expect(link.closest('li')).toHaveTextContent('Copy Events (published): same or similar name and Facebook Page and phone, same owner')
+    expect(link.closest('li')).toHaveTextContent('Copy Events (published): same or similar name and Facebook link and phone, same owner')
   })
 
   it('opens the earlier submission of an automatic new check, which cannot be decided', async () => {

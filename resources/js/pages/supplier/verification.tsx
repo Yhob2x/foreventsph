@@ -139,7 +139,7 @@ export function SupplierVerificationPage() {
           </span>
         </p>
         {status === 'pending' && <p className="mt-2 text-sm text-muted-foreground">An admin is checking your business. The Verified badge shows after approval. You can send evidence again if the admin asks for more.</p>}
-        {status === 'verified' && <p className="mt-2 text-sm text-muted-foreground">Your business is verified. If you change its name or Facebook Page, the badge is hidden until an admin checks it again.</p>}
+        {status === 'verified' && <p className="mt-2 text-sm text-muted-foreground">Your business is verified. If you change its name or Facebook link, the badge is hidden until an admin checks it again.</p>}
         {latest?.decision_reason && <p className="mt-2 text-sm text-muted-foreground">Admin feedback: {latest.decision_reason}</p>}
         {latest?.submitted_at && <p className="mt-1 text-xs text-muted-foreground">Submitted {manilaDate(latest.submitted_at)}</p>}
         {canSubmit && !owner && <p className="mt-2 text-sm">Only the owner can submit business evidence.</p>}

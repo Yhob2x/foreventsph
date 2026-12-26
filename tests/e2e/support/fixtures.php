@@ -140,8 +140,11 @@ foreach (['desktop', 'phone'] as $project) {
     $users["customer-{$project}"]->interests()->attach($photography->id);
     // E2E-06 deletes this account, so no other test signs in with it.
     $users["leaver-{$project}"] = $user("leaver-{$project}@example.test", 'Test Leaver', 'customer');
-    // A supplier straight after sign-up: a named business and nothing else (E2E-13).
+    // A supplier straight after sign-up: a named business and 3 photos, because uploads are not part of the browser tests (E2E-13).
     $newcomer = Supplier::factory()->create(['slug' => "newcomer-{$project}", 'name' => $project === 'desktop' ? 'Sample Kitchen' : 'Sample Pavilion', 'tagline' => null, 'description' => null, 'base_location_id' => null]);
+    foreach (range(0, 2) as $n) {
+        $photo($newcomer, $n);
+    }
     $users["newcomer-{$project}"] = $user("newcomer-{$project}@example.test", "Test Newcomer {$project}", 'supplier');
     $newcomer->members()->attach($users["newcomer-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
     // E2E-11/12: a published business that buys Pro and gets featured; one per project.

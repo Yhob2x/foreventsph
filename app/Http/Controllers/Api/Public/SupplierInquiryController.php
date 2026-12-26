@@ -34,7 +34,7 @@ class SupplierInquiryController extends Controller
     public function store(Request $request, Supplier $supplier, EventPlanService $plans): JsonResponse
     {
         abort_unless(Supplier::query()->whereKey($supplier->getKey())->publiclyEligible()->exists(), 404);
-        abort_if(blank(FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url)), 422, 'This supplier has not provided a Facebook Page link that can be opened in Messenger.');
+        abort_if(blank(FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url)), 422, 'This supplier has not provided a Facebook link that can be opened in Messenger.');
 
         $data = $request->validate([
             'contact_name' => ['required', 'string', 'min:2', 'max:150'],

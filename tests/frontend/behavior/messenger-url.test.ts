@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { messengerUrl } from '@/lib/supplier/messenger-url'
+import { facebookLinkProblem, messengerUrl, pageLink } from '@/lib/supplier/messenger-url'
 
 // The same cases as tests/Unit/FacebookMessengerUrlTest.php: the form and the server must agree.
 describe('messengerUrl', () => {
@@ -20,4 +20,14 @@ describe('messengerUrl', () => {
     ['https://example.com/samplecatering', null],
     ['not a link', null],
   ])('%s', (url, expected) => expect(messengerUrl(url)).toBe(expected))
+})
+
+describe('pageLink', () => {
+  it.each(['@sample.catering', 'm.me/sample.catering', 'https://m.me/sample.catering/'])('reads %s as a Page', (typed) => expect(pageLink(typed)).toBe('https://www.facebook.com/sample.catering'))
+  it.each(['', 'facebook.com/sample', 'https://www.facebook.com/share/abc/', 'sample.com'])('leaves "%s" alone', (typed) => expect(pageLink(typed)).toBe(typed))
+})
+
+it('tells a share link from other links that do not work', () => {
+  expect(facebookLinkProblem('https://www.facebook.com/share/1AbC/?mibextid=x')).toMatch(/^This is a share link/)
+  expect(facebookLinkProblem('https://www.facebook.com/photo.php?fbid=1')).toMatch(/^Use the link of your Facebook Page or profile/)
 })

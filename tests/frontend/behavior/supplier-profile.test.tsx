@@ -180,15 +180,15 @@ describe('supplier business profile', () => {
     const user = userEvent.setup()
     await openEditor(user)
 
-    await user.type(await screen.findByLabelText('Facebook Page (required to publish)'), 'my page')
+    await user.type(await screen.findByLabelText('Facebook link (required to publish)'), 'my page')
     await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
 
-    expect(await screen.findByText('Enter the full link to your Facebook page, starting with https://.')).toBeInTheDocument()
+    expect(await screen.findByText('Enter the full link to your Facebook Page or profile, starting with https://.')).toBeInTheDocument()
     expect(supplier.updateBusiness).not.toHaveBeenCalled()
 
     supplier.updateBusiness.mockResolvedValue(createBusiness())
-    await user.clear(screen.getByLabelText('Facebook Page (required to publish)'))
-    await user.type(screen.getByLabelText('Facebook Page (required to publish)'), 'facebook.com/testpage')
+    await user.clear(screen.getByLabelText('Facebook link (required to publish)'))
+    await user.type(screen.getByLabelText('Facebook link (required to publish)'), 'facebook.com/testpage')
     await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
     await waitFor(() => expect(supplier.updateBusiness).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ facebook_url: 'https://facebook.com/testpage' })))
   })
@@ -196,7 +196,7 @@ describe('supplier business profile', () => {
   it('tests the Messenger link before saving, also for a Page without a username, and refuses a group link', async () => {
     const user = userEvent.setup()
     await openEditor(user)
-    const field = await screen.findByLabelText('Facebook Page (required to publish)')
+    const field = await screen.findByLabelText('Facebook link (required to publish)')
     expect(screen.queryByRole('link', { name: 'Test your Messenger link' })).not.toBeInTheDocument()
 
     await user.type(field, 'facebook.com/groups/602500000000000/user/100012345678/')
@@ -398,7 +398,7 @@ describe('supplier business profile', () => {
     renderRoute('/supplier/test-supplier?edit=details')
     expect(await screen.findByLabelText('Business name')).toHaveAttribute('readonly')
     expect(screen.getByLabelText('Business name')).toHaveAccessibleDescription('Only the owner can change this.')
-    for (const label of ['foreventsPh profile link', 'Public email (optional)', 'Public phone (optional)', 'Facebook Page (required to publish)', 'Instagram (optional)', 'TikTok (optional)', 'Website (optional)']) {
+    for (const label of ['foreventsPh profile link', 'Public email (optional)', 'Public phone (optional)', 'Facebook link (required to publish)', 'Instagram (optional)', 'TikTok (optional)', 'Website (optional)']) {
       expect(screen.getByLabelText(label), label).toHaveAttribute('readonly')
     }
     expect(screen.getByLabelText('Street address (optional)')).not.toHaveAttribute('readonly')
@@ -423,7 +423,7 @@ describe('supplier business profile', () => {
     expect(Object.keys(supplier.updateBusiness.mock.calls[0][1]).sort()).toEqual(['address_line', 'base_location', 'show_address'])
   })
 
-  it('opens the business\'s Facebook Page and website in a new tab', async () => {
+  it('opens the business\'s Facebook link and website in a new tab', async () => {
     supplier.getBusiness.mockResolvedValue(createBusiness({ facebook_url: 'https://www.facebook.com/testpage', website_url: 'https://test.example/' }))
     renderRoute('/supplier/test-supplier')
     const page = await screen.findByRole('link', { name: 'facebook.com/testpage' })

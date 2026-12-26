@@ -39,6 +39,7 @@ final class SupplierVerificationService
         private readonly SupplierPolicy $policy,
         private readonly PortfolioService $portfolio,
         private readonly ModerationActionService $decisions,
+        private readonly ProfileCompleteness $completeness,
     ) {}
 
     public function submit(Supplier $supplier, User $user, array $data): SupplierVerification
@@ -138,7 +139,7 @@ final class SupplierVerificationService
     }
 
     /**
-     * O-01 (owner decision 2026-12-24): the badge vouches for a name and a Facebook Page, so a verified business that
+     * O-01 (owner decision 2026-12-24): the badge vouches for a name and a Facebook link, so a verified business that
      * changes either goes back to review. Any other published business lands in the content reports, because customers
      * could be sent to somebody posing as another business. Call it inside the transaction that locked and saved $supplier.
      *
@@ -148,7 +149,7 @@ final class SupplierVerificationService
     {
         $changed = array_keys(array_filter([
             'name' => self::sameName($verifiedAs['name']) !== self::sameName($supplier->name),
-            'Facebook Page' => self::samePage($verifiedAs['facebook_url']) !== self::samePage($supplier->facebook_url),
+            'Facebook link' => self::samePage($verifiedAs['facebook_url']) !== self::samePage($supplier->facebook_url),
         ]));
         if ($changed === []) {
             return;
@@ -169,7 +170,7 @@ final class SupplierVerificationService
             'submitted_by_user_id' => $user->id,
             'submitted_at' => now(),
             // The reviewer sees the current values next to this, so a further edit needs no new record.
-            'supplier_note' => "Automatic new check: this business was verified as “{$verifiedAs['name']}” with the Facebook Page "
+            'supplier_note' => "Automatic new check: this business was verified as “{$verifiedAs['name']}” with the Facebook link "
                 .($verifiedAs['facebook_url'] ?? '(none)').'. The '.implode(' and the ', $changed).' changed after that.',
         ])->save();
         $supplier->forceFill(['verification_status' => VerificationStatus::Pending, 'verified_at' => null])->save();
@@ -195,14 +196,14 @@ final class SupplierVerificationService
         (new ContentReport)->forceFill($automatic + [
             'reason' => ContentReportReason::Impersonation,
             'status' => ContentReportStatus::Open,
-            'details' => "Automatic check: this published business was “{$before['name']}” with the Facebook Page "
+            'details' => "Automatic check: this published business was “{$before['name']}” with the Facebook link "
                 .($before['facebook_url'] ?? '(none)').'. The '.implode(' and the ', $changed)
                 .' changed after that. Open “Review business” to compare the current details and see businesses with a similar name.',
         ])->save();
     }
 
     /**
-     * Other businesses with the same Facebook Page or public phone (O-01), or the same or a similar name: a hint for the
+     * Other businesses with the same Facebook link or public phone (O-01), or the same or a similar name: a hint for the
      * admin, never a block, because one owner may run several brands.
      *
      * @return list<array{id: string, name: string, status: string, same: list<string>, same_owner: bool}>
@@ -234,7 +235,7 @@ final class SupplierVerificationService
                 'status' => $other->status->value,
                 'same' => array_keys(array_filter([
                     'name' => $lookalikes->contains($other->id),
-                    'Facebook Page' => $page !== '' && self::pageUsername($other->facebook_url) === $page,
+                    'Facebook link' => $page !== '' && self::pageUsername($other->facebook_url) === $page,
                     'phone' => $phone !== '' && $other->public_phone === $phone,
                     // An owner may run several businesses; one of them suspended is what the admin must know.
                     'owner' => $other->same_owner && $other->status === SupplierStatus::Suspended,
@@ -300,7 +301,7 @@ final class SupplierVerificationService
                 throw ValidationException::withMessages(['status' => 'This verification is no longer awaiting review.']);
             }
             if ($seen !== null && $seen !== $supplier->only(['name', 'facebook_url'])) {
-                throw ValidationException::withMessages(['status' => 'The business changed its name or Facebook Page while you were reviewing. Check the new details, then decide again.']);
+                throw ValidationException::withMessages(['status' => 'The business changed its name or Facebook link while you were reviewing. Check the new details, then decide again.']);
             }
 
             $previousStatus = $record->status->value;
@@ -388,7 +389,11 @@ final class SupplierVerificationService
             }
             // Inquiries go to the supplier through Messenger (WP-1.10); owner decision 2026-12-20.
             if (FacebookMessengerUrl::fromFacebookUrl($locked->facebook_url) === null) {
-                throw ValidationException::withMessages(['facebook_url' => 'Add your Facebook Page link. Customers message you through Messenger, so it is required to publish.']);
+                throw ValidationException::withMessages(['facebook_url' => 'Add the link of your Facebook Page or profile. Customers message you through Messenger, so it is required to publish.']);
+            }
+            // Owner decision 2026-12-26 (WP-9.12): customers choose by photos, so an empty profile never reaches review.
+            if (! $this->completeness->hasEnoughPhotos($locked)) {
+                throw ValidationException::withMessages(['photos' => 'Add at least '.ProfileCompleteness::MIN_PHOTOS.' photos of your work before submitting. Photos that are still processing do not count yet.']);
             }
 
             $before = $locked->status->value;
@@ -440,7 +445,7 @@ final class SupplierVerificationService
                 $missing = array_keys(array_filter([
                     'an active category' => ! $locked->categories()->where('supplier_categories.is_active', true)->exists(),
                     'an active service area' => ! $locked->serviceAreas()->where('locations.is_active', true)->exists(),
-                    'a Facebook Page link' => FacebookMessengerUrl::fromFacebookUrl($locked->facebook_url) === null,
+                    'a Facebook link' => FacebookMessengerUrl::fromFacebookUrl($locked->facebook_url) === null,
                 ]));
                 if ($missing !== []) {
                     throw ValidationException::withMessages(['supplier' => 'Before publication the business still needs '.implode(', ', $missing).'.']);

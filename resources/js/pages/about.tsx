@@ -12,7 +12,7 @@ const CUSTOMER_STEPS = [
   { title: 'Compare and choose', text: 'See the proposals side by side, then arrange the details directly with the supplier you choose.' },
 ]
 const SUPPLIER_STEPS = [
-  { title: 'Sign in with Google', text: 'Create your business profile with your categories, service areas and Facebook Page.' },
+  { title: 'Sign in with Google', text: 'Create your business profile with your categories, service areas and Facebook link.' },
   { title: 'Show your best work', text: 'Add photos, albums, services and packages.' },
   { title: 'Get published', text: 'An admin checks your profile before customers can see it. You can also apply for the Verified badge.' },
   { title: 'Receive inquiries and leads', text: 'Answer customers, send proposals and see how many people view your profile.' },

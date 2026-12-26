@@ -48,7 +48,7 @@ trait MatchingFixtures
         return $user->fresh();
     }
 
-    /** A matchable supplier by default: published, verified, Facebook Page, photography, serves Kabankalan. */
+    /** A matchable supplier by default: published, verified, Facebook link, photography, serves Kabankalan. */
     protected function supplier(string $name, array $attributes = [], array $categories = ['photography'], ?array $areas = null): Supplier
     {
         $supplier = Supplier::factory()->published()->create($attributes + ['name' => $name, 'verification_status' => 'verified', 'completeness_score' => 50]);

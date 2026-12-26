@@ -9,7 +9,7 @@ final readonly class PromoContent
 {
     /**
      * @param  list<string>  $details
-     * @param  list<string>  $contacts  phone, Facebook page or email, as people read them
+     * @param  list<string>  $contacts  phone, Facebook link or email, as people read them
      * @param  list<GdImage>  $photos
      */
     public function __construct(

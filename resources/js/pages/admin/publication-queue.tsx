@@ -211,11 +211,11 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         </ul>
       </div>
 
-      {/* A personal profile can have the same kind of link as a Page, so a person has to look (WP-9.11). */}
+      {/* A link can name anyone, so a person has to look (WP-9.11). A personal profile is fine since WP-9.12. */}
       {messenger && ['pending_review', 'unpublished'].includes(data.status) && (
         <div className="border-t border-border pt-5 text-sm">
-          <h3 className="font-semibold">Before you publish: is this a business Page?</h3>
-          <p className="mt-1 max-w-prose text-muted-foreground">Open both links. They must show this business, not a person&apos;s own profile. If not, do not publish it: the supplier must add the link of a Facebook Page first.</p>
+          <h3 className="font-semibold">Before you publish: does this Facebook belong to the business?</h3>
+          <p className="mt-1 max-w-prose text-muted-foreground">Open both links. They must show this business or the person who runs it. If they show someone else, do not publish it: the supplier must add their own link first.</p>
           <p className="flex flex-wrap gap-x-4">
             <a className="inline-flex min-h-11 items-center text-brand-strong underline md:min-h-6" href={data.facebook_url!} target="_blank" rel="noopener noreferrer">Open the Facebook link</a>
             <a className="inline-flex min-h-11 items-center text-brand-strong underline md:min-h-6" href={messenger} target="_blank" rel="noopener noreferrer">Open the Messenger chat</a>

@@ -3,20 +3,28 @@
 namespace App\Support\Suppliers;
 
 /**
- * Converts a Facebook Page link to its Messenger m.me destination: by username, or by number for a Page without one
- * (WP-9.11). A personal profile can have the same kind of link, so an admin checks that it is a business Page.
+ * Converts a Facebook link to its Messenger m.me destination: by username, or by number for a Page without one
+ * (WP-9.11). A personal profile works too (owner decision 2026-12-26, WP-9.12); an admin checks that it belongs to the business.
  * resources/js/lib/supplier/messenger-url.ts mirrors this for the form.
  */
 final class FacebookMessengerUrl
 {
-    public const INVALID = 'Use the link of your Facebook Page, like facebook.com/yourpage or facebook.com/profile.php?id=12345. Links to a post, photo or shared item do not work.';
+    public const INVALID = 'Use the link of your Facebook Page or profile, like facebook.com/yourname or facebook.com/profile.php?id=12345. Links to a post, photo or shared item do not work.';
 
-    public const GROUP = 'This link is inside a Facebook group. Open your business Page and copy its link instead.';
+    public const GROUP = 'This link is inside a Facebook group. Open your own Page or profile and copy its link instead.';
+
+    public const SHARE = 'This is a share link, so it does not say whose it is. Type @ and your Facebook username instead, or open your Page or profile in Chrome or Safari and copy the address at the top.';
 
     /** Why a link cannot be used, for the person who typed it. */
     public static function problem(string $facebookUrl): string
     {
-        return preg_match('~^/+groups(/|$)~i', (string) parse_url($facebookUrl, PHP_URL_PATH)) ? self::GROUP : self::INVALID;
+        $path = (string) parse_url($facebookUrl, PHP_URL_PATH);
+
+        return match (true) {
+            (bool) preg_match('~^/+groups(/|$)~i', $path) => self::GROUP,
+            (bool) preg_match('~^/+share(/|$)~i', $path) => self::SHARE,
+            default => self::INVALID,
+        };
     }
 
     public static function fromFacebookUrl(?string $facebookUrl): ?string

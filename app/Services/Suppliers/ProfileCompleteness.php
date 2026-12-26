@@ -24,7 +24,7 @@ final class ProfileCompleteness
         'base_location' => ['label' => 'Choose where your business is based', 'weight' => 8],
         'categories' => ['label' => 'Choose at least one category', 'weight' => 16],
         'service_areas' => ['label' => 'Choose at least one service area', 'weight' => 16],
-        'contact' => ['label' => 'Add your Facebook Page link (required: customers message you on Messenger)', 'weight' => 4],
+        'contact' => ['label' => 'Add your Facebook link (required: customers message you on Messenger)', 'weight' => 4],
         'event_types' => ['label' => 'Choose the events you serve', 'weight' => 4],
         'photos' => ['label' => 'Add at least 3 photos to your portfolio', 'weight' => 16],
         'logo' => ['label' => 'Add your logo', 'weight' => 6],
@@ -45,8 +45,7 @@ final class ProfileCompleteness
             'service_areas' => $supplier->serviceAreas()->where('locations.is_active', true)->exists(),
             'contact' => FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url) !== null,
             'event_types' => $supplier->eventTypes()->where('event_types.is_active', true)->exists(),
-            // Only photos customers can see: visible, approved and processed (not video links).
-            'photos' => $supplier->portfolioItems()->publicWork()->where('item_type', PortfolioItemType::Image)->count() >= self::MIN_PHOTOS,
+            'photos' => $this->hasEnoughPhotos($supplier),
             'logo' => $supplier->logo_media_asset_id !== null,
             'offerings' => $supplier->services()->where('is_active', true)->exists()
                 || $supplier->packages()->where('is_active', true)->exists(),
@@ -74,6 +73,12 @@ final class ProfileCompleteness
         }
 
         return ['score' => min(100, $score), 'missing' => $missing];
+    }
+
+    /** Only photos customers can see: visible, approved and processed (not video links). */
+    public function hasEnoughPhotos(Supplier $supplier): bool
+    {
+        return $supplier->portfolioItems()->publicWork()->where('item_type', PortfolioItemType::Image)->count() >= self::MIN_PHOTOS;
     }
 
     /** Recomputes and stores `completeness_score`; returns the evaluation. */

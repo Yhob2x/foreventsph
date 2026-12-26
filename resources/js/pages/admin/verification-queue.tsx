@@ -184,7 +184,7 @@ export function AdminVerificationQueuePage() {
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">{record.supplier.slug}{record.supplier.status && ` · Profile: ${humanize(record.supplier.status).toLowerCase()}`} · Sent {formatDateTime(record.submitted_at)}</p>
                 {record.supplier.facebook_url && (
-                  <p className="mt-1 text-sm">Facebook Page: <a href={record.supplier.facebook_url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-brand-strong underline">{record.supplier.facebook_url}</a></p>
+                  <p className="mt-1 text-sm">Facebook link: <a href={record.supplier.facebook_url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-brand-strong underline">{record.supplier.facebook_url}</a></p>
                 )}
                 <SharedContacts items={record.shared_contacts} />
                 {record.supplier_note && (

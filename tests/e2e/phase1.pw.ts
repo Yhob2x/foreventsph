@@ -18,7 +18,7 @@ test('E2E-01 a signed-in supplier lands on the profile named after the business'
   await open(page, 'supplier', '/supplier/profile')
   await expect(page).toHaveURL(/\/supplier\/sample-studio$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Sample Studio' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add Facebook Page (required)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add Facebook link (required)' })).toBeVisible()
 })
 
 test('E2E-02 services, photos and limits open as tabs inside the profile', async ({ page }) => {
@@ -147,6 +147,8 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   await page.locator('article img').first().click()
   const viewer = page.getByRole('dialog', { name: /Photo by/ })
   await expect(viewer).toBeVisible()
+  // Whose photo comes first depends on which businesses other tests have published by now.
+  const supplier = (await viewer.getByRole('link', { name: /^View / }).getAttribute('aria-label'))!.replace('View ', '')
   await expect(page).toHaveURL(/\/\?feed=all$/)
   // Every action fits the screen; on phones the first and last were once cut off.
   const actions = viewer.getByRole('group', { name: 'Supplier actions' }).locator('a, button')
@@ -188,7 +190,7 @@ test('E2E-06 (WP-2.2, WP-2.3) customer saves a supplier and appreciates a feed p
   // The account pages list the same links beside the page and the toast offers one too, so these are the menu's.
   await page.getByRole('banner').getByRole('link', { name: 'Saved' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Saved' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: /Sample Studio/ }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: supplier })).toBeVisible()
   // WP-2.6: inquiry history opens from the same menu.
   await page.getByLabel('Account menu').click()
   await page.getByRole('banner').getByRole('link', { name: 'Inquiries' }).click()
@@ -688,22 +690,30 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
 
   // One list says what is left; the checklist and the Verified card wait until it is submitted (WP-9.9).
   const golive = page.getByRole('region', { name: 'Go live' })
-  await expect(golive.getByText('Needed: 2 of 4 done')).toBeVisible()
+  await expect(golive.getByText('Needed: 3 of 5 done')).toBeVisible()
+  // Only what a new business needs (WP-9.12).
+  await expect(page.getByRole('navigation', { name: 'Your profile' }).getByRole('link')).toHaveText(['Work', 'Services', 'Verification'])
   await expect(page.getByRole('heading', { name: 'Profile checklist' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Get the Verified badge' })).toHaveCount(0)
   await page.goto(`${base}/dashboard`)
-  await expect(golive.getByRole('link', { name: 'Add at least 3 photos of your work' })).toBeVisible()
+  await expect(golive.getByRole('link', { name: 'Add a service or package with your price' })).toBeVisible()
   await expect(page.getByRole('heading', { name: "What's next" })).toHaveCount(0)
 
   // The review page names what is missing and opens the right section.
   await page.goto(`${base}/verification`)
   await expect(page.getByRole('button', { name: 'Submit for review' })).toBeDisabled()
-  await page.getByRole('link', { name: /Add your Facebook Page/ }).click()
+  await page.getByRole('link', { name: /Add your Facebook link/ }).click()
   const editor = page.getByRole('dialog', { name: 'Edit profile info' })
   await expect(editor.getByRole('heading', { name: 'Location and contact' })).toBeInViewport()
   await page.reload()
   await expect(editor.getByRole('heading', { name: 'Location and contact' })).toBeInViewport()
-  await editor.getByLabel('Facebook Page (required to publish)').fill('facebook.com/samplepage')
+  const facebook = editor.getByLabel('Facebook link (required to publish)')
+  await editor.getByText('Optional: create a free Page for your business').click()
+  await expect(editor.getByRole('link', { name: /Create a Page/ })).toBeVisible()
+  await facebook.fill('https://www.facebook.com/share/1AbCdEf/')
+  await editor.getByRole('button', { name: 'Save location and contact' }).click()
+  await expect(editor.getByText(/^This is a share link/)).toBeVisible()
+  await facebook.fill('@samplepage')
   await expect(editor.getByRole('link', { name: 'Test your Messenger link' })).toHaveAttribute('href', 'https://m.me/samplepage')
   await editor.getByRole('button', { name: 'Save location and contact' }).click()
   await expect(editor.getByText('Saved.')).toBeVisible()

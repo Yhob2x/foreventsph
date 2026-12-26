@@ -127,7 +127,7 @@ class Supplier extends Model
         return array_keys(array_filter([
             'an active category' => ! $this->categories->contains('is_active', true),
             'an active service area' => ! $this->serviceAreas->contains('is_active', true),
-            'a Facebook Page link' => $this->facebook_url === null,
+            'a Facebook link' => $this->facebook_url === null,
         ]));
     }
 

@@ -11,7 +11,7 @@ Run from the repository root: `npm run build` (skip it while `npm run dev` runs)
 - Only what lives outside the app is stubbed (`support/browser.ts`): fixture photo files, Messenger (m.me) and Google sign-in.
 - The phone project visits from its own address (`X-Forwarded-For` in `playwright.config.ts`), because one address may save only 5 inquiries an hour (4 per project now). Splitting a run over several servers hides such limits, so check with a plain `npm run test:e2e` before pushing.
 - Uses the installed Microsoft Edge (`channel: 'msedge'`), at 1440 and 360 px.
-- `phase1.pw.ts` covers E2E-01…E2E-13 plus layout checks. E2E-13 takes a new supplier (`newcomer-*`, a caterer on desktop and a venue on the phone) from an empty account to a customer inquiry. E2E-06 deletes a separate `leaver-*` fixture customer per project. Google sign-in and uploads are covered by `php artisan test`.
+- `phase1.pw.ts` covers E2E-01…E2E-13 plus layout checks. E2E-13 takes a new supplier (`newcomer-*`, a caterer on desktop and a venue on the phone) from a new account with only 3 photos to a customer inquiry. E2E-06 deletes a separate `leaver-*` fixture customer per project. Google sign-in and uploads are covered by `php artisan test`.
 - `collaborators.pw.ts` covers E2E-17 (WP-2.17 event collaborators) with a crediting business per project (`crediter-*`, `collab-{project}`) and Rival Studio as the credited supplier.
 - `event-planner.pw.ts` covers E2E-19 (WP-6.1) with a `planner-*`, `helper-*` and `copier-*` customer per project.
 - `event-organizer.pw.ts` covers E2E-20 (WP-6.2 to 6.7) and E2E-21 (WP-8.2 full event packages) with an `organizer-*` business and a `client-*` customer per project.

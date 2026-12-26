@@ -166,7 +166,7 @@ Layout: public header + account sub-navigation (tabs on mobile, left list on des
 
 ## 11. Supplier dashboard (Phases 1–3)
 
-**No sidebar** (owner decision 2026-12-20). The supplier uses the site's top bar (Explore, About, search, **Share work** pill, avatar menu) and works inside their own profile at `/supplier/{business-slug}`. Sections are profile tabs: **Work · Services · Inquiries | Verification · Dashboard** (later: Leads, Proposals, Analytics, Subscription as more tabs or avatar-menu items). Sign-in lands on the profile.
+**No sidebar** (owner decision 2026-12-20). The supplier uses the site's top bar (Explore, About, search, **Share work** pill, avatar menu) and works inside their own profile at `/supplier/{business-slug}`. Sections are profile tabs: **Work · Services · Inquiries | Verification · Dashboard** (later: Leads, Proposals, Analytics, Subscription as more tabs or avatar-menu items). Until its first publication a business sees only **Work · Services · Verification** (WP-9.12). Sign-in lands on the profile.
 - Overview: profile completeness checklist (actionable), publication/verification status banner, new inquiries and leads counts, recent activity. Numbers are real, or the card is hidden.
 - Portfolio manager: upload dropzone (with the limit visible: "8 of 12 photos used"), drag-to-reorder grid with a keyboard alternative (move up/down buttons), caption and visibility per item, storage indicator. Items over the plan limit show a "Hidden by plan" badge.
 - Inbox pattern (inquiries and leads): list on the left with status filters, detail on the right (stacked on mobile). Status shown as text badges.

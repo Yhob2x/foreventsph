@@ -19,11 +19,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
 
 class SupplierVerificationApiTest extends TestCase
 {
-    use RefreshDatabase;
+    use PublicPortfolioFixtures, RefreshDatabase;
 
     private User $owner;
 
@@ -290,7 +291,7 @@ class SupplierVerificationApiTest extends TestCase
         $make('F deleted', 'https://www.facebook.com/bloom.studio', null)->delete();
         $record = $this->verification();
 
-        $expected = [['A second brand', ['Facebook Page', 'phone'], true], ['B copycat', ['Facebook Page'], false], ['C same phone', ['phone'], false]];
+        $expected = [['A second brand', ['Facebook link', 'phone'], true], ['B copycat', ['Facebook link'], false], ['C same phone', ['phone'], false]];
         foreach (['/verifications/'.$record->ulid, '/suppliers/'.$this->supplier->ulid] as $path) {
             $shared = $this->actingAs($this->admin)->getJson($this->adminUrl($path))->assertOk()->json('data.shared_contacts');
             $this->assertSame($expected, array_map(fn (array $item) => [$item['name'], $item['same'], $item['same_owner']], $shared), $path);
@@ -306,7 +307,7 @@ class SupplierVerificationApiTest extends TestCase
         Supplier::factory()->create(['name' => 'B longer number', 'facebook_url' => 'https://www.facebook.com/profile.php?id=1000123456789', 'public_phone' => null]);
 
         $shared = $this->actingAs($this->admin)->getJson($this->adminUrl('/suppliers/'.$this->supplier->ulid))->assertOk()->json('data.shared_contacts');
-        $this->assertSame([['A copycat', ['Facebook Page']]], array_map(fn (array $item) => [$item['name'], $item['same']], $shared));
+        $this->assertSame([['A copycat', ['Facebook link']]], array_map(fn (array $item) => [$item['name'], $item['same']], $shared));
     }
 
     public function test_an_admin_cannot_approve_a_name_or_page_they_did_not_see(): void
@@ -457,10 +458,20 @@ class SupplierVerificationApiTest extends TestCase
         $this->supplier->categories()->attach($category->id, ['is_primary' => true, 'sort_order' => 0]);
         $this->supplier->serviceAreas()->attach($location->id);
 
-        // Owner decision 2026-12-20: no Facebook Page, no publication (Messenger is the inquiry channel).
+        // Owner decision 2026-12-20: no Facebook link, no publication (Messenger is the inquiry channel).
         $this->actingAs($this->owner)->postJson($this->supplierUrl('/submit-for-review'))
             ->assertUnprocessable()->assertJsonValidationErrors('facebook_url', 'error.details');
         $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/test.event.page'])->save();
+
+        // Owner decision 2026-12-26 (WP-9.12): 3 photos customers can see. One still processing does not count.
+        $this->publicPhoto($this->supplier);
+        $this->publicPhoto($this->supplier);
+        $processing = $this->publicPhoto($this->supplier)->mediaAsset;
+        $processing->forceFill(['processing_status' => 'processing'])->save();
+        $this->actingAs($this->owner)->postJson($this->supplierUrl('/submit-for-review'))
+            ->assertUnprocessable()->assertJsonValidationErrors('photos', 'error.details');
+        $this->assertSame(SupplierStatus::Draft, $this->supplier->fresh()->status);
+        $processing->forceFill(['processing_status' => 'ready'])->save();
 
         $this->actingAs($this->owner)->postJson($this->supplierUrl('/submit-for-review'))
             ->assertOk()->assertJsonPath('data.status', 'pending_review');
@@ -521,7 +532,7 @@ class SupplierVerificationApiTest extends TestCase
 
         $category->update(['is_active' => false]);
         $this->supplier->forceFill(['facebook_url' => null])->save();
-        $this->getJson($this->adminUrl('/suppliers?status=published'))->assertJsonPath('data.0.missing_for_visibility', ['an active category', 'a Facebook Page link']);
+        $this->getJson($this->adminUrl('/suppliers?status=published'))->assertJsonPath('data.0.missing_for_visibility', ['an active category', 'a Facebook link']);
         // Only "published" promises visibility.
         $this->supplier->forceFill(['status' => SupplierStatus::Unpublished])->save();
         $this->getJson($url)->assertJsonPath('data.missing_for_visibility', []);

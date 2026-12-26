@@ -102,7 +102,7 @@ trait SupplierProfileRules
             'show_address' => ['sometimes', 'boolean'],
             'public_email' => ['sometimes', 'nullable', 'email:rfc', 'max:255'],
             'public_phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+63\d{9,10}$/'],
-            // Owner decision 2026-12-20: a Facebook Page is required once the business is submitted or published.
+            // Owner decision 2026-12-20: a Facebook link is required once the business is submitted or published.
             'facebook_url' => ['sometimes', $this->facebookPageRequired() ? 'required' : 'nullable', 'url:https', 'max:255', $this->hostRule('facebook_url'), function (string $attribute, mixed $value, Closure $fail) {
                 if (is_string($value) && FacebookMessengerUrl::fromFacebookUrl($value) === null) {
                     $fail(FacebookMessengerUrl::problem($value));
@@ -139,7 +139,7 @@ trait SupplierProfileRules
             'slug.regex' => 'Use lowercase letters, numbers and single hyphens only, for example lens-and-light.',
             'public_email.email' => 'Enter an email address like name@example.com.',
             'public_phone.regex' => 'Enter a Philippine number, for example 0917 123 4567.',
-            'facebook_url.required' => 'Your Facebook Page is required while your profile is published or in review.',
+            'facebook_url.required' => 'Your Facebook link is required while your profile is published or in review.',
             // facebook.com@evil.example opens evil.example.
             'website_url.not_regex' => 'Enter the link without a name or password before the website address.',
             '*.url' => 'Enter a full link starting with https://.',

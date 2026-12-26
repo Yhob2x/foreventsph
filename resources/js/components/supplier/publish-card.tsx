@@ -36,11 +36,13 @@ export function PublishSteps({ business, variant }: { business: Business; varian
     ...(owner && me ? [{ label: 'Verify your email address', done: me.email_verified, extra: <><p className="text-muted-foreground">We sent a link to {me.email}.</p><ResendLink /></> }] : []),
     { label: 'Choose a category', done: business.categories.some((category) => category.is_active), to: edit('categories') },
     { label: 'Choose a service area', done: business.service_areas.some((area) => area.is_active && !area.hidden_by_plan), to: edit('service-areas') },
-    { label: owner ? 'Add your Facebook Page, so customers can message you' : 'A Facebook Page. Only the owner can add it.', done: !!business.facebook_url, to: owner ? edit('contact') : undefined },
+    { label: owner ? 'Add your Facebook link, so customers can message you' : 'A Facebook link. Only the owner can add it.', done: !!business.facebook_url, to: owner ? edit('contact') : undefined },
+    { label: 'Add at least 3 photos of your work', done: has('photos'), to: '/photos' },
   ]
   // Not needed to submit, but the admin and the customers look at these first.
   const recommended: Step[] = [
-    { label: 'Add at least 3 photos of your work', done: has('photos'), to: '/photos' },
+    { label: 'Add a service or package with your price', done: has('offerings'), to: '/services' },
+    { label: 'Set the town where you are based', done: has('base_location'), to: edit('contact') },
     { label: 'Describe your business', done: has('description'), to: edit('details') },
     { label: 'Add your logo', done: has('logo'), to: edit('logo') },
   ]

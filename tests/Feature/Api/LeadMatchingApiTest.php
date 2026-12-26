@@ -66,7 +66,7 @@ class LeadMatchingApiTest extends TestCase
         $this->supplier('Other Town', areas: [$this->otherTown->id]);
         $this->supplier('Draft', ['status' => SupplierStatus::Draft]);
         $this->supplier('Suspended', ['status' => SupplierStatus::Suspended, 'suspended_at' => now()]);
-        $this->supplier('No Facebook Page', ['facebook_url' => null]);
+        $this->supplier('No Facebook link', ['facebook_url' => null]);
         $this->supplier('Unverified', ['verification_status' => 'not_submitted']);
         $this->supplier('Too Expensive', ['min_package_price' => 36001]); // budget 30000 × 1.2 = 36000
         $this->package($this->supplier('Too Small'), ['max_guests' => 50]);

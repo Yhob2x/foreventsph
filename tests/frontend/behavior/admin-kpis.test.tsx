@@ -41,8 +41,8 @@ describe('Admin KPI report (WP-3.5)', () => {
     }
     expect(within(tile('Supplier response rate')).getByText('Shown from 5 inquiries and leads, guests left out; 0 so far')).toBeInTheDocument()
     expect(within(tile('Visits from shared links')).getByText('7')).toBeInTheDocument()
-    expect(within(tile('No Facebook Page link')).getByText('3')).toBeInTheDocument()
-    expect(within(tile('No Facebook Page link')).getByText('Of 4 businesses not submitted, now')).toBeInTheDocument()
+    expect(within(tile('No Facebook link')).getByText('3')).toBeInTheDocument()
+    expect(within(tile('No Facebook link')).getByText('Of 4 businesses not submitted, now')).toBeInTheDocument()
     expect(screen.queryByText(/NaN|0%/)).not.toBeInTheDocument()
     expect(kpis.getKpis).toHaveBeenCalledWith(30)
   })

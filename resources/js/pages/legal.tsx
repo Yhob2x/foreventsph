@@ -46,7 +46,7 @@ export function TermsPage() {
           <li>You sign in with your Google account and keep it secure.</li>
           <li>The business information, services, packages and prices you publish must be true and kept up to date.</li>
           <li>You may upload only photos you own or have permission to use.</li>
-          <li>A public profile needs a Facebook Page, because customers continue the conversation with you in Messenger.</li>
+          <li>A public profile needs a link to your Facebook Page or profile, because customers continue the conversation with you in Messenger.</li>
           <li>You reply to inquiries yourself and are responsible for the services you agree to provide.</li>
         </ul>
       </section>

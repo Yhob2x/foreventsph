@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { router } from '@inertiajs/react'
-import { useSearchParams } from '@/hooks/use-search-params'
+import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SignInAlert } from '@/components/moderation/sign-in-alert'
@@ -24,7 +24,9 @@ const FIELDS = ['business_name', 'accept_terms'] as const
 
 /** Suppliers sign in and sign up with Google only (ADR-0004). */
 export function SupplierLoginPage() {
-  usePageTitle('Supplier sign in')
+  // Two addresses, one page: "List your business" links to /supplier/register, which first says what it is.
+  const joining = usePageUrl().pathname === '/supplier/register'
+  usePageTitle(joining ? 'List your business' : 'Supplier sign in')
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<ApiError | null>(null)
@@ -94,10 +96,17 @@ export function SupplierLoginPage() {
 
   return (
     <AuthPage
-      title="Sign in to your supplier account"
-      intro={<p>New or returning, continue with Google. A free supplier account is created the first time.</p>}
+      title={joining ? 'List your business for free' : 'Sign in to your supplier account'}
+      intro={<p>{joining ? 'Show your work to people planning events in Negros, and get their inquiries in Messenger.' : 'New or returning, continue with Google. A free supplier account is created the first time.'}</p>}
     >
       <div className="grid gap-5">
+        {joining && (
+          <>
+            <ListWithTitle title="What you get" items={['A profile with your photos, services and prices', 'A Verified badge, once we have checked proof that your business is real', 'A link and a picture to share with your customers']} />
+            <ListWithTitle title="Have these ready" items={['The link of your Facebook Page or personal profile', 'At least 3 photos of your own work', 'Your services or packages, with a starting price']} />
+            <p className="text-sm text-muted-foreground">An admin checks your profile before customers can see it. Already have an account? Use the same button.</p>
+          </>
+        )}
         <SignInAlert error={formError} />
         <GoogleSignInButton onCredential={onCredential} />
         {mutation.isPending && (
@@ -107,6 +116,17 @@ export function SupplierLoginPage() {
         )}
       </div>
     </AuthPage>
+  )
+}
+
+function ListWithTitle({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div>
+      <h2 className="font-semibold">{title}</h2>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+        {items.map((item) => <li key={item}>{item}</li>)}
+      </ul>
+    </div>
   )
 }
 

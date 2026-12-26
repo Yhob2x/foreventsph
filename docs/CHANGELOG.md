@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - An easier start for new suppliers (WP-9.12)
+
+- **Owner decision:** a business needs at least 3 photos before it can be submitted for review. They must be ready and visible to customers; a photo still processing does not count. The server refuses with `422` on `photos`. Businesses already submitted or published are not affected.
+- **Go live card:** photos moved to "Needed". "Good to have" now also asks for a service or package with a price, and for the town.
+- **Owner decision, replaces the one of WP-9.11:** a supplier can use a personal Facebook profile instead of a business Page. Texts now say "Facebook link". The form says that the link is public and that messages from strangers can land in Message requests. Publication review asks "does this Facebook belong to the business?". In the API, `missing_for_visibility` and `shared_contacts[].same` say `a Facebook link` and `Facebook link`.
+- **A Page is optional:** short steps to create a free one are under the Facebook field. A `facebook.com/share/...` link gets its own message that says what to do instead. `@yourpage` and `m.me/yourpage` are now read as the Facebook link.
+- **Fewer tabs until the first publication:** Work, Services and Verification. The others appear once the business is published; their addresses keep working. The account menu follows the same rule.
+- **`/supplier/register`** says what a supplier gets and what to have ready. `/supplier/login` is unchanged.
+- No migration. Run `npm run build`.
+
 ## 2026-12-26 - Facebook Pages without a username (WP-9.11)
 
 - **Owner decision:** suppliers get help to make a Facebook Page before launch; a personal profile is still not accepted. Facebook does not always let a new Page choose a username at once, so a Page can now also be added by its number.

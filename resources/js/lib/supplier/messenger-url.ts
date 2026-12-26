@@ -6,7 +6,7 @@ function parse(value: string) {
   try { return new URL(value) } catch { return null }
 }
 
-/** The Messenger link of a Facebook Page link, or null. Mirrors App\Support\Suppliers\FacebookMessengerUrl; the server decides. */
+/** The Messenger link of a Facebook link, or null. Mirrors App\Support\Suppliers\FacebookMessengerUrl; the server decides. */
 export function messengerUrl(value: string): string | null {
   const url = parse(value)
   if (!url || !HOSTS.includes(url.hostname.toLowerCase().replace(/^www\./, ''))) return null
@@ -22,7 +22,12 @@ export function messengerUrl(value: string): string | null {
 }
 
 /** Why a link cannot be used; the same words as the server's. */
-export const facebookLinkProblem = (value: string) =>
-  /^\/+groups(\/|$)/i.test(parse(value)?.pathname ?? '')
-    ? 'This link is inside a Facebook group. Open your business Page and copy its link instead.'
-    : 'Use the link of your Facebook Page, like facebook.com/yourpage or facebook.com/profile.php?id=12345. Links to a post, photo or shared item do not work.'
+export function facebookLinkProblem(value: string) {
+  const path = parse(value)?.pathname ?? ''
+  if (/^\/+groups(\/|$)/i.test(path)) return 'This link is inside a Facebook group. Open your own Page or profile and copy its link instead.'
+  if (/^\/+share(\/|$)/i.test(path)) return 'This is a share link, so it does not say whose it is. Type @ and your Facebook username instead, or open your Page or profile in Chrome or Safari and copy the address at the top.'
+  return 'Use the link of your Facebook Page or profile, like facebook.com/yourname or facebook.com/profile.php?id=12345. Links to a post, photo or shared item do not work.'
+}
+
+/** "@mypage" and "m.me/mypage" name the same Page as its Facebook link, which is what the profile shows and the server stores. */
+export const pageLink = (value: string) => value.replace(/^(?:@|(?:https?:\/\/)?(?:www\.)?m\.me\/)([A-Za-z0-9.]+)\/?$/i, 'https://www.facebook.com/$1')

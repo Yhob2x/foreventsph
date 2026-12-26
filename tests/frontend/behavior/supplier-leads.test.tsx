@@ -16,7 +16,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/supplier/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/api')>()
-  return { ...actual, getBusiness: vi.fn(async () => (await import('../fixtures/business')).createBusiness()), getEntitlements: vi.fn(async () => (await import('../fixtures/business')).createEntitlements()), getLeads: vi.fn(), getLead: vi.fn(), declineLead: vi.fn(), getPackages: vi.fn(async () => []), saveProposal: vi.fn(), sendProposal: vi.fn(), withdrawProposal: vi.fn() }
+  return { ...actual, getBusiness: vi.fn(async () => (await import('../fixtures/business')).createBusiness({ status: 'published' })), getEntitlements: vi.fn(async () => (await import('../fixtures/business')).createEntitlements()), getLeads: vi.fn(), getLead: vi.fn(), declineLead: vi.fn(), getPackages: vi.fn(async () => []), saveProposal: vi.fn(), sendProposal: vi.fn(), withdrawProposal: vi.fn() }
 })
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
