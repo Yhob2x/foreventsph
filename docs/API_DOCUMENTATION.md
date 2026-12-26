@@ -1124,6 +1124,42 @@ Accounts have tickets; a visitor has one help chat per browser. Both are rows of
 - Retention: `retention:purge` deletes tickets 12 months after the last message; `account:purge-deleted` deletes those of the account; both with files. Export key: `support_tickets`.
 - Tests: `SupportTicketsApiTest`, `HelpChatApiTest`, `SupportTicketMigrationTest`, `EveryRouteOwnershipTest`, `support-tickets.test.tsx`, `support-tickets.pw.ts`.
 
+### 5.29 Content Studio — implemented (WP-9.19)
+
+Social media posts from recorded data. Permission `content-studio.manage`, else `403`. All paths under `/admin/content`. Nothing is posted to a social network from here.
+
+| Method | Path | Body / query | Success | Errors |
+|---|---|---|---|---|
+| GET | `/overview` | — | `counts`, `last_generated_at`, `recent` (8), `attention` (ready or published posts with a business that withdrew), `businesses: { published, agreed }` | — |
+| GET | `/options` | — | kinds of post with their filters and metrics, layouts, sizes, colors, type, caption styles, limits, places | — |
+| GET | `/suppliers` | `type`, `q?`, `id?`, `period?`, `from?`, `to?` | up to 20 businesses that agreed, with public albums or services when the kind needs them | `422` |
+| POST | `/data` | `type`, `filters` | `{ facts, methodology }`, nothing saved | `422`, `422 CONTENT_NOT_ENOUGH_DATA` |
+| GET | `/posts` | `status?` (`all` default, without archived), `category?`, `type?`, `q?`, `from?`, `to?`, `sort?` (`created`, `updated`, `title`), `direction?`, `page?` | `{ data: [Post], meta }`, 20 a page | `422` |
+| POST | `/posts` | `type`, `filters`, `template`, `ratio` | `201 { data: PostDetail }` | as `/data` |
+| GET | `/posts/{post}` | — | `PostDetail` | `404` |
+| PATCH | `/posts/{post}` | `version`, any of `title`, `template`, `ratio`, `design`, `caption`, `caption_style`, `hashtags` | `PostDetail`, status `draft` | `409 CONTENT_STATUS` when approved, `409 CONTENT_CHANGED` for an old version, `422` also for a claim |
+| PUT | `/posts/{post}/data` | `version`, `filters` | new data; texts the admin changed stay | as above |
+| GET | `/posts/{post}/photos` | `q?`, `page?` | public photos that fit the post, 24 a page | — |
+| POST | `/posts/{post}/preview` | `ratio`, `design`, `template?`, `slide?` | JPEG 720 px wide, not saved | `422`, `429` (40 a minute) |
+| POST | `/posts/{post}/caption` | `style`, `headline?`, `subtitle?` | `{ caption, hashtags }`, not saved | `422` |
+| POST | `/posts/{post}/duplicate` | — | `201 PostDetail`, a draft | — |
+| POST | `/posts/{post}/submit`, `/approve`, `/return`, `/reopen`, `/archive`, `/restore` | `version`, `note` (needed for `return` and `reopen`) | `PostDetail` | `409 CONTENT_STATUS`, `409 CONTENT_CHANGED`, `409 CONTENT_UNAVAILABLE`, `422` |
+| POST | `/posts/{post}/schedule` | `version`, `scheduled_for` (`YYYY-MM-DDTHH:mm`, Manila, future) or null | `PostDetail` | as above |
+| POST | `/posts/{post}/publish` | `version`, `published_at` (Manila, after the approval, not in the future), `url?` (facebook.com, fb.com, fb.watch) | `PostDetail` with a new line in `publications` | as above |
+| GET | `/posts/{post}/thumbnail` | — | JPEG | — |
+| GET | `/posts/{post}/images/{ratio}/{slide}` | `format?` (`png`, `jpg`) | the approved picture; with `format` as a download, audited | `404` before approval, `409 CONTENT_UNAVAILABLE`, `409 CONTENT_FILE_CHANGED` |
+| GET | `/templates`, `/templates/{template}/sample` | — | templates; the sample is a JPEG with stand-in words | — |
+| POST | `/templates/{template}/duplicate` | — | `201 { data: Template }` | — |
+| PATCH, DELETE | `/templates/{template}` | `name`, `description`, `palette`, `typography`, `hidden_sections` | `Template`, `204` | `409 TEMPLATE_BUILT_IN` |
+
+**The owner's agreement.** `GET /supplier/businesses/{supplier}/promo-consent` (members) gives `{ agreed, agreed_at, can_change, text }`. `PUT` with `agree` is for the owner only, else `403`. A suspended business can take it back but not give it: `409 SUPPLIER_SUSPENDED`.
+
+- The browser sends choices, never names, places or figures. `facts` and `methodology` are read-only and stored per post.
+- Approving draws every size of the layout as PNG on the private disk under `content-studio/{post}/{approval}/`, with a SHA-256 that is checked on download. File paths and database ids are never sent.
+- Rankings need 5 businesses to compare, 3 with activity and a minimum total (`ContentRankings::MIN_TOTAL`). Inquiry totals below 10 are left out of statistics.
+- Audited: `content.*`, `content_template.*`, `supplier.promo_consent_given`, `supplier.promo_consent_withdrawn`.
+- Tests: `ContentStudioApiTest`, `ContentStudioMigrationTest`, `content-studio.test.tsx`, `content-studio.pw.ts`.
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.

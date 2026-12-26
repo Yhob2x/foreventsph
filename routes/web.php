@@ -170,6 +170,12 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/search', 'admin/search')->name('admin.search');
     Route::inertia('/search-words', 'admin/search-words')->name('admin.search-words');
     Route::inertia('/promo-templates', 'admin/promo-templates')->name('admin.promo-templates');
+    Route::inertia('/content', 'admin/content')->name('admin.content');
+    Route::inertia('/content/new', 'admin/content-new')->name('admin.content.new');
+    Route::inertia('/content/library', 'admin/content-library')->name('admin.content.library');
+    Route::inertia('/content/templates', 'admin/content-templates')->name('admin.content.templates');
+    Route::get('/content/posts/{ulid}', fn (string $ulid) => inertia('admin/content-post', ['id' => $ulid]))
+        ->where('ulid', '[0-9A-Za-z]{26}')->name('admin.content.post');
     Route::inertia('/plans', 'admin/plans')->middleware('role.page:super_admin,/admin')->name('admin.plans');
     Route::inertia('/payments', 'admin/payments')->name('admin.payments');
     Route::inertia('/featured', 'admin/featured')->name('admin.featured');

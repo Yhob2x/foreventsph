@@ -30,6 +30,7 @@ const SECTIONS = [
   { to: '/admin/rankings', title: 'Rankings review', text: 'Unusual activity, and businesses left out of the rankings.' },
   { to: '/admin/messages', title: 'Message suppliers', text: 'Email a notice to all suppliers, a category, an area or one supplier.' },
   { to: '/admin/guides', title: 'Guides', text: 'Write and publish help for planning an event.' },
+  { to: '/admin/content', title: 'Content Studio', text: 'Social media posts made from recorded data.' },
   { to: '/admin/promo-templates', title: 'Promo templates', text: 'The designs suppliers start from in Promo Studio.' },
   { to: '/admin/payments', title: 'Payments and subscriptions', text: 'Past payments, refunds and current plans of businesses.' },
   { to: '/admin/plans', title: 'Plans', text: 'Prices, limits and payment instructions.' },

@@ -18,6 +18,7 @@ const STATUS_TONE: Record<string, Tone> = {
   open: 'info', matching: 'info',
   // Support tickets (WP-9.18).
   new: 'info', in_progress: 'info', waiting_for_customer: 'neutral', waiting_for_admin: 'warning', resolved: 'success', high: 'warning', urgent: 'danger',
+  scheduled: 'info',
 }
 
 /** Text first, color second: the word carries the meaning (WCAG 1.4.1). */

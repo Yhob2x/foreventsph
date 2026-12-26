@@ -24,6 +24,9 @@ const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unkno
   [/^\/account\/support\/new$/, 'account-support-new', () => ({})],
   [/^\/account\/support\/([0-9A-Za-z]{26})$/, 'account-support-ticket', (m) => ({ id: m[1] })],
   [/^\/admin\/support\/([0-9A-Za-z]{26})$/, 'admin/support-ticket', (m) => ({ id: m[1] })],
+  [/^\/admin\/content$/, 'admin/content', () => ({})],
+  [/^\/admin\/content\/(new|library|templates)$/, 'admin/content-', () => ({})],
+  [/^\/admin\/content\/posts\/([0-9A-Za-z]{26})$/, 'admin/content-post', (m) => ({ id: m[1] })],
   [/^\/account\/notifications$/, 'account-notifications', () => ({})],
   [/^\/account\/event-requests$/, 'account-event-requests', () => ({ contactConsent: CONTACT_CONSENT })],
   [/^\/account\/proposals\/([0-9A-Za-z]{26})$/, 'account-proposal', (m) => ({ id: m[1], contactConsent: CONTACT_CONSENT })],
@@ -58,8 +61,8 @@ function resolveUrl(url: string): TestPage {
   const { pathname } = new URL(url, window.location.origin)
   for (const [pattern, component, props] of ROUTES) {
     const match = pathname.match(pattern)
-    // A component ending in '' or '/' takes its name from the URL's first captured segment.
-    if (match) return { component: component === '' || component.endsWith('/') ? `${component}${match[1]}` : component, url, props: props(match) }
+    // A component ending in '', '/' or '-' takes its name from the URL's first captured segment.
+    if (match) return { component: component === '' || /[/-]$/.test(component) ? `${component}${match[1]}` : component, url, props: props(match) }
   }
   return { component: 'not-found', url, props: {} }
 }

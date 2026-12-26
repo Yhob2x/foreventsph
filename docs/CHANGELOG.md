@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Content Studio: social media posts from recorded data (WP-9.19)
+
+- **Owner request:** an admin area that makes posts for the foreventsPh Facebook page. Run `php artisan migrate` (back up the database first) and `npm run build`. Design notes: `docs/superpowers/specs/2026-12-27-content-studio-design.md`.
+- **Admin, Promote, Content Studio:** choose one of 39 kinds of post, the data and a template; edit texts, colors, type, photos and their crop; review and approve; download PNG or JPG in 1080 x 1080, 1080 x 1350, 1200 x 630 and 1080 x 1920, or a carousel of square slides; copy the caption, hashtags and link; record when and where it was posted.
+- **Real data only.** Rankings and figures are read on the server. The browser sends choices, never names or numbers. With too little data the studio says what is missing and makes nothing. Every post keeps its data, how it was counted, the period, the rules and the tie-breaking.
+- **What was counted is printed on the picture** and cannot be edited. Words like "best", "most trusted" and "guaranteed" are refused, because views and inquiries do not prove quality. Views and inquiries of one business are never shown on a picture.
+- **Businesses must agree first.** Owners find a new choice under Recognition, "foreventsPh posts". It is off until they turn it on. Without it a business is not named or shown. When a business withdraws or is suspended, its posts cannot be approved, downloaded or newly published, and the overview lists them. The wording is a draft until legal review (OD-11).
+- **Approval freezes a post:** the picture files, texts and data are stored as they were. A change needs a new approval; a published post can only be copied.
+- **Nothing is posted to Facebook automatically.** A planned date is a note for the team. The publication log has room for a Meta connection later, which needs owner approval.
+- Ten built-in templates that cannot be changed; admins copy them and change the copy.
+- **New permission `content-studio.manage`** for admin and super admin, given by the migration. Every step is in the audit log.
+- Photos on all share and promo cards are drawn one pixel larger, which removes a thin white line at their edge.
+
 ## 2026-12-27 - Customer support: tickets with replies both ways (WP-9.18)
 
 - **Owner request:** a support center for customers and suppliers, and a support module for admins. Run `php artisan migrate` (back up the database first) and `npm run build`.

@@ -276,6 +276,7 @@ Blueprint §13 names the policies Supplier, PortfolioItem, Package, Inquiry, Eve
 | `inquiries.moderate` | admin | Read inquiries for moderation, spam flag |
 | `event-requests.moderate` | admin | Monitor requests, `rejected_spam`, re-match, lead invalidation |
 | `users.manage` | admin | View/suspend/reinstate users |
+| `content-studio.manage` | admin | Make, review, approve, download and record social media posts, and manage their templates (WP-9.19) |
 | `support.manage` | admin | Read and answer support tickets, write internal notes, assign, resolve and close (WP-9.18) |
 | `privacy-requests.manage` | admin | Data-subject requests |
 | `analytics.platform` | admin | Platform KPIs |

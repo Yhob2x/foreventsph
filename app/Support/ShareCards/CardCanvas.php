@@ -103,17 +103,20 @@ final class CardCanvas
      * where faces and centrepieces usually are.
      *
      * @param  list<array{float, float}>  $shape
+     * @param  array{float, float}  $focus  which part stays when cropped: 0 is the left or top edge, 1 the right or bottom
+     * @param  float  $zoom  1 shows as much of the photo as fits
      */
-    public function photo(GdImage $photo, array $shape, float $x, float $y, float $w, float $h): void
+    public function photo(GdImage $photo, array $shape, float $x, float $y, float $w, float $h, array $focus = [0.5, 0.38], float $zoom = 1): void
     {
         [$sw, $sh] = [imagesx($photo), imagesy($photo)];
-        $scale = max($w / $sw, $h / $sh);
+        $scale = max($w / $sw, $h / $sh) * $zoom;
         [$cw, $ch] = [$w / $scale, $h / $scale];
+        // One pixel larger than the shape: a polygon includes its far edge, which would show white.
         $tile = imagecreatetruecolor(imagesx($this->image), imagesy($this->image));
         // White behind it, so a transparent logo does not turn black.
         imagefilledrectangle($tile, 0, 0, imagesx($tile), imagesy($tile), imagecolorallocate($tile, 255, 255, 255));
-        imagecopyresampled($tile, $photo, $this->px($x), $this->px($y), (int) round(($sw - $cw) / 2), (int) round(($sh - $ch) * 0.38),
-            $this->px($w), $this->px($h), (int) round($cw), (int) round($ch));
+        imagecopyresampled($tile, $photo, $this->px($x), $this->px($y), (int) round(($sw - $cw) * $focus[0]), (int) round(($sh - $ch) * $focus[1]),
+            $this->px($w) + 1, $this->px($h) + 1, (int) round($cw), (int) round($ch));
         imagesettile($this->image, $tile);
         imagefilledpolygon($this->image, $this->flatten($shape), IMG_COLOR_TILED);
     }

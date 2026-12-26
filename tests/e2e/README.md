@@ -23,4 +23,5 @@ Run from the repository root: `npm run build` (skip it while `npm run dev` runs)
 - `growth.pw.ts` covers E2E-27 (WP-5.2, WP-5.4, WP-5.5): a guide from draft to public and deleted again, a service in a town, the market report and the gate for another town. It opens no town.
 - `help-chat.pw.ts` covers E2E-28 (WP-9.15): a visitor asks through Help, an admin answers, the visitor reads it in the same browser.
 - `support-tickets.pw.ts` covers E2E-29 (WP-9.18): a customer's ticket with a file, an admin's note and answer, a reply, resolved and opened again. `SUPPORT_SHOTS=<folder>` also saves screenshots.
+- `content-studio.pw.ts` covers E2E-30 (WP-9.19): an owner agrees to be shown, an admin makes a ranking from recorded views, edits, approves, downloads and records it. `CONTENT_SHOTS=<folder>` also saves screenshots.
 - Add new flows to the existing spec files (`<flow>.pw.ts`); do not add one script per work package.

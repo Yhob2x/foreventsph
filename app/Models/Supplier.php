@@ -92,6 +92,7 @@ class Supplier extends Model
             'min_package_price' => 'decimal:2',
             'last_activity_at' => 'datetime',
             'rankings_excluded_at' => 'datetime',
+            'promo_consent_at' => 'datetime',
         ];
     }
 
@@ -109,6 +110,12 @@ class Supplier extends Model
             ->whereNotNull('facebook_url') // Messenger inquiry channel (owner decision 2026-12-20)
             ->whereHas('categories', fn (Builder $q) => $q->where('supplier_categories.is_active', true))
             ->whereHas('serviceAreas', fn (Builder $q) => $q->where('locations.is_active', true));
+    }
+
+    /** May be named and shown in foreventsPh's own social media posts (WP-9.19): public now, and its owner agreed. */
+    public function scopePromotable(Builder $query): void
+    {
+        $query->publiclyEligible()->whereNotNull('suppliers.promo_consent_at');
     }
 
     /** While suspended, members keep reading inquiries and leads, but not who the customers are or how to reach them. */

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { useQuery } from '@tanstack/react-query'
 import { ActivityCard } from '@/components/supplier/activity-card'
+import { PromoConsentCard } from '@/components/supplier/promo-consent-card'
 import { RankingsCard } from '@/components/supplier/rankings-card'
 import { BadgesSection, LevelSection } from '@/components/supplier/recognition-section'
 import { SkeletonPanel } from '@/components/skeletons'
@@ -47,6 +48,7 @@ export function SupplierRecognitionPage() {
       <BadgesSection businessId={business.id} slug={business.slug} />
       <ActivityCard businessId={business.id} />
       <YourShares businessId={business.id} slug={business.slug} />
+      <PromoConsentCard businessId={business.id} />
     </div>
   )
 }

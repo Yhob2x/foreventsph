@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\Admin\AuditLogController as AdminAuditLogController
 use App\Http\Controllers\Api\Admin\CategoryAttributeController as AdminCategoryAttributeController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\ContentReportController as AdminContentReportController;
+use App\Http\Controllers\Api\Admin\ContentStudioController as AdminContentStudioController;
+use App\Http\Controllers\Api\Admin\ContentTemplateController as AdminContentTemplateController;
 use App\Http\Controllers\Api\Admin\EditorialPickController as AdminEditorialPickController;
 use App\Http\Controllers\Api\Admin\EventGuideController as AdminEventGuideController;
 use App\Http\Controllers\Api\Admin\EventPlanAnalyticsController as AdminEventPlanAnalyticsController;
@@ -13,6 +15,7 @@ use App\Http\Controllers\Api\Admin\EventPlanTemplateController as AdminEventPlan
 use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestController;
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\FeaturedPlacementController as AdminFeaturedPlacementController;
+use App\Http\Controllers\Api\Admin\GeneratedContentController as AdminGeneratedContentController;
 use App\Http\Controllers\Api\Admin\KpiController as AdminKpiController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\MarketReportController as AdminMarketReportController;
@@ -81,6 +84,7 @@ use App\Http\Controllers\Api\Supplier\PackageController;
 use App\Http\Controllers\Api\Supplier\PointsController;
 use App\Http\Controllers\Api\Supplier\PortfolioAlbumController;
 use App\Http\Controllers\Api\Supplier\PortfolioController;
+use App\Http\Controllers\Api\Supplier\PromoConsentController;
 use App\Http\Controllers\Api\Supplier\PromoDesignController;
 use App\Http\Controllers\Api\Supplier\PromoTemplateController;
 use App\Http\Controllers\Api\Supplier\ProposalController;
@@ -298,6 +302,9 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/stats.csv', [StatsController::class, 'csv'])->name('stats.csv');
                 // Level and badges (recognition audit R-1).
                 Route::get('/{supplier:ulid}/recognition', RecognitionController::class)->name('recognition');
+                // Agreement to be shown in foreventsPh's own posts (WP-9.19), owner only.
+                Route::get('/{supplier:ulid}/promo-consent', [PromoConsentController::class, 'show'])->name('promo-consent.show');
+                Route::put('/{supplier:ulid}/promo-consent', [PromoConsentController::class, 'update'])->name('promo-consent.update');
                 // Private points and weekly streak (owner decision 2026-12-24).
                 Route::get('/{supplier:ulid}/points', PointsController::class)->name('points');
                 // Public ranks this business holds now (owner request 2026-12-24).
@@ -601,6 +608,42 @@ Route::prefix('v1')
                 Route::post('/collections', [AdminPromoCollectionController::class, 'store'])->name('collections.store');
                 Route::patch('/collections/{collection:ulid}', [AdminPromoCollectionController::class, 'update'])->name('collections.update');
                 Route::delete('/collections/{collection:ulid}', [AdminPromoCollectionController::class, 'destroy'])->name('collections.destroy');
+            });
+
+        // Content Studio (WP-9.19): social media posts from recorded data. Pictures are on the private disk; nothing is posted from here.
+        Route::prefix('admin/content')->name('admin.content.')
+            ->middleware(['auth:sanctum', 'active', 'can:content-studio.manage'])
+            ->group(function () {
+                Route::get('/overview', [AdminContentStudioController::class, 'overview'])->name('overview');
+                Route::get('/options', [AdminContentStudioController::class, 'options'])->name('options');
+                Route::get('/suppliers', [AdminContentStudioController::class, 'suppliers'])->name('suppliers');
+                Route::post('/data', [AdminContentStudioController::class, 'data'])->name('data');
+                Route::get('/templates', [AdminContentTemplateController::class, 'index'])->name('templates.index');
+                Route::get('/templates/{template:ulid}/sample', [AdminContentTemplateController::class, 'sample'])->middleware('throttle:promo-images')->name('templates.sample');
+                Route::post('/templates/{template:ulid}/duplicate', [AdminContentTemplateController::class, 'duplicate'])->name('templates.duplicate');
+                Route::patch('/templates/{template:ulid}', [AdminContentTemplateController::class, 'update'])->name('templates.update');
+                Route::delete('/templates/{template:ulid}', [AdminContentTemplateController::class, 'destroy'])->name('templates.destroy');
+                Route::get('/posts', [AdminGeneratedContentController::class, 'index'])->name('posts.index');
+                Route::post('/posts', [AdminGeneratedContentController::class, 'store'])->name('posts.store');
+                Route::prefix('/posts/{content:ulid}')->name('posts.')->group(function () {
+                    Route::get('/', [AdminGeneratedContentController::class, 'show'])->name('show');
+                    Route::patch('/', [AdminGeneratedContentController::class, 'update'])->name('update');
+                    Route::put('/data', [AdminGeneratedContentController::class, 'refresh'])->name('refresh');
+                    Route::get('/photos', [AdminContentStudioController::class, 'photos'])->name('photos');
+                    Route::get('/thumbnail', [AdminGeneratedContentController::class, 'thumbnail'])->middleware('throttle:promo-images')->name('thumbnail');
+                    Route::get('/images/{ratio}/{slide}', [AdminGeneratedContentController::class, 'image'])->middleware('throttle:promo-images')->name('image');
+                    Route::post('/preview', [AdminGeneratedContentController::class, 'preview'])->middleware('throttle:promo-renders')->name('preview');
+                    Route::post('/caption', [AdminGeneratedContentController::class, 'caption'])->name('caption');
+                    Route::post('/duplicate', [AdminGeneratedContentController::class, 'duplicate'])->name('duplicate');
+                    Route::post('/submit', [AdminGeneratedContentController::class, 'submit'])->name('submit');
+                    Route::post('/return', [AdminGeneratedContentController::class, 'return'])->name('return');
+                    Route::post('/approve', [AdminGeneratedContentController::class, 'approve'])->middleware('throttle:promo-renders')->name('approve');
+                    Route::post('/reopen', [AdminGeneratedContentController::class, 'reopen'])->name('reopen');
+                    Route::post('/schedule', [AdminGeneratedContentController::class, 'schedule'])->name('schedule');
+                    Route::post('/publish', [AdminGeneratedContentController::class, 'publish'])->name('publish');
+                    Route::post('/archive', [AdminGeneratedContentController::class, 'archive'])->name('archive');
+                    Route::post('/restore', [AdminGeneratedContentController::class, 'restore'])->name('restore');
+                });
             });
 
         // User accounts (M33).

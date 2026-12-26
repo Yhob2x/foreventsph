@@ -20,6 +20,8 @@ class ConsentTextSeeder extends Seeder
         'event_request.open_to_applications' => 'Also let other verified suppliers apply. foreventsPh shows my event details to suppliers who offer the services I need, but not my name, my contact details or my notes. A verified supplier who applies also sees my notes.',
         // WP-3.4: shown when a customer accepts a proposal or chooses "Share my contact" (BR-171).
         'proposal.share_contact_with_supplier' => 'I agree that foreventsPh will share my name, email address and mobile number from my foreventsPh account with {supplier_name} so they can contact me about this event. Only {supplier_name} will see them.',
+        // WP-9.19: an extra choice of the business owner, off by default.
+        'supplier.promotional_use' => 'I agree that foreventsPh may show my business in its own social media posts, with my public business name, logo, category, town, profile text, services and public portfolio photos, and may name my business in rankings it posts. I have permission to let these photos be used this way. I can turn this off at any time; foreventsPh then stops using my business in new posts.',
         'account.terms_privacy' => 'I have read and agree to the foreventsPh Terms of Use and Privacy Notice.',
     ];
 

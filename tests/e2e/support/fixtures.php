@@ -32,6 +32,7 @@ use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 $root = dirname(__DIR__, 3);
@@ -210,6 +211,13 @@ SubscriptionPlan::where('code', 'pro')->update(['is_public' => true]);
 PlatformSetting::query()->updateOrCreate(['setting_key' => 'payment_instructions'], ['value' => 'Test only: send to GCash 0000 000 0000 (not a real account).', 'value_type' => 'string']);
 // Weeks open with one listed business here, so the test needs no eight sample businesses (E2E-26).
 PlatformSetting::query()->updateOrCreate(['setting_key' => FeaturedWeekService::MIN_BUSINESSES_KEY], ['value' => '1', 'value_type' => 'integer']);
+
+// E2E-30: the published businesses agreed to be shown in posts, except the trial ones, whose owners do it in the test.
+// Their views are 40 days old, so the public rankings of the last 30 days stay as the other tests expect.
+Supplier::query()->publiclyEligible()->where('slug', 'not like', 'trial-%')->update(['promo_consent_at' => now()]);
+foreach (Supplier::query()->promotable()->orderBy('id')->pluck('id') as $i => $id) {
+    DB::table('supplier_daily_stats')->insert(['supplier_id' => $id, 'stat_date' => LocalDate::now()->subDays(40)->toDateString(), 'profile_views' => 40 - $i, 'created_at' => now(), 'updated_at' => now()]);
+}
 
 // A signed-in session per role, stored like a real sign-in, and its cookie as the browser would hold it.
 $cookie = config('session.cookie');

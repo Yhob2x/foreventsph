@@ -33,10 +33,10 @@ class ReferenceSeedTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(['admin', 'customer', 'super_admin', 'supplier'], Role::orderBy('name')->pluck('name')->all());
-        $this->assertSame(21, Permission::count());
+        $this->assertSame(22, Permission::count());
         $this->assertSame(13, SupplierCategory::count());
         $this->assertSame(8, EventType::count());
-        $this->assertSame(5, ConsentText::count());
+        $this->assertSame(6, ConsentText::count());
         $this->assertSame(9, PlatformSetting::count());
         $this->assertSame(10, SubscriptionFeature::count());
 

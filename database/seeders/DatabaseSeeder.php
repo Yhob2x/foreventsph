@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             PlatformSettingSeeder::class,
             SubscriptionCatalogueSeeder::class,
             PromoTemplateSeeder::class,
+            ContentTemplateSeeder::class,
         ]);
     }
 }

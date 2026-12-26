@@ -200,6 +200,7 @@ class EveryRouteOwnershipTest extends TestCase
             'share-contact' => ['consent' => true, 'supplier' => 'their-studio'], 'proposals.accept' => ['consent' => true], 'messages.store' => ['body' => 'Hello'],
             'businesses.update' => ['description' => 'Taken over'], 'businesses.destroy' => ['confirm_name' => 'Their Studio'], 'decisions.review' => ['message' => 'Please look at this again.'],
             'businesses.categories' => ['categories' => ['photography']], 'service-areas' => ['service_areas' => ['kabankalan-city']], 'businesses.event-types' => ['event_types' => ['wedding']],
+            'promo-consent.update' => ['agree' => true],
             'attributes.update' => ['category' => 'photography', 'values' => []],
             'billing.checkout' => ['plan_code' => 'pro', 'billing_interval' => 'monthly', 'method' => 'gcash_manual', 'payer_reference' => 'REF-123456', 'idempotency_key' => (string) Str::uuid()],
             'featured-weeks' => $week = ['category' => 'photography', 'location' => 'kabankalan-city', 'starts_on' => '2027-01-11', 'method' => 'gcash_manual', 'payer_reference' => 'REF-WEEK-1', 'idempotency_key' => (string) Str::uuid()],

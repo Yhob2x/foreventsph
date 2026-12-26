@@ -19,7 +19,7 @@ class RoleSeeder extends Seeder
         'admin.access', 'suppliers.verify', 'suppliers.moderate', 'taxonomy.manage', 'reports.manage',
         'inquiries.moderate', 'event-requests.moderate', 'users.manage', 'privacy-requests.manage',
         'analytics.platform', 'payments.manage', 'featured.manage', 'reviews.moderate',
-        'audit-logs.view', 'data.export', 'promo-templates.manage', 'support.manage',
+        'audit-logs.view', 'data.export', 'promo-templates.manage', 'support.manage', 'content-studio.manage',
     ];
 
     /** Plan prices, refunds and plans given by hand need a super admin (BR-237). */
