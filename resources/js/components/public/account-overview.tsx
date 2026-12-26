@@ -116,6 +116,9 @@ export function AccountOverview({ me }: { me: Me }) {
             </li>
           ))}
         </ul>
+        {!me.roles.includes('supplier') && (
+          <p className="mt-4 text-sm text-muted-foreground">Do you offer event services? <Link href="/supplier/register" className="inline-flex min-h-11 items-center font-semibold text-brand-strong underline">List your business for free</Link></p>
+        )}
       </section>
     </div>
   )

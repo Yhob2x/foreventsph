@@ -12,6 +12,7 @@ import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { SubmitButton } from '@/components/auth/submit-button'
 import { TermsCheckbox } from '@/components/auth/terms-checkbox'
 import { WelcomeCard } from '@/components/auth/welcome-card'
+import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError } from '@/lib/api'
 import { googleSignIn, type GoogleSignInInput } from '@/lib/auth/api'
@@ -27,6 +28,7 @@ export function SupplierLoginPage() {
   // Two addresses, one page: "List your business" links to /supplier/register, which first says what it is.
   const joining = usePageUrl().pathname === '/supplier/register'
   usePageTitle(joining ? 'List your business' : 'Supplier sign in')
+  const { data: me } = useMe()
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<ApiError | null>(null)
@@ -104,7 +106,7 @@ export function SupplierLoginPage() {
           <>
             <ListWithTitle title="What you get" items={['A profile with your photos, services and prices', 'A Verified badge, once we have checked proof that your business is real', 'A link and a picture to share with your customers']} />
             <ListWithTitle title="Have these ready" items={['The link of your Facebook Page or personal profile', 'At least 3 photos of your own work', 'Your services or packages, with a starting price']} />
-            <p className="text-sm text-muted-foreground">An admin checks your profile before customers can see it. Already have an account? Use the same button.</p>
+            <p className="text-sm text-muted-foreground">An admin checks your profile before customers can see it. {me?.roles.includes('customer') && !me.roles.includes('supplier') ? <>You are signed in as <span className="font-semibold break-words text-foreground">{me.email}</span>. Choose the same Google account below: your plans, saved work and inquiries stay, and your business is added to it.</> : 'Already have an account? Use the same button.'}</p>
           </>
         )}
         <SignInAlert error={formError} />

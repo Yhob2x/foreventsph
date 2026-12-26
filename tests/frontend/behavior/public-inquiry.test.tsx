@@ -228,6 +228,68 @@ describe('public supplier inquiry handoff',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Cancel'}))
   expect(close).toHaveBeenCalledOnce()
  })
+
+ it('fills in what the picked offer says, never the date or guests, and keeps an own message',async()=>{
+  const user=userEvent.setup()
+  const own={...supplier,slug:'prefill-supplier',event_types:[{slug:'debut',name:'Debut'},{slug:'wedding',name:'Wedding'}],
+   packages:[{name:'Whole wedding',full_event:'Wedding',price_type:'fixed',price_from:'50000.00',price_to:null,inclusions:[]}]} as unknown as PublicSupplier
+  const first=render(<SupplierInquiryDialog supplier={own} interest="package:Whole wedding" onClose={vi.fn()}/>)
+  expect(screen.getByLabelText('Service or package (optional)')).toHaveValue('package:Whole wedding')
+  expect(screen.getByLabelText('Event type')).toHaveValue('wedding')
+  expect(screen.getByLabelText('Event location')).toHaveValue('kabankalan-city')
+  const message=screen.getByLabelText('Message (optional)')
+  expect((message as HTMLTextAreaElement).value).toContain('which suppliers will do my event')
+  for(const label of ['Event date','Estimated guests']) expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe('')
+  await user.clear(message)
+  await user.type(message,'My own words')
+  first.unmount()
+  const second=render(<SupplierInquiryDialog supplier={own} interest="service:Wedding photography" onClose={vi.fn()}/>)
+  expect(screen.getByLabelText('Message (optional)')).toHaveValue('My own words')
+  second.unmount()
+  // The general Message button knows no offer, so it fills in nothing.
+  render(<SupplierInquiryDialog supplier={{...own,slug:'prefill-none'}} onClose={vi.fn()}/>)
+  expect(screen.getByLabelText('Message (optional)')).toHaveValue('')
+  expect(screen.getByLabelText('Event location')).toHaveValue('')
+ })
+ it('offers budgets made from the listed price, and a lower one only on purpose',async()=>{
+  const user=userEvent.setup()
+  const own={...supplier,slug:'budget-supplier',packages:[
+   {name:'Range',price_type:'range',price_from:'100000.00',price_to:'150000.00',price_basis:'per event',inclusions:[]},
+   {name:'Fixed',price_type:'fixed',price_from:'50000.00',price_to:null,inclusions:[]},
+   {name:'Menu',price_type:'fixed',price_from:'450.00',price_to:null,price_basis:'per head',inclusions:[]},
+  ]} as unknown as PublicSupplier
+  render(<SupplierInquiryDialog supplier={own} interest="package:Range" onClose={vi.fn()}/>)
+  const budget=screen.getByLabelText(/^Your budget/)
+  expect(budget).toHaveValue('')
+  expect([...(budget as HTMLSelectElement).options].map((option)=>option.text)).toEqual(['Not sure yet','₱100,000 (starting price)','₱125,000','₱150,000 (highest price)','Less than ₱100,000'])
+  expect(screen.queryByLabelText(/amount/)).toBeNull()
+
+  // A fixed price is filled in; a price per head is no budget, so there the box stays free.
+  const offer=screen.getByLabelText('Service or package (optional)')
+  await user.selectOptions(offer,'package:Fixed')
+  expect(screen.getByLabelText(/^Your budget/)).toHaveValue('50000')
+  await user.selectOptions(offer,'package:Menu')
+  expect(screen.getByLabelText('Estimated budget (PHP)')).toHaveValue(null)
+
+  await user.selectOptions(offer,'package:Range')
+  await user.type(screen.getByLabelText('Your name *'),'Jamie')
+  await user.type(screen.getByLabelText('Mobile number'),'09171234567')
+  await user.click(screen.getByRole('checkbox'))
+  await user.selectOptions(screen.getByLabelText(/^Your budget/),'125000')
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
+  await waitFor(()=>expect(submitPublicInquiry).toHaveBeenLastCalledWith('budget-supplier',expect.objectContaining({interest:'Range',budget:125000})))
+ })
+ it('sends a lower budget the customer chose to give',async()=>{
+  const user=userEvent.setup()
+  render(<SupplierInquiryDialog supplier={{...supplier,slug:'budget-lower'}} interest="package:Full-day package" onClose={vi.fn()}/>)
+  await user.type(screen.getByLabelText('Your name *'),'Jamie')
+  await user.type(screen.getByLabelText('Mobile number'),'09171234567')
+  await user.click(screen.getByRole('checkbox'))
+  await user.selectOptions(screen.getByLabelText(/^Your budget/),'lower')
+  await user.type(screen.getByLabelText(/^Your amount/),'40000')
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
+  await waitFor(()=>expect(submitPublicInquiry).toHaveBeenLastCalledWith('budget-lower',expect.objectContaining({budget:40000})))
+ })
  it('is a modal dialog: focus starts inside, Tab stays inside, Escape closes',async()=>{
   const user=userEvent.setup()
   const close=vi.fn()

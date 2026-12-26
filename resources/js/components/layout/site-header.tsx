@@ -284,6 +284,8 @@ function CustomerAccount({ name }: { name: string }) {
       <Link href="/account#settings" className={menuItem}>Account settings</Link>
       <HelpButton className={menuItem} />
       <Link href="/about" className={`${menuItem} lg:hidden`}>About foreventsPh</Link>
+      <hr className="my-2 border-border" />
+      <Link href="/supplier/register" className={menuItem}>List your business</Link>
     </AccountMenu>
     </>
   )

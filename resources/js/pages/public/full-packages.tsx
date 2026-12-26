@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
-import { SkeletonPlans } from '@/components/event-plans/published-plan-card'
+import { planGridClass, SkeletonPlans } from '@/components/event-plans/published-plan-card'
 import { fieldClass, labelClass } from '@/components/planner/event-form'
 import { FullPackageCard } from '@/components/public/full-package-card'
 import { Updating } from '@/components/skeletons'
@@ -15,8 +15,6 @@ import { isFirstLoad } from '@/lib/keep-previous'
 import { fullPackagesKey, listFullPackages, type FullPackageFilters } from '@/lib/public/full-packages'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { cn } from '@/lib/utils'
-
-const gridClass = 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3'
 
 /** Filters from the address. A value the API would refuse is ignored, so a bad link never breaks the page. */
 function filtersFrom(params: URLSearchParams): FullPackageFilters {
@@ -111,7 +109,7 @@ export function FullPackagesPage() {
       </div>
 
       <div className="mt-4">
-        {isFirstLoad(query) && !query.isError && <SkeletonPlans count={6} label="Loading packages…" className={gridClass} />}
+        {isFirstLoad(query) && !query.isError && <SkeletonPlans label="Loading packages…" />}
         {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
         {!query.isPlaceholderData && query.data?.data.length === 0 && (
           <div className="rounded-xl bg-muted px-6 py-12 text-center">
@@ -131,8 +129,7 @@ export function FullPackagesPage() {
         )}
         {query.data && query.data.data.length > 0 && (
           <Updating busy={query.isPlaceholderData}>
-            {/* One package alone in a grid of three looks lost, so it gets one wide card. */}
-            <ul className={total === 1 ? 'max-w-5xl' : gridClass}>{query.data.data.map((item) => <li key={item.id} className="min-w-0"><FullPackageCard item={item} wide={total === 1} /></li>)}</ul>
+            <ul className={planGridClass}>{query.data.data.map((item) => <li key={item.id} className="min-w-0"><FullPackageCard item={item} /></li>)}</ul>
             {lastPage > 1 && (
               <nav aria-label="Package pages" className="mt-10 flex items-center justify-between gap-4">
                 <Button type="button" variant="outline" className="h-11" disabled={page <= 1} onClick={() => goTo(page - 1)}>Previous</Button>

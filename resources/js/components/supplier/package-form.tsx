@@ -300,6 +300,7 @@ export function PackageForm({ business, services, item, onSaved, onClose }: {
                 </div>
                 {albums.isError && <FormAlert error={toApiError(albums.error)} onRetry={() => void albums.refetch()} />}
                 {albums.data?.length === 0 && <p className="text-sm">You have no albums yet. Make one under Manage photos first: customers see its photos, and its suppliers take part in this package.</p>}
+                {!album && !!albums.data?.length && <p className="text-sm text-muted-foreground">Choose the album to add the other suppliers of this package.</p>}
                 {album && (
                   <section aria-labelledby="package-team" className="grid gap-3 rounded-lg border border-border p-3">
                     <div>

@@ -55,17 +55,11 @@ beforeEach(() => {
 
 describe('Full packages page', () => {
   it('shows who organizes, the one price, and opens the package on the profile', async () => {
-    list.mockResolvedValue(page([fullPackage(), fullPackage({ id: 'other', name: 'Another one' })]))
     renderRoute('/full-packages')
     const link = await screen.findByRole('link', { name: 'Complete garden wedding' })
     expect(link).toHaveAttribute('href', `/suppliers/grand-day?tab=services&package=${PACKAGE_ID}`)
     const card = link.closest('article')!
     for (const text of ['₱180,000', 'By Grand Day Events', 'For up to 150 guests', 'and 1 more', 'Event in the photo made with Rosal Flowers']) expect(within(card).getByText(text)).toBeInTheDocument()
-  })
-  it('gives a package that is alone a wide card with more of what is included', async () => {
-    renderRoute('/full-packages')
-    expect(await screen.findByText('Photos')).toBeInTheDocument() // the fourth item
-    expect(screen.queryByText('and 1 more')).not.toBeInTheDocument()
   })
   it('keeps the filters in the address and ignores ones the API would refuse', async () => {
     const { router } = renderRoute('/full-packages?guests=0&page=2')

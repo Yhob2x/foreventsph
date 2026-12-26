@@ -216,6 +216,13 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     expect(await screen.findByRole('dialog', { name: 'Packages and services' })).toBeInTheDocument()
   })
 
+  it('About shows contact links as short addresses that keep the full link', async () => {
+    vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({ slug: 'bloom-studio', name: 'Bloom Studio', contact: { facebook: 'https://www.facebook.com/bloom.test/' } }))
+    renderRoute('/suppliers/bloom-studio?tab=about')
+    const contact = (await screen.findByRole('heading', { name: 'Contact information' })).parentElement!
+    expect(within(contact).getByRole('link', { name: 'facebook.com/bloom.test' })).toHaveAttribute('href', 'https://www.facebook.com/bloom.test/')
+  })
+
   it('shows the lowest service price when there is no package', async () => {
     vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({
       slug: 'bloom-studio', name: 'Bloom Studio', services: [{ name: 'Full day', price_from: '15000' }, { name: 'Half day', price_from: '8000' }],

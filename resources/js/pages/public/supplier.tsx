@@ -49,6 +49,8 @@ const PRICING_ROWS = 4
 
 /** Phones: three small tiles in one row, so the work starts on the first screen. From lg: full-width pills in the side column. */
 const ACTION = 'max-lg:h-16 max-lg:min-w-0 max-lg:flex-1 max-lg:flex-col max-lg:gap-1 max-lg:rounded-lg max-lg:px-1 max-lg:text-xs lg:w-full'
+/** A web address as people say it. */
+const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
 const saveFailed = (note: string) => { if (note) toast(note, { tone: 'error' }) }
 
 const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : null
@@ -337,7 +339,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       {web && (
         <InfoRow className={className} icon={<GlobeIcon />}>
           <a href={web} target="_blank" rel="noreferrer" className="text-brand-strong hover:underline">
-            {web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
+            {shortUrl(web)}
           </a>
         </InfoRow>
       )}
@@ -424,11 +426,13 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       {/* Phones: one row that opens the same dialog. The full box would push the work off the first screens. */}
       {hasOffers && <button type="button" onClick={() => setOffers({ focus: null })} className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-lg border border-border px-4 py-2 text-left text-sm transition-colors duration-150 hover:bg-muted lg:hidden">
         <TagIcon aria-hidden="true" className="size-5 shrink-0 text-brand-strong" />
-        <span className="min-w-0 flex-1 font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages and services'}</span>
-        <span className="shrink-0 text-muted-foreground">{fromPrice === null ? PRICE_ON_REQUEST : `From ${fromPrice}`}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages and services'}</span>
+          <span className="block text-brand-strong">{fromPrice === null ? PRICE_ON_REQUEST : `From ${fromPrice}`}</span>
+        </span>
         <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </button>}
-      {hasOffers && <div className="mt-6 hidden rounded-lg border border-border px-5 py-4 lg:block">
+      {hasOffers && <div className="mt-5 hidden rounded-lg border border-border px-4 pt-4 pb-2 lg:block">
         <h2 className="border-b border-border pb-3 font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages'}</h2>
         <ul aria-label="Pricing" className="mt-1 divide-y divide-border">
           {supplier.packages.slice(0, PRICING_ROWS).map((pkg, index) => (
@@ -436,7 +440,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
               <button type="button" onClick={() => setOffers({ focus: index })} className="flex min-h-12 w-full items-center gap-3 py-2 text-left text-sm hover:text-brand-strong">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{pkg.name}</span>
-                  <span className="block text-muted-foreground">{packagePrice(pkg)}{perHead(presentation, pkg)}</span>
+                  <span className="block text-brand-strong">{packagePrice(pkg)}{perHead(presentation, pkg)}</span>
                 </span>
                 <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               </button>
@@ -460,8 +464,8 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
         </ul>
       </div>}
       {/* Real totals over public work; each hidden at 0, display only (WP-2.3, no fake numbers). */}
-      {totals('mt-6 hidden gap-2.5 lg:grid')}
-      {since && <p className="mt-2 hidden text-sm text-muted-foreground lg:block">On foreventsPh since {since}</p>}
+      {totals('mt-6 hidden gap-2 text-sm lg:grid')}
+      {since && <p className="mt-3 hidden text-sm text-muted-foreground lg:block">On foreventsPh since {since}</p>}
       {cardOpen && <ShareCardDialog slug={supplier.slug} onClose={() => setCardOpen(false)} />}
     </>
   )
@@ -586,7 +590,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
               {since && <p className="mt-2 text-sm text-muted-foreground">On foreventsPh since {since}</p>}
             </div>
             <h2 className="text-lg font-semibold">About {supplier.name}</h2>
-            <p className="mt-3 whitespace-pre-line text-muted-foreground">{supplier.description || 'More information about this supplier will be added soon.'}</p>
+            <p className="mt-3 max-w-prose leading-relaxed break-words whitespace-pre-line">{supplier.description || 'More information about this supplier will be added soon.'}</p>
             {supplier.attributes?.length > 0 && (
               <div className="mt-6">
                 <h3 className="font-semibold">Details</h3>
@@ -610,13 +614,13 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
               <FlagIcon aria-hidden="true" className="size-4" /> Report this profile
             </button>
           </div>
-          <aside className="rounded-lg bg-muted p-5">
+          <aside className="self-start rounded-lg border border-border p-5">
             <h2 className="font-semibold">Contact information</h2>
             {contacts.filter(([, value]) => value).map(([label, value]) => (
               <p key={label} className="mt-3 text-sm break-words">
-                <span className="text-muted-foreground">{label}: </span>
+                <span className="block text-muted-foreground">{label}</span>
                 {value?.startsWith('http') ? (
-                  <a className="text-brand-strong underline" href={value} target="_blank" rel="noreferrer">{value}</a>
+                  <a className="text-brand-strong underline" href={value} target="_blank" rel="noreferrer">{shortUrl(value)}</a>
                 ) : value?.includes('@') && label === 'Email' ? (
                   <a className="text-brand-strong underline" href={mailto(value)}>{value}</a>
                 ) : (
@@ -624,7 +628,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
                 )}
               </p>
             ))}
-            {supplier.contact.address && <p className="mt-3 text-sm">{supplier.contact.address}</p>}
+            {supplier.contact.address && <p className="mt-3 text-sm break-words"><span className="block text-muted-foreground">Address</span>{supplier.contact.address}</p>}
             {!contacts.some(([, v]) => v) && !supplier.contact.address && <p className="mt-3 text-sm text-muted-foreground">No public contact details provided.</p>}
           </aside>
         </section>

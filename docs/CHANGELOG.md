@@ -2,9 +2,22 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Send inquiry on an offer fills in the form (WP-1.10)
+
+- **Owner request:** Send inquiry on a package or service also fills in a short message, the event of a whole-event package, and the town when the supplier serves only one. The customer can change everything. The date and guests stay empty, and a message the customer wrote stays.
+- **Owner request:** for an offer with a price, the budget is a choice made from that price: the starting, middle and highest price, or "Not sure yet". A fixed price is filled in. "Less than" the listed price asks for the amount and says the supplier may suggest something smaller. Without a price, or with a price per person or hour, the budget is still typed.
+- The package form says to choose the album before other suppliers can be added.
+- No migration. Run `npm run build`.
+
+## 2026-12-27 - Clearer supplier profile (WP-9.17)
+
+- **Owner request:** package prices are teal, and the facts have even spacing. On phones the price stands under "Packages and services". The Behance layout stays: the same 4:3 work grid for any number of works, and stacked buttons on desktop.
+- In About, contact links are short addresses under their label, and the box is only as tall as its contents.
+- No migration. Run `npm run build`.
+
 ## 2026-12-27 - Clearer Full packages page (WP-9.17)
 
-- **Owner request:** packages are bordered cards of equal height, up to three in a row, with the event type on the photo, the organizer's logo and "View package". A single result is one wide card with its photo beside the text.
+- **Owner request:** packages are bordered cards of equal height, up to four in a row, with the event type on the photo, the organizer's logo and "View package".
 - The filters stand in one box, and the price filter shows commas. **List your business** is a button.
 - No migration. Run `npm run build`.
 

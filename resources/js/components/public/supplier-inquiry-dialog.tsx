@@ -6,7 +6,7 @@ import type { Plan } from '@/lib/event-plans'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import { submitPublicInquiry } from '@/lib/public/discovery'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { packagePrice, perHead, servicePrice } from '@/lib/format/price'
+import { packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
 import { myInquiriesKey } from '@/lib/public/my-inquiries'
 import { recordContactClick } from '@/lib/public/supplier-activity'
@@ -47,6 +47,26 @@ function messengerLinkWithText(url: string, build: (notes: string) => string, no
   return `${url}${url.includes('?') ? '&' : '?'}text=${encodeURIComponent(text)}`
 }
 
+/** One price for the whole job. A price per person or per hour is no budget by itself. */
+const forTheWholeJob = (basis: string | null | undefined) => !basis || basis.replace('_', ' ') === 'per event'
+
+type Priced = { from: number | null; to: number | null; type: string | null | undefined }
+/**
+ * Budgets to choose from, made from the listed price (owner 2026-12-27), so nobody types 50 for a 100,000 package by accident.
+ * A lower amount stays possible, as a choice of its own: the supplier can then offer something smaller.
+ */
+function budgetChoices({ from, to, type }: Priced) {
+  if (!from) return []
+  const amount = (value: number, note = '') => ({ value: String(value), label: `${peso(value)}${note}` })
+  const middle = to ? Math.round((from + to) / 2) : 0
+  return [
+    amount(from, type === 'fixed' ? ' (listed price)' : ' (starting price)'),
+    ...(to && to > from ? [...(middle > from && middle < to ? [amount(middle)] : []), amount(to, ' (highest price)')] : []),
+    ...(type === 'starting_at' ? [{ value: 'higher', label: `More than ${peso(from)}` }] : []),
+    { value: 'lower', label: `Less than ${peso(from)}` },
+  ]
+}
+
 /** What was typed, per account and supplier, so closing the form by accident loses nothing. In memory only: a reload clears it. */
 const drafts = new Map<string, Record<string, string>>()
 
@@ -57,13 +77,22 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
   const me = account?.roles.includes('customer') ? account : null
   // A package and a service can share a name ("Wedding"): each keeps its own option, keyed by kind.
   const offers = [
-    ...supplier.packages.map((item) => ({ key: `package:${item.name}`, id: item.id, kind: 'package', name: item.name, price: `${packagePrice(item)}${perHead(supplier.presentation, item)}` })),
-    ...supplier.services.map((item) => ({ key: `service:${item.name}`, id: undefined, kind: 'service', name: item.name, price: servicePrice(item) })),
+    ...supplier.packages.map((item) => ({ key: `package:${item.name}`, id: item.id, kind: 'package', name: item.name, price: `${packagePrice(item)}${perHead(supplier.presentation, item)}`, type: item.price_type, ...(item.price_type !== 'on_request' && forTheWholeJob(item.price_basis) && !perHead(supplier.presentation, item) ? { from: Number(item.price_from) || null, to: Number(item.price_to) || null } : { from: null, to: null }) })),
+    ...supplier.services.map((item) => ({ key: `service:${item.name}`, id: undefined, kind: 'service', name: item.name, price: servicePrice(item), type: item.price_to ? 'range' : 'starting_at', ...(forTheWholeJob(item.price_unit) ? { from: Number(item.price_from) || null, to: Number(item.price_to) || null } : { from: null, to: null }) })),
   ]
     .filter((item, index, all) => all.findIndex((other) => other.key === item.key) === index)
     .map((item, _, all) => ({ ...item, clash: all.some((other) => other.name === item.name && other.kind !== item.kind) }))
   const draftKey = `${account?.id ?? 'guest'}:${supplier.slug}${plan ? `:${plan.id}` : ''}`
   const draft = drafts.get(draftKey) ?? {}
+  const [offerKey, setOfferKey] = useState(interest ?? draft.interest ?? '')
+  const offer = offers.find((item) => item.key === offerKey)
+  const choices = offer ? budgetChoices(offer) : []
+  /** A fixed price is filled in. Within a range nothing is: the supplier would read it as what the customer agreed to pay. */
+  const defaultChoice = (key: string) => {
+    const next = offers.find((item) => item.key === key)
+    return next?.type === 'fixed' && next.from ? String(next.from) : ''
+  }
+  const [budgetChoice, setBudgetChoice] = useState(() => (draft.interest === offerKey && choices.some((item) => item.value === draft.budget_choice) ? draft.budget_choice : defaultChoice(offerKey)))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   // A guest cannot be answered in Messages, so the supplier needs a number or an email (the server checks it too).
@@ -79,6 +108,13 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
   const withPlans = (list: { slug: string; name: string }[], own?: { slug: string; name: string } | null) => (!own || list.some((item) => item.slug === own.slug) ? list : [...list, own])
   const eventTypes = withPlans(supplier.event_types, plan?.event_type)
   const places = withPlans(supplier.service_areas, plan?.location)
+  // Opened from an offer (owner 2026-12-27): what the offer and the profile already say is filled in. Date, guests and budget are never guessed.
+  const chosen = supplier.packages.find((item) => interest === `package:${item.name}`)
+  const offerEvent = plan ? undefined : eventTypes.find((item) => item.name === chosen?.full_event)?.slug
+  const onlyPlace = interest && places.length === 1 ? places[0].slug : ''
+  const starter = interest
+    ? `Please send me the full details: the final price, ${chosen?.full_event ? 'which suppliers will do my event, ' : ''}what you need from me, and how to reserve my date.`
+    : ''
   const saved = messengerUrl !== '' && !spamBlocked
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -86,6 +122,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
     if (busy) return
     const form = new FormData(event.currentTarget)
     const value = (key: string) => String(form.get(key) ?? '').trim()
+    const budget = /^\d/.test(value('budget_choice')) ? value('budget_choice') : value('budget')
     setError('')
     if (!me && !value('contact_mobile') && !value('contact_email')) {
       setNoContact(true)
@@ -108,7 +145,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
         ...(value('event_date') ? { event_date: value('event_date') } : {}),
         ...(value('location') ? { location: value('location') } : {}),
         ...(value('guest_count') ? { guest_count: Number(value('guest_count')) } : {}),
-        ...(value('budget') ? { budget: Number(value('budget')) } : {}),
+        ...(budget ? { budget: Number(budget) } : {}),
         ...(picked ? { interest: picked.name, ...(picked.id ? { package: picked.id } : {}) } : {}),
         ...(value('message') ? { message: value('message') } : {}),
         ...(plan && me ? { event_plan: plan.id } : {}),
@@ -134,7 +171,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
         eventDate: value('event_date'),
         location: places.find((item) => item.slug === value('location'))?.name ?? value('location'),
         guests: value('guest_count'),
-        budget: value('budget'),
+        budget,
         message,
       })
       const formatted = build(value('message'))
@@ -235,7 +272,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
               if (typed.contact_mobile?.trim() || typed.contact_email?.trim()) setNoContact(false)
             }}
             className="mt-6 grid gap-4">
-            <p className="text-sm text-muted-foreground">{me ? 'Only your name is required.' : `Add your name, and a mobile number or email so ${supplier.name} can reply.`} The more you share, the better the reply.</p>
+            <p className="text-sm text-muted-foreground">{me ? 'Only your name is required.' : `Add your name, and a mobile number or email so ${supplier.name} can reply.`} The more you share, the better the reply.{interest && ' We filled in what we know about this offer. Change anything you like.'}</p>
             {!account && supplier.packages.some((item) => item.full_event && interest === `package:${item.name}`) && <p className="rounded-lg bg-brand-subtle p-3 text-sm">Sign in before you send this if you want to run the event with this organizer in a shared plan here.</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>Your name *
@@ -248,8 +285,16 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
                 <input ref={mobile} name="contact_mobile" type="tel" maxLength={20} aria-invalid={noContact || undefined} aria-describedby={noContact ? 'inquiry-no-contact' : undefined} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
               </label>
               {noContact && <p id="inquiry-no-contact" role="alert" className="text-sm text-destructive sm:col-span-2">Add your mobile number or email, so {supplier.name} can reply.</p>}
+              {offers.length > 0 && (
+                <label className={`${labelClass} sm:col-span-2`}>Service or package (optional)
+                  <select name="interest" value={offerKey} onChange={(event) => { setOfferKey(event.target.value); setBudgetChoice(defaultChoice(event.target.value)) }} className={fieldClass}>
+                    <option value="">Not sure yet</option>
+                    {offers.map((item) => <option key={item.key} value={item.key}>{item.name}{item.clash ? ` (${item.kind})` : ''} · {item.price}</option>)}
+                  </select>
+                </label>
+              )}
               <label className={labelClass}>Event type
-                <select name="event_type" defaultValue={draft.event_type ?? plan?.event_type.slug ?? ''} className={fieldClass}>
+                <select name="event_type" defaultValue={offerEvent ?? (draft.event_type || (plan?.event_type.slug ?? ''))} className={fieldClass}>
                   <option value="">Select event type</option>
                   {eventTypes.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
@@ -258,7 +303,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
                 <input name="event_date" type="date" defaultValue={draft.event_date ?? (plan?.event_date && plan.event_date >= today ? plan.event_date : '')} min={today} className={fieldClass} />
               </label>
               <label className={labelClass}>Event location
-                <select name="location" defaultValue={draft.location ?? plan?.location?.slug ?? ''} className={fieldClass}>
+                <select name="location" defaultValue={draft.location || (plan?.location?.slug ?? onlyPlace)} className={fieldClass}>
                   <option value="">Select location</option>
                   {places.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
@@ -266,20 +311,28 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
               <label className={labelClass}>Estimated guests
                 <input name="guest_count" type="number" defaultValue={draft.guest_count ?? plan?.guest_count ?? ''} min="1" max="65535" className={fieldClass} />
               </label>
-              <label className={labelClass}>Estimated budget (PHP)
-                <input name="budget" type="number" defaultValue={draft.budget ?? ''} min="0" step="0.01" className={fieldClass} />
-              </label>
+              {choices.length > 0 ? <>
+                <label className={labelClass}>Your budget (optional)
+                  <select name="budget_choice" value={budgetChoice} onChange={(event) => setBudgetChoice(event.target.value)} aria-describedby="inquiry-listed-price" className={fieldClass}>
+                    <option value="">Not sure yet</option>
+                    {choices.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  </select>
+                  <span id="inquiry-listed-price" className="mt-1 block text-xs font-normal text-muted-foreground">Listed price: {offer?.price}</span>
+                </label>
+                {(budgetChoice === 'lower' || budgetChoice === 'higher') && offer?.from && (
+                  <label className={labelClass}>Your amount (PHP)
+                    <input name="budget" type="number" required defaultValue={draft.budget ?? ''} min={budgetChoice === 'higher' ? offer.from : 1} max={budgetChoice === 'lower' ? offer.from : undefined} step="0.01" className={fieldClass} />
+                    {budgetChoice === 'lower' && <span className="mt-1 block text-xs font-normal text-muted-foreground">{supplier.name} may suggest something smaller, or say no.</span>}
+                  </label>
+                )}
+              </> : (
+                <label className={labelClass}>Estimated budget (PHP)
+                  <input name="budget" type="number" defaultValue={draft.budget ?? ''} min="0" step="0.01" className={fieldClass} />
+                </label>
+              )}
             </div>
-            {offers.length > 0 && (
-              <label className={labelClass}>Service or package (optional)
-                <select name="interest" defaultValue={interest ?? draft.interest ?? ''} className={fieldClass}>
-                  <option value="">Not sure yet</option>
-                  {offers.map((item) => <option key={item.key} value={item.key}>{item.name}{item.clash ? ` (${item.kind})` : ''} · {item.price}</option>)}
-                </select>
-              </label>
-            )}
             <label className={labelClass}>Message (optional)
-              <textarea name="message" defaultValue={draft.message ?? ''} maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
+              <textarea name="message" defaultValue={draft.message || starter} maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
             </label>
             {supplier.inquiry_consent ? (
               <label className="flex items-start gap-3 text-sm text-muted-foreground">

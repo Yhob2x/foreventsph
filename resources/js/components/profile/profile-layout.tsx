@@ -82,7 +82,7 @@ export function ProfileNav({ label, className, children }: { label: string; clas
 /** One line in the left info column: icon + text (or an "+ Add …" action for the owner). */
 export function InfoRow({ icon, className, children }: { icon: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <li className={cn('flex min-h-8 items-start gap-3 text-sm', className)}>
+    <li className={cn('flex items-start gap-3 py-1.5 text-sm', className)}>
       <span aria-hidden="true" className="mt-0.5 text-muted-foreground [&_svg]:size-4">{icon}</span>
       <span className="min-w-0 break-words">{children}</span>
     </li>
