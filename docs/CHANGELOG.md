@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Fixes after testing the help chat (WP-9.15)
+
+- **Notifications on phones:** the list of the bell opens inside the screen. Its left side was cut off on narrow phones.
+- **Help** refuses an email address without a full domain, such as `a@b`, because no answer can reach it.
+- No migration. Run `npm run build`.
+
 ## 2026-12-26 - Security update of a PHP package
 
 - `nesbot/carbon` 3.16.1 to 3.17.0, for two notices published today (GHSA-5cvh-686p-h46c, GHSA-3hfg-7jjg-93f8): very long date text could keep the server busy.

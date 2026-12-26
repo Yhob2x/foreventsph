@@ -531,6 +531,18 @@ for (const role of ['guest', 'customer', 'supplier', 'admin'] as Role[]) {
     await expect(page.locator('h1')).toHaveCount(1)
     if (role !== 'guest') await expect(page.getByRole('banner').getByRole('link', { name: 'For suppliers' })).toHaveCount(0)
     expect(await overflow()).toBeLessThanOrEqual(0)
+    if (role !== 'customer' && role !== 'supplier') return
+    // The notices open inside the screen. A panel past the left edge does not count as overflow.
+    await page.getByRole('button', { name: /^Notifications, / }).filter({ visible: true }).click()
+    const all = page.getByRole('link', { name: 'See all notifications' })
+    for (const width of [320, 360, 390, 412]) {
+      await page.setViewportSize({ width, height: 800 })
+      // Polled: right after a resize the panel still has its old width.
+      await expect.poll(() => all.evaluate((link) => {
+        const { left, right } = link.parentElement!.getBoundingClientRect()
+        return left >= 0 && right <= window.innerWidth
+      }), `notices inside the screen at ${width}`).toBe(true)
+    }
   })
 }
 

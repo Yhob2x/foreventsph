@@ -209,7 +209,7 @@ function NotificationBell() {
     <HeaderMenu
       label={`Notifications, ${unread} unread`}
       buttonClass="relative flex size-11 items-center justify-center rounded-full hover:bg-muted"
-      panelClass="w-80 max-w-[calc(100vw-2rem)]"
+      panelClass="w-80 max-w-[calc(100vw-2rem)] max-sm:fixed max-sm:right-4"
       trigger={
         <>
           <BellIcon aria-hidden="true" className="size-5" />

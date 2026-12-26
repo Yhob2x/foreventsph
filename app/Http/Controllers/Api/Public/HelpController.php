@@ -34,7 +34,7 @@ class HelpController extends Controller
         $needsEmail = $request->user('sanctum') === null && SupportService::threadOf($request) === null;
         $data = $request->validate([
             'body' => ['required', 'string', 'max:2000'],
-            'email' => [Rule::requiredIf($needsEmail), 'nullable', 'string', 'email:rfc', 'max:255'],
+            'email' => [Rule::requiredIf($needsEmail), 'nullable', 'string', 'email:rfc,filter', 'max:255'],
         ], ['body.required' => 'Write a message first.', 'email.required' => 'Leave your email address, so we can answer you.']);
 
         return response()->json(['data' => new SupportMessageResource($support->send($request, $data['body'], isset($data['email']) ? mb_strtolower($data['email']) : null))], 201);

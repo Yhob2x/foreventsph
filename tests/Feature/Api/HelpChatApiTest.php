@@ -86,6 +86,9 @@ class HelpChatApiTest extends TestCase
     {
         Notification::fake();
         $this->postJson(self::HELP.'/messages', ['body' => 'Is it free?'])->assertUnprocessable()->assertJsonPath('error.details.email.0', 'Leave your email address, so we can answer you.');
+        // No answer can reach an address without a full domain.
+        $this->postJson(self::HELP.'/messages', ['body' => 'Is it free?', 'email' => 'a@b'])->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['email']]]);
+        $this->assertSame(0, SupportThread::query()->count());
         $token = $this->postJson(self::HELP.'/messages', ['body' => 'Is it free?', 'email' => 'Visitor@Example.test'])->assertCreated()->getCookie(SupportService::COOKIE)->getValue();
         $thread = SupportThread::query()->sole();
         $this->assertSame('visitor@example.test', $thread->visitor_email);
