@@ -3,9 +3,11 @@
 namespace Tests\Feature\Database;
 
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 /** WP-9.18: help chats that exist become tickets, and rolling back keeps them without showing internal notes. */
@@ -46,5 +48,16 @@ class SupportTicketMigrationTest extends TestCase
         $this->assertSame(2, DB::table('support_messages')->where('support_thread_id', $second)->count());
         $this->assertSame(0, DB::table('support_messages')->where('body', 'HIDDEN')->count());
         $migration->up();
+    }
+
+    /** An installed site has its roles before this migration; an empty database does not. */
+    public function test_the_admin_roles_of_an_installed_site_get_the_permission(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $migration = require database_path('migrations/2027_01_03_100000_turn_help_chats_into_support_tickets.php');
+        $migration->down();
+        $this->assertSame(0, Permission::query()->where('name', 'support.manage')->count());
+        $migration->up();
+        $this->assertSame(['admin', 'super_admin'], Permission::findByName('support.manage', 'web')->roles->pluck('name')->sort()->values()->all());
     }
 }

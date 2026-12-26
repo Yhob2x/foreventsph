@@ -99,7 +99,7 @@ return new class extends Migration
     /** Installs that are already seeded get the permission here; RoleSeeder gives it to a new install. */
     private function grantSupport(): void
     {
-        $roles = Role::query()->where('guard_name', 'web')->whereIn('name', ['admin', 'super_admin'])->get();
+        $roles = Role::query()->with('permissions')->where('guard_name', 'web')->whereIn('name', ['admin', 'super_admin'])->get();
         if ($roles->isEmpty()) {
             return;
         }
