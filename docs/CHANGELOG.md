@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Help chat answered by an admin (WP-9.15)
+
+- **Help** opens from the footer and the account menus, and on the Contact page. Common questions have ready answers first; under them people write to foreventsPh. A person answers. There is no AI in it.
+- **Without an account** a visitor leaves an email address. The chat stays in that browser for 7 days after their last message, and the Help link says when an answer came in. Other browsers never see it.
+- **Admin, Support:** waiting chats oldest first, with name, email and business. Answer, or close the chat. A chat with a newer message than the one on screen is not closed. A new question opens a closed chat again.
+- **The answer** shows in Help. People with an account also get a notice and an email that says there is an answer. Visitors get the answer itself by email. No email is delivered until a mail provider is chosen (OD-16).
+- **Privacy:** chats are deleted 12 months after the last message, and with the account. "Download my data" includes them. The lawyer should review this with the Privacy page (OD-11). The privacy contact on the Contact page is still open.
+- **Run `php artisan migrate`** (two new tables: `support_threads`, `support_messages`) and `npm run build`.
+
 ## 2026-12-26 - The foreventsPh logo (OD-13, KI-005)
 
 - **Owner decision:** the F mark of concept 1 is the logo. It stands before the name in the top bar, the supplier and admin areas and the offline page.

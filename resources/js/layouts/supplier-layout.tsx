@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { HelpDialog } from '@/components/help/help-dialog'
 import { SiteHeader } from '@/components/layout/site-header'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 
@@ -19,6 +20,7 @@ export function SupplierLayout({ children }: { children: ReactNode }) {
         )}
         {children}
       </main>
+      <HelpDialog />
     </div>
   )
 }

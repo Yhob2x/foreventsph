@@ -1086,6 +1086,24 @@ A package that covers a whole event, and the plan a customer runs with its organ
 - `GET /me/event-plans?clients=1`: only events the caller's business runs for clients, the next event first. `meta.clients` counts them. Each plan has `organizer_name` and `next_task`.
 - Audit: `event_plan.organizer_added`. Tests: `FullPackagesApiTest`.
 
+### 5.28 Help chat — implemented (WP-9.15)
+
+One chat per account, or per browser for a visitor. `GET /help` and `POST /help/messages` take no id: the caller is known by the session, else by the encrypted cookie `help_chat` (random token, 7 days after the last message; only its hash is stored).
+
+| Method | Path | Body / query | Success | Errors |
+|---|---|---|---|---|
+| GET | `/help` | — | `200 { data: { started, messages: [SupportMessage] } }`, oldest first, the newest 100. Marks answers read | — |
+| POST | `/help/messages` | `body` (max 2,000), `email` (required for a visitor's first message, else ignored) | `201 { data: SupportMessage }`; the chat becomes `waiting` | `422`, `429` (30 tries an hour per account or address) |
+| GET | `/admin/support` | `status?` (`waiting` default, `answered`, `closed`), `q?` (name or email), `page?` | `200 { data: [{ id, status, name (null without an account), email, businesses: [{ id, name }], last_message }], meta }`; waiting ones oldest first | `401`, `403` |
+| GET | `/admin/support/{thread}/messages` | — | `200 { data: [SupportMessage] }` | `404` |
+| POST | `/admin/support/{thread}/messages` | `body` | `201 { data: SupportMessage }`; the chat becomes `answered`; audited `support.replied` | `422` |
+| POST | `/admin/support/{thread}/close` | `seen` (id of the newest message on screen) | `204`; audited `support.closed` | `409 SUPPORT_NEW_MESSAGE` |
+
+- `SupportMessage`: `{ id, from: person|admin, body, created_at }`. Never names the admin.
+- Admin routes need `users.manage`. An answer sends `support.reply` (notice and email, one until the person opens the chat, without the text); a visitor gets the answer text by email (`SupportReplyMail`).
+- Retention: `retention:purge` deletes chats 12 months after the last message; `account:purge-deleted` deletes the account's chat. Export key: `help_messages`.
+- Tests: `tests/Feature/Api/HelpChatApiTest.php`.
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.

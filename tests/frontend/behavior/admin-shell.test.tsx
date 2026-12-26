@@ -9,6 +9,7 @@ import * as eventPlansApi from '@/lib/admin/event-plans-api'
 import * as kpisApi from '@/lib/admin/kpis-api'
 import * as reviewApi from '@/lib/admin/review-api'
 import * as reviewRequestsApi from '@/lib/admin/review-requests-api'
+import * as supportApi from '@/lib/admin/support-api'
 import { formatDate, formatDateTime } from '@/lib/admin/format'
 import { dismissToast } from '@/lib/toast'
 import { createMe } from '../fixtures/me'
@@ -19,6 +20,7 @@ vi.mock('@/lib/admin/event-requests-api', async (importOriginal) => ({ ...(await
 vi.mock('@/lib/admin/reports-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/reports-api')>()), listReports: vi.fn() }))
 vi.mock('@/lib/admin/event-plans-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/event-plans-api')>()), listAdminEventPlans: vi.fn() }))
 vi.mock('@/lib/admin/review-requests-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/review-requests-api')>()), listReviewRequests: vi.fn() }))
+vi.mock('@/lib/admin/support-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/support-api')>()), listSupport: vi.fn() }))
 vi.mock('@/lib/admin/kpis-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/kpis-api')>()), getKpis: vi.fn() }))
 vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/review-api')>()),
@@ -48,6 +50,7 @@ beforeEach(() => {
   vi.mocked(requestsApi.listAdminEventRequests).mockRejectedValue(new Error('not allowed'))
   vi.mocked(eventPlansApi.listAdminEventPlans).mockResolvedValue({ ...page(0), counts: { pending: 0, reported: 0 } })
   vi.mocked(reviewRequestsApi.listReviewRequests).mockResolvedValue(page(0))
+  vi.mocked(supportApi.listSupport).mockResolvedValue(page(0))
 })
 
 describe('admin navigation and queue counts', () => {

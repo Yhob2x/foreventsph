@@ -3,6 +3,7 @@ import { BellIcon, LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, router, usePage } from '@inertiajs/react'
 import { formatDateTime } from '@/lib/admin/format'
+import { HelpButton } from '@/components/help/help-dialog'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { SearchBox } from '@/components/public/search-box'
 import { Loading, SkeletonText } from '@/components/skeletons'
@@ -84,7 +85,11 @@ function HeaderMenu({ label, trigger, className = '', buttonClass = avatarButton
         {trigger}
       </button>
       {open && (
-        <div id={id} onClick={() => setOpen(false)} className={`absolute right-0 z-40 mt-2 rounded-lg border border-border bg-white p-2 shadow-md animate-in fade-in-0 slide-in-from-top-0.5 duration-150 ${panelClass}`}>
+        <div id={id} onClick={(event) => {
+          setOpen(false)
+          // Help opens over the page: when it closes, focus comes back here, because its own item is gone by then.
+          if ((event.target as Element).closest('[aria-haspopup=dialog]')) button.current?.focus()
+        }} className={`absolute right-0 z-40 mt-2 rounded-lg border border-border bg-white p-2 shadow-md animate-in fade-in-0 slide-in-from-top-0.5 duration-150 ${panelClass}`}>
           {children}
         </div>
       )}
@@ -253,6 +258,7 @@ function SupplierAccount() {
         {me?.roles.includes('customer') && <Link href="/account/event-requests" className={menuItem}>Event requests</Link>}
         <Link href="/account/notifications" className={menuItem}>Notifications</Link>
         <Link href="/account#settings" className={menuItem}>Account settings</Link>
+        <HelpButton className={menuItem} />
         <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
       </AccountMenu>
     </>
@@ -276,6 +282,7 @@ function CustomerAccount({ name }: { name: string }) {
       <Link href="/account/event-requests" className={menuItem}>Event requests</Link>
       <Link href="/account/notifications" className={menuItem}>Notifications</Link>
       <Link href="/account#settings" className={menuItem}>Account settings</Link>
+      <HelpButton className={menuItem} />
       <Link href="/about" className={`${menuItem} lg:hidden`}>About foreventsPh</Link>
     </AccountMenu>
     </>
@@ -360,6 +367,7 @@ export function SiteHeader() {
                 <Link href="/event-planner" className={menuItem}>Event planner</Link>
                 {hasFullPackages && <Link href="/full-packages" className={menuItem}>Full packages</Link>}
                 <Link href="/about" className={menuItem}>About foreventsPh</Link>
+                <HelpButton className={menuItem} />
                 <Link href="/contact" className={menuItem}>Contact</Link>
               </HeaderMenu>
             </>

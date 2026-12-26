@@ -20,6 +20,8 @@ use App\Models\ModerationAction;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\SupplierProposal;
+use App\Models\SupportMessage;
+use App\Models\SupportThread;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Services\Moderation\ModerationActionService;
@@ -217,6 +219,9 @@ class AccountController extends Controller
                     'status' => $report->status->value,
                     'reported_at' => $report->created_at?->toIso8601String(),
                 ])->values()->all(),
+            // The help chat (WP-9.15), both sides; never which admin answered.
+            'help_messages' => SupportThread::query()->where('user_id', $user->id)->first()?->messages()->orderBy('id')->get()
+                ->map(fn (SupportMessage $message) => ['from' => $message->from_admin ? 'foreventsPh' : 'you', 'body' => $message->body, 'sent_at' => $message->created_at?->toIso8601String()])->all() ?? [],
             // Decisions about the account, and the reviews this user asked for (BR-316, BR-317).
             // A person who left the business keeps only their own message.
             'decisions' => ModerationAction::query()->with(['portfolioItem', 'supplier' => fn ($q) => $q->withTrashed()])

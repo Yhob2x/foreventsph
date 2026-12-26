@@ -189,4 +189,6 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'user.searched': 'Users searched by admin',
   'user.suspended': 'Account suspended',
   'user.viewed': 'Account opened by admin',
+  'support.closed': 'Help chat closed',
+  'support.replied': 'Help question answered',
 }

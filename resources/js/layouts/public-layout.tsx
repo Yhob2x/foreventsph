@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react'
 import { useEffect, type ReactNode } from 'react'
+import { HelpButton, HelpDialog } from '@/components/help/help-dialog'
 import { SiteHeader } from '@/components/layout/site-header'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { cn } from '@/lib/utils'
@@ -36,15 +37,17 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     {home ? (
       <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-white">
         <div className="mx-auto flex w-full max-w-[1600px] items-center gap-x-5 overflow-x-auto px-4 text-sm font-semibold whitespace-nowrap text-muted-foreground sm:px-6 lg:px-8">
-          {/* The two actions first: on a phone the rest scrolls out of view. */}
+          {/* The two actions and Help first: on a phone the rest scrolls out of view. */}
           <Link href="/account/event-requests/new" className={cn(footerLink, 'text-foreground')}>Ask for offers</Link>
           <Link href="/supplier/register" className={cn(footerLink, 'text-brand-strong')}>List your business</Link>
+          <HelpButton className={footerLink} />
           {links}
           <p className="ml-auto shrink-0 text-foreground">© {CURRENT_YEAR} foreventsPh</p>
         </div>
       </footer>
     ) : (
-      <footer className="border-t border-border"><div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"><p className="font-semibold text-foreground">© {CURRENT_YEAR} foreventsPh</p><div className="flex flex-wrap gap-x-5 font-semibold"><Link href="/?view=suppliers" className={footerLink}>Explore suppliers</Link>{links}</div></div></footer>
+      <footer className="border-t border-border"><div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"><p className="font-semibold text-foreground">© {CURRENT_YEAR} foreventsPh</p><div className="flex flex-wrap gap-x-5 font-semibold"><Link href="/?view=suppliers" className={footerLink}>Explore suppliers</Link><HelpButton className={footerLink} />{links}</div></div></footer>
     )}
+    <HelpDialog />
   </div>
 }

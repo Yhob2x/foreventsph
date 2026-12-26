@@ -119,6 +119,7 @@ class DataExposureTest extends TestCase
             [null, 'POST', "/api/v1/suppliers/{$this->studio->slug}/views", [], ['ref', 'place', 'search']],
             [null, 'POST', "/api/v1/suppliers/{$this->studio->slug}/share-visits", [], ['ref']],
             [null, 'POST', '/api/v1/reports', ['target_type' => 'supplier', 'target' => $this->studio->slug, 'reason' => 'spam'], ['target_type', 'target', 'reason', 'details', 'reporter_email']],
+            [null, 'POST', '/api/v1/help/messages', ['body' => 'Hi', 'email' => 'a@example.test'], ['body', 'email']],
             [null, 'POST', '/api/v1/auth/google', [], ['credential', 'account_type', 'business_name', 'accept_terms']],
             [null, 'POST', '/login', ['email' => 'a@example.test', 'password' => 'x'], ['email', 'password']],
             [null, 'POST', '/forgot-password', [], ['email']],

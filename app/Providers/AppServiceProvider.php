@@ -216,6 +216,10 @@ class AppServiceProvider extends ServiceProvider
             ->by('inquiry-messages:'.self::limiterKey((string) $request->user()?->id))
             ->after(fn ($response) => $response->getStatusCode() === 201));
 
+        // Help chat (WP-9.15). Every try counts, so many at the same moment cannot all pass. Phones on mobile data share addresses.
+        RateLimiter::for('help-messages', fn (Request $request) => Limit::perHour(30)
+            ->by('help-messages:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
+
         RateLimiter::for('verification-resend', fn (Request $request) => Limit::perHour(6)
             ->by('verification:'.($request->user()?->id ?: self::limiterKey(VisitorAddress::of($request)))));
 

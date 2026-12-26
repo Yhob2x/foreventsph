@@ -5,6 +5,7 @@ import { adminEventPlansKey, listAdminEventPlans } from '@/lib/admin/event-plans
 import { adminEventRequestsKey, listAdminEventRequests } from '@/lib/admin/event-requests-api'
 import { adminReportsKey, listReports } from '@/lib/admin/reports-api'
 import { listReviewRequests, reviewRequestsKey } from '@/lib/admin/review-requests-api'
+import { adminSupportKey, listSupport } from '@/lib/admin/support-api'
 import { adminSuppliersKey, adminVerificationKey, listSuppliers, listVerifications } from '@/lib/admin/review-api'
 
 /**
@@ -22,6 +23,7 @@ export function useAdminQueues(): Record<string, number | undefined> {
   const reviews = useQuery({ queryKey: [...reviewRequestsKey, 1], queryFn: () => listReviewRequests(1), ...fresh })
   const requests = useQuery({ queryKey: [...adminEventRequestsKey, { status: 'submitted' }, 1], queryFn: () => listAdminEventRequests({ status: 'submitted' }, 1), ...fresh })
   const plans = useQuery({ queryKey: [...adminEventPlansKey, 'list', 'pending', 1], queryFn: () => listAdminEventPlans('pending', 1), ...fresh })
+  const support = useQuery({ queryKey: [...adminSupportKey, 'list', 'waiting', 1], queryFn: () => listSupport('waiting', 1), ...fresh })
   const payments = useQuery({
     queryKey: [...adminPaymentsKey, 'pending', '', 1], queryFn: () => listPayments('pending', '', 1), ...fresh,
     enabled: me?.permissions.includes('payments.manage') ?? false,
@@ -35,5 +37,6 @@ export function useAdminQueues(): Record<string, number | undefined> {
     '/admin/event-requests': requests.data?.meta.total,
     '/admin/event-plans': plans.data?.meta.total,
     '/admin/payments': payments.data?.meta.total,
+    '/admin/support': support.data?.meta.total,
   }
 }

@@ -3,6 +3,7 @@ import { BadgeCheckIcon, ChevronDownIcon, LockIcon, MapPinIcon, MegaphoneIcon, W
 import type { ComponentType, SVGProps } from 'react'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { COMMON_QUESTIONS } from '@/lib/common-questions'
 
 // Copy states only what the app does and the owner's confirmed rules (business rule numbers beside each); owner to review before launch (WP-1.11).
 const CUSTOMER_STEPS = [
@@ -27,14 +28,6 @@ const PROMISES: { icon: ComponentType<SVGProps<SVGSVGElement>>; title: string; t
   { icon: MegaphoneIcon, title: 'Paid spots are labeled', text: 'Suppliers can pay for a featured spot. We always label it, and it never changes the order of the normal results.' },
   // BR-185
   { icon: WalletIcon, title: 'You deal directly with the supplier', text: 'foreventsPh does not take bookings or payments. Confirm the price, date and payment with the supplier.' },
-]
-
-const QUESTIONS = [
-  { q: 'Is it free for customers?', a: 'Yes. Browsing, sending inquiries and posting event requests are free. You pay the supplier for their service, not foreventsPh.' },
-  { q: 'Do I need an account?', a: 'Not to browse or send an inquiry. You need one to save suppliers, post an event request and compare proposals.' },
-  // BR-110
-  { q: 'What does it cost to list a business?', a: 'You can start on the Free plan, and every plan receives customer inquiries. Paid plans give you more photos and extra tools.' },
-  { q: 'Which places do you cover?', a: 'We are starting in City of Kabankalan. Other cities and towns in Negros will follow.' },
 ]
 
 function Steps({ id, title, steps, action }: { id: string; title: string; steps: { title: string; text: string }[]; action: { href: string; label: string; primary?: boolean } }) {
@@ -98,7 +91,7 @@ export function AboutPage() {
       <section aria-labelledby="questions-heading" className="mt-16 max-w-3xl">
         <h2 id="questions-heading" className="text-2xl font-semibold tracking-tight">Common questions</h2>
         <div className="mt-6 divide-y divide-border border-y border-border">
-          {QUESTIONS.map(({ q, a }) => (
+          {COMMON_QUESTIONS.map(({ q, a }) => (
             <details key={q} className="group">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-medium [&::-webkit-details-marker]:hidden">
                 {q}

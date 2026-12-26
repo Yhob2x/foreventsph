@@ -26,6 +26,7 @@ use App\Models\SupplierProposal;
 use App\Models\SupplierQuotation;
 use App\Models\SupplierService;
 use App\Models\SupplierVerification;
+use App\Models\SupportThread;
 use App\Models\User;
 use App\Services\EventPlans\EventPlanDocumentService;
 use App\Support\Audit\AuditLogger;
@@ -55,6 +56,9 @@ class PurgeOldPersonalData extends Command
     /** Saved quotations: months after their last change (WP-4.8). */
     public const QUOTATION_MONTHS = 12;
 
+    /** Help chats: months after the last message (WP-9.15, OD-11 review pending). */
+    public const HELP_MONTHS = 12;
+
     /** What a supplier reads in place of an erased name or message. */
     public const REMOVED = 'Removed';
 
@@ -70,6 +74,7 @@ class PurgeOldPersonalData extends Command
             'inquiries' => [$this->dueInquiries(), $this->eraseInquiry(...)],
             'event_requests' => [$this->dueEventRequests(), $this->eraseEventRequest(...)],
             'quotations' => [SupplierQuotation::query()->where('updated_at', '<=', now()->subMonthsNoOverflow(self::QUOTATION_MONTHS)), fn (SupplierQuotation $quotation): bool => (bool) $quotation->delete()],
+            'help_chats' => [SupportThread::query()->where('last_message_at', '<=', now()->subMonthsNoOverflow(self::HELP_MONTHS)), fn (SupportThread $thread): bool => (bool) $thread->delete()],
             'deleted_businesses' => [$this->dueSuppliers(), $this->eraseSupplier(...)],
             'deleted_event_plans' => [$this->dueEventPlans(), fn (EventPlan $plan): bool => EventPlanDocumentService::erase(EventPlanDocumentService::folder($plan)) && $plan->forceDelete()], // files first: tried again when that fails
             'unused_plan_invites' => [EventPlanMember::query()->whereNull('user_id')->where('expires_at', '<=', now()->subDays(self::DELETED_PLAN_DAYS)), fn (EventPlanMember $invite): bool => (bool) $invite->delete()],

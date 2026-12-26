@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\Admin\SubscriptionController as AdminSubscriptionCo
 use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMessageController;
 use App\Http\Controllers\Api\Admin\SupplierRankingController as AdminSupplierRankingController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
+use App\Http\Controllers\Api\Admin\SupportController as AdminSupportController;
 use App\Http\Controllers\Api\Admin\TwoFactorController as AdminTwoFactorController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
@@ -55,6 +56,7 @@ use App\Http\Controllers\Api\Public\ContentReportController;
 use App\Http\Controllers\Api\Public\EventPlanTemplateController;
 use App\Http\Controllers\Api\Public\FeaturedController;
 use App\Http\Controllers\Api\Public\FullPackageController;
+use App\Http\Controllers\Api\Public\HelpController;
 use App\Http\Controllers\Api\Public\PortfolioFeedController;
 use App\Http\Controllers\Api\Public\PortfolioViewController;
 use App\Http\Controllers\Api\Public\SearchController;
@@ -145,6 +147,9 @@ Route::prefix('v1')
             ->middleware('throttle:inquiries')->name('suppliers.inquiries.store');
         // Content reports (WP-2.11): guests or signed-in users, publicly visible targets only.
         Route::post('/reports', [ContentReportController::class, 'store'])->middleware('throttle:reports')->name('reports.store');
+        // Help chat (WP-9.15): the caller's own, by account or by this browser's cookie.
+        Route::get('/help', [HelpController::class, 'show'])->name('help.show');
+        Route::post('/help/messages', [HelpController::class, 'store'])->middleware('throttle:help-messages')->name('help.messages.store');
 
         // A suspended person has no session; the signed link comes from their Google sign-in attempt (BR-317).
         Route::post('/account-reviews/{action:ulid}', AccountReviewController::class)
@@ -599,6 +604,11 @@ Route::prefix('v1')
                 Route::get('/users/{user:ulid}', [AdminUserController::class, 'show'])->name('users.show');
                 Route::post('/users/{user:ulid}/suspend', [AdminUserController::class, 'suspend'])->name('users.suspend');
                 Route::post('/users/{user:ulid}/reinstate', [AdminUserController::class, 'reinstate'])->name('users.reinstate');
+                // Help chat (WP-9.15).
+                Route::get('/support', [AdminSupportController::class, 'index'])->name('support.index');
+                Route::get('/support/{thread:ulid}/messages', [AdminSupportController::class, 'messages'])->name('support.messages');
+                Route::post('/support/{thread:ulid}/messages', [AdminSupportController::class, 'reply'])->name('support.reply');
+                Route::post('/support/{thread:ulid}/close', [AdminSupportController::class, 'close'])->name('support.close');
             });
 
         // KPI report (WP-3.5, §20): aggregates only.

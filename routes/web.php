@@ -155,6 +155,7 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/event-plans', 'admin/event-plans')->name('admin.event-plans');
     Route::inertia('/event-plan-analytics', 'admin/event-plan-analytics')->name('admin.event-plan-analytics');
     Route::inertia('/users', 'admin/users')->name('admin.users');
+    Route::inertia('/support', 'admin/support')->name('admin.support');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
     Route::inertia('/guides', 'admin/guides')->name('admin.guides');
     Route::inertia('/market', 'admin/market')->name('admin.market');
