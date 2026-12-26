@@ -181,7 +181,7 @@ export function FeaturedWeeks({ businessId, billing, suspended }: { businessId: 
   return (
     <section aria-labelledby="featured-weeks-heading">
       <h3 ref={heading} tabIndex={-1} id="featured-weeks-heading" className="scroll-mt-24 text-lg font-medium outline-none">Featured week{data && `, ${pesoExact(data.price)}`}</h3>
-      <p className="mt-1 text-sm text-muted-foreground">Your business above the results for one category in one town, from Monday to Sunday, labeled “Featured”. Your place in the normal results does not change.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Show your business at the top of one category in one town for a week, labeled “Featured”. Your normal rank stays the same.</p>
       <p role="status" className="mt-2 text-sm font-medium empty:mt-0">{note}</p>
       {query.isPending ? <SkeletonCards label="Loading featured weeks…" count={1} lines={3} />
         : !data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />

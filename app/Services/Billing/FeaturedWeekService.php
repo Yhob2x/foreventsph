@@ -50,7 +50,7 @@ class FeaturedWeekService
 
     public static function price(): string
     {
-        return number_format((float) PlatformSetting::valueOf(self::PRICE_KEY, 199), 2, '.', '');
+        return number_format((float) PlatformSetting::valueOf(self::PRICE_KEY, 99), 2, '.', '');
     }
 
     public static function minBusinesses(): int

@@ -145,7 +145,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-4.6 | Phase 4 QA: E2E-11…E2E-12, payment idempotency tests, terms update | — | Partly done: E2E-11 and E2E-12 (`tests/e2e/phase4.pw.ts`) and idempotency tests (`BillingApiTest`) pass; the `2026_12_24` migrations ran on the local MariaDB. Open: terms update (OD-11 legal review); MySQL 8 only if the host uses it | WP-4.1…WP-4.4 |
 | WP-4.7 | Fair billing: two plans (Free, Pro ₱399 or ₱3,990 a year), a payment never loses days, refund that can take time back, income per month, promo templates by ranking only in the top 3 of 20 (spec `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`) | M26, M27 | Done in code and tests on branch `wp-4.7-paid-plans`; owner check open (`progress/HANDOFF.md` step 0z21) | WP-4.2 |
 | WP-4.8 | Pro saves work: saved replies, branded quotations, 14-day free trial, "Introducing Pro" window (same spec) | M26, M27 | Done in code and tests on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z22) | WP-4.7 |
-| WP-4.9 | Featured weeks a supplier buys, ₱199 each (same spec) | M28 | Done in code and tests on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z23) | WP-4.7 |
+| WP-4.9 | Featured weeks a supplier buys, ₱99 each (same spec) | M28 | Done in code and tests on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z23) | WP-4.7 |
 
 **Exit gate:** pricing and terms approved; payment idempotency tests pass.
 

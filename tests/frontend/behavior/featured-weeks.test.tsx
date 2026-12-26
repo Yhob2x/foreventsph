@@ -57,6 +57,7 @@ describe('Featured week on the Plan page (WP-4.9)', () => {
     weeks.bookWeek.mockResolvedValue({} as never)
     const section = await open()
     expect(await within(section).findByRole('heading', { name: 'Featured week, ₱199' })).toBeInTheDocument()
+    expect(within(section).getByText('Show your business at the top of one category in one town for a week, labeled “Featured”. Your normal rank stays the same.')).toBeInTheDocument()
     expect(within(section).getByLabelText('Category')).toHaveValue('photography') // the only one
     expect(within(section).queryByText('How to pay')).not.toBeInTheDocument()
     await user.selectOptions(await within(section).findByLabelText('Town'), 'kabankalan-city')

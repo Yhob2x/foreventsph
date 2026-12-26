@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - A featured week costs ₱99 (WP-4.9, OD-07)
+
+- **Owner decision:** ₱99 instead of ₱199 while there is little traffic. It is the price where no admin has saved another one; a super admin still changes it under **Plans**. Weeks already paid keep their amount.
+- The text about it on the Plan page is shorter.
+- No migration. Run `npm run build`.
+
 ## 2026-12-26 - The GitHub repository is private (ADR-0003, OD-17)
 
 - **Owner decision:** `github.com/Yhob2x/foreventsph` is private now. The rule stays: no `.env` files, credentials, personal data or machine-specific paths in commits, because earlier commits were public.

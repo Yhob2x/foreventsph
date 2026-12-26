@@ -43,6 +43,7 @@ class FeaturedWeeksApiTest extends TestCase
         parent::setUp();
         $this->travelTo(self::NOW);
         $this->setting(FeaturedWeekService::MIN_BUSINESSES_KEY, 1);
+        $this->setting(FeaturedWeekService::PRICE_KEY, '199.00');
         $this->pro($this->supplier);
     }
 
@@ -548,6 +549,10 @@ class FeaturedWeeksApiTest extends TestCase
         $plain = User::factory()->create();
         $plain->assignRole('admin');
         $this->actingAs($plain)->patchJson('/api/v1/admin/billing-settings', ['featured_week_price' => 1])->assertForbidden();
+
+        // Without a price of an admin (owner 2026-12-26).
+        PlatformSetting::where('setting_key', FeaturedWeekService::PRICE_KEY)->delete();
+        $this->assertSame('99.00', FeaturedWeekService::price());
     }
 
     private function setting(string $key, mixed $value): void

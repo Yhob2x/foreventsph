@@ -588,7 +588,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 | OD-04 | **Approved 2026-12-25:** Free ₱0 and Pro ₱399 a month or ₱3,990 a year. No other discounts. | Phase 4 | As approved |
 | OD-05 | **Approved 2026-12-25:** two plans, as in §10.2 and `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. | Phase 4 | As approved |
 | OD-06 | Payment gateway (e.g. PayMongo, Xendit) or manual payments first | Phase 4 | Manual confirmation first |
-| OD-07 | **Approved 2026-12-25:** up to 3 places above the results for a category and town, labeled "Featured". A business on Pro buys a week (Monday to Sunday) for ₱199, as in `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. Never mixed with organic ranking. | Phase 4 | As approved |
+| OD-07 | **Approved 2026-12-25:** up to 3 places above the results for a category and town, labeled "Featured". A business on Pro buys a week (Monday to Sunday) for ₱99 (owner 2026-12-26; ₱199 before), as in `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. Never mixed with organic ranking. | Phase 4 | As approved |
 | OD-08 | SEO rendering for public pages (prerender vs SSR) | Phase 1 public pages | Prerender public routes at build/deploy |
 | OD-09 | Object storage provider and VPS provider | Phase 1 uploads (prod), deploy | Local disk in development |
 | OD-10 | Enable supplier staff accounts | Phase 2+ | Owner-only |

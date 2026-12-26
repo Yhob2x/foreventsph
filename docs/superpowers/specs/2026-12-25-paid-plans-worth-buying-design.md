@@ -1,6 +1,6 @@
 # Paid plan worth buying: design (WP-4.7 to WP-4.9)
 
-_Status: approved by the owner on 2026-12-25: two plans, Free and Pro at ₱399 a month. This replaces the three-plan version approved earlier that day (Pro ₱199, Premium ₱399). Items marked "my call" were not discussed; the owner can change them._
+_Status: approved by the owner on 2026-12-25: two plans, Free and Pro at ₱399 a month. This replaces the three-plan version approved earlier that day (Pro ₱199, Premium ₱399). Items marked "my call" were not discussed; the owner can change them. Changed on 2026-12-26: a featured week costs ₱99, not ₱199._
 
 **Intent.** Suppliers should want to pay because foreventsPh saves them work, not because something was taken away from them. One paid plan makes it one easy decision.
 
