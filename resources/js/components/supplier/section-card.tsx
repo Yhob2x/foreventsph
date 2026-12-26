@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 
-export function SectionCard({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
+/** `plain` drops the box, for a section that already stands in a card. */
+export function SectionCard({ id, title, description, plain, children }: { id: string; title: string; description?: string; plain?: boolean; children: ReactNode }) {
+  const Heading = plain ? 'h3' : 'h2'
   return (
-    <section aria-labelledby={`${id}-heading`} className="rounded-lg border border-border p-5 sm:p-6">
-      <h2 id={`${id}-heading`} className="text-lg font-medium">
+    <section aria-labelledby={`${id}-heading`} className={plain ? undefined : 'rounded-lg border border-border p-5 sm:p-6'}>
+      <Heading id={`${id}-heading`} className="text-lg font-medium">
         {title}
-      </h2>
+      </Heading>
       {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       <div className="mt-6">{children}</div>
     </section>

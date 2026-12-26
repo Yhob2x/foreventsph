@@ -14,6 +14,7 @@ import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { AttributesSection } from '@/components/supplier/attributes-section'
 import { BusinessSwitcher } from '@/components/supplier/business-switcher'
+import { CategoriesSection, ServiceAreasSection } from '@/components/supplier/category-area-sections'
 import { ContactSection } from '@/components/supplier/contact-section'
 import { DeleteBusinessSection } from '@/components/supplier/delete-business-section'
 import { DetailsSection } from '@/components/supplier/details-section'
@@ -29,7 +30,7 @@ import { useBusiness, useEntitlements } from '@/hooks/use-business'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { MAX_CATEGORIES, type Business } from '@/lib/supplier/api'
+import type { Business } from '@/lib/supplier/api'
 import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
 import { businessStatusLabel, canSubmitForReview, isStarting, missingItems, missingItemTab } from '@/lib/supplier/status'
 import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
@@ -169,7 +170,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const goingLive = canSubmitForReview(data.status)
   // These tabs only hold forms and edit buttons, so they are switched off as a whole.
   const TabBox = locked && (tab === 'photos' || tab === 'services') ? 'fieldset' : 'div'
-  // The empty Work state has its own primary "Add photos"; keep one primary button on screen.
+  // Keep one primary button on screen: Next in the Go live card, else "Add photos" of the empty Work state.
   const noPhotos = !outlet && portfolio.isSuccess && items.length === 0
 
   const side = (
@@ -211,7 +212,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         )}
       </ul>
       <div className="mt-6 grid gap-3 empty:hidden">
-        {!locked && <Button size="lg" variant={noPhotos ? 'outline' : 'default'} className="w-full" onClick={() => edit('details')}>Edit profile info</Button>}
+        {!locked && <Button size="lg" variant={noPhotos || goingLive ? 'outline' : 'default'} className="w-full" onClick={() => edit('details')}>Edit profile info</Button>}
         {published && (
           <>
             <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setSharing({})}><ShareIcon aria-hidden="true" /> Share profile</Button>
@@ -288,7 +289,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         ) : (
         <section className="pt-6">
             {/* Publishing lives with the work, not only in Verification (audit 2026-12-24 §2). */}
-            <div className="mb-6 empty:hidden"><PublishCard business={data} variant={noPhotos ? 'outline' : undefined} /></div>
+            <div className="mb-6 empty:hidden"><PublishCard business={data} /></div>
             <h2 className="sr-only">Your portfolio</h2>
             {portfolio.isPending ? (
               <SkeletonPhotos label="Loading your photos…" />
@@ -299,7 +300,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
                 <UploadIcon aria-hidden="true" className="size-12 text-brand" />
                 <h3 className="mt-4 text-xl font-semibold">Upload your first photos</h3>
                 <p className="mt-2 max-w-md text-muted-foreground">Show your best event work. Customers choose suppliers by their photos.</p>
-                {!locked && <Button size="lg" className="mt-6" onClick={() => router.visit(`/supplier/${data.slug}/photos`)}>Add photos</Button>}
+                {!locked && <Button size="lg" variant={goingLive ? 'outline' : 'default'} className="mt-6" onClick={() => router.visit(`/supplier/${data.slug}/photos`)}>Add photos</Button>}
               </div>
             ) : (
               <>
@@ -377,37 +378,9 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           <div className="grid grid-cols-1 gap-6">
             <DetailsSection business={data} />
             <ContactSection business={data} places={places.data} />
-            <SelectionSection
-              businessId={data.id}
-              kind="categories"
-              title="Categories"
-              description="What you offer. Your main category is shown first on your profile."
-              options={categories.data.map((c) => ({ slug: c.slug, label: c.name }))}
-              initial={data.categories.map((c) => c.slug)}
-              max={MAX_CATEGORIES}
-              minOne
-              withPrimary
-              emptyText="No categories are available yet."
-            />
+            <CategoriesSection business={data} categories={categories.data} />
             <AttributesSection business={data} />
-            <SelectionSection
-              businessId={data.id}
-              kind="service-areas"
-              title="Service areas"
-              description={`Where you take bookings. Choosing a province covers every town in it.${data.service_areas.some((a) => a.hidden_by_plan)
-                ? ' You have more places than your plan allows. Customers do not find you in the hidden ones. Untick the places you do not need, and the others take their spot.' : ''}`}
-              options={places.data
-                .filter((p) => p.type === 'province' || p.type === 'city' || p.type === 'municipality')
-                .map((p) => ({
-                  slug: p.slug, label: p.name,
-                  hint: [p.type === 'province' ? 'whole province' : p.parent?.name, data.service_areas.some((a) => a.slug === p.slug && a.hidden_by_plan) && 'hidden by your plan'].filter(Boolean).join(' · '),
-                }))}
-              initial={data.service_areas.map((a) => a.slug)}
-              max={entitlements.data?.limits.service_areas.max ?? null}
-              maxReason={entitlements.data?.plan.name ? `${entitlements.data.plan.name} plan limit` : undefined}
-              minOne
-              emptyText="No places are open yet. foreventsPh starts in City of Kabankalan; places are added as we expand."
-            />
+            <ServiceAreasSection business={data} places={places.data} />
             <SelectionSection
               businessId={data.id}
               kind="event-types"

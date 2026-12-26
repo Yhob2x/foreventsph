@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Go live is a form in steps (WP-9.9)
+
+- **Owner request:** the Go live checklist is now a progress form: Category, Area, Contact, Photos, Review. Each step is filled in inside the card, Next saves it, and the form opens at the first step that is not done. An Email step comes first while the address is not verified.
+- Review names what is still missing, lists the good-to-have items and holds **Submit for review**. What the server requires did not change.
+- The Photos step leads to the photo page, where the upload form is.
+- The same form shows on Work, Dashboard and Verification. No migration. Run `npm run build`.
+
 ## 2026-12-27 - Customers can find how to become a supplier
 
 - **Owner feedback:** a signed-in customer saw no way to list a business. The account menu now has **List your business**, and the account overview has "List your business for free" under Start something new. Accounts that are already suppliers do not see them.

@@ -73,7 +73,7 @@ describe('supplier business verification', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(screen.queryByText(/not submitted/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Submit for verification' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Submit for review' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Steps to go live' })).toBeInTheDocument()
   })
 
   it('explains that government ID is not required and accepts business evidence', async () => {
@@ -120,6 +120,7 @@ describe('supplier business verification', () => {
     expect(screen.getByText('Admin feedback: Send a clearer photo.')).toBeInTheDocument()
     // 01:00 on the 21st in Manila.
     expect(screen.getByText('Submitted 21 Dec 2026')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }))
     expect(await screen.findByText('Only the owner can submit this business for review.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Submit for/ })).not.toBeInTheDocument()
   })
@@ -127,8 +128,9 @@ describe('supplier business verification', () => {
   it('links to what is missing before a profile can be submitted', async () => {
     renderRoute('/supplier/test-supplier/verification')
 
-    expect(await screen.findByRole('link', { name: /Add your Facebook link/ })).toHaveAttribute('href', '/supplier/test-supplier?edit=contact')
-    expect(screen.getByRole('link', { name: 'Choose a category' })).toHaveAttribute('href', '/supplier/test-supplier?edit=categories')
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    expect(screen.getByRole('button', { name: 'Add your Facebook link' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose a category' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Submit for review' })).toBeDisabled()
   })
 

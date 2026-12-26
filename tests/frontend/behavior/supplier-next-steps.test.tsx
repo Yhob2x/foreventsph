@@ -11,7 +11,7 @@ import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn(), resendVerificationEmail: vi.fn() }))
 vi.mock('@/lib/supplier/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/supplier/api')>()), getBusiness: vi.fn(), getEntitlements: vi.fn(), getInquiries: vi.fn(), getLeads: vi.fn(),
+  ...(await importOriginal<typeof import('@/lib/supplier/api')>()), getBusiness: vi.fn(), getEntitlements: vi.fn(), replaceSelection: vi.fn(), updateBusiness: vi.fn(), getInquiries: vi.fn(), getLeads: vi.fn(),
 }))
 vi.mock('@/lib/supplier/verification-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supplier/verification-api')>()), submitBusinessForReview: vi.fn(async () => ({ id: 'x', status: 'pending_review', submitted_at: null })),
@@ -23,7 +23,9 @@ vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()), getPortfolio: vi.fn(async () => []),
 }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listCategories: vi.fn(async () => []), listEventTypes: vi.fn(async () => []), listLocations: vi.fn(async () => []),
+  ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listEventTypes: vi.fn(async () => []),
+  listCategories: vi.fn(async () => [{ slug: 'catering', name: 'Catering' }]),
+  listLocations: vi.fn(async () => [{ slug: 'kabankalan-city', name: 'Kabankalan City', type: 'city', parent: null }]),
 }))
 
 const api = vi.mocked(supplierApi)
@@ -65,9 +67,7 @@ describe('supplier next steps', () => {
 
   it('shows the publish card on the dashboard of a draft business, and not the same step twice', async () => {
     renderRoute('/supplier/test-supplier/dashboard')
-    const card = await screen.findByRole('region', { name: 'Go live' })
-    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
-    expect(screen.getAllByRole('button', { name: 'Submit for review' })).toHaveLength(1)
+    expect(await screen.findAllByRole('region', { name: 'Go live' })).toHaveLength(1)
   })
 
   it('keeps every step of a profile that is not online in the Go live card, and lists only waiting customers beside it', () => {
@@ -148,13 +148,58 @@ describe('go live card', () => {
 
   it('lists what is missing on the Work tab and hides once the profile is published', async () => {
     renderRoute('/supplier/test-supplier')
+    const user = userEvent.setup()
     const card = await screen.findByRole('region', { name: 'Go live' })
-    expect(within(card).getByRole('link', { name: 'Choose a category' })).toHaveAttribute('href', '/supplier/test-supplier?edit=categories')
-    expect(within(card).getByText('Needed: 2 of 5 done')).toBeInTheDocument()
+    // Opens at the first step that is not done.
+    expect(within(card).getByRole('group', { name: 'Step 1 of 5: Category' })).toBeInTheDocument()
     // One list: no checklist and no Verified card beside it.
     expect(screen.queryByRole('heading', { name: 'Profile checklist' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Get the Verified badge' })).not.toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Review' }))
     expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+    await user.click(within(card).getByRole('button', { name: 'Add your Facebook link' }))
+    expect(within(card).getByRole('group', { name: 'Step 3 of 5: Contact' })).toHaveFocus()
+  })
+
+  it('saves a step on Next, stays when nothing is chosen, and opens the next step', async () => {
+    api.replaceSelection.mockResolvedValue(createBusiness({ categories: ready.categories }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    await user.click(await within(card).findByRole('button', { name: 'Next' }))
+    expect(within(card).getByText('Choose at least one category.')).toBeInTheDocument()
+    expect(api.replaceSelection).not.toHaveBeenCalled()
+    await user.click(within(card).getByRole('checkbox', { name: 'Catering' }))
+    await user.click(within(card).getByRole('button', { name: 'Next' }))
+    expect(await within(card).findByRole('group', { name: 'Step 2 of 5: Area' })).toBeInTheDocument()
+    expect(api.replaceSelection).toHaveBeenCalledWith('01jfake0000000000000000001', 'categories', ['catering'])
+    expect(within(card).getByRole('button', { name: 'Category, done' })).toBeInTheDocument()
+  })
+
+  it('needs the Facebook link on the contact step, and sends only what the step shows', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ ...ready, facebook_url: null }))
+    api.updateBusiness.mockResolvedValue(createBusiness(ready))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    await user.click(await within(card).findByRole('button', { name: 'Next' }))
+    expect(await within(card).findByText('Add your Facebook link, so customers can message you.')).toBeInTheDocument()
+    await user.type(within(card).getByLabelText('Facebook link'), 'facebook.com/testpage')
+    await user.click(within(card).getByRole('button', { name: 'Next' }))
+    expect(await within(card).findByRole('group', { name: 'Step 4 of 5: Photos' })).toBeInTheDocument()
+    expect(api.updateBusiness).toHaveBeenCalledWith('01jfake0000000000000000001', { base_location: null, facebook_url: 'https://facebook.com/testpage' })
+  })
+
+  it('asks before leaving a step with changes that are not saved', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    await user.click(await within(card).findByRole('checkbox', { name: 'Catering' }))
+    await user.click(within(card).getByRole('button', { name: 'Photos, done' }))
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(within(card).getByRole('checkbox', { name: 'Catering' })).toBeChecked()
+    confirm.mockRestore()
   })
 
   it('has the email address as a step, because the server refuses to submit without it', async () => {
@@ -164,19 +209,22 @@ describe('go live card', () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/dashboard')
     const card = await screen.findByRole('region', { name: 'Go live' })
-    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+    expect(await within(card).findByRole('group', { name: 'Step 1 of 6: Email' })).toBeInTheDocument()
     // Said once: no banner above the card.
     expect(screen.getAllByRole('button', { name: 'Send a new link' })).toHaveLength(1)
     await user.click(within(card).getByRole('button', { name: 'Send a new link' }))
     expect(await within(card).findByRole('status')).toHaveTextContent('A new link is on its way.')
-    expect(within(card).getByRole('link', { name: 'Add at least 3 photos of your work' })).toHaveAttribute('href', '/supplier/test-supplier/photos')
+    await user.click(within(card).getByRole('button', { name: 'Photos' }))
+    expect(within(card).getByRole('link', { name: 'Add photos' })).toHaveAttribute('href', '/supplier/test-supplier/photos')
   })
 
   it('needs 3 photos before it can be submitted', async () => {
     api.getBusiness.mockResolvedValue(createBusiness({ ...ready, completeness: { score: 80, missing: [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }] } }))
+    const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/dashboard')
     const card = await screen.findByRole('region', { name: 'Go live' })
-    expect(within(card).getByText('Needed: 4 of 5 done')).toBeInTheDocument()
+    expect(within(card).getByRole('group', { name: 'Step 4 of 5: Photos' })).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Next' }))
     expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
   })
 

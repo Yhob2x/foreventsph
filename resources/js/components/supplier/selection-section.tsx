@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SavedNote, SectionCard } from '@/components/supplier/section-card'
+import { StepNav, type FormStep } from '@/components/supplier/step-nav'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useBusinessSaved } from '@/hooks/use-business'
@@ -25,6 +26,7 @@ type Props = {
   /** Categories: the first saved slug is the primary one. */
   withPrimary?: boolean
   emptyText: string
+  step?: FormStep
 }
 
 function sameList(a: string[], b: string[]) {
@@ -44,7 +46,10 @@ export function SelectionSection({
   minOne = false,
   withPrimary = false,
   emptyText,
+  step,
 }: Props) {
+  // The edit dialog can open over the Go live card, so the same section there needs its own ids.
+  const sectionId = step ? `go-live-${kind}` : kind
   const saved = useBusinessSaved()
   const [picked, setSelected] = useState<string[]>(initial)
   // A saved place or category that an admin closed has no checkbox; sending it would fail every save.
@@ -66,6 +71,7 @@ export function SelectionSection({
     onSuccess: (result) => {
       saved(result)
       setJustSaved(true)
+      step?.next()
     },
   })
 
@@ -78,7 +84,7 @@ export function SelectionSection({
     (serverError?.status === 422 && serverError.details && typeof serverError.details === 'object'
       ? (Object.values(serverError.details as Record<string, string[]>)[0]?.[0] ?? null)
       : null)
-  const errorId = `${kind}-error`
+  const errorId = `${sectionId}-error`
 
   const toggle = (slug: string) => {
     setJustSaved(false)
@@ -96,13 +102,17 @@ export function SelectionSection({
       setClientError(`Choose at least one ${kind === 'categories' ? 'category' : 'place'}.`)
       return
     }
-    mutation.mutate(selected)
+    if (step && !dirty) step.next()
+    else mutation.mutate(selected)
   }
 
   return (
-    <SectionCard id={kind} title={title} description={description}>
+    <SectionCard id={sectionId} title={title} description={description} plain={!!step}>
       {options.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{emptyText}</p>
+        <>
+          <p className="mb-6 text-sm text-muted-foreground">{emptyText}</p>
+          {step && <StepNav back={step.back} onNext={step.next} />}
+        </>
       ) : (
         <fieldset aria-describedby={fieldError ? errorId : undefined} className="grid gap-4">
           <legend className="sr-only">{title}</legend>
@@ -114,7 +124,7 @@ export function SelectionSection({
           <ul className="grid gap-1 sm:grid-cols-2">
             {options.map((option) => {
               const checked = selected.includes(option.slug)
-              const id = `${kind}-${option.slug}`
+              const id = `${sectionId}-${option.slug}`
               return (
                 <li key={option.slug}>
                   <label htmlFor={id} className="flex min-h-11 items-center gap-3 rounded-md px-2 text-sm hover:bg-muted">
@@ -137,9 +147,9 @@ export function SelectionSection({
           </ul>
           {withPrimary && selected.length > 1 && (
             <div className="grid max-w-sm gap-2">
-              <Label htmlFor={`${kind}-primary`}>Main category</Label>
+              <Label htmlFor={`${sectionId}-primary`}>Main category</Label>
               <select
-                id={`${kind}-primary`}
+                id={`${sectionId}-primary`}
                 className="h-11 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 value={selected[0]}
                 onChange={(event) => setPrimary(event.target.value)}
@@ -158,12 +168,14 @@ export function SelectionSection({
             </p>
           )}
           {serverError && serverError.status !== 422 && <FormAlert error={serverError} />}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button type="button" size="lg" className="h-11" disabled={mutation.isPending || !dirty} onClick={save}>
-              {mutation.isPending ? 'Saving…' : `Save ${title.toLowerCase()}`}
-            </Button>
-            <SavedNote show={justSaved && !dirty} />
-          </div>
+          {step ? <StepNav back={step.back} onNext={save} pending={mutation.isPending} /> : (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Button type="button" size="lg" className="h-11" disabled={mutation.isPending || !dirty} onClick={save}>
+                {mutation.isPending ? 'Saving…' : `Save ${title.toLowerCase()}`}
+              </Button>
+              <SavedNote show={justSaved && !dirty} />
+            </div>
+          )}
         </fieldset>
       )}
     </SectionCard>

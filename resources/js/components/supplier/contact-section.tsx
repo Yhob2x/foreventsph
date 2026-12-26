@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -24,7 +24,7 @@ const withHttps = (value: string) => (value === '' || /^https:/i.test(value) ? v
 const optionalUrl = (message: string) =>
   z.string().trim().transform(withHttps).refine((value) => value === '' || /^https:\/\/[^\s/]+\.\S+$/i.test(value), message)
 
-const facebookPageUrl = z.string().trim().transform(pageLink).pipe(optionalUrl('Enter the full link to your Facebook Page or profile, starting with https://.')).superRefine((value, context) => {
+export const facebookPageUrl = z.string().trim().transform(pageLink).pipe(optionalUrl('Enter the full link to your Facebook Page or profile, starting with https://.')).superRefine((value, context) => {
   if (/^https:\/\//i.test(value) && !messengerUrl(value)) context.addIssue({ code: 'custom', message: facebookLinkProblem(value) })
 })
 
@@ -60,6 +60,34 @@ const FIELDS = [
 
 const orNull = (value: string) => (value === '' ? null : value)
 
+/** Under a Facebook link field: how to create a Page, or a test of the link as it is typed now, before it is saved. */
+export function FacebookLinkHelp({ typed, owner }: { typed: string; owner: boolean }) {
+  const testId = useId()
+  const testUrl = messengerUrl(withHttps(pageLink(typed.trim())))
+  return (
+    <>
+      {owner && !testUrl && (
+        <details className="text-sm">
+          <summary className="flex min-h-11 cursor-pointer items-center font-medium text-brand-strong underline">Optional: create a free Page for your business</summary>
+          <p className="mb-2 text-muted-foreground">A Page keeps customers apart from your personal chats, and everyone can see its posts.</p>
+          <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+            <li><a href="https://www.facebook.com/pages/create" target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">Open Facebook’s Create a Page</a> and sign in with your own account. Your personal profile stays separate.</li>
+            <li>Enter your business name and a category, then create the Page.</li>
+            <li>Add your logo and a cover photo, so customers recognize you.</li>
+            <li>Open your new Page in Chrome or Safari, copy the address at the top and paste it here.</li>
+          </ol>
+        </details>
+      )}
+      {testUrl && (
+        <div className="text-sm">
+          <a href={testUrl} target="_blank" rel="noreferrer" aria-describedby={testId} className="inline-flex min-h-11 items-center font-medium text-brand-strong underline">Test your Messenger link</a>
+          <p id={testId} className="text-muted-foreground">Opens in a new tab. The chat must show your Page or your own name. With a personal profile, look in Message requests too: messages from people who are not your friends can land there. Then ask a friend to open it on their phone and send you “Test”.</p>
+        </div>
+      )}
+    </>
+  )
+}
+
 export function ContactSection({ business, places }: { business: Business; places: PublicLocation[] }) {
   const saved = useBusinessSaved()
   const owner = business.role === 'owner'
@@ -88,8 +116,7 @@ export function ContactSection({ business, places }: { business: Business; place
     },
   })
 
-  // What is typed now, so the link can be tested before it is saved.
-  const testUrl = messengerUrl(withHttps(pageLink(useWatch({ control, name: 'facebook_url' }).trim())))
+  const facebook = useWatch({ control, name: 'facebook_url' })
 
   const mutation = useMutation({
     mutationFn: (values: Values) =>
@@ -191,24 +218,7 @@ export function ContactSection({ business, places }: { business: Business; place
         />
         <div className="grid gap-2">
           <FormField id="biz-facebook" label="Facebook link (required to publish)" type="url" hint={`Your business Page or your personal profile. Customers message you there in Messenger, and the link shows on your public profile. For example facebook.com/yourname, facebook.com/profile.php?id=12345 or @yourname. ${recheckHint(business, 'this link')}`.trim()} {...(!owner && readOnlyField)} error={errors.facebook_url?.message} {...register('facebook_url')} />
-          {owner && !testUrl && (
-            <details className="text-sm">
-              <summary className="flex min-h-11 cursor-pointer items-center font-medium text-brand-strong underline">Optional: create a free Page for your business</summary>
-              <p className="mb-2 text-muted-foreground">A Page keeps customers apart from your personal chats, and everyone can see its posts.</p>
-              <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-                <li><a href="https://www.facebook.com/pages/create" target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">Open Facebook’s Create a Page</a> and sign in with your own account. Your personal profile stays separate.</li>
-                <li>Enter your business name and a category, then create the Page.</li>
-                <li>Add your logo and a cover photo, so customers recognize you.</li>
-                <li>Open your new Page in Chrome or Safari, copy the address at the top and paste it here.</li>
-              </ol>
-            </details>
-          )}
-          {testUrl && (
-            <div className="text-sm">
-              <a href={testUrl} target="_blank" rel="noreferrer" aria-describedby="biz-facebook-test" className="inline-flex min-h-11 items-center font-medium text-brand-strong underline">Test your Messenger link</a>
-              <p id="biz-facebook-test" className="text-muted-foreground">Opens in a new tab. The chat must show your Page or your own name. With a personal profile, look in Message requests too: messages from people who are not your friends can land there. Then ask a friend to open it on their phone and send you “Test”.</p>
-            </div>
-          )}
+          <FacebookLinkHelp typed={facebook} owner={owner} />
         </div>
         <FormField id="biz-instagram" {...(!owner && readOnlyField)} label="Instagram (optional)" type="url" error={errors.instagram_url?.message} {...register('instagram_url')} />
         <FormField id="biz-tiktok" {...(!owner && readOnlyField)} label="TikTok (optional)" type="url" error={errors.tiktok_url?.message} {...register('tiktok_url')} />

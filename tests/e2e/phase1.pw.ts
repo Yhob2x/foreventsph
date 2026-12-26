@@ -715,19 +715,25 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
 
   // One list says what is left; the checklist and the Verified card wait until it is submitted (WP-9.9).
   const golive = page.getByRole('region', { name: 'Go live' })
-  await expect(golive.getByText('Needed: 3 of 5 done')).toBeVisible()
+  await expect(golive.getByRole('group', { name: /^Step \d of \d: / })).toBeVisible()
   // Only what a new business needs (WP-9.12).
   await expect(page.getByRole('navigation', { name: 'Your profile' }).getByRole('link')).toHaveText(['Work', 'Services', 'Verification'])
   await expect(page.getByRole('heading', { name: 'Profile checklist' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Get the Verified badge' })).toHaveCount(0)
   await page.goto(`${base}/dashboard`)
+  await golive.getByRole('button', { name: 'Review' }).click()
   await expect(golive.getByRole('link', { name: 'Add a service or package with your price' })).toBeVisible()
   await expect(page.getByRole('heading', { name: "What's next" })).toHaveCount(0)
 
-  // The review page names what is missing and opens the right section.
+  // The last step names what is missing and opens the right step.
   await page.goto(`${base}/verification`)
+  await page.getByRole('button', { name: 'Review' }).click()
   await expect(page.getByRole('button', { name: 'Submit for review' })).toBeDisabled()
-  await page.getByRole('link', { name: /Add your Facebook link/ }).click()
+  await page.getByRole('button', { name: 'Add your Facebook link' }).click()
+  await expect(page.getByRole('group', { name: /: Contact$/ }).getByLabel('Facebook link')).toBeVisible()
+
+  // A link to a section still opens the edit dialog there.
+  await page.goto(`${base}?edit=contact`)
   const editor = page.getByRole('dialog', { name: 'Edit profile info' })
   await expect(editor.getByRole('heading', { name: 'Location and contact' })).toBeInViewport()
   await page.reload()
