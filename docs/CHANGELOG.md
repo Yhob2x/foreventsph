@@ -9,7 +9,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
 ## 2026-12-26 - Pro shows the yearly price first (WP-4.8)
 
-- **Owner decision:** the Plan page and the "Introducing Pro" window show the yearly price first, with the months it saves, the price per day and the monthly price. "Months free" shows only when the saving is a whole number of months. Prices still come from the database and did not change.
+- **Owner decision:** the Plan page and the "Introducing Pro" window show the yearly price first, with the months it saves, the price per day and the monthly price. The dashboard band shows the same without the price per day. "Months free" shows only when the saving is a whole number of months. Prices still come from the database and did not change.
 - Plan features start with quotations, saved replies and promo templates, also in the comparison and the dashboard band.
 - Checkout still starts at one month for a new payer.
 - No migration. Run `npm run build`.

@@ -22,7 +22,7 @@ import { getSupplierStats, statsCsvUrl, type SupplierStats } from '@/lib/supplie
 import { getPoints, pointsKey } from '@/lib/supplier/points-api'
 import { getSupplierRankings, supplierRankingsKey } from '@/lib/supplier/rankings-api'
 import { getRecognition, recognitionKey } from '@/lib/supplier/recognition-api'
-import { billingKey, fetchBilling, markProWindow, pesoExact, planDifferences, STATS_DAYS, type Billing } from '@/lib/supplier/billing'
+import { annualOffer, billingKey, fetchBilling, markProWindow, pesoExact, planDifferences, STATS_DAYS, type Billing, type PlanOffer } from '@/lib/supplier/billing'
 import { businessStatusLabel, canSubmitForReview, nextSteps } from '@/lib/supplier/status'
 
 const INQUIRY_STATUS: [keyof SupplierStats['current']['inquiries'], string][] = [
@@ -270,6 +270,12 @@ function offersOf(billing: Billing) {
     .filter((offer) => offer.differences.length > 0)
 }
 
+/** The year first where it saves money, as on the Plan page. */
+function priceLine(plan: PlanOffer) {
+  const year = annualOffer(plan)
+  return `${year ? `${year.price} per year (${year.saving}) or ` : ''}${pesoExact(plan.price_monthly)} per month`
+}
+
 /**
  * A calm, labeled note about higher plans (WP-4.2): only plans above the current one, only while payments are open,
  * and only the concrete differences the server enforces.
@@ -297,7 +303,7 @@ function UpgradeBand({ billing, business }: { billing: Billing; business: { id: 
       <ul className="mt-2 grid gap-2 text-sm">
         {offers.map(({ plan, differences }) => (
           <li key={plan.code}>
-            <span className="font-medium">{plan.name}, {pesoExact(plan.price_monthly)} per month:</span> {differences.slice(0, 3).join(' · ')}{differences.length > 3 && ` · plus ${differences.length - 3} more ${differences.length === 4 ? 'benefit' : 'benefits'}`}
+            <span className="font-medium">{plan.name}, {priceLine(plan)}:</span> {differences.slice(0, 3).join(' · ')}{differences.length > 3 && ` · plus ${differences.length - 3} more ${differences.length === 4 ? 'benefit' : 'benefits'}`}
           </li>
         ))}
       </ul>

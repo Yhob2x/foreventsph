@@ -401,6 +401,9 @@ describe('dashboard upgrade band and period (WP-4.2)', () => {
 
     const band = (await screen.findByRole('heading', { name: 'More with a paid plan' })).closest('section')!
     expect(within(band).getByText(/Portfolio photos: 50 · Dashboard history: 90 days/)).toBeInTheDocument()
+    // The year first where it saves money; without a yearly price only the month.
+    expect(within(band).getByText('Pro, ₱1,990 per year (2 months free) or ₱199 per month:')).toBeInTheDocument()
+    expect(within(band).getByText('Premium, ₱399 per month:')).toBeInTheDocument()
     // One province already covers all its towns, so service areas are no difference.
     expect(within(band).queryByText(/Service areas/)).not.toBeInTheDocument()
     // Three differences are enough here; the Plan tab lists them all.
